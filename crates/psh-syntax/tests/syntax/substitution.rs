@@ -390,11 +390,7 @@ fn backquote_error_at_the_end_of_its_text_points_at_the_closing_backquote() {
 
 #[test]
 fn backquote_nesting_counts_toward_the_depth_limit() {
-    let src = format!(
-        "echo {}`echo $(a)`{}",
-        "$(echo ".repeat(98),
-        ")".repeat(98)
-    );
+    let src = format!("echo {}`echo $(a)`{}", "$(echo ".repeat(98), ")".repeat(98));
     assert_eq!(
         first_error(&src).kind,
         ErrorKind::TooDeep,
