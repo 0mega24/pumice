@@ -222,7 +222,7 @@ impl Parser<'_> {
             literal.flush(self, &mut parts);
             parts.push(match c {
                 '\\' => self.body_escape(),
-                '`' => self.backquoted()?,
+                '`' => self.backquoted(true)?,
                 _ => self.dollar(true)?,
             });
         }

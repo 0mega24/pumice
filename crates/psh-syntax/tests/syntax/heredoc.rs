@@ -711,3 +711,14 @@ fn bodies_of_a_command_with_an_error_are_not_given_to_the_next_command() {
         "the body of its own here-document"
     );
 }
+
+/// XCU 2.7.4 reads an unquoted body as if in double quotes, so a backquote in it removes the
+/// backslash before `"`, as yash does.
+#[test]
+fn backquote_in_a_body_unescapes_the_double_quote() {
+    let h = only_here_doc("cat <<E\n`echo \\\"a\\\"`\nE\n");
+    let [WordPart::Backquoted(bq), WordPart::Literal(..)] = h.body.as_slice() else {
+        panic!("backquote and newline expected, got {:?}", h.body);
+    };
+    assert_eq!(bq.text, "echo \"a\"", "backquote text");
+}
