@@ -1,0 +1,8 @@
+# Known issues
+
+Gotchas and open problems. Remove an entry when it is fixed.
+
+- The name `psh` is also used by the Perl Shell (Debian/Ubuntu package `psh`). Distro packages can collide.
+  See spec/decisions/0005.
+- `a |> b` is valid POSIX today (pipe into an empty command that creates file `b`). `--posix` must turn off
+  `|>`. See spec/decisions/0004.

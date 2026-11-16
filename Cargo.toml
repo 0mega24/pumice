@@ -1,0 +1,18 @@
+[package]
+name = "pumice"
+version = "0.1.0"
+edition = "2024"
+description = "A POSIX-like shell with Lua config, a script mode and a restricted mode"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[[bin]]
+name = "psh"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
