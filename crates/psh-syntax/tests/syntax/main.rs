@@ -1,4 +1,4 @@
-//! Tests of the psh-syntax parser through its public interface.
+//! Tests of the syntax parser through its public interface.
 
 #[cfg(test)]
 mod common;
