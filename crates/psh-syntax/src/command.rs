@@ -110,6 +110,9 @@ impl Parser<'_> {
                 let _ = self.bump();
                 let _ = self.close();
             }
+            if self.pos == before {
+                break;
+            }
         }
         self.errors.truncate(errors);
         self.drop_here_docs();
