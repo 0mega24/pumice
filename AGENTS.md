@@ -12,10 +12,14 @@ Enter the dev shell first: `nix develop`. Do not install tools globally.
 
 | Job | Command |
 |---|---|
+| Merge check (all below) | `make check` |
 | Build (debug) | `cargo build` |
-| Test | `cargo test` |
-| Lint | `cargo clippy --all-targets -- -D warnings` |
-| Format check | `cargo fmt --check` |
+| Test | `make test` (cargo nextest) |
+| Lint | `make clippy` |
+| Format | `make fmt` / `make fmt-check` |
+| Unused crates, typos, licenses | `make machete`, `make typos`, `make deny` |
+| Mutation test of the diff | `make mutants` (BASE=origin/main) |
+| Mutation test, full | `make mutants-all` |
 | Nix build, native | `nix build .#psh` |
 | Nix build, static x86_64 | `nix build .#psh-static-x86_64` |
 | Nix build, static aarch64 | `nix build .#psh-static-aarch64` |
@@ -30,6 +34,8 @@ Worktree workers share one build folder: `export CARGO_TARGET_DIR=/home/omega24/
 | Path | Content |
 |---|---|
 | `src/` | Shell source. `main.rs` is the entry point. |
+| `tests/` | Black-box tests of the `psh` binary. |
+| `Makefile` | Check targets. Lint config: `Cargo.toml [lints]`, `clippy.toml`, `rustfmt.toml`, `deny.toml`, `typos.toml`, `.cargo/mutants.toml`. |
 | `flake.nix` | Dev shell, packages (native and static musl), checks. |
 | `spec/decisions/` | Numbered decision records (NNNN-slug.md). |
 | `docs/progress.md` | Dated log, newest last. |
@@ -46,10 +52,14 @@ Contracts that must not break:
 - Restricted mode reads only the root-owned policy file. User files and user Lua never change it (spec/decisions/0002).
 - The minimal build (no `data` feature) has no SQL or table dependencies.
 - The static musl binaries must build for x86_64 and aarch64.
+- Code and test quality rules are in spec/decisions/0006: `#[expect]` with a reason, never `#[allow]`; no
+  `pub` beyond `pub(crate)`; extract at the third copy; zero missed mutants in changed lines.
+- Comments say why, never history, origin or process (spec/decisions/0007). `make comments` checks words.
 
 A decision record is necessary before you:
 
 - Add a runtime dependency (crate) or a flake input.
+- Turn off a lint for the whole crate, or add a mutants exclusion.
 - Change POSIX behavior on purpose (a deviation), or add syntax.
 - Change startup file order, mode detection or the restricted policy format.
 - Change the packaging outputs or supported targets.
@@ -57,8 +67,7 @@ A decision record is necessary before you:
 ## Orchestration (project part)
 
 - Worktree folder: `../pumice-<id>`, branch `<id>`.
-- Before a merge, the orchestrator runs:
-  `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test && nix build .#psh`
+- Before a merge, the orchestrator runs: `nix develop -c make check && nix build .#psh`
 - Static builds (`.#psh-static-*`) run before a release or when a brief touches `flake.nix` or C dependencies.
 - Routing overrides: see docs/model-routing.md.
 

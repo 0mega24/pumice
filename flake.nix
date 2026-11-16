@@ -25,7 +25,6 @@
       forAll = nixpkgs.lib.genAttrs systems;
       overlays = [ (import rust-overlay) ];
 
-      # Shared crane arguments. Only Cargo files and src/ go into the build.
       commonArgs = craneLib: {
         src = craneLib.cleanCargoSource ./.;
         strictDeps = true;
@@ -45,7 +44,7 @@
           args = commonArgs craneLib;
           cargoArtifacts = craneLib.buildDepsOnly args;
 
-          # Static musl build. pkgsCross gives the C cross compiler and linker for later C dependencies.
+          # pkgsCross supplies the C compiler and linker for the musl target.
           static =
             crossConfig:
             let
@@ -105,6 +104,14 @@
           };
           devShell = craneLib.devShell {
             checks = { inherit psh; };
+            packages = with pkgs; [
+              cargo-deny
+              cargo-machete
+              cargo-mutants
+              cargo-nextest
+              gnumake
+              typos
+            ];
           };
         };
 
