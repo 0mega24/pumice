@@ -9,6 +9,7 @@ use crate::word::Literal;
 /// A here-document whose body has not been read yet.
 #[derive(Debug)]
 struct Pending {
+    order: usize,
     delimiter: String,
     quoted: bool,
     strip_tabs: bool,
@@ -20,8 +21,13 @@ type Bodies = std::vec::IntoIter<(Span, Vec<WordPart>)>;
 #[derive(Debug, Default)]
 pub(crate) struct HereDocs {
     pending: Vec<Pending>,
-    bodies: Vec<(Span, Vec<WordPart>)>,
+    bodies: Vec<(usize, Span, Vec<WordPart>)>,
+    count: usize,
 }
+
+/// The here-documents that wait outside a command substitution while it is parsed.
+#[derive(Debug)]
+pub(crate) struct Outer(Vec<Pending>);
 
 /// The delimiter after quote removal. Expansions in the word stay as written (XCU 2.7.4).
 fn delimiter_text(src: &str, parts: &[WordPart], out: &mut String) {
@@ -79,7 +85,9 @@ impl Parser<'_> {
                     | WordPart::DoubleQuoted(..)
             )
         });
+        self.here_docs.count += 1;
         self.here_docs.pending.push(Pending {
+            order: self.here_docs.count,
             delimiter: delimiter.clone(),
             quoted,
             strip_tabs,
@@ -149,7 +157,7 @@ impl Parser<'_> {
         self.push_token(TokenKind::HereDocEnd, end, end_line);
         self.here_docs
             .bodies
-            .push((Span::new(start, end_line), parts));
+            .push((pending.order, Span::new(start, end_line), parts));
         Ok(())
     }
 
@@ -253,7 +261,7 @@ impl Parser<'_> {
 
     /// Moves the bodies that were read into the here-documents of `list`, in source order.
     pub(crate) fn fill_here_docs(&mut self, list: &mut List) {
-        let mut bodies = std::mem::take(&mut self.here_docs.bodies).into_iter();
+        let mut bodies = self.take_bodies();
         fill_list(list, &mut bodies);
     }
 
@@ -261,9 +269,34 @@ impl Parser<'_> {
     /// parser of their own.
     fn fill_parts(&mut self, parts: &mut [WordPart]) -> PResult<()> {
         self.finish_here_docs()?;
-        let mut bodies = std::mem::take(&mut self.here_docs.bodies).into_iter();
+        let mut bodies = self.take_bodies();
         fill_word_parts(parts, &mut bodies);
         Ok(())
+    }
+
+    /// The bodies in the source order of their operators. A body in `$(..)` can be read before
+    /// the body of an earlier operator outside it.
+    fn take_bodies(&mut self) -> Bodies {
+        let mut bodies = std::mem::take(&mut self.here_docs.bodies);
+        bodies.sort_by_key(|(order, ..)| *order);
+        bodies
+            .into_iter()
+            .map(|(_, span, parts)| (span, parts))
+            .collect::<Vec<_>>()
+            .into_iter()
+    }
+
+    /// Takes the here-documents that wait outside a command substitution: a newline inside it
+    /// reads only the bodies of its own operators.
+    pub(crate) fn enter_substitution(&mut self) -> Outer {
+        Outer(std::mem::take(&mut self.here_docs.pending))
+    }
+
+    /// Puts back the here-documents of [`Self::enter_substitution`], before those that still
+    /// wait from inside the substitution.
+    pub(crate) fn leave_substitution(&mut self, outer: Outer) {
+        let inner = std::mem::replace(&mut self.here_docs.pending, outer.0);
+        self.here_docs.pending.extend(inner);
     }
 
     /// Forgets the here-documents of a command that had a syntax error.

@@ -10,7 +10,10 @@ impl Parser<'_> {
         let start = self.pos;
         let _ = self.consume(TokenKind::CommandSubstitution, 2);
         self.enter()?;
-        let program = self.nested_program()?;
+        let outer = self.enter_substitution();
+        let program = self.nested_program();
+        self.leave_substitution(outer);
+        let program = program?;
         let _ = self.consume(TokenKind::CommandSubstitution, 1);
         self.leave();
         Ok(WordPart::CommandSubstitution(

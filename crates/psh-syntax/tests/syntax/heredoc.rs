@@ -722,3 +722,60 @@ fn backquote_in_a_body_unescapes_the_double_quote() {
     };
     assert_eq!(bq.text, "echo \"a\"", "backquote text");
 }
+
+/// The body of `<<B` in the substitution comes first in the source, but `<<A` came first. A
+/// newline inside `$(..)` reads only the bodies of operators inside it, as yash and bash do.
+#[test]
+fn newline_in_a_substitution_reads_only_its_own_bodies() {
+    let src = "cat <<A $(cat <<B\nb\nB\n)\na\nA\n";
+    let program = parse_ok(src);
+    let Command::Simple(simple) = &program.commands[0].items[0].and_or.first.commands[0] else {
+        panic!("simple command expected");
+    };
+    let [_, SimpleItem::Redirect(outer), SimpleItem::Word(word)] = simple.items.as_slice() else {
+        panic!(
+            "name, redirection and word expected, got {:?}",
+            simple.items
+        );
+    };
+    let RedirectKind::HereDoc(outer) = &outer.kind else {
+        panic!("here-document expected")
+    };
+    assert_eq!(describe(&outer.body), ["lit:a\n"], "outer body");
+    let WordPart::CommandSubstitution(_, inner) = &word.parts[0] else {
+        panic!("substitution expected, got {:?}", word.parts);
+    };
+    assert_eq!(
+        describe(&here_docs(inner)[0].body),
+        ["lit:b\n"],
+        "inner body"
+    );
+}
+
+#[test]
+fn operator_in_a_substitution_waits_behind_the_earlier_operator() {
+    let src = "cat <<A; echo $(cat <<B)\na\nA\nb\nB\n";
+    let docs: Vec<Vec<String>> = {
+        let program = parse_ok(src);
+        let mut found: Vec<Vec<String>> = here_docs(&program)
+            .iter()
+            .map(|h| describe(&h.body))
+            .collect();
+        let Command::Simple(echo) = &program.commands[0].items[1].and_or.first.commands[0] else {
+            panic!("simple command expected");
+        };
+        let SimpleItem::Word(word) = &echo.items[1] else {
+            panic!("word expected")
+        };
+        let WordPart::CommandSubstitution(_, inner) = &word.parts[0] else {
+            panic!("substitution expected");
+        };
+        found.extend(here_docs(inner).iter().map(|h| describe(&h.body)));
+        found
+    };
+    assert_eq!(
+        docs,
+        [vec!["lit:a\n".to_owned()], vec!["lit:b\n".to_owned()]],
+        "bodies in order"
+    );
+}
