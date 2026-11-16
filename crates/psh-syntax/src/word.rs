@@ -110,7 +110,6 @@ impl Parser<'_> {
             }
             literal.flush(self, &mut parts);
             let part = match c {
-                '\\' if mode.in_double_quotes() => self.quoted_brace_escape(),
                 '\\' => self.escape(),
                 '\'' => self.single_quoted()?,
                 '"' => self.double_quoted()?,
@@ -158,13 +157,6 @@ impl Parser<'_> {
     fn quoted_brace_escape_char(&self) -> Option<char> {
         self.quoted_escape_char()
             .or_else(|| self.rest().strip_prefix("\\}").map(|_| '}'))
-    }
-
-    fn quoted_brace_escape(&mut self) -> WordPart {
-        let quoted = self.quoted_brace_escape_char().unwrap_or('\\');
-        let start = self.pos;
-        let _ = self.consume(TokenKind::Escape, 2);
-        WordPart::Escaped(Span::new(start, self.pos), quoted)
     }
 
     fn single_quoted(&mut self) -> PResult<WordPart> {
