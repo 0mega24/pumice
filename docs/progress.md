@@ -6,3 +6,4 @@ Dated log, newest last. One line for each session.
 - 2026-11-15: Pushed to origin. Added lint, format and test-quality setup from lode (decision 0006), Makefile, CLI tests.
 - 2026-11-15: Design rounds done. Decisions 0008-0019, roadmap, v1 checklist, 3-crate workspace, bd epics M1-M7.
 - 2026-11-16: Brief 0001: POSIX harness (`make posix`, `make posix-record`), 102 own XCU tests, yash and smoosh flake inputs.
+- 2026-11-16: M1 parser done: psh-syntax lexer and parser (0002), 303 tests, 0 missed mutants. Test time budget in 0006; make check 142 s.
