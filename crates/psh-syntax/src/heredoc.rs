@@ -45,8 +45,7 @@ fn delimiter_text(src: &str, parts: &[WordPart], out: &mut String) {
 
 /// True when the line continues on the next line: it ends in an odd number of backslashes.
 fn continues(line: &str) -> bool {
-    let slashes = line.len() - line.trim_end_matches('\\').len();
-    slashes % 2 == 1
+    line.bytes().rev().take_while(|b| *b == b'\\').count() % 2 == 1
 }
 
 /// Joins literal parts that are next to each other, for example the lines around removed tabs.
@@ -114,7 +113,9 @@ impl Parser<'_> {
                 self.push_token(TokenKind::HereDocBody, start, self.pos);
                 return Err(self.unclosed(start, "here-document has no end line"));
             }
-            self.pos += line.len();
+            for _ in line.chars() {
+                let _ = self.bump();
+            }
             let text = line.strip_suffix('\n').unwrap_or(line);
             let text = if pending.strip_tabs && !continued {
                 text.trim_start_matches('\t')
@@ -194,9 +195,11 @@ impl Parser<'_> {
         loop {
             if line_start && strip_tabs {
                 literal.flush(self, &mut parts);
-                let tabs = self.rest().len() - self.rest().trim_start_matches('\t').len();
-                self.push_token(TokenKind::HereDocBody, self.pos, self.pos + tabs);
-                self.pos += tabs;
+                let tabs_start = self.pos;
+                while self.peek_raw() == Some('\t') {
+                    let _ = self.bump();
+                }
+                self.push_token(TokenKind::HereDocBody, tabs_start, self.pos);
             }
             line_start = false;
             self.skip_continuations();

@@ -697,3 +697,17 @@ fn removed_tabs_are_inside_the_span_of_the_joined_literal() {
         "span from the first to the last kept byte"
     );
 }
+
+#[test]
+fn bodies_of_a_command_with_an_error_are_not_given_to_the_next_command() {
+    let src = "cat <<A; fi\na\nA\ncat <<B\nb\nB\n";
+    let parse = parse(src);
+    assert_eq!(parse.errors.len(), 1, "one error, got {:?}", parse.errors);
+    let found = here_docs(&parse.program);
+    assert_eq!(found.len(), 1, "only the second command is in the tree");
+    assert_eq!(
+        describe(&found[0].body),
+        ["lit:b\n"],
+        "the body of its own here-document"
+    );
+}
