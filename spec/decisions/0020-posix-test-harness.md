@@ -1,0 +1,49 @@
+# 0020: POSIX test harness
+
+Status: accepted, 2026-11-16
+
+## Context
+
+0008 defines "100% POSIX" as a pass on the yash POSIX tests, the smoosh tests and our own XCU chapter 2 tests.
+0006 says that expected output is recorded from dash. The suites need a pinned source, a runner and rules for
+skips, so that the pass rate can not be made higher by a change to the tests.
+
+## Decision
+
+Sources:
+
+| Suite | Source | Pin | Unit counted |
+|---|---|---|---|
+| yash | flake input `github:magicant/yash`, `flake = false`, files `tests/*-p.tst` | tag 2.61 | test case |
+| smoosh | flake input `github:mgree/smoosh`, `flake = false`, files `tests/shell/*.test` | cc67dbe | test file |
+| own | `tests/posix/<section>/<name>.sh` in this repo | | test file |
+
+- No file from the yash or smoosh repos is copied into this repo (yash is GPL-2.0).
+- The dev shell and the crane test derivation set `PUMICE_YASH_TESTS` and `PUMICE_SMOOSH_TESTS`. Rust tests
+  read the corpus through these variables.
+- `dash` and `yash` from nixpkgs are in the dev shell and in the test inputs as reference shells.
+
+Own tests:
+
+- Each test has `<name>.out` (stdout) and `<name>.status` (exit status). Stderr is not compared, because the
+  message text is not specified by POSIX. A `<name>.stderr` marker means "stderr must not be empty".
+- `make posix-record` writes the expected files from dash. A feature that dash does not have is recorded from
+  yash and listed in `tests/posix/record-with-yash.txt`. Expected files are never written by hand.
+- If dash and yash differ, the POSIX text decides, and the test's first comment line names the section.
+
+Runner:
+
+- `tests/posix/run.sh`, POSIX sh, run with dash. `make posix` runs it against `PSH` (default
+  `target/debug/psh`) and prints the pass rate of each suite. It exits 0 only at 100% on all suites.
+- Each test runs under `timeout 10`. A timeout is a failure.
+- `make posix` is not in `make check` until the M1 exit check passes.
+
+Skips:
+
+- `tests/posix/skip.txt`: suite, test and the POSIX section that shows the test is outside POSIX.1-2024.
+- A skip is permitted only when the test uses a feature outside POSIX.1-2024, or when the POSIX text shows the
+  expected output is wrong. The orchestrator approves each entry.
+
+## Consequences
+
+- A suite update is a change to `flake.lock` and must not lower the pass rate without a reason in the commit.
