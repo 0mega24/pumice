@@ -1,0 +1,25 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.rs]
+max_line_length = 100
+
+[{Makefile,*.mk}]
+indent_style = tab
+
+[*.{nix,lua,toml,json,yml,yaml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[tests/posix/**.{out,status}]
+insert_final_newline = false
+trim_trailing_whitespace = false

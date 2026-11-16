@@ -1,33 +1,58 @@
-.PHONY: check comments fmt fmt-check clippy test deny machete typos mutants mutants-all flake-check static posix posix-record
+.PHONY: build run test lint fmt fmt-check check check-steps clean clippy comments deny machete typos mutants mutants-all flake-check static posix posix-record
+
+# Every build and test runs at low CPU and IO priority, so the desktop stays usable while
+# worktrees build. LOWPRIO=0 turns it off (benchmarks).
+LOWPRIO ?= 1
+ifeq ($(LOWPRIO),1)
+$(shell renice -n 19 -p $$PPID >/dev/null 2>&1; ionice -c 3 -p $$PPID >/dev/null 2>&1)
+endif
+# Use the dev shell when not in it already.
+ifeq ($(IN_NIX_SHELL),)
+DEV ?= nix develop -c
+endif
 
 CHECK_STEPS = fmt-check comments clippy test machete typos deny mutants
 check:
+	$(DEV) $(MAKE) --no-print-directory check-steps
+
+check-steps:
 	@for step in $(CHECK_STEPS); do \
 		start=$$(date +%s); \
 		$(MAKE) --no-print-directory $$step || exit 1; \
 		echo "== $$step $$(( $$(date +%s) - start )) s"; \
 	done
 
+build:
+	$(DEV) cargo build --workspace --locked
+
+run:
+	$(DEV) cargo run -q -p psh --locked -- $(ARGS)
+
+lint: clippy comments typos machete
+
+clean:
+	rm -rf target result result-*
+
 fmt:
-	cargo fmt --all
+	$(DEV) cargo fmt --all
 
 fmt-check:
-	cargo fmt --all --check
+	$(DEV) cargo fmt --all --check
 
 clippy:
-	cargo clippy --workspace --all-targets --locked -- -D warnings
+	$(DEV) cargo clippy --workspace --all-targets --locked -- -D warnings
 
 test:
-	cargo nextest run --workspace --locked --no-tests=pass
+	$(DEV) cargo nextest run --workspace --locked --no-tests=pass
 
 deny:
-	cargo deny check
+	$(DEV) cargo deny check
 
 machete:
-	cargo machete
+	$(DEV) cargo machete
 
 typos:
-	typos
+	$(DEV) typos
 
 COMMENT_FILES = '*.rs' '*.toml' '*.nix' '*.sh' Makefile
 COMMENT_START = (//|^[[:space:]]*\#([[:space:]]|$$))
@@ -41,12 +66,12 @@ MUTANTS_DIR = target/mutants-diff
 mutants:
 	mkdir -p $(MUTANTS_DIR)
 	git diff $(BASE) -- '*.rs' > $(MUTANTS_DIR)/changes.diff
-	ulimit -v 2000000; if [ -s $(MUTANTS_DIR)/changes.diff ]; then \
-		env -u CARGO_TARGET_DIR cargo mutants -j 3 --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR); \
+	if [ -s $(MUTANTS_DIR)/changes.diff ]; then \
+		$(DEV) sh -c 'ulimit -v 2000000; exec env -u CARGO_TARGET_DIR cargo mutants -j 3 --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR)'; \
 	else echo "mutants: no Rust changes since $(BASE)"; fi
 
 mutants-all:
-	ulimit -v 2000000; env -u CARGO_TARGET_DIR cargo mutants -j 3 --output target/mutants-all
+	$(DEV) sh -c 'ulimit -v 2000000; exec env -u CARGO_TARGET_DIR cargo mutants -j 3 --output target/mutants-all'
 
 flake-check:
 	nix flake check
@@ -56,7 +81,7 @@ static:
 
 PSH ?= $(or $(CARGO_TARGET_DIR),target)/debug/psh
 posix:
-	dash tests/posix/run.sh $(PSH)
+	$(DEV) dash tests/posix/run.sh $(PSH)
 
 posix-record:
-	dash tests/posix/record.sh
+	$(DEV) dash tests/posix/record.sh

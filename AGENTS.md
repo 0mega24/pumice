@@ -9,16 +9,18 @@ docs/v1-checklist.md. Tasks: `bd ready`.
 
 ## Build and test
 
-Enter the dev shell first: `nix develop`. Do not install tools globally.
+The verbs enter the dev shell (`nix develop -c`) when you are not in it. Do not install tools globally.
 
 | Job | Command |
 |---|---|
 | Merge check (all below) | `make check` |
-| Build (debug) | `cargo build` |
+| Build (debug) | `make build` |
+| Run psh | `make run ARGS='-c "echo hi"'` |
 | Test | `make test` (cargo nextest) |
-| Lint | `make clippy` |
+| Lint | `make lint` (clippy, comments, typos, machete) |
 | Format | `make fmt` / `make fmt-check` |
-| Unused crates, typos, licenses | `make machete`, `make typos`, `make deny` |
+| Licenses and advisories | `make deny` |
+| Remove build output | `make clean` |
 | Mutation test of the diff | `make mutants` (BASE=origin/main) |
 | Mutation test, full | `make mutants-all` |
 | POSIX suites (yash, smoosh, own) | `make posix` (`PSH=path`, default `target/debug/psh`) |
@@ -28,9 +30,10 @@ Enter the dev shell first: `nix develop`. Do not install tools globally.
 | Nix build, static aarch64 | `nix build .#psh-static-aarch64` |
 | All flake checks | `nix flake check` |
 
-Long runs (static builds, `nix flake check`): `hc run --bg --rm --name test -- <cmd>`, then `hc wait test`.
+Long runs (`make check`, static builds, `nix flake check`):
+`hc run --bg --rm --name check-<id> -- ~/.config/herdr-core/sigclear make check`, then `hc wait check-<id>`.
 
-Worktree workers share one build folder: `export CARGO_TARGET_DIR=/home/omega24/projects/pumice/target`.
+Each worktree builds in its own `target/`. Do not set `CARGO_TARGET_DIR`.
 
 ## Folder map
 
