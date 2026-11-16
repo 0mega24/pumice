@@ -392,12 +392,19 @@ fn backquote_error_at_the_end_of_its_text_points_at_the_closing_backquote() {
 fn backquote_nesting_counts_toward_the_depth_limit() {
     let src = format!(
         "echo {}`echo $(a)`{}",
-        "$(echo ".repeat(199),
-        ")".repeat(199)
+        "$(echo ".repeat(98),
+        ")".repeat(98)
     );
     assert_eq!(
         first_error(&src).kind,
         ErrorKind::TooDeep,
         "depth of the text inside the backquote"
     );
+}
+
+#[test]
+fn double_open_parenthesis_with_a_nested_group_is_checked_at_its_own_level() {
+    // `$(( (b)) )` is a subshell in a subshell, because the first `))` pair closes a nested group.
+    let program = substitution("echo $(( (b)) )");
+    assert_eq!(program.commands.len(), 1, "one command: {program:?}");
 }
