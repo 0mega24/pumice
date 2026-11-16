@@ -42,11 +42,11 @@ mutants:
 	mkdir -p $(MUTANTS_DIR)
 	git diff $(BASE) -- '*.rs' > $(MUTANTS_DIR)/changes.diff
 	ulimit -v 2000000; if [ -s $(MUTANTS_DIR)/changes.diff ]; then \
-		cargo mutants -j 3 --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR); \
+		env -u CARGO_TARGET_DIR cargo mutants -j 3 --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR); \
 	else echo "mutants: no Rust changes since $(BASE)"; fi
 
 mutants-all:
-	ulimit -v 2000000; cargo mutants -j 3 --output target/mutants-all
+	ulimit -v 2000000; env -u CARGO_TARGET_DIR cargo mutants -j 3 --output target/mutants-all
 
 flake-check:
 	nix flake check
