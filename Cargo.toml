@@ -1,8 +1,10 @@
-[package]
-name = "pumice"
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
-description = "A POSIX-like shell with Lua config, a script mode and a restricted mode"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/0mega24/pumice"
 readme = "README.md"
@@ -10,13 +12,7 @@ keywords = ["shell", "posix", "lua", "cli"]
 categories = ["command-line-utilities"]
 publish = false
 
-[[bin]]
-name = "psh"
-path = "src/main.rs"
-
-[dependencies]
-
-[lints.rust]
+[workspace.lints.rust]
 unsafe_code = "deny"
 missing_docs = "deny"
 unreachable_pub = "deny"
@@ -27,7 +23,7 @@ unused_results = "deny"
 let_underscore_drop = "deny"
 missing_debug_implementations = "deny"
 
-[lints.clippy]
+[workspace.lints.clippy]
 pedantic = { level = "deny", priority = -1 }
 cargo = { level = "deny", priority = -1 }
 multiple_crate_versions = "allow"

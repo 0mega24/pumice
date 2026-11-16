@@ -1,0 +1,28 @@
+# 0014: IPC control socket
+
+Status: accepted, 2026-11-15
+
+## Context
+
+Running interactive shells must reload config, take variable changes and events, and report their state.
+
+## Decision
+
+- Only interactive shells listen. `psh.opt.ipc = false` turns it off.
+- Socket: `$XDG_RUNTIME_DIR/pumice/<pid>.sock`. The folder has mode 0700 and the socket 0600.
+- Each connection is checked with `SO_PEERCRED`. A peer with another uid is refused.
+- Protocol: JSON lines. Request `{"id": n, "op": "...", "args": {...}}`, reply `{"id": n, "ok": ..., "error":
+  "..."}`.
+- Operations:
+  - `reload` (`lua`, `rc` or `all`).
+  - `set` (`var` or `env`, name, value).
+  - `event` (name, data): calls the Lua handlers for that event.
+  - `query`: pid, tty, cwd, running job, last status.
+- `reload`, `set` and `event` run at the next prompt, never during a command. `query` replies at once.
+- `psh ctl [--pid N | --all] <op> ...` is the client.
+- At start, the shell removes stale sockets in the folder: only sockets owned by the same uid that refuse a
+  connection.
+
+## Consequences
+
+- The socket is not used in script, agent or restricted mode.

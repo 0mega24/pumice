@@ -18,21 +18,21 @@ line editor, static binaries for all Linux distros, cross-arch builds, and a mem
 
 ## Decision
 
-Use Rust, edition 2024. The crate is `pumice` and the binary is `psh`.
+Use Rust, edition 2024. The project is `pumice` and the binary is `psh`. The code is a workspace (0006).
 
 Planned crates (each needs its own record when it is added):
 
 | Part | Crate | Note |
 |---|---|---|
-| Parser | none (hand-written) | Shell lexing depends on context. Use `brush` as a reference only. |
-| Line editor | `reedline` | Hints, highlighting, menus, vi and emacs modes. |
+| Parser | none (hand-written, crate `psh-syntax`) | Shell lexing depends on context. Use `brush` as a reference only. |
+| Line editor | none (own, crate `psh-editor`) | Needs kitty keyboard protocol, OSC 133, async segments (0009). |
 | Lua | `mlua`, feature `lua54` + `vendored` | No system Lua. |
 | Syscalls | `nix` | fork, exec, setpgid, tcsetpgrp, signals. |
 | Arguments | `lexopt` | POSIX flags such as `-e` and `+e`. |
 | Errors | `thiserror` | |
-| SQL (feature `data`) | `rusqlite`, feature `bundled` | See 0004. |
+| SQL (feature `data` only) | `rusqlite`, feature `bundled` | See 0004. History does not use SQL (0011). |
 
 ## Consequences
 
 - C dependencies (Lua, SQLite) need a C compiler for each target. The flake supplies it (0005).
-- Conformance tests: use the Oils spec tests and the POSIX shell specification as references.
+- Conformance tests: see 0008.

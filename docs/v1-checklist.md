@@ -1,0 +1,67 @@
+# v1 checklist
+
+Each line is one feature. "Proof" names the test that shows it works. A line is done only when that test
+exists and passes. Workers replace `-` with the test path.
+
+| M | Feature | Proof |
+|---|---|---|
+| M1 | Lossless lexer: tokens give back the exact input; incomplete input does not fail | - |
+| M1 | Parser for all of XCU 2.10 grammar, errors with line and column | - |
+| M1 | Quoting: backslash, single, double, `$'..'` held for L2 | - |
+| M1 | Parameter expansion, all XCU 2.6.2 forms | - |
+| M1 | Command substitution `$(..)` and backquotes | - |
+| M1 | Arithmetic expansion `$(( ))` with checked arithmetic | - |
+| M1 | Tilde expansion, field splitting with `IFS`, pathname expansion, quote removal | - |
+| M1 | Simple commands, pipelines, `&&`/`\|\|`, lists, `&`, subshells, groups | - |
+| M1 | `if`, `while`, `until`, `for`, `case`, functions | - |
+| M1 | Redirections: `<`, `>`, `>>`, `>\|`, `<>`, `<&`, `>&`, here documents | - |
+| M1 | All POSIX special builtins and the shell builtins of XCU chapter 3 | - |
+| M1 | `set` options: `-e`, `-u`, `-x`, `-f`, `-n`, `-v`, `-C`, `-a`, `-b`, `-m`, `-o pipefail` | - |
+| M1 | `trap` and signal handling for scripts | - |
+| M1 | Exit status rules of XCU 2.8.2 | - |
+| M2 | Job control: process groups, `fg`, `bg`, `jobs`, `wait`, Ctrl-Z, Ctrl-C | - |
+| M2 | Raw mode is restored on exit, on suspend and before each command | - |
+| M2 | emacs and vi keymaps with named actions | - |
+| M2 | Multi-line edit, wide characters, resize | - |
+| M2 | Syntax highlighting from `psh-syntax`; unknown commands marked | - |
+| M2 | Autosuggestions from history and completions | - |
+| M2 | History file with metadata, shared between sessions, `ignore_dups`, `ignore_space` | - |
+| M2 | `psh history import zsh\|bash\|fish` | - |
+| M2 | kitty keyboard protocol, with fallback | - |
+| M2 | OSC 133 and OSC 7 | - |
+| M2 | Transient prompt | - |
+| M2 | Async prompt segments | - |
+| M3 | Startup files and modes as in the 0003 table; `--pure` | - |
+| M3 | `.pshrc` guard: top-level `return`, `is-interactive` | - |
+| M3 | Lua: prompt and theme | - |
+| M3 | Lua: keybinds and editor options | - |
+| M3 | Lua: hooks (`startup`, `prompt`, `pre_exec`, `post_exec`, `cd`, `history_add`, `exit`) | - |
+| M3 | Lua: commands, aliases, abbreviations, options, variables, `psh.run`, `psh.spawn` | - |
+| M3 | Lua errors print file and line; the shell continues | - |
+| M3 | Completion specs with all fish `complete` features; file fallback | - |
+| M3 | Completion menu with descriptions | - |
+| M3 | Plugin manager: add, update, remove, list; lock file; lazy load | - |
+| M3 | Integrations: starship, zoxide, fzf, direnv, atuin | - |
+| M3 | Self-documenting functions (`## name: text`) can be listed | - |
+| M4 | L2 bash features of 0008 | - |
+| M4 | L3 zsh features of 0008 | - |
+| M4 | Compat corpus: nvm.sh, bash-completion, asdf, sdkman, conda hook | - |
+| M5 | `--agent` defaults, JSON errors, trace | - |
+| M5 | Limits: run timeout, command timeout, output cap, rlimits | - |
+| M5 | `--clean-env` and `--env` | - |
+| M5 | Restricted: policy file ownership checks | - |
+| M5 | Restricted: profile selection order | - |
+| M5 | Restricted: each forbidden action is refused | - |
+| M5 | Restricted: `SSH_ORIGINAL_COMMAND` checked as plain words | - |
+| M5 | Restricted: Landlock, seccomp, network and private tmp layers | - |
+| M5 | Restricted: syslog of each command | - |
+| M6 | IPC socket: permissions and `SO_PEERCRED` refusal of other uids | - |
+| M6 | `psh ctl` reload, set, event, query; changes apply at the prompt | - |
+| M6 | `\|>` pipeline, data commands, table output, JSON lines to pipes and files | - |
+| M6 | `sql` with SQLite; minimal build gives a clear error for `\|>` | - |
+| M6 | `--posix` turns off `\|>`, L2 and L3 | - |
+| M7 | `psh-full` and static `-full` builds | - |
+| M7 | Release tarballs, AUR, deb, rpm | - |
+| M7 | home-manager and NixOS modules | - |
+| M7 | Man page | - |
+| M7 | Budgets of 0017 met | - |

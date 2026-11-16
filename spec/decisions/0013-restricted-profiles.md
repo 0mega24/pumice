@@ -1,0 +1,58 @@
+# 0013: Restricted profiles
+
+Status: accepted, 2026-11-15
+
+## Context
+
+Restricted mode serves ssh forced commands, LLM agent sandboxes, kiosk users, guest ssh and non-interactive
+ssh commands. Each needs different limits.
+
+## Decision
+
+Policy files: `/etc/pumice/restricted.toml` and `/etc/pumice/restricted.d/*.toml`, root-owned (0002).
+
+Profile selection, first match wins:
+
+1. `--profile NAME` (for `command="psh --profile NAME"` in `authorized_keys`).
+2. argv[0] `rpsh-NAME`.
+3. A `match` rule: user, group, ssh or not (`SSH_CONNECTION`), a terminal or not, `SSH_ORIGINAL_COMMAND` set or
+   not.
+4. No match: the shell refuses to start.
+
+Schema:
+
+```toml
+[profile.backup]
+match = { user = ["backup"], ssh = true }
+interactive = false
+commands = [{ path = "/usr/bin/rsync", args = ["--server", "*"] }]
+pipes = false
+paths = { read = ["/srv/data"], write = [] }
+env = { keep = ["LANG"], set = { PATH = "/usr/bin" } }
+layers = { landlock = "required", seccomp = "default", net = false, tmp = "private" }
+```
+
+Rules in every profile:
+
+- Commands only from `commands`, matched by absolute path and argument patterns.
+- No functions, aliases, Lua, `exec`, `eval`, `source`, subshells or command substitution.
+- No redirections, unless the profile lists paths for them.
+- `cd` only inside `paths.read`.
+- No change to `PATH`, `ENV`, `SHELL`, `BASH_ENV`, `LD_*` or `IFS`.
+- `SSH_ORIGINAL_COMMAND` is parsed by `psh-syntax` as plain words only (no expansion), then checked against
+  `commands`.
+
+Layers, set for each profile:
+
+- `landlock`: `off`, `best-effort` or `required`. The file system access is limited to `paths`. Child
+  processes inherit it.
+- `seccomp`: `off`, `default` (a deny list of dangerous syscalls) or a named list.
+- `net = false` and `tmp = "private"` use user and network/mount namespaces.
+- If a `required` layer is not available on the kernel, the shell refuses to start.
+
+Each command is logged to syslog with the profile name, user and argv.
+
+## Consequences
+
+- seccomp and namespaces need crates. They are added with their own records.
+- The NixOS module writes profiles to `/etc/pumice/restricted.d` (0018).

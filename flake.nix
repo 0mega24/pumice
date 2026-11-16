@@ -26,6 +26,8 @@
       overlays = [ (import rust-overlay) ];
 
       commonArgs = craneLib: {
+        pname = "pumice";
+        inherit (craneLib.crateNameFromCargoToml { cargoToml = ./Cargo.toml; }) version;
         src = craneLib.cleanCargoSource ./.;
         strictDeps = true;
       };

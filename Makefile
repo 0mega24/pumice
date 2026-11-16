@@ -9,10 +9,10 @@ fmt-check:
 	cargo fmt --all --check
 
 clippy:
-	cargo clippy --all-targets --locked -- -D warnings
+	cargo clippy --workspace --all-targets --locked -- -D warnings
 
 test:
-	cargo nextest run --locked --no-tests=pass
+	cargo nextest run --workspace --locked --no-tests=pass
 
 deny:
 	cargo deny check

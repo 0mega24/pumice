@@ -26,8 +26,13 @@ Formatting and lints:
 
 Dead and redundant code:
 
-- One binary crate. Items are private or `pub(crate)` (`unreachable_pub`). In a binary crate the compiler finds
-  every unused item, and `unused` is denied. Split a library crate out only with a decision record.
+- A workspace with three crates: `psh` (binary), `psh-syntax` (lexer, parser, syntax tree) and `psh-editor`
+  (line editor). A new crate needs a decision record.
+- In `psh`, items are private or `pub(crate)` (`unreachable_pub`), so the compiler finds every unused item.
+- `psh-syntax` and `psh-editor` export only what `psh` uses. All crates have `publish = false`.
+- Unused `pub` items in a library crate are not found by the compiler. Mutation testing finds them when no test
+  uses them, and `cargo machete` finds unused crates. Review checks each new `pub` item.
+- Lints are set once in `[workspace.lints]`. Each crate has `[lints] workspace = true`.
 - Rule of three: extract shared code at the third copy, not before. No speculative helpers or traits.
 - Before you add a helper, search for an existing one (`rg`). A reviewer rejects a near-duplicate.
 

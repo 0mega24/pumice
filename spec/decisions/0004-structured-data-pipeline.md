@@ -29,7 +29,8 @@ cat log.json |> from jsonl |> select ts level |> to csv | gzip > out.gz
 
 Build:
 
-- Cargo feature `data`, off by default. Nix packages `psh` (minimal) and `psh-full` (with `data`).
+- Part of v1 (0019). Cargo feature `data`, off by default.
+- Nix packages `psh` (minimal) and `psh-full` (with `data`).
 - SQL engine: SQLite through `rusqlite` with `bundled` (about 1 MB). Polars or DuckDB can come later as a plugin.
 
 POSIX deviation:

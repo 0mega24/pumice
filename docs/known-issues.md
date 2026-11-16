@@ -6,3 +6,5 @@ Gotchas and open problems. Remove an entry when it is fixed.
   See spec/decisions/0005.
 - `a |> b` is valid POSIX today (pipe into an empty command that creates file `b`). `--posix` must turn off
   `|>`. See spec/decisions/0004.
+- "100% POSIX" is defined by the yash, smoosh and own test set. The Open Group suite is not freely
+  available. See spec/decisions/0008.

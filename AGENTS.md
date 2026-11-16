@@ -1,10 +1,11 @@
 # pumice
 
-pumice is a POSIX-like shell in Rust. The binary is `psh`.
-One binary has three modes: interactive (fish-like QoL, Lua config), script (`-c`, files, `--pure`) and
-restricted (allowlist policy, rrsh-like). An optional `|>` pipeline gives structured data, tables and SQL.
+pumice is a POSIX shell in Rust, with bash and zsh extensions, made to be a daily login shell. The binary is
+`psh`. Modes: interactive (own line editor, Lua config, plugins), script, agent (`--agent`) and restricted
+(profiles with sandbox layers). An optional `|>` pipeline gives structured data and SQL.
 
-Status: skeleton. The binary builds and does nothing yet. See docs/progress.md.
+Status: design done (spec/decisions/0001-0019), code is a skeleton. Plan: docs/roadmap.md. Feature list:
+docs/v1-checklist.md. Tasks: `bd ready`.
 
 ## Build and test
 
@@ -33,11 +34,14 @@ Worktree workers share one build folder: `export CARGO_TARGET_DIR=/home/omega24/
 
 | Path | Content |
 |---|---|
-| `src/` | Shell source. `main.rs` is the entry point. |
-| `tests/` | Black-box tests of the `psh` binary. |
-| `Makefile` | Check targets. Lint config: `Cargo.toml [lints]`, `clippy.toml`, `rustfmt.toml`, `deny.toml`, `typos.toml`, `.cargo/mutants.toml`. |
+| `crates/psh/` | The binary: modes, expansions, executor, builtins, Lua, jobs, policy. `tests/` has black-box tests. |
+| `crates/psh-syntax/` | Lossless lexer, parser and syntax tree. Used by the executor and by highlighting. |
+| `crates/psh-editor/` | Line editor and terminal protocols. |
+| `Makefile` | Check targets. Lint config: `Cargo.toml [workspace.lints]`, `clippy.toml`, `rustfmt.toml`, `deny.toml`, `typos.toml`, `.cargo/mutants.toml`. |
 | `flake.nix` | Dev shell, packages (native and static musl), checks. |
 | `spec/decisions/` | Numbered decision records (NNNN-slug.md). |
+| `docs/roadmap.md` | Milestones M1-M7 and their exit checks. |
+| `docs/v1-checklist.md` | Each v1 feature and the test that proves it. |
 | `docs/progress.md` | Dated log, newest last. |
 | `docs/known-issues.md` | Gotchas and open problems. |
 | `docs/briefs/` | Worker briefs and reports. |
@@ -49,7 +53,11 @@ Contracts that must not break:
 
 - `|` is always a POSIX byte pipe. Structured data uses `|>` only (spec/decisions/0004).
 - Script mode never reads `config.lua`. `--pure` reads no startup file (spec/decisions/0003).
-- Restricted mode reads only the root-owned policy file. User files and user Lua never change it (spec/decisions/0002).
+- Restricted mode reads only root-owned policy files. User files, Lua and plugins never change it (0002, 0013).
+- `--agent` never reads startup files or plugins. Its JSON error and trace schemas are a contract (0012).
+- The IPC socket accepts only the same uid (`SO_PEERCRED`) and exists only in interactive mode (0014).
+- Plugins load only in interactive mode. pumice never runs a binary from a plugin download (0015).
+- `psh-syntax` stays lossless and accepts incomplete input (0009).
 - The minimal build (no `data` feature) has no SQL or table dependencies.
 - The static musl binaries must build for x86_64 and aarch64.
 - Code and test quality rules are in spec/decisions/0006: `#[expect]` with a reason, never `#[allow]`; no
@@ -66,8 +74,11 @@ A decision record is necessary before you:
 
 ## Orchestration (project part)
 
+- Working model: the user oversees, workers build. The orchestrator checks each job itself (below) and reads
+  the diff. There is no separate reviewer step. No CI: all checks run locally (0018).
 - Worktree folder: `../pumice-<id>`, branch `<id>`.
 - Before a merge, the orchestrator runs: `nix develop -c make check && nix build .#psh`
+- A brief that adds a feature also fills its Proof cell in docs/v1-checklist.md.
 - Static builds (`.#psh-static-*`) run before a release or when a brief touches `flake.nix` or C dependencies.
 - Routing overrides: see docs/model-routing.md.
 

@@ -1,0 +1,32 @@
+# 0012: Agent mode
+
+Status: accepted, 2026-11-15
+
+## Context
+
+LLM agents and tools need a shell that is reproducible, strict, machine-readable and limited.
+
+## Decision
+
+`psh --agent` is script mode with these defaults:
+
+- No startup files (as `--pure`) and no plugins.
+- `errexit`, `nounset` and `pipefail` are on. A script can turn them off with `set +e`, and so on.
+- `--json-errors`: errors go to stderr as JSON lines:
+  `{"type": "error", "kind": "parse|exec|status|timeout|limit", "line": n, "col": n, "command": "...",
+  "status": n, "message": "..."}`.
+- Trace: `--trace FILE` or `--trace-fd N` writes one JSON line for each command:
+  `{"type": "cmd", "argv": [...], "cwd": "...", "start": <unix ms>, "dur_ms": n, "status": n}`.
+- Limits:
+  - `--timeout SECS` for the whole run, `--cmd-timeout SECS` for each command. On timeout, the process group
+    gets `SIGTERM`, then `SIGKILL` after 2 seconds. Exit status 124, as `timeout(1)`.
+  - `--max-output BYTES` for each command. The output is cut, a marker line is added, and an error is
+    written.
+  - `--rlimit cpu=N,as=N,nofile=N` through `setrlimit`.
+- Environment: inherited by default. `--clean-env` keeps only `PATH`, `HOME`, `LANG`, `TERM` and the variables
+  given with `--env NAME`.
+
+## Consequences
+
+- Plain `psh -c` keeps POSIX defaults. Agent mode is opt-in.
+- The JSON schemas are a contract. A change needs a new decision record.
