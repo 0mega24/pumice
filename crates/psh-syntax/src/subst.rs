@@ -43,7 +43,6 @@ impl Parser<'_> {
     /// is a command substitution that starts with a subshell (XCU 2.6.3).
     pub(crate) fn arithmetic_or_substitution(&mut self) -> PResult<WordPart> {
         let mut depth = 0_usize;
-        let mut inner = 0_usize;
         let mut ahead = self.cooked().skip(3).peekable();
         let arithmetic = loop {
             match ahead.next() {
@@ -53,7 +52,6 @@ impl Parser<'_> {
                 Some(')') => depth -= 1,
                 Some(_) => {}
             }
-            inner += 1;
         };
         if !arithmetic {
             return self.command_substitution();
@@ -61,16 +59,29 @@ impl Parser<'_> {
         self.skip_continuations();
         let start = self.pos;
         self.open(TokenKind::Arithmetic);
-        let mut text = String::new();
-        for i in 0..inner + 5 {
+        for _ in 0..3 {
             self.skip_continuations();
-            let Some(c) = self.bump() else {
-                return Err(self.unclosed(start, "unterminated arithmetic expansion"));
-            };
-            if (3..inner + 3).contains(&i) {
-                text.push(c);
+            let _ = self.bump();
+        }
+        let mut text = String::new();
+        let mut open = 0_usize;
+        loop {
+            self.skip_continuations();
+            match self.bump() {
+                None => return Err(self.unclosed(start, "unterminated arithmetic expansion")),
+                Some(')') if open == 0 => break,
+                Some(c) => {
+                    match c {
+                        '(' => open += 1,
+                        ')' => open -= 1,
+                        _ => {}
+                    }
+                    text.push(c);
+                }
             }
         }
+        self.skip_continuations();
+        let _ = self.bump();
         let _ = self.close();
         Ok(WordPart::Arithmetic(Span::new(start, self.pos), text))
     }
@@ -136,7 +147,6 @@ impl Parser<'_> {
         }
         let _ = self.close();
         offsets.push(self.pos - 1);
-        offsets.resize(text.len() + 1, self.pos - 1);
         let mut inner = Parser::new(&text, 0);
         inner.eof_incomplete = false;
         inner.depth = self.depth + 1;

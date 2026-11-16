@@ -360,3 +360,44 @@ fn open_arithmetic_is_incomplete() {
         assert_eq!(first_error(src).kind, ErrorKind::Incomplete, "{src:?}");
     }
 }
+
+#[test]
+fn command_substitution_program_spans_its_commands() {
+    let src = "echo $( a; b)";
+    let program = substitution(src);
+    assert_eq!(
+        text(src, program.span),
+        "a; b",
+        "span of the nested program"
+    );
+}
+
+#[test]
+fn backquote_error_at_the_end_of_its_text_points_at_the_closing_backquote() {
+    let src = "echo `a &&`";
+    let error = first_error(src);
+    assert_eq!(
+        error.kind,
+        ErrorKind::Unexpected,
+        "the text ends after `&&`"
+    );
+    assert_eq!(
+        error.offset,
+        src.len() - 1,
+        "offset of the closing backquote"
+    );
+}
+
+#[test]
+fn backquote_nesting_counts_toward_the_depth_limit() {
+    let src = format!(
+        "echo {}`echo $(a)`{}",
+        "$(echo ".repeat(199),
+        ")".repeat(199)
+    );
+    assert_eq!(
+        first_error(&src).kind,
+        ErrorKind::TooDeep,
+        "depth of the text inside the backquote"
+    );
+}
