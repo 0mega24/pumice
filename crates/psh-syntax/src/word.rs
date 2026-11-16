@@ -104,7 +104,7 @@ impl Parser<'_> {
                 '\\' => self.escape(),
                 '\'' => self.single_quoted()?,
                 '"' => self.double_quoted()?,
-                '`' => self.backquoted()?,
+                '`' => self.backquoted(mode == WordMode::QuotedBrace)?,
                 _ => self.dollar(mode == WordMode::QuotedBrace)?,
             };
             parts.push(part);
@@ -181,7 +181,7 @@ impl Parser<'_> {
             literal.flush(self, &mut parts);
             let part = match self.peek_raw() {
                 Some('\\') => self.quoted_escape(),
-                Some('`') => self.backquoted()?,
+                Some('`') => self.backquoted(true)?,
                 _ => self.dollar(true)?,
             };
             parts.push(part);

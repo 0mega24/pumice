@@ -105,8 +105,8 @@ impl Parser<'_> {
     }
 
     /// A backquoted command substitution. Its text after backslash removal is parsed as a
-    /// separate program (XCU 2.6.3).
-    pub(crate) fn backquoted(&mut self) -> PResult<WordPart> {
+    /// separate program (XCU 2.6.3). Inside double quotes a backslash also quotes `"`, as in yash.
+    pub(crate) fn backquoted(&mut self, in_double_quotes: bool) -> PResult<WordPart> {
         let start = self.pos;
         self.open(TokenKind::Backquoted);
         let _ = self.bump();
@@ -116,7 +116,11 @@ impl Parser<'_> {
             let at = self.pos;
             match self.bump() {
                 Some('`') => break,
-                Some('\\') if matches!(self.peek_raw(), Some('$' | '`' | '\\')) => {
+                Some('\\')
+                    if self.peek_raw().is_some_and(|c| {
+                        matches!(c, '$' | '`' | '\\') || in_double_quotes && c == '"'
+                    }) =>
+                {
                     let quoted_at = self.pos;
                     if let Some(c) = self.bump() {
                         text.push(c);
