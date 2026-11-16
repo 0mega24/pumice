@@ -13,6 +13,16 @@ pub(crate) enum WordMode {
 
     /// The word of a `${..}` operator inside double quotes: `}` ends it.
     QuotedBrace,
+
+    /// The pattern of `%` or `#` inside double quotes. Like [`Self::QuotedBrace`], but single
+    /// quotes quote (XCU 2.6.2).
+    QuotedPatternBrace,
+}
+
+impl WordMode {
+    const fn in_double_quotes(self) -> bool {
+        matches!(self, Self::QuotedBrace | Self::QuotedPatternBrace)
+    }
 }
 
 impl WordPart {
@@ -74,7 +84,7 @@ impl Parser<'_> {
     pub(crate) fn word_parts(&mut self, mode: WordMode) -> PResult<Vec<WordPart>> {
         let mut parts = Vec::new();
         let mut literal = Literal::default();
-        let literal_kind = if mode == WordMode::QuotedBrace {
+        let literal_kind = if mode.in_double_quotes() {
             TokenKind::QuotedText
         } else {
             TokenKind::Word
@@ -88,9 +98,9 @@ impl Parser<'_> {
                 break;
             }
             let special = match c {
-                '\\' => mode != WordMode::QuotedBrace || self.quoted_escape_char().is_some(),
+                '\\' => !mode.in_double_quotes() || self.quoted_brace_escape_char().is_some(),
                 '\'' => mode != WordMode::QuotedBrace,
-                '$' => self.peek_dollar(mode == WordMode::QuotedBrace).is_some(),
+                '$' => self.peek_dollar(mode.in_double_quotes()).is_some(),
                 '"' | '`' => true,
                 _ => false,
             };
@@ -100,12 +110,12 @@ impl Parser<'_> {
             }
             literal.flush(self, &mut parts);
             let part = match c {
-                '\\' if mode == WordMode::QuotedBrace => self.quoted_escape(),
+                '\\' if mode.in_double_quotes() => self.quoted_brace_escape(),
                 '\\' => self.escape(),
                 '\'' => self.single_quoted()?,
                 '"' => self.double_quoted()?,
-                '`' => self.backquoted(mode == WordMode::QuotedBrace)?,
-                _ => self.dollar(mode == WordMode::QuotedBrace)?,
+                '`' => self.backquoted(mode.in_double_quotes())?,
+                _ => self.dollar(mode.in_double_quotes())?,
             };
             parts.push(part);
         }
@@ -138,6 +148,20 @@ impl Parser<'_> {
     /// A backslash inside double quotes that [`Self::quoted_escape_char`] accepts.
     pub(crate) fn quoted_escape(&mut self) -> WordPart {
         let quoted = self.quoted_escape_char().unwrap_or('\\');
+        let start = self.pos;
+        let _ = self.consume(TokenKind::Escape, 2);
+        WordPart::Escaped(Span::new(start, self.pos), quoted)
+    }
+
+    /// Like [`Self::quoted_escape_char`] in the word of a `${..}` operator, where a backslash
+    /// also quotes the `}` that would end the word.
+    fn quoted_brace_escape_char(&self) -> Option<char> {
+        self.quoted_escape_char()
+            .or_else(|| self.rest().strip_prefix("\\}").map(|_| '}'))
+    }
+
+    fn quoted_brace_escape(&mut self) -> WordPart {
+        let quoted = self.quoted_brace_escape_char().unwrap_or('\\');
         let start = self.pos;
         let _ = self.consume(TokenKind::Escape, 2);
         WordPart::Escaped(Span::new(start, self.pos), quoted)

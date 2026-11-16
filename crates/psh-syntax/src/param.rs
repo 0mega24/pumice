@@ -1,3 +1,4 @@
+use crate::error::ErrorKind;
 use crate::lexer::{PResult, Parser, is_name};
 use crate::token::{Span, TokenKind};
 use crate::tree::{Modifier, ParamOp, Parameter, Word, WordPart};
@@ -41,8 +42,7 @@ impl Parser<'_> {
         let start = self.pos;
         let _ = self.consume(TokenKind::Parameter, 2);
         self.enter()?;
-        let length =
-            self.cooked().next() == Some('#') && self.cooked().nth(1).is_some_and(|c| c != '}');
+        let length = self.is_length_form();
         if length {
             let _ = self.consume(TokenKind::Parameter, 1);
         }
@@ -65,6 +65,21 @@ impl Parser<'_> {
             name,
             modifier,
         }))
+    }
+
+    /// True when the `#` after `${` asks for a length. `${#}` is the parameter `#`. A `#` and a
+    /// special parameter character before `}` is a length (`${##}`, `${#-}`); before more text
+    /// the `#` is the parameter and the next character starts an operator (`${#-x}`, `${#:-x}`).
+    fn is_length_form(&self) -> bool {
+        let mut ahead = self.cooked();
+        if ahead.next() != Some('#') {
+            return false;
+        }
+        match ahead.next() {
+            Some(c) if c.is_ascii_alphanumeric() || c == '_' => true,
+            Some('@' | '*' | '#' | '?' | '-' | '$' | '!') => ahead.next() == Some('}'),
+            _ => false,
+        }
     }
 
     /// The name in `${..}`: a variable name, digits, or one special parameter character.
@@ -107,15 +122,32 @@ impl Parser<'_> {
             s if s.starts_with('+') => (ParamOp::Alternative, false, 1),
             s if s.starts_with('%') => (ParamOp::SmallestSuffix, false, 1),
             s if s.starts_with('#') => (ParamOp::SmallestPrefix, false, 1),
+            s if s.starts_with(':') => {
+                let _ = self.consume(TokenKind::Parameter, 1);
+                let message = "expected `-`, `=`, `?` or `+` after `:`".to_owned();
+                // Not `expected`: it skips a `#` as the start of a comment.
+                return Err(if self.peek_raw().is_none() {
+                    self.unclosed(self.pos, &message)
+                } else {
+                    self.error(ErrorKind::Unexpected, self.pos, message)
+                });
+            }
             _ => return Err(self.expected("`}` or a parameter operator")),
         };
         let _ = self.consume(TokenKind::Parameter, count);
         self.skip_continuations();
         let start = self.pos;
-        let mode = if in_double_quotes {
-            WordMode::QuotedBrace
-        } else {
-            WordMode::Brace
+        let pattern = matches!(
+            op,
+            ParamOp::SmallestSuffix
+                | ParamOp::LargestSuffix
+                | ParamOp::SmallestPrefix
+                | ParamOp::LargestPrefix
+        );
+        let mode = match (in_double_quotes, pattern) {
+            (false, _) => WordMode::Brace,
+            (true, false) => WordMode::QuotedBrace,
+            (true, true) => WordMode::QuotedPatternBrace,
         };
         let parts = self.word_parts(mode)?;
         let word: Word = word_from_parts(start, parts);
