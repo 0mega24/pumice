@@ -1,4 +1,7 @@
-use psh_syntax::{AndOrOp, Command, ErrorKind, Pipeline, TokenKind, parse, parse_next};
+use psh_syntax::{
+    AndOrOp, Command, CompoundKind, ErrorKind, Pipeline, SimpleItem, TokenKind, WordPart, parse,
+    parse_next,
+};
 
 use crate::common::{assert_lossless, first_error, parse_ok, text, tokens};
 
@@ -490,5 +493,77 @@ fn simple_commands_stay_simple_in_a_pipeline() {
             .iter()
             .all(|c| matches!(c, Command::Simple(_))),
         "both commands are simple",
+    );
+}
+
+#[test]
+fn item_span_stops_before_the_blanks_that_follow_it() {
+    let src = "( a ; b   )";
+    let program = parse_ok(src);
+    let Command::Compound(command) = &program.commands[0].items[0].and_or.first.commands[0] else {
+        panic!("subshell");
+    };
+    let CompoundKind::Subshell(list) = &command.kind else {
+        panic!("subshell")
+    };
+    assert_eq!(
+        text(src, list.items[0].span),
+        "a ;",
+        "item with a separator"
+    );
+    assert_eq!(
+        text(src, list.items[1].span),
+        "b",
+        "last item before the parenthesis"
+    );
+    assert_eq!(text(src, list.span), "a ; b", "list span");
+}
+
+#[test]
+fn nested_program_item_spans_exclude_blanks_before_the_parenthesis() {
+    let src = "echo $( a; b  )";
+    let program = parse_ok(src);
+    let Command::Simple(command) = &program.commands[0].items[0].and_or.first.commands[0] else {
+        panic!("simple command");
+    };
+    let SimpleItem::Word(word) = &command.items[1] else {
+        panic!("word")
+    };
+    let WordPart::CommandSubstitution(_, inner) = &word.parts[0] else {
+        panic!("command substitution");
+    };
+    assert_eq!(
+        text(src, inner.commands[0].items[1].span),
+        "b",
+        "last item span"
+    );
+    assert_eq!(
+        text(src, inner.commands[0].items[0].span),
+        "a;",
+        "first item span"
+    );
+}
+
+#[test]
+fn nested_program_accepts_a_separator_before_the_parenthesis() {
+    let src = "echo $(a; ) $(b &  )";
+    assert_eq!(
+        parse_ok(src).commands.len(),
+        1,
+        "separator then ) ends the nested command"
+    );
+}
+
+#[test]
+fn stray_parenthesis_after_a_separator_or_command_is_reported_there() {
+    assert_eq!(
+        first_error("a; )").message,
+        "expected a command, found `)`",
+        "after a separator",
+    );
+    assert_eq!(
+        first_error("a )").message,
+        "expected a newline or `;`, found `)`",
+        "after a command",
     );
 }

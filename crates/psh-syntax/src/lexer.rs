@@ -180,10 +180,8 @@ impl<'a> Parser<'a> {
         self.skip_continuations();
         let start = self.pos;
         self.open(kind);
-        for i in 0..count {
-            if i > 0 {
-                self.skip_continuations();
-            }
+        for _ in 0..count {
+            self.skip_continuations();
             let _ = self.bump();
         }
         let _ = self.close();
@@ -272,10 +270,13 @@ impl<'a> Parser<'a> {
             if is_delimiter(c) {
                 break;
             }
-            if matches!(c, '\'' | '"' | '\\' | '$' | '`') || text.len() == 5 {
+            if matches!(c, '\'' | '"' | '\\' | '$' | '`') {
                 return None;
             }
             text.push(c);
+            if text.len() > 5 {
+                return None;
+            }
         }
         Some(text)
     }

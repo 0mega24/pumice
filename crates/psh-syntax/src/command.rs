@@ -116,12 +116,8 @@ impl Parser<'_> {
         let mut items = Vec::new();
         loop {
             let and_or = self.and_or()?;
-            let separator = self.separator_op();
-            items.push(ListItem {
-                span: span_of(and_or.span.start, self.pos),
-                asynchronous: separator == Some(Op::Amp),
-                and_or,
-            });
+            let (item, separator) = self.list_item(and_or);
+            items.push(item);
             self.skip_space();
             let end = self.at_eof()
                 || self.peek_raw() == Some('\n')
@@ -143,6 +139,23 @@ impl Parser<'_> {
             return Err(self.expected("a newline or `;`"));
         }
         Ok(List { span, items })
+    }
+
+    /// Wraps an and-or list and the `;` or `&` after it. The span ends at the separator, or at the
+    /// and-or list when there is none, so that blanks before the next token stay outside.
+    fn list_item(&mut self, and_or: AndOr) -> (ListItem, Option<Op>) {
+        let separator = self.separator_op();
+        let end = if separator.is_some() {
+            self.pos
+        } else {
+            and_or.span.end
+        };
+        let item = ListItem {
+            span: span_of(and_or.span.start, end),
+            asynchronous: separator == Some(Op::Amp),
+            and_or,
+        };
+        (item, separator)
     }
 
     /// Consumes `;` or `&` after an and-or list.
@@ -176,12 +189,8 @@ impl Parser<'_> {
         let mut items = Vec::new();
         while !self.at_list_end() {
             let and_or = self.and_or()?;
-            let separator = self.separator_op();
-            items.push(ListItem {
-                span: span_of(and_or.span.start, self.pos),
-                asynchronous: separator == Some(Op::Amp),
-                and_or,
-            });
+            let (item, separator) = self.list_item(and_or);
+            items.push(item);
             self.skip_space();
             if separator.is_none() && self.peek_raw() != Some('\n') {
                 break;
