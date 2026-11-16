@@ -196,7 +196,7 @@ impl Parser<'_> {
             if line_start && strip_tabs {
                 literal.flush(self, &mut parts);
                 let tabs_start = self.pos;
-                while self.peek_raw() == Some('\t') {
+                while matches!(self.peek_raw(), Some('\t')) {
                     let _ = self.bump();
                 }
                 self.push_token(TokenKind::HereDocBody, tabs_start, self.pos);
