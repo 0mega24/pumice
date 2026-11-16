@@ -5,10 +5,35 @@ Each milestone ends with its exit check, run by the orchestrator.
 
 | Milestone | Scope | Decisions | Exit check |
 |---|---|---|---|
-| M1 POSIX core | `psh-syntax`: lossless lexer, parser, syntax tree. `psh`: expansions, executor, redirections, pipelines, POSIX builtins, `set` options, traps. | 0008 | 100% on the POSIX suite set. |
-| M2 Interactive base | Job control and signals. `psh-editor`: raw mode, rendering, keymaps, history file, highlighting, autosuggestions, terminal protocols, transient prompt, async segments. | 0009, 0011 | Checklist lines for M2 pass; start and redraw budgets met (0017). |
+| M1 POSIX core | `psh-syntax`: lossless lexer, parser, syntax tree. `psh`: expansions, executor, redirections, pipelines, POSIX builtins, `set` options, traps. | 0008, 0020, 0021, 0022, 0023 | 100% on yash and own tests; 100% of the smoosh target list (0020). |
+| M2 Interactive base | First a basic prompt (see below). Then job control and signals. `psh-editor`: raw mode, rendering, keymaps, history file, highlighting, autosuggestions, terminal protocols, transient prompt, async segments. | 0009, 0011 | Checklist lines for M2 pass; start and redraw budgets met (0017). |
 | M3 Config and extension | Startup files and the guard, the Lua API, completion specs, abbreviations, plugin manager and lock file, built-in integrations. | 0003, 0010, 0015, 0016 | Checklist lines for M3 pass; the user's `.zshrc` ports with no missing feature. |
 | M4 Extensions | L2 bash and L3 zsh features, compat corpus. | 0008, 0019 | L2 suite pass, L3 tests pass, compat corpus works. |
 | M5 Agent and restricted | `--agent` with JSON errors, trace and limits. Restricted profiles with all layers. | 0002, 0012, 0013 | Checklist lines for M5 pass, including a refusal test for each rule. |
 | M6 IPC and data | Control socket and `psh ctl`. `\|>` pipeline and SQL (feature `data`). | 0004, 0014 | Checklist lines for M6 pass; minimal build has no SQL crates. |
 | M7 Packaging | `psh-full`, tarballs, AUR, deb, rpm, home-manager and NixOS modules, man page. Then the one-week login shell trial. | 0005, 0018, 0019 | All four checks in 0019 pass. |
+
+## How we build
+
+Diagonal slices. Each brief builds one part of a layer to its final quality (no stub that a later brief
+throws away), and connects it end to end, so that `psh` can do more after each merge. A brief states its
+expected `make posix` gain, and the report gives the measured gain.
+
+## Usable points
+
+| Point | What works | Where |
+|---|---|---|
+| U1 Runs scripts | `psh script.sh`, `psh -c`, scripts from a pipe, with POSIX results. | End of M1. |
+| U2 Basic interactive shell | A prompt with emacs keys, history file, job control, `~/.pshrc`. No Lua, no highlighting yet. | First part of M2. |
+| U3 Daily shell | Everything that the user's `.zshrc` needs. | End of M3. |
+
+## M1 slices
+
+| Slice | Scope | bd |
+|---|---|---|
+| S1 Executor core | `sys` module, `Shell` state, `Field` type (literal and quoted words), simple commands and `PATH` search, pipelines, `!`, `&&`, `\|\|`, `;`, `&`, subshells, groups, all redirections and here documents, `:`, `exit`, `exec`. | psh-2h0.4, brief 0003 |
+| S2 Parameters | Variables, assignments, positional and special parameters, all `${..}` forms, field splitting, `set`, `shift`, `export`, `unset`, `readonly`. | psh-2h0.3 |
+| S3 Substitutions | Command substitution, arithmetic (checked), tilde. | psh-2h0.8 |
+| S4 Control flow | `if`, `while`, `until`, `for`, `case`, functions, `return`, `break`, `continue`, pattern matching, pathname expansion. | psh-2h0.9 |
+| S5 Builtins and options | The other XCU chapter 3 builtins, aliases (parser hook), `set` options, `trap`, exit status rules. | psh-2h0.5 |
+| T smoosh triage | `smoosh-ref.txt`, triage of the tests that dash and yash both fail. | psh-2h0.10 |

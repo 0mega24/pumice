@@ -1,6 +1,6 @@
 # 0020: POSIX test harness
 
-Status: accepted, 2026-11-16
+Status: accepted, 2026-11-16. Changed 2026-11-16: smoosh target.
 
 ## Context
 
@@ -44,6 +44,17 @@ Skips:
 - `tests/posix/skip.txt`: suite, test and the POSIX section that shows the test is outside POSIX.1-2024.
 - A skip is permitted only when the test uses a feature outside POSIX.1-2024, or when the POSIX text shows the
   expected output is wrong. The orchestrator approves each entry.
+
+smoosh target:
+
+- dash and yash do not pass all of smoosh (about 80% and 79%). The smoosh part of the M1 exit check is: psh
+  passes each smoosh test that dash or yash passes.
+- `tests/posix/smoosh-ref.txt` lists these tests. `make posix-record` writes it from dash and yash. It is
+  never written by hand.
+- Each smoosh test that both dash and yash fail is triaged once: a `skip.txt` entry (rules above), or a bd
+  task when the test is in POSIX.1-2024 and its expected output is correct. These bd tasks are v1 work
+  (0019), not M1 work.
+- `make posix` prints the smoosh pass rate on the target list and on the full suite.
 
 ## Consequences
 
