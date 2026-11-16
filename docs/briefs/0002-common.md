@@ -56,15 +56,23 @@ Run these in your worktree. All must pass before you report.
 ```sh
 nix develop -c cargo fmt --all --check
 nix develop -c cargo clippy --workspace --all-targets --locked -- -D warnings
-nix develop -c cargo nextest run -p psh-syntax
+nix develop -c cargo nextest run -p psh-syntax --test-threads 2
 nix develop -c make comments
 nix develop -c typos
 ```
 
-Mutation test of your files (zero missed, zero timeouts). Use a separate target folder so that you do not
+Memory limits (the machine has 16 GB and other workers share it). In each shell that runs nextest or
+mutants, run `ulimit -v 2000000` first and use `--test-threads 2` (for mutants:
+`export NEXTEST_TEST_THREADS=2`). A mutant can make a loop that never ends. Never run tests on mutated
+code without these limits.
+
+Mutation test of your files (zero missed; a timeout is a caught mutant). Only one mutants run at a time
+is permitted on this machine: before you start one, send `hc send t24t "0002.N mutants: <files>"` and wait
+for the reply "go". Use a separate target folder so that you do not
 lock the shared one, and run it in place in your worktree:
 
 ```sh
+ulimit -v 2000000; export NEXTEST_TEST_THREADS=2
 CARGO_TARGET_DIR=/home/omega24/projects/pumice/target/mutants-2h0.2.N \
   nix develop -c cargo mutants --in-place -p psh-syntax -f crates/psh-syntax/src/<file>.rs
 ```
