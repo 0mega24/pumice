@@ -11,7 +11,7 @@ Each sub-brief `0002.N-*.md` refers to this file. Read it first.
 ```sh
 export CARGO_TARGET_DIR=/home/omega24/projects/pumice/target
 export PUMICE_YASH_TESTS=/nix/store/7dd4x75afwbbvpjwjaq11jidh8cb72cf-source/tests
-export PUMICE_SMOOSH_TESTS=/nix/store/3c2rdlj68h4n4xbbl4kwkj25yswv729r-source/tests/shell
+export PUMICE_SMOOSH_TESTS=/nix/store/3c2rdlj68h4n4xbbl4kwkj25yswv729r-source/tests
 export YASH=/nix/store/1psp3cm5ql7wqx0b6zbl5ry9fi39spd7-yash-2.61/bin/yash
 ```
 
