@@ -40,10 +40,14 @@ impl Parser<'_> {
         let start = self.pos;
         let mut commands = Vec::new();
         loop {
+            let before = self.pos;
             match self.step() {
                 Step::Command(list) => commands.push(list),
                 Step::Error => {}
                 Step::End => break,
+            }
+            if self.progress(before).is_err() {
+                break;
             }
         }
         let start = commands.first().map_or(start, |c| c.span.start);
@@ -115,9 +119,11 @@ impl Parser<'_> {
     pub(crate) fn complete_command(&mut self, nested: bool) -> PResult<List> {
         let mut items = Vec::new();
         loop {
+            let before = self.pos;
             let and_or = self.and_or()?;
             let (item, separator) = self.list_item(and_or);
             items.push(item);
+            self.progress(before)?;
             self.skip_space();
             let end = self.at_eof()
                 || self.peek_raw() == Some('\n')
@@ -188,9 +194,11 @@ impl Parser<'_> {
         self.linebreak()?;
         let mut items = Vec::new();
         while !self.at_list_end() {
+            let before = self.pos;
             let and_or = self.and_or()?;
             let (item, separator) = self.list_item(and_or);
             items.push(item);
+            self.progress(before)?;
             self.skip_space();
             if separator.is_none() && self.peek_raw() != Some('\n') {
                 break;
@@ -210,6 +218,7 @@ impl Parser<'_> {
         let first = self.pipeline()?;
         let mut rest = Vec::new();
         loop {
+            let before = self.pos;
             let op = if self.eat_operator(Op::AndIf) {
                 AndOrOp::And
             } else if self.eat_operator(Op::OrIf) {
@@ -219,6 +228,7 @@ impl Parser<'_> {
             };
             self.linebreak()?;
             rest.push((op, self.pipeline()?));
+            self.progress(before)?;
         }
         let end = rest.last().map_or(first.span.end, |(_, p)| p.span.end);
         Ok(AndOr {
@@ -233,9 +243,14 @@ impl Parser<'_> {
         let start = self.pos;
         let negated = self.eat_reserved("!");
         let mut commands = vec![self.command()?];
-        while self.eat_operator(Op::Pipe) {
+        loop {
+            let before = self.pos;
+            if !self.eat_operator(Op::Pipe) {
+                break;
+            }
             self.linebreak()?;
             commands.push(self.command()?);
+            self.progress(before)?;
         }
         let end = commands.last().map_or(start, |c| command_span(c).end);
         Ok(Pipeline {
@@ -294,11 +309,13 @@ impl Parser<'_> {
         let mut redirects = Vec::new();
         loop {
             self.skip_space();
+            let before = self.pos;
             let Some(redirect) = self.redirect()? else {
                 break;
             };
             end = redirect.span.end;
             redirects.push(redirect);
+            self.progress(before)?;
         }
         Ok(CompoundCommand {
             span: span_of(start, end),
@@ -312,10 +329,15 @@ impl Parser<'_> {
         self.expect_reserved("then")?;
         let then_body = self.compound_list()?;
         let mut elifs = Vec::new();
-        while self.eat_reserved("elif") {
+        loop {
+            let before = self.pos;
+            if !self.eat_reserved("elif") {
+                break;
+            }
             let elif_condition = self.compound_list()?;
             self.expect_reserved("then")?;
             elifs.push((elif_condition, self.compound_list()?));
+            self.progress(before)?;
         }
         let else_body = if self.eat_reserved("else") {
             Some(self.compound_list()?)
@@ -371,8 +393,10 @@ impl Parser<'_> {
                 let mut words = Vec::new();
                 loop {
                     self.skip_space();
+                    let before = self.pos;
                     let Some(item) = self.word()? else { break };
                     words.push(item);
+                    self.progress(before)?;
                 }
                 if !self.eat_operator(Op::Semi) && self.peek_raw() != Some('\n') {
                     return Err(self.expected("`;` or a newline"));
@@ -402,12 +426,14 @@ impl Parser<'_> {
         let mut items = Vec::new();
         loop {
             self.linebreak()?;
+            let before = self.pos;
             if self.eat_reserved("esac") {
                 break;
             }
             let item = self.case_item()?;
             let last = item.terminator.is_none();
             items.push(item);
+            self.progress(before)?;
             if last {
                 self.linebreak()?;
                 self.expect_reserved("esac")?;
@@ -423,10 +449,12 @@ impl Parser<'_> {
         let mut patterns = Vec::new();
         loop {
             self.skip_space();
+            let before = self.pos;
             let Some(word) = self.word()? else {
                 return Err(self.expected("a pattern"));
             };
             patterns.push(word);
+            self.progress(before)?;
             if !self.eat_operator(Op::Pipe) {
                 break;
             }
@@ -459,12 +487,15 @@ impl Parser<'_> {
         let mut command_name = false;
         loop {
             self.skip_space();
+            let before = self.pos;
             if let Some(redirect) = self.redirect()? {
                 items.push(SimpleItem::Redirect(redirect));
+                self.progress(before)?;
                 continue;
             }
             if !command_name && let Some(assignment) = self.assignment()? {
                 items.push(SimpleItem::Assignment(assignment));
+                self.progress(before)?;
                 continue;
             }
             let Some(word) = self.word()? else { break };
@@ -476,6 +507,7 @@ impl Parser<'_> {
             }
             command_name = true;
             items.push(SimpleItem::Word(word));
+            self.progress(before)?;
         }
         let Some(last) = items.last() else {
             return Err(self.expected("a command"));

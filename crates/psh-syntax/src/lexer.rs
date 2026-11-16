@@ -394,4 +394,34 @@ impl<'a> Parser<'a> {
     pub(crate) fn leave(&mut self) {
         self.depth -= 1;
     }
+
+    /// Stops the parser when a loop step consumed no input since `before`. Each loop that
+    /// collects items calls it once per step, so that a step that consumes nothing can not make
+    /// the loop run, and its memory grow, with no end.
+    pub(crate) fn progress(&mut self, before: usize) -> PResult<()> {
+        if self.pos > before {
+            return Ok(());
+        }
+        let message = "the parser consumed no input".to_owned();
+        Err(self.error(ErrorKind::Unexpected, self.pos, message))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Parser;
+
+    #[test]
+    fn progress_accepts_a_step_that_consumed_input() {
+        let mut parser = Parser::new("ab", 1);
+        assert!(parser.progress(0).is_ok(), "one byte was consumed");
+        assert!(parser.errors.is_empty(), "no error is recorded");
+    }
+
+    #[test]
+    fn progress_stops_a_step_that_consumed_nothing() {
+        let mut parser = Parser::new("ab", 1);
+        assert!(parser.progress(1).is_err(), "no byte was consumed");
+        assert_eq!(parser.errors.len(), 1, "the error is recorded");
+    }
 }

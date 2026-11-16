@@ -27,6 +27,7 @@ impl Parser<'_> {
         let mut commands = Vec::new();
         loop {
             self.linebreak()?;
+            let before = self.pos;
             if self.peek_operator() == Some(Op::RParen) {
                 break;
             }
@@ -34,6 +35,7 @@ impl Parser<'_> {
                 return Err(self.expected("`)`"));
             }
             commands.push(self.complete_command(true)?);
+            self.progress(before)?;
         }
         let span = match (commands.first(), commands.last()) {
             (Some(first), Some(last)) => Span::new(first.span.start, last.span.end),
@@ -70,6 +72,7 @@ impl Parser<'_> {
         let mut open = 0_usize;
         loop {
             self.skip_continuations();
+            let before = self.pos;
             match self.bump() {
                 None => return Err(self.unclosed(start, "unterminated arithmetic expansion")),
                 Some(')') if open == 0 => break,
@@ -82,6 +85,7 @@ impl Parser<'_> {
                     text.push(c);
                 }
             }
+            self.progress(before)?;
         }
         self.skip_continuations();
         let _ = self.bump();
@@ -99,6 +103,7 @@ impl Parser<'_> {
         let _ = self.bump();
         let mut text = String::new();
         loop {
+            let before = self.pos;
             match self.bump() {
                 Some('\'') => break,
                 Some('\\') => {
@@ -110,6 +115,7 @@ impl Parser<'_> {
                 Some(c) => text.push(c),
                 None => return Err(self.unclosed(start, "unterminated `$'`")),
             }
+            self.progress(before)?;
         }
         let _ = self.close();
         Ok(WordPart::DollarSingleQuoted(
@@ -147,6 +153,7 @@ impl Parser<'_> {
                 }
                 None => return Err(self.unclosed(start, "unterminated backquote")),
             }
+            self.progress(at)?;
         }
         let _ = self.close();
         offsets.push(self.pos - 1);

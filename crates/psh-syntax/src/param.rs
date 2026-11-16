@@ -17,11 +17,12 @@ impl Parser<'_> {
         if let Some(c) = self.bump() {
             name.push(c);
             if c.is_ascii_alphabetic() || c == '_' {
-                while {
+                let rest = self
+                    .cooked()
+                    .take_while(|n| n.is_ascii_alphanumeric() || *n == '_')
+                    .count();
+                for _ in 0..rest {
                     self.skip_continuations();
-                    self.peek_raw()
-                        .is_some_and(|n| n.is_ascii_alphanumeric() || n == '_')
-                } {
                     if let Some(n) = self.bump() {
                         name.push(n);
                     }

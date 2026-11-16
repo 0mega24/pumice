@@ -91,6 +91,7 @@ impl Parser<'_> {
         };
         loop {
             self.skip_continuations();
+            let before = self.pos;
             let Some(c) = self.peek_raw() else { break };
             if mode == WordMode::Unquoted && is_delimiter(c)
                 || mode != WordMode::Unquoted && c == '}'
@@ -106,6 +107,7 @@ impl Parser<'_> {
             };
             if !special {
                 literal.push(self, literal_kind);
+                self.progress(before)?;
                 continue;
             }
             literal.flush(self, &mut parts);
@@ -117,6 +119,7 @@ impl Parser<'_> {
                 _ => self.dollar(mode.in_double_quotes())?,
             };
             parts.push(part);
+            self.progress(before)?;
         }
         literal.flush(self, &mut parts);
         Ok(parts)
@@ -165,11 +168,13 @@ impl Parser<'_> {
         let _ = self.bump();
         let mut text = String::new();
         loop {
+            let before = self.pos;
             match self.bump() {
                 Some('\'') => break,
                 Some(c) => text.push(c),
                 None => return Err(self.unclosed(start, "unterminated single quote")),
             }
+            self.progress(before)?;
         }
         let _ = self.close();
         Ok(WordPart::SingleQuoted(Span::new(start, self.pos), text))
@@ -182,6 +187,7 @@ impl Parser<'_> {
         let mut literal = Literal::default();
         loop {
             self.skip_continuations();
+            let before = self.pos;
             let special = match self.peek_raw() {
                 None => return Err(self.unclosed(start, "unterminated double quote")),
                 Some('"') => break,
@@ -192,6 +198,7 @@ impl Parser<'_> {
             };
             if !special {
                 literal.push(self, TokenKind::QuotedText);
+                self.progress(before)?;
                 continue;
             }
             literal.flush(self, &mut parts);
@@ -201,6 +208,7 @@ impl Parser<'_> {
                 _ => self.dollar(true)?,
             };
             parts.push(part);
+            self.progress(before)?;
         }
         literal.flush(self, &mut parts);
         let _ = self.consume(TokenKind::DoubleQuote, 1);

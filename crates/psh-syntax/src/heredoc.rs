@@ -124,6 +124,7 @@ impl Parser<'_> {
             for _ in line.chars() {
                 let _ = self.bump();
             }
+            self.progress(line_start)?;
             let text = line.strip_suffix('\n').unwrap_or(line);
             let text = if pending.strip_tabs && !continued {
                 text.trim_start_matches('\t')
@@ -211,6 +212,7 @@ impl Parser<'_> {
             }
             line_start = false;
             self.skip_continuations();
+            let before = self.pos;
             let Some(c) = self.peek_raw() else { break };
             let special = match c {
                 '\\' => self
@@ -225,6 +227,7 @@ impl Parser<'_> {
             if !special {
                 line_start = c == '\n';
                 literal.push(self, TokenKind::HereDocBody);
+                self.progress(before)?;
                 continue;
             }
             literal.flush(self, &mut parts);
@@ -233,6 +236,7 @@ impl Parser<'_> {
                 '`' => self.backquoted(true)?,
                 _ => self.dollar(true)?,
             });
+            self.progress(before)?;
         }
         literal.flush(self, &mut parts);
         let mut parts = merge_literals(parts);
