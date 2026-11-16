@@ -8,6 +8,14 @@
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    yash-src = {
+      url = "github:magicant/yash/2.61";
+      flake = false;
+    };
+    smoosh-src = {
+      url = "github:mgree/smoosh/cc67dbe6a4953e51431997eac025b5e3f46c3d2d";
+      flake = false;
+    };
   };
 
   outputs =
@@ -15,6 +23,8 @@
       nixpkgs,
       crane,
       rust-overlay,
+      yash-src,
+      smoosh-src,
       ...
     }:
     let
@@ -25,10 +35,15 @@
       forAll = nixpkgs.lib.genAttrs systems;
       overlays = [ (import rust-overlay) ];
 
-      commonArgs = craneLib: {
+      commonArgs = pkgs: craneLib: {
         pname = "pumice";
         inherit (craneLib.crateNameFromCargoToml { cargoToml = ./Cargo.toml; }) version;
-        src = craneLib.cleanCargoSource ./.;
+        src = pkgs.lib.cleanSourceWith {
+          src = ./.;
+          filter =
+            path: type: (craneLib.filterCargoSources path type) || (pkgs.lib.hasInfix "/tests/posix/" path);
+          name = "source";
+        };
         strictDeps = true;
       };
 
@@ -43,8 +58,17 @@
             ];
           };
           craneLib = (crane.mkLib pkgs).overrideToolchain toolchain;
-          args = commonArgs craneLib;
+          args = commonArgs pkgs craneLib;
           cargoArtifacts = craneLib.buildDepsOnly args;
+
+          referenceShells = [
+            pkgs.dash
+            pkgs.yash
+          ];
+          corpus = {
+            PUMICE_YASH_TESTS = "${yash-src}/tests";
+            PUMICE_SMOOSH_TESTS = "${smoosh-src}/tests";
+          };
 
           # pkgsCross supplies the C compiler and linker for the musl target.
           static =
@@ -68,7 +92,7 @@
             crossPkgs.callPackage (
               { }:
               crossCrane.buildPackage (
-                (commonArgs crossCrane)
+                (commonArgs crossPkgs crossCrane)
                 // {
                   doCheck = false;
                   meta.mainProgram = "psh";
@@ -102,19 +126,31 @@
               }
             );
             fmt = craneLib.cargoFmt { src = args.src; };
-            test = craneLib.cargoTest (args // { inherit cargoArtifacts; });
+            test = craneLib.cargoTest (
+              args
+              // {
+                inherit cargoArtifacts;
+                nativeCheckInputs = referenceShells;
+                inherit (corpus) PUMICE_YASH_TESTS PUMICE_SMOOSH_TESTS;
+              }
+            );
           };
-          devShell = craneLib.devShell {
-            checks = { inherit psh; };
-            packages = with pkgs; [
-              cargo-deny
-              cargo-machete
-              cargo-mutants
-              cargo-nextest
-              gnumake
-              typos
-            ];
-          };
+          devShell = craneLib.devShell (
+            corpus
+            // {
+              checks = { inherit psh; };
+              packages =
+                referenceShells
+                ++ (with pkgs; [
+                  cargo-deny
+                  cargo-machete
+                  cargo-mutants
+                  cargo-nextest
+                  gnumake
+                  typos
+                ]);
+            }
+          );
         };
 
       all = forAll perSystem;
@@ -122,7 +158,9 @@
     {
       packages = forAll (s: all.${s}.packages);
       checks = forAll (s: all.${s}.checks);
-      devShells = forAll (s: { default = all.${s}.devShell; });
+      devShells = forAll (s: {
+        default = all.${s}.devShell;
+      });
       formatter = forAll (s: all.${s}.pkgs.nixfmt-rfc-style);
     };
 }

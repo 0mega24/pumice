@@ -21,6 +21,8 @@ Enter the dev shell first: `nix develop`. Do not install tools globally.
 | Unused crates, typos, licenses | `make machete`, `make typos`, `make deny` |
 | Mutation test of the diff | `make mutants` (BASE=origin/main) |
 | Mutation test, full | `make mutants-all` |
+| POSIX suites (yash, smoosh, own) | `make posix` (`PSH=path`, default `target/debug/psh`) |
+| Record own POSIX test output from dash | `make posix-record` |
 | Nix build, native | `nix build .#psh` |
 | Nix build, static x86_64 | `nix build .#psh-static-x86_64` |
 | Nix build, static aarch64 | `nix build .#psh-static-aarch64` |
@@ -37,6 +39,7 @@ Worktree workers share one build folder: `export CARGO_TARGET_DIR=/home/omega24/
 | `crates/psh/` | The binary: modes, expansions, executor, builtins, Lua, jobs, policy. `tests/` has black-box tests. |
 | `crates/psh-syntax/` | Lossless lexer, parser and syntax tree. Used by the executor and by highlighting. |
 | `crates/psh-editor/` | Line editor and terminal protocols. |
+| `tests/posix/` | Own POSIX tests by XCU section, the suite runner `run.sh`, the recorder `record.sh`, `skip.txt`. |
 | `Makefile` | Check targets. Lint config: `Cargo.toml [workspace.lints]`, `clippy.toml`, `rustfmt.toml`, `deny.toml`, `typos.toml`, `.cargo/mutants.toml`. |
 | `flake.nix` | Dev shell, packages (native and static musl), checks. |
 | `spec/decisions/` | Numbered decision records (NNNN-slug.md). |

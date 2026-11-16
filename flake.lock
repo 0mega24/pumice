@@ -35,7 +35,9 @@
       "inputs": {
         "crane": "crane",
         "nixpkgs": "nixpkgs",
-        "rust-overlay": "rust-overlay"
+        "rust-overlay": "rust-overlay",
+        "smoosh-src": "smoosh-src",
+        "yash-src": "yash-src"
       }
     },
     "rust-overlay": {
@@ -55,6 +57,40 @@
       "original": {
         "owner": "oxalica",
         "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "smoosh-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1676584269,
+        "narHash": "sha256-Djx6U1V2WWUQjjzHMTGvHWpYX+lS/Dz47Z2oLymaMUI=",
+        "owner": "mgree",
+        "repo": "smoosh",
+        "rev": "cc67dbe6a4953e51431997eac025b5e3f46c3d2d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "mgree",
+        "repo": "smoosh",
+        "rev": "cc67dbe6a4953e51431997eac025b5e3f46c3d2d",
+        "type": "github"
+      }
+    },
+    "yash-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1772540104,
+        "narHash": "sha256-ih5BXzhG/DNeWghptXXTXVbZLT63AE8blWTzzfssqXU=",
+        "owner": "magicant",
+        "repo": "yash",
+        "rev": "519475a68692ba3c375e40a62a39b2b48d4a431f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "magicant",
+        "ref": "2.61",
+        "repo": "yash",
         "type": "github"
       }
     }

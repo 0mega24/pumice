@@ -1,4 +1,4 @@
-.PHONY: check comments fmt fmt-check clippy test deny machete typos mutants mutants-all flake-check static
+.PHONY: check comments fmt fmt-check clippy test deny machete typos mutants mutants-all flake-check static posix posix-record
 
 check: fmt-check comments clippy test machete typos deny mutants
 
@@ -47,3 +47,10 @@ flake-check:
 
 static:
 	nix build .#psh-static-x86_64 .#psh-static-aarch64 --no-link
+
+PSH ?= $(or $(CARGO_TARGET_DIR),target)/debug/psh
+posix:
+	dash tests/posix/run.sh $(PSH)
+
+posix-record:
+	dash tests/posix/record.sh
