@@ -1,6 +1,7 @@
 # Briefs
 
-A brief is `NNNN-slug.md`. The worker writes its report to `NNNN.report.md`.
+A brief is `NNNN-slug.md`. Workers put commands and results in their final message and bd notes. A report
+file (`NNNN.report.md`) is only for audits and research.
 
 ## Brief template
 
@@ -24,27 +25,5 @@ bd: <bd id>
 
 ## Done when:
 
-- <Exact commands that must pass, and the expected result.>
-```
-
-## Report template
-
-```markdown
-# NNNN report
-
-## Result
-
-<Done / partly done / blocked. One paragraph.>
-
-## Commands and output
-
-<Each "Done when:" command, exactly as run, with its output (shortened if long).>
-
-## Changes
-
-<Files changed, and why.>
-
-## Open points
-
-<Problems found, questions, follow-up tasks.>
+- <The fast tests of the area (AGENTS.md), `make lint`, `make mutants`: run once, at the end.>
 ```

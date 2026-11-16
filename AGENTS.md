@@ -4,8 +4,8 @@ pumice is a POSIX shell in Rust, with bash and zsh extensions, made to be a dail
 `psh`. Modes: interactive (own line editor, Lua config, plugins), script, agent (`--agent`) and restricted
 (profiles with sandbox layers). An optional `|>` pipeline gives structured data and SQL.
 
-Status: design done (spec/decisions/0001-0019), code is a skeleton. Plan: docs/roadmap.md. Feature list:
-docs/v1-checklist.md. Tasks: `bd ready`.
+Status: M1 (POSIX core). Design, POSIX harness and parser are done; `psh` does not run commands yet.
+Plan: docs/roadmap.md. Feature list: docs/v1-checklist.md. Tasks: `bd ready`.
 
 ## Build and test
 
@@ -14,24 +14,17 @@ The verbs enter the dev shell (`nix develop -c`) when you are not in it. Do not 
 | Job | Command |
 |---|---|
 | Merge check (all below) | `make check` |
-| Build (debug) | `make build` |
-| Run psh | `make run ARGS='-c "echo hi"'` |
+| Build (debug), run | `make build`; `make run ARGS='-c "echo hi"'` |
 | Test | `make test` (cargo nextest) |
 | Lint | `make lint` (clippy, comments, typos, machete) |
 | Format | `make fmt` / `make fmt-check` |
-| Licenses and advisories | `make deny` |
-| Remove build output | `make clean` |
-| Mutation test of the diff | `make mutants` (BASE=origin/main) |
-| Mutation test, full | `make mutants-all` |
-| POSIX suites (yash, smoosh, own) | `make posix` (`PSH=path`, default `target/debug/psh`) |
-| Record own POSIX test output from dash | `make posix-record` |
-| Nix build, native | `nix build .#psh` |
-| Nix build, static x86_64 | `nix build .#psh-static-x86_64` |
-| Nix build, static aarch64 | `nix build .#psh-static-aarch64` |
-| All flake checks | `nix flake check` |
+| Licenses and advisories; remove build output | `make deny`; `make clean` |
+| Mutation tests: of the diff (BASE=origin/main); full | `make mutants`; `make mutants-all` |
+| POSIX suites (yash, smoosh, own); record own expected output from dash | `make posix` (`PSH=path`); `make posix-record` |
+| Nix builds | `nix build .#psh`, `.#psh-static-x86_64`, `.#psh-static-aarch64`; `nix flake check` |
 
-Long runs (`make check`, static builds, `nix flake check`):
-`hc run --bg --rm --name check-<id> -- ~/.config/herdr-core/sigclear make check`, then `hc wait check-<id>`.
+Fast tests for one area (briefs use these, not `make check`): `nix develop -c cargo nextest run -p <crate>`
+(`psh-syntax`, `psh`, `psh-editor`), `PSH_POSIX_SUITES=own make posix`, and `make mutants` (zero missed).
 
 Each worktree builds in its own `target/`. Do not set `CARGO_TARGET_DIR`.
 
@@ -46,12 +39,7 @@ Each worktree builds in its own `target/`. Do not set `CARGO_TARGET_DIR`.
 | `Makefile` | Check targets. Lint config: `Cargo.toml [workspace.lints]`, `clippy.toml`, `rustfmt.toml`, `deny.toml`, `typos.toml`, `.cargo/mutants.toml`. |
 | `flake.nix` | Dev shell, packages (native and static musl), checks. |
 | `spec/decisions/` | Numbered decision records (NNNN-slug.md). |
-| `docs/roadmap.md` | Milestones M1-M7 and their exit checks. |
-| `docs/v1-checklist.md` | Each v1 feature and the test that proves it. |
-| `docs/progress.md` | Dated log, newest last. |
-| `docs/known-issues.md` | Gotchas and open problems. |
-| `docs/briefs/` | Worker briefs and reports. |
-| `docs/model-routing.md` | Worker job log and project routing overrides. |
+| `docs/` | `roadmap.md` (M1-M7), `v1-checklist.md` (feature and proof test), `progress.md`, `known-issues.md`, `briefs/`, `model-routing.md`. |
 
 ## Rules for this repo
 
@@ -80,17 +68,13 @@ A decision record is necessary before you:
 
 ## Orchestration (project part)
 
-- Working model: the user oversees, workers build. The orchestrator checks each job itself (below) and reads
-  the diff. There is no separate reviewer step. No CI: all checks run locally (0018).
+- No CI: all checks run locally (0018). Merge check: `make check && nix build .#psh`.
 - Worktree folder: `../pumice-<id>`, branch `<id>`.
-- Before a merge, the orchestrator runs: `nix develop -c make check && nix build .#psh`
+- A worker runs the fast tests of its area, `make lint` and `make mutants`, once, at the end.
 - A brief that adds a feature also fills its Proof cell in docs/v1-checklist.md.
 - Static builds (`.#psh-static-*`) run before a release or when a brief touches `flake.nix` or C dependencies.
-- Routing overrides: see docs/model-routing.md.
 
 ## Session start and end
 
-Start: read AGENTS.md, docs/progress.md, docs/known-issues.md. Run `bd ready`.
-
-End: add one dated line to docs/progress.md. Put gotchas in docs/known-issues.md. Write a decision record if a
-choice was settled. Run the reflect skill.
+Start: read AGENTS.md, docs/progress.md, docs/known-issues.md; run `bd ready`. End: one line in
+docs/progress.md and `bd sync`.
