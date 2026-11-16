@@ -15,11 +15,12 @@ Sources:
 | Suite | Source | Pin | Unit counted |
 |---|---|---|---|
 | yash | flake input `github:magicant/yash`, `flake = false`, files `tests/*-p.tst` | tag 2.61 | test case |
-| smoosh | flake input `github:mgree/smoosh`, `flake = false`, files `tests/shell/*.test` | cc67dbe | test file |
+| smoosh | flake input `github:mgree/smoosh`, `flake = false`, files `tests/shell/*.test` | cc67dbe6a4953e51431997eac025b5e3f46c3d2d | test file |
 | own | `tests/posix/<section>/<name>.sh` in this repo | | test file |
 
 - No file from the yash or smoosh repos is copied into this repo (yash is GPL-2.0).
-- The dev shell and the crane test derivation set `PUMICE_YASH_TESTS` and `PUMICE_SMOOSH_TESTS`. Rust tests
+- `PUMICE_YASH_TESTS` and `PUMICE_SMOOSH_TESTS` are the `tests/` folders of the two sources (smoosh test
+  files are in `tests/shell/`). The dev shell and the crane test derivation set them. Rust tests
   read the corpus through these variables.
 - `dash` and `yash` from nixpkgs are in the dev shell and in the test inputs as reference shells.
 

@@ -1,5 +1,2 @@
 [files]
 extend-exclude = ["flake.lock", "Cargo.lock"]
-
-[default.extend-words]
-dbe = "dbe"
