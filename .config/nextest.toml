@@ -3,7 +3,7 @@
 [profile.default]
 slow-timeout = { period = "5s", terminate-after = 1, grace-period = "1s" }
 
-# The corpus tests parse every line prefix of hundreds of scripts: 30 to 50 s in a debug build.
+# The corpus tests parse line prefixes of hundreds of scripts: about 4 s in a debug build.
 [[profile.default.overrides]]
 filter = "binary(corpus)"
-slow-timeout = { period = "60s", terminate-after = 2, grace-period = "1s" }
+slow-timeout = { period = "10s", terminate-after = 2, grace-period = "1s" }

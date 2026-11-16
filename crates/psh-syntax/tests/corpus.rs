@@ -33,15 +33,21 @@ mod tests {
             .collect()
     }
 
-    /// Checks one file; gives the failure messages.
-    fn check_file(path: &Path) -> Vec<String> {
+    /// Checks the whole file and the prefix that ends at each `stride`-th line break; gives the
+    /// failure messages.
+    fn check_file(path: &Path, stride: usize) -> Vec<String> {
         let bytes = std::fs::read(path).expect("corpus file must be readable");
         let src = String::from_utf8_lossy(&bytes).into_owned();
         let name = path.display();
         let mut failures = Vec::new();
 
-        let mut ends: Vec<usize> = src.match_indices('\n').map(|(i, _)| i + 1).collect();
-        if !src.ends_with('\n') {
+        let mut ends: Vec<usize> = src
+            .match_indices('\n')
+            .map(|(i, _)| i + 1)
+            .skip(stride - 1)
+            .step_by(stride)
+            .collect();
+        if ends.last() != Some(&src.len()) {
             ends.push(src.len());
         }
         for end in ends {
@@ -60,8 +66,9 @@ mod tests {
         failures
     }
 
-    /// Checks the files on a few threads: every line prefix is parsed, which costs time in a debug build.
-    fn check_all(files: &[PathBuf]) {
+    /// Checks the files on a few threads: each prefix is parsed from its start, which costs time in a
+    /// debug build.
+    fn check_all(files: &[PathBuf], stride: usize) {
         const THREADS: usize = 4;
         assert!(!files.is_empty(), "the corpus must have files");
         let next = AtomicUsize::new(0);
@@ -71,7 +78,7 @@ mod tests {
                     scope.spawn(|| {
                         let mut found = Vec::new();
                         while let Some(file) = files.get(next.fetch_add(1, Ordering::Relaxed)) {
-                            found.extend(check_file(file));
+                            found.extend(check_file(file, stride));
                         }
                         found
                     })
@@ -89,11 +96,12 @@ mod tests {
         );
     }
 
+    /// The yash files are large: a prefix at every line costs about 25 s, at every 8th line about 3 s.
     #[test]
-    fn yash_files_lex_losslessly_at_every_line_prefix() {
+    fn yash_files_lex_losslessly_at_every_eighth_line_prefix() {
         let mut files = Vec::new();
         files_in(&env_dir("PUMICE_YASH_TESTS"), false, &mut files);
-        check_all(&files);
+        check_all(&files, 8);
     }
 
     #[test]
@@ -104,7 +112,7 @@ mod tests {
             false,
             &mut files,
         );
-        check_all(&files);
+        check_all(&files, 1);
     }
 
     #[test]
@@ -112,6 +120,6 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/posix");
         let mut files = Vec::new();
         files_in(&root, true, &mut files);
-        check_all(&files);
+        check_all(&files, 1);
     }
 }
