@@ -1,0 +1,153 @@
+use crate::error::RawError;
+use crate::lexer::{Op, PResult, Parser, Stop};
+use crate::token::{Span, TokenKind};
+use crate::tree::{Backquoted, Program, WordPart};
+
+impl Parser<'_> {
+    /// `$(..)`, parsed into a nested program (XCU 2.6.3).
+    pub(crate) fn command_substitution(&mut self) -> PResult<WordPart> {
+        self.skip_continuations();
+        let start = self.pos;
+        let _ = self.consume(TokenKind::CommandSubstitution, 2);
+        self.enter()?;
+        let program = self.nested_program()?;
+        let _ = self.consume(TokenKind::CommandSubstitution, 1);
+        self.leave();
+        Ok(WordPart::CommandSubstitution(
+            Span::new(start, self.pos),
+            program,
+        ))
+    }
+
+    /// Complete commands up to a `)`, which is left unconsumed.
+    fn nested_program(&mut self) -> PResult<Program> {
+        let mut commands = Vec::new();
+        loop {
+            self.linebreak()?;
+            if self.peek_operator() == Some(Op::RParen) {
+                break;
+            }
+            if self.at_eof() {
+                return Err(self.expected("`)`"));
+            }
+            commands.push(self.complete_command(true)?);
+        }
+        let span = match (commands.first(), commands.last()) {
+            (Some(first), Some(last)) => Span::new(first.span.start, last.span.end),
+            _ => Span::new(self.pos, self.pos),
+        };
+        Ok(Program { span, commands })
+    }
+
+    /// `$((..))` is arithmetic when its parentheses close as `))`. Else, as in `$((a) | b)`, it
+    /// is a command substitution that starts with a subshell (XCU 2.6.3).
+    pub(crate) fn arithmetic_or_substitution(&mut self) -> PResult<WordPart> {
+        let mut depth = 0_usize;
+        let mut inner = 0_usize;
+        let mut ahead = self.cooked().skip(3).peekable();
+        let arithmetic = loop {
+            match ahead.next() {
+                None => break true,
+                Some('(') => depth += 1,
+                Some(')') if depth == 0 => break ahead.peek() == Some(&')'),
+                Some(')') => depth -= 1,
+                Some(_) => {}
+            }
+            inner += 1;
+        };
+        if !arithmetic {
+            return self.command_substitution();
+        }
+        self.skip_continuations();
+        let start = self.pos;
+        self.open(TokenKind::Arithmetic);
+        let mut text = String::new();
+        for i in 0..inner + 5 {
+            self.skip_continuations();
+            let Some(c) = self.bump() else {
+                return Err(self.unclosed(start, "unterminated arithmetic expansion"));
+            };
+            if (3..inner + 3).contains(&i) {
+                text.push(c);
+            }
+        }
+        let _ = self.close();
+        Ok(WordPart::Arithmetic(Span::new(start, self.pos), text))
+    }
+
+    /// `$'..'` (XCU 2.2.4). The escape sequences stay as written.
+    pub(crate) fn dollar_single_quoted(&mut self) -> PResult<WordPart> {
+        self.skip_continuations();
+        let start = self.pos;
+        self.open(TokenKind::DollarSingleQuoted);
+        let _ = self.bump();
+        self.skip_continuations();
+        let _ = self.bump();
+        let mut text = String::new();
+        loop {
+            match self.bump() {
+                Some('\'') => break,
+                Some('\\') => {
+                    text.push('\\');
+                    if let Some(c) = self.bump() {
+                        text.push(c);
+                    }
+                }
+                Some(c) => text.push(c),
+                None => return Err(self.unclosed(start, "unterminated `$'`")),
+            }
+        }
+        let _ = self.close();
+        Ok(WordPart::DollarSingleQuoted(
+            Span::new(start, self.pos),
+            text,
+        ))
+    }
+
+    /// A backquoted command substitution. Its text after backslash removal is parsed as a
+    /// separate program (XCU 2.6.3).
+    pub(crate) fn backquoted(&mut self) -> PResult<WordPart> {
+        let start = self.pos;
+        self.open(TokenKind::Backquoted);
+        let _ = self.bump();
+        let mut text = String::new();
+        let mut offsets = Vec::new();
+        loop {
+            let at = self.pos;
+            match self.bump() {
+                Some('`') => break,
+                Some('\\') if matches!(self.peek_raw(), Some('$' | '`' | '\\')) => {
+                    let quoted_at = self.pos;
+                    if let Some(c) = self.bump() {
+                        text.push(c);
+                        offsets.push(quoted_at);
+                    }
+                }
+                Some(c) => {
+                    text.push(c);
+                    offsets.resize(text.len(), at);
+                }
+                None => return Err(self.unclosed(start, "unterminated backquote")),
+            }
+        }
+        let _ = self.close();
+        offsets.push(self.pos - 1);
+        offsets.resize(text.len() + 1, self.pos - 1);
+        let mut inner = Parser::new(&text, 0);
+        inner.eof_incomplete = false;
+        inner.depth = self.depth + 1;
+        let program = inner.program();
+        if !inner.errors.is_empty() {
+            for error in inner.errors {
+                let offset = offsets.get(error.offset).copied().unwrap_or(start);
+                self.errors.push(RawError { offset, ..error });
+            }
+            return Err(Stop);
+        }
+        Ok(WordPart::Backquoted(Backquoted {
+            span: Span::new(start, self.pos),
+            text,
+            program,
+        }))
+    }
+}
