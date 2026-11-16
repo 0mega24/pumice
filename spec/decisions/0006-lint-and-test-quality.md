@@ -1,6 +1,6 @@
 # 0006: Lints, formatting and test quality
 
-Status: accepted, 2026-11-15
+Status: accepted, 2026-11-15. Changed 2026-11-16: test time budget.
 
 ## Context
 
@@ -45,6 +45,25 @@ Test quality:
 - Tests check behavior through the binary or a module's interface, not private details.
 - POSIX behavior tests compare with dash. The expected output is recorded from dash, not written by hand.
 - Each assertion has a message (`missing_assert_message`).
+
+Test time budget:
+
+| Check | Budget |
+|---|---|
+| `make test` | under 30 s |
+| `make check` on the diff of one brief | under 5 min |
+| `make posix` against psh | under 2 min |
+| `make mutants-all` | no limit; it runs before a release only |
+
+- A check over its budget is a bug. Make the slow part faster; do not wait it out.
+- A test that runs too long fails (nextest `slow-timeout`). A mutant that makes a loop with no end is then
+  caught in seconds.
+- Each mutant runs only the focused tests and stops at the first failure. Slow corpus tests run once in
+  `make test`. A mutant that only a corpus test can catch counts as missed, so the check does not get weaker.
+- `make mutants` limits the memory of each process and runs a fixed number of jobs, so that a mutant can not
+  fill the memory of the machine.
+- Briefs are small, and each one merges to `main` when it passes. `make mutants` tests only the changed
+  lines, so a small merge keeps it fast.
 
 ## Consequences
 

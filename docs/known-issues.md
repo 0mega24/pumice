@@ -11,3 +11,7 @@ Gotchas and open problems. Remove an entry when it is fixed.
 - `make posix` with a shell that ignores TERM or hangs costs 10 s for each case (dash: 16 minutes in total).
   Run it with `hc run --bg --rm --name test-<id> -- ...`.
 - The nix dev shell `sh` is bash. Tests that start `sh` get dash through `PATH` in `tests/posix/run.sh`.
+- `hc run -- <cmd>` starts `<cmd>` with SIGHUP, SIGINT, SIGUSR1, SIGUSR2 and SIGTERM blocked (SigBlk 0x4a03,
+  from herdr-core). A SIGTERM timeout (`timeout`, cargo-mutants, nextest) then does not stop a hung test.
+  The templates clear the mask; a plain command must use the helper:
+  `hc run --bg --rm --name test-<id> -- ~/.config/herdr-core/sigclear <cmd>`.
