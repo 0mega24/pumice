@@ -1,2 +1,6 @@
 test_tool = "nextest"
 exclude_re = []
+
+# Each mutant runs only the focused tests and stops at the first failure. The corpus tests parse
+# every line prefix of hundreds of scripts (about 25 s); `make test` runs them once.
+additional_cargo_test_args = ["--max-fail", "1:immediate", "-E", "not binary(corpus)"]

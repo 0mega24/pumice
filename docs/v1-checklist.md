@@ -5,8 +5,8 @@ exists and passes. Workers replace `-` with the test path.
 
 | M | Feature | Proof |
 |---|---|---|
-| M1 | Lossless lexer: tokens give back the exact input; incomplete input does not fail | - |
-| M1 | Parser for all of XCU 2.10 grammar, errors with line and column | - |
+| M1 | Lossless lexer: tokens give back the exact input; incomplete input does not fail | `crates/psh-syntax/tests/corpus.rs`, `crates/psh-syntax/tests/syntax/tokens.rs` |
+| M1 | Parser for all of XCU 2.10 grammar, errors with line and column | `crates/psh-syntax/tests/syntax/` (`errors.rs` for line and column) |
 | M1 | Quoting: backslash, single, double, `$'..'` (XCU 2.2) | - |
 | M1 | Parameter expansion, all XCU 2.6.2 forms | - |
 | M1 | Command substitution `$(..)` and backquotes | - |

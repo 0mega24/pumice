@@ -1,0 +1,265 @@
+use crate::lexer::{PResult, Parser, is_delimiter};
+use crate::token::{Span, TokenKind};
+use crate::tree::{Word, WordPart};
+
+/// Where a word is and so which characters end it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WordMode {
+    /// A word of a command: blanks, newlines and operator characters end it.
+    Unquoted,
+
+    /// The word of a `${..}` operator outside double quotes: `}` ends it.
+    Brace,
+
+    /// The word of a `${..}` operator inside double quotes: `}` ends it.
+    QuotedBrace,
+
+    /// The pattern of `%` or `#` inside double quotes. Like [`Self::QuotedBrace`], but single
+    /// quotes quote (XCU 2.6.2).
+    QuotedPatternBrace,
+}
+
+impl WordMode {
+    const fn in_double_quotes(self) -> bool {
+        matches!(self, Self::QuotedBrace | Self::QuotedPatternBrace)
+    }
+}
+
+impl WordPart {
+    pub(crate) const fn span(&self) -> Span {
+        match self {
+            Self::Literal(span, _)
+            | Self::Escaped(span, _)
+            | Self::SingleQuoted(span, _)
+            | Self::DollarSingleQuoted(span, _)
+            | Self::DoubleQuoted(span, _)
+            | Self::CommandSubstitution(span, _)
+            | Self::Arithmetic(span, _) => *span,
+            Self::Parameter(p) => p.span,
+            Self::Backquoted(b) => b.span,
+        }
+    }
+}
+
+/// Literal text that grows one character at a time until another part starts.
+#[derive(Debug, Default)]
+pub(crate) struct Literal {
+    start: usize,
+    end: usize,
+    text: String,
+}
+
+impl Literal {
+    pub(crate) fn push(&mut self, parser: &mut Parser<'_>, kind: TokenKind) {
+        if self.text.is_empty() {
+            self.start = parser.pos;
+            parser.open(kind);
+        }
+        if let Some(c) = parser.bump() {
+            self.text.push(c);
+        }
+        self.end = parser.pos;
+    }
+
+    /// Moves the text into `parts` as a literal part.
+    pub(crate) fn flush(&mut self, parser: &mut Parser<'_>, parts: &mut Vec<WordPart>) {
+        if !self.text.is_empty() {
+            let _ = parser.close();
+            let text = std::mem::take(&mut self.text);
+            parts.push(WordPart::Literal(Span::new(self.start, self.end), text));
+        }
+    }
+}
+
+impl Parser<'_> {
+    /// Parses an unquoted word at the position, or gives `None` when no word starts there.
+    pub(crate) fn word(&mut self) -> PResult<Option<Word>> {
+        self.skip_continuations();
+        let start = self.pos;
+        let parts = self.word_parts(WordMode::Unquoted)?;
+        Ok((!parts.is_empty()).then(|| word_from_parts(start, parts)))
+    }
+
+    /// Parses word parts until a character that ends a word in `mode`.
+    pub(crate) fn word_parts(&mut self, mode: WordMode) -> PResult<Vec<WordPart>> {
+        let mut parts = Vec::new();
+        let mut literal = Literal::default();
+        let literal_kind = if mode.in_double_quotes() {
+            TokenKind::QuotedText
+        } else {
+            TokenKind::Word
+        };
+        loop {
+            self.skip_continuations();
+            let before = self.pos;
+            let Some(c) = self.peek_raw() else { break };
+            if mode == WordMode::Unquoted && is_delimiter(c)
+                || mode != WordMode::Unquoted && c == '}'
+            {
+                break;
+            }
+            let special = match c {
+                '\\' => !mode.in_double_quotes() || self.quoted_brace_escape_char().is_some(),
+                '\'' => mode != WordMode::QuotedBrace,
+                '$' => self.peek_dollar(mode.in_double_quotes()).is_some(),
+                '"' | '`' => true,
+                _ => false,
+            };
+            if !special {
+                literal.push(self, literal_kind);
+                self.progress(before)?;
+                continue;
+            }
+            literal.flush(self, &mut parts);
+            let part = match c {
+                '\\' => self.escape(),
+                '\'' => self.single_quoted()?,
+                '"' => self.double_quoted()?,
+                '`' => self.backquoted(mode.in_double_quotes())?,
+                _ => self.dollar(mode.in_double_quotes())?,
+            };
+            parts.push(part);
+            self.progress(before)?;
+        }
+        literal.flush(self, &mut parts);
+        Ok(parts)
+    }
+
+    /// A backslash outside quotes: it quotes the next character (XCU 2.2.1).
+    fn escape(&mut self) -> WordPart {
+        let start = self.pos;
+        self.open(TokenKind::Escape);
+        let _ = self.bump();
+        let quoted = self.bump();
+        let _ = self.close();
+        let span = Span::new(start, self.pos);
+        quoted.map_or_else(
+            || WordPart::Literal(span, "\\".to_owned()),
+            |c| WordPart::Escaped(span, c),
+        )
+    }
+
+    /// The character after a backslash inside double quotes when the backslash quotes it:
+    /// only `$`, `` ` ``, `"` and `\` (XCU 2.2.3). Before another character it is literal.
+    pub(crate) fn quoted_escape_char(&self) -> Option<char> {
+        let mut ahead = self.rest().chars();
+        let _ = ahead.next();
+        ahead.next().filter(|c| matches!(c, '$' | '`' | '"' | '\\'))
+    }
+
+    /// A backslash inside double quotes that [`Self::quoted_escape_char`] accepts.
+    pub(crate) fn quoted_escape(&mut self) -> WordPart {
+        let quoted = self.quoted_escape_char().unwrap_or('\\');
+        let start = self.pos;
+        let _ = self.consume(TokenKind::Escape, 2);
+        WordPart::Escaped(Span::new(start, self.pos), quoted)
+    }
+
+    /// Like [`Self::quoted_escape_char`] in the word of a `${..}` operator, where a backslash
+    /// also quotes the `}` that would end the word.
+    fn quoted_brace_escape_char(&self) -> Option<char> {
+        self.quoted_escape_char()
+            .or_else(|| self.rest().strip_prefix("\\}").map(|_| '}'))
+    }
+
+    fn single_quoted(&mut self) -> PResult<WordPart> {
+        let start = self.pos;
+        self.open(TokenKind::SingleQuoted);
+        let _ = self.bump();
+        let mut text = String::new();
+        loop {
+            let before = self.pos;
+            match self.bump() {
+                Some('\'') => break,
+                Some(c) => text.push(c),
+                None => return Err(self.unclosed(start, "unterminated single quote")),
+            }
+            self.progress(before)?;
+        }
+        let _ = self.close();
+        Ok(WordPart::SingleQuoted(Span::new(start, self.pos), text))
+    }
+
+    fn double_quoted(&mut self) -> PResult<WordPart> {
+        let start = self.pos;
+        let _ = self.consume(TokenKind::DoubleQuote, 1);
+        let mut parts = Vec::new();
+        let mut literal = Literal::default();
+        loop {
+            self.skip_continuations();
+            let before = self.pos;
+            let special = match self.peek_raw() {
+                None => return Err(self.unclosed(start, "unterminated double quote")),
+                Some('"') => break,
+                Some('\\') => self.quoted_escape_char().is_some(),
+                Some('$') => self.peek_dollar(true).is_some(),
+                Some('`') => true,
+                Some(_) => false,
+            };
+            if !special {
+                literal.push(self, TokenKind::QuotedText);
+                self.progress(before)?;
+                continue;
+            }
+            literal.flush(self, &mut parts);
+            let part = match self.peek_raw() {
+                Some('\\') => self.quoted_escape(),
+                Some('`') => self.backquoted(true)?,
+                _ => self.dollar(true)?,
+            };
+            parts.push(part);
+            self.progress(before)?;
+        }
+        literal.flush(self, &mut parts);
+        let _ = self.consume(TokenKind::DoubleQuote, 1);
+        Ok(WordPart::DoubleQuoted(Span::new(start, self.pos), parts))
+    }
+
+    /// What the `$` at the position starts, or `None` when it is literal.
+    pub(crate) fn peek_dollar(&self, in_double_quotes: bool) -> Option<Dollar> {
+        let mut ahead = self.cooked();
+        let _ = ahead.next();
+        match ahead.next()? {
+            '{' => Some(Dollar::Braced),
+            '(' if ahead.next() == Some('(') => Some(Dollar::DoubleParen),
+            '(' => Some(Dollar::Paren),
+            '\'' if !in_double_quotes => Some(Dollar::SingleQuote),
+            c if is_parameter_start(c) => Some(Dollar::Name),
+            _ => None,
+        }
+    }
+
+    /// Parses the part that the `$` at the position starts. [`Self::peek_dollar`] must accept it.
+    pub(crate) fn dollar(&mut self, in_double_quotes: bool) -> PResult<WordPart> {
+        match self.peek_dollar(in_double_quotes) {
+            Some(Dollar::Braced) => self.braced_parameter(in_double_quotes),
+            Some(Dollar::DoubleParen) => self.arithmetic_or_substitution(),
+            Some(Dollar::Paren) => self.command_substitution(),
+            Some(Dollar::SingleQuote) => self.dollar_single_quoted(),
+            Some(Dollar::Name) | None => Ok(self.simple_parameter()),
+        }
+    }
+}
+
+/// The constructs that start with `$`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Dollar {
+    Braced,
+    DoubleParen,
+    Paren,
+    SingleQuote,
+    Name,
+}
+
+/// True for the first character after `$` of an unbraced parameter (XCU 2.5, 2.6.2).
+pub(crate) const fn is_parameter_start(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, '_' | '@' | '*' | '#' | '?' | '-' | '$' | '!')
+}
+
+pub(crate) fn word_from_parts(start: usize, parts: Vec<WordPart>) -> Word {
+    let end = parts.last().map_or(start, |p| p.span().end);
+    Word {
+        span: Span::new(start, end),
+        parts,
+    }
+}

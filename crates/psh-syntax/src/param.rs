@@ -1,0 +1,157 @@
+use crate::error::ErrorKind;
+use crate::lexer::{PResult, Parser, is_name};
+use crate::token::{Span, TokenKind};
+use crate::tree::{Modifier, ParamOp, Parameter, Word, WordPart};
+use crate::word::{WordMode, word_from_parts};
+
+impl Parser<'_> {
+    /// `$name`, `$1` or a special parameter such as `$@` (XCU 2.6.2). A digit after `$` is one
+    /// positional parameter: `$10` is `$1` and then `0`.
+    pub(crate) fn simple_parameter(&mut self) -> WordPart {
+        self.skip_continuations();
+        let start = self.pos;
+        self.open(TokenKind::Parameter);
+        let _ = self.bump();
+        self.skip_continuations();
+        let mut name = String::new();
+        if let Some(c) = self.bump() {
+            name.push(c);
+            if c.is_ascii_alphabetic() || c == '_' {
+                let rest = self
+                    .cooked()
+                    .take_while(|n| n.is_ascii_alphanumeric() || *n == '_')
+                    .count();
+                for _ in 0..rest {
+                    self.skip_continuations();
+                    if let Some(n) = self.bump() {
+                        name.push(n);
+                    }
+                }
+            }
+        }
+        let _ = self.close();
+        WordPart::Parameter(Parameter {
+            span: Span::new(start, self.pos),
+            name,
+            modifier: Modifier::Plain,
+        })
+    }
+
+    /// `${..}` in all its forms (XCU 2.6.2).
+    pub(crate) fn braced_parameter(&mut self, in_double_quotes: bool) -> PResult<WordPart> {
+        self.skip_continuations();
+        let start = self.pos;
+        let _ = self.consume(TokenKind::Parameter, 2);
+        self.enter()?;
+        let length = self.is_length_form();
+        if length {
+            let _ = self.consume(TokenKind::Parameter, 1);
+        }
+        let name = self.parameter_name();
+        if name.is_empty() {
+            return Err(self.expected("a parameter name"));
+        }
+        let modifier = if length {
+            Modifier::Length
+        } else {
+            self.modifier(in_double_quotes)?
+        };
+        if self.cooked().next() != Some('}') {
+            return Err(self.expected("`}`"));
+        }
+        let _ = self.consume(TokenKind::Parameter, 1);
+        self.leave();
+        Ok(WordPart::Parameter(Parameter {
+            span: Span::new(start, self.pos),
+            name,
+            modifier,
+        }))
+    }
+
+    /// True when the `#` after `${` asks for a length. `${#}` is the parameter `#`. A `#` and a
+    /// special parameter character before `}` is a length (`${##}`, `${#-}`); before more text
+    /// the `#` is the parameter and the next character starts an operator (`${#-x}`, `${#:-x}`).
+    fn is_length_form(&self) -> bool {
+        let mut ahead = self.cooked();
+        if ahead.next() != Some('#') {
+            return false;
+        }
+        match ahead.next() {
+            Some(c) if c.is_ascii_alphanumeric() || c == '_' => true,
+            Some('@' | '*' | '#' | '?' | '-' | '$' | '!') => ahead.next() == Some('}'),
+            _ => false,
+        }
+    }
+
+    /// The name in `${..}`: a variable name, digits, or one special parameter character.
+    fn parameter_name(&mut self) -> String {
+        let ahead: String = self
+            .cooked()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        let name =
+            if is_name(&ahead) || ahead.chars().all(|c| c.is_ascii_digit()) && !ahead.is_empty() {
+                ahead
+            } else if let Some(c) = self
+                .cooked()
+                .next()
+                .filter(|c| matches!(c, '@' | '*' | '#' | '?' | '-' | '$' | '!'))
+            {
+                c.to_string()
+            } else {
+                String::new()
+            };
+        if !name.is_empty() {
+            let _ = self.consume(TokenKind::Parameter, name.chars().count());
+        }
+        name
+    }
+
+    fn modifier(&mut self, in_double_quotes: bool) -> PResult<Modifier> {
+        let ahead: String = self.cooked().take(2).collect();
+        let (op, colon, count) = match ahead.as_str() {
+            s if s.starts_with('}') => return Ok(Modifier::Plain),
+            ":-" => (ParamOp::Default, true, 2),
+            ":=" => (ParamOp::Assign, true, 2),
+            ":?" => (ParamOp::Error, true, 2),
+            ":+" => (ParamOp::Alternative, true, 2),
+            "%%" => (ParamOp::LargestSuffix, false, 2),
+            "##" => (ParamOp::LargestPrefix, false, 2),
+            s if s.starts_with('-') => (ParamOp::Default, false, 1),
+            s if s.starts_with('=') => (ParamOp::Assign, false, 1),
+            s if s.starts_with('?') => (ParamOp::Error, false, 1),
+            s if s.starts_with('+') => (ParamOp::Alternative, false, 1),
+            s if s.starts_with('%') => (ParamOp::SmallestSuffix, false, 1),
+            s if s.starts_with('#') => (ParamOp::SmallestPrefix, false, 1),
+            s if s.starts_with(':') => {
+                let _ = self.consume(TokenKind::Parameter, 1);
+                let message = "expected `-`, `=`, `?` or `+` after `:`".to_owned();
+                // Not `expected`: it skips a `#` as the start of a comment.
+                return Err(if self.peek_raw().is_none() {
+                    self.unclosed(self.pos, &message)
+                } else {
+                    self.error(ErrorKind::Unexpected, self.pos, message)
+                });
+            }
+            _ => return Err(self.expected("`}` or a parameter operator")),
+        };
+        let _ = self.consume(TokenKind::Parameter, count);
+        self.skip_continuations();
+        let start = self.pos;
+        let pattern = matches!(
+            op,
+            ParamOp::SmallestSuffix
+                | ParamOp::LargestSuffix
+                | ParamOp::SmallestPrefix
+                | ParamOp::LargestPrefix
+        );
+        let mode = match (in_double_quotes, pattern) {
+            (false, _) => WordMode::Brace,
+            (true, false) => WordMode::QuotedBrace,
+            (true, true) => WordMode::QuotedPatternBrace,
+        };
+        let parts = self.word_parts(mode)?;
+        let word: Word = word_from_parts(start, parts);
+        Ok(Modifier::Op { op, colon, word })
+    }
+}

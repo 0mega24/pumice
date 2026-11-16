@@ -1,6 +1,12 @@
 .PHONY: check comments fmt fmt-check clippy test deny machete typos mutants mutants-all flake-check static posix posix-record
 
-check: fmt-check comments clippy test machete typos deny mutants
+CHECK_STEPS = fmt-check comments clippy test machete typos deny mutants
+check:
+	@for step in $(CHECK_STEPS); do \
+		start=$$(date +%s); \
+		$(MAKE) --no-print-directory $$step || exit 1; \
+		echo "== $$step $$(( $$(date +%s) - start )) s"; \
+	done
 
 fmt:
 	cargo fmt --all
@@ -35,12 +41,12 @@ MUTANTS_DIR = target/mutants-diff
 mutants:
 	mkdir -p $(MUTANTS_DIR)
 	git diff $(BASE) -- '*.rs' > $(MUTANTS_DIR)/changes.diff
-	if [ -s $(MUTANTS_DIR)/changes.diff ]; then \
-		cargo mutants --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR); \
+	ulimit -v 2000000; if [ -s $(MUTANTS_DIR)/changes.diff ]; then \
+		env -u CARGO_TARGET_DIR cargo mutants -j 3 --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR); \
 	else echo "mutants: no Rust changes since $(BASE)"; fi
 
 mutants-all:
-	cargo mutants --output target/mutants-all
+	ulimit -v 2000000; env -u CARGO_TARGET_DIR cargo mutants -j 3 --output target/mutants-all
 
 flake-check:
 	nix flake check

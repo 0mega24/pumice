@@ -1,0 +1,9 @@
+# A test that runs too long fails. Then a mutant that makes a loop with no end is caught in a few
+# seconds and does not hold a test thread until the cargo-mutants timeout.
+[profile.default]
+slow-timeout = { period = "5s", terminate-after = 1, grace-period = "1s" }
+
+# The corpus tests parse line prefixes of hundreds of scripts: about 4 s in a debug build.
+[[profile.default.overrides]]
+filter = "binary(corpus)"
+slow-timeout = { period = "10s", terminate-after = 2, grace-period = "1s" }
