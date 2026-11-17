@@ -29,7 +29,7 @@ mod tests {
         assert!(out.stdout.is_empty(), "nothing on stdout");
         assert_eq!(
             String::from_utf8_lossy(&out.stderr),
-            "psh: --nope: not implemented yet\n",
+            "psh: --nope: option not supported yet\n",
             "error text"
         );
     }

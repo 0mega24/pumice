@@ -1,0 +1,282 @@
+//! The executor: runs the syntax tree (XCU 2.9).
+
+use std::ffi::{CString, OsStr};
+use std::fs::File;
+use std::io;
+use std::os::fd::{AsRawFd, OwnedFd};
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
+
+use psh_syntax::{
+    AndOr, AndOrOp, Command, CompoundCommand, CompoundKind, List, Pipeline, SimpleCommand,
+    SimpleItem,
+};
+
+use crate::builtin::Builtin;
+use crate::expand::expand;
+use crate::shell::{Exec, Shell, child_status, report, unsupported};
+use crate::{script, sys};
+
+/// The search path when `PATH` is not set.
+const DEFAULT_PATH: &[u8] = b"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+
+/// Runs the and-or lists of `list` in order (XCU 2.9.3).
+pub(crate) fn run_list(sh: &mut Shell, src: &str, list: &List) -> Exec {
+    for item in &list.items {
+        sh.status = if item.asynchronous {
+            run_async(sh, src, &item.and_or)
+        } else {
+            run_and_or(sh, src, &item.and_or)?
+        };
+    }
+    Ok(sh.status)
+}
+
+/// Starts `and_or` in a child and does not wait for it (XCU 2.9.3.1). With job control off, the
+/// child ignores SIGINT and SIGQUIT, and its standard input is `/dev/null`.
+fn run_async(sh: &mut Shell, src: &str, and_or: &AndOr) -> u8 {
+    let started = sys::spawn(|| {
+        sys::ignore_interrupts();
+        match File::open("/dev/null") {
+            Ok(null) => {
+                if let Err(err) = sys::move_fd(null.into(), 0) {
+                    report(src, and_or.span.start, format_args!("/dev/null: {err}"));
+                    return 2;
+                }
+            }
+            Err(err) => {
+                report(src, and_or.span.start, format_args!("/dev/null: {err}"));
+                return 2;
+            }
+        }
+        child_status(run_and_or(sh, src, and_or))
+    });
+    match started {
+        Ok(child) => {
+            drop(child);
+            0
+        }
+        Err(err) => fork_failed(src, and_or.span.start, &err),
+    }
+}
+
+/// Runs the pipelines of `and_or`, each one only when the status before it permits (XCU 2.9.3.2).
+fn run_and_or(sh: &mut Shell, src: &str, and_or: &AndOr) -> Exec {
+    sh.status = run_pipeline(sh, src, &and_or.first)?;
+    for (op, pipeline) in &and_or.rest {
+        let run = match op {
+            AndOrOp::And => sh.status == 0,
+            AndOrOp::Or => sh.status != 0,
+        };
+        if run {
+            sh.status = run_pipeline(sh, src, pipeline)?;
+        }
+    }
+    Ok(sh.status)
+}
+
+/// Runs a pipeline (XCU 2.9.2). A single command runs in the shell; each command of a longer
+/// pipeline runs in a child.
+fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline) -> Exec {
+    let status = match pipeline.commands.as_slice() {
+        [command] => run_command(sh, src, command)?,
+        commands => run_children(sh, src, commands),
+    };
+    Ok(if pipeline.negated {
+        u8::from(status == 0)
+    } else {
+        status
+    })
+}
+
+/// Runs each command in a child, the output of each one connected to the input of the next.
+/// Gives the status of the last one.
+fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
+    let mut children = Vec::new();
+    let mut input: Option<OwnedFd> = None;
+    let mut status = 0;
+    for (index, command) in commands.iter().enumerate() {
+        let (next_input, output) = if index + 1 < commands.len() {
+            match sys::pipe() {
+                Ok((read, write)) => (Some(read), Some(write)),
+                Err(err) => {
+                    report(src, start(command), format_args!("pipe: {err}"));
+                    status = 2;
+                    break;
+                }
+            }
+        } else {
+            (None, None)
+        };
+        let next_raw = next_input.as_ref().map(AsRawFd::as_raw_fd);
+        let stdin = input.take();
+        let started = sys::spawn(|| {
+            if let Some(fd) = next_raw {
+                sys::close(fd);
+            }
+            for (fd, target) in [(stdin, 0), (output, 1)] {
+                if let Some(fd) = fd
+                    && let Err(err) = sys::move_fd(fd, target)
+                {
+                    report(src, start(command), format_args!("pipe: {err}"));
+                    return 2;
+                }
+            }
+            child_status(run_command(sh, src, command))
+        });
+        match started {
+            Ok(child) => children.push(child),
+            Err(err) => {
+                status = fork_failed(src, start(command), &err);
+                break;
+            }
+        }
+        input = next_input;
+    }
+    let offset = commands.last().map_or(0, start);
+    for child in children {
+        status = wait(src, offset, &child);
+    }
+    status
+}
+
+/// The offset of the first byte of `command`.
+const fn start(command: &Command) -> usize {
+    match command {
+        Command::Simple(simple) => simple.span.start,
+        Command::Compound(compound) => compound.span.start,
+        Command::Function(function) => function.span.start,
+    }
+}
+
+fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
+    match command {
+        Command::Simple(simple) => run_simple(sh, src, simple),
+        Command::Compound(compound) => run_compound(sh, src, compound),
+        Command::Function(function) => unsupported(src, function.span.start, "function definition"),
+    }
+}
+
+/// Runs a compound command (XCU 2.9.4).
+fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
+    if let Some(redirect) = compound.redirects.first() {
+        return unsupported(src, redirect.span.start, "redirection");
+    }
+    let offset = compound.span.start;
+    match &compound.kind {
+        CompoundKind::BraceGroup(list) => run_list(sh, src, list),
+        CompoundKind::Subshell(list) => {
+            match sys::spawn(|| child_status(run_list(sh, src, list))) {
+                Ok(child) => Ok(wait(src, offset, &child)),
+                Err(err) => Ok(fork_failed(src, offset, &err)),
+            }
+        }
+        CompoundKind::For(_) => unsupported(src, offset, "for loop"),
+        CompoundKind::Case(_) => unsupported(src, offset, "case command"),
+        CompoundKind::If(_) => unsupported(src, offset, "if command"),
+        CompoundKind::While(_) => unsupported(src, offset, "while loop"),
+        CompoundKind::Until(_) => unsupported(src, offset, "until loop"),
+    }
+}
+
+/// Runs a simple command (XCU 2.9.1).
+fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
+    let mut argv = Vec::new();
+    for item in &simple.items {
+        match item {
+            SimpleItem::Word(word) => match expand(word) {
+                Ok(field) => argv.push(field.into_bytes()),
+                Err(e) => return unsupported(src, e.offset, e.feature),
+            },
+            SimpleItem::Assignment(assignment) => {
+                return unsupported(src, assignment.span.start, "variable assignment");
+            }
+            SimpleItem::Redirect(redirect) => {
+                return unsupported(src, redirect.span.start, "redirection");
+            }
+        }
+    }
+    let Some(name) = argv.first() else {
+        return Ok(0);
+    };
+    let offset = simple.span.start;
+    if let Some(builtin) = Builtin::find(name) {
+        return builtin.run(sh, src, offset, &argv);
+    }
+    let path = search(sh, name);
+    match sys::spawn(|| exec_external(src, offset, path.as_deref(), &argv)) {
+        Ok(child) => Ok(wait(src, offset, &child)),
+        Err(err) => Ok(fork_failed(src, offset, &err)),
+    }
+}
+
+/// Replaces the process with the program `path` and the arguments `argv`. Gives the exit status
+/// when that fails: 127 when the program is not found, else 126 (XCU 2.8.2). A file that is not
+/// in an executable format runs as a shell script (XCU 2.9.1.4).
+pub(crate) fn exec_external(src: &str, offset: usize, path: Option<&Path>, argv: &[Vec<u8>]) -> u8 {
+    let name = String::from_utf8_lossy(argv.first().map_or(&[][..], Vec::as_slice)).into_owned();
+    let Some(path) = path else {
+        report(src, offset, format_args!("{name}: not found"));
+        return 127;
+    };
+    let c_argv: Vec<CString> = argv.iter().map(|arg| c_string(arg)).collect();
+    let err = sys::exec(&c_string(path.as_os_str().as_bytes()), &c_argv);
+    if sys::is_noexec(&err) {
+        return script::run_file(path);
+    }
+    report(
+        src,
+        offset,
+        format_args!("{name}: {}", sys::error_text(&err)),
+    );
+    if err.kind() == io::ErrorKind::NotFound {
+        127
+    } else {
+        126
+    }
+}
+
+/// The bytes up to the first NUL, which ends a C string.
+fn c_string(bytes: &[u8]) -> CString {
+    let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
+    CString::new(bytes.get(..end).unwrap_or_default()).unwrap_or_default()
+}
+
+/// Finds the program for the command `name` (XCU 2.9.1.4). A name with a slash is a path. Else
+/// the first executable file in a `PATH` folder, or the first file that is not executable, so
+/// that the exec gives status 126.
+pub(crate) fn search(sh: &mut Shell, name: &[u8]) -> Option<PathBuf> {
+    if name.contains(&b'/') {
+        return Some(PathBuf::from(OsStr::from_bytes(name)));
+    }
+    if let Some(path) = sh.hash.get(name) {
+        return Some(path.clone());
+    }
+    let path_var = std::env::var_os("PATH");
+    let dirs = path_var.as_deref().map_or(DEFAULT_PATH, OsStr::as_bytes);
+    let mut not_executable = None;
+    for dir in dirs.split(|&b| b == b':') {
+        let dir = if dir.is_empty() { b"." } else { dir };
+        let candidate = Path::new(OsStr::from_bytes(dir)).join(OsStr::from_bytes(name));
+        if sys::is_executable(&candidate) {
+            drop(sh.hash.insert(name.to_vec(), candidate.clone()));
+            return Some(candidate);
+        }
+        if not_executable.is_none() && sys::is_regular(&candidate) {
+            not_executable = Some(candidate);
+        }
+    }
+    not_executable
+}
+
+fn wait(src: &str, offset: usize, child: &sys::Child) -> u8 {
+    sys::wait(child).unwrap_or_else(|err| {
+        report(src, offset, format_args!("wait: {err}"));
+        2
+    })
+}
+
+fn fork_failed(src: &str, offset: usize, err: &io::Error) -> u8 {
+    report(src, offset, format_args!("fork: {err}"));
+    2
+}
