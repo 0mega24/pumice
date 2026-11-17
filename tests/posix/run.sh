@@ -9,6 +9,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 psh=${1:?usage: run.sh <shell>}
 case $psh in
 /*) ;;
+*/*) psh=$(cd "$(dirname "$psh")" && pwd)/${psh##*/} ;;
 *) psh=$(command -v -- "$psh") || { echo "run.sh: shell not found: $1" >&2; exit 2; } ;;
 esac
 [ -x "$psh" ] || { echo "run.sh: not executable: $psh" >&2; exit 2; }
