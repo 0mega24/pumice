@@ -13,9 +13,7 @@ use nix::sys::signal::{SigHandler, Signal, signal};
 use nix::sys::stat::Mode;
 use nix::sys::stat::{SFlag, stat};
 use nix::sys::wait::{WaitStatus, waitpid};
-use nix::unistd::{
-    AccessFlags, ForkResult, Pid, access, execv, fork, isatty, mkstemp, pipe2, read,
-};
+use nix::unistd::{AccessFlags, ForkResult, Pid, access, execv, fork, isatty, pipe2, read};
 
 /// A child process that has not been waited for.
 #[derive(Debug)]
@@ -27,6 +25,9 @@ pub(crate) fn init() {
     // The Rust runtime ignores SIGPIPE before `main`. A shell and the commands it starts must get
     // the default action, so that a writer to a closed pipe stops.
     set_signal(Signal::SIGPIPE, SigHandler::SigDfl);
+    // With SIGCHLD ignored, the kernel reaps children at once and waitpid() can not give their
+    // status.
+    set_signal(Signal::SIGCHLD, SigHandler::SigDfl);
 }
 
 /// Makes the process ignore SIGINT and SIGQUIT, as an asynchronous list does when job control is
@@ -195,13 +196,16 @@ pub(crate) fn dup_to(from: RawFd, target: RawFd) -> io::Result<()> {
     Ok(())
 }
 
-/// Gives a file with no name, open for reading and writing.
+/// Gives a file with no name in `std::env::temp_dir()`, open for reading and writing. `O_TMPFILE`
+/// gives it no name at any time, so no error path can leave a file behind.
 pub(crate) fn tmpfile() -> io::Result<File> {
-    let template = std::env::temp_dir().join("psh-here-XXXXXX");
-    let (fd, path) = mkstemp(&template).map_err(io::Error::from)?;
-    let file = File::from(fd);
-    std::fs::remove_file(path)?;
-    Ok(file)
+    let fd = open(
+        &std::env::temp_dir(),
+        OFlag::O_TMPFILE | OFlag::O_RDWR | OFlag::O_CLOEXEC,
+        Mode::from_bits_truncate(0o600),
+    )
+    .map_err(io::Error::from)?;
+    Ok(File::from(fd))
 }
 
 /// Closes the descriptor `fd`. Nothing happens when it is not open.
@@ -248,6 +252,11 @@ pub(crate) fn read_stdin(buf: &mut [u8]) -> io::Result<usize> {
             result => return result.map_err(io::Error::from),
         }
     }
+}
+
+/// True when the error is EINVAL.
+pub(crate) fn is_invalid(err: &io::Error) -> bool {
+    err.raw_os_error().map(Errno::from_raw) == Some(Errno::EINVAL)
 }
 
 /// True when the error says that the descriptor is not open.

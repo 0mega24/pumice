@@ -393,4 +393,66 @@ mod tests {
         assert_eq!(out.status.code(), Some(2), "status");
         assert!(stderr(&out).contains("parameter expansion: not supported yet"));
     }
+
+    #[test]
+    fn a_script_fd_above_nine_does_not_take_a_saved_copy() {
+        check(
+            "{ exec 10>f; echo x; } >out; cat out; echo y >&10; cat f",
+            "x\ny\n",
+            0,
+        );
+    }
+
+    #[test]
+    fn a_saved_copy_is_not_a_dup_source() {
+        let out = run_in(
+            &TempDir::new(),
+            &[],
+            "{ :; } >&10; { :; } >&100; echo after",
+        );
+        assert_eq!(
+            stdout(&out),
+            "after\n",
+            "both groups fail, the shell continues"
+        );
+        assert_eq!(
+            stderr(&out).lines().count(),
+            2,
+            "one error each: {}",
+            stderr(&out)
+        );
+        assert!(
+            stderr(&out).contains("100: bad fd number"),
+            "{}",
+            stderr(&out)
+        );
+        check(": >&100 1>f; echo no", "", 2);
+    }
+
+    #[test]
+    fn a_saved_copy_is_not_a_target() {
+        check("{ exec 100>f; } >out; echo no", "", 2);
+    }
+
+    /// Runs `script` with the descriptor limit `limit`.
+    fn run_limited(limit: u32, script: &str) -> Output {
+        let dir = TempDir::new();
+        Command::new("bash")
+            .args(["-c", "ulimit -n \"$1\" && exec \"$0\" -c \"$2\"", PSH])
+            .arg(limit.to_string())
+            .arg(script)
+            .current_dir(&dir.0)
+            .stdin(Stdio::null())
+            .output()
+            .expect("bash must start")
+    }
+
+    #[test]
+    fn saves_use_low_numbers_under_a_low_descriptor_limit() {
+        let out = run_limited(50, ": >f; echo ok");
+        assert_eq!(stdout(&out), "ok\n", "{}", stderr(&out));
+        let tight = run_limited(8, ": >f; echo no");
+        assert_eq!(tight.status.code(), Some(2), "no number for a copy");
+        assert_eq!(stdout(&tight), "", "the shell exits");
+    }
 }

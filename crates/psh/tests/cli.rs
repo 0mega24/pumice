@@ -20,12 +20,15 @@ mod tests {
             .stderr(Stdio::piped())
             .spawn()
             .expect("psh must start");
-        child
-            .stdin
-            .take()
-            .expect("stdin is piped")
-            .write_all(input)
-            .expect("psh must accept input");
+        let written = child.stdin.take().expect("stdin is piped").write_all(input);
+        // psh can exit before it reads all of the input, for example on a usage error.
+        if let Err(err) = written {
+            assert_eq!(
+                err.kind(),
+                std::io::ErrorKind::BrokenPipe,
+                "write to psh: {err}"
+            );
+        }
         child.wait_with_output().expect("psh must end")
     }
 

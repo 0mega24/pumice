@@ -90,18 +90,18 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline) -> Exec {
 }
 
 /// Runs each command in a child, the output of each one connected to the input of the next.
-/// Gives the status of the last one.
+/// Gives the status of the last one, or 2 when a pipe or a child could not be made.
 fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
     let mut children = Vec::new();
     let mut input: Option<OwnedFd> = None;
-    let mut status = 0;
+    let mut failed = false;
     for (index, command) in commands.iter().enumerate() {
         let (next_input, output) = if index + 1 < commands.len() {
             match sys::pipe() {
                 Ok((read, write)) => (Some(read), Some(write)),
                 Err(err) => {
                     report(src, start(command), format_args!("pipe: {err}"));
-                    status = 2;
+                    failed = true;
                     break;
                 }
             }
@@ -127,17 +127,19 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
         match started {
             Ok(child) => children.push(child),
             Err(err) => {
-                status = fork_failed(src, start(command), &err);
+                report(src, start(command), format_args!("fork: {err}"));
+                failed = true;
                 break;
             }
         }
         input = next_input;
     }
     let offset = commands.last().map_or(0, start);
+    let mut status = 0;
     for child in children {
         status = wait(src, offset, &child);
     }
-    status
+    if failed { 2 } else { status }
 }
 
 /// The offset of the first byte of `command`.
@@ -243,7 +245,7 @@ pub(crate) fn exec_external(src: &str, offset: usize, path: Option<&Path>, argv:
     let c_argv: Vec<CString> = argv.iter().map(|arg| c_string(arg)).collect();
     let err = sys::exec(&c_string(path.as_os_str().as_bytes()), &c_argv);
     if sys::is_noexec(&err) {
-        return script::run_file(path);
+        return run_as_script(src, offset, &name, path);
     }
     report(
         src,
@@ -254,6 +256,30 @@ pub(crate) fn exec_external(src: &str, offset: usize, path: Option<&Path>, argv:
         127
     } else {
         126
+    }
+}
+
+/// Runs the file `path` of the command `name` as a shell script in a new shell (XCU 2.9.1.4). A file
+/// that is not text is not a script: status 126.
+fn run_as_script(src: &str, offset: usize, name: &str, path: &Path) -> u8 {
+    match std::fs::read(path).map(String::from_utf8) {
+        Ok(Ok(text)) => script::run(&mut Shell::default(), &text),
+        Ok(Err(_)) => {
+            report(
+                src,
+                offset,
+                format_args!("{name}: cannot execute binary file"),
+            );
+            126
+        }
+        Err(err) => {
+            report(
+                src,
+                offset,
+                format_args!("{name}: {}", sys::error_text(&err)),
+            );
+            126
+        }
     }
 }
 

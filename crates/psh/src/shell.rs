@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::fmt::Display;
 use std::io::{self, Write};
+use std::os::fd::RawFd;
 use std::path::PathBuf;
 
 /// The state of one shell execution environment (XCU 2.12). A subshell gets a copy.
@@ -16,6 +17,9 @@ pub(crate) struct Shell {
 
     /// Paths found by the command search, by command name (XCU 2.9.1.4).
     pub(crate) hash: HashMap<Vec<u8>, PathBuf>,
+
+    /// The descriptors that hold saved copies while a command with redirections runs.
+    pub(crate) saved_fds: Vec<RawFd>,
 }
 
 /// Shell options (XCU 2.14 `set`).

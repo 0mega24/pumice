@@ -12,8 +12,12 @@ use crate::expand::expand;
 use crate::shell::{Exec, Flow, Shell, report, unsupported};
 use crate::sys::{self, Open};
 
-/// The lowest descriptor number that holds a saved copy.
-const SAVE_BASE: RawFd = 10;
+/// The lowest descriptor number for a saved copy. It is high, so that the copies do not take the
+/// numbers that scripts use (XCU 2.7 promises only 0 to 9; scripts often use 10 to 99).
+const SAVE_BASE: RawFd = 100;
+
+/// The lowest number for a saved copy when the descriptor limit is below `SAVE_BASE`.
+const SAVE_LOW: RawFd = 10;
 
 /// Why a redirection stopped.
 enum Failure {
@@ -61,6 +65,7 @@ impl Saver {
                 }
                 Ok(copy) => break Some(copy),
                 Err(err) if sys::is_bad_fd(&err) => break None,
+                Err(err) if min > SAVE_LOW && sys::is_invalid(&err) => min = SAVE_LOW,
                 Err(err) => {
                     report(src, offset, format_args!("{}", sys::error_text(&err)));
                     return Err(Failure::Error);
@@ -69,6 +74,13 @@ impl Saver {
         };
         self.saved.push((target, copy));
         Ok(())
+    }
+
+    /// True when `fd` is one of the saved copies.
+    fn holds(&self, fd: RawFd) -> bool {
+        self.saved
+            .iter()
+            .any(|(_, copy)| copy.as_ref().is_some_and(|copy| raw(copy) == fd))
     }
 
     /// Puts every descriptor back, the last change first.
@@ -96,7 +108,7 @@ pub(crate) fn apply(
     special: bool,
 ) -> Result<(), Exec> {
     for redirect in redirects {
-        perform(sh.options.noclobber, src, redirect, None).map_err(|f| f.into_exec(special))?;
+        perform(sh, src, redirect, None).map_err(|f| f.into_exec(special))?;
     }
     Ok(())
 }
@@ -109,21 +121,30 @@ pub(crate) fn with_saved(
     special: bool,
     body: impl FnOnce(&mut Shell) -> Exec,
 ) -> Exec {
-    let noclobber = sh.options.noclobber;
     let mut saver = Saver {
         targets: redirects.iter().filter_map(|r| target(r).ok()).collect(),
         saved: Vec::new(),
     };
     let mut failure = None;
     for redirect in redirects {
-        if let Err(f) = perform(noclobber, src, redirect, Some(&mut saver)) {
+        if let Err(f) = perform(sh, src, redirect, Some(&mut saver)) {
             failure = Some(f);
             break;
         }
     }
-    let result = match failure {
-        Some(f) => f.into_exec(special),
-        None => body(sh),
+    let result = if let Some(f) = failure {
+        f.into_exec(special)
+    } else {
+        let outer = sh.saved_fds.len();
+        sh.saved_fds.extend(
+            saver
+                .saved
+                .iter()
+                .filter_map(|(_, copy)| copy.as_ref().map(raw)),
+        );
+        let result = body(sh);
+        sh.saved_fds.truncate(outer);
+        result
     };
     saver.restore();
     result
@@ -148,16 +169,23 @@ fn target(redirect: &Redirect) -> Result<RawFd, ()> {
 
 /// Performs one redirection. With a `saver`, the descriptor is saved first, before an open can
 /// take its number.
+/// A saved copy is not a descriptor that the script can name, as a target or as a source.
 fn perform(
-    noclobber: bool,
+    sh: &Shell,
     src: &str,
     redirect: &Redirect,
     saver: Option<&mut Saver>,
 ) -> Result<(), Failure> {
     let offset = redirect.span.start;
-    let Ok(fd) = target(redirect) else {
-        report(src, offset, format_args!("bad fd number"));
-        return Err(Failure::Error);
+    let held = |fd: RawFd, copies: Option<&Saver>| {
+        sh.saved_fds.contains(&fd) || copies.is_some_and(|copies| copies.holds(fd))
+    };
+    let fd = match target(redirect) {
+        Ok(fd) if !held(fd, saver.as_deref()) => fd,
+        _ => {
+            report(src, offset, format_args!("bad fd number"));
+            return Err(Failure::Error);
+        }
     };
     match &redirect.kind {
         RedirectKind::HereDoc(doc) => {
@@ -183,7 +211,15 @@ fn perform(
                         report(src, offset, format_args!("{shown}: bad fd number"));
                         return Err(Failure::Error);
                     };
-                    save(saver, src, offset, fd)?;
+                    // After the save, so that a source on the number of the new copy is refused.
+                    let mut saver = saver;
+                    save(saver.as_deref_mut(), src, offset, fd)?;
+                    if let DupSource::Fd(from) = from
+                        && held(from, saver.as_deref())
+                    {
+                        report(src, offset, format_args!("{shown}: bad fd number"));
+                        return Err(Failure::Error);
+                    }
                     match from {
                         DupSource::Fd(from) => sys::dup_to(from, fd),
                         DupSource::Close => {
@@ -198,7 +234,8 @@ fn perform(
                 | RedirectOp::Clobber
                 | RedirectOp::ReadWrite => {
                     save(saver, src, offset, fd)?;
-                    open_target(noclobber, *op, &name).and_then(|file| sys::move_fd(file, fd))
+                    open_target(sh.options.noclobber, *op, &name)
+                        .and_then(|file| sys::move_fd(file, fd))
                 }
             };
             place(src, offset, &shown, result)

@@ -185,12 +185,15 @@ mod tests {
             .stdout(Stdio::piped())
             .spawn()
             .expect("psh must start");
-        child
-            .stdin
-            .take()
-            .expect("stdin")
-            .write_all(b"x")
-            .expect("write");
+        let written = child.stdin.take().expect("stdin").write_all(b"x");
+        // psh can exit before anyone reads the input.
+        if let Err(err) = written {
+            assert_eq!(
+                err.kind(),
+                std::io::ErrorKind::BrokenPipe,
+                "write to psh: {err}"
+            );
+        }
         let out = child.wait_with_output().expect("wait");
         assert_eq!(stdout(&out), "", "background cat does not read psh input");
     }
@@ -457,5 +460,68 @@ mod tests {
         assert_eq!(out.status.code(), Some(2), "status");
         assert_eq!(stdout(&out), "", "nothing runs");
         assert!(stderr(&out).contains("not valid UTF-8"), "message");
+    }
+
+    #[test]
+    fn a_binary_file_with_no_interpreter_has_status_126() {
+        let dir = TempDir::new();
+        let path = dir.0.join("bin");
+        fs::write(&path, b"\x7fELF\xff\xfe\n").expect("write");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("chmod");
+        let out = run(&path.display().to_string());
+        assert_eq!(out.status.code(), Some(126), "status");
+        assert!(
+            stderr(&out).ends_with("/bin: cannot execute binary file\n"),
+            "{}",
+            stderr(&out)
+        );
+    }
+
+    #[test]
+    fn a_script_with_no_interpreter_that_can_not_be_read_has_status_126() {
+        let dir = TempDir::new();
+        let script = dir.file("plain", "echo one\n", 0o111);
+        let out = run(&script.display().to_string());
+        assert_eq!(out.status.code(), Some(126), "status");
+        assert_eq!(stdout(&out), "", "stdout");
+        assert!(
+            stderr(&out).contains("Permission denied"),
+            "{}",
+            stderr(&out)
+        );
+    }
+
+    #[test]
+    fn a_failed_pipe_gives_status_two_after_the_started_commands() {
+        // The first pipe fails at the lowest limit; one more descriptor lets it open, and then a
+        // later pipe fails after a command has started.
+        let mut failures = 0;
+        for limit in 4..=10 {
+            let out = run_with(Command::new("bash").args([
+                "-c",
+                "ulimit -n \"$1\" && exec \"$0\" -c 'true | true | true | true | true'",
+                PSH,
+                &limit.to_string(),
+            ]));
+            if stderr(&out).contains("pipe: ") {
+                assert_eq!(
+                    out.status.code(),
+                    Some(2),
+                    "status with {limit} descriptors"
+                );
+                failures += 1;
+            }
+        }
+        assert!(failures >= 2, "a pipe failed after a command had started");
+    }
+
+    #[test]
+    fn an_ignored_sigchld_does_not_lose_the_status() {
+        let out = run_with(Command::new("bash").args([
+            "-c",
+            "trap '' CHLD; exec \"$0\" -c 'sh -c \"exit 3\"'",
+            PSH,
+        ]));
+        assert_eq!(out.status.code(), Some(3), "{}", stderr(&out));
     }
 }
