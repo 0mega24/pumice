@@ -7,12 +7,12 @@ exists and passes. Workers replace `-` with the test path.
 |---|---|---|
 | M1 | Lossless lexer: tokens give back the exact input; incomplete input does not fail | `crates/psh-syntax/tests/corpus.rs`, `crates/psh-syntax/tests/syntax/tokens.rs` |
 | M1 | Parser for all of XCU 2.10 grammar, errors with line and column | `crates/psh-syntax/tests/syntax/` (`errors.rs` for line and column) |
-| M1 | Quoting: backslash, single, double, `$'..'` (XCU 2.2) | - |
+| M1 | Quoting: backslash, single, double, `$'..'` (XCU 2.2) | `tests/posix/2.2/`, `crates/psh/src/dollar.rs` tests, `crates/psh/tests/exec.rs` |
 | M1 | Parameter expansion, all XCU 2.6.2 forms | - |
 | M1 | Command substitution `$(..)` and backquotes | - |
 | M1 | Arithmetic expansion `$(( ))` with checked arithmetic | - |
 | M1 | Tilde expansion, field splitting with `IFS`, pathname expansion, quote removal | - |
-| M1 | Simple commands, pipelines, `&&`/`\|\|`, lists, `&`, subshells, groups | - |
+| M1 | Simple commands, pipelines, `&&`/`\|\|`, lists, `&`, subshells, groups | `tests/posix/2.9.1/`-`2.9.4/`, `tests/posix/2.14/`, `crates/psh/tests/exec.rs` |
 | M1 | `if`, `while`, `until`, `for`, `case` (with `;&`), functions | - |
 | M1 | Redirections: `<`, `>`, `>>`, `>\|`, `<>`, `<&`, `>&`, here documents | - |
 | M1 | All POSIX special builtins and the shell builtins of XCU chapter 3 | - |
