@@ -1,146 +1,168 @@
-<h1 align="center">pumice</h1>
-
 <p align="center">
-  <b>A POSIX shell you can live in.</b><br>
-  Runs your scripts unchanged. Speaks the bash and zsh you already type. Comes set up like fish.
+  <img alt="pumice: a POSIX shell you can live in" src="docs/assets/banner.svg" width="100%">
 </p>
 
 <p align="center">
-  <a href="docs/roadmap.md"><img alt="status: pre-alpha" src="https://img.shields.io/badge/status-pre--alpha-orange"></a>
-  <a href="#license"><img alt="license: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue"></a>
-  <a href="flake.nix"><img alt="built with Nix" src="https://img.shields.io/badge/built%20with-Nix-5277C3?logo=nixos&logoColor=white"></a>
+  <b>Runs your scripts unchanged. Speaks the bash and zsh you already type. Comes set up like fish.</b>
+</p>
+
+<p align="center">
+  <a href="docs/roadmap.md"><img alt="status: pre-alpha" src="https://img.shields.io/badge/status-pre--alpha-ca9561?style=flat-square&labelColor=141126"></a>
+  <a href="#posix-conformance"><img alt="own POSIX tests: 35.9%" src="https://img.shields.io/badge/own%20POSIX%20tests-35.9%25-72bbdf?style=flat-square&labelColor=141126"></a>
+  <a href="#license"><img alt="license: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-529cbe?style=flat-square&labelColor=141126"></a>
+  <a href="flake.nix"><img alt="built with Nix" src="https://img.shields.io/badge/built%20with-Nix-68949d?style=flat-square&logo=nixos&logoColor=white&labelColor=141126"></a>
+</p>
+
+<p align="center">
+  <a href="#why-pumice">Why pumice</a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="#works-today">Works today</a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="#where-its-going">Where it's going</a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="#install">Install</a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="#configure">Configure</a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="#contributing">Contributing</a>
 </p>
 
 > [!NOTE]
 > **pumice is pre-alpha.** It runs simple scripts today: commands, pipelines, `&&` and `||`, subshells,
 > groups, redirections and here documents. Variables, `if` and `for`, and most builtins come next, so it is
-> not ready to be your shell yet. [Works today](#works-today) shows what runs now. The rest of this page is
-> the v1 plan.
+> not ready to be your shell yet.
 
 ## Why pumice
 
 Most shells make you pick. bash runs every script but feels like 1989. zsh is great once you've spent a
 weekend on plugins. fish and nushell feel modern, but they don't run your `.sh` files. pumice wants all of
-it in one binary (the pumice column is the v1 plan):
+it in one binary.
 
-|                                                   | bash | zsh | fish | nushell | **pumice** |
-|---------------------------------------------------|:----:|:---:|:----:|:-------:|:----------:|
-| POSIX `sh` by default                             |  ✓   |  ✗  |  ✗   |   ✗     |   **✓**    |
-| bash syntax: `[[ ]]`, arrays, `${v//a/b}`         |  ✓   |  ✓  |  ✗   |   ✗     |   **✓**    |
-| zsh globs: `**/*.rs(.om[1,5])`                    |  ✗   |  ✓  |  ✗   |   ✗     |   **✓**    |
-| Autosuggestions and highlighting, no plugins      |  ✗   |  ✗  |  ✓   |   ✓     |   **✓**    |
-| Structured data and tables                        |  ✗   |  ✗  |  ✗   |   ✓     |   **✓**    |
-| SQL on CSV and JSON                               |  ✗   |  ✗  |  ✗   |   ✓     |   **✓**    |
-| Config language                                   | sh   | sh  | fish |  nu     |  **Lua**   |
-| Sandboxed profiles (Landlock, seccomp)            |  ✗   |  ✗  |  ✗   |   ✗     |   **✓**    |
-| Agent mode: JSON errors, timeouts, limits         |  ✗   |  ✗  |  ✗   |   ✗     |   **✓**    |
+|                                              | bash | zsh | fish | nushell | **pumice v1** |
+|----------------------------------------------|:----:|:---:|:----:|:-------:|:-------------:|
+| POSIX `sh` by default                        | <img src="docs/assets/yes.svg" alt="yes" width="18"> | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/yes.svg" alt="yes" width="18"> |
+| bash syntax: `[[ ]]`, arrays, `${v//a/b}`    | <img src="docs/assets/yes.svg" alt="yes" width="18"> | <img src="docs/assets/yes.svg" alt="yes" width="18"> | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/yes.svg" alt="yes" width="18"> |
+| zsh globs: `**/*.rs(.om[1,5])`               | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/yes.svg" alt="yes" width="18"> | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/yes.svg" alt="yes" width="18"> |
+| Autosuggestions and highlighting, no plugins | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/yes.svg" alt="yes" width="18"> | <img src="docs/assets/yes.svg" alt="yes" width="18"> | <img src="docs/assets/yes.svg" alt="yes" width="18"> |
+| Structured data and tables                   | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/yes.svg" alt="yes" width="18"> | <img src="docs/assets/yes.svg" alt="yes" width="18"> |
+| SQL on CSV and JSON                          | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/yes.svg" alt="yes" width="18"> | <img src="docs/assets/yes.svg" alt="yes" width="18"> |
+| Sandboxed profiles (Landlock, seccomp)       | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/yes.svg" alt="yes" width="18"> |
+| Agent mode: JSON errors, timeouts, limits    | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/no.svg" alt="no" width="18"> | <img src="docs/assets/yes.svg" alt="yes" width="18"> |
+| Config language                              | sh | sh | fish | nu | **Lua** |
 
 ## Works today
 
-Real `psh` from the current `main`, recorded in a terminal ([tape](docs/demo/works-today.tape)):
+The real `psh` from the current `main`, recorded in a terminal ([tape](docs/demo/works-today.tape)):
 
-<p align="center"><img alt="psh running pipelines, redirections, a here document and a missing command" src="docs/demo/works-today.gif" width="720"></p>
+<p align="center">
+  <img alt="psh running a pipeline with redirections, an OR list, a group, a here document and a missing command" src="docs/demo/works-today.gif" width="100%">
+</p>
 
 ## Where it's going
 
-This is the v1 plan. The examples show the output v1 will give.
+The images in this section are mockups of the v1 output, rendered from
+[docs/demo/mockups.py](docs/demo/mockups.py). psh does not print them yet.
 
-**Your scripts and habits just work.** POSIX first, with bash and zsh on top:
+### Comes set up like fish
 
-```sh
-for f in *.log; do gzip "$f"; done            # POSIX
+Highlighting, autosuggestions from your history, and completions with descriptions are built in. There is
+nothing to install and no plugin to configure.
 
-branch=feat/lexer
-[[ $branch =~ ^feat/ ]] && echo "feature branch"
-# => feature branch
+<p align="center">
+  <img alt="Mockup: a highlighted command line with a dim autosuggestion and a completion menu for git" src="docs/demo/mockup-interactive.png" width="100%">
+</p>
 
-print -l **/*.rs(.om[1,3])                    # zsh: the 3 newest Rust files
-# => crates/psh/src/exec.rs
-# => crates/psh/src/sys.rs
-# => crates/psh-syntax/src/word.rs
-```
+### Your scripts and habits just work
 
-**`|` stays a pipe. `|>` gives you tables.** Data commands only exist after `|>`, so `sort` is still
-`/usr/bin/sort` and no script breaks:
+POSIX first, with the bash and zsh syntax you already type on top.
 
-```sh
-ps aux |> from ssv |> where cpu > 10 |> select pid command cpu |> sort-by cpu
-# => ╭─────┬───────┬──────────┬──────╮
-# => │   # │  pid  │ command  │ cpu  │
-# => ├─────┼───────┼──────────┼──────┤
-# => │   0 │  4121 │ cargo    │ 12.4 │
-# => │   1 │  3310 │ firefox  │ 31.0 │
-# => ╰─────┴───────┴──────────┴──────╯
-```
+<p align="center">
+  <img alt="Mockup: a POSIX for loop, a bash [[ =~ ]] test and a zsh glob qualifier" src="docs/demo/mockup-habits.png" width="100%">
+</p>
 
-**SQL is built in.** SQLite runs on any table, and it works from any other shell too:
+### `|` stays a pipe, `|>` gives you tables
 
-```sh
-psh -c 'open sales.csv |> sql "select region, sum(total) as total
-                                from it group by 1 order by 2 desc"'
-# => ╭───┬────────┬─────────╮
-# => │ # │ region │  total  │
-# => ├───┼────────┼─────────┤
-# => │ 0 │ EU     │ 48210.5 │
-# => │ 1 │ US     │ 39004.0 │
-# => ╰───┴────────┴─────────╯
-```
+Data commands only exist after `|>`, so `sort` is still `/usr/bin/sort` and no script breaks.
 
-Send the output to a file or a pipe and you get JSON lines instead: `... |> to csv | gzip > out.csv.gz`.
+<p align="center">
+  <img alt="Mockup: ps output parsed into a table, filtered by cpu" src="docs/demo/mockup-tables.png" width="100%">
+</p>
 
-**A strict mode for agents and CI.** `--agent` skips every startup file, turns on `errexit`, `nounset` and
-`pipefail`, and reports in JSON:
+### SQL is built in
 
-```sh
-psh --agent --json-errors --timeout 60 -c 'cat missing.txt'
-# stderr => {"type": "error", "kind": "status", "line": 1, "col": 1,
-#             "command": "cat missing.txt", "status": 1, "message": "..."}
-```
+SQLite runs on any table. Send the result to a file or a pipe and you get JSON lines or CSV instead:
+`... |> to csv | gzip > out.csv.gz`.
 
-**Locked-down shells for ssh and guests.** Restricted profiles are root-owned TOML files with an allowlist
-and kernel sandboxing:
+<p align="center">
+  <img alt="Mockup: a SQL group-by over a CSV file shown as a table" src="docs/demo/mockup-sql.png" width="100%">
+</p>
 
-```toml
-[profile.backup]
-match = { user = ["backup"], ssh = true }
-commands = [{ path = "/usr/bin/rsync", args = ["--server", "*"] }]
-paths = { read = ["/srv/data"], write = [] }
-layers = { landlock = "required", seccomp = "default", net = false }
-```
+### A strict mode for agents and CI
+
+`--agent` skips every startup file, turns on `errexit`, `nounset` and `pipefail`, and reports errors as
+JSON with the line, column and command.
+
+<p align="center">
+  <img alt="Mockup: psh --agent printing a JSON error for a failed cat" src="docs/demo/mockup-agent.png" width="100%">
+</p>
+
+### Locked-down shells for ssh and guests
+
+Restricted profiles are root-owned TOML files: an allowlist of commands and paths, with Landlock and
+seccomp underneath.
+
+<p align="center">
+  <img alt="Mockup: a restricted profile that allows only rsync --server on /srv/data" src="docs/demo/mockup-restricted.png" width="100%">
+</p>
 
 ## Status
 
 | Milestone | What it brings | State |
 |---|---|---|
-| M1 POSIX core | Runs scripts | **parser and executor core done** (works today) · variables next |
-| M2 Interactive base | A prompt, line editor, history, job control | planned |
-| M3 Config and extension | Lua config, completions, plugins | planned |
-| M4 Extensions | bash and zsh features | planned |
-| M5 Agent and restricted | `--agent`, sandboxed profiles | planned |
-| M6 IPC and data | `psh ctl`, `\|>` and SQL | planned |
-| M7 Packaging | Releases, distro packages, man page | planned |
+| M1 POSIX core | Runs scripts | ![in progress](https://img.shields.io/badge/in%20progress-parser%20and%20executor%20done-ca9561?style=flat-square&labelColor=141126) |
+| M2 Interactive base | A prompt, line editor, history, job control | ![planned](https://img.shields.io/badge/planned-5589b1?style=flat-square) |
+| M3 Config and extension | Lua config, completions, plugins | ![planned](https://img.shields.io/badge/planned-5589b1?style=flat-square) |
+| M4 Extensions | bash and zsh features | ![planned](https://img.shields.io/badge/planned-5589b1?style=flat-square) |
+| M5 Agent and restricted | `--agent`, sandboxed profiles | ![planned](https://img.shields.io/badge/planned-5589b1?style=flat-square) |
+| M6 IPC and data | `psh ctl`, `\|>` and SQL | ![planned](https://img.shields.io/badge/planned-5589b1?style=flat-square) |
+| M7 Packaging | Releases, distro packages, man page | ![planned](https://img.shields.io/badge/planned-5589b1?style=flat-square) |
 
-POSIX conformance today (`make posix`): own tests **35.9%**, smoosh **12.4%**, yash suite **2.3%**. These
-numbers go up with every merge. The [roadmap](docs/roadmap.md) has the details, and the
-[v1 checklist](docs/v1-checklist.md) lists every feature with the test that proves it.
+### POSIX conformance
+
+Measured with `make posix` on every merge, not claimed:
+
+| Suite | Pass rate |
+|---|---|
+| Own tests, by XCU section | ![35.9%](https://img.shields.io/badge/35.9%25-72bbdf?style=flat-square) |
+| smoosh | ![12.4%](https://img.shields.io/badge/12.4%25-87b3bc?style=flat-square) |
+| yash | ![2.3%](https://img.shields.io/badge/2.3%25-929992?style=flat-square) |
+
+The [roadmap](docs/roadmap.md) has the plan, and the [v1 checklist](docs/v1-checklist.md) lists every
+feature with the test that proves it.
 
 ## Install
 
 There are no releases yet. Build it to try what works today.
 
-**Nix** (flakes):
+<details open>
+<summary><b>Nix</b> (flakes)</summary>
 
 ```sh
 nix build github:0mega24/pumice                     # ./result/bin/psh
 nix build github:0mega24/pumice#psh-static-x86_64   # static, any x86_64 Linux
 ```
 
-**Cargo** (Rust 1.85 or newer):
+</details>
+
+<details>
+<summary><b>Cargo</b> (Rust 1.85 or newer)</summary>
 
 ```sh
 git clone https://github.com/0mega24/pumice && cd pumice
 cargo build --release                        # ./target/release/psh
 ```
+
+</details>
 
 Coming with v1: release tarballs, AUR, deb and rpm packages, and home-manager and NixOS modules. Distro
 packages install the binary as `pumice` with a `psh` link, because the Perl Shell already uses `psh`.
@@ -167,17 +189,11 @@ psh.hook("cd", function(dir) psh.run("ls") end)
 ## Principles
 
 - **POSIX first.** A valid POSIX script gives the same result as in dash. Extensions never change that, and
-  `--posix` turns them all off. Conformance is measured against the yash and smoosh suites, not claimed.
+  `--posix` turns them all off.
 - **Batteries in, binaries out.** The editor, suggestions, highlighting and completions are built in.
   Plugins are plain Lua in git repos with a lock file. pumice never runs a binary from a plugin download.
 - **Fast.** The first prompt in under 100 ms with your config, and a redraw in under 16 ms.
 - **One static binary** for x86_64 and aarch64 Linux.
-
-## Learn more
-
-- [Design decisions](spec/decisions/): what was decided and why, one short file each.
-- [Roadmap](docs/roadmap.md) and [v1 checklist](docs/v1-checklist.md).
-- [Progress log](docs/progress.md) and [known issues](docs/known-issues.md).
 
 ## Contributing
 
@@ -189,7 +205,9 @@ make posix     # the POSIX suites against target/debug/psh
 
 Read [AGENTS.md](AGENTS.md) first: it has the commands, the folder map and the rules that must not break.
 Lints are strict, and tests are checked by mutation testing, not coverage. Open tasks: `bd ready`
-([beads](https://github.com/steveyegge/beads)).
+([beads](https://github.com/steveyegge/beads)). Background reading:
+[design decisions](spec/decisions/), [roadmap](docs/roadmap.md), [progress log](docs/progress.md) and
+[known issues](docs/known-issues.md).
 
 ## License
 
