@@ -201,7 +201,9 @@ pub(crate) fn dup_to(from: RawFd, target: RawFd) -> io::Result<()> {
 pub(crate) fn tmpfile() -> io::Result<File> {
     let fd = open(
         &std::env::temp_dir(),
-        OFlag::O_TMPFILE | OFlag::O_RDWR | OFlag::O_CLOEXEC,
+        OFlag::O_TMPFILE
+            .union(OFlag::O_RDWR)
+            .union(OFlag::O_CLOEXEC),
         Mode::from_bits_truncate(0o600),
     )
     .map_err(io::Error::from)?;
