@@ -8,14 +8,14 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use psh_syntax::{
-    AndOr, AndOrOp, Command, CompoundCommand, CompoundKind, List, Pipeline, SimpleCommand,
-    SimpleItem,
+    AndOr, AndOrOp, Command, CompoundCommand, CompoundKind, List, Pipeline, Redirect,
+    SimpleCommand, SimpleItem,
 };
 
 use crate::builtin::Builtin;
 use crate::expand::expand;
 use crate::shell::{Exec, Shell, child_status, report, unsupported};
-use crate::{script, sys};
+use crate::{redir, script, sys};
 
 /// The search path when `PATH` is not set.
 const DEFAULT_PATH: &[u8] = b"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
@@ -159,14 +159,20 @@ fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
 
 /// Runs a compound command (XCU 2.9.4).
 fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
-    if let Some(redirect) = compound.redirects.first() {
-        return unsupported(src, redirect.span.start, "redirection");
-    }
     let offset = compound.span.start;
+    let redirects: Vec<&Redirect> = compound.redirects.iter().collect();
     match &compound.kind {
-        CompoundKind::BraceGroup(list) => run_list(sh, src, list),
+        CompoundKind::BraceGroup(list) => {
+            redir::with_saved(sh, src, &redirects, false, |sh| run_list(sh, src, list))
+        }
         CompoundKind::Subshell(list) => {
-            match sys::spawn(|| child_status(run_list(sh, src, list))) {
+            let child = || {
+                if let Err(result) = redir::apply(sh, src, &redirects, false) {
+                    return child_status(result);
+                }
+                child_status(run_list(sh, src, list))
+            };
+            match sys::spawn(child) {
                 Ok(child) => Ok(wait(src, offset, &child)),
                 Err(err) => Ok(fork_failed(src, offset, &err)),
             }
@@ -182,6 +188,7 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
 /// Runs a simple command (XCU 2.9.1).
 fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     let mut argv = Vec::new();
+    let mut redirects = Vec::new();
     for item in &simple.items {
         match item {
             SimpleItem::Word(word) => match expand(word) {
@@ -191,20 +198,34 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
             SimpleItem::Assignment(assignment) => {
                 return unsupported(src, assignment.span.start, "variable assignment");
             }
-            SimpleItem::Redirect(redirect) => {
-                return unsupported(src, redirect.span.start, "redirection");
-            }
+            SimpleItem::Redirect(redirect) => redirects.push(redirect),
         }
     }
     let Some(name) = argv.first() else {
-        return Ok(0);
+        return redir::with_saved(sh, src, &redirects, false, |_| Ok(0));
     };
     let offset = simple.span.start;
     if let Some(builtin) = Builtin::find(name) {
-        return builtin.run(sh, src, offset, &argv);
+        // All built-ins are special: a redirection error ends the shell. With `exec` the redirections
+        // stay in the shell.
+        if builtin == Builtin::Exec {
+            if let Err(result) = redir::apply(sh, src, &redirects, true) {
+                return result;
+            }
+            return builtin.run(sh, src, offset, &argv);
+        }
+        return redir::with_saved(sh, src, &redirects, true, |sh| {
+            builtin.run(sh, src, offset, &argv)
+        });
     }
     let path = search(sh, name);
-    match sys::spawn(|| exec_external(src, offset, path.as_deref(), &argv)) {
+    let child = || {
+        if let Err(result) = redir::apply(sh, src, &redirects, false) {
+            return child_status(result);
+        }
+        exec_external(src, offset, path.as_deref(), &argv)
+    };
+    match sys::spawn(child) {
         Ok(child) => Ok(wait(src, offset, &child)),
         Err(err) => Ok(fork_failed(src, offset, &err)),
     }
