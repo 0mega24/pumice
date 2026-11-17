@@ -86,7 +86,11 @@ mod tests {
 
     #[test]
     fn dollar_single_quotes_decode_escapes_into_one_field() {
-        check(r"printf '[%s]' $'a\tb  c\x41\101' $'' x$'\n'y", "[a\tb  cAA][][x\ny]", 0);
+        check(
+            r"printf '[%s]' $'a\tb  c\x41\101' $'' x$'\n'y",
+            "[a\tb  cAA][][x\ny]",
+            0,
+        );
     }
 
     #[test]
