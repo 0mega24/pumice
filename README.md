@@ -21,41 +21,25 @@
 
 Most shells make you pick. bash runs every script but feels like 1989. zsh is great once you've spent a
 weekend on plugins. fish and nushell feel modern, but they don't run your `.sh` files. pumice wants all of
-it in one binary:
+it in one binary (the pumice column is the v1 plan):
 
 |                                                   | bash | zsh | fish | nushell | **pumice** |
 |---------------------------------------------------|:----:|:---:|:----:|:-------:|:----------:|
-| Runs POSIX `sh` scripts unchanged                 |  ✓   |  ~¹ |  ✗   |   ✗     |   **✓**    |
+| POSIX `sh` by default                             |  ✓   |  ✗  |  ✗   |   ✗     |   **✓**    |
 | bash syntax: `[[ ]]`, arrays, `${v//a/b}`         |  ✓   |  ✓  |  ✗   |   ✗     |   **✓**    |
 | zsh globs: `**/*.rs(.om[1,5])`                    |  ✗   |  ✓  |  ✗   |   ✗     |   **✓**    |
 | Autosuggestions and highlighting, no plugins      |  ✗   |  ✗  |  ✓   |   ✓     |   **✓**    |
-| Structured data and tables                        |  ✗   |  ✗  |  ✗   |   ✓     | **✓** `\|>` |
+| Structured data and tables                        |  ✗   |  ✗  |  ✗   |   ✓     |   **✓**    |
 | SQL on CSV and JSON                               |  ✗   |  ✗  |  ✗   |   ✓     |   **✓**    |
 | Config language                                   | sh   | sh  | fish |  nu     |  **Lua**   |
 | Sandboxed profiles (Landlock, seccomp)            |  ✗   |  ✗  |  ✗   |   ✗     |   **✓**    |
 | Agent mode: JSON errors, timeouts, limits         |  ✗   |  ✗  |  ✗   |   ✗     |   **✓**    |
 
-<sub>¹ with `emulate sh`. pumice column: v1 plan.</sub>
-
 ## Works today
 
-Real output from the current `main`:
+Real `psh` from the current `main`, recorded in a terminal ([tape](docs/demo/works-today.tape)):
 
-```console
-$ psh -c 'sort < names.txt | tr a-z A-Z > upper.txt && cat upper.txt'
-A
-B
-C
-$ psh -c 'grep -q zebra names.txt || echo "no zebra here"'
-no zebra here
-$ psh -c '{ echo out; echo err >&2; } 2>&1 | wc -l'
-2
-$ printf 'cat <<EOF\nhello from a here document\nEOF\n' | psh
-hello from a here document
-$ psh -c 'nosuchcmd'; echo $?
-psh: line 1: nosuchcmd: not found
-127
-```
+<p align="center"><img alt="psh running pipelines, redirections, a here document and a missing command" src="docs/demo/works-today.gif" width="720"></p>
 
 ## Where it's going
 
@@ -92,7 +76,8 @@ ps aux |> from ssv |> where cpu > 10 |> select pid command cpu |> sort-by cpu
 **SQL is built in.** SQLite runs on any table, and it works from any other shell too:
 
 ```sh
-psh -c 'open sales.csv |> sql "select region, sum(total) as total from it group by 1 order by 2 desc"'
+psh -c 'open sales.csv |> sql "select region, sum(total) as total
+                                from it group by 1 order by 2 desc"'
 # => ╭───┬────────┬─────────╮
 # => │ # │ region │  total  │
 # => ├───┼────────┼─────────┤
@@ -108,7 +93,8 @@ Send the output to a file or a pipe and you get JSON lines instead: `... |> to c
 
 ```sh
 psh --agent --json-errors --timeout 60 -c 'cat missing.txt'
-# stderr => {"type": "error", "kind": "status", "line": 1, "col": 1, "command": "cat missing.txt", "status": 1, "message": "..."}
+# stderr => {"type": "error", "kind": "status", "line": 1, "col": 1,
+#             "command": "cat missing.txt", "status": 1, "message": "..."}
 ```
 
 **Locked-down shells for ssh and guests.** Restricted profiles are root-owned TOML files with an allowlist
@@ -145,8 +131,8 @@ There are no releases yet. Build it to try what works today.
 **Nix** (flakes):
 
 ```sh
-nix build github:0mega24/pumice              # ./result/bin/psh
-nix build github:0mega24/pumice#psh-static-x86_64    # one static binary for any x86_64 Linux
+nix build github:0mega24/pumice                     # ./result/bin/psh
+nix build github:0mega24/pumice#psh-static-x86_64   # static, any x86_64 Linux
 ```
 
 **Cargo** (Rust 1.85 or newer):
