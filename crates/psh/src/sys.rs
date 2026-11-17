@@ -144,16 +144,16 @@ pub(crate) enum Open {
 pub(crate) fn open_file(path: &[u8], how: Open) -> io::Result<OwnedFd> {
     let flags = match how {
         Open::Read => OFlag::O_RDONLY,
-        Open::ReadWrite => OFlag::O_RDWR | OFlag::O_CREAT,
-        Open::Truncate => OFlag::O_WRONLY | OFlag::O_CREAT | OFlag::O_TRUNC,
-        Open::Exclusive => OFlag::O_WRONLY | OFlag::O_CREAT | OFlag::O_EXCL,
-        Open::Existing => OFlag::O_WRONLY | OFlag::O_TRUNC,
-        Open::Append => OFlag::O_WRONLY | OFlag::O_CREAT | OFlag::O_APPEND,
+        Open::ReadWrite => OFlag::O_RDWR.union(OFlag::O_CREAT),
+        Open::Truncate => OFlag::O_WRONLY.union(OFlag::O_CREAT).union(OFlag::O_TRUNC),
+        Open::Exclusive => OFlag::O_WRONLY.union(OFlag::O_CREAT).union(OFlag::O_EXCL),
+        Open::Existing => OFlag::O_WRONLY.union(OFlag::O_TRUNC),
+        Open::Append => OFlag::O_WRONLY.union(OFlag::O_CREAT).union(OFlag::O_APPEND),
     };
     let path = Path::new(OsStr::from_bytes(path));
     open(
         path,
-        flags | OFlag::O_CLOEXEC,
+        flags.union(OFlag::O_CLOEXEC),
         Mode::from_bits_truncate(0o666),
     )
     .map_err(io::Error::from)

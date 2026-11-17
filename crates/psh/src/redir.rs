@@ -224,7 +224,7 @@ fn dup_source(word: &[u8]) -> Option<DupSource> {
     if word == b"-" {
         return Some(DupSource::Close);
     }
-    if word.is_empty() || !word.iter().all(u8::is_ascii_digit) {
+    if !word.iter().all(u8::is_ascii_digit) {
         return None;
     }
     std::str::from_utf8(word)
