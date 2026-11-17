@@ -85,6 +85,16 @@ mod tests {
     }
 
     #[test]
+    fn dollar_single_quotes_decode_escapes_into_one_field() {
+        check(r"printf '[%s]' $'a\tb  c\x41\101' $'' x$'\n'y", "[a\tb  cAA][][x\ny]", 0);
+    }
+
+    #[test]
+    fn dollar_single_quotes_cut_the_argument_at_nul() {
+        check(r"printf '[%s]' $'a\0b'", "[a]", 0);
+    }
+
+    #[test]
     fn backslash_in_double_quotes_escapes_some_characters() {
         check(r#"printf '%s' "a\"b\$c\\d\e""#, r#"a"b$c\d\e"#, 0);
     }

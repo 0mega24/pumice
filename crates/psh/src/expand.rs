@@ -2,6 +2,7 @@
 
 use psh_syntax::{Word, WordPart};
 
+use crate::dollar;
 use crate::field::{Field, Origin};
 
 /// A word part or a form that the shell can not expand yet.
@@ -49,7 +50,10 @@ fn quoted_part(field: &mut Field, part: &WordPart) -> Result<(), Unsupported> {
                 quoted_part(field, inner)?;
             }
         }
-        WordPart::DollarSingleQuoted(span, _) => return Err(unsupported(span.start, "$'..'")),
+        WordPart::DollarSingleQuoted(_, text) => {
+            field.mark_quoted();
+            field.push(&dollar::decode(text), Origin::Quoted);
+        }
         WordPart::Parameter(p) => return Err(unsupported(p.span.start, "parameter expansion")),
         WordPart::CommandSubstitution(span, _) => {
             return Err(unsupported(span.start, "command substitution"));
