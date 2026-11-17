@@ -1,97 +1,176 @@
-# pumice
+<h1 align="center">pumice</h1>
 
-[![status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange)](docs/roadmap.md)
-[![license: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
-[![built with Nix](https://img.shields.io/badge/built%20with-Nix-5277C3?logo=nixos&logoColor=white)](flake.nix)
+<p align="center">
+  <b>A POSIX shell you can live in.</b><br>
+  Runs your scripts unchanged. Speaks the bash and zsh you already type. Comes set up like fish.
+</p>
 
-**A POSIX shell for every day.**
+<p align="center">
+  <a href="docs/roadmap.md"><img alt="status: pre-alpha" src="https://img.shields.io/badge/status-pre--alpha-orange"></a>
+  <a href="#license"><img alt="license: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue"></a>
+  <a href="flake.nix"><img alt="built with Nix" src="https://img.shields.io/badge/built%20with-Nix-5277C3?logo=nixos&logoColor=white"></a>
+</p>
 
-pumice (`psh`) runs your POSIX scripts unchanged, speaks the bash and zsh you already type, and gives you
-fish-style autosuggestions, highlighting and completions out of the box. You configure it in Lua.
+> [!NOTE]
+> **pumice is pre-alpha.** It runs simple scripts today: commands, pipelines, `&&` and `||`, subshells,
+> groups, redirections and here documents. Variables, `if` and `for`, and most builtins come next, so it is
+> not ready to be your shell yet. [Works today](#works-today) shows what runs now. The rest of this page is
+> the v1 plan.
 
-## Table of contents
+## Why pumice
 
-- [Status](#status)
-- [A first look](#a-first-look)
-- [Installation](#installation)
-- [Configuration](#configuration)
-- [Philosophy](#philosophy)
-- [Goals](#goals)
-- [Documentation](#documentation)
-- [Contributing](#contributing)
-- [License](#license)
+Most shells make you pick. bash runs every script but feels like 1989. zsh is great once you've spent a
+weekend on plugins. fish and nushell feel modern, but they don't run your `.sh` files. pumice wants all of
+it in one binary:
+
+|                                                   | bash | zsh | fish | nushell | **pumice** |
+|---------------------------------------------------|:----:|:---:|:----:|:-------:|:----------:|
+| Runs POSIX `sh` scripts unchanged                 |  ✓   |  ~¹ |  ✗   |   ✗     |   **✓**    |
+| bash syntax: `[[ ]]`, arrays, `${v//a/b}`         |  ✓   |  ✓  |  ✗   |   ✗     |   **✓**    |
+| zsh globs: `**/*.rs(.om[1,5])`                    |  ✗   |  ✓  |  ✗   |   ✗     |   **✓**    |
+| Autosuggestions and highlighting, no plugins      |  ✗   |  ✗  |  ✓   |   ✓     |   **✓**    |
+| Structured data and tables                        |  ✗   |  ✗  |  ✗   |   ✓     | **✓** `\|>` |
+| SQL on CSV and JSON                               |  ✗   |  ✗  |  ✗   |   ✓     |   **✓**    |
+| Config language                                   | sh   | sh  | fish |  nu     |  **Lua**   |
+| Sandboxed profiles (Landlock, seccomp)            |  ✗   |  ✗  |  ✗   |   ✗     |   **✓**    |
+| Agent mode: JSON errors, timeouts, limits         |  ✗   |  ✗  |  ✗   |   ✗     |   **✓**    |
+
+<sub>¹ with `emulate sh`. pumice column: v1 plan.</sub>
+
+## Works today
+
+Real output from the current `main`:
+
+```console
+$ psh -c 'sort < names.txt | tr a-z A-Z > upper.txt && cat upper.txt'
+A
+B
+C
+$ psh -c 'grep -q zebra names.txt || echo "no zebra here"'
+no zebra here
+$ psh -c '{ echo out; echo err >&2; } 2>&1 | wc -l'
+2
+$ printf 'cat <<EOF\nhello from a here document\nEOF\n' | psh
+hello from a here document
+$ psh -c 'nosuchcmd'; echo $?
+psh: line 1: nosuchcmd: not found
+127
+```
+
+## Where it's going
+
+This is the v1 plan. The examples show the output v1 will give.
+
+**Your scripts and habits just work.** POSIX first, with bash and zsh on top:
+
+```sh
+for f in *.log; do gzip "$f"; done            # POSIX
+
+branch=feat/lexer
+[[ $branch =~ ^feat/ ]] && echo "feature branch"
+# => feature branch
+
+print -l **/*.rs(.om[1,3])                    # zsh: the 3 newest Rust files
+# => crates/psh/src/exec.rs
+# => crates/psh/src/sys.rs
+# => crates/psh-syntax/src/word.rs
+```
+
+**`|` stays a pipe. `|>` gives you tables.** Data commands only exist after `|>`, so `sort` is still
+`/usr/bin/sort` and no script breaks:
+
+```sh
+ps aux |> from ssv |> where cpu > 10 |> select pid command cpu |> sort-by cpu
+# => ╭─────┬───────┬──────────┬──────╮
+# => │   # │  pid  │ command  │ cpu  │
+# => ├─────┼───────┼──────────┼──────┤
+# => │   0 │  4121 │ cargo    │ 12.4 │
+# => │   1 │  3310 │ firefox  │ 31.0 │
+# => ╰─────┴───────┴──────────┴──────╯
+```
+
+**SQL is built in.** SQLite runs on any table, and it works from any other shell too:
+
+```sh
+psh -c 'open sales.csv |> sql "select region, sum(total) as total from it group by 1 order by 2 desc"'
+# => ╭───┬────────┬─────────╮
+# => │ # │ region │  total  │
+# => ├───┼────────┼─────────┤
+# => │ 0 │ EU     │ 48210.5 │
+# => │ 1 │ US     │ 39004.0 │
+# => ╰───┴────────┴─────────╯
+```
+
+Send the output to a file or a pipe and you get JSON lines instead: `... |> to csv | gzip > out.csv.gz`.
+
+**A strict mode for agents and CI.** `--agent` skips every startup file, turns on `errexit`, `nounset` and
+`pipefail`, and reports in JSON:
+
+```sh
+psh --agent --json-errors --timeout 60 -c 'cat missing.txt'
+# stderr => {"type": "error", "kind": "status", "line": 1, "col": 1, "command": "cat missing.txt", "status": 1, "message": "..."}
+```
+
+**Locked-down shells for ssh and guests.** Restricted profiles are root-owned TOML files with an allowlist
+and kernel sandboxing:
+
+```toml
+[profile.backup]
+match = { user = ["backup"], ssh = true }
+commands = [{ path = "/usr/bin/rsync", args = ["--server", "*"] }]
+paths = { read = ["/srv/data"], write = [] }
+layers = { landlock = "required", seccomp = "default", net = false }
+```
 
 ## Status
 
-pumice is in early development. **It can not run commands yet**, so do not use it as your shell.
+| Milestone | What it brings | State |
+|---|---|---|
+| M1 POSIX core | Runs scripts | **parser and executor core done** (works today) · variables next |
+| M2 Interactive base | A prompt, line editor, history, job control | planned |
+| M3 Config and extension | Lua config, completions, plugins | planned |
+| M4 Extensions | bash and zsh features | planned |
+| M5 Agent and restricted | `--agent`, sandboxed profiles | planned |
+| M6 IPC and data | `psh ctl`, `\|>` and SQL | planned |
+| M7 Packaging | Releases, distro packages, man page | planned |
 
-The design is complete and is written down as [decision records](spec/decisions/). The work is now at
-milestone M1, the POSIX core: the POSIX test harness is done and the parser is close to done. The
-[roadmap](docs/roadmap.md) shows the milestones, and the [v1 checklist](docs/v1-checklist.md) lists each
-feature with the test that proves it.
+POSIX conformance today (`make posix`): own tests **35.9%**, smoosh **12.4%**, yash suite **2.3%**. These
+numbers go up with every merge. The [roadmap](docs/roadmap.md) has the details, and the
+[v1 checklist](docs/v1-checklist.md) lists every feature with the test that proves it.
 
-## A first look
+## Install
 
-This is how v1 will look. None of it works yet.
+There are no releases yet. Build it to try what works today.
 
-Your POSIX scripts and your bash habits run as they are:
-
-```sh
-for f in *.log; do gzip "$f"; done        # POSIX
-[[ $branch =~ ^feat/ ]] && echo feature   # bash
-print -l **/*.rs(.om[1,5])                # zsh: the 5 newest Rust files
-```
-
-`|` is always a byte pipe. Structured data goes through `|>`, and SQL is built in:
-
-```sh
-ps aux |> from ssv |> where cpu > 10 |> sort-by mem
-open sales.csv |> sql "select region, sum(total) from it group by 1"
-```
-
-Agents get a strict mode with machine-readable errors and limits:
+**Nix** (flakes):
 
 ```sh
-psh --agent --json-errors --timeout 60 -c 'make test'
+nix build github:0mega24/pumice              # ./result/bin/psh
+nix build github:0mega24/pumice#psh-static-x86_64    # one static binary for any x86_64 Linux
 ```
 
-## Installation
-
-There are no releases yet. Build from source with [Nix](https://nixos.org) (flakes on):
+**Cargo** (Rust 1.85 or newer):
 
 ```sh
-git clone https://github.com/0mega24/pumice
-cd pumice
-nix build                        # ./result/bin/psh
-nix build .#psh-static-x86_64    # one static binary for any x86_64 Linux
-nix build .#psh-static-aarch64   # one static binary for any aarch64 Linux
+git clone https://github.com/0mega24/pumice && cd pumice
+cargo build --release                        # ./target/release/psh
 ```
 
-v1 adds release tarballs, AUR, deb and rpm packages, and home-manager and NixOS modules
-([0018](spec/decisions/0018-packaging-and-ci.md)). Distro packages install the binary as `pumice` with a
-`psh` link, because the Perl Shell also uses the name `psh`.
+Coming with v1: release tarballs, AUR, deb and rpm packages, and home-manager and NixOS modules. Distro
+packages install the binary as `pumice` with a `psh` link, because the Perl Shell already uses `psh`.
 
-## Configuration
+## Configure
 
-pumice reads three files ([0003](spec/decisions/0003-startup-files.md)):
+pumice reads three files, and scripts never read your interactive config:
 
 | File | What goes in it |
 |---|---|
-| `~/.profile` | The POSIX login environment. |
-| `~/.config/pumice/config.lua` | Prompt, theme, keybinds, hooks, completions and plugins. Interactive only. |
+| `~/.profile` | Your POSIX login environment. Unchanged. |
 | `~/.pshrc` | `export`, `alias`, functions and `PATH`, like `.zshrc`. |
-
-Put what scripts need at the top of `.pshrc`, then stop for non-interactive shells:
-
-```sh
-export PATH="$HOME/.local/bin:$PATH"
-[[ $- == *i* ]] || return
-alias ll='ls -l'
-```
-
-A small `config.lua` ([0010](spec/decisions/0010-lua-api.md)):
+| `~/.config/pumice/config.lua` | Prompt, theme, keys, hooks, completions, plugins. Interactive only. |
 
 ```lua
+-- ~/.config/pumice/config.lua
 psh.use("starship")
 psh.use("zoxide")
 psh.editor { mode = "vi" }
@@ -99,73 +178,33 @@ psh.abbr("gco", "git checkout")
 psh.hook("cd", function(dir) psh.run("ls") end)
 ```
 
-## Philosophy
+## Principles
 
-**POSIX first.** A valid POSIX script gives the same result in pumice as in dash. Bash and zsh features are
-added on top and never change POSIX behavior. `--posix` turns them off. Conformance is measured, not
-claimed: the yash and smoosh test suites plus our own tests for each section of POSIX XCU chapter 2
-([0008](spec/decisions/0008-language-compatibility.md), [0020](spec/decisions/0020-posix-test-harness.md)).
+- **POSIX first.** A valid POSIX script gives the same result as in dash. Extensions never change that, and
+  `--posix` turns them all off. Conformance is measured against the yash and smoosh suites, not claimed.
+- **Batteries in, binaries out.** The editor, suggestions, highlighting and completions are built in.
+  Plugins are plain Lua in git repos with a lock file. pumice never runs a binary from a plugin download.
+- **Fast.** The first prompt in under 100 ms with your config, and a redraw in under 16 ms.
+- **One static binary** for x86_64 and aarch64 Linux.
 
-**`|` stays a pipe.** nushell-style tables are useful, but they must not break scripts. Data commands live
-behind `|>`, so `sort` is still `/usr/bin/sort` ([0004](spec/decisions/0004-structured-data-pipeline.md)).
+## Learn more
 
-**One binary, clear modes.** The mode decides what the shell reads and allows
-([0002](spec/decisions/0002-runtime-modes.md)):
-
-| Mode | Started by | What it does |
-|---|---|---|
-| Interactive | a terminal | Line editor, `config.lua`, plugins, job control. |
-| Script | `-c`, a file, a pipe | POSIX defaults. Never reads `config.lua`. |
-| Agent | `--agent` | No startup files, strict options, JSON errors and trace, timeouts and limits ([0012](spec/decisions/0012-agent-mode.md)). |
-| Restricted | `--profile NAME` | Root-owned allowlists with Landlock, seccomp and namespaces ([0013](spec/decisions/0013-restricted-profiles.md)). |
-
-**Batteries in, binaries out.** The line editor, autosuggestions, highlighting, history and completions are
-built in. Plugins are git repos of Lua with a lock file, and pumice never runs a binary from a plugin
-download ([0015](spec/decisions/0015-plugins.md)).
-
-## Goals
-
-- Pass 100% of the POSIX suite set, then run nvm, bash-completion, asdf, sdkman and conda unchanged
-  ([0019](spec/decisions/0019-v1-definition-of-done.md)).
-- The first prompt in under 100 ms with your config; a redraw in under 16 ms
-  ([0017](spec/decisions/0017-performance.md)).
-- Modern terminals: kitty keyboard protocol, OSC 133 and OSC 7, transient prompt, async prompt segments
-  ([0009](spec/decisions/0009-line-editor-and-terminal.md)).
-- Work with the tools you have: starship, zoxide, fzf, direnv and atuin
-  ([0016](spec/decisions/0016-integrations.md)).
-- Static musl binaries for x86_64 and aarch64 Linux.
-
-## Documentation
-
-| Document | Content |
-|---|---|
-| [docs/roadmap.md](docs/roadmap.md) | Milestones M1 to M7 and the exit check of each. |
-| [docs/v1-checklist.md](docs/v1-checklist.md) | Every v1 feature and the test that proves it. |
-| [spec/decisions/](spec/decisions/) | Decision records: what was decided and why (0001 to 0021). |
-| [docs/progress.md](docs/progress.md) | A dated log of the work. |
-| [docs/known-issues.md](docs/known-issues.md) | Open problems and gotchas. |
-| [AGENTS.md](AGENTS.md) | Rules for this repo, for people and coding agents. |
+- [Design decisions](spec/decisions/): what was decided and why, one short file each.
+- [Roadmap](docs/roadmap.md) and [v1 checklist](docs/v1-checklist.md).
+- [Progress log](docs/progress.md) and [known issues](docs/known-issues.md).
 
 ## Contributing
 
-Enter the dev shell and run the merge check. There is no CI; every check runs locally
-([0018](spec/decisions/0018-packaging-and-ci.md)).
-
 ```sh
 nix develop
-make check     # format, comments, clippy, tests, unused crates, typos, licenses, mutation tests
+make check     # format, lints, tests, mutation tests: the merge check
 make posix     # the POSIX suites against target/debug/psh
 ```
 
-- Read [AGENTS.md](AGENTS.md) first. It lists the commands, the folder map and the contracts that must not
-  break.
-- Lints are strict and tests are checked with mutation testing, not coverage
-  ([0006](spec/decisions/0006-lint-and-test-quality.md)). `make check` has a time budget; a slow check is
-  a bug.
-- A change to POSIX behavior, startup files, the restricted policy or the agent JSON needs a decision record
-  first.
-- Open tasks are tracked with [beads](https://github.com/steveyegge/beads): `bd ready`.
+Read [AGENTS.md](AGENTS.md) first: it has the commands, the folder map and the rules that must not break.
+Lints are strict, and tests are checked by mutation testing, not coverage. Open tasks: `bd ready`
+([beads](https://github.com/steveyegge/beads)).
 
 ## License
 
-Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
+MIT or Apache-2.0, at your option. See [LICENSE-MIT](LICENSE-MIT) and [LICENSE-APACHE](LICENSE-APACHE).
