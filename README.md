@@ -1,9 +1,10 @@
 <p align="center">
-  <img alt="pumice: a POSIX shell you can live in" src="docs/assets/banner.svg" width="100%">
+  <img alt="pumice" src="docs/assets/banner.svg" width="360">
 </p>
 
 <p align="center">
-  <b>Runs your scripts unchanged. Speaks the bash and zsh you already type. Comes set up like fish.</b>
+  <b>A POSIX shell you can live in.</b><br>
+  Runs your scripts unchanged. Speaks the bash and zsh you already type. Comes set up like fish.
 </p>
 
 <p align="center">
