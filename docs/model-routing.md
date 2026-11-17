@@ -17,3 +17,8 @@ The orchestrator adds a row after each worker job.
 | 2026-11-16 | 0002.3 quoting and substitutions | Claude Sonnet medium | accepted | 0 |
 | 2026-11-16 | 0002.4 command grammar, errors, recovery | Claude Sonnet medium | accepted | 1 (list item span) |
 | 2026-11-16 | 0002.5 corpus tests and yash comparison | Claude Sonnet medium | accepted | 0 |
+| 2026-11-16 | 0003 S1 executor core lead (psh-2h0.4) | Claude Opus high (lead) | accepted: core, 3 jobs, 431 tests, own POSIX 35.9% | 1 (review batch; 2 check fails: comment word, equivalent mutants) |
+| 2026-11-16 | 0003.1 redirections and here documents | Claude Sonnet medium | accepted | 0 |
+| 2026-11-16 | 0003.2 invocation, script on stdin | Claude Sonnet medium | accepted | 0 |
+| 2026-11-16 | 0003.3 $'..' decoder and own POSIX tests | Claude Sonnet medium | accepted | 0 |
+| 2026-11-16 | 0003 review (sys, redir, exec) | Claude Sonnet high | 0 critical/high, 3 medium, 6 low; 5 fixed, 1 filed | - |
