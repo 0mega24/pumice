@@ -102,6 +102,17 @@ echo z
     }
 
     #[test]
+    fn s_option_reads_stdin_despite_operands() {
+        let o = psh_stdin(&["-s", "/nonexistent/psh-script"], b"echo a\n");
+        assert_eq!(out(&o), "a\n", "stdout");
+    }
+
+    #[test]
+    fn lone_plus_is_an_operand() {
+        assert_eq!(psh(&["+"]).status.code(), Some(127), "+ is a file name");
+    }
+
+    #[test]
     fn stdin_status_is_that_of_last_command() {
         assert_eq!(psh_stdin(&[], b"exit 7\n").status.code(), Some(7), "exit");
         assert_eq!(
@@ -136,6 +147,7 @@ echo z
         let o = psh_stdin(&[], b"echo a\necho \xff\n");
         assert_eq!(out(&o), "a\n", "commands before ran");
         assert_eq!(o.status.code(), Some(2), "status");
+        assert!(err(&o).starts_with("psh: line 2: "), "line: {}", err(&o));
         assert!(err(&o).contains("not valid UTF-8"), "stderr: {}", err(&o));
     }
 
