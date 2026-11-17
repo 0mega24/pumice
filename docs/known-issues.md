@@ -13,3 +13,5 @@ Gotchas and open problems. Remove an entry when it is fixed.
   from herdr-core). A SIGTERM timeout (`timeout`, cargo-mutants, nextest) then does not stop a hung test.
   The templates clear the mask; a plain command must use the helper:
   `hc run --bg --rm --name test-<id> -- ~/.config/herdr-core/sigclear <cmd>`.
+- A script (file, `-c` or standard input) that is not valid UTF-8 is rejected, because `psh-syntax` takes
+  `&str`.

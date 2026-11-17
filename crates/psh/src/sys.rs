@@ -10,7 +10,7 @@ use nix::fcntl::{FcntlArg, FdFlag, OFlag, fcntl};
 use nix::sys::signal::{SigHandler, Signal, signal};
 use nix::sys::stat::{SFlag, stat};
 use nix::sys::wait::{WaitStatus, waitpid};
-use nix::unistd::{AccessFlags, ForkResult, Pid, access, execv, fork, pipe2};
+use nix::unistd::{AccessFlags, ForkResult, Pid, access, execv, fork, isatty, pipe2, read};
 
 /// A child process that has not been waited for.
 #[derive(Debug)]
@@ -144,4 +144,20 @@ pub(crate) fn error_text(err: &io::Error) -> String {
         || err.to_string(),
         |code| Errno::from_raw(code).desc().to_owned(),
     )
+}
+
+/// True when standard input is a terminal.
+pub(crate) fn stdin_is_terminal() -> bool {
+    isatty(io::stdin()).unwrap_or(false)
+}
+
+/// Reads at most `buf.len()` bytes from standard input, with no buffer of the shell in between, so
+/// that a command that runs next gets the bytes that were not read. Gives 0 at the end of input.
+pub(crate) fn read_stdin(buf: &mut [u8]) -> io::Result<usize> {
+    loop {
+        match read(io::stdin(), buf) {
+            Err(Errno::EINTR) => {}
+            result => return result.map_err(io::Error::from),
+        }
+    }
 }
