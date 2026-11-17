@@ -4,6 +4,7 @@ mod builtin;
 mod exec;
 mod expand;
 mod field;
+mod redir;
 mod script;
 mod shell;
 mod sys;

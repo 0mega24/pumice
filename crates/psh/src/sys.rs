@@ -1,16 +1,19 @@
 //! System calls. The only module that uses `nix` or `unsafe`.
 
-use std::ffi::{CStr, CString};
+use std::ffi::{CStr, CString, OsStr};
+use std::fs::File;
 use std::io;
-use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd, OwnedFd, RawFd};
+use std::os::fd::{AsRawFd, BorrowedFd, FromRawFd, IntoRawFd, OwnedFd, RawFd};
+use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
 use nix::errno::Errno;
-use nix::fcntl::{FcntlArg, FdFlag, OFlag, fcntl};
+use nix::fcntl::{FcntlArg, FdFlag, OFlag, fcntl, open};
 use nix::sys::signal::{SigHandler, Signal, signal};
+use nix::sys::stat::Mode;
 use nix::sys::stat::{SFlag, stat};
 use nix::sys::wait::{WaitStatus, waitpid};
-use nix::unistd::{AccessFlags, ForkResult, Pid, access, execv, fork, pipe2};
+use nix::unistd::{AccessFlags, ForkResult, Pid, access, execv, fork, mkstemp, pipe2};
 
 /// A child process that has not been waited for.
 #[derive(Debug)]
@@ -105,21 +108,104 @@ pub(crate) fn move_fd(fd: OwnedFd, target: RawFd) -> io::Result<()> {
     }
     #[expect(
         unsafe_code,
-        reason = "dup2 onto a number that can be an open descriptor"
+        reason = "dup3 onto a number that can be an open descriptor"
     )]
     // SAFETY: the shell owns its descriptors by number; replacing `target` is what the caller
     // asks for, and nothing else holds an owned handle to it.
-    let new = unsafe { nix::unistd::dup2_raw(&fd, target) }.map_err(io::Error::from)?;
+    let new =
+        unsafe { nix::unistd::dup3_raw(&fd, target, OFlag::empty()) }.map_err(io::Error::from)?;
     let _kept: RawFd = new.into_raw_fd();
     Ok(())
 }
 
-/// Closes the descriptor `fd`, if it is open.
+/// How `open` opens a file. The mode of a new file is 0666 minus the umask.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Open {
+    /// For reading.
+    Read,
+
+    /// For reading and writing; created when missing.
+    ReadWrite,
+
+    /// For writing; created when missing, emptied when it exists.
+    Truncate,
+
+    /// For writing; created, and an error when it exists.
+    Exclusive,
+
+    /// For writing; an existing file, emptied.
+    Existing,
+
+    /// For writing at the end; created when missing.
+    Append,
+}
+
+/// Opens the file `path`. The descriptor is close-on-exec.
+pub(crate) fn open_file(path: &[u8], how: Open) -> io::Result<OwnedFd> {
+    let flags = match how {
+        Open::Read => OFlag::O_RDONLY,
+        Open::ReadWrite => OFlag::O_RDWR | OFlag::O_CREAT,
+        Open::Truncate => OFlag::O_WRONLY | OFlag::O_CREAT | OFlag::O_TRUNC,
+        Open::Exclusive => OFlag::O_WRONLY | OFlag::O_CREAT | OFlag::O_EXCL,
+        Open::Existing => OFlag::O_WRONLY | OFlag::O_TRUNC,
+        Open::Append => OFlag::O_WRONLY | OFlag::O_CREAT | OFlag::O_APPEND,
+    };
+    let path = Path::new(OsStr::from_bytes(path));
+    open(
+        path,
+        flags | OFlag::O_CLOEXEC,
+        Mode::from_bits_truncate(0o666),
+    )
+    .map_err(io::Error::from)
+}
+
+/// Gives a copy of `fd` at a number of `min` or more. The copy is close-on-exec.
+pub(crate) fn dup_above(fd: RawFd, min: RawFd) -> io::Result<OwnedFd> {
+    // SAFETY: the borrow ends with this call; a closed `fd` makes fcntl fail with EBADF.
+    #[expect(unsafe_code, reason = "borrows a descriptor by number")]
+    let borrowed = unsafe { BorrowedFd::borrow_raw(fd) };
+    let copy = fcntl(borrowed, FcntlArg::F_DUPFD_CLOEXEC(min)).map_err(io::Error::from)?;
+    #[expect(unsafe_code, reason = "takes ownership of the new descriptor")]
+    // SAFETY: fcntl just made `copy`, and nothing else refers to it.
+    Ok(unsafe { OwnedFd::from_raw_fd(copy) })
+}
+
+/// Makes `target` a copy of the open descriptor `from`; `target` is then not close-on-exec. An
+/// error (EBADF) when `from` is not open.
+pub(crate) fn dup_to(from: RawFd, target: RawFd) -> io::Result<()> {
+    #[expect(unsafe_code, reason = "borrows a descriptor by number")]
+    // SAFETY: the borrow ends with this call; a closed `from` makes dup3 fail with EBADF.
+    let borrowed = unsafe { BorrowedFd::borrow_raw(from) };
+    if from == target {
+        return fcntl(borrowed, FcntlArg::F_GETFD)
+            .map(drop)
+            .map_err(io::Error::from);
+    }
+    #[expect(
+        unsafe_code,
+        reason = "dup3 onto a number that can be an open descriptor"
+    )]
+    // SAFETY: the shell owns its descriptors by number; replacing `target` is what the caller
+    // asks for, and nothing else holds an owned handle to it.
+    let new = unsafe { nix::unistd::dup3_raw(borrowed, target, OFlag::empty()) }
+        .map_err(io::Error::from)?;
+    let _kept: RawFd = new.into_raw_fd();
+    Ok(())
+}
+
+/// Gives a file with no name, open for reading and writing.
+pub(crate) fn tmpfile() -> io::Result<File> {
+    let template = std::env::temp_dir().join("psh-here-XXXXXX");
+    let (fd, path) = mkstemp(&template).map_err(io::Error::from)?;
+    let file = File::from(fd);
+    std::fs::remove_file(path)?;
+    Ok(file)
+}
+
+/// Closes the descriptor `fd`. Nothing happens when it is not open.
 pub(crate) fn close(fd: RawFd) {
-    #[expect(unsafe_code, reason = "takes ownership of a descriptor by number")]
-    // SAFETY: the caller gives a descriptor that no `OwnedFd` in this process refers to, or one
-    // whose `OwnedFd` is never used again.
-    drop(unsafe { OwnedFd::from_raw_fd(fd) });
+    // EBADF for a descriptor that is not open is the answer the caller wants.
+    let _ = nix::unistd::close(fd);
 }
 
 /// True when `path` is a regular file that the process may execute.
@@ -144,4 +230,9 @@ pub(crate) fn error_text(err: &io::Error) -> String {
         || err.to_string(),
         |code| Errno::from_raw(code).desc().to_owned(),
     )
+}
+
+/// True when the error says that the descriptor is not open.
+pub(crate) fn is_bad_fd(err: &io::Error) -> bool {
+    err.raw_os_error().map(Errno::from_raw) == Some(Errno::EBADF)
 }
