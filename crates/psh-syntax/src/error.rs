@@ -50,12 +50,6 @@ pub(crate) fn line_column(src: &str, offset: usize) -> (usize, usize) {
 impl RawError {
     pub(crate) fn locate(self, src: &str) -> SyntaxError {
         let (line, column) = line_column(src, self.offset);
-        SyntaxError {
-            kind: self.kind,
-            offset: self.offset,
-            line,
-            column,
-            message: self.message,
-        }
+        SyntaxError { kind: self.kind, offset: self.offset, line, column, message: self.message }
     }
 }

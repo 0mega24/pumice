@@ -16,10 +16,7 @@ impl Parser<'_> {
         let program = program?;
         let _ = self.consume(TokenKind::CommandSubstitution, 1);
         self.leave();
-        Ok(WordPart::CommandSubstitution(
-            Span::new(start, self.pos),
-            program,
-        ))
+        Ok(WordPart::CommandSubstitution(Span::new(start, self.pos), program))
     }
 
     /// Complete commands up to a `)`, which is left unconsumed.
@@ -118,10 +115,7 @@ impl Parser<'_> {
             self.progress(before)?;
         }
         let _ = self.close();
-        Ok(WordPart::DollarSingleQuoted(
-            Span::new(start, self.pos),
-            text,
-        ))
+        Ok(WordPart::DollarSingleQuoted(Span::new(start, self.pos), text))
     }
 
     /// A backquoted command substitution. Its text after backslash removal is parsed as a
@@ -168,10 +162,6 @@ impl Parser<'_> {
             }
             return Err(Stop);
         }
-        Ok(WordPart::Backquoted(Backquoted {
-            span: Span::new(start, self.pos),
-            text,
-            program,
-        }))
+        Ok(WordPart::Backquoted(Backquoted { span: Span::new(start, self.pos), text, program }))
     }
 }

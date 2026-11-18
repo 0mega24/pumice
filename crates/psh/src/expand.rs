@@ -74,7 +74,5 @@ const fn unsupported(offset: usize, feature: &'static str) -> Unsupported {
 /// (XCU 2.13): `*`, `?`, or `[` with a `]` after it.
 fn is_pattern(text: &str) -> bool {
     text.contains(['*', '?'])
-        || text
-            .find('[')
-            .is_some_and(|i| text.get(i..).is_some_and(|t| t.contains(']')))
+        || text.find('[').is_some_and(|i| text.get(i..).is_some_and(|t| t.contains(']')))
 }

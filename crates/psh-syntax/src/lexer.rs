@@ -64,18 +64,13 @@ const RESERVED: [&str; 16] = [
 
 /// Characters that end an unquoted word (XCU 2.3 rules 6 and 7).
 pub(crate) const fn is_delimiter(c: char) -> bool {
-    matches!(
-        c,
-        ' ' | '\t' | '\n' | ';' | '&' | '|' | '<' | '>' | '(' | ')'
-    )
+    matches!(c, ' ' | '\t' | '\n' | ';' | '&' | '|' | '<' | '>' | '(' | ')')
 }
 
 /// True for a name of XCU 3.216: letters, digits and underscores, not starting with a digit.
 pub(crate) fn is_name(s: &str) -> bool {
     let mut chars = s.chars();
-    chars
-        .next()
-        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
@@ -143,10 +138,7 @@ impl<'a> Parser<'a> {
 
     pub(crate) fn push_token(&mut self, kind: TokenKind, start: usize, end: usize) {
         if end > start {
-            self.tokens.push(Token {
-                kind,
-                span: Span::new(start, end),
-            });
+            self.tokens.push(Token { kind, span: Span::new(start, end) });
         }
     }
 
@@ -235,10 +227,7 @@ impl<'a> Parser<'a> {
 
     pub(crate) fn peek_operator(&self) -> Option<Op> {
         let ahead: String = self.cooked().take(3).collect();
-        OPERATORS
-            .iter()
-            .find(|(text, _)| ahead.starts_with(text))
-            .map(|&(_, op)| op)
+        OPERATORS.iter().find(|(text, _)| ahead.starts_with(text)).map(|&(_, op)| op)
     }
 
     pub(crate) fn eat_operator(&mut self, op: Op) -> bool {
@@ -246,20 +235,13 @@ impl<'a> Parser<'a> {
         if self.peek_operator() != Some(op) {
             return false;
         }
-        let count = OPERATORS
-            .iter()
-            .find(|(_, o)| *o == op)
-            .map_or(1, |(text, _)| text.len());
+        let count = OPERATORS.iter().find(|(_, o)| *o == op).map_or(1, |(text, _)| text.len());
         let _ = self.consume(TokenKind::Operator, count);
         true
     }
 
     pub(crate) fn expect_operator(&mut self, op: Op, what: &str) -> PResult<()> {
-        if self.eat_operator(op) {
-            Ok(())
-        } else {
-            Err(self.expected(what))
-        }
+        if self.eat_operator(op) { Ok(()) } else { Err(self.expected(what)) }
     }
 
     /// The word at the position when it is unquoted literal text of at most 5 characters, the
@@ -297,11 +279,7 @@ impl<'a> Parser<'a> {
     }
 
     pub(crate) fn expect_reserved(&mut self, word: &str) -> PResult<()> {
-        if self.eat_reserved(word) {
-            Ok(())
-        } else {
-            Err(self.expected(&format!("`{word}`")))
-        }
+        if self.eat_reserved(word) { Ok(()) } else { Err(self.expected(&format!("`{word}`"))) }
     }
 
     /// The name of an assignment word at the position (XCU 2.10.2 rule 7).
@@ -335,17 +313,10 @@ impl<'a> Parser<'a> {
     /// A short description of the token at the position, for error messages.
     pub(crate) fn found(&self) -> String {
         if let Some(op) = self.peek_operator() {
-            let text = OPERATORS
-                .iter()
-                .find(|(_, o)| *o == op)
-                .map_or("", |(text, _)| text);
+            let text = OPERATORS.iter().find(|(_, o)| *o == op).map_or("", |(text, _)| text);
             return format!("`{text}`");
         }
-        let word: String = self
-            .cooked()
-            .take_while(|c| !is_delimiter(*c))
-            .take(20)
-            .collect();
+        let word: String = self.cooked().take_while(|c| !is_delimiter(*c)).take(20).collect();
         match self.cooked().next() {
             None => "end of input".to_owned(),
             Some('\n') => "newline".to_owned(),
@@ -355,21 +326,13 @@ impl<'a> Parser<'a> {
 
     pub(crate) fn error(&mut self, kind: ErrorKind, offset: usize, message: String) -> Stop {
         let _ = self.close();
-        self.errors.push(RawError {
-            kind,
-            offset,
-            message,
-        });
+        self.errors.push(RawError { kind, offset, message });
         Stop
     }
 
     /// An error for input that ended before the construct at `offset` was closed.
     pub(crate) fn unclosed(&mut self, offset: usize, message: &str) -> Stop {
-        let kind = if self.eof_incomplete {
-            ErrorKind::Incomplete
-        } else {
-            ErrorKind::Unexpected
-        };
+        let kind = if self.eof_incomplete { ErrorKind::Incomplete } else { ErrorKind::Unexpected };
         self.error(kind, offset, message.to_owned())
     }
 

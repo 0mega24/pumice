@@ -27,10 +27,7 @@ mod tests {
     }
 
     fn joined(src: &str, tokens: &[Token]) -> String {
-        tokens
-            .iter()
-            .map(|t| src.get(t.span.start..t.span.end).unwrap_or("<bad span>"))
-            .collect()
+        tokens.iter().map(|t| src.get(t.span.start..t.span.end).unwrap_or("<bad span>")).collect()
     }
 
     /// Checks the whole file and the prefix that ends at each `stride`-th line break; gives the
@@ -41,12 +38,8 @@ mod tests {
         let name = path.display();
         let mut failures = Vec::new();
 
-        let mut ends: Vec<usize> = src
-            .match_indices('\n')
-            .map(|(i, _)| i + 1)
-            .skip(stride - 1)
-            .step_by(stride)
-            .collect();
+        let mut ends: Vec<usize> =
+            src.match_indices('\n').map(|(i, _)| i + 1).skip(stride - 1).step_by(stride).collect();
         if ends.last() != Some(&src.len()) {
             ends.push(src.len());
         }
@@ -84,16 +77,9 @@ mod tests {
                     })
                 })
                 .collect();
-            workers
-                .into_iter()
-                .flat_map(|w| w.join().expect("worker must not panic"))
-                .collect()
+            workers.into_iter().flat_map(|w| w.join().expect("worker must not panic")).collect()
         });
-        assert!(
-            failures.is_empty(),
-            "corpus failures:\n{}",
-            failures.join("\n")
-        );
+        assert!(failures.is_empty(), "corpus failures:\n{}", failures.join("\n"));
     }
 
     /// The yash files are large: a prefix at every line costs about 25 s, at every 8th line about 3 s.
@@ -107,11 +93,7 @@ mod tests {
     #[test]
     fn smoosh_shell_files_lex_losslessly_at_every_line_prefix() {
         let mut files = Vec::new();
-        files_in(
-            &env_dir("PUMICE_SMOOSH_TESTS").join("shell"),
-            false,
-            &mut files,
-        );
+        files_in(&env_dir("PUMICE_SMOOSH_TESTS").join("shell"), false, &mut files);
         check_all(&files, 1);
     }
 

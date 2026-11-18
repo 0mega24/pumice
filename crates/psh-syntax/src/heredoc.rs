@@ -126,11 +126,8 @@ impl Parser<'_> {
             }
             self.progress(line_start)?;
             let text = line.strip_suffix('\n').unwrap_or(line);
-            let text = if pending.strip_tabs && !continued {
-                text.trim_start_matches('\t')
-            } else {
-                text
-            };
+            let text =
+                if pending.strip_tabs && !continued { text.trim_start_matches('\t') } else { text };
             if !continued && text == pending.delimiter {
                 return self.finish_here_doc_body(pending, start, line_start);
             }
@@ -156,9 +153,7 @@ impl Parser<'_> {
             return Err(Stop);
         };
         self.push_token(TokenKind::HereDocEnd, end, end_line);
-        self.here_docs
-            .bodies
-            .push((pending.order, Span::new(start, end_line), parts));
+        self.here_docs.bodies.push((pending.order, Span::new(start, end_line), parts));
         Ok(())
     }
 
@@ -170,9 +165,7 @@ impl Parser<'_> {
             return Vec::new();
         }
         let text = if strip_tabs {
-            raw.split_inclusive('\n')
-                .map(|line| line.trim_start_matches('\t'))
-                .collect()
+            raw.split_inclusive('\n').map(|line| line.trim_start_matches('\t')).collect()
         } else {
             raw.to_owned()
         };
@@ -215,11 +208,7 @@ impl Parser<'_> {
             let before = self.pos;
             let Some(c) = self.peek_raw() else { break };
             let special = match c {
-                '\\' => self
-                    .rest()
-                    .chars()
-                    .nth(1)
-                    .is_some_and(|n| matches!(n, '$' | '`' | '\\')),
+                '\\' => self.rest().chars().nth(1).is_some_and(|n| matches!(n, '$' | '`' | '\\')),
                 '$' => self.peek_dollar(true).is_some(),
                 '`' => true,
                 _ => false,
@@ -283,11 +272,7 @@ impl Parser<'_> {
     fn take_bodies(&mut self) -> Bodies {
         let mut bodies = std::mem::take(&mut self.here_docs.bodies);
         bodies.sort_by_key(|(order, ..)| *order);
-        bodies
-            .into_iter()
-            .map(|(_, span, parts)| (span, parts))
-            .collect::<Vec<_>>()
-            .into_iter()
+        bodies.into_iter().map(|(_, span, parts)| (span, parts)).collect::<Vec<_>>().into_iter()
     }
 
     /// Takes the here-documents that wait outside a command substitution: a newline inside it
@@ -357,12 +342,7 @@ fn fill_compound(compound: &mut CompoundCommand, bodies: &mut Bodies) {
                 }
             }
         }
-        CompoundKind::If(IfClause {
-            condition,
-            then_body,
-            elifs,
-            else_body,
-        }) => {
+        CompoundKind::If(IfClause { condition, then_body, elifs, else_body }) => {
             fill_list(condition, bodies);
             fill_list(then_body, bodies);
             for (elif_condition, elif_body) in elifs {

@@ -52,10 +52,7 @@ impl Parser<'_> {
         }
         let start = commands.first().map_or(start, |c| c.span.start);
         let end = commands.last().map_or(start, |c| c.span.end);
-        Program {
-            span: span_of(start, end),
-            commands,
-        }
+        Program { span: span_of(start, end), commands }
     }
 
     /// Parses the next complete command and the newline after it.
@@ -154,11 +151,7 @@ impl Parser<'_> {
     /// and-or list when there is none, so that blanks before the next token stay outside.
     fn list_item(&mut self, and_or: AndOr) -> (ListItem, Option<Op>) {
         let separator = self.separator_op();
-        let end = if separator.is_some() {
-            self.pos
-        } else {
-            and_or.span.end
-        };
+        let end = if separator.is_some() { self.pos } else { and_or.span.end };
         let item = ListItem {
             span: span_of(and_or.span.start, end),
             asynchronous: separator == Some(Op::Amp),
@@ -169,9 +162,7 @@ impl Parser<'_> {
 
     /// Consumes `;` or `&` after an and-or list.
     fn separator_op(&mut self) -> Option<Op> {
-        [Op::Semi, Op::Amp]
-            .into_iter()
-            .find(|op| self.eat_operator(*op))
+        [Op::Semi, Op::Amp].into_iter().find(|op| self.eat_operator(*op))
     }
 
     /// True when the next token can not start an and-or list of a `compound_list`.
@@ -211,10 +202,7 @@ impl Parser<'_> {
         if items.is_empty() {
             return Ok(None);
         }
-        Ok(Some(List {
-            span: list_span(&items),
-            items,
-        }))
+        Ok(Some(List { span: list_span(&items), items }))
     }
 
     fn and_or(&mut self) -> PResult<AndOr> {
@@ -234,11 +222,7 @@ impl Parser<'_> {
             self.progress(before)?;
         }
         let end = rest.last().map_or(first.span.end, |(_, p)| p.span.end);
-        Ok(AndOr {
-            span: span_of(first.span.start, end),
-            first,
-            rest,
-        })
+        Ok(AndOr { span: span_of(first.span.start, end), first, rest })
     }
 
     fn pipeline(&mut self) -> PResult<Pipeline> {
@@ -256,11 +240,7 @@ impl Parser<'_> {
             self.progress(before)?;
         }
         let end = commands.last().map_or(start, |c| command_span(c).end);
-        Ok(Pipeline {
-            span: span_of(start, end),
-            negated,
-            commands,
-        })
+        Ok(Pipeline { span: span_of(start, end), negated, commands })
     }
 
     fn command(&mut self) -> PResult<Command> {
@@ -320,11 +300,7 @@ impl Parser<'_> {
             redirects.push(redirect);
             self.progress(before)?;
         }
-        Ok(CompoundCommand {
-            span: span_of(start, end),
-            kind,
-            redirects,
-        })
+        Ok(CompoundCommand { span: span_of(start, end), kind, redirects })
     }
 
     fn if_clause(&mut self) -> PResult<IfClause> {
@@ -342,18 +318,9 @@ impl Parser<'_> {
             elifs.push((elif_condition, self.compound_list()?));
             self.progress(before)?;
         }
-        let else_body = if self.eat_reserved("else") {
-            Some(self.compound_list()?)
-        } else {
-            None
-        };
+        let else_body = if self.eat_reserved("else") { Some(self.compound_list()?) } else { None };
         self.expect_reserved("fi")?;
-        Ok(IfClause {
-            condition,
-            then_body,
-            elifs,
-            else_body,
-        })
+        Ok(IfClause { condition, then_body, elifs, else_body })
     }
 
     fn loop_clause(&mut self) -> PResult<LoopClause> {
@@ -376,11 +343,7 @@ impl Parser<'_> {
         };
         match literal_text(&word) {
             Some(text) if is_name(text) => Ok((text.to_owned(), word.span)),
-            _ => Err(self.error(
-                ErrorKind::Unexpected,
-                word.span.start,
-                format!("invalid {what}"),
-            )),
+            _ => Err(self.error(ErrorKind::Unexpected, word.span.start, format!("invalid {what}"))),
         }
     }
 
@@ -411,12 +374,7 @@ impl Parser<'_> {
         };
         self.linebreak()?;
         let body = self.do_group()?;
-        Ok(ForClause {
-            name,
-            name_span,
-            words,
-            body,
-        })
+        Ok(ForClause { name, name_span, words, body })
     }
 
     fn case_clause(&mut self) -> PResult<CaseClause> {
@@ -476,12 +434,7 @@ impl Parser<'_> {
             (None, None) => patterns.last().map_or(start, |p| p.span.end),
             (Some(_), _) => self.pos,
         };
-        Ok(CaseItem {
-            span: span_of(start, end),
-            patterns,
-            body,
-            terminator,
-        })
+        Ok(CaseItem { span: span_of(start, end), patterns, body, terminator })
     }
 
     fn simple_command(&mut self) -> PResult<Command> {
@@ -516,10 +469,7 @@ impl Parser<'_> {
             return Err(self.expected("a command"));
         };
         let end = simple_item_span(last).end;
-        Ok(Command::Simple(SimpleCommand {
-            span: span_of(start, end),
-            items,
-        }))
+        Ok(Command::Simple(SimpleCommand { span: span_of(start, end), items }))
     }
 
     fn function_definition(&mut self, word: Word) -> PResult<FunctionDefinition> {
@@ -527,9 +477,7 @@ impl Parser<'_> {
         self.expect_operator(Op::LParen, "`(`")?;
         self.expect_operator(Op::RParen, "`)`")?;
         self.linebreak()?;
-        let compound = self
-            .peek_reserved()
-            .is_some_and(|w| COMPOUND_STARTS.contains(&w))
+        let compound = self.peek_reserved().is_some_and(|w| COMPOUND_STARTS.contains(&w))
             || self.peek_operator() == Some(Op::LParen);
         if !compound {
             return Err(self.expected("a compound command"));
@@ -553,11 +501,7 @@ impl Parser<'_> {
         let value_start = self.pos;
         let parts = self.word_parts(WordMode::Unquoted)?;
         let value = word_from_parts(value_start, parts);
-        Ok(Some(Assignment {
-            span: span_of(span.start, value.span.end),
-            name,
-            value,
-        }))
+        Ok(Some(Assignment { span: span_of(span.start, value.span.end), name, value }))
     }
 
     /// A redirection at the position, or `None` when none starts there (XCU 2.7).
@@ -591,11 +535,7 @@ impl Parser<'_> {
         }
         self.skip_space();
         let Some(target) = self.word()? else {
-            let what = if op.is_some() {
-                "a file name"
-            } else {
-                "a here-document delimiter"
-            };
+            let what = if op.is_some() { "a file name" } else { "a here-document delimiter" };
             return Err(self.expected(what));
         };
         let span = span_of(start, target.span.end);

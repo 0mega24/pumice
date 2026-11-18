@@ -23,19 +23,12 @@ fn tokens_cover_blanks_comments_and_continuations() {
 
 #[test]
 fn empty_input_has_no_command() {
-    assert!(
-        parse_ok("").commands.is_empty(),
-        "empty input has no command"
-    );
+    assert!(parse_ok("").commands.is_empty(), "empty input has no command");
 }
 
 #[test]
 fn open_quote_is_incomplete() {
-    assert_eq!(
-        first_error("echo 'a").kind,
-        ErrorKind::Incomplete,
-        "open quote"
-    );
+    assert_eq!(first_error("echo 'a").kind, ErrorKind::Incomplete, "open quote");
 }
 
 #[test]
@@ -48,9 +41,7 @@ fn each_operator_is_one_operator_token() {
         .collect();
     assert_eq!(
         operators,
-        [
-            "<", ">", ">>", ">|", "<>", "<&", ">&", "&&", "||", ";", "&", "|"
-        ],
+        ["<", ">", ">>", ">|", "<>", "<&", ">&", "&&", "||", ";", "&", "|"],
         "XCU 2.10.2 operators with the longest match",
     );
 }
@@ -62,11 +53,7 @@ fn case_and_subshell_operators_are_operator_tokens() {
         .filter(|(kind, _)| *kind == TokenKind::Operator)
         .map(|(_, t)| t)
         .collect();
-    assert_eq!(
-        operators,
-        ["(", ")", ";", "(", "|", ")", ";;", ")", ";&"],
-        "operators"
-    );
+    assert_eq!(operators, ["(", ")", ";", "(", "|", ")", ";;", ")", ";&"], "operators");
 }
 
 #[test]

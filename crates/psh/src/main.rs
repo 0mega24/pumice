@@ -100,9 +100,7 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
                 ('i', true) => inv.interactive = true,
                 ('C', _) => sh.options.noclobber = set,
                 _ => {
-                    return Err(usage(format_args!(
-                        "{sign}{letter}: option not supported yet"
-                    )));
+                    return Err(usage(format_args!("{sign}{letter}: option not supported yet")));
                 }
             }
         }
@@ -148,10 +146,7 @@ mod tests {
         let mut sh = Shell::default();
         let list = args(&["-sic", "x"]);
         let inv = parse_options(&list, &mut sh).expect("parses");
-        assert!(
-            inv.stdin && inv.interactive && inv.command,
-            "all three letters"
-        );
+        assert!(inv.stdin && inv.interactive && inv.command, "all three letters");
         assert_eq!(inv.operand, list.get(1), "operand");
     }
 }

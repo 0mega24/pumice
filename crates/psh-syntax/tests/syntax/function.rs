@@ -5,11 +5,7 @@ use crate::common::{first_error, parse_ok, text};
 /// The only command of `src`, which must be a function definition.
 fn function(src: &str) -> FunctionDefinition {
     let program = parse_ok(src);
-    assert_eq!(
-        program.commands.len(),
-        1,
-        "{src:?} has one complete command"
-    );
+    assert_eq!(program.commands.len(), 1, "{src:?} has one complete command");
     let Command::Function(function) = &program.commands[0].items[0].and_or.first.commands[0] else {
         panic!("{src:?} must be a function definition");
     };
@@ -23,10 +19,7 @@ fn function_has_a_name_and_a_body() {
     assert_eq!(function.name, "f", "name");
     assert_eq!(text(src, function.name_span), "f", "name span");
     assert_eq!(text(src, function.span), src, "span covers name and body");
-    assert!(
-        matches!(function.body.kind, CompoundKind::BraceGroup(_)),
-        "brace group body"
-    );
+    assert!(matches!(function.body.kind, CompoundKind::BraceGroup(_)), "brace group body");
 }
 
 #[test]
@@ -72,11 +65,7 @@ fn function_body_takes_redirections() {
     let src = "f() { :; } >out 2>&1";
     let function = function(src);
     assert_eq!(function.body.redirects.len(), 2, "two redirections");
-    assert_eq!(
-        text(src, function.span),
-        src,
-        "span includes the redirections"
-    );
+    assert_eq!(text(src, function.span), src, "span includes the redirections");
 }
 
 #[test]
@@ -87,9 +76,7 @@ fn function_name_can_have_underscores_and_digits() {
 #[test]
 fn function_can_define_a_function() {
     let outer = function("f() { g() { :; }; }");
-    let CompoundKind::BraceGroup(list) = &outer.body.kind else {
-        panic!("brace group")
-    };
+    let CompoundKind::BraceGroup(list) = &outer.body.kind else { panic!("brace group") };
     assert!(
         matches!(list.items[0].and_or.first.commands[0], Command::Function(_)),
         "inner definition",
@@ -122,9 +109,7 @@ fn function_name_must_be_a_name() {
 
 #[test]
 fn function_body_must_be_a_compound_command() {
-    for src in [
-        "f() echo", "f() a=1", "f() >x", "f() 2>x", "f() !", "f() ;", "f() }",
-    ] {
+    for src in ["f() echo", "f() a=1", "f() >x", "f() 2>x", "f() !", "f() ;", "f() }"] {
         assert_eq!(first_error(src).kind, ErrorKind::Unexpected, "{src:?}");
     }
     assert_eq!(
@@ -136,57 +121,25 @@ fn function_body_must_be_a_compound_command() {
 
 #[test]
 fn function_head_needs_both_parentheses() {
-    assert_eq!(
-        first_error("f( x) { :; }").kind,
-        ErrorKind::Unexpected,
-        "word in the parentheses"
-    );
-    assert_eq!(
-        first_error("f(( ) { :; }").kind,
-        ErrorKind::Unexpected,
-        "double ("
-    );
+    assert_eq!(first_error("f( x) { :; }").kind, ErrorKind::Unexpected, "word in the parentheses");
+    assert_eq!(first_error("f(( ) { :; }").kind, ErrorKind::Unexpected, "double (");
 }
 
 #[test]
 fn open_function_definition_is_incomplete() {
-    for src in [
-        "f()",
-        "f(",
-        "f()\n",
-        "f() {",
-        "f() { :;",
-        "f() (",
-        "f() if a; then",
-    ] {
+    for src in ["f()", "f(", "f()\n", "f() {", "f() { :;", "f() (", "f() if a; then"] {
         assert_eq!(first_error(src).kind, ErrorKind::Incomplete, "{src:?}");
     }
 }
 
 #[test]
 fn parenthesis_after_other_words_does_not_define_a_function() {
-    assert_eq!(
-        first_error("echo f() { :; }").kind,
-        ErrorKind::Unexpected,
-        "name is not first"
-    );
-    assert_eq!(
-        first_error("a=1 f() { :; }").kind,
-        ErrorKind::Unexpected,
-        "assignment first"
-    );
-    assert_eq!(
-        first_error(">x f() { :; }").kind,
-        ErrorKind::Unexpected,
-        "redirection first"
-    );
+    assert_eq!(first_error("echo f() { :; }").kind, ErrorKind::Unexpected, "name is not first");
+    assert_eq!(first_error("a=1 f() { :; }").kind, ErrorKind::Unexpected, "assignment first");
+    assert_eq!(first_error(">x f() { :; }").kind, ErrorKind::Unexpected, "redirection first");
 }
 
 #[test]
 fn reserved_word_as_a_function_name_is_a_compound_start_not_a_name() {
-    assert_eq!(
-        first_error("if() { :; }").kind,
-        ErrorKind::Unexpected,
-        "if starts an if clause"
-    );
+    assert_eq!(first_error("if() { :; }").kind, ErrorKind::Unexpected, "if starts an if clause");
 }

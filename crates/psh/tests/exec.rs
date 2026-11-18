@@ -17,10 +17,7 @@ mod tests {
     }
 
     fn run_with(command: &mut Command) -> Output {
-        command
-            .stdin(Stdio::null())
-            .output()
-            .expect("psh must start")
+        command.stdin(Stdio::null()).output().expect("psh must start")
     }
 
     fn stdout(out: &Output) -> String {
@@ -77,20 +74,12 @@ mod tests {
 
     #[test]
     fn quotes_join_and_keep_text() {
-        check(
-            r#"printf '[%s]' "a  b" 'c' \d "x"'y'z "" ''"#,
-            "[a  b][c][d][xyz][][]",
-            0,
-        );
+        check(r#"printf '[%s]' "a  b" 'c' \d "x"'y'z "" ''"#, "[a  b][c][d][xyz][][]", 0);
     }
 
     #[test]
     fn dollar_single_quotes_decode_escapes_into_one_field() {
-        check(
-            r"printf '[%s]' $'a\tb  c\x41\101' $'' x$'\n'y",
-            "[a\tb  cAA][][x\ny]",
-            0,
-        );
+        check(r"printf '[%s]' $'a\tb  c\x41\101' $'' x$'\n'y", "[a\tb  cAA][][x\ny]", 0);
     }
 
     #[test]
@@ -188,11 +177,7 @@ mod tests {
         let written = child.stdin.take().expect("stdin").write_all(b"x");
         // psh can exit before anyone reads the input.
         if let Err(err) = written {
-            assert_eq!(
-                err.kind(),
-                std::io::ErrorKind::BrokenPipe,
-                "write to psh: {err}"
-            );
+            assert_eq!(err.kind(), std::io::ErrorKind::BrokenPipe, "write to psh: {err}");
         }
         let out = child.wait_with_output().expect("wait");
         assert_eq!(stdout(&out), "", "background cat does not read psh input");
@@ -262,32 +247,22 @@ mod tests {
     fn a_missing_command_has_status_127() {
         let out = run("psh-no-such-command; echo next");
         assert_eq!(stdout(&out), "next\n", "the shell continues");
-        assert!(
-            stderr(&out).contains("psh-no-such-command: not found"),
-            "message"
-        );
+        assert!(stderr(&out).contains("psh-no-such-command: not found"), "message");
     }
 
     #[test]
     fn a_command_that_can_not_run_has_status_126() {
         let out = run("/");
         assert_eq!(out.status.code(), Some(126), "status");
-        assert!(
-            stderr(&out).ends_with("/: Permission denied\n"),
-            "message: {}",
-            stderr(&out)
-        );
+        assert!(stderr(&out).ends_with("/: Permission denied\n"), "message: {}", stderr(&out));
     }
 
     #[test]
     fn a_file_in_path_that_is_not_executable_has_status_126() {
         let dir = TempDir::new();
         drop(dir.file("tool", "exit 0\n", 0o644));
-        let out = run_with(
-            Command::new(PSH)
-                .args(["-c", "tool"])
-                .env("PATH", path_with(&[&dir.0])),
-        );
+        let out =
+            run_with(Command::new(PSH).args(["-c", "tool"]).env("PATH", path_with(&[&dir.0])));
         assert_eq!(out.status.code(), Some(126), "status");
     }
 
@@ -297,11 +272,8 @@ mod tests {
         let b = TempDir::new();
         drop(a.file("tool", "#!/bin/sh\necho a\n", 0o644));
         drop(b.file("tool", "#!/bin/sh\necho b\n", 0o755));
-        let out = run_with(
-            Command::new(PSH)
-                .args(["-c", "tool"])
-                .env("PATH", path_with(&[&a.0, &b.0])),
-        );
+        let out =
+            run_with(Command::new(PSH).args(["-c", "tool"]).env("PATH", path_with(&[&a.0, &b.0])));
         assert_eq!(stdout(&out), "b\n", "the executable one");
     }
 
@@ -310,12 +282,8 @@ mod tests {
         let dir = TempDir::new();
         drop(dir.file("tool", "#!/bin/sh\necho here\n", 0o755));
         let path = format!(":{}", std::env::var("PATH").expect("PATH is set"));
-        let out = run_with(
-            Command::new(PSH)
-                .args(["-c", "tool"])
-                .env("PATH", path)
-                .current_dir(&dir.0),
-        );
+        let out =
+            run_with(Command::new(PSH).args(["-c", "tool"]).env("PATH", path).current_dir(&dir.0));
         assert_eq!(stdout(&out), "here\n", "found in the current folder");
     }
 
@@ -326,16 +294,9 @@ mod tests {
         let first = a.file("tool", "#!/bin/sh\necho a\n", 0o755);
         drop(b.file("tool", "#!/bin/sh\necho b\n", 0o755));
         let script = format!("tool; rm {}; tool", first.display());
-        let out = run_with(
-            Command::new(PSH)
-                .args(["-c", &script])
-                .env("PATH", path_with(&[&a.0, &b.0])),
-        );
-        assert_eq!(
-            stdout(&out),
-            "a\n",
-            "the second run uses the remembered path"
-        );
+        let out =
+            run_with(Command::new(PSH).args(["-c", &script]).env("PATH", path_with(&[&a.0, &b.0])));
+        assert_eq!(stdout(&out), "a\n", "the second run uses the remembered path");
         assert_eq!(out.status.code(), Some(127), "and the file is gone");
     }
 
@@ -356,11 +317,7 @@ mod tests {
                 script,
             ]));
             assert_eq!(out.status.code(), Some(2), "status of {script:?}");
-            assert!(
-                stderr(&out).contains("fork: "),
-                "message of {script:?}: {}",
-                stderr(&out)
-            );
+            assert!(stderr(&out).contains("fork: "), "message of {script:?}: {}", stderr(&out));
         }
     }
 
@@ -373,17 +330,9 @@ mod tests {
     #[test]
     fn an_error_names_its_line() {
         let out = run("\n\npsh-no-such-command");
-        assert_eq!(
-            stderr(&out),
-            "psh: line 3: psh-no-such-command: not found\n",
-            "message"
-        );
+        assert_eq!(stderr(&out), "psh: line 3: psh-no-such-command: not found\n", "message");
         let syntax = run("true\n)");
-        assert!(
-            stderr(&syntax).starts_with("psh: line 2: syntax error: "),
-            "{}",
-            stderr(&syntax)
-        );
+        assert!(stderr(&syntax).starts_with("psh: line 2: syntax error: "), "{}", stderr(&syntax));
     }
 
     #[test]
@@ -439,10 +388,7 @@ mod tests {
     fn a_missing_script_file_has_status_127() {
         let out = run_with(Command::new(PSH).arg("/psh-no-such-file"));
         assert_eq!(out.status.code(), Some(127), "status");
-        assert!(
-            stderr(&out).contains("No such file or directory"),
-            "message"
-        );
+        assert!(stderr(&out).contains("No such file or directory"), "message");
     }
 
     #[test]
@@ -470,11 +416,7 @@ mod tests {
         fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("chmod");
         let out = run(&path.display().to_string());
         assert_eq!(out.status.code(), Some(126), "status");
-        assert!(
-            stderr(&out).ends_with("/bin: cannot execute binary file\n"),
-            "{}",
-            stderr(&out)
-        );
+        assert!(stderr(&out).ends_with("/bin: cannot execute binary file\n"), "{}", stderr(&out));
     }
 
     #[test]
@@ -484,11 +426,7 @@ mod tests {
         let out = run(&script.display().to_string());
         assert_eq!(out.status.code(), Some(126), "status");
         assert_eq!(stdout(&out), "", "stdout");
-        assert!(
-            stderr(&out).contains("Permission denied"),
-            "{}",
-            stderr(&out)
-        );
+        assert!(stderr(&out).contains("Permission denied"), "{}", stderr(&out));
     }
 
     #[test]
@@ -504,11 +442,7 @@ mod tests {
                 &limit.to_string(),
             ]));
             if stderr(&out).contains("pipe: ") {
-                assert_eq!(
-                    out.status.code(),
-                    Some(2),
-                    "status with {limit} descriptors"
-                );
+                assert_eq!(out.status.code(), Some(2), "status with {limit} descriptors");
                 failures += 1;
             }
         }

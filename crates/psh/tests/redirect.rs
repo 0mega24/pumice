@@ -111,11 +111,7 @@ mod tests {
     fn a_word_that_is_not_a_number_fails_as_a_descriptor() {
         let out = run_in(&TempDir::new(), &[], "echo a >&x; echo after");
         assert_eq!(stdout(&out), "after\n", "stdout");
-        assert!(
-            stderr(&out).contains("x: bad fd number"),
-            "{}",
-            stderr(&out)
-        );
+        assert!(stderr(&out).contains("x: bad fd number"), "{}", stderr(&out));
         let out2 = run_in(&TempDir::new(), &[], "echo a >&1x");
         assert_eq!(out2.status.code(), Some(2), "status");
         assert_eq!(stdout(&out2), "", "stdout");
@@ -133,11 +129,7 @@ mod tests {
     #[test]
     fn closing_a_descriptor_makes_a_write_fail() {
         let out = run_in(&TempDir::new(), &[], "echo a >&-; echo after");
-        assert_eq!(
-            stdout(&out),
-            "after\n",
-            "the descriptor is back after the command"
-        );
+        assert_eq!(stdout(&out), "after\n", "the descriptor is back after the command");
         check("cat <&- 2>/dev/null; echo x", "x\n", 0);
         let out2 = run_in(&TempDir::new(), &[], "cat 0<&- 2>&1");
         assert_ne!(out2.status.code(), Some(0), "cat has no input");
@@ -176,11 +168,7 @@ mod tests {
         let out = run_in(&dir, &[], ": >f");
         assert_eq!(out.status.code(), Some(0), "status");
         let out2 = Command::new("sh")
-            .args([
-                "-c",
-                "umask 027; \"$0\" -c ': >g'; ls -l g | cut -c1-10",
-                PSH,
-            ])
+            .args(["-c", "umask 027; \"$0\" -c ': >g'; ls -l g | cut -c1-10", PSH])
             .current_dir(&dir.0)
             .output()
             .expect("sh must start");
@@ -202,11 +190,7 @@ mod tests {
 
     #[test]
     fn a_failed_redirection_on_a_group_has_status_2_and_the_shell_continues() {
-        let out = run_in(
-            &TempDir::new(),
-            &[],
-            "{ echo no; } >/nonexistent/x; echo after",
-        );
+        let out = run_in(&TempDir::new(), &[], "{ echo no; } >/nonexistent/x; echo after");
         assert_eq!(stdout(&out), "after\n", "stdout");
         let out2 = run_in(&TempDir::new(), &[], "{ echo no; } >/nonexistent/x");
         assert_eq!(out2.status.code(), Some(2), "status");
@@ -220,11 +204,8 @@ mod tests {
 
     #[test]
     fn a_failed_redirection_on_a_special_builtin_exits_the_shell() {
-        for script in [
-            ": <nope; echo after",
-            "exec <nope; echo after",
-            "exit 3 <nope; echo after",
-        ] {
+        for script in [": <nope; echo after", "exec <nope; echo after", "exit 3 <nope; echo after"]
+        {
             let out = run_in(&TempDir::new(), &[], script);
             assert_eq!(stdout(&out), "", "stdout of {script:?}");
             assert_eq!(out.status.code(), Some(2), "status of {script:?}");
@@ -279,11 +260,7 @@ mod tests {
 
     #[test]
     fn several_redirections_of_one_descriptor_restore_the_first_state() {
-        check(
-            "echo a >f; { echo b; } >g >h; echo c; cat g; cat h",
-            "c\nb\n",
-            0,
-        );
+        check("echo a >f; { echo b; } >g >h; echo c; cat g; cat h", "c\nb\n", 0);
     }
 
     #[test]
@@ -320,11 +297,7 @@ mod tests {
 
     #[test]
     fn a_backslash_in_an_unquoted_body_escapes_dollar_backquote_and_backslash() {
-        check(
-            "cat <<EOF\n\\$x \\`y\\` \\\\ \\n\nEOF\n",
-            "$x `y` \\ \\n\n",
-            0,
-        );
+        check("cat <<EOF\n\\$x \\`y\\` \\\\ \\n\nEOF\n", "$x `y` \\ \\n\n", 0);
     }
 
     #[test]
@@ -396,36 +369,15 @@ mod tests {
 
     #[test]
     fn a_script_fd_above_nine_does_not_take_a_saved_copy() {
-        check(
-            "{ exec 10>f; echo x; } >out; cat out; echo y >&10; cat f",
-            "x\ny\n",
-            0,
-        );
+        check("{ exec 10>f; echo x; } >out; cat out; echo y >&10; cat f", "x\ny\n", 0);
     }
 
     #[test]
     fn a_saved_copy_is_not_a_dup_source() {
-        let out = run_in(
-            &TempDir::new(),
-            &[],
-            "{ :; } >&10; { :; } >&100; echo after",
-        );
-        assert_eq!(
-            stdout(&out),
-            "after\n",
-            "both groups fail, the shell continues"
-        );
-        assert_eq!(
-            stderr(&out).lines().count(),
-            2,
-            "one error each: {}",
-            stderr(&out)
-        );
-        assert!(
-            stderr(&out).contains("100: bad fd number"),
-            "{}",
-            stderr(&out)
-        );
+        let out = run_in(&TempDir::new(), &[], "{ :; } >&10; { :; } >&100; echo after");
+        assert_eq!(stdout(&out), "after\n", "both groups fail, the shell continues");
+        assert_eq!(stderr(&out).lines().count(), 2, "one error each: {}", stderr(&out));
+        assert!(stderr(&out).contains("100: bad fd number"), "{}", stderr(&out));
         check(": >&100 1>f; echo no", "", 2);
     }
 

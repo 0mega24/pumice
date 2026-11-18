@@ -12,13 +12,8 @@ fn arg_parts(src: &str) -> Vec<WordPart> {
     let program = parse_ok(src);
     let list = program.commands.into_iter().next().expect("one command");
     let item = list.items.into_iter().next().expect("one item");
-    let Command::Simple(simple) = item
-        .and_or
-        .first
-        .commands
-        .into_iter()
-        .next()
-        .expect("one command")
+    let Command::Simple(simple) =
+        item.and_or.first.commands.into_iter().next().expect("one command")
     else {
         panic!("{src:?} must be a simple command");
     };
@@ -59,11 +54,7 @@ fn command_substitution_holds_a_nested_program() {
     };
     assert_eq!(text(src, *span), "$(a; b)", "span of the substitution");
     assert_eq!(program.commands.len(), 1, "one list `a; b`: {program:?}");
-    assert_eq!(
-        program.commands[0].items.len(),
-        2,
-        "two items in the list: {program:?}"
-    );
+    assert_eq!(program.commands[0].items.len(), 2, "two items in the list: {program:?}");
 }
 
 #[test]
@@ -82,19 +73,12 @@ fn command_substitution_tokens_mark_both_delimiters() {
 #[test]
 fn command_substitution_spans_newlines_and_comments() {
     let program = substitution("echo $(a # ) not the end\n\nb\n)");
-    assert_eq!(
-        program.commands.len(),
-        2,
-        "two commands, comment skipped: {program:?}"
-    );
+    assert_eq!(program.commands.len(), 2, "two commands, comment skipped: {program:?}");
 }
 
 #[test]
 fn command_substitution_can_be_empty() {
-    assert!(
-        substitution("echo $()").commands.is_empty(),
-        "no command in `$()`"
-    );
+    assert!(substitution("echo $()").commands.is_empty(), "no command in `$()`");
 }
 
 #[test]
@@ -106,11 +90,7 @@ fn command_substitution_keeps_case_item_parentheses() {
 #[test]
 fn command_substitution_ignores_parentheses_in_quotes() {
     let src = "echo $(a ')' \")\" \\) '\"')";
-    assert_eq!(
-        substitution(src).commands.len(),
-        1,
-        "quoted `)` does not close"
-    );
+    assert_eq!(substitution(src).commands.len(), 1, "quoted `)` does not close");
 }
 
 #[test]
@@ -120,11 +100,7 @@ fn command_substitutions_nest() {
     let [WordPart::CommandSubstitution(span, _)] = &parts[..] else {
         panic!("one command substitution: {parts:?}");
     };
-    assert_eq!(
-        text(src, *span),
-        argument(src),
-        "the outer one reaches the last parenthesis"
-    );
+    assert_eq!(text(src, *span), argument(src), "the outer one reaches the last parenthesis");
 }
 
 #[test]
@@ -134,22 +110,14 @@ fn command_substitution_inside_double_quotes_is_a_part() {
         panic!("one double-quoted part: {parts:?}");
     };
     assert!(
-        matches!(
-            &inner[..],
-            [WordPart::Literal(..), WordPart::CommandSubstitution(..)]
-        ),
+        matches!(&inner[..], [WordPart::Literal(..), WordPart::CommandSubstitution(..)]),
         "{inner:?}",
     );
 }
 
 #[test]
 fn open_command_substitution_is_incomplete() {
-    for src in [
-        "echo $(a",
-        "echo $(a;",
-        "echo $(a\n",
-        "echo $(case x in x) a;;",
-    ] {
+    for src in ["echo $(a", "echo $(a;", "echo $(a\n", "echo $(case x in x) a;;"] {
         assert_eq!(first_error(src).kind, ErrorKind::Incomplete, "{src:?}");
     }
 }
@@ -176,17 +144,8 @@ fn backquote_holds_the_program_of_its_text() {
     };
     assert_eq!(text(src, b.span), "`a; b`", "span of the substitution");
     assert_eq!(b.text, "a; b", "text of the substitution");
-    assert_eq!(
-        b.program.commands[0].items.len(),
-        2,
-        "two items: {:?}",
-        b.program
-    );
-    assert_eq!(
-        tokens(src)[2],
-        (TokenKind::Backquoted, "`a; b`"),
-        "one token"
-    );
+    assert_eq!(b.program.commands[0].items.len(), 2, "two items: {:?}", b.program);
+    assert_eq!(tokens(src)[2], (TokenKind::Backquoted, "`a; b`"), "one token");
 }
 
 #[test]
@@ -226,11 +185,7 @@ fn backquote_outside_double_quotes_keeps_backslash_before_double_quote() {
 fn backquote_stops_at_the_first_unescaped_backquote() {
     let src = "echo `a '` b";
     let error = first_error(src);
-    assert_eq!(
-        error.kind,
-        ErrorKind::Unexpected,
-        "the quote opens inside the backquote text"
-    );
+    assert_eq!(error.kind, ErrorKind::Unexpected, "the quote opens inside the backquote text");
 }
 
 #[test]
@@ -238,11 +193,7 @@ fn backquote_error_has_the_source_offset() {
     let src = "echo `a \\$b ;; c`";
     let error = first_error(src);
     assert_eq!(error.kind, ErrorKind::Unexpected, "`;;` outside `case`");
-    assert_eq!(
-        error.offset,
-        src.find(";;").expect("has `;;`"),
-        "offset in the source"
-    );
+    assert_eq!(error.offset, src.find(";;").expect("has `;;`"), "offset in the source");
 }
 
 #[test]
@@ -265,12 +216,7 @@ fn open_backquote_is_incomplete() {
 
 #[test]
 fn open_construct_inside_backquote_is_unexpected() {
-    for src in [
-        "echo `a 'b`",
-        "echo `a $(b`",
-        "echo `a \"b`",
-        "echo `if a; then b`",
-    ] {
+    for src in ["echo `a 'b`", "echo `a $(b`", "echo `a \"b`", "echo `if a; then b`"] {
         assert_eq!(first_error(src).kind, ErrorKind::Unexpected, "{src:?}");
     }
 }
@@ -284,34 +230,22 @@ fn arithmetic_keeps_its_text() {
             if t == "1 + (2 * 3)" && text(src, *s) == argument(src)),
         "{parts:?}",
     );
-    assert_eq!(
-        tokens(src)[2],
-        (TokenKind::Arithmetic, argument(src)),
-        "one token"
-    );
+    assert_eq!(tokens(src)[2], (TokenKind::Arithmetic, argument(src)), "one token");
 }
 
 #[test]
 fn arithmetic_can_be_empty() {
     let parts = arg_parts("echo $(())");
-    assert!(
-        matches!(&parts[..], [WordPart::Arithmetic(_, t)] if t.is_empty()),
-        "{parts:?}"
-    );
+    assert!(matches!(&parts[..], [WordPart::Arithmetic(_, t)] if t.is_empty()), "{parts:?}");
 }
 
 #[test]
 fn arithmetic_text_has_no_line_continuations() {
     let src = "echo $((1+\\\n2))";
     let parts = arg_parts(src);
+    assert!(matches!(&parts[..], [WordPart::Arithmetic(_, t)] if t == "1+2"), "{parts:?}");
     assert!(
-        matches!(&parts[..], [WordPart::Arithmetic(_, t)] if t == "1+2"),
-        "{parts:?}"
-    );
-    assert!(
-        tokens(src)
-            .iter()
-            .any(|t| t.0 == TokenKind::LineContinuation),
+        tokens(src).iter().any(|t| t.0 == TokenKind::LineContinuation),
         "the continuation is its own token",
     );
 }
@@ -319,27 +253,16 @@ fn arithmetic_text_has_no_line_continuations() {
 #[test]
 fn arithmetic_text_has_no_continuation_inside_the_opening() {
     let parts = arg_parts("echo $(\\\n(1))");
-    assert!(
-        matches!(&parts[..], [WordPart::Arithmetic(_, t)] if t == "1"),
-        "{parts:?}"
-    );
+    assert!(matches!(&parts[..], [WordPart::Arithmetic(_, t)] if t == "1"), "{parts:?}");
 }
 
 #[test]
 fn double_open_parenthesis_that_does_not_close_together_is_a_substitution() {
     // XCU 2.6.3: `$((a) | b)` starts with a subshell.
     let program = substitution("echo $((a) | b)");
-    assert_eq!(
-        program.commands[0].items[0].and_or.first.commands.len(),
-        2,
-        "a pipeline"
-    );
+    assert_eq!(program.commands[0].items[0].and_or.first.commands.len(), 2, "a pipeline");
     let subshells = substitution("echo $((a); (b))");
-    assert_eq!(
-        subshells.commands[0].items.len(),
-        2,
-        "a list of two subshells: {subshells:?}"
-    );
+    assert_eq!(subshells.commands[0].items.len(), 2, "a list of two subshells: {subshells:?}");
 }
 
 #[test]
@@ -348,10 +271,7 @@ fn arithmetic_inside_double_quotes_is_a_part() {
     let [WordPart::DoubleQuoted(_, inner)] = &parts[..] else {
         panic!("one double-quoted part: {parts:?}");
     };
-    assert!(
-        matches!(&inner[..], [WordPart::Arithmetic(_, t)] if t == "1"),
-        "{inner:?}"
-    );
+    assert!(matches!(&inner[..], [WordPart::Arithmetic(_, t)] if t == "1"), "{inner:?}");
 }
 
 #[test]
@@ -365,27 +285,15 @@ fn open_arithmetic_is_incomplete() {
 fn command_substitution_program_spans_its_commands() {
     let src = "echo $( a; b)";
     let program = substitution(src);
-    assert_eq!(
-        text(src, program.span),
-        "a; b",
-        "span of the nested program"
-    );
+    assert_eq!(text(src, program.span), "a; b", "span of the nested program");
 }
 
 #[test]
 fn backquote_error_at_the_end_of_its_text_points_at_the_closing_backquote() {
     let src = "echo `a &&`";
     let error = first_error(src);
-    assert_eq!(
-        error.kind,
-        ErrorKind::Unexpected,
-        "the text ends after `&&`"
-    );
-    assert_eq!(
-        error.offset,
-        src.len() - 1,
-        "offset of the closing backquote"
-    );
+    assert_eq!(error.kind, ErrorKind::Unexpected, "the text ends after `&&`");
+    assert_eq!(error.offset, src.len() - 1, "offset of the closing backquote");
 }
 
 #[test]

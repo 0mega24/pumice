@@ -84,11 +84,8 @@ impl Parser<'_> {
     pub(crate) fn word_parts(&mut self, mode: WordMode) -> PResult<Vec<WordPart>> {
         let mut parts = Vec::new();
         let mut literal = Literal::default();
-        let literal_kind = if mode.in_double_quotes() {
-            TokenKind::QuotedText
-        } else {
-            TokenKind::Word
-        };
+        let literal_kind =
+            if mode.in_double_quotes() { TokenKind::QuotedText } else { TokenKind::Word };
         loop {
             self.skip_continuations();
             let before = self.pos;
@@ -158,8 +155,7 @@ impl Parser<'_> {
     /// Like [`Self::quoted_escape_char`] in the word of a `${..}` operator, where a backslash
     /// also quotes the `}` that would end the word.
     fn quoted_brace_escape_char(&self) -> Option<char> {
-        self.quoted_escape_char()
-            .or_else(|| self.rest().strip_prefix("\\}").map(|_| '}'))
+        self.quoted_escape_char().or_else(|| self.rest().strip_prefix("\\}").map(|_| '}'))
     }
 
     fn single_quoted(&mut self) -> PResult<WordPart> {
@@ -258,8 +254,5 @@ pub(crate) const fn is_parameter_start(c: char) -> bool {
 
 pub(crate) fn word_from_parts(start: usize, parts: Vec<WordPart>) -> Word {
     let end = parts.last().map_or(start, |p| p.span().end);
-    Word {
-        span: Span::new(start, end),
-        parts,
-    }
+    Word { span: Span::new(start, end), parts }
 }

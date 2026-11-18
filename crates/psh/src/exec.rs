@@ -82,11 +82,7 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline) -> Exec {
         [command] => run_command(sh, src, command)?,
         commands => run_children(sh, src, commands),
     };
-    Ok(if pipeline.negated {
-        u8::from(status == 0)
-    } else {
-        status
-    })
+    Ok(if pipeline.negated { u8::from(status == 0) } else { status })
 }
 
 /// Runs each command in a child, the output of each one connected to the input of the next.
@@ -247,16 +243,8 @@ pub(crate) fn exec_external(src: &str, offset: usize, path: Option<&Path>, argv:
     if sys::is_noexec(&err) {
         return run_as_script(src, offset, &name, path);
     }
-    report(
-        src,
-        offset,
-        format_args!("{name}: {}", sys::error_text(&err)),
-    );
-    if err.kind() == io::ErrorKind::NotFound {
-        127
-    } else {
-        126
-    }
+    report(src, offset, format_args!("{name}: {}", sys::error_text(&err)));
+    if err.kind() == io::ErrorKind::NotFound { 127 } else { 126 }
 }
 
 /// Runs the file `path` of the command `name` as a shell script in a new shell (XCU 2.9.1.4). A file
@@ -265,19 +253,11 @@ fn run_as_script(src: &str, offset: usize, name: &str, path: &Path) -> u8 {
     match std::fs::read(path).map(String::from_utf8) {
         Ok(Ok(text)) => script::run(&mut Shell::default(), &text),
         Ok(Err(_)) => {
-            report(
-                src,
-                offset,
-                format_args!("{name}: cannot execute binary file"),
-            );
+            report(src, offset, format_args!("{name}: cannot execute binary file"));
             126
         }
         Err(err) => {
-            report(
-                src,
-                offset,
-                format_args!("{name}: {}", sys::error_text(&err)),
-            );
+            report(src, offset, format_args!("{name}: {}", sys::error_text(&err)));
             126
         }
     }

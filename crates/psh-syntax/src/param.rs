@@ -17,10 +17,8 @@ impl Parser<'_> {
         if let Some(c) = self.bump() {
             name.push(c);
             if c.is_ascii_alphabetic() || c == '_' {
-                let rest = self
-                    .cooked()
-                    .take_while(|n| n.is_ascii_alphanumeric() || *n == '_')
-                    .count();
+                let rest =
+                    self.cooked().take_while(|n| n.is_ascii_alphanumeric() || *n == '_').count();
                 for _ in 0..rest {
                     self.skip_continuations();
                     if let Some(n) = self.bump() {
@@ -51,21 +49,13 @@ impl Parser<'_> {
         if name.is_empty() {
             return Err(self.expected("a parameter name"));
         }
-        let modifier = if length {
-            Modifier::Length
-        } else {
-            self.modifier(in_double_quotes)?
-        };
+        let modifier = if length { Modifier::Length } else { self.modifier(in_double_quotes)? };
         if self.cooked().next() != Some('}') {
             return Err(self.expected("`}`"));
         }
         let _ = self.consume(TokenKind::Parameter, 1);
         self.leave();
-        Ok(WordPart::Parameter(Parameter {
-            span: Span::new(start, self.pos),
-            name,
-            modifier,
-        }))
+        Ok(WordPart::Parameter(Parameter { span: Span::new(start, self.pos), name, modifier }))
     }
 
     /// True when the `#` after `${` asks for a length. `${#}` is the parameter `#`. A `#` and a
@@ -85,22 +75,19 @@ impl Parser<'_> {
 
     /// The name in `${..}`: a variable name, digits, or one special parameter character.
     fn parameter_name(&mut self) -> String {
-        let ahead: String = self
-            .cooked()
-            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
-            .collect();
-        let name =
-            if is_name(&ahead) || ahead.chars().all(|c| c.is_ascii_digit()) && !ahead.is_empty() {
-                ahead
-            } else if let Some(c) = self
-                .cooked()
-                .next()
-                .filter(|c| matches!(c, '@' | '*' | '#' | '?' | '-' | '$' | '!'))
-            {
-                c.to_string()
-            } else {
-                String::new()
-            };
+        let ahead: String =
+            self.cooked().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+        let name = if is_name(&ahead)
+            || ahead.chars().all(|c| c.is_ascii_digit()) && !ahead.is_empty()
+        {
+            ahead
+        } else if let Some(c) =
+            self.cooked().next().filter(|c| matches!(c, '@' | '*' | '#' | '?' | '-' | '$' | '!'))
+        {
+            c.to_string()
+        } else {
+            String::new()
+        };
         if !name.is_empty() {
             let _ = self.consume(TokenKind::Parameter, name.chars().count());
         }

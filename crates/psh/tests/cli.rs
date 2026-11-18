@@ -6,10 +6,7 @@ mod tests {
     use std::process::{Command, Output, Stdio};
 
     fn psh(args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_psh"))
-            .args(args)
-            .output()
-            .expect("psh must start")
+        Command::new(env!("CARGO_BIN_EXE_psh")).args(args).output().expect("psh must start")
     }
 
     fn psh_stdin(args: &[&str], input: &[u8]) -> Output {
@@ -23,11 +20,7 @@ mod tests {
         let written = child.stdin.take().expect("stdin is piped").write_all(input);
         // psh can exit before it reads all of the input, for example on a usage error.
         if let Err(err) = written {
-            assert_eq!(
-                err.kind(),
-                std::io::ErrorKind::BrokenPipe,
-                "write to psh: {err}"
-            );
+            assert_eq!(err.kind(), std::io::ErrorKind::BrokenPipe, "write to psh: {err}");
         }
         child.wait_with_output().expect("psh must end")
     }
@@ -118,11 +111,7 @@ echo z
     #[test]
     fn stdin_status_is_that_of_last_command() {
         assert_eq!(psh_stdin(&[], b"exit 7\n").status.code(), Some(7), "exit");
-        assert_eq!(
-            psh_stdin(&[], b"sh -c 'exit 3'\n").status.code(),
-            Some(3),
-            "last"
-        );
+        assert_eq!(psh_stdin(&[], b"sh -c 'exit 3'\n").status.code(), Some(3), "last");
     }
 
     #[test]
@@ -130,11 +119,7 @@ echo z
         let o = psh_stdin(&[], b"echo a\necho b\nfi\necho c\n");
         assert_eq!(out(&o), "a\nb\n", "commands before the error ran");
         assert_eq!(o.status.code(), Some(2), "status");
-        assert!(
-            err(&o).starts_with("psh: line 3: syntax error"),
-            "stderr: {}",
-            err(&o)
-        );
+        assert!(err(&o).starts_with("psh: line 3: syntax error"), "stderr: {}", err(&o));
     }
 
     #[test]
@@ -158,11 +143,7 @@ echo z
     fn stdin_interactive_flag_is_not_available() {
         let o = psh_stdin(&["-i"], b"echo a\n");
         assert_eq!(o.status.code(), Some(2), "status");
-        assert_eq!(
-            err(&o),
-            "psh: interactive mode is not available yet\n",
-            "stderr"
-        );
+        assert_eq!(err(&o), "psh: interactive mode is not available yet\n", "stderr");
         assert!(o.stdout.is_empty(), "nothing ran");
     }
 
@@ -191,16 +172,8 @@ echo z
 
     #[test]
     fn double_dash_ends_options_before_operand() {
-        assert_eq!(
-            out(&psh(&["-c", "--", "echo hi"])),
-            "hi\n",
-            "operand after --"
-        );
-        assert_eq!(
-            psh(&["--", "-c"]).status.code(),
-            Some(127),
-            "-c is a file name after --"
-        );
+        assert_eq!(out(&psh(&["-c", "--", "echo hi"])), "hi\n", "operand after --");
+        assert_eq!(psh(&["--", "-c"]).status.code(), Some(127), "-c is a file name after --");
     }
 
     #[test]
@@ -219,20 +192,10 @@ echo z
 
     #[test]
     fn unsupported_options_exit_two() {
-        for (arg, text) in [
-            ("-x", "-x"),
-            ("+x", "+x"),
-            ("-o", "-o"),
-            ("+o", "+o"),
-            ("-cx", "-x"),
-        ] {
+        for (arg, text) in [("-x", "-x"), ("+x", "+x"), ("-o", "-o"), ("+o", "+o"), ("-cx", "-x")] {
             let o = psh(&[arg, "echo hi"]);
             assert_eq!(o.status.code(), Some(2), "{arg} status");
-            assert_eq!(
-                err(&o),
-                format!("psh: {text}: option not supported yet\n"),
-                "{arg} text"
-            );
+            assert_eq!(err(&o), format!("psh: {text}: option not supported yet\n"), "{arg} text");
         }
     }
 
@@ -245,18 +208,11 @@ echo z
 
     #[test]
     fn script_file_statuses() {
-        assert_eq!(
-            psh(&["/nonexistent/psh-script"]).status.code(),
-            Some(127),
-            "not found"
-        );
+        assert_eq!(psh(&["/nonexistent/psh-script"]).status.code(), Some(127), "not found");
     }
 
     #[test]
     fn version_short_flag() {
-        assert_eq!(
-            out(&psh(&["-V"])),
-            concat!("psh (pumice) ", env!("CARGO_PKG_VERSION"), "\n")
-        );
+        assert_eq!(out(&psh(&["-V"])), concat!("psh (pumice) ", env!("CARGO_PKG_VERSION"), "\n"));
     }
 }

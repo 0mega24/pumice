@@ -9,13 +9,8 @@ fn arg_parts(src: &str) -> Vec<WordPart> {
     let program = parse_ok(src);
     let list = program.commands.into_iter().next().expect("one command");
     let item = list.items.into_iter().next().expect("one item");
-    let Command::Simple(simple) = item
-        .and_or
-        .first
-        .commands
-        .into_iter()
-        .next()
-        .expect("one command")
+    let Command::Simple(simple) =
+        item.and_or.first.commands.into_iter().next().expect("one command")
     else {
         panic!("{src:?} must be a simple command");
     };
@@ -74,37 +69,22 @@ fn unbraced_name_takes_the_longest_name() {
             if p.name == "ab_1" && p.modifier == Modifier::Plain),
         "{parts:?}"
     );
-    assert!(
-        matches!(&parts[1], WordPart::Literal(_, t) if t == "-x"),
-        "{parts:?}"
-    );
+    assert!(matches!(&parts[1], WordPart::Literal(_, t) if t == "-x"), "{parts:?}");
 }
 
 #[test]
 fn unbraced_name_stops_at_a_non_name_character() {
     let parts = arg_parts("echo $a.b");
-    assert!(
-        matches!(&parts[0], WordPart::Parameter(p) if p.name == "a"),
-        "{parts:?}"
-    );
-    assert!(
-        matches!(&parts[1], WordPart::Literal(_, t) if t == ".b"),
-        "{parts:?}"
-    );
+    assert!(matches!(&parts[0], WordPart::Parameter(p) if p.name == "a"), "{parts:?}");
+    assert!(matches!(&parts[1], WordPart::Literal(_, t) if t == ".b"), "{parts:?}");
 }
 
 #[test]
 fn unbraced_digit_is_one_positional_parameter() {
     let parts = arg_parts("echo $10");
     assert_eq!(parts.len(), 2, "`$1` and `0`: {parts:?}");
-    assert!(
-        matches!(&parts[0], WordPart::Parameter(p) if p.name == "1"),
-        "{parts:?}"
-    );
-    assert!(
-        matches!(&parts[1], WordPart::Literal(_, t) if t == "0"),
-        "{parts:?}"
-    );
+    assert!(matches!(&parts[0], WordPart::Parameter(p) if p.name == "1"), "{parts:?}");
+    assert!(matches!(&parts[1], WordPart::Literal(_, t) if t == "0"), "{parts:?}");
 }
 
 #[test]
@@ -207,11 +187,7 @@ fn hash_with_an_operator_and_an_empty_word() {
         assert!(word.parts.is_empty(), "word of {arg}: {word:?}");
     }
     let (name, op, _, word) = op_of("${#-\"\"}");
-    assert_eq!(
-        (name.as_str(), op),
-        ("#", ParamOp::Default),
-        "`${{#-\"\"}}`"
-    );
+    assert_eq!((name.as_str(), op), ("#", ParamOp::Default), "`${{#-\"\"}}`");
     assert_eq!(word.parts.len(), 1, "one empty quoted part: {word:?}");
 }
 
@@ -256,12 +232,7 @@ fn operators_work_on_positional_and_special_parameters() {
 
 #[test]
 fn colon_before_a_pattern_operator_is_an_error() {
-    for src in [
-        "echo ${x:%a}",
-        "echo ${x:%%a}",
-        "echo ${x:#a}",
-        "echo ${x:##a}",
-    ] {
+    for src in ["echo ${x:%a}", "echo ${x:%%a}", "echo ${x:#a}", "echo ${x:##a}"] {
         let e = first_error(src);
         assert_eq!(e.kind, ErrorKind::Unexpected, "kind for {src:?}");
     }
@@ -277,10 +248,9 @@ fn operator_word_can_be_empty() {
 
 #[test]
 fn operator_word_keeps_blanks_and_operator_characters() {
-    for (arg, text) in [
-        ("${x:-a b;c|d&e<f>g(h)}", "a b;c|d&e<f>g(h)"),
-        ("${x:-  a\n b}", "  a\n b"),
-    ] {
+    for (arg, text) in
+        [("${x:-a b;c|d&e<f>g(h)}", "a b;c|d&e<f>g(h)"), ("${x:-  a\n b}", "  a\n b")]
+    {
         let (_, _, _, word) = op_of(arg);
         assert_eq!(literal(&word), text, "the word of {arg:?} is one literal");
     }
@@ -289,18 +259,9 @@ fn operator_word_keeps_blanks_and_operator_characters() {
 #[test]
 fn operator_word_has_quotes() {
     let (_, _, _, word) = op_of("${x:-'a b'\"c d\"\\e}");
-    assert!(
-        matches!(&word.parts[0], WordPart::SingleQuoted(_, t) if t == "a b"),
-        "{word:?}"
-    );
-    assert!(
-        matches!(&word.parts[1], WordPart::DoubleQuoted(..)),
-        "{word:?}"
-    );
-    assert!(
-        matches!(&word.parts[2], WordPart::Escaped(_, 'e')),
-        "{word:?}"
-    );
+    assert!(matches!(&word.parts[0], WordPart::SingleQuoted(_, t) if t == "a b"), "{word:?}");
+    assert!(matches!(&word.parts[1], WordPart::DoubleQuoted(..)), "{word:?}");
+    assert!(matches!(&word.parts[2], WordPart::Escaped(_, 'e')), "{word:?}");
 }
 
 #[test]
@@ -320,10 +281,7 @@ fn operator_word_has_nested_expansions() {
         panic!("one nested parameter: {word:?}");
     };
     assert_eq!(inner.name, "y", "inner name");
-    let Modifier::Op {
-        word: innermost, ..
-    } = &inner.modifier
-    else {
+    let Modifier::Op { word: innermost, .. } = &inner.modifier else {
         panic!("inner operator: {inner:?}");
     };
     assert!(
@@ -335,33 +293,21 @@ fn operator_word_has_nested_expansions() {
 #[test]
 fn operator_word_has_command_substitution_with_a_closing_brace() {
     let (_, _, _, word) = op_of("${x-$(echo })}");
-    assert!(
-        matches!(word.parts.as_slice(), [WordPart::CommandSubstitution(..)]),
-        "{word:?}"
-    );
+    assert!(matches!(word.parts.as_slice(), [WordPart::CommandSubstitution(..)]), "{word:?}");
 }
 
 #[test]
 fn operator_word_has_backquotes_and_arithmetic() {
     let (_, _, _, word) = op_of("${x-`echo a`$((1+2))}");
-    assert!(
-        matches!(&word.parts[0], WordPart::Backquoted(_)),
-        "{word:?}"
-    );
-    assert!(
-        matches!(&word.parts[1], WordPart::Arithmetic(..)),
-        "{word:?}"
-    );
+    assert!(matches!(&word.parts[0], WordPart::Backquoted(_)), "{word:?}");
+    assert!(matches!(&word.parts[1], WordPart::Arithmetic(..)), "{word:?}");
 }
 
 #[test]
 fn text_after_the_closing_brace_is_a_separate_part() {
     let parts = arg_parts("echo ${x-a}b");
     assert_eq!(parts.len(), 2, "{parts:?}");
-    assert!(
-        matches!(&parts[1], WordPart::Literal(_, t) if t == "b"),
-        "{parts:?}"
-    );
+    assert!(matches!(&parts[1], WordPart::Literal(_, t) if t == "b"), "{parts:?}");
 }
 
 #[test]
@@ -428,10 +374,7 @@ fn double_quotes_inside_a_double_quoted_operator_word_nest() {
     let Modifier::Op { word, .. } = &p.modifier else {
         panic!("operator: {p:?}");
     };
-    assert!(
-        matches!(word.parts.as_slice(), [WordPart::DoubleQuoted(..)]),
-        "{word:?}"
-    );
+    assert!(matches!(word.parts.as_slice(), [WordPart::DoubleQuoted(..)]), "{word:?}");
 }
 
 #[test]
@@ -481,19 +424,13 @@ fn unbraced_parameter_in_double_quotes_ends_at_the_quote() {
     let [WordPart::DoubleQuoted(_, inner)] = parts.as_slice() else {
         panic!("one double-quoted part: {parts:?}");
     };
-    assert!(
-        matches!(inner.as_slice(), [WordPart::Parameter(p)] if p.name == "x"),
-        "{inner:?}"
-    );
+    assert!(matches!(inner.as_slice(), [WordPart::Parameter(p)] if p.name == "x"), "{inner:?}");
 }
 
 #[test]
 fn dollar_before_a_non_name_is_literal() {
     let parts = arg_parts("echo $.");
-    assert!(
-        matches!(parts.as_slice(), [WordPart::Literal(_, t)] if t == "$."),
-        "{parts:?}"
-    );
+    assert!(matches!(parts.as_slice(), [WordPart::Literal(_, t)] if t == "$."), "{parts:?}");
 }
 
 #[test]
@@ -615,17 +552,8 @@ fn line_continuation_inside_a_parameter_keeps_the_tokens_lossless() {
     let src = format!("echo {arg}");
     let (name, op, colon, word) = op_of(arg);
     assert_eq!((name.as_str(), op, colon), ("x", ParamOp::Default, true));
-    assert_eq!(
-        literal(&word),
-        "ab",
-        "continuations are removed from the word"
-    );
-    assert!(
-        tokens(&src)
-            .iter()
-            .any(|t| t.0 == TokenKind::LineContinuation),
-        "continuation tokens"
-    );
+    assert_eq!(literal(&word), "ab", "continuations are removed from the word");
+    assert!(tokens(&src).iter().any(|t| t.0 == TokenKind::LineContinuation), "continuation tokens");
 }
 
 #[test]

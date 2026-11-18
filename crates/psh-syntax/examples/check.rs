@@ -22,17 +22,9 @@ fn main() -> ExitCode {
         }
         for error in &parse.errors {
             failed = true;
-            let _ = writeln!(
-                out,
-                "{path}:{}:{}: {}",
-                error.line, error.column, error.message
-            );
+            let _ = writeln!(out, "{path}:{}:{}: {}", error.line, error.column, error.message);
         }
     }
     let written = std::io::stdout().write_all(out.as_bytes());
-    if failed || written.is_err() {
-        ExitCode::FAILURE
-    } else {
-        ExitCode::SUCCESS
-    }
+    if failed || written.is_err() { ExitCode::FAILURE } else { ExitCode::SUCCESS }
 }

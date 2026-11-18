@@ -78,9 +78,7 @@ impl Saver {
 
     /// True when `fd` is one of the saved copies.
     fn holds(&self, fd: RawFd) -> bool {
-        self.saved
-            .iter()
-            .any(|(_, copy)| copy.as_ref().is_some_and(|copy| raw(copy) == fd))
+        self.saved.iter().any(|(_, copy)| copy.as_ref().is_some_and(|copy| raw(copy) == fd))
     }
 
     /// Puts every descriptor back, the last change first.
@@ -136,12 +134,7 @@ pub(crate) fn with_saved(
         f.into_exec(special)
     } else {
         let outer = sh.saved_fds.len();
-        sh.saved_fds.extend(
-            saver
-                .saved
-                .iter()
-                .filter_map(|(_, copy)| copy.as_ref().map(raw)),
-        );
+        sh.saved_fds.extend(saver.saved.iter().filter_map(|(_, copy)| copy.as_ref().map(raw)));
         let result = body(sh);
         sh.saved_fds.truncate(outer);
         result
@@ -192,12 +185,7 @@ fn perform(
             let body = here_body(src, doc)?;
             save(saver, src, offset, fd)?;
             let file = here_file(&body);
-            place(
-                src,
-                offset,
-                "here-document",
-                file.and_then(|file| sys::move_fd(file, fd)),
-            )
+            place(src, offset, "here-document", file.and_then(|file| sys::move_fd(file, fd)))
         }
         RedirectKind::File(op, word) => {
             let name = match expand(word) {
@@ -264,11 +252,7 @@ fn dup_source(word: &[u8]) -> Option<DupSource> {
     if !word.iter().all(u8::is_ascii_digit) {
         return None;
     }
-    std::str::from_utf8(word)
-        .ok()?
-        .parse()
-        .ok()
-        .map(DupSource::Fd)
+    std::str::from_utf8(word).ok()?.parse().ok().map(DupSource::Fd)
 }
 
 /// The exit that `unsupported` asks for.
@@ -282,11 +266,7 @@ const fn flow(exec: Exec) -> Flow {
 /// Reports a failed step.
 fn place(src: &str, offset: usize, what: &str, result: io::Result<()>) -> Result<(), Failure> {
     result.map_err(|err| {
-        report(
-            src,
-            offset,
-            format_args!("{what}: {}", sys::error_text(&err)),
-        );
+        report(src, offset, format_args!("{what}: {}", sys::error_text(&err)));
         Failure::Error
     })
 }

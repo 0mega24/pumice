@@ -41,12 +41,7 @@ fn exec(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
         return Ok(0);
     };
     let path = search(sh, name);
-    Err(Flow::Exit(exec_external(
-        src,
-        offset,
-        path.as_deref(),
-        args,
-    )))
+    Err(Flow::Exit(exec_external(src, offset, path.as_deref(), args)))
 }
 
 /// `exit [n]`: the shell exits with `n` modulo 256, or with the last status.
@@ -55,11 +50,7 @@ fn exit(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
         return Err(Flow::Exit(sh.status));
     };
     let Some(status) = parse_status(arg) else {
-        report(
-            src,
-            offset,
-            format_args!("exit: {}: bad number", String::from_utf8_lossy(arg)),
-        );
+        report(src, offset, format_args!("exit: {}: bad number", String::from_utf8_lossy(arg)));
         return Err(Flow::Exit(2));
     };
     Err(Flow::Exit(status))

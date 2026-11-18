@@ -36,10 +36,7 @@ impl Field {
     /// The bytes and their origins.
     #[cfg_attr(
         not(test),
-        expect(
-            dead_code,
-            reason = "field splitting and pattern matching read the origins"
-        )
+        expect(dead_code, reason = "field splitting and pattern matching read the origins")
     )]
     pub(crate) fn parts(&self) -> (&[u8], &[Origin]) {
         (&self.bytes, &self.origin)
@@ -48,10 +45,7 @@ impl Field {
     /// True when the word had a quoted part. Such a word gives a field even when it is empty.
     #[cfg_attr(
         not(test),
-        expect(
-            dead_code,
-            reason = "field splitting keeps or drops empty fields by this"
-        )
+        expect(dead_code, reason = "field splitting keeps or drops empty fields by this")
     )]
     pub(crate) const fn has_quoted_part(&self) -> bool {
         self.quoted_part
@@ -78,12 +72,7 @@ mod tests {
         assert_eq!(bytes, b"abcd", "bytes in push order");
         assert_eq!(
             origin,
-            [
-                Origin::Literal,
-                Origin::Literal,
-                Origin::Quoted,
-                Origin::Literal
-            ],
+            [Origin::Literal, Origin::Literal, Origin::Quoted, Origin::Literal],
             "one origin for each byte"
         );
     }

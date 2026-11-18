@@ -7,13 +7,8 @@ fn words(src: &str) -> Vec<Word> {
     let program = parse_ok(src);
     let list = program.commands.into_iter().next().expect("one command");
     let item = list.items.into_iter().next().expect("one item");
-    let Command::Simple(simple) = item
-        .and_or
-        .first
-        .commands
-        .into_iter()
-        .next()
-        .expect("one command")
+    let Command::Simple(simple) =
+        item.and_or.first.commands.into_iter().next().expect("one command")
     else {
         panic!("{src:?} must be a simple command");
     };
@@ -41,15 +36,8 @@ fn arg_parts(src: &str) -> Vec<WordPart> {
 fn backslash_quotes_the_next_character() {
     let src = r"echo a\ b\;c";
     let parts = arg_parts(src);
-    assert_eq!(
-        parts.len(),
-        5,
-        "literal, escape, literal, escape, literal: {parts:?}"
-    );
-    assert!(
-        matches!(&parts[1], WordPart::Escaped(s, ' ') if text(src, *s) == "\\ "),
-        "{parts:?}"
-    );
+    assert_eq!(parts.len(), 5, "literal, escape, literal, escape, literal: {parts:?}");
+    assert!(matches!(&parts[1], WordPart::Escaped(s, ' ') if text(src, *s) == "\\ "), "{parts:?}");
     assert!(matches!(&parts[3], WordPart::Escaped(_, ';')), "{parts:?}");
     assert_eq!(
         tokens(src)[2..],
@@ -72,26 +60,15 @@ fn backslash_at_end_of_input_is_a_literal_backslash() {
         matches!(&parts[1], WordPart::Literal(s, t) if t == "\\" && text(src, *s) == "\\"),
         "{parts:?}",
     );
-    assert_eq!(
-        tokens(src).last(),
-        Some(&(TokenKind::Escape, "\\")),
-        "tokens of {src:?}"
-    );
+    assert_eq!(tokens(src).last(), Some(&(TokenKind::Escape, "\\")), "tokens of {src:?}");
 }
 
 #[test]
 fn backslash_newline_is_a_continuation_not_an_escape() {
     let src = "echo a\\\nb";
     let parts = arg_parts(src);
-    assert_eq!(
-        parts.len(),
-        1,
-        "the continuation joins the literal: {parts:?}"
-    );
-    assert!(
-        matches!(&parts[0], WordPart::Literal(_, t) if t == "ab"),
-        "{parts:?}"
-    );
+    assert_eq!(parts.len(), 1, "the continuation joins the literal: {parts:?}");
+    assert!(matches!(&parts[0], WordPart::Literal(_, t) if t == "ab"), "{parts:?}");
 }
 
 #[test]
@@ -103,11 +80,7 @@ fn single_quotes_keep_everything_including_newlines() {
             if t == "a\\ \"$x\n`b" && text(src, *s) == argument(src)),
         "{parts:?}",
     );
-    assert_eq!(
-        tokens(src).last(),
-        Some(&(TokenKind::SingleQuoted, argument(src))),
-        "token"
-    );
+    assert_eq!(tokens(src).last(), Some(&(TokenKind::SingleQuoted, argument(src))), "token");
 }
 
 #[test]
@@ -126,19 +99,11 @@ fn double_quotes_quote_only_four_characters_with_a_backslash() {
     };
     let escaped: Vec<char> = inner
         .iter()
-        .filter_map(|p| {
-            if let WordPart::Escaped(_, c) = p {
-                Some(*c)
-            } else {
-                None
-            }
-        })
+        .filter_map(|p| if let WordPart::Escaped(_, c) = p { Some(*c) } else { None })
         .collect();
     assert_eq!(escaped, ['$', '`', '"', '\\'], "escapes in {inner:?}");
     assert!(
-        inner
-            .iter()
-            .any(|p| matches!(p, WordPart::Literal(_, t) if t == " \\a \\'")),
+        inner.iter().any(|p| matches!(p, WordPart::Literal(_, t) if t == " \\a \\'")),
         "a backslash before another character stays literal: {inner:?}",
     );
 }
@@ -151,10 +116,7 @@ fn double_quotes_span_newlines_and_join_continuations() {
         panic!("one double-quoted part: {parts:?}");
     };
     assert_eq!(text(src, *span), argument(src), "span of the quoted part");
-    assert!(
-        matches!(&inner[..], [WordPart::Literal(_, t)] if t == "a\nbc"),
-        "{inner:?}"
-    );
+    assert!(matches!(&inner[..], [WordPart::Literal(_, t)] if t == "a\nbc"), "{inner:?}");
 }
 
 #[test]
@@ -182,22 +144,14 @@ fn open_double_quote_is_incomplete() {
 fn dollar_single_quote_ends_at_the_first_unescaped_quote() {
     let src = r"echo $'a\'b\\' c";
     let words = words(src);
-    assert_eq!(
-        words.len(),
-        3,
-        "the quote after the escaped one closes: {words:?}"
-    );
+    assert_eq!(words.len(), 3, "the quote after the escaped one closes: {words:?}");
     assert!(
         matches!(&words[1].parts[..], [WordPart::DollarSingleQuoted(s, t)]
             if t == r"a\'b\\" && text(src, *s) == r"$'a\'b\\'"),
         "{:?}",
         words[1].parts,
     );
-    assert_eq!(
-        tokens(src)[2],
-        (TokenKind::DollarSingleQuoted, r"$'a\'b\\'"),
-        "token"
-    );
+    assert_eq!(tokens(src)[2], (TokenKind::DollarSingleQuoted, r"$'a\'b\\'"), "token");
 }
 
 #[test]
@@ -215,20 +169,13 @@ fn dollar_single_quote_inside_double_quotes_is_literal() {
     let [WordPart::DoubleQuoted(_, inner)] = &parts[..] else {
         panic!("one double-quoted part: {parts:?}");
     };
-    assert!(
-        matches!(&inner[..], [WordPart::Literal(_, t)] if t == "$'a'"),
-        "{inner:?}"
-    );
+    assert!(matches!(&inner[..], [WordPart::Literal(_, t)] if t == "$'a'"), "{inner:?}");
 }
 
 #[test]
 fn open_dollar_single_quote_is_incomplete() {
     let error = first_error("echo $'a\\'");
-    assert_eq!(
-        error.kind,
-        ErrorKind::Incomplete,
-        "the escaped quote does not close it"
-    );
+    assert_eq!(error.kind, ErrorKind::Incomplete, "the escaped quote does not close it");
     assert_eq!(error.offset, 5, "the error points at the dollar sign");
 }
 

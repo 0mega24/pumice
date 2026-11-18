@@ -35,11 +35,7 @@ pub(crate) fn run_file(path: &Path) -> u8 {
     let bytes = match std::fs::read(path) {
         Ok(bytes) => bytes,
         Err(err) => {
-            let status = if err.kind() == std::io::ErrorKind::NotFound {
-                127
-            } else {
-                126
-            };
+            let status = if err.kind() == std::io::ErrorKind::NotFound { 127 } else { 126 };
             report_line(0, format_args!("{name}: {}", sys::error_text(&err)));
             return status;
         }

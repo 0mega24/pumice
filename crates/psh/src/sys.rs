@@ -38,10 +38,7 @@ pub(crate) fn ignore_interrupts() {
 }
 
 fn set_signal(sig: Signal, handler: SigHandler) {
-    #[expect(
-        unsafe_code,
-        reason = "signal() is unsafe because a handler can be any function"
-    )]
+    #[expect(unsafe_code, reason = "signal() is unsafe because a handler can be any function")]
     // SAFETY: the handler is SIG_DFL or SIG_IGN, never a function, so no code runs in a signal
     // context.
     // The only error is EINVAL for a signal that can not be caught; these signals can.
@@ -50,10 +47,7 @@ fn set_signal(sig: Signal, handler: SigHandler) {
 
 /// Starts a child process that runs `body` and exits with the status it returns.
 pub(crate) fn spawn(body: impl FnOnce() -> u8) -> io::Result<Child> {
-    #[expect(
-        unsafe_code,
-        reason = "fork() is unsafe in a process with more than one thread"
-    )]
+    #[expect(unsafe_code, reason = "fork() is unsafe in a process with more than one thread")]
     // SAFETY: the shell has one thread, so the child gets a consistent copy of all memory and
     // locks.
     match unsafe { fork() }.map_err(io::Error::from)? {
@@ -75,10 +69,7 @@ pub(crate) fn wait(child: &Child) -> io::Result<u8> {
 }
 
 fn signal_status(sig: Signal) -> u8 {
-    #[expect(
-        clippy::as_conversions,
-        reason = "Signal is a repr(i32) enum of the signal numbers"
-    )]
+    #[expect(clippy::as_conversions, reason = "Signal is a repr(i32) enum of the signal numbers")]
     let number = sig as i32;
     u8::try_from(number.saturating_add(128)).unwrap_or(u8::MAX)
 }
@@ -109,10 +100,7 @@ pub(crate) fn move_fd(fd: OwnedFd, target: RawFd) -> io::Result<()> {
         let _kept: RawFd = fd.into_raw_fd();
         return Ok(());
     }
-    #[expect(
-        unsafe_code,
-        reason = "dup3 onto a number that can be an open descriptor"
-    )]
+    #[expect(unsafe_code, reason = "dup3 onto a number that can be an open descriptor")]
     // SAFETY: the shell owns its descriptors by number; replacing `target` is what the caller
     // asks for, and nothing else holds an owned handle to it.
     let new =
@@ -154,12 +142,8 @@ pub(crate) fn open_file(path: &[u8], how: Open) -> io::Result<OwnedFd> {
         Open::Append => OFlag::O_WRONLY.union(OFlag::O_CREAT).union(OFlag::O_APPEND),
     };
     let path = Path::new(OsStr::from_bytes(path));
-    open(
-        path,
-        flags.union(OFlag::O_CLOEXEC),
-        Mode::from_bits_truncate(0o666),
-    )
-    .map_err(io::Error::from)
+    open(path, flags.union(OFlag::O_CLOEXEC), Mode::from_bits_truncate(0o666))
+        .map_err(io::Error::from)
 }
 
 /// Gives a copy of `fd` at a number of `min` or more. The copy is close-on-exec.
@@ -180,14 +164,9 @@ pub(crate) fn dup_to(from: RawFd, target: RawFd) -> io::Result<()> {
     // SAFETY: the borrow ends with this call; a closed `from` makes dup3 fail with EBADF.
     let borrowed = unsafe { BorrowedFd::borrow_raw(from) };
     if from == target {
-        return fcntl(borrowed, FcntlArg::F_GETFD)
-            .map(drop)
-            .map_err(io::Error::from);
+        return fcntl(borrowed, FcntlArg::F_GETFD).map(drop).map_err(io::Error::from);
     }
-    #[expect(
-        unsafe_code,
-        reason = "dup3 onto a number that can be an open descriptor"
-    )]
+    #[expect(unsafe_code, reason = "dup3 onto a number that can be an open descriptor")]
     // SAFETY: the shell owns its descriptors by number; replacing `target` is what the caller
     // asks for, and nothing else holds an owned handle to it.
     let new = unsafe { nix::unistd::dup3_raw(borrowed, target, OFlag::empty()) }
@@ -201,9 +180,7 @@ pub(crate) fn dup_to(from: RawFd, target: RawFd) -> io::Result<()> {
 pub(crate) fn tmpfile() -> io::Result<File> {
     let fd = open(
         &std::env::temp_dir(),
-        OFlag::O_TMPFILE
-            .union(OFlag::O_RDWR)
-            .union(OFlag::O_CLOEXEC),
+        OFlag::O_TMPFILE.union(OFlag::O_RDWR).union(OFlag::O_CLOEXEC),
         Mode::from_bits_truncate(0o600),
     )
     .map_err(io::Error::from)?;
@@ -234,10 +211,8 @@ pub(crate) fn is_noexec(err: &io::Error) -> bool {
 
 /// The description of `err` without its number, as `strerror()` gives it.
 pub(crate) fn error_text(err: &io::Error) -> String {
-    err.raw_os_error().map_or_else(
-        || err.to_string(),
-        |code| Errno::from_raw(code).desc().to_owned(),
-    )
+    err.raw_os_error()
+        .map_or_else(|| err.to_string(), |code| Errno::from_raw(code).desc().to_owned())
 }
 
 /// True when standard input is a terminal.

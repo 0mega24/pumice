@@ -110,16 +110,8 @@ mod tests {
         assert_eq!(decode(r"\ca"), b"\x01", "lower case");
         assert_eq!(decode(r"\c["), b"\x1b", "bracket");
         assert_eq!(decode(r"\c?"), b"\x7f", "question mark");
-        assert_eq!(
-            decode(r"\c\\x"),
-            b"\x1cx",
-            "double backslash is one operand"
-        );
-        assert_eq!(
-            decode(r"aaaa\c\\x"),
-            b"aaaa\x1cx",
-            "double backslash after text"
-        );
+        assert_eq!(decode(r"\c\\x"), b"\x1cx", "double backslash is one operand");
+        assert_eq!(decode(r"aaaa\c\\x"), b"aaaa\x1cx", "double backslash after text");
         assert_eq!(decode(r"\c\q"), b"\x1cq", "single backslash is the operand");
         assert_eq!(decode(r"\cab"), b"\x01b", "one operand only");
         assert_eq!(decode(r"\c"), b"\\c", "no operand");
