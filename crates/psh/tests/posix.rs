@@ -18,7 +18,7 @@ fn run_case(suite: &Path, name: &str, path: &str) -> Option<String> {
     let base = suite.join(name);
     let dir = TempDir::new();
     let out = Command::new("timeout")
-        .args(["-s", "KILL", "10", PSH])
+        .args(["-s", "KILL", "2", PSH])
         .arg(base.with_extension("sh"))
         .env("PATH", path)
         .current_dir(&dir.0)
@@ -28,15 +28,17 @@ fn run_case(suite: &Path, name: &str, path: &str) -> Option<String> {
     let want_status = fs::read_to_string(base.with_extension("status")).expect("status file");
     let want_out = fs::read(base.with_extension("out")).expect("out file");
     let mut diff = String::new();
-    if out.status.code().map(|c| c.to_string()) != Some(want_status.trim().to_owned()) {
+    // `timeout -s KILL` exits with 137 when it kills the case.
+    if out.status.code() == Some(137) && want_status.trim() != "137" {
+        diff += "\n  timed out after 2 s";
+    } else if out.status.code().map(|c| c.to_string()) != Some(want_status.trim().to_owned()) {
         write!(diff, "\n  status: want {}, got {:?}", want_status.trim(), out.status)
             .expect("write to String");
     }
     if out.stdout != want_out {
         write!(
             diff,
-            "
-  stdout: want {:?}, got {:?}",
+            "\n  stdout: want {:?}, got {:?}",
             String::from_utf8_lossy(&want_out),
             String::from_utf8_lossy(&out.stdout)
         )
