@@ -1,4 +1,8 @@
-use psh_syntax::{Program, Span, SyntaxError, Token, TokenKind, parse};
+use psh_syntax::{
+    AndOr, AndOrOp, CaseItem, CaseTerminator, Command, CompoundCommand, CompoundKind, List,
+    ListItem, Modifier, ParamOp, Pipeline, Program, Redirect, RedirectKind, RedirectOp,
+    SimpleCommand, SimpleItem, Span, SyntaxError, Token, TokenKind, Word, WordPart, parse,
+};
 
 /// The text of `span` in `src`.
 pub(crate) fn text(src: &str, span: Span) -> &str {
@@ -24,16 +28,322 @@ pub(crate) fn parse_ok(src: &str) -> Program {
     parse.program
 }
 
-/// Parses `src`, asserts that it is lossless and has an error, and gives the first error.
-pub(crate) fn first_error(src: &str) -> SyntaxError {
+/// The tree of `src` as one line of S-expressions, then each error. Asserts that the tokens are
+/// lossless.
+pub(crate) fn show(src: &str) -> String {
     let parse = parse(src);
     assert_lossless(src, &parse.tokens);
-    parse.errors.into_iter().next().unwrap_or_else(|| panic!("{src:?} must have an error"))
+    let tree = print(&parse.program);
+    let errors = parse.errors.iter().map(error);
+    std::iter::once(tree).filter(|t| !t.is_empty()).chain(errors).collect::<Vec<_>>().join(" ")
 }
 
-/// The kind and text of each token of `src`.
-pub(crate) fn tokens(src: &str) -> Vec<(TokenKind, &str)> {
+pub(crate) fn print(program: &Program) -> String {
+    Printer::default().program(program)
+}
+
+/// `! line:column kind message`.
+pub(crate) fn error(e: &SyntaxError) -> String {
+    format!("! {}:{} {:?} {}", e.line, e.column, e.kind, e.message)
+}
+
+/// The tokens of `src` as `Kind:text`, separated by spaces. A blank prints as `_` for each space
+/// and `\t` for each tab. A text with a blank, a quote or a backslash prints as a Rust string
+/// literal.
+pub(crate) fn tokens(src: &str) -> String {
     let parse = parse(src);
     assert_lossless(src, &parse.tokens);
-    parse.tokens.iter().map(|t| (t.kind, text(src, t.span))).collect()
+    let shown: Vec<String> = parse
+        .tokens
+        .iter()
+        .map(|t| match text(src, t.span) {
+            s if t.kind == TokenKind::Blank => s.replace(' ', "_").replace('\t', "\\t"),
+            s if s.contains(|c: char| c.is_whitespace() || c == '"' || c == '\\') => {
+                format!("{:?}:{s:?}", t.kind)
+            }
+            s => format!("{:?}:{s}", t.kind),
+        })
+        .collect();
+    shown.join(" ")
+}
+
+/// The source text of each node with `label` in `src`, in tree order. The labels are the ones
+/// that the printer gives to [`Printer::mark`].
+pub(crate) fn spans<'a>(src: &'a str, label: &str) -> Vec<&'a str> {
+    let mut printer = Printer::default();
+    printer.program(&parse(src).program);
+    printer.spans.iter().filter(|(l, _)| *l == label).map(|(_, s)| text(src, *s)).collect()
+}
+
+/// Asserts `f(src) == want` for each row.
+pub(crate) fn check(f: fn(&str) -> String, rows: &[(&str, &str)]) {
+    for &(src, want) in rows {
+        assert_eq!(f(src), want, "{src:?}");
+    }
+}
+
+/// Asserts `spans(src, label) == want` for each row.
+pub(crate) fn check_spans(rows: &[(&str, &str, &[&str])]) {
+    for &(src, label, want) in rows {
+        assert_eq!(spans(src, label), want, "{label} of {src:?}");
+    }
+}
+
+/// `(head a b ..)`, or `(head)` when there are no items.
+fn group(head: &str, items: impl IntoIterator<Item = String>) -> String {
+    let mut out = format!("({head}");
+    for item in items {
+        out.push(' ');
+        out.push_str(&item);
+    }
+    out + ")"
+}
+
+/// `t` as written when it has no blank, quote, bracket, `$` or backslash; else as a Rust string
+/// literal.
+fn literal(t: &str) -> String {
+    let plain =
+        !t.is_empty() && !t.contains(|c: char| c.is_whitespace() || "\"'\\()[]$`".contains(c));
+    if plain { t.to_owned() } else { format!("{t:?}") }
+}
+
+/// Prints a tree and records the span of each node in tree order. A list, and-or list or
+/// pipeline of one element prints as the element, and a word of one part as the part. Spans
+/// inside backquotes are offsets into the backquote text, so they are not recorded.
+#[derive(Default)]
+struct Printer {
+    spans: Vec<(&'static str, Span)>,
+    in_backquote: usize,
+}
+
+impl Printer {
+    fn mark(&mut self, label: &'static str, span: Span) {
+        if self.in_backquote == 0 {
+            self.spans.push((label, span));
+        }
+    }
+
+    fn program(&mut self, program: &Program) -> String {
+        self.mark("program", program.span);
+        let lists: Vec<String> = program.commands.iter().map(|l| self.list(l)).collect();
+        lists.join(" ")
+    }
+
+    fn list(&mut self, list: &List) -> String {
+        self.mark("list", list.span);
+        let mut items: Vec<String> = list.items.iter().map(|i| self.item(i)).collect();
+        if items.len() == 1 { items.remove(0) } else { group(";", items) }
+    }
+
+    fn item(&mut self, item: &ListItem) -> String {
+        self.mark("item", item.span);
+        let and_or = self.and_or(&item.and_or);
+        if item.asynchronous { group("&", [and_or]) } else { and_or }
+    }
+
+    /// Left to right: `a && b || c` is `(|| (&& a b) c)`.
+    fn and_or(&mut self, and_or: &AndOr) -> String {
+        self.mark("and-or", and_or.span);
+        let mut out = self.pipeline(&and_or.first);
+        for (op, pipeline) in &and_or.rest {
+            let op = match op {
+                AndOrOp::And => "&&",
+                AndOrOp::Or => "||",
+            };
+            out = group(op, [out, self.pipeline(pipeline)]);
+        }
+        out
+    }
+
+    fn pipeline(&mut self, pipeline: &Pipeline) -> String {
+        self.mark("pipe", pipeline.span);
+        let mut commands: Vec<String> = pipeline.commands.iter().map(|c| self.command(c)).collect();
+        let out = if commands.len() == 1 { commands.remove(0) } else { group("|", commands) };
+        if pipeline.negated { group("!", [out]) } else { out }
+    }
+
+    fn command(&mut self, command: &Command) -> String {
+        match command {
+            Command::Simple(simple) => self.simple(simple),
+            Command::Compound(compound) => self.compound(compound),
+            Command::Function(f) => {
+                self.mark("fn", f.span);
+                self.mark("name", f.name_span);
+                group("fn", [f.name.clone(), self.compound(&f.body)])
+            }
+        }
+    }
+
+    fn simple(&mut self, simple: &SimpleCommand) -> String {
+        self.mark("cmd", simple.span);
+        let items: Vec<String> = simple
+            .items
+            .iter()
+            .map(|item| match item {
+                SimpleItem::Assignment(a) => {
+                    self.mark("=", a.span);
+                    group("=", [a.name.clone(), self.word(&a.value)])
+                }
+                SimpleItem::Word(word) => self.word(word),
+                SimpleItem::Redirect(redirect) => self.redirect(redirect),
+            })
+            .collect();
+        format!("[{}]", items.join(" "))
+    }
+
+    fn redirect(&mut self, redirect: &Redirect) -> String {
+        self.mark("redir", redirect.span);
+        let fd = redirect.fd.map_or_default(|fd| fd.to_string());
+        match &redirect.kind {
+            RedirectKind::File(op, target) => {
+                let op = match op {
+                    RedirectOp::Input => "<",
+                    RedirectOp::Output => ">",
+                    RedirectOp::Append => ">>",
+                    RedirectOp::Clobber => ">|",
+                    RedirectOp::ReadWrite => "<>",
+                    RedirectOp::DupInput => "<&",
+                    RedirectOp::DupOutput => ">&",
+                };
+                group(&format!("{fd}{op}"), [self.word(target)])
+            }
+            RedirectKind::HereDoc(doc) => {
+                self.mark("delim", doc.delimiter_span);
+                self.mark("body", doc.body_span);
+                let dash = if doc.strip_tabs { "-" } else { "" };
+                let quoted = if doc.quoted { "q" } else { "" };
+                let body: Vec<String> = doc.body.iter().map(|p| self.part(p)).collect();
+                let items = std::iter::once(literal(&doc.delimiter)).chain(body);
+                group(&format!("{fd}<<{dash}{quoted}"), items)
+            }
+        }
+    }
+
+    /// The redirections follow the parts of the command.
+    fn compound(&mut self, compound: &CompoundCommand) -> String {
+        self.mark("compound", compound.span);
+        let (head, mut items) = match &compound.kind {
+            CompoundKind::BraceGroup(list) => ("brace", vec![self.list(list)]),
+            CompoundKind::Subshell(list) => ("sub", vec![self.list(list)]),
+            CompoundKind::For(f) => {
+                self.mark("name", f.name_span);
+                let mut items = vec![f.name.clone()];
+                if let Some(words) = &f.words {
+                    items.push(group("in", words.iter().map(|w| self.word(w)).collect::<Vec<_>>()));
+                }
+                items.push(self.list(&f.body));
+                ("for", items)
+            }
+            CompoundKind::Case(c) => {
+                let mut items = vec![self.word(&c.subject)];
+                items.extend(c.items.iter().map(|i| self.case_item(i)));
+                ("case", items)
+            }
+            CompoundKind::If(i) => {
+                let mut items = vec![self.list(&i.condition), self.list(&i.then_body)];
+                for (condition, body) in &i.elifs {
+                    items.push(group("elif", [self.list(condition), self.list(body)]));
+                }
+                if let Some(body) = &i.else_body {
+                    items.push(group("else", [self.list(body)]));
+                }
+                ("if", items)
+            }
+            CompoundKind::While(l) => ("while", vec![self.list(&l.condition), self.list(&l.body)]),
+            CompoundKind::Until(l) => ("until", vec![self.list(&l.condition), self.list(&l.body)]),
+        };
+        items.extend(compound.redirects.iter().map(|r| self.redirect(r)));
+        group(head, items)
+    }
+
+    /// `((pattern ..) body terminator)`.
+    fn case_item(&mut self, item: &CaseItem) -> String {
+        self.mark("case-item", item.span);
+        let patterns: Vec<String> = item.patterns.iter().map(|w| self.word(w)).collect();
+        let mut out = format!("(({})", patterns.join(" "));
+        if let Some(body) = &item.body {
+            out = format!("{out} {}", self.list(body));
+        }
+        match item.terminator {
+            Some(CaseTerminator::Break) => out.push_str(" ;;"),
+            Some(CaseTerminator::FallThrough) => out.push_str(" ;&"),
+            None => {}
+        }
+        out + ")"
+    }
+
+    fn word(&mut self, word: &Word) -> String {
+        self.mark("word", word.span);
+        if let [part] = word.parts.as_slice() {
+            self.part(part)
+        } else {
+            self.parts("w", &word.parts)
+        }
+    }
+
+    fn parts(&mut self, head: &str, parts: &[WordPart]) -> String {
+        let parts: Vec<String> = parts.iter().map(|p| self.part(p)).collect();
+        group(head, parts)
+    }
+
+    fn part(&mut self, part: &WordPart) -> String {
+        match part {
+            WordPart::Literal(span, t) => {
+                self.mark("lit", *span);
+                literal(t)
+            }
+            WordPart::Escaped(span, c) => {
+                self.mark("esc", *span);
+                format!("\\{c}")
+            }
+            WordPart::SingleQuoted(span, t) => {
+                self.mark("sq", *span);
+                format!("(sq {t:?})")
+            }
+            WordPart::DollarSingleQuoted(span, t) => {
+                self.mark("dsq", *span);
+                format!("(dsq {t:?})")
+            }
+            WordPart::DoubleQuoted(span, parts) => {
+                self.mark("dq", *span);
+                self.parts("dq", parts)
+            }
+            WordPart::Parameter(p) => {
+                self.mark("param", p.span);
+                match &p.modifier {
+                    Modifier::Plain => format!("${}", p.name),
+                    Modifier::Length => format!("($# {})", p.name),
+                    Modifier::Op { op, colon, word } => {
+                        let colon = if *colon { ":" } else { "" };
+                        let op = match op {
+                            ParamOp::Default => "-",
+                            ParamOp::Assign => "=",
+                            ParamOp::Error => "?",
+                            ParamOp::Alternative => "+",
+                            ParamOp::SmallestSuffix => "%",
+                            ParamOp::LargestSuffix => "%%",
+                            ParamOp::SmallestPrefix => "#",
+                            ParamOp::LargestPrefix => "##",
+                        };
+                        group("$", [p.name.clone(), format!("{colon}{op}"), self.word(word)])
+                    }
+                }
+            }
+            WordPart::CommandSubstitution(span, program) => {
+                self.mark("cs", *span);
+                group("cs", Some(self.program(program)).filter(|p| !p.is_empty()))
+            }
+            WordPart::Backquoted(b) => {
+                self.mark("bq", b.span);
+                self.in_backquote += 1;
+                let program = Some(self.program(&b.program)).filter(|p| !p.is_empty());
+                self.in_backquote -= 1;
+                group("bq", std::iter::once(format!("{:?}", b.text)).chain(program))
+            }
+            WordPart::Arithmetic(span, t) => {
+                self.mark("ar", *span);
+                format!("(ar {t:?})")
+            }
+        }
+    }
 }

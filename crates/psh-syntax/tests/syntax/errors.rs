@@ -1,6 +1,6 @@
 use psh_syntax::{ErrorKind, SyntaxError, parse};
 
-use crate::common::{assert_lossless, first_error, parse_ok, text};
+use crate::common::{assert_lossless, check, show};
 
 /// The depth that the parser permits, in nested commands (`MAX_DEPTH` in the lexer).
 const MAX_DEPTH: usize = 200;
@@ -21,116 +21,110 @@ fn errors_on_small_stack(src: String) -> Vec<SyntaxError> {
         .expect("parsing must not overflow the stack")
 }
 
-#[test]
-fn error_position_is_one_based_line_and_column() {
-    let error = first_error("fi");
-    assert_eq!((error.offset, error.line, error.column), (0, 1, 1), "first byte");
-    let third = first_error("a\nb\n  fi");
-    assert_eq!((third.offset, third.line, third.column), (6, 3, 3), "third line");
-}
+const POSITIONS_AND_MESSAGES: &[(&str, &str)] = &[
+    ("fi", "! 1:1 Unexpected expected a command, found `fi`"),
+    ("a\nb\n  fi", "[a] [b] ! 3:3 Unexpected expected a command, found `fi`"),
+    ("a\n\n\u{e9};fi", "[a] ! 3:3 Unexpected expected a command, found `fi`"),
+    ("\u{1f600}\u{1f600} )", "! 1:4 Unexpected expected a newline or `;`, found `)`"),
+    ("if \u{e9}", "! 1:5 Incomplete expected `then`, found end of input"),
+    ("if a\n\n", "! 3:1 Incomplete expected `then`, found end of input"),
+    ("echo \u{e9} 'abc", "! 1:8 Incomplete unterminated single quote"),
+    ("cat >", "! 1:6 Incomplete expected a file name, found end of input"),
+    ("cat >\n", "! 1:6 Unexpected expected a file name, found newline"),
+    ("( a ) b", "! 1:7 Unexpected expected a newline or `;`, found `b`"),
+    ("cat > &&", "! 1:7 Unexpected expected a file name, found `&&`"),
+    ("cat > ||", "! 1:7 Unexpected expected a file name, found `||`"),
+    ("cat > ;;", "! 1:7 Unexpected expected a file name, found `;;`"),
+    ("cat > ;&", "! 1:7 Unexpected expected a file name, found `;&`"),
+    ("cat > <<-", "! 1:7 Unexpected expected a file name, found `<<-`"),
+    ("cat > <<", "! 1:7 Unexpected expected a file name, found `<<`"),
+    ("cat > >>", "! 1:7 Unexpected expected a file name, found `>>`"),
+    ("cat > <&", "! 1:7 Unexpected expected a file name, found `<&`"),
+    ("cat > >&", "! 1:7 Unexpected expected a file name, found `>&`"),
+    ("cat > <>", "! 1:7 Unexpected expected a file name, found `<>`"),
+    ("cat > >|", "! 1:7 Unexpected expected a file name, found `>|`"),
+    ("cat > |", "! 1:7 Unexpected expected a file name, found `|`"),
+    ("cat > &", "! 1:7 Unexpected expected a file name, found `&`"),
+    ("cat > ;", "! 1:7 Unexpected expected a file name, found `;`"),
+    ("cat > <", "! 1:7 Unexpected expected a file name, found `<`"),
+    ("cat > >", "! 1:7 Unexpected expected a file name, found `>`"),
+    ("cat > (", "! 1:7 Unexpected expected a file name, found `(`"),
+    ("cat > )", "! 1:7 Unexpected expected a file name, found `)`"),
+    (
+        "f() abcdefghijklmnopqrstuvwxyz",
+        "! 1:5 Unexpected expected a compound command, found `abcdefghijklmnopqrst`",
+    ),
+    (
+        "f() abcdefghijklmnopqrs",
+        "! 1:5 Unexpected expected a compound command, found `abcdefghijklmnopqrs`",
+    ),
+    ("f() ab;cd", "! 1:5 Unexpected expected a compound command, found `ab`"),
+];
 
 #[test]
-fn error_column_counts_characters_not_bytes() {
-    let error = first_error("a\n\n\u{e9};fi");
-    assert_eq!(error.offset, 6, "byte offset: the e-acute has two bytes");
-    assert_eq!((error.line, error.column), (3, 3), "column counts the e-acute once");
-    let emoji = first_error("\u{1f600}\u{1f600} )");
-    assert_eq!(emoji.column, 4, "four-byte characters count once");
+fn positions_and_messages() {
+    check(show, POSITIONS_AND_MESSAGES);
 }
 
-#[test]
-fn error_position_at_end_of_input_is_after_the_last_character() {
-    let error = first_error("if \u{e9}");
-    assert_eq!(error.kind, ErrorKind::Incomplete, "open if");
-    assert_eq!((error.offset, error.line, error.column), (5, 1, 5), "end of the line");
-    let after_newlines = first_error("if a\n\n");
-    assert_eq!((after_newlines.line, after_newlines.column), (3, 1), "end after the newlines");
-}
+const INCOMPLETE_AND_UNEXPECTED: &[(&str, &str)] = &[
+    ("if a", "! 1:5 Incomplete expected `then`, found end of input"),
+    ("while a", "! 1:8 Incomplete expected `do`, found end of input"),
+    ("until a", "! 1:8 Incomplete expected `do`, found end of input"),
+    ("for x", "! 1:6 Incomplete expected `do`, found end of input"),
+    ("case x", "! 1:7 Incomplete expected `in`, found end of input"),
+    ("{ a", "! 1:4 Incomplete expected `}`, found end of input"),
+    ("( a", "! 1:4 Incomplete expected `)`, found end of input"),
+    ("a &&", "! 1:5 Incomplete expected a command, found end of input"),
+    ("a ||", "! 1:5 Incomplete expected a command, found end of input"),
+    ("a |", "! 1:4 Incomplete expected a command, found end of input"),
+    ("cat <<", "! 1:7 Incomplete expected a here-document delimiter, found end of input"),
+    ("f()", "! 1:4 Incomplete expected a compound command, found end of input"),
+    ("echo 'a", "! 1:6 Incomplete unterminated single quote"),
+    ("echo \"a", "! 1:6 Incomplete unterminated double quote"),
+    ("echo $(a", "! 1:9 Incomplete expected `)`, found end of input"),
+    ("echo `a", "! 1:6 Incomplete unterminated backquote"),
+    ("echo ${a", "! 1:9 Incomplete expected `}` or a parameter operator, found end of input"),
+    ("!", "! 1:2 Incomplete expected a command, found end of input"),
+    ("if a; then\n  b\n", "! 3:1 Incomplete expected `fi`, found end of input"),
+    ("done", "! 1:1 Unexpected expected a command, found `done`"),
+    ("esac", "! 1:1 Unexpected expected a command, found `esac`"),
+    ("}", "! 1:1 Unexpected expected a command, found `}`"),
+    (")", "! 1:1 Unexpected expected a command, found `)`"),
+    (";;", "! 1:1 Unexpected expected a command, found `;;`"),
+    ("&&", "! 1:1 Unexpected expected a command, found `&&`"),
+    ("|", "! 1:1 Unexpected expected a command, found `|`"),
+    (";", "! 1:1 Unexpected expected a command, found `;`"),
+    ("if a; fi", "! 1:7 Unexpected expected `then`, found `fi`"),
+    ("a ) b", "! 1:3 Unexpected expected a newline or `;`, found `)`"),
+    ("{ a; ) }", "! 1:6 Unexpected expected `}`, found `)`"),
+];
 
 #[test]
-fn unclosed_construct_error_points_at_its_start() {
-    let error = first_error("echo \u{e9} 'abc");
-    assert_eq!(error.kind, ErrorKind::Incomplete, "open quote");
-    assert_eq!((error.line, error.column), (1, 8), "position of the quote");
+fn incomplete_and_unexpected() {
+    check(show, INCOMPLETE_AND_UNEXPECTED);
 }
 
-#[test]
-fn error_message_describes_what_was_found() {
-    assert_eq!(first_error("cat >").message, "expected a file name, found end of input", "end");
-    assert_eq!(first_error("cat >\n").message, "expected a file name, found newline", "newline");
-    assert_eq!(
-        first_error("( a ) b").message,
-        "expected a newline or `;`, found `b`",
-        "word after a compound command",
-    );
-}
+const RECOVERY_KEEPS_THE_COMMANDS_BEFORE_AND_AFTER_AN_ERROR: &[(&str, &str)] = &[
+    ("echo a\nfi\necho b\n", "[echo a] [echo b] ! 2:1 Unexpected expected a command, found `fi`"),
+    ("a; fi; b\nc\n", "[c] ! 1:4 Unexpected expected a command, found `fi`"),
+    (
+        "fi\ndone\n)\necho ok\n",
+        "[echo ok] ! 1:1 Unexpected expected a command, found `fi` ! 2:1 Unexpected expected a command, found `done` ! 3:1 Unexpected expected a command, found `)`",
+    ),
+    (
+        "fi 'a\nb' && ( ; | > x\necho ok\n",
+        "[echo ok] ! 1:1 Unexpected expected a command, found `fi`",
+    ),
+    ("fi 'unterminated", "! 1:1 Unexpected expected a command, found `fi`"),
+    ("fi $(a\necho ok\n", "! 1:1 Unexpected expected a command, found `fi`"),
+    ("a\nfi", "[a] ! 2:1 Unexpected expected a command, found `fi`"),
+    ("fi # c\n\n# d\necho ok\n", "[echo ok] ! 1:1 Unexpected expected a command, found `fi`"),
+    ("if a; then b; fi\nwhile c; do d; done\n", "(if [a] [b]) (while [c] [d])"),
+];
 
 #[test]
-fn error_message_names_every_operator() {
-    for operator in [
-        "&&", "||", ";;", ";&", "<<-", "<<", ">>", "<&", ">&", "<>", ">|", "|", "&", ";", "<", ">",
-        "(", ")",
-    ] {
-        let src = format!("cat > {operator}");
-        assert_eq!(
-            first_error(&src).message,
-            format!("expected a file name, found `{operator}`"),
-            "{src:?}",
-        );
-    }
-}
-
-#[test]
-fn error_message_cuts_a_long_word_to_twenty_characters() {
-    assert_eq!(
-        first_error("f() abcdefghijklmnopqrstuvwxyz").message,
-        "expected a compound command, found `abcdefghijklmnopqrst`",
-        "twenty characters",
-    );
-    assert_eq!(
-        first_error("f() abcdefghijklmnopqrs").message,
-        "expected a compound command, found `abcdefghijklmnopqrs`",
-        "nineteen characters stay whole",
-    );
-}
-
-#[test]
-fn error_message_for_a_word_ends_at_a_delimiter() {
-    assert_eq!(
-        first_error("f() ab;cd").message,
-        "expected a compound command, found `ab`",
-        "the word stops at ;",
-    );
-}
-
-#[test]
-fn input_that_can_continue_is_incomplete() {
-    for src in [
-        "if a", "while a", "until a", "for x", "case x", "{ a", "( a", "a &&", "a ||", "a |",
-        "cat >", "cat <<", "f()", "echo 'a", "echo \"a", "echo $(a", "echo `a", "echo ${a", "!",
-    ] {
-        assert_eq!(first_error(src).kind, ErrorKind::Incomplete, "{src:?}");
-    }
-}
-
-#[test]
-fn input_that_can_not_be_completed_is_unexpected() {
-    for src in [
-        "fi", "done", "esac", "}", ")", ";;", "&&", "|", ";", "if a; fi", "( a ) b", "a ) b",
-        "{ a; ) }",
-    ] {
-        assert_eq!(first_error(src).kind, ErrorKind::Unexpected, "{src:?}");
-    }
-}
-
-#[test]
-fn incomplete_error_ends_the_input() {
-    let src = "if a; then\n  b\n";
-    let parse = parse(src);
-    assert_eq!(parse.errors.len(), 1, "one error");
-    assert_eq!(parse.errors[0].kind, ErrorKind::Incomplete, "open if");
-    assert!(parse.program.commands.is_empty(), "no complete command");
-    assert_lossless(src, &parse.tokens);
+fn recovery_keeps_the_commands_before_and_after_an_error() {
+    check(show, RECOVERY_KEEPS_THE_COMMANDS_BEFORE_AND_AFTER_AN_ERROR);
 }
 
 #[test]
@@ -215,74 +209,6 @@ fn backquote_inside_backquote_counts_toward_the_limit() {
 }
 
 #[test]
-fn error_does_not_remove_the_commands_before_or_after_it() {
-    let src = "echo a\nfi\necho b\n";
-    let parse = parse(src);
-    assert_lossless(src, &parse.tokens);
-    assert_eq!(parse.errors.len(), 1, "one error");
-    assert_eq!(parse.errors[0].line, 2, "error on line 2");
-    let commands: Vec<&str> = parse.program.commands.iter().map(|c| text(src, c.span)).collect();
-    assert_eq!(commands, ["echo a", "echo b"], "commands of lines 1 and 3");
-}
-
-#[test]
-fn recovery_drops_the_whole_bad_command_line() {
-    let src = "a; fi; b\nc\n";
-    let parse = parse(src);
-    assert_eq!(parse.errors.len(), 1, "one error");
-    let commands: Vec<&str> = parse.program.commands.iter().map(|c| text(src, c.span)).collect();
-    assert_eq!(commands, ["c"], "a and b are skipped with the rest of the line");
-    assert_lossless(src, &parse.tokens);
-}
-
-#[test]
-fn recovery_reports_one_error_per_bad_line() {
-    let src = "fi\ndone\n)\necho ok\n";
-    let parse = parse(src);
-    let lines: Vec<usize> = parse.errors.iter().map(|e| e.line).collect();
-    assert_eq!(lines, [1, 2, 3], "an error for each bad line, in source order");
-    assert_eq!(parse.program.commands.len(), 1, "the good line parses");
-}
-
-#[test]
-fn recovery_skips_quotes_and_operators_without_new_errors() {
-    let src = "fi 'a\nb' && ( ; | > x\necho ok\n";
-    let parse = parse(src);
-    assert_eq!(parse.errors.len(), 1, "no error from the skipped text: {:?}", parse.errors);
-    assert_eq!(parse.errors[0].kind, ErrorKind::Unexpected, "kind");
-    let commands: Vec<&str> = parse.program.commands.iter().map(|c| text(src, c.span)).collect();
-    assert_eq!(commands, ["echo ok"], "the quote ends on the second line");
-    assert_lossless(src, &parse.tokens);
-}
-
-#[test]
-fn recovery_skips_an_unclosed_quote_to_the_end_of_input() {
-    let src = "fi 'unterminated";
-    let parse = parse(src);
-    assert_eq!(parse.errors.len(), 1, "only the first error is kept");
-    assert_eq!(parse.errors[0].kind, ErrorKind::Unexpected, "the first error is not Incomplete");
-    assert_lossless(src, &parse.tokens);
-}
-
-#[test]
-fn recovery_skips_unclosed_substitutions_and_continues_on_the_next_line() {
-    let src = "fi $(a\necho ok\n";
-    let parse = parse(src);
-    assert_lossless(src, &parse.tokens);
-    assert_eq!(parse.errors.len(), 1, "one error");
-    assert_eq!(parse.errors[0].kind, ErrorKind::Unexpected, "kind");
-}
-
-#[test]
-fn recovery_at_end_of_input_without_a_newline_ends() {
-    let src = "a\nfi";
-    let parse = parse(src);
-    assert_eq!(parse.errors.len(), 1, "one error");
-    assert_eq!(parse.program.commands.len(), 1, "line 1 only");
-    assert_lossless(src, &parse.tokens);
-}
-
-#[test]
 fn recovery_after_errors_in_nested_constructs_resets_the_depth() {
     let src = "( ( )\n".repeat(MAX_DEPTH) + "echo ok\n";
     let parse = parse(&src);
@@ -293,17 +219,7 @@ fn recovery_after_errors_in_nested_constructs_resets_the_depth() {
 }
 
 #[test]
-fn recovery_keeps_comments_and_blank_lines_as_tokens() {
-    let src = "fi # c\n\n# d\necho ok\n";
-    let parse = parse(src);
-    assert_lossless(src, &parse.tokens);
-    assert_eq!(parse.program.commands.len(), 1, "echo ok parses");
-}
-
-#[test]
-fn valid_input_has_no_error() {
-    assert!(
-        parse_ok("if a; then b; fi\nwhile c; do d; done\n").commands.len() == 2,
-        "two commands"
-    );
+fn backquote_nesting_counts_toward_the_depth_limit() {
+    let src = format!("echo {}`echo $(a)`{}", "$(echo ".repeat(98), ")".repeat(98));
+    assert_eq!(parse(&src).errors.first().map(|e| e.kind), Some(ErrorKind::TooDeep), "depth");
 }
