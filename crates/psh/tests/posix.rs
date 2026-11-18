@@ -64,10 +64,25 @@ fn the_must_pass_cases_pass() {
     symlink(dash, bin.0.join("sh")).expect("link sh");
     let path = format!("{}:{host_path}", bin.0.display());
     let list = fs::read_to_string(suite.join("must-pass.txt")).expect("must-pass.txt");
-    let failures: Vec<String> = list
-        .lines()
-        .filter(|name| !name.is_empty() && !name.starts_with('#'))
-        .filter_map(|name| run_case(&suite, name, &path).map(|diff| format!("{name}:{diff}")))
-        .collect();
+    let names: Vec<&str> =
+        list.lines().filter(|name| !name.is_empty() && !name.starts_with('#')).collect();
+    // Each case is a separate process, so the cases can run on all cores. One at a time, the
+    // test does not stay inside its time budget while the other checks of `make check` run.
+    let threads = std::thread::available_parallelism().map_or(4, usize::from);
+    let (suite, path) = (&suite, &path);
+    let failures: Vec<String> = std::thread::scope(|scope| {
+        let parts: Vec<_> = names
+            .chunks(names.len().div_ceil(threads).max(1))
+            .map(|part| {
+                scope.spawn(move || {
+                    let diffs = part.iter().map(|name| (name, run_case(suite, name, path)));
+                    diffs
+                        .filter_map(|(name, diff)| Some(format!("{name}:{}", diff?)))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        parts.into_iter().flat_map(|part| part.join().expect("a case thread panicked")).collect()
+    });
     assert!(failures.is_empty(), "{} cases failed:\n{}", failures.len(), failures.join("\n"));
 }
