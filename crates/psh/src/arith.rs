@@ -222,7 +222,7 @@ impl<'a> Parser<'a> {
         let word = self.word();
         let Some(first) = word.first() else { return Err("syntax error: operand expected") };
         self.pos += word.len();
-        if first.is_ascii_digit() { constant(word) } else { self.variable(word) }
+        if first.is_ascii_digit() { constant(word) } else { self.value(self.variable(word)) }
     }
 
     /// The value of a variable: a constant, with blanks and a sign allowed. Unset is 0.
