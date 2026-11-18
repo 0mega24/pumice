@@ -11,7 +11,7 @@ exists and passes. Workers replace `-` with the test path.
 | M1 | Parameter expansion, all XCU 2.6.2 forms | - |
 | M1 | Command substitution `$(..)` and backquotes | - |
 | M1 | Arithmetic expansion `$(( ))` with checked arithmetic | - |
-| M1 | Tilde expansion, field splitting with `IFS`, pathname expansion, quote removal | - |
+| M1 | Tilde expansion, field splitting with `IFS`, pathname expansion, quote removal | field splitting: `tests/posix/2.6.5/`, `tests/posix/2.5/`, `crates/psh/src/field/tests.rs`; the rest - |
 | M1 | Simple commands, pipelines, `&&`/`\|\|`, lists, `&`, subshells, groups | `tests/posix/2.9.1/`-`2.9.4/`, `tests/posix/2.14/`, `crates/psh/tests/exec.rs` |
 | M1 | `if`, `while`, `until`, `for`, `case` (with `;&`), functions | - |
 | M1 | Redirections: `<`, `>`, `>>`, `>\|`, `<>`, `<&`, `>&`, here documents | - |

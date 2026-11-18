@@ -46,3 +46,88 @@ fn quote_removal_keeps_the_bytes() {
     field.push(b"y", Origin::Literal);
     assert_eq!(field.into_bytes(), b"xy", "bytes after quote removal");
 }
+
+/// Builds a field from parts, each with one origin.
+fn field(parts: &[(&str, Origin)]) -> Field {
+    let mut field = Field::default();
+    for &(text, origin) in parts {
+        field.push(text.as_bytes(), origin);
+    }
+    field
+}
+
+/// The bytes of each field that `split` gives.
+fn split(parts: &[(&str, Origin)], ifs: &str) -> Vec<String> {
+    field(parts)
+        .split(ifs.as_bytes())
+        .into_iter()
+        .map(|f| String::from_utf8(f.into_bytes()).unwrap())
+        .collect()
+}
+
+#[test]
+fn split_table() {
+    use Origin::{Expanded as E, Literal as L, Quoted as Q};
+    type Case = (&'static str, &'static [(&'static str, Origin)], &'static [&'static str]);
+    let cases: &[Case] = &[
+        // White space IFS.
+        (" \t\n", &[("a b", E)], &["a", "b"]),
+        (" \t\n", &[("  a \t\n b  ", E)], &["a", "b"]),
+        (" \t\n", &[("a\tb\nc", E)], &["a", "b", "c"]),
+        (" \t\n", &[("   ", E)], &[]),
+        (" \t\n", &[("", E)], &[]),
+        (" ", &[("a\tb", E)], &["a\tb"]),
+        // Non-white-space IFS.
+        (":", &[("a:b", E)], &["a", "b"]),
+        (":", &[("a::b", E)], &["a", "", "b"]),
+        (":", &[(":a", E)], &["", "a"]),
+        (":", &[("a:", E)], &["a"]),
+        (":", &[("a::", E)], &["a", ""]),
+        (":", &[(":", E)], &[""]),
+        (":", &[("a b", E)], &["a b"]),
+        // White space next to a non-white-space byte is one separator.
+        (" :", &[("a :b", E)], &["a", "b"]),
+        (" :", &[("a: b", E)], &["a", "b"]),
+        (" :", &[("a : b", E)], &["a", "b"]),
+        (" :", &[("a : :b", E)], &["a", "", "b"]),
+        (" :", &[(" :a", E)], &["", "a"]),
+        (" :", &[("a: ", E)], &["a"]),
+        (" :", &[("a:b  c", E)], &["a", "b", "c"]),
+        // Empty IFS: no split.
+        ("", &[("a b:c", E)], &["a b:c"]),
+        // Only expanded bytes split.
+        (" ", &[("a b", Q)], &["a b"]),
+        (" ", &[("a b", L)], &["a b"]),
+        (" ", &[("a", L), (" b", E)], &["a", "b"]),
+        (" ", &[("a b", E), ("c", Q)], &["a", "bc"]),
+        (" ", &[("a", Q), (" ", E), ("b", Q)], &["a", "b"]),
+        (":", &[("a", L), (":", L), ("b", E)], &["a:b"]),
+        // Empty fields.
+        (" ", &[("", L)], &[]),
+        (" ", &[("", Q)], &[""]),
+        // Several bytes of IFS.
+        (":;", &[("a;b:c", E)], &["a", "b", "c"]),
+    ];
+    for &(ifs, parts, want) in cases {
+        assert_eq!(split(parts, ifs), want, "ifs {ifs:?}, parts {parts:?}");
+    }
+}
+
+#[test]
+fn split_keeps_the_origins() {
+    let fields = field(&[("a", Origin::Literal), ("b c", Origin::Expanded), ("d", Origin::Quoted)])
+        .split(b" ");
+    assert_eq!(fields.len(), 2, "two fields");
+    assert_eq!(fields[0].parts().1, [Origin::Literal, Origin::Expanded], "first field");
+    assert_eq!(fields[1].parts().1, [Origin::Expanded, Origin::Quoted], "second field");
+}
+
+#[test]
+fn split_quoted_part_gives_a_field_when_empty() {
+    let mut empty = Field::default();
+    empty.mark_quoted();
+    empty.push(b" ", Origin::Expanded);
+    let fields = empty.split(b" ");
+    assert_eq!(fields.len(), 1, "the quotes make one field");
+    assert!(fields[0].parts().0.is_empty(), "and it is empty");
+}

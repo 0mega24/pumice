@@ -46,6 +46,44 @@ impl Field {
         self.quoted_part
     }
 
+    /// Field splitting (XCU 2.6.5): only `Expanded` bytes in `ifs` separate fields. White space in
+    /// `ifs` is dropped at the ends and a run of it is one separator; a non-white-space byte ends a
+    /// field, together with the white space around it. A field with no byte and no quoted part gives
+    /// nothing, but an empty field between two non-white-space separators stays. The new fields
+    /// keep the origins of their bytes.
+    pub(crate) fn split(&self, ifs: &[u8]) -> Vec<Self> {
+        let mut fields = Vec::new();
+        let mut current = Self { quoted_part: self.quoted_part, ..Self::default() };
+        // True when white space just ended a field: a non-white-space separator after it is part
+        // of the same separator.
+        let mut after_space = false;
+        for (&byte, &origin) in self.bytes.iter().zip(&self.origin) {
+            if origin != Origin::Expanded || !ifs.contains(&byte) {
+                current.push(&[byte], origin);
+                after_space = false;
+            } else if matches!(byte, b' ' | b'\t' | b'\n') {
+                if current.has_content() {
+                    fields.push(std::mem::take(&mut current));
+                    after_space = true;
+                }
+            } else if after_space {
+                after_space = false;
+            } else {
+                current.mark_quoted(); // keeps the empty field
+                fields.push(std::mem::take(&mut current));
+            }
+        }
+        if current.has_content() {
+            fields.push(current);
+        }
+        fields
+    }
+
+    /// True when the field has a byte or a quoted part, so it is a field and not nothing.
+    const fn has_content(&self) -> bool {
+        !self.bytes.is_empty() || self.has_quoted_part()
+    }
+
     /// Quote removal (XCU 2.6.7): the bytes without their origins.
     pub(crate) fn into_bytes(self) -> Vec<u8> {
         self.bytes

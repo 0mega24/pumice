@@ -1,6 +1,6 @@
 //! Word expansion (XCU 2.6).
 
-use psh_syntax::{Word, WordPart};
+use psh_syntax::{Modifier, Parameter, Word, WordPart};
 
 use crate::field::{Field, Origin};
 use crate::shell::{Flow, Shell, unsupported};
@@ -16,6 +16,9 @@ pub(crate) enum Mode {
     /// and pattern words: one field. Its origins stay for the pattern matcher.
     Single,
 }
+
+/// The value of `IFS` when it is not set (XCU 2.5.3).
+const DEFAULT_IFS: &[u8] = b" \t\n";
 
 /// The fields of one word while its parts expand. A field break (`"$@"`) moves `field` to
 /// `done`.
@@ -40,20 +43,20 @@ pub(crate) fn expand(
         {
             return unsupported(src, span.start, "tilde expansion");
         }
-        expand_part(sh, src, part, false, &mut words)?;
+        expand_part(sh, src, part, (false, mode), &mut words)?;
     }
     words.done.push(words.field);
     if mode == Mode::Single {
         return Ok(words.done);
     }
+    let ifs = sh.var(b"IFS").unwrap_or(DEFAULT_IFS);
     let mut fields = Vec::with_capacity(words.done.len());
-    for field in words.done {
-        if is_pattern(&field) {
-            return unsupported(src, word.span.start, "pathname expansion");
-        }
-        // An unquoted expansion that is empty gives no field; `""` gives one.
-        if !field.parts().0.is_empty() || field.has_quoted_part() {
-            fields.push(field);
+    for field in &words.done {
+        for piece in field.split(ifs) {
+            if is_pattern(&piece) {
+                return unsupported(src, word.span.start, "pathname expansion");
+            }
+            fields.push(piece);
         }
     }
     Ok(fields)
@@ -69,7 +72,7 @@ fn expand_part(
     sh: &mut Shell,
     src: &str,
     part: &WordPart,
-    quoted: bool,
+    (quoted, mode): (bool, Mode),
     words: &mut Words,
 ) -> Result<(), Flow> {
     let field = &mut words.field;
@@ -83,14 +86,20 @@ fn expand_part(
             field.push(c.encode_utf8(&mut [0; 4]).as_bytes(), Origin::Quoted);
         }
         WordPart::DoubleQuoted(_, parts) => {
-            field.mark_quoted();
+            // `"$@"` alone gives no field when there is no parameter.
+            if !matches!(parts.as_slice(), [WordPart::Parameter(p)] if is_at(p)) {
+                field.mark_quoted();
+            }
             for inner in parts {
-                expand_part(sh, src, inner, true, words)?;
+                expand_part(sh, src, inner, (true, mode), words)?;
             }
         }
         WordPart::DollarSingleQuoted(_, text) => {
             field.mark_quoted();
             field.push(&dollar::decode(text), Origin::Quoted);
+        }
+        WordPart::Parameter(p) if is_positional_list(p) => {
+            expand_positional(sh, is_at(p), quoted, mode, words);
         }
         WordPart::Parameter(p) => param::expand(sh, src, p, quoted, field)?,
         WordPart::CommandSubstitution(span, _) => {
@@ -102,6 +111,38 @@ fn expand_part(
         }
     }
     Ok(())
+}
+
+/// True for `$@` (also `${@}`).
+fn is_at(param: &Parameter) -> bool {
+    matches!(param.modifier, Modifier::Plain) && param.name == "@"
+}
+
+/// True for `$@` and `$*` without a modifier. The other forms use the joined value of
+/// `Shell::param`.
+fn is_positional_list(param: &Parameter) -> bool {
+    is_at(param) || (matches!(param.modifier, Modifier::Plain) && param.name == "*")
+}
+
+/// Appends `$@` (`at`) or `$*` (XCU 2.5.2). Where a word is one field, and for `"$*"`, the
+/// parameters are joined by the first byte of `IFS`. Otherwise each parameter is a field: the
+/// field breaks are made here, and the split of unquoted ones is made later.
+fn expand_positional(sh: &Shell, at: bool, quoted: bool, mode: Mode, words: &mut Words) {
+    let origin = if quoted { Origin::Quoted } else { Origin::Expanded };
+    if mode == Mode::Single || (quoted && !at) {
+        let separator = match sh.var(b"IFS") {
+            None => b" ",
+            Some(ifs) => ifs.get(..1).unwrap_or_default(),
+        };
+        words.field.push(&sh.positional.join(separator), origin);
+        return;
+    }
+    for (index, value) in sh.positional.iter().enumerate() {
+        if index > 0 {
+            words.done.push(std::mem::take(&mut words.field));
+        }
+        words.field.push(value, origin);
+    }
 }
 
 /// True when `field` has a pattern character that is not quoted, so that pathname expansion
