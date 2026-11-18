@@ -1,11 +1,19 @@
 //! The parser: the lexer with the grammar on top of it.
 
-mod command;
+mod compound;
 mod heredoc;
 mod lexer;
+mod list;
 mod param;
+mod simple;
 mod subst;
 mod word;
 
-pub(crate) use command::Step;
 pub(crate) use lexer::Parser;
+pub(crate) use list::Step;
+
+use crate::token::Span;
+
+fn span_of(start: usize, end: usize) -> Span {
+    Span::new(start, end.max(start))
+}
