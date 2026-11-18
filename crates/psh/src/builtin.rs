@@ -2,7 +2,7 @@
 
 mod vars;
 
-use crate::exec::{exec_external, search};
+use crate::exec::{exec_external, program};
 use crate::shell::{Exec, Flow, Shell, report};
 use vars::Attribute;
 
@@ -54,12 +54,11 @@ impl Builtin {
 /// `exec [command [argument...]]`: replaces the shell with `command`. When that fails, the shell
 /// exits with 127 or 126.
 fn exec(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
-    let Some(name) = args.first() else {
+    if args.is_empty() {
         return Ok(0);
-    };
-    let path = search(sh, name);
-    let envp = sh.environment();
-    Err(Flow::Exit(exec_external(src, offset, path.as_deref(), args, &envp)))
+    }
+    let program = program(sh, args);
+    Err(Flow::Exit(exec_external(src, offset, &program)))
 }
 
 /// `exit [n]`: the shell exits with `n` modulo 256, or with the last status.

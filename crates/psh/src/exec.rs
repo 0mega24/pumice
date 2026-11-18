@@ -1,6 +1,6 @@
 //! The executor: runs the syntax tree (XCU 2.9).
 
-use std::ffi::{CString, OsStr};
+use std::ffi::{CStr, CString, OsStr};
 use std::fs::File;
 use std::io;
 use std::os::fd::{AsRawFd, OwnedFd};
@@ -212,13 +212,12 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         });
     }
     let saved = assign_temporary(sh, src, &assignments)?;
-    let envp = sh.environment();
-    let path = search(sh, name);
+    let program = program(sh, &argv);
     let child = || {
         if let Err(result) = redir::apply(sh, src, &redirects, false) {
             return child_status(result);
         }
-        exec_external(src, offset, path.as_deref(), &argv, &envp)
+        exec_external(src, offset, &program)
     };
     let started = sys::spawn(child);
     for (var, old) in saved.into_iter().rev() {
@@ -230,7 +229,7 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     }
 }
 
-/// Variables as they were before a temporary assignment, by name.
+/// The variables of the assignments before a command, by name, as they were before them.
 type Saved = Vec<(Vec<u8>, Option<Var>)>;
 
 /// Sets and exports the variables of `assignments` for one command (XCU 2.9.1.1). Gives the
@@ -269,45 +268,63 @@ fn read_only<T>(src: &str, assignment: &Assignment) -> Result<T, Flow> {
     Err(Flow::Exit(2))
 }
 
-/// Replaces the process with the program `path` and the arguments `argv`. Gives the exit status
-/// when that fails: 127 when the program is not found, else 126 (XCU 2.8.2). A file that is not
-/// in an executable format runs as a shell script (XCU 2.9.1.4).
-pub(crate) fn exec_external(
-    src: &str,
-    offset: usize,
-    path: Option<&Path>,
-    argv: &[Vec<u8>],
-    envp: &[CString],
-) -> u8 {
-    let name = String::from_utf8_lossy(argv.first().map_or(&[][..], Vec::as_slice)).into_owned();
-    let Some(path) = path else {
-        report(src, offset, format_args!("{name}: not found"));
+/// An external command, made before the fork, so that the child allocates nothing for the exec.
+/// `path` is `None` when the command search finds nothing.
+pub(crate) struct Program {
+    path: Option<CString>,
+    argv: Vec<CString>,
+    envp: Vec<CString>,
+}
+
+impl Program {
+    /// The command name, for messages.
+    fn name(&self) -> String {
+        let name = self.argv.first().map_or(&[][..], |arg| arg.to_bytes());
+        String::from_utf8_lossy(name).into_owned()
+    }
+}
+
+/// The program for the command `argv`, with the exported variables of `sh`.
+pub(crate) fn program(sh: &mut Shell, argv: &[Vec<u8>]) -> Program {
+    let path = argv.first().and_then(|name| search(sh, name));
+    Program {
+        path: path.map(|path| c_string(path.as_os_str().as_bytes())),
+        argv: argv.iter().map(|arg| c_string(arg)).collect(),
+        envp: sh.environment(),
+    }
+}
+
+/// Replaces the process with `program`. Gives the exit status when that fails: 127 when the
+/// program is not found, else 126 (XCU 2.8.2). A file that is not in an executable format runs as
+/// a shell script (XCU 2.9.1.4).
+pub(crate) fn exec_external(src: &str, offset: usize, program: &Program) -> u8 {
+    let Some(path) = &program.path else {
+        report(src, offset, format_args!("{}: not found", program.name()));
         return 127;
     };
-    let c_argv: Vec<CString> = argv.iter().map(|arg| c_string(arg)).collect();
-    let err = sys::exec(&c_string(path.as_os_str().as_bytes()), &c_argv, envp);
+    let err = sys::exec(path, &program.argv, &program.envp);
     if sys::is_noexec(&err) {
-        return run_as_script(src, offset, path, argv, envp);
+        return run_as_script(src, offset, path, program);
     }
-    report(src, offset, format_args!("{name}: {}", sys::error_text(&err)));
+    report(src, offset, format_args!("{}: {}", program.name(), sys::error_text(&err)));
     if err.kind() == io::ErrorKind::NotFound { 127 } else { 126 }
 }
 
-/// Runs the file `path` as a shell script in a new shell, with `argv` as `$0` and the positional
-/// parameters, and the variables of `envp` (XCU 2.9.1.4). A file that is not text is not a script:
-/// status 126.
-fn run_as_script(src: &str, offset: usize, path: &Path, argv: &[Vec<u8>], envp: &[CString]) -> u8 {
-    let script_name = argv.first().cloned().unwrap_or_default();
-    let name = String::from_utf8_lossy(&script_name).into_owned();
-    match std::fs::read(path).map(String::from_utf8) {
+/// Runs the file `path` as a shell script in a new shell, with the arguments of `program` as `$0`
+/// and the positional parameters, and its environment (XCU 2.9.1.4). A file that is not text is
+/// not a script: status 126.
+fn run_as_script(src: &str, offset: usize, path: &CStr, program: &Program) -> u8 {
+    let name = program.name();
+    let bytes = |args: &[CString]| args.iter().map(|arg| arg.to_bytes().to_vec()).collect();
+    match std::fs::read(OsStr::from_bytes(path.to_bytes())).map(String::from_utf8) {
         Ok(Ok(text)) => {
             let mut sh = Shell {
                 pid: sys::pid(),
-                name: script_name,
-                positional: argv.get(1..).unwrap_or_default().to_vec(),
+                name: name.clone().into_bytes(),
+                positional: bytes(program.argv.get(1..).unwrap_or_default()),
                 ..Shell::default()
             };
-            sh.import_env(envp.iter().map(|entry| entry.to_bytes()));
+            sh.import_env(program.envp.iter().map(|entry| entry.to_bytes()));
             script::run(&mut sh, &text)
         }
         Ok(Err(_)) => {

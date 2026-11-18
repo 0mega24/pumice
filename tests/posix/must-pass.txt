@@ -71,6 +71,7 @@
 2.5/at-zero
 2.5/export-needed
 2.5/positional
+2.5/shell-vars
 2.5/star-quoted
 2.6.1/tilde-quoted
 2.6.2/alternative

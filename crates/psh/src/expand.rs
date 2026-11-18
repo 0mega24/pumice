@@ -3,7 +3,7 @@
 use psh_syntax::{Modifier, Parameter, Word, WordPart};
 
 use crate::field::{Field, Origin};
-use crate::shell::{Flow, Shell, unsupported};
+use crate::shell::{DEFAULT_IFS, Flow, Shell, unsupported};
 use crate::{dollar, param};
 
 /// The expansion steps that a word gets (0023).
@@ -16,9 +16,6 @@ pub(crate) enum Mode {
     /// and pattern words: one field. Its origins stay for the pattern matcher.
     Single,
 }
-
-/// The value of `IFS` when it is not set (XCU 2.5.3).
-const DEFAULT_IFS: &[u8] = b" \t\n";
 
 /// The fields of one word while its parts expand. A field break (`"$@"`) moves `field` to
 /// `done`.

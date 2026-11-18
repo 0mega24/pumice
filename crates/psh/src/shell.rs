@@ -47,6 +47,9 @@ pub(crate) struct Var {
     pub(crate) readonly: bool,
 }
 
+/// The value of `IFS` at startup, and its effect when it is not set (XCU 2.5.3).
+pub(crate) const DEFAULT_IFS: &[u8] = b" \t\n";
+
 /// True when `name` is a valid variable name: a letter or `_`, then letters, digits and `_`
 /// (XCU 3.235).
 pub(crate) fn is_name(name: &[u8]) -> bool {
@@ -66,13 +69,17 @@ impl Shell {
 
     /// Sets the variable `name` to `value`. With `set -a` the variable is exported.
     pub(crate) fn set_var(&mut self, name: &[u8], value: Vec<u8>) -> Result<(), ReadOnly> {
-        let allexport = self.options.allexport;
-        let var = self.vars.entry(name.to_vec()).or_default();
-        if var.readonly {
-            return Err(ReadOnly);
+        let exported = self.options.allexport;
+        if let Some(var) = self.vars.get_mut(name) {
+            if var.readonly {
+                return Err(ReadOnly);
+            }
+            var.value = Some(value);
+            var.exported |= exported;
+        } else {
+            let var = Var { value: Some(value), exported, readonly: false };
+            drop(self.vars.insert(name.to_vec(), var));
         }
-        var.value = Some(value);
-        var.exported |= allexport;
         self.path_changed(name);
         Ok(())
     }
@@ -87,7 +94,7 @@ impl Shell {
         Ok(())
     }
 
-    /// Puts back the variable `name` as it was before a temporary assignment.
+    /// Puts back the variable `name` as it was before an assignment before a command.
     pub(crate) fn restore_var(&mut self, name: Vec<u8>, old: Option<Var>) {
         self.path_changed(&name);
         match old {
@@ -104,7 +111,8 @@ impl Shell {
     }
 
     /// Takes the variables of the environment `entries` (`name=value`) as exported variables.
-    /// An entry with no `=` or with a name that is not valid is not a variable (XCU 2.5.3).
+    /// An entry with no `=` or with a name that is not valid is not a variable. `IFS` then gets
+    /// its default value, also when the environment has one (XCU 2.5.3).
     pub(crate) fn import_env<'a>(&mut self, entries: impl Iterator<Item = &'a [u8]>) {
         for entry in entries {
             let Some(at) = entry.iter().position(|&b| b == b'=') else {
@@ -117,6 +125,8 @@ impl Shell {
                 drop(self.vars.insert(name.to_vec(), var));
             }
         }
+        // At startup no variable is read-only, so this assignment can not fail.
+        let _ = self.set_var(b"IFS", DEFAULT_IFS.to_vec());
     }
 
     /// The environment of a child: `name=value` for each exported variable that is set. Made

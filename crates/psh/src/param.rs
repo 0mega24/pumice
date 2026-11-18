@@ -35,24 +35,19 @@ pub(crate) fn expand(
         }
         Modifier::Op { op, colon, word } => match op {
             ParamOp::Default => {
-                if is_missing(sh, param, *colon) {
+                if !push_present(sh, param, *colon, origin, out) {
                     out.append_word(&expand_single(sh, src, word)?, quoted);
-                } else {
-                    push_value(sh, param, origin, out);
                 }
             }
             ParamOp::Assign => {
-                if is_missing(sh, param, *colon) {
+                if !push_present(sh, param, *colon, origin, out) {
                     assign(sh, src, param, word, quoted, out)?;
-                } else {
-                    push_value(sh, param, origin, out);
                 }
             }
             ParamOp::Error => {
-                if is_missing(sh, param, *colon) {
+                if !push_present(sh, param, *colon, origin, out) {
                     return fail_unset(sh, src, param, word);
                 }
-                push_value(sh, param, origin, out);
             }
             ParamOp::Alternative => {
                 if !is_missing(sh, param, *colon) {
@@ -75,9 +70,21 @@ fn is_missing(sh: &Shell, param: &Parameter, colon: bool) -> bool {
     sh.param(&param.name).is_none_or(|value| colon && value.is_empty())
 }
 
-fn push_value(sh: &Shell, param: &Parameter, origin: Origin, out: &mut Field) {
-    if let Some(value) = sh.param(&param.name) {
-        out.push(&value, origin);
+/// Appends the value of `param` when it is not missing (see [`is_missing`]). False when it is
+/// missing, so that the caller uses the word.
+fn push_present(
+    sh: &Shell,
+    param: &Parameter,
+    colon: bool,
+    origin: Origin,
+    out: &mut Field,
+) -> bool {
+    match sh.param(&param.name) {
+        Some(value) if !(colon && value.is_empty()) => {
+            out.push(&value, origin);
+            true
+        }
+        _ => false,
     }
 }
 

@@ -120,6 +120,13 @@ fn the_environment_gives_exported_variables_with_valid_names() {
 }
 
 #[test]
+fn ifs_from_the_environment_gets_the_default_value_and_stays_exported() {
+    let script = "printf '[%s]' \"$IFS\"; env | grep -c '^IFS='";
+    let out = run_with(Command::new(PSH).args(["-c", script]).env("IFS", ":"));
+    assert_eq!(stdout(&out), "[ \t\n]1\n", "as dash: {}", stderr(&out));
+}
+
+#[test]
 fn a_script_with_no_shebang_gets_the_exported_variables() {
     let dir = TempDir::new();
     let script = dir.file("s", b"echo \"[$a] [$b]\"\n", 0o755);
