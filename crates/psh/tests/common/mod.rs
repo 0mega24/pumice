@@ -1,4 +1,4 @@
-//! Helpers of the black-box tests: the binary, run helpers and a temporary folder.
+//! Helpers of the black-box tests: the binary, run helpers and a scratch folder.
 
 use std::fs;
 use std::io::Write;

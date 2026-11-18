@@ -104,6 +104,7 @@
             args
             // {
               inherit cargoArtifacts;
+              nativeCheckInputs = referenceShells;
               inherit (corpus) PUMICE_YASH_TESTS PUMICE_SMOOSH_TESTS;
               meta.mainProgram = "psh";
             }
