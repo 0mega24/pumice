@@ -24,3 +24,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-16 | 0003 review (sys, redir, exec) | Claude Sonnet high | 0 critical/high, 3 medium, 6 low; 5 fixed, 1 filed | - |
 | 2026-11-18 | 0004 lean lints and format (psh-2h0.14) | Claude Sonnet medium | accepted after 2 follow-ups: wrapper -> file cfg(test); mixed comment blocks -> type docs | 0 |
 | 2026-11-18 | 0005.1 syntax tests as tables (psh-2h0.15.1) | Claude Opus high | accepted: syntax tests 3742 -> 1903 lines, 300 -> 56 tests (about 740 rows); 1 API drop, resumed | 0 |
+| 2026-11-18 | 0006 code cleanup (psh-2h0.17) | Claude Sonnet medium | accepted: 8 commits, cap_lints 351 -> 551 caught, 2 test gaps filled, parser under parse/ | 0 |
+| 2026-11-18 | 0007 tooling, CI, sccache (psh-2h0.18) | Claude Sonnet medium | accepted: strict Makefile, quick/fix/prune, nix and actions lints, sccache, GitHub CI | 0 (one permission prompt on a heredoc) |

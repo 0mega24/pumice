@@ -4,7 +4,7 @@ pumice is a POSIX shell in Rust, with bash and zsh extensions, made to be a dail
 `psh`. Modes: interactive (own line editor, Lua config, plugins), script, agent (`--agent`) and restricted
 (profiles with sandbox layers). An optional `|>` pipeline gives structured data and SQL.
 
-Status: M1 (POSIX core). Design, POSIX harness and parser are done; `psh` does not run commands yet.
+Status: M1 (POSIX core). Parser done; `psh` runs scripts with literal and quoted words (S1). Next: S2.
 Plan: docs/roadmap.md. Feature list: docs/v1-checklist.md. Tasks: `bd ready`.
 
 ## Build and test
@@ -13,20 +13,24 @@ The verbs enter the dev shell (`nix develop -c`) when you are not in it. Do not 
 
 | Job | Command |
 |---|---|
-| Merge check (all below) | `make check` |
+| All targets | `make help` |
+| Merge check: quick, then clippy, test, machete, deny in parallel, then mutants | `make check` |
+| No-compile checks (format, comments, spelling): for docs-only changes | `make quick` |
+| Apply every automatic fix, then review `git diff` | `make fix` |
 | Build (debug), run | `make build`; `make run ARGS='-c "echo hi"'` |
 | Test | `make test` (cargo nextest) |
-| Lint | `make lint` (clippy, comments, typos, machete) |
+| Lint | `make lint` (clippy, comments, typos, machete, statix, deadnix, actionlint, zizmor) |
 | Format | `make fmt` / `make fmt-check` |
-| Licenses and advisories; remove build output | `make deny`; `make clean` |
+| Licenses and advisories; remove build output; prune worktrees and merged branches | `make deny`; `make clean`; `make prune` |
 | Mutation tests: of the diff (BASE=origin/main); full | `make mutants`; `make mutants-all` |
 | POSIX suites (yash, smoosh, own); record own expected output from dash | `make posix` (`PSH=path`); `make posix-record` |
 | Nix builds | `nix build .#psh`, `.#psh-static-x86_64`, `.#psh-static-aarch64`; `nix flake check` |
 
 Fast tests for one area (briefs use these, not `make check`): `nix develop -c cargo nextest run -p <crate>`
-(`psh-syntax`, `psh`, `psh-editor`), `PSH_POSIX_SUITES=own make posix`, and `make mutants` (zero missed).
+(`psh-syntax`, `psh`), `PSH_POSIX_SUITES=own make posix`, and `make mutants` (zero missed).
 
-Each worktree builds in its own `target/`. Do not set `CARGO_TARGET_DIR`.
+Each worktree builds in its own `target/`. Do not set `CARGO_TARGET_DIR`. The dev shell sets
+`RUSTC_WRAPPER=sccache`, so all worktrees share compiled dependencies (0025).
 
 ## Folder map
 
@@ -34,7 +38,6 @@ Each worktree builds in its own `target/`. Do not set `CARGO_TARGET_DIR`.
 |---|---|
 | `crates/psh/` | The binary: modes, expansions, executor, builtins, Lua, jobs, policy. `tests/` has black-box tests. |
 | `crates/psh-syntax/` | Lossless lexer, parser and syntax tree. Used by the executor and by highlighting. |
-| `crates/psh-editor/` | Line editor and terminal protocols. |
 | `tests/posix/` | Own POSIX tests by XCU section, the suite runner `run.sh`, the recorder `record.sh`, `skip.txt`. |
 | `Makefile` | Check targets. Lint config: `Cargo.toml [workspace.lints]`, `clippy.toml`, `rustfmt.toml`, `deny.toml`, `typos.toml`, `.cargo/mutants.toml`. |
 | `flake.nix` | Dev shell, packages (native and static musl), checks. |
@@ -68,13 +71,13 @@ A decision record is necessary before you:
 
 ## Orchestration (project part)
 
-- No CI: all checks run locally (0018). Merge check: `make check && nix build .#psh`.
+- Merge check: `make check && nix build .#psh`, locally before each merge. GitHub CI runs the same on each push
+  to `main` (0025); a red run after a merge gets a fix commit.
 - Worktree folder: `../pumice-<id>`, branch `<id>`.
-- A worker runs the fast tests of its area, `make lint` and `make mutants`, once, at the end.
+- Workers also run `make mutants` (zero missed) once, at the end.
 - A brief that adds a feature also fills its Proof cell in docs/v1-checklist.md.
 - Static builds (`.#psh-static-*`) run before a release or when a brief touches `flake.nix` or C dependencies.
 
 ## Session start and end
 
-Start: read AGENTS.md, docs/progress.md, docs/known-issues.md; run `bd ready`. End: one line in
-docs/progress.md and `bd sync`.
+Default.
