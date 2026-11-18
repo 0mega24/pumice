@@ -88,7 +88,7 @@ impl Pattern {
                 _ => {}
             }
             match star {
-                Some((after, tried)) if tried < text.len() => {
+                Some((after, tried)) if text.get(tried).is_some() => {
                     p = after;
                     t = tried + 1;
                     star = Some((after, t));
