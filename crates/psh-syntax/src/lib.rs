@@ -14,7 +14,7 @@ pub use tree::{
     RedirectOp, SimpleCommand, SimpleItem, Word, WordPart,
 };
 
-use parse::{Parser, Step};
+use parse::{Parser, Step, word_from_parts};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Parse {
@@ -66,4 +66,21 @@ pub fn parse_next(src: &str, offset: usize) -> NextCommand {
         errors: parser.errors.into_iter().map(|e| e.locate(src)).collect(),
         end: parser.pos,
     }
+}
+
+/// Parses the text of `$((..))` (0021). The text is read as the body of an unquoted
+/// here-document: `$`, `` ` `` and `\` are special, `"` and `'` are literal, as in dash. Spans are
+/// offsets into `text`.
+///
+/// # Errors
+///
+/// The first syntax error, for example an unclosed `${`.
+pub fn parse_arithmetic(text: &str) -> Result<Word, SyntaxError> {
+    let mut parser = Parser::new(text, 0);
+    parser.eof_incomplete = false;
+    let parts = parser.body_parts(false);
+    if let Some(error) = parser.errors.into_iter().next() {
+        return Err(error.locate(text));
+    }
+    Ok(word_from_parts(0, parts.unwrap_or_default()))
 }

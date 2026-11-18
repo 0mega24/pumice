@@ -190,7 +190,7 @@ impl Parser<'_> {
     }
 
     /// The parts of body text up to the end of the source.
-    fn body_parts(&mut self, strip_tabs: bool) -> PResult<Vec<WordPart>> {
+    pub(crate) fn body_parts(&mut self, strip_tabs: bool) -> PResult<Vec<WordPart>> {
         let mut parts = Vec::new();
         let mut literal = Literal::default();
         let mut line_start = true;

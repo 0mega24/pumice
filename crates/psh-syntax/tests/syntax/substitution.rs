@@ -1,4 +1,4 @@
-use crate::common::{check, check_spans, show, tokens};
+use crate::common::{check, check_spans, show, show_arithmetic, tokens};
 
 const TREES: &[(&str, &str)] = &[
     ("echo $(a; b)", "[echo (cs (; [a] [b]))]"),
@@ -85,4 +85,17 @@ const SPANS: &[(&str, &str, &[&str])] = &[
 #[test]
 fn spans() {
     check_spans(SPANS);
+}
+
+const ARITHMETIC: &[(&str, &str)] = &[
+    ("1 + x", r#""1 + x""#),
+    ("$x * ${y:-2}", r#"(w $x " * " ($ y :- 2))"#),
+    ("$(a) + `b`", r#"(w (cs [a]) " + " (bq "b" [b]))"#),
+    (r#""1" + '2' \$ \a"#, r#"(w "\"1\" + '2' " \$ " \\a")"#),
+    ("${x", "! 1:4 Unexpected expected `}` or a parameter operator, found end of input"),
+];
+
+#[test]
+fn arithmetic_text() {
+    check(show_arithmetic, ARITHMETIC);
 }

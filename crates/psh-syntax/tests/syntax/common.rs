@@ -2,6 +2,7 @@ use psh_syntax::{
     AndOr, AndOrOp, CaseItem, CaseTerminator, Command, CompoundCommand, CompoundKind, List,
     ListItem, Modifier, ParamOp, Pipeline, Program, Redirect, RedirectKind, RedirectOp,
     SimpleCommand, SimpleItem, Span, SyntaxError, Token, TokenKind, Word, WordPart, parse,
+    parse_arithmetic,
 };
 
 /// The text of `span` in `src`.
@@ -36,6 +37,14 @@ pub(crate) fn show(src: &str) -> String {
     let tree = print(&parse.program);
     let errors = parse.errors.iter().map(error);
     std::iter::once(tree).filter(|t| !t.is_empty()).chain(errors).collect::<Vec<_>>().join(" ")
+}
+
+/// The word of the arithmetic text `text`, or its error.
+pub(crate) fn show_arithmetic(text: &str) -> String {
+    match parse_arithmetic(text) {
+        Ok(word) => Printer::default().word(&word),
+        Err(e) => error(&e),
+    }
 }
 
 pub(crate) fn print(program: &Program) -> String {

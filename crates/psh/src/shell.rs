@@ -14,6 +14,9 @@ pub(crate) struct Shell {
     /// The exit status of the last pipeline (`$?`).
     pub(crate) status: u8,
 
+    /// The exit status of the last command substitution of the current command (XCU 2.9.1.1).
+    pub(crate) subst_status: u8,
+
     /// The options from the command line.
     pub(crate) options: Options,
 

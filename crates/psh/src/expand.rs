@@ -4,7 +4,7 @@ use psh_syntax::{Modifier, Parameter, Word, WordPart};
 
 use crate::field::{Field, Origin};
 use crate::shell::{DEFAULT_IFS, Flow, Shell, unsupported};
-use crate::{dollar, param};
+use crate::{arith, dollar, param, subst};
 
 /// The expansion steps that a word gets (0023).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -99,15 +99,23 @@ fn expand_part(
             expand_positional(sh, is_at(p), quoted, mode, words);
         }
         WordPart::Parameter(p) => param::expand(sh, src, p, quoted, field)?,
-        WordPart::CommandSubstitution(span, _) => {
-            return unsupported(src, span.start, "command substitution");
+        WordPart::CommandSubstitution(span, program) => {
+            field.push(&subst::output(sh, src, span.start, program)?, origin(quoted));
         }
-        WordPart::Backquoted(b) => return unsupported(src, b.span.start, "command substitution"),
-        WordPart::Arithmetic(span, _) => {
-            return unsupported(src, span.start, "arithmetic expansion");
+        // The spans of a backquoted program are offsets into its own text.
+        WordPart::Backquoted(b) => {
+            field.push(&subst::output(sh, &b.text, 0, &b.program)?, origin(quoted));
+        }
+        WordPart::Arithmetic(span, text) => {
+            field.push(&arith::expand(sh, src, span.start, text)?, origin(quoted));
         }
     }
     Ok(())
+}
+
+/// The origin of the bytes of an expansion, inside double quotes or not.
+const fn origin(quoted: bool) -> Origin {
+    if quoted { Origin::Quoted } else { Origin::Expanded }
 }
 
 /// True for `$@` (also `${@}`).
@@ -125,7 +133,7 @@ fn is_positional_list(param: &Parameter) -> bool {
 /// parameters are joined by the first byte of `IFS`. Otherwise each parameter is a field: the
 /// field breaks are made here, and the split of unquoted ones is made later.
 fn expand_positional(sh: &Shell, at: bool, quoted: bool, mode: Mode, words: &mut Words) {
-    let origin = if quoted { Origin::Quoted } else { Origin::Expanded };
+    let origin = origin(quoted);
     if mode == Mode::Single || (quoted && !at) {
         let separator = match sh.var(b"IFS") {
             None => b" ",

@@ -77,9 +77,6 @@ fn parameter_forms() {
 #[test]
 fn a_feature_of_a_later_slice_is_an_error() {
     for (script, feature) in [
-        ("echo $(true)", "command substitution"),
-        ("echo \"`true`\"", "command substitution"),
-        ("echo $((1))", "arithmetic expansion"),
         ("echo ~", "tilde expansion"),
         ("echo a*", "pathname expansion"),
         ("echo a?", "pathname expansion"),

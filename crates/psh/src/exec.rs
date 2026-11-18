@@ -178,6 +178,7 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
 
 /// Runs a simple command (XCU 2.9.1).
 fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
+    sh.subst_status = 0;
     let mut argv = Vec::new();
     let mut assignments = Vec::new();
     let mut redirects = Vec::new();
@@ -192,7 +193,11 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         }
     }
     let Some(name) = argv.first() else {
-        return redir::with_saved(sh, src, &redirects, false, |sh| assign(sh, src, &assignments));
+        // With no command name, the status is that of the last command substitution.
+        return redir::with_saved(sh, src, &redirects, false, |sh| {
+            assign(sh, src, &assignments)?;
+            Ok(sh.subst_status)
+        });
     };
     let offset = simple.span.start;
     if let Some(builtin) = Builtin::find(name) {

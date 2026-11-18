@@ -1,5 +1,6 @@
 //! psh, the pumice shell.
 
+mod arith;
 mod builtin;
 mod dollar;
 mod exec;
@@ -10,6 +11,7 @@ mod pattern;
 mod redir;
 mod script;
 mod shell;
+mod subst;
 mod sys;
 
 use std::ffi::{OsStr, OsString};
