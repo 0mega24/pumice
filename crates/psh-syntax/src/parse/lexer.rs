@@ -1,5 +1,5 @@
 use crate::error::{ErrorKind, RawError};
-use crate::heredoc::HereDocs;
+use crate::parse::heredoc::HereDocs;
 use crate::token::{Span, Token, TokenKind};
 
 /// Nesting depth at which the parser stops with [`ErrorKind::TooDeep`]. The recursion uses

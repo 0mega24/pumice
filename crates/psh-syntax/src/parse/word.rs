@@ -1,4 +1,4 @@
-use crate::lexer::{PResult, Parser, is_delimiter};
+use crate::parse::lexer::{PResult, Parser, is_delimiter};
 use crate::token::{Span, TokenKind};
 use crate::tree::{Word, WordPart};
 

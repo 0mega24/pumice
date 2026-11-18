@@ -1,10 +1,10 @@
-use crate::lexer::{PResult, Parser, Stop};
+use crate::parse::lexer::{PResult, Parser, Stop};
+use crate::parse::word::Literal;
 use crate::token::{Span, TokenKind};
 use crate::tree::{
     CaseClause, Command, CompoundCommand, CompoundKind, ForClause, HereDoc, IfClause, List,
     LoopClause, Modifier, Pipeline, Program, Redirect, RedirectKind, SimpleItem, Word, WordPart,
 };
-use crate::word::Literal;
 
 /// A here-document whose body has not been read yet.
 #[derive(Debug)]

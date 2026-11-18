@@ -1,8 +1,8 @@
 use crate::error::ErrorKind;
-use crate::lexer::{PResult, Parser, is_name};
+use crate::parse::lexer::{PResult, Parser, is_name};
+use crate::parse::word::{WordMode, word_from_parts};
 use crate::token::{Span, TokenKind};
 use crate::tree::{Modifier, ParamOp, Parameter, Word, WordPart};
-use crate::word::{WordMode, word_from_parts};
 
 impl Parser<'_> {
     /// `$name`, `$1` or a special parameter such as `$@` (XCU 2.6.2). A digit after `$` is one

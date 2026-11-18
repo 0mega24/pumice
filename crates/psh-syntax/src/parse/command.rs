@@ -1,12 +1,12 @@
 use crate::error::ErrorKind;
-use crate::lexer::{Op, PResult, Parser, Stop, is_name};
+use crate::parse::lexer::{Op, PResult, Parser, Stop, is_name};
+use crate::parse::word::{WordMode, word_from_parts};
 use crate::token::{Span, TokenKind};
 use crate::tree::{
     AndOr, AndOrOp, Assignment, CaseClause, CaseItem, CaseTerminator, Command, CompoundCommand,
     CompoundKind, ForClause, FunctionDefinition, IfClause, List, ListItem, LoopClause, Pipeline,
     Program, Redirect, RedirectKind, RedirectOp, SimpleCommand, SimpleItem, Word, WordPart,
 };
-use crate::word::{WordMode, word_from_parts};
 
 /// The result of one top-level step of the parser.
 #[derive(Debug)]

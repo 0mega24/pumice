@@ -1,14 +1,9 @@
 //! Lexer, parser and syntax tree for psh.
 
-mod command;
 mod error;
-mod heredoc;
-mod lexer;
-mod param;
-mod subst;
+mod parse;
 mod token;
 mod tree;
-mod word;
 
 pub use error::{ErrorKind, SyntaxError};
 pub use token::{Span, Token, TokenKind};
@@ -19,8 +14,7 @@ pub use tree::{
     RedirectOp, SimpleCommand, SimpleItem, Word, WordPart,
 };
 
-use command::Step;
-use lexer::Parser;
+use parse::{Parser, Step};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Parse {

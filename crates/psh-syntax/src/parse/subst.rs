@@ -1,5 +1,5 @@
 use crate::error::RawError;
-use crate::lexer::{Op, PResult, Parser, Stop};
+use crate::parse::lexer::{Op, PResult, Parser, Stop};
 use crate::token::{Span, TokenKind};
 use crate::tree::{Backquoted, Program, WordPart};
 
