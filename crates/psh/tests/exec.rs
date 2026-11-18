@@ -47,9 +47,10 @@ fn statuses_and_messages() {
 /// The home folder of `root` on this host: the hosts differ, so no suite case names it.
 #[test]
 fn tilde_of_a_known_user() {
-    let passwd = Command::new("getent").args(["passwd", "root"]).output().expect("getent runs");
-    let line = String::from_utf8(passwd.stdout).expect("passwd entry is text");
-    let home = line.trim_end().split(':').nth(5).expect("home field").to_owned();
+    // `getent` is not in the Nix build sandbox; root is always in /etc/passwd.
+    let passwd = std::fs::read_to_string("/etc/passwd").expect("/etc/passwd is text");
+    let line = passwd.lines().find(|l| l.starts_with("root:")).expect("root entry");
+    let home = line.split(':').nth(5).expect("home field").to_owned();
     let script = "HOME=/h; echo ~root ~root/x; x=a:~root:~root/b; echo \"$x\"";
     let out = run(script);
     assert_eq!(stdout(&out), format!("{home} {home}/x\na:{home}:{home}/b\n"));
