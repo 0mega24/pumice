@@ -44,10 +44,38 @@ fn statuses_and_messages() {
 }
 
 #[test]
+fn parameter_forms() {
+    let rows: &[Row] = &[
+        ("x=hello; echo ${#x} ${#nope}", "5 0\n", 0, ""),
+        (
+            "x=; echo \"[${x-a}][${x:-a}][${nope-a}][${nope:-a}][${x=a}][${x:=b}]\"",
+            "[][a][a][a][][b]\n",
+            0,
+            "",
+        ),
+        ("echo ${nope=a b}; echo $nope", "a b\na b\n", 0, ""),
+        ("echo ${nope:=a}; echo ${nope=b}; echo $nope", "a\na\na\n", 0, ""),
+        ("echo ${1=x}; echo no", "", 2, "1: bad variable name"),
+        ("echo ${nope?}; echo no", "", 2, "nope: parameter not set"),
+        ("echo ${nope?$HOME}; echo no", "", 2, "nope: "),
+        ("y=why; echo ${nope:?$y text}; echo no", "", 2, "nope: why text"),
+        ("x=; echo \"[${x?m}]\"; echo ${x:?m}; echo no", "[]\n", 2, "x: m"),
+        ("x=1; echo ${x?m}${x:?m}", "11\n", 0, ""),
+        ("x=; echo \"[${x+w}][${x:+w}][${nope+w}][${nope:+w}]\"", "[w][][][]\n", 0, ""),
+        ("x=a.b.c; echo ${x#*.} ${x##*.} ${x%.*} ${x%%.*}", "b.c c a.b a\n", 0, ""),
+        ("x=abc; echo ${x#} ${x%%} ${x#?} ${x%[b-c]} ${x#[!a]}", "abc abc bc ab abc\n", 0, ""),
+        ("x='a*b'; echo ${x#'a*'} ${x#a\\*}", "b b\n", 0, ""),
+        ("echo ${@-a}${*:-b}", "b\n", 0, ""),
+        ("echo ${x-${nope?m}}; echo no", "", 2, "nope: m"),
+        ("x=1; echo ${x-${nope?m}}", "1\n", 0, ""),
+        ("echo \"${nope-a  b}\" ${nope-\"c  d\"}", "a  b c  d\n", 0, ""),
+    ];
+    check_rows(&[], rows);
+}
+
+#[test]
 fn a_feature_of_a_later_slice_is_an_error() {
     for (script, feature) in [
-        ("echo ${#x}; echo no", "${#parameter}"),
-        ("echo \"${x-a}\"", "${parameter op word}"),
         ("echo $(true)", "command substitution"),
         ("echo \"`true`\"", "command substitution"),
         ("echo $((1))", "arithmetic expansion"),

@@ -88,6 +88,16 @@ impl Field {
     pub(crate) fn into_bytes(self) -> Vec<u8> {
         self.bytes
     }
+
+    /// Appends `word`, the expansion of the word of `${v-word}`: unquoted bytes get the origin
+    /// `Expanded`, so that field splitting reads them later. With `quoted`, all bytes are `Quoted`.
+    pub(crate) fn append_word(&mut self, word: &Self, quoted: bool) {
+        self.bytes.extend_from_slice(&word.bytes);
+        self.origin.extend(word.origin.iter().map(|&o| {
+            if quoted || o == Origin::Quoted { Origin::Quoted } else { Origin::Expanded }
+        }));
+        self.quoted_part |= word.quoted_part;
+    }
 }
 
 #[cfg(test)]

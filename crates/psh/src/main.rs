@@ -6,6 +6,7 @@ mod exec;
 mod expand;
 mod field;
 mod param;
+mod pattern;
 mod redir;
 mod script;
 mod shell;
