@@ -44,6 +44,17 @@ fn statuses_and_messages() {
     check_rows(&[], rows);
 }
 
+/// The home folder of `root` on this host: the hosts differ, so no suite case names it.
+#[test]
+fn tilde_of_a_known_user() {
+    let passwd = Command::new("getent").args(["passwd", "root"]).output().expect("getent runs");
+    let line = String::from_utf8(passwd.stdout).expect("passwd entry is text");
+    let home = line.trim_end().split(':').nth(5).expect("home field").to_owned();
+    let script = "HOME=/h; echo ~root ~root/x; x=a:~root:~root/b; echo \"$x\"";
+    let out = run(script);
+    assert_eq!(stdout(&out), format!("{home} {home}/x\na:{home}:{home}/b\n"));
+}
+
 #[test]
 fn parameter_forms() {
     let rows: &[Row] = &[
@@ -77,7 +88,6 @@ fn parameter_forms() {
 #[test]
 fn a_feature_of_a_later_slice_is_an_error() {
     for (script, feature) in [
-        ("echo ~", "tilde expansion"),
         ("echo a*", "pathname expansion"),
         ("echo a?", "pathname expansion"),
         ("echo [ab]", "pathname expansion"),

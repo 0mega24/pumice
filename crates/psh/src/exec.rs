@@ -13,7 +13,7 @@ use psh_syntax::{
 };
 
 use crate::builtin::Builtin;
-use crate::expand::{Mode, expand, expand_single};
+use crate::expand::{Mode, expand, expand_assignment};
 use crate::field::Field;
 use crate::shell::{Exec, Flow, Shell, Var, child_status, report, unsupported};
 use crate::{redir, script, sys};
@@ -152,6 +152,7 @@ fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
 fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
     let offset = compound.span.start;
     let redirects: Vec<&Redirect> = compound.redirects.iter().collect();
+    let redirects = redir::expand(sh, src, &redirects)?;
     match &compound.kind {
         CompoundKind::BraceGroup(list) => {
             redir::with_saved(sh, src, &redirects, false, |sh| run_list(sh, src, list))
@@ -192,6 +193,8 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
             SimpleItem::Redirect(redirect) => redirects.push(redirect),
         }
     }
+    // The targets expand after the words and before the assignments, in the shell, as in dash.
+    let redirects = redir::expand(sh, src, &redirects)?;
     let Some(name) = argv.first() else {
         // With no command name, the status is that of the last command substitution.
         return redir::with_saved(sh, src, &redirects, false, |sh| {
@@ -243,7 +246,7 @@ fn assign_temporary(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> R
     let mut saved = Vec::with_capacity(assignments.len());
     for assignment in assignments {
         let name = assignment.name.as_bytes();
-        let value = expand_single(sh, src, &assignment.value)?.into_bytes();
+        let value = expand_assignment(sh, src, &assignment.value)?.into_bytes();
         let old = sh.vars.get(name).cloned();
         if sh.set_var(name, value).is_err() {
             return read_only(src, assignment);
@@ -260,7 +263,7 @@ fn assign_temporary(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> R
 /// variable ends the shell, as in dash.
 fn assign(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> Exec {
     for assignment in assignments {
-        let value = expand_single(sh, src, &assignment.value)?.into_bytes();
+        let value = expand_assignment(sh, src, &assignment.value)?.into_bytes();
         if sh.set_var(assignment.name.as_bytes(), value).is_err() {
             return read_only(src, assignment);
         }

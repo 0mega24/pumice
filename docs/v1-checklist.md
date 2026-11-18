@@ -9,9 +9,9 @@ exists and passes. Workers replace `-` with the test path.
 | M1 | Parser for all of XCU 2.10 grammar, errors with line and column | `crates/psh-syntax/tests/syntax/` (`errors.rs` for line and column) |
 | M1 | Quoting: backslash, single, double, `$'..'` (XCU 2.2) | `tests/posix/2.2/`, `crates/psh/src/dollar.rs` tests, `crates/psh/tests/exec.rs` |
 | M1 | Parameter expansion, all XCU 2.6.2 forms | `tests/posix/2.6.2/`, `crates/psh/tests/exec.rs` (`parameter_forms`), `crates/psh/src/pattern/tests.rs` |
-| M1 | Command substitution `$(..)` and backquotes | - |
+| M1 | Command substitution `$(..)` and backquotes | `tests/posix/2.6.3/`, `tests/posix/2.7/` (redirection targets, here-documents) |
 | M1 | Arithmetic expansion `$(( ))` with checked arithmetic | - |
-| M1 | Tilde expansion, field splitting with `IFS`, pathname expansion, quote removal | field splitting: `tests/posix/2.6.5/`, `tests/posix/2.5/`, `crates/psh/src/field/tests.rs`; the rest - |
+| M1 | Tilde expansion, field splitting with `IFS`, pathname expansion, quote removal | tilde: `tests/posix/2.6.1/`, `crates/psh/tests/exec.rs`; field splitting: `tests/posix/2.6.5/`, `tests/posix/2.5/`, `crates/psh/src/field/tests.rs`; the rest - |
 | M1 | Simple commands, pipelines, `&&`/`\|\|`, lists, `&`, subshells, groups | `tests/posix/2.9.1/`-`2.9.4/`, `tests/posix/2.14/`, `crates/psh/tests/exec.rs` |
 | M1 | `if`, `while`, `until`, `for`, `case` (with `;&`), functions | - |
 | M1 | Redirections: `<`, `>`, `>>`, `>\|`, `<>`, `<&`, `>&`, here documents | - |

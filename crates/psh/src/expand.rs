@@ -4,7 +4,7 @@ use psh_syntax::{Modifier, Parameter, Word, WordPart};
 
 use crate::field::{Field, Origin};
 use crate::shell::{DEFAULT_IFS, Flow, Shell, unsupported};
-use crate::{arith, dollar, param, subst};
+use crate::{arith, dollar, param, subst, sys};
 
 /// The expansion steps that a word gets (0023).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,15 +32,26 @@ pub(crate) fn expand(
     word: &Word,
     mode: Mode,
 ) -> Result<Vec<Field>, Flow> {
+    expand_word(sh, src, word, (mode, false))
+}
+
+/// Expands `word`; with `assignment`, a tilde-prefix also starts after each `:` (XCU 2.6.1).
+fn expand_word(
+    sh: &mut Shell,
+    src: &str,
+    word: &Word,
+    (mode, assignment): (Mode, bool),
+) -> Result<Vec<Field>, Flow> {
     let mut words = Words::default();
     for (index, part) in word.parts.iter().enumerate() {
-        if index == 0
-            && let WordPart::Literal(span, text) = part
-            && text.starts_with('~')
+        if let WordPart::Literal(_, text) = part
+            && text.contains('~')
         {
-            return unsupported(src, span.start, "tilde expansion");
+            let place = TildePlace { start: index == 0, end: index + 1 == word.parts.len() };
+            tilde(sh, text, place, assignment, &mut words.field);
+        } else {
+            expand_part(sh, src, part, (false, mode), &mut words)?;
         }
-        expand_part(sh, src, part, (false, mode), &mut words)?;
     }
     words.done.push(words.field);
     if mode == Mode::Single {
@@ -62,6 +73,71 @@ pub(crate) fn expand(
 /// Expands `word` to one field ([`Mode::Single`]).
 pub(crate) fn expand_single(sh: &mut Shell, src: &str, word: &Word) -> Result<Field, Flow> {
     Ok(expand(sh, src, word, Mode::Single)?.pop().unwrap_or_default())
+}
+
+/// Expands the value of an assignment to one field ([`Mode::Single`]).
+pub(crate) fn expand_assignment(sh: &mut Shell, src: &str, word: &Word) -> Result<Field, Flow> {
+    Ok(expand_word(sh, src, word, (Mode::Single, true))?.pop().unwrap_or_default())
+}
+
+/// Expands the body of a here-document as in double quotes (XCU 2.7.4).
+pub(crate) fn expand_body(sh: &mut Shell, src: &str, body: &[WordPart]) -> Result<Vec<u8>, Flow> {
+    let mut words = Words::default();
+    for part in body {
+        expand_part(sh, src, part, (true, Mode::Single), &mut words)?;
+    }
+    Ok(words.field.into_bytes())
+}
+
+/// Where an unquoted text is in its word.
+#[derive(Debug, Clone, Copy)]
+struct TildePlace {
+    /// The text starts the word.
+    start: bool,
+
+    /// Nothing follows the text in the word, so a tilde-prefix can end with it.
+    end: bool,
+}
+
+/// Appends the unquoted `text` and expands its tilde-prefixes (XCU 2.6.1). A prefix runs from `~`
+/// to the first `/` (in an assignment also `:`); a quoted or expanded part after it, in the same
+/// word, ends the chance. `HOME` unset, or a user that does not exist, leaves the text as it is.
+fn tilde(sh: &Shell, text: &str, place: TildePlace, assignment: bool, field: &mut Field) {
+    let mut rest = text;
+    let mut start = place.start;
+    while !rest.is_empty() {
+        if start
+            && rest.starts_with('~')
+            && let Some(stop) = rest
+                .find(|c| c == '/' || (assignment && c == ':'))
+                .or(place.end.then_some(rest.len()))
+            && let Some(home) = home(sh, rest.get(1..stop).unwrap_or_default())
+        {
+            // An empty `HOME` gives no byte: pushing nothing keeps the word from being a field.
+            if !home.is_empty() {
+                field.push(&home, Origin::Quoted);
+            }
+            rest = rest.get(stop..).unwrap_or_default();
+            start = false;
+            continue;
+        }
+        let cut =
+            if assignment { rest.find(':').map_or(rest.len(), |i| i + 1) } else { rest.len() };
+        let (run, after) = rest.split_at(cut);
+        field.push(run.as_bytes(), Origin::Literal);
+        // Without `assignment` the run is all of the text, and the loop ends.
+        start = run.ends_with(':');
+        rest = after;
+    }
+}
+
+/// The folder for the tilde-prefix `name`: the value of `HOME` when empty, else the home folder
+/// of the user.
+fn home(sh: &Shell, name: &str) -> Option<Vec<u8>> {
+    if name.is_empty() {
+        return sh.var(b"HOME").map(<[u8]>::to_vec);
+    }
+    sys::home_of(name)
 }
 
 /// Appends the expansion of `part`. `quoted` is true inside double quotes.
