@@ -96,7 +96,7 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
             match sys::pipe() {
                 Ok((read, write)) => (Some(read), Some(write)),
                 Err(err) => {
-                    report(src, start(command), format_args!("pipe: {err}"));
+                    report(src, command.span().start, format_args!("pipe: {err}"));
                     failed = true;
                     break;
                 }
@@ -114,7 +114,7 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
                 if let Some(fd) = fd
                     && let Err(err) = sys::move_fd(fd, target)
                 {
-                    report(src, start(command), format_args!("pipe: {err}"));
+                    report(src, command.span().start, format_args!("pipe: {err}"));
                     return 2;
                 }
             }
@@ -123,27 +123,19 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
         match started {
             Ok(child) => children.push(child),
             Err(err) => {
-                report(src, start(command), format_args!("fork: {err}"));
+                report(src, command.span().start, format_args!("fork: {err}"));
                 failed = true;
                 break;
             }
         }
         input = next_input;
     }
-    let offset = commands.last().map_or(0, start);
+    let offset = commands.last().map_or(0, |c| c.span().start);
     let mut status = 0;
     for child in children {
         status = wait(src, offset, &child);
     }
     if failed { 2 } else { status }
-}
-
-const fn start(command: &Command) -> usize {
-    match command {
-        Command::Simple(simple) => simple.span.start,
-        Command::Compound(compound) => compound.span.start,
-        Command::Function(function) => function.span.start,
-    }
 }
 
 fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {

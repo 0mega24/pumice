@@ -238,7 +238,7 @@ impl Parser<'_> {
             commands.push(self.command()?);
             self.progress(before)?;
         }
-        let end = commands.last().map_or(start, |c| command_span(c).end);
+        let end = commands.last().map_or(start, |c| c.span().end);
         Ok(Pipeline { span: span_of(start, end), negated, commands })
     }
 
@@ -550,14 +550,6 @@ fn list_span(items: &[ListItem]) -> Span {
     match (items.first(), items.last()) {
         (Some(first), Some(last)) => span_of(first.span.start, last.span.end),
         _ => Span::default(),
-    }
-}
-
-pub(crate) const fn command_span(command: &Command) -> Span {
-    match command {
-        Command::Simple(c) => c.span,
-        Command::Compound(c) => c.span,
-        Command::Function(f) => f.span,
     }
 }
 

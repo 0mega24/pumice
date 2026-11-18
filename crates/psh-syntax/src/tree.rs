@@ -69,6 +69,18 @@ pub enum Command {
     Function(FunctionDefinition),
 }
 
+impl Command {
+    /// The source range of the whole command.
+    #[must_use]
+    pub const fn span(&self) -> Span {
+        match self {
+            Self::Simple(c) => c.span,
+            Self::Compound(c) => c.span,
+            Self::Function(f) => f.span,
+        }
+    }
+}
+
 /// A simple command (XCU 2.9.1).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SimpleCommand {
