@@ -30,11 +30,11 @@ fn errors_of_redirections() {
         ("exec <nope; echo after", "", 2, ""),
         ("exit 3 <nope; echo after", "", 2, ""),
         (": 7>f; echo a >&7", "", 2, ""), // fd 7 is closed again after the command
-        ("cat <<EOF\n$x\nEOF\n", "", 2, "parameter expansion: not supported yet"),
+        ("x=a; cat <<EOF\n$x\nEOF\n", "a\n", 0, ""),
         ("cat <<EOF\n$(x)\nEOF\n", "", 2, "command substitution: not supported yet"),
         ("cat <<EOF\n`x`\nEOF\n", "", 2, "command substitution: not supported yet"),
         ("cat <<EOF\n$((1))\nEOF\n", "", 2, "arithmetic expansion: not supported yet"),
-        ("echo a >$x", "", 2, "parameter expansion: not supported yet"),
+        ("x=f; echo a >$x; cat f", "a\n", 0, ""),
     ];
     check_rows(&[], rows);
 }

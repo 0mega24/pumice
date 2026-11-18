@@ -1,7 +1,7 @@
 //! Built-in utilities (XCU 2.15).
 
 use crate::exec::{exec_external, search};
-use crate::shell::{Exec, Flow, Shell, report};
+use crate::shell::{Exec, Flow, Shell, report, unsupported};
 
 /// A built-in utility. All of these are special built-ins (XCU 2.15): the command search finds
 /// them before `PATH`, and an error in one makes a non-interactive shell exit.
@@ -10,6 +10,7 @@ pub(crate) enum Builtin {
     Colon,
     Exec,
     Exit,
+    Set,
 }
 
 impl Builtin {
@@ -18,6 +19,7 @@ impl Builtin {
             b":" => Some(Self::Colon),
             b"exec" => Some(Self::Exec),
             b"exit" => Some(Self::Exit),
+            b"set" => Some(Self::Set),
             _ => None,
         }
     }
@@ -29,6 +31,7 @@ impl Builtin {
             Self::Colon => Ok(0),
             Self::Exec => exec(sh, src, offset, operands),
             Self::Exit => exit(sh, src, offset, operands),
+            Self::Set => set(sh, src, offset, operands),
         }
     }
 }
@@ -64,4 +67,15 @@ fn parse_status(arg: &[u8]) -> Option<u8> {
         let digit = b.is_ascii_digit().then(|| b - b'0')?;
         Some(acc.wrapping_mul(10).wrapping_add(digit))
     })
+}
+
+/// `set [--] argument...`: replaces the positional parameters with the arguments.
+fn set(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
+    let params = match args.split_first() {
+        Some((first, rest)) if first == b"--" => rest,
+        Some((first, _)) if !first.starts_with(b"-") && !first.starts_with(b"+") => args,
+        _ => return unsupported(src, offset, "set option"),
+    };
+    sh.positional = params.to_vec();
+    Ok(0)
 }

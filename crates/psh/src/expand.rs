@@ -2,41 +2,79 @@
 
 use psh_syntax::{Word, WordPart};
 
-use crate::dollar;
 use crate::field::{Field, Origin};
+use crate::shell::{Flow, Shell, unsupported};
+use crate::{dollar, param};
 
-/// A word part or a form that the shell can not expand yet.
+/// The expansion steps that a word gets (0023).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Unsupported {
-    /// The byte offset of the part in the source.
-    pub(crate) offset: usize,
+pub(crate) enum Mode {
+    /// All steps, for command words: zero or more fields.
+    Fields,
 
-    /// The name of the feature, for the error message.
-    pub(crate) feature: &'static str,
+    /// No field splitting and no pathname expansion, for assignment values, redirection targets
+    /// and pattern words: one field. Its origins stay for the pattern matcher.
+    Single,
 }
 
-/// Expands `word` to one field.
-pub(crate) fn expand(word: &Word) -> Result<Field, Unsupported> {
-    let mut field = Field::default();
+/// The fields of one word while its parts expand. A field break (`"$@"`) moves `field` to
+/// `done`.
+#[derive(Debug, Default)]
+struct Words {
+    done: Vec<Field>,
+    field: Field,
+}
+
+/// Expands `word`. An expansion error is written, and the result is the change of control flow.
+pub(crate) fn expand(
+    sh: &mut Shell,
+    src: &str,
+    word: &Word,
+    mode: Mode,
+) -> Result<Vec<Field>, Flow> {
+    let mut words = Words::default();
     for (index, part) in word.parts.iter().enumerate() {
-        if let WordPart::Literal(span, text) = part {
-            if index == 0 && text.starts_with('~') {
-                return Err(unsupported(span.start, "tilde expansion"));
-            }
-            if is_pattern(text) {
-                return Err(unsupported(span.start, "pathname expansion"));
-            }
-            field.push(text.as_bytes(), Origin::Literal);
-        } else {
-            quoted_part(&mut field, part)?;
+        if index == 0
+            && let WordPart::Literal(span, text) = part
+            && text.starts_with('~')
+        {
+            return unsupported(src, span.start, "tilde expansion");
+        }
+        expand_part(sh, src, part, false, &mut words)?;
+    }
+    words.done.push(words.field);
+    if mode == Mode::Single {
+        return Ok(words.done);
+    }
+    let mut fields = Vec::with_capacity(words.done.len());
+    for field in words.done {
+        if is_pattern(&field) {
+            return unsupported(src, word.span.start, "pathname expansion");
+        }
+        // An unquoted expansion that is empty gives no field; `""` gives one.
+        if !field.parts().0.is_empty() || field.has_quoted_part() {
+            fields.push(field);
         }
     }
-    Ok(field)
+    Ok(fields)
 }
 
-/// Appends a part that is quoted or inside double quotes.
-fn quoted_part(field: &mut Field, part: &WordPart) -> Result<(), Unsupported> {
+/// Expands `word` to one field ([`Mode::Single`]).
+pub(crate) fn expand_single(sh: &mut Shell, src: &str, word: &Word) -> Result<Field, Flow> {
+    Ok(expand(sh, src, word, Mode::Single)?.pop().unwrap_or_default())
+}
+
+/// Appends the expansion of `part`. `quoted` is true inside double quotes.
+fn expand_part(
+    sh: &mut Shell,
+    src: &str,
+    part: &WordPart,
+    quoted: bool,
+    words: &mut Words,
+) -> Result<(), Flow> {
+    let field = &mut words.field;
     match part {
+        WordPart::Literal(_, text) if !quoted => field.push(text.as_bytes(), Origin::Literal),
         WordPart::Literal(_, text) | WordPart::SingleQuoted(_, text) => {
             field.mark_quoted();
             field.push(text.as_bytes(), Origin::Quoted);
@@ -47,32 +85,40 @@ fn quoted_part(field: &mut Field, part: &WordPart) -> Result<(), Unsupported> {
         WordPart::DoubleQuoted(_, parts) => {
             field.mark_quoted();
             for inner in parts {
-                quoted_part(field, inner)?;
+                expand_part(sh, src, inner, true, words)?;
             }
         }
         WordPart::DollarSingleQuoted(_, text) => {
             field.mark_quoted();
             field.push(&dollar::decode(text), Origin::Quoted);
         }
-        WordPart::Parameter(p) => return Err(unsupported(p.span.start, "parameter expansion")),
+        WordPart::Parameter(p) => param::expand(sh, src, p, quoted, field)?,
         WordPart::CommandSubstitution(span, _) => {
-            return Err(unsupported(span.start, "command substitution"));
+            return unsupported(src, span.start, "command substitution");
         }
-        WordPart::Backquoted(b) => return Err(unsupported(b.span.start, "command substitution")),
+        WordPart::Backquoted(b) => return unsupported(src, b.span.start, "command substitution"),
         WordPart::Arithmetic(span, _) => {
-            return Err(unsupported(span.start, "arithmetic expansion"));
+            return unsupported(src, span.start, "arithmetic expansion");
         }
     }
     Ok(())
 }
 
-const fn unsupported(offset: usize, feature: &'static str) -> Unsupported {
-    Unsupported { offset, feature }
-}
-
-/// True when unquoted `text` has a pattern character, so that pathname expansion applies
-/// (XCU 2.13): `*`, `?`, or `[` with a `]` after it.
-fn is_pattern(text: &str) -> bool {
-    text.contains(['*', '?'])
-        || text.find('[').is_some_and(|i| text.get(i..).is_some_and(|t| t.contains(']')))
+/// True when `field` has a pattern character that is not quoted, so that pathname expansion
+/// applies (XCU 2.13): `*`, `?`, or `[` with a `]` after it.
+fn is_pattern(field: &Field) -> bool {
+    let (bytes, origin) = field.parts();
+    let mut open = false;
+    for (&b, &o) in bytes.iter().zip(origin) {
+        if o == Origin::Quoted {
+            continue;
+        }
+        match b {
+            b'*' | b'?' => return true,
+            b'[' => open = true,
+            b']' if open => return true,
+            _ => {}
+        }
+    }
+    false
 }

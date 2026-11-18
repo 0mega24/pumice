@@ -5,13 +5,15 @@ mod dollar;
 mod exec;
 mod expand;
 mod field;
+mod param;
 mod redir;
 mod script;
 mod shell;
 mod sys;
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io::{self, Write};
+use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -21,8 +23,10 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn main() -> ExitCode {
     sys::init();
-    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
-    ExitCode::from(start(&args))
+    let mut args = std::env::args_os();
+    let shell_name = args.next().unwrap_or_default();
+    let rest: Vec<OsString> = args.collect();
+    ExitCode::from(start(&shell_name, &rest))
 }
 
 /// What the command line asks for, after the options.
@@ -37,57 +41,66 @@ struct Invocation<'a> {
     /// `-i`: the shell is interactive.
     interactive: bool,
 
-    /// The first operand, after the options.
-    operand: Option<&'a OsString>,
+    /// The operands, after the options.
+    operands: &'a [OsString],
 }
 
-/// Runs the shell with the command-line arguments `args` (XCU chapter 3 `sh`). Gives the exit
-/// status.
-fn start(args: &[OsString]) -> u8 {
-    let mut sh = Shell::default();
+/// Runs the shell with the command-line arguments `args`; `shell_name` is `argv[0]` (XCU chapter
+/// 3 `sh`). Gives the exit status.
+fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
+    let mut sh =
+        Shell { pid: sys::pid(), name: shell_name.as_bytes().to_vec(), ..Shell::default() };
     let inv = match parse_options(args, &mut sh) {
         Ok(inv) => inv,
         Err(status) => return status,
     };
-    match (inv.command, inv.operand) {
-        (true, Some(text)) => match text.to_str() {
-            Some(src) => script::run(&mut sh, src),
-            None => usage(format_args!("-c: the command is not valid UTF-8")),
-        },
+    match (inv.command, inv.operands.split_first()) {
+        (true, Some((text, rest))) => {
+            if let Some((name, params)) = rest.split_first() {
+                sh.name = name.as_bytes().to_vec();
+                set_positional(&mut sh, params);
+            }
+            match text.to_str() {
+                Some(src) => script::run(&mut sh, src),
+                None => usage(format_args!("-c: the command is not valid UTF-8")),
+            }
+        }
         (true, None) => usage(format_args!("-c: option requires an argument")),
-        (false, Some(file)) if !inv.stdin => script::run_file(Path::new(file)),
+        (false, Some((file, params))) if !inv.stdin => {
+            sh.name = file.as_bytes().to_vec();
+            set_positional(&mut sh, params);
+            script::run_file(&mut sh, Path::new(file))
+        }
         (false, _) => {
             if inv.interactive || sys::stdin_is_terminal() {
                 return usage(format_args!("interactive mode is not available yet"));
             }
+            set_positional(&mut sh, inv.operands);
             script::run_stdin(&mut sh)
         }
     }
+}
+
+fn set_positional(sh: &mut Shell, params: &[OsString]) {
+    sh.positional = params.iter().map(|p| p.as_bytes().to_vec()).collect();
 }
 
 /// Reads the options before the operands. Gives the status to exit with when the shell must stop
 /// at once.
 fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<'a>, u8> {
     let mut inv = Invocation::default();
-    let mut rest = args.iter();
-    while let Some(arg) = rest.next() {
-        let Some(text) = arg.to_str() else {
-            inv.operand = Some(arg);
-            break;
-        };
+    let mut index = 0;
+    while let Some(text) = args.get(index).and_then(|arg| arg.to_str()) {
         if matches!(text, "--version" | "-V") {
             return Err(say(format_args!("psh (pumice) {VERSION}")));
         }
         if matches!(text, "--" | "-") {
-            inv.operand = rest.next();
+            index += 1;
             break;
         }
         let (sign, letters) = match text.split_at_checked(1) {
             Some((sign @ ("-" | "+"), letters)) if !letters.is_empty() => (sign, letters),
-            _ => {
-                inv.operand = Some(arg);
-                break;
-            }
+            _ => break,
         };
         if letters.starts_with('-') {
             return Err(usage(format_args!("{text}: option not supported yet")));
@@ -104,7 +117,9 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
                 }
             }
         }
+        index += 1;
     }
+    inv.operands = args.get(index..).unwrap_or_default();
     Ok(inv)
 }
 

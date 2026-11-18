@@ -8,7 +8,9 @@ use std::path::Path;
 
 use psh_syntax::{HereDoc, Redirect, RedirectKind, RedirectOp, WordPart};
 
-use crate::expand::expand;
+use crate::expand::expand_single;
+use crate::field::{Field, Origin};
+use crate::param;
 use crate::shell::{Exec, Flow, Shell, report, unsupported};
 use crate::sys::{self, Open};
 
@@ -97,7 +99,7 @@ fn raw(fd: &OwnedFd) -> RawFd {
 /// Performs `redirects` in the current process and keeps them: for a child, and for `exec`.
 /// The error is the result that the caller gives.
 pub(crate) fn apply(
-    sh: &Shell,
+    sh: &mut Shell,
     src: &str,
     redirects: &[&Redirect],
     special: bool,
@@ -161,17 +163,14 @@ fn target(redirect: &Redirect) -> Result<RawFd, ()> {
 /// take its number.
 /// A saved copy is not a descriptor that the script can name, as a target or as a source.
 fn perform(
-    sh: &Shell,
+    sh: &mut Shell,
     src: &str,
     redirect: &Redirect,
     saver: Option<&mut Saver>,
 ) -> Result<(), Failure> {
     let offset = redirect.span.start;
-    let held = |fd: RawFd, copies: Option<&Saver>| {
-        sh.saved_fds.contains(&fd) || copies.is_some_and(|copies| copies.holds(fd))
-    };
     let fd = match target(redirect) {
-        Ok(fd) if !held(fd, saver.as_deref()) => fd,
+        Ok(fd) if !held(sh, fd, saver.as_deref()) => fd,
         _ => {
             report(src, offset, format_args!("bad fd number"));
             return Err(Failure::Error);
@@ -179,16 +178,13 @@ fn perform(
     };
     match &redirect.kind {
         RedirectKind::HereDoc(doc) => {
-            let body = here_body(src, doc)?;
+            let body = here_body(sh, src, doc)?;
             save(saver, src, offset, fd)?;
             let file = here_file(&body);
             place(src, offset, "here-document", file.and_then(|file| sys::move_fd(file, fd)))
         }
         RedirectKind::File(op, word) => {
-            let name = match expand(word) {
-                Ok(field) => field.into_bytes(),
-                Err(e) => return Err(Failure::Flow(flow(unsupported(src, e.offset, e.feature)))),
-            };
+            let name = expand_single(sh, src, word).map_err(Failure::Flow)?.into_bytes();
             let shown = String::from_utf8_lossy(&name).into_owned();
             let result = match op {
                 RedirectOp::DupInput | RedirectOp::DupOutput => {
@@ -200,7 +196,7 @@ fn perform(
                     let mut saver = saver;
                     save(saver.as_deref_mut(), src, offset, fd)?;
                     if let DupSource::Fd(from) = from
-                        && held(from, saver.as_deref())
+                        && held(sh, from, saver.as_deref())
                     {
                         report(src, offset, format_args!("{shown}: bad fd number"));
                         return Err(Failure::Error);
@@ -228,6 +224,11 @@ fn perform(
     }
 }
 
+/// True when `fd` is a saved copy, of this command (`copies`) or of a command around it.
+fn held(sh: &Shell, fd: RawFd, copies: Option<&Saver>) -> bool {
+    sh.saved_fds.contains(&fd) || copies.is_some_and(|copies| copies.holds(fd))
+}
+
 fn save(saver: Option<&mut Saver>, src: &str, offset: usize, fd: RawFd) -> Result<(), Failure> {
     saver.map_or(Ok(()), |saver| saver.save(src, offset, fd))
 }
@@ -247,14 +248,6 @@ fn dup_source(word: &[u8]) -> Option<DupSource> {
         return None;
     }
     std::str::from_utf8(word).ok()?.parse().ok().map(DupSource::Fd)
-}
-
-/// The exit that `unsupported` asks for.
-const fn flow(exec: Exec) -> Flow {
-    match exec {
-        Err(flow) => flow,
-        Ok(status) => Flow::Exit(status),
-    }
 }
 
 /// Reports a failed step.
@@ -289,19 +282,23 @@ fn open_target(noclobber: bool, op: RedirectOp, name: &[u8]) -> io::Result<Owned
     }
 }
 
-fn here_body(src: &str, doc: &HereDoc) -> Result<Vec<u8>, Failure> {
-    let mut body = Vec::new();
+/// The body of `doc` after expansion. The expansions are as in double quotes (XCU 2.7.4).
+fn here_body(sh: &mut Shell, src: &str, doc: &HereDoc) -> Result<Vec<u8>, Failure> {
+    let mut body = Field::default();
     for part in &doc.body {
         let (offset, feature) = match part {
             WordPart::Literal(_, text) => {
-                body.extend_from_slice(text.as_bytes());
+                body.push(text.as_bytes(), Origin::Quoted);
                 continue;
             }
             WordPart::Escaped(_, c) => {
-                body.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes());
+                body.push(c.encode_utf8(&mut [0; 4]).as_bytes(), Origin::Quoted);
                 continue;
             }
-            WordPart::Parameter(p) => (p.span.start, "parameter expansion"),
+            WordPart::Parameter(p) => {
+                param::expand(sh, src, p, true, &mut body).map_err(Failure::Flow)?;
+                continue;
+            }
             WordPart::CommandSubstitution(span, _) => (span.start, "command substitution"),
             WordPart::Backquoted(b) => (b.span.start, "command substitution"),
             WordPart::Arithmetic(span, _) => (span.start, "arithmetic expansion"),
@@ -309,9 +306,9 @@ fn here_body(src: &str, doc: &HereDoc) -> Result<Vec<u8>, Failure> {
             | WordPart::DollarSingleQuoted(span, _)
             | WordPart::DoubleQuoted(span, _) => (span.start, "quote in here-document"),
         };
-        return Err(Failure::Flow(flow(unsupported(src, offset, feature))));
+        return unsupported(src, offset, feature).map_err(Failure::Flow);
     }
-    Ok(body)
+    Ok(body.into_bytes())
 }
 
 /// A file that holds `body`, read from its start. A pipe would block a writer that has more than

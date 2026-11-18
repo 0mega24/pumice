@@ -19,6 +19,18 @@ use nix::unistd::{AccessFlags, ForkResult, Pid, access, execv, fork, isatty, pip
 #[must_use = "a child must be waited for"]
 pub(crate) struct Child(Pid);
 
+impl Child {
+    /// The process ID of the child.
+    pub(crate) const fn id(&self) -> i32 {
+        self.0.as_raw()
+    }
+}
+
+/// The process ID of the shell.
+pub(crate) fn pid() -> i32 {
+    nix::unistd::getpid().as_raw()
+}
+
 /// Sets the signal dispositions that the shell needs at startup.
 pub(crate) fn init() {
     // The Rust runtime ignores SIGPIPE before `main`. A shell and the commands it starts must get

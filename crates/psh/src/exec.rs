@@ -8,13 +8,14 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use psh_syntax::{
-    AndOr, AndOrOp, Command, CompoundCommand, CompoundKind, List, Pipeline, Redirect,
+    AndOr, AndOrOp, Assignment, Command, CompoundCommand, CompoundKind, List, Pipeline, Redirect,
     SimpleCommand, SimpleItem,
 };
 
 use crate::builtin::Builtin;
-use crate::expand::expand;
-use crate::shell::{Exec, Shell, child_status, report, unsupported};
+use crate::expand::{Mode, expand, expand_single};
+use crate::field::Field;
+use crate::shell::{Exec, Flow, Shell, child_status, report, unsupported};
 use crate::{redir, script, sys};
 
 /// The search path when `PATH` is not set.
@@ -53,6 +54,7 @@ fn run_async(sh: &mut Shell, src: &str, and_or: &AndOr) -> u8 {
     });
     match started {
         Ok(child) => {
+            sh.last_bg = Some(child.id());
             drop(child);
             0
         }
@@ -177,22 +179,24 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
 /// Runs a simple command (XCU 2.9.1).
 fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     let mut argv = Vec::new();
+    let mut assignments = Vec::new();
     let mut redirects = Vec::new();
     for item in &simple.items {
         match item {
-            SimpleItem::Word(word) => match expand(word) {
-                Ok(field) => argv.push(field.into_bytes()),
-                Err(e) => return unsupported(src, e.offset, e.feature),
-            },
-            SimpleItem::Assignment(assignment) => {
-                return unsupported(src, assignment.span.start, "variable assignment");
+            SimpleItem::Word(word) => {
+                let fields = expand(sh, src, word, Mode::Fields)?;
+                argv.extend(fields.into_iter().map(Field::into_bytes));
             }
+            SimpleItem::Assignment(assignment) => assignments.push(assignment),
             SimpleItem::Redirect(redirect) => redirects.push(redirect),
         }
     }
     let Some(name) = argv.first() else {
-        return redir::with_saved(sh, src, &redirects, false, |_| Ok(0));
+        return redir::with_saved(sh, src, &redirects, false, |sh| assign(sh, src, &assignments));
     };
+    if let Some(assignment) = assignments.first() {
+        return unsupported(src, assignment.span.start, "assignment before a command");
+    }
     let offset = simple.span.start;
     if let Some(builtin) = Builtin::find(name) {
         // All built-ins are special: a redirection error ends the shell. With `exec` the redirections
@@ -220,6 +224,19 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     }
 }
 
+/// Sets the variables of `assignments`, in order (XCU 2.9.1.1). An assignment to a read-only
+/// variable ends the shell, as in dash.
+fn assign(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> Exec {
+    for assignment in assignments {
+        let value = expand_single(sh, src, &assignment.value)?.into_bytes();
+        if sh.set_var(assignment.name.as_bytes(), value).is_err() {
+            report(src, assignment.span.start, format_args!("{}: is read only", assignment.name));
+            return Err(Flow::Exit(2));
+        }
+    }
+    Ok(0)
+}
+
 /// Replaces the process with the program `path` and the arguments `argv`. Gives the exit status
 /// when that fails: 127 when the program is not found, else 126 (XCU 2.8.2). A file that is not
 /// in an executable format runs as a shell script (XCU 2.9.1.4).
@@ -232,17 +249,27 @@ pub(crate) fn exec_external(src: &str, offset: usize, path: Option<&Path>, argv:
     let c_argv: Vec<CString> = argv.iter().map(|arg| c_string(arg)).collect();
     let err = sys::exec(&c_string(path.as_os_str().as_bytes()), &c_argv);
     if sys::is_noexec(&err) {
-        return run_as_script(src, offset, &name, path);
+        return run_as_script(src, offset, path, argv);
     }
     report(src, offset, format_args!("{name}: {}", sys::error_text(&err)));
     if err.kind() == io::ErrorKind::NotFound { 127 } else { 126 }
 }
 
-/// Runs the file `path` of the command `name` as a shell script in a new shell (XCU 2.9.1.4). A file
-/// that is not text is not a script: status 126.
-fn run_as_script(src: &str, offset: usize, name: &str, path: &Path) -> u8 {
+/// Runs the file `path` as a shell script in a new shell, with `argv` as `$0` and the positional
+/// parameters (XCU 2.9.1.4). A file that is not text is not a script: status 126.
+fn run_as_script(src: &str, offset: usize, path: &Path, argv: &[Vec<u8>]) -> u8 {
+    let script_name = argv.first().cloned().unwrap_or_default();
+    let name = String::from_utf8_lossy(&script_name).into_owned();
     match std::fs::read(path).map(String::from_utf8) {
-        Ok(Ok(text)) => script::run(&mut Shell::default(), &text),
+        Ok(Ok(text)) => {
+            let mut sh = Shell {
+                pid: sys::pid(),
+                name: script_name,
+                positional: argv.get(1..).unwrap_or_default().to_vec(),
+                ..Shell::default()
+            };
+            script::run(&mut sh, &text)
+        }
         Ok(Err(_)) => {
             report(src, offset, format_args!("{name}: cannot execute binary file"));
             126

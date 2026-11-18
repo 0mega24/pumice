@@ -15,9 +15,9 @@ pub(crate) fn run(sh: &mut Shell, src: &str) -> u8 {
     run_loop(sh, &mut Cow::Borrowed(src), true)
 }
 
-/// Runs the script file `path` in a new shell. Gives 127 when the file is not found, 126 when it
+/// Runs the script file `path` in the new shell `sh`. Gives 127 when the file is not found, 126 when it
 /// can not be read, and 2 when it is not valid UTF-8.
-pub(crate) fn run_file(path: &Path) -> u8 {
+pub(crate) fn run_file(sh: &mut Shell, path: &Path) -> u8 {
     let name = path.display();
     let bytes = match std::fs::read(path) {
         Ok(bytes) => bytes,
@@ -31,7 +31,7 @@ pub(crate) fn run_file(path: &Path) -> u8 {
         report_line(0, format_args!("{name}: the script is not valid UTF-8"));
         return 2;
     };
-    run(&mut Shell::default(), &src)
+    run(sh, &src)
 }
 
 /// Runs the script on standard input. Reads one line at a time and runs a command as soon as it is

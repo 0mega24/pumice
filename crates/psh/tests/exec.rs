@@ -46,8 +46,8 @@ fn statuses_and_messages() {
 #[test]
 fn a_feature_of_a_later_slice_is_an_error() {
     for (script, feature) in [
-        ("echo $x; echo no", "parameter expansion"),
-        ("echo \"$x\"", "parameter expansion"),
+        ("echo ${#x}; echo no", "${#parameter}"),
+        ("echo \"${x-a}\"", "${parameter op word}"),
         ("echo $(true)", "command substitution"),
         ("echo \"`true`\"", "command substitution"),
         ("echo $((1))", "arithmetic expansion"),
@@ -55,9 +55,9 @@ fn a_feature_of_a_later_slice_is_an_error() {
         ("echo a*", "pathname expansion"),
         ("echo a?", "pathname expansion"),
         ("echo [ab]", "pathname expansion"),
-        ("x=1", "variable assignment"),
-        ("echo a >$x", "parameter expansion"),
-        ("{ echo a; } >$x", "parameter expansion"),
+        ("x=1 true", "assignment before a command"),
+        ("x='*'; echo $x", "pathname expansion"),
+        ("set -e", "set option"),
         ("f() { :; }", "function definition"),
         ("for i in a; do :; done", "for loop"),
         ("case a in a) ;; esac", "case command"),
