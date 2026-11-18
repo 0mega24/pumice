@@ -373,11 +373,12 @@ fn a_script_fd_above_nine_does_not_take_a_saved_copy() {
 
 #[test]
 fn a_saved_copy_is_not_a_dup_source() {
-    let out = run_in(&TempDir::new(), &[], "{ :; } >&10; { :; } >&100; echo after");
+    let out =
+        run_in(&TempDir::new(), &[], "exec 10>&- 100>&-; { :; } >&10; { :; } >&100; echo after");
     assert_eq!(stdout(&out), "after\n", "both groups fail, the shell continues");
     assert_eq!(stderr(&out).lines().count(), 2, "one error each: {}", stderr(&out));
     assert!(stderr(&out).contains("100: bad fd number"), "{}", stderr(&out));
-    check(": >&100 1>f; echo no", "", 2);
+    check("exec 100>&-; : >&100 1>f; echo no", "", 2);
 }
 
 #[test]
