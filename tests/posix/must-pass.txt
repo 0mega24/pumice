@@ -4,6 +4,7 @@
 2.10/subshell-exit-continues
 2.10/subshell-exit-status
 2.10/syntax-error
+2.12/inherit
 2.12/not-exported
 2.12/script-env
 2.12/subshell-env
@@ -37,11 +38,13 @@
 2.14/set-letters
 2.14/set-list
 2.14/set-long-name
+2.14/set-nounset
 2.14/shift
 2.14/shift-all
 2.14/shift-bad-number
 2.14/shift-default
 2.14/shift-too-far
+2.14/unset
 2.14/unset-bad-name
 2.14/unset-exported
 2.14/unset-function
@@ -70,9 +73,14 @@
 2.5/positional
 2.5/star-quoted
 2.6.1/tilde-quoted
+2.6.2/alternative
 2.6.2/alternative-forms
 2.6.2/assign-default
+2.6.2/assign-null
 2.6.2/assign-positional
+2.6.2/assign-readonly
+2.6.2/assign-readonly-error
+2.6.2/default-fields
 2.6.2/default-nested
 2.6.2/default-null
 2.6.2/default-special
@@ -83,6 +91,7 @@
 2.6.2/error-word
 2.6.2/length
 2.6.2/length-special
+2.6.2/nounset
 2.6.2/trim-empty
 2.6.2/trim-greedy
 2.6.2/trim-prefix
@@ -131,6 +140,7 @@
 2.7/input
 2.7/left-to-right
 2.7/missing-input
+2.7/noclobber
 2.7/only-redirect
 2.7/only-redirect-creates
 2.7/output
@@ -157,6 +167,7 @@
 2.8/stderr-diag
 2.8/syntax-error-after-commands
 2.8/syntax-error-same-line
+2.9.1/assign
 2.9.1/assign-only
 2.9.1/prefix-builtin
 2.9.1/prefix-external
