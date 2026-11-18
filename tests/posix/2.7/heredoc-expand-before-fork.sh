@@ -1,5 +1,5 @@
 # XCU 2.7.4: the shell expands the body once, before the command starts.
-/bin/cat <<EOF
+cat <<EOF
 ${z=set}
 EOF
 echo $z

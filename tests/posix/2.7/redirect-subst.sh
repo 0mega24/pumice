@@ -2,5 +2,5 @@
 echo one >$(echo f1)
 { echo two; } >$(echo f2)
 (echo three) >$(echo f3)
-/bin/echo four >$(echo f4)
+env echo four >$(echo f4)
 cat f1 f2 f3 f4
