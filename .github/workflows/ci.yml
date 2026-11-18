@@ -1,0 +1,127 @@
+# Each job runs make targets in the Nix dev shell, so a green local run of the same target means a
+# green job. Branch protection, when added, needs only ci-passed.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions: {}
+
+# A new push to the same PR or branch cancels the run that is still going.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Decides which jobs a change needs. Drafts get no CI at all.
+  changes:
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+      base: ${{ steps.diff.outputs.base }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          base=""
+          case "$EVENT" in
+            pull_request) base="$PR_BASE" ;;
+            push) base="$PUSH_BEFORE" ;;
+          esac
+          # A new branch or a force push has no usable base: run everything and let mutants
+          # compare against origin/main.
+          code=true
+          if [[ -n "$base" && "$base" != 0000000000000000000000000000000000000000 ]] \
+            && git cat-file -e "$base^{commit}" 2>/dev/null; then
+            # Docs-only means every changed file is Markdown, LICENSE or under docs/.
+            other="$(git diff --name-only "$base" HEAD \
+              | grep -vE '^(docs/|LICENSE|([^/]+/)*[^/]+\.md$)' || true)"
+            if [[ -z "$other" ]]; then code=false; fi
+          else
+            base=origin/main
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+          echo "base=$base" | tee -a "$GITHUB_OUTPUT"
+
+  # Code: make check, with mutants on the diff since BASE. Docs only: the no-compile checks.
+  check:
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      SCCACHE_GHA_ENABLED: "true"
+      BASE: ${{ needs.changes.outputs.base }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - if: needs.changes.outputs.code == 'true'
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+      - if: needs.changes.outputs.code == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+      - if: needs.changes.outputs.code == 'true'
+        run: nix develop -c make check BASE="$BASE"
+      - if: needs.changes.outputs.code != 'true'
+        run: nix develop -c make quick
+
+  # The package builds and its tests pass in the Nix sandbox. Linux only.
+  nix:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - run: nix build .#psh -L
+
+  # One stable check name for branch protection. Skipped jobs pass; a draft gets no ci-passed,
+  # so it never looks green.
+  ci-passed:
+    if: always() && github.event.pull_request.draft != true
+    needs: [changes, check, nix]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: All jobs passed or were skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do
+            if [[ "$r" != success && "$r" != skipped ]]; then exit 1; fi
+          done

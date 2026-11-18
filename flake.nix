@@ -90,7 +90,7 @@
               );
             in
             crossPkgs.callPackage (
-              { }:
+              _:
               crossCrane.buildPackage (
                 (commonArgs crossPkgs crossCrane)
                 // {
@@ -127,7 +127,7 @@
                 cargoClippyExtraArgs = "--all-targets -- -D warnings";
               }
             );
-            fmt = craneLib.cargoFmt { src = args.src; };
+            fmt = craneLib.cargoFmt { inherit (args) src; };
             test = craneLib.cargoTest (
               args
               // {
@@ -140,16 +140,24 @@
           devShell = craneLib.devShell (
             corpus
             // {
+              # Dev shell only: nix package builds stay hermetic and do not use the cache.
+              RUSTC_WRAPPER = "sccache";
               checks = { inherit psh; };
               packages =
                 referenceShells
                 ++ (with pkgs; [
+                  actionlint
                   cargo-deny
                   cargo-machete
                   cargo-mutants
                   cargo-nextest
+                  deadnix
                   gnumake
+                  nixfmt
+                  sccache
+                  statix
                   typos
+                  zizmor
                 ]);
             }
           );
@@ -163,6 +171,6 @@
       devShells = forAll (s: {
         default = all.${s}.devShell;
       });
-      formatter = forAll (s: all.${s}.pkgs.nixfmt-rfc-style);
+      formatter = forAll (s: all.${s}.pkgs.nixfmt);
     };
 }

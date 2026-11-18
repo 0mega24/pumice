@@ -1,4 +1,11 @@
-.PHONY: build run test lint fmt fmt-check check check-steps clean clippy comments deny machete typos mutants mutants-all flake-check static posix posix-record
+# pumice Makefile. `make` or `make help` lists the targets.
+
+SHELL := bash
+.SHELLFLAGS := -euo pipefail -c
+.DELETE_ON_ERROR:
+.DEFAULT_GOAL := help
+.SUFFIXES:
+MAKEFLAGS += --warn-undefined-variables --no-builtin-rules --no-print-directory
 
 # Every build and test runs at low CPU and IO priority, so the desktop stays usable while
 # worktrees build. LOWPRIO=0 turns it off (benchmarks).
@@ -7,81 +14,134 @@ ifeq ($(LOWPRIO),1)
 $(shell renice -n 19 -p $$PPID >/dev/null 2>&1; ionice -c 3 -p $$PPID >/dev/null 2>&1)
 endif
 # Use the dev shell when not in it already.
+IN_NIX_SHELL ?=
 ifeq ($(IN_NIX_SHELL),)
 DEV ?= nix develop -c
+else
+DEV ?=
 endif
 
-CHECK_STEPS = fmt-check comments clippy test machete typos deny mutants
-check:
-	$(DEV) $(MAKE) --no-print-directory check-steps
+ARGS ?=
+CARGO_TARGET_DIR ?=
+NIX_FILES = git ls-files -z '*.nix'
 
-check-steps:
-	@for step in $(CHECK_STEPS); do \
-		start=$$(date +%s); \
-		$(MAKE) --no-print-directory $$step || exit 1; \
-		echo "== $$step $$(( $$(date +%s) - start )) s"; \
-	done
+.PHONY: help
+help: ## Show this help
+	@awk 'BEGIN {FS = ":.*?## "; printf "Usage: make <target> [VAR=value]\n"} \
+	  /^##@/ {printf "\n\033[1m%s\033[0m\n", substr($$0, 5)} \
+	  /^[a-zA-Z0-9_.-]+:.*?## / {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-build:
+##@ Build
+.PHONY: build run clean
+build: ## Debug build of the workspace
 	$(DEV) cargo build --workspace --locked
 
-run:
+run: ## Run psh with ARGS, e.g. make run ARGS='-c "echo hi"'
 	$(DEV) cargo run -q -p psh --locked -- $(ARGS)
 
-lint: clippy comments typos machete
-
-clean:
+clean: ## Remove build output
 	rm -rf target result result-*
 
-fmt:
+##@ Aggregate
+# check runs quick first: it fails fast, before any compile. The parallel step is output-synced so
+# each target prints whole.
+.PHONY: quick check fix
+quick: fmt-check comments typos ## No-compile checks: format, comments, spelling
+
+check: ## Merge gate: quick, then clippy test machete deny in parallel, then mutants
+	$(MAKE) quick
+	$(MAKE) -j4 --output-sync=target clippy test machete deny
+	$(MAKE) mutants
+
+fix: ## Apply every automatic fix: clippy, format, nix lints, spelling
+	$(DEV) cargo clippy --workspace --all-targets --locked --fix --allow-dirty
 	$(DEV) cargo fmt --all
+	$(NIX_FILES) | xargs -0r $(DEV) nixfmt
+	$(DEV) statix fix .
+	$(DEV) deadnix --edit .
+	$(DEV) typos --write-changes
+	@echo "Review the changes with 'git diff' before you commit."
 
-fmt-check:
+##@ Quality
+.PHONY: lint lint-nix lint-actions fmt fmt-check clippy test deny machete typos comments
+lint: clippy comments typos machete lint-nix lint-actions ## All linters
+
+lint-nix: ## statix (anti-patterns) and deadnix (unused code)
+	$(DEV) statix check .
+	$(DEV) deadnix --fail .
+
+lint-actions: ## actionlint (syntax) and zizmor (security) on the workflows
+	$(DEV) actionlint
+	$(DEV) zizmor --offline --quiet .github/workflows
+
+fmt: ## Format Rust and Nix files
+	$(DEV) cargo fmt --all
+	$(NIX_FILES) | xargs -0r $(DEV) nixfmt
+
+fmt-check: ## Fail if a Rust or Nix file needs formatting
 	$(DEV) cargo fmt --all --check
+	$(NIX_FILES) | xargs -0r $(DEV) nixfmt --check
 
-clippy:
+clippy: ## Clippy with warnings as errors
 	$(DEV) cargo clippy --workspace --all-targets --locked -- -D warnings
 
-test:
+test: ## Tests (cargo nextest)
 	$(DEV) cargo nextest run --workspace --locked --no-tests=pass
 
-deny:
+deny: ## Licenses and advisories
 	$(DEV) cargo deny check
 
-machete:
+machete: ## Unused dependencies
 	$(DEV) cargo machete
 
-typos:
+typos: ## Spelling
 	$(DEV) typos
 
 COMMENT_FILES = '*.rs' '*.toml' '*.nix' '*.sh' Makefile
 COMMENT_START = (//|^[[:space:]]*\#([[:space:]]|$$))
 COMMENT_WORDS = decision [0-9]|psh-[a-z0-9]{3}|brief|taken from|copied from|ported from|for now|previously|no longer|temporary|temporarily|TODO|FIXME|XXX|HACK
-comments:
+comments: ## Comments say why: no history, origin or process words
 	@! git grep -nIiE '$(COMMENT_START).*($(COMMENT_WORDS))' -- $(COMMENT_FILES)
 	@! git grep -nIE '^[[:space:]]*//[^/!].*[;{}][[:space:]]*$$' -- '*.rs'
 
+##@ Mutation tests
+.PHONY: mutants mutants-all
 BASE ?= origin/main
 MUTANTS_DIR = target/mutants-diff
-mutants:
+mutants: ## Mutants of the diff against BASE (zero missed)
 	mkdir -p $(MUTANTS_DIR)
 	git diff $(BASE) -- '*.rs' > $(MUTANTS_DIR)/changes.diff
 	if [ -s $(MUTANTS_DIR)/changes.diff ]; then \
 		$(DEV) sh -c 'ulimit -v 2000000; exec env -u CARGO_TARGET_DIR cargo mutants -j 3 --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR)'; \
 	else echo "mutants: no Rust changes since $(BASE)"; fi
 
-mutants-all:
+mutants-all: ## Mutants of the whole workspace
+	mkdir -p target
 	$(DEV) sh -c 'ulimit -v 2000000; exec env -u CARGO_TARGET_DIR cargo mutants -j 3 --output target/mutants-all'
 
-flake-check:
+##@ Nix and POSIX suites
+.PHONY: flake-check static posix posix-record prune
+flake-check: ## nix flake check
 	nix flake check
 
-static:
+static: ## Static musl builds for x86_64 and aarch64
 	nix build .#psh-static-x86_64 .#psh-static-aarch64 --no-link
 
 PSH ?= $(or $(CARGO_TARGET_DIR),target)/debug/psh
-posix:
+posix: ## POSIX suites against PSH
 	$(DEV) dash tests/posix/run.sh $(PSH)
 
-posix-record:
+posix-record: ## Record own expected output from dash
 	$(DEV) dash tests/posix/record.sh
+
+##@ Housekeeping
+# git branch -d refuses a branch that another worktree has checked out, so it is safe to try all.
+.PHONY: prune
+prune: ## Prune worktrees; delete local branches merged into main
+	git worktree prune
+	current=$$(git branch --show-current); \
+	for b in $$(git branch --merged main --format='%(refname:short)'); do \
+		if [ "$$b" != main ] && [ "$$b" != "$$current" ]; then \
+			echo "delete $$b"; git branch -d "$$b" || true; \
+		fi; \
+	done
