@@ -1,6 +1,6 @@
 //! Arithmetic expansion (XCU 2.6.4).
 
-use crate::expand::expand_single;
+use crate::expand::expand_body;
 use crate::shell::{Flow, Shell, report};
 
 /// The value of `$((text))` as decimal text. `text` is expanded as in double quotes first, then
@@ -12,8 +12,8 @@ pub(crate) fn expand(
     text: &str,
 ) -> Result<Vec<u8>, Flow> {
     let word = psh_syntax::parse_arithmetic(text).or_else(|err| fail(src, offset, &err.message))?;
-    // The spans of `word` are offsets into `text`.
-    let expr = expand_single(sh, text, &word)?.into_bytes();
+    // The spans of `word` are offsets into `text`. As in double quotes: no tilde expansion.
+    let expr = expand_body(sh, text, &word.parts)?;
     match eval(sh, &expr) {
         Ok(value) => Ok(value.to_string().into_bytes()),
         Err(message) => {

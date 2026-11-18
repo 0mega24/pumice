@@ -131,9 +131,12 @@
 2.6.4/base
 2.6.4/cmp
 2.6.4/divzero
+2.6.4/heredoc
 2.6.4/lazy
 2.6.4/nested
+2.6.4/not
 2.6.4/ops
+2.6.4/tilde
 2.6.4/unset
 2.6.4/vars
 2.6.5/custom-ifs
