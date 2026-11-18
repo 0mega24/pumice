@@ -228,14 +228,16 @@ pub(super) fn set(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) ->
                 index += 1;
                 break;
             }
-            b"-" => {
-                sh.options.verbose = false;
-                sh.options.xtrace = false;
-                replace = true;
+            // `-` and `+` end the options but, unlike `--`, keep `$@` when no operand follows.
+            b"-" | b"+" => {
+                if arg == b"-" {
+                    sh.options.verbose = false;
+                    sh.options.xtrace = false;
+                }
                 index += 1;
                 break;
             }
-            [sign @ (b'-' | b'+'), letters @ ..] if !letters.is_empty() => {
+            [sign @ (b'-' | b'+'), letters @ ..] => {
                 let on = *sign == b'-';
                 for &letter in letters {
                     if letter == b'o' {
