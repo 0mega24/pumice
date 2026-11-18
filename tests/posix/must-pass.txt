@@ -104,6 +104,16 @@
 2.6.2/trim-quoted
 2.6.2/trim-ranges
 2.6.2/trim-suffix
+2.6.4/add
+2.6.4/assign
+2.6.4/base
+2.6.4/cmp
+2.6.4/divzero
+2.6.4/lazy
+2.6.4/nested
+2.6.4/ops
+2.6.4/unset
+2.6.4/vars
 2.6.5/custom-ifs
 2.6.5/default-ifs
 2.6.5/ifs-default-fields
