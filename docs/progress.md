@@ -10,3 +10,4 @@ Dated log, newest last. One line for each session.
 - 2026-11-16: Project standard adopted, rules pruned to the global check budget, M1 replanned as slices (0022, 0023); S1 executor started.
 - 2026-11-16: S1 executor core merged (psh runs scripts with literal words): own POSIX 35.9%, smoosh 12.4%.
 - 2026-11-18: Decision 0024 (lean lints, format, test style). Brief 0004 merged: Rust 10,672 -> 8,946 lines, no logic change.
+- 2026-11-18: Brief 0005 merged (test diet): Rust 8,946 -> 6,572 lines; mutants-all 808/351 caught/0 missed before and after; own POSIX suite in make test (94/176). Footgun guard planned (psh-0tq.3).
