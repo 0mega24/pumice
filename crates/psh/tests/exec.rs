@@ -31,6 +31,7 @@ fn statuses_and_messages() {
     let rows: &[Row] = &[
         ("sh -c 'kill -9 $$'", "", 137, ""), // dash prints "Killed", so no suite case
         ("sh -c 'kill -INT $$; echo survived' &", "survived\n", 0, ""),
+        ("set -hmnvx; echo \"$-\"", "hvxnm\n", 0, ""), // dash has no -h, so no suite case
         ("exit x; echo no", "", 2, "bad number"),
         ("exit ''", "", 2, "bad number"),
         ("exit 1a", "", 2, "bad number"),
@@ -55,9 +56,8 @@ fn a_feature_of_a_later_slice_is_an_error() {
         ("echo a*", "pathname expansion"),
         ("echo a?", "pathname expansion"),
         ("echo [ab]", "pathname expansion"),
-        ("x=1 true", "assignment before a command"),
         ("x='*'; echo $x", "pathname expansion"),
-        ("set -e", "set option"),
+        ("set -o", "set -o with no name"),
         ("f() { :; }", "function definition"),
         ("for i in a; do :; done", "for loop"),
         ("case a in a) ;; esac", "case command"),
@@ -74,6 +74,53 @@ fn a_feature_of_a_later_slice_is_an_error() {
             "message of {script:?}"
         );
     }
+}
+
+#[test]
+fn the_environment_gives_exported_variables_with_valid_names() {
+    let out = run_with(
+        Command::new(PSH)
+            .args(["-c", "echo \"$GOOD_VAR\"; env | grep -E '^(GOOD_VAR|EQ|1X|_ok)='"])
+            .env("GOOD_VAR", "v")
+            .env("EQ", "b=c")
+            .env("1X", "bad")
+            .env("_ok", "1"),
+    );
+    let mut lines: Vec<String> = stdout(&out).lines().map(str::to_owned).collect();
+    lines[1..].sort();
+    assert_eq!(lines, ["v", "EQ=b=c", "GOOD_VAR=v", "_ok=1"], "{}", stderr(&out));
+}
+
+#[test]
+fn a_script_with_no_shebang_gets_the_exported_variables() {
+    let dir = TempDir::new();
+    let script = dir.file("s", b"echo \"[$a] [$b]\"\n", 0o755);
+    let out = run_with(Command::new(PSH).args(["-c", "a=1; export b=2; ./s"]).current_dir(&dir.0));
+    assert_eq!(stdout(&out), "[] [2]\n", "{}", stderr(&out));
+    drop(script);
+}
+
+#[test]
+fn a_change_of_path_voids_the_search_results() {
+    let (first, second) = (TempDir::new(), TempDir::new());
+    for (dir, text) in [(&first, "echo first"), (&second, "echo second")] {
+        drop(dir.file("prog", format!("#!/bin/sh\n{text}\n").as_bytes(), 0o755));
+    }
+    let script = format!(
+        "PATH={}; prog; PATH={}; prog; unset PATH; prog",
+        first.0.display(),
+        second.0.display()
+    );
+    let out = run(&script);
+    assert_eq!(stdout(&out), "first\nsecond\n", "{}", stderr(&out));
+    assert!(stderr(&out).contains("prog: not found"), "{}", stderr(&out));
+}
+
+#[test]
+fn the_command_search_uses_the_path_variable() {
+    let out = run("PATH=/nonexistent; ls");
+    assert_eq!(out.status.code(), Some(127), "status");
+    assert!(stderr(&out).contains("ls: not found"), "{}", stderr(&out));
 }
 
 #[test]

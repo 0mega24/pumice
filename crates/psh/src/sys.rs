@@ -13,7 +13,7 @@ use nix::sys::signal::{SigHandler, Signal, signal};
 use nix::sys::stat::Mode;
 use nix::sys::stat::{SFlag, stat};
 use nix::sys::wait::{WaitStatus, waitpid};
-use nix::unistd::{AccessFlags, ForkResult, Pid, access, execv, fork, isatty, pipe2, read};
+use nix::unistd::{AccessFlags, ForkResult, Pid, access, execve, fork, isatty, pipe2, read};
 
 #[derive(Debug)]
 #[must_use = "a child must be waited for"]
@@ -90,9 +90,10 @@ pub(crate) fn exit(status: u8) -> ! {
     std::process::exit(i32::from(status))
 }
 
-/// Replaces the process with the program at `path`. Gives the error when that fails.
-pub(crate) fn exec(path: &CStr, argv: &[CString]) -> io::Error {
-    match execv::<CString>(path, argv) {
+/// Replaces the process with the program at `path`, with the environment `envp`. Gives the error
+/// when that fails.
+pub(crate) fn exec(path: &CStr, argv: &[CString], envp: &[CString]) -> io::Error {
+    match execve(path, argv, envp) {
         Ok(never) => match never {},
         Err(err) => err.into(),
     }

@@ -15,7 +15,7 @@ use psh_syntax::{
 use crate::builtin::Builtin;
 use crate::expand::{Mode, expand, expand_single};
 use crate::field::Field;
-use crate::shell::{Exec, Flow, Shell, child_status, report, unsupported};
+use crate::shell::{Exec, Flow, Shell, Var, child_status, report, unsupported};
 use crate::{redir, script, sys};
 
 /// The search path when `PATH` is not set.
@@ -194,34 +194,62 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     let Some(name) = argv.first() else {
         return redir::with_saved(sh, src, &redirects, false, |sh| assign(sh, src, &assignments));
     };
-    if let Some(assignment) = assignments.first() {
-        return unsupported(src, assignment.span.start, "assignment before a command");
-    }
     let offset = simple.span.start;
     if let Some(builtin) = Builtin::find(name) {
-        // All built-ins are special: a redirection error ends the shell. With `exec` the redirections
-        // stay in the shell.
+        // All built-ins are special: their assignments stay in the shell (XCU 2.9.1.1), and a
+        // redirection error ends the shell. With `exec` the redirections stay in the shell, and
+        // the assignments go to the new program.
         if builtin == Builtin::Exec {
+            drop(assign_temporary(sh, src, &assignments)?);
             if let Err(result) = redir::apply(sh, src, &redirects, true) {
                 return result;
             }
             return builtin.run(sh, src, offset, &argv);
         }
+        assign(sh, src, &assignments)?;
         return redir::with_saved(sh, src, &redirects, true, |sh| {
             builtin.run(sh, src, offset, &argv)
         });
     }
+    let saved = assign_temporary(sh, src, &assignments)?;
+    let envp = sh.environment();
     let path = search(sh, name);
     let child = || {
         if let Err(result) = redir::apply(sh, src, &redirects, false) {
             return child_status(result);
         }
-        exec_external(src, offset, path.as_deref(), &argv)
+        exec_external(src, offset, path.as_deref(), &argv, &envp)
     };
-    match sys::spawn(child) {
-        Ok(child) => Ok(wait(src, offset, &child)),
+    let started = sys::spawn(child);
+    for (var, old) in saved.into_iter().rev() {
+        sh.restore_var(var, old);
+    }
+    match started {
+        Ok(started) => Ok(wait(src, offset, &started)),
         Err(err) => Ok(fork_failed(src, offset, &err)),
     }
+}
+
+/// Variables as they were before a temporary assignment, by name.
+type Saved = Vec<(Vec<u8>, Option<Var>)>;
+
+/// Sets and exports the variables of `assignments` for one command (XCU 2.9.1.1). Gives the
+/// variables as they were before, to put back after the command.
+fn assign_temporary(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> Result<Saved, Flow> {
+    let mut saved = Vec::with_capacity(assignments.len());
+    for assignment in assignments {
+        let name = assignment.name.as_bytes();
+        let value = expand_single(sh, src, &assignment.value)?.into_bytes();
+        let old = sh.vars.get(name).cloned();
+        if sh.set_var(name, value).is_err() {
+            return read_only(src, assignment);
+        }
+        if let Some(var) = sh.vars.get_mut(name) {
+            var.exported = true;
+        }
+        saved.push((name.to_vec(), old));
+    }
+    Ok(saved)
 }
 
 /// Sets the variables of `assignments`, in order (XCU 2.9.1.1). An assignment to a read-only
@@ -230,34 +258,45 @@ fn assign(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> Exec {
     for assignment in assignments {
         let value = expand_single(sh, src, &assignment.value)?.into_bytes();
         if sh.set_var(assignment.name.as_bytes(), value).is_err() {
-            report(src, assignment.span.start, format_args!("{}: is read only", assignment.name));
-            return Err(Flow::Exit(2));
+            return read_only(src, assignment);
         }
     }
     Ok(0)
 }
 
+fn read_only<T>(src: &str, assignment: &Assignment) -> Result<T, Flow> {
+    report(src, assignment.span.start, format_args!("{}: is read only", assignment.name));
+    Err(Flow::Exit(2))
+}
+
 /// Replaces the process with the program `path` and the arguments `argv`. Gives the exit status
 /// when that fails: 127 when the program is not found, else 126 (XCU 2.8.2). A file that is not
 /// in an executable format runs as a shell script (XCU 2.9.1.4).
-pub(crate) fn exec_external(src: &str, offset: usize, path: Option<&Path>, argv: &[Vec<u8>]) -> u8 {
+pub(crate) fn exec_external(
+    src: &str,
+    offset: usize,
+    path: Option<&Path>,
+    argv: &[Vec<u8>],
+    envp: &[CString],
+) -> u8 {
     let name = String::from_utf8_lossy(argv.first().map_or(&[][..], Vec::as_slice)).into_owned();
     let Some(path) = path else {
         report(src, offset, format_args!("{name}: not found"));
         return 127;
     };
     let c_argv: Vec<CString> = argv.iter().map(|arg| c_string(arg)).collect();
-    let err = sys::exec(&c_string(path.as_os_str().as_bytes()), &c_argv);
+    let err = sys::exec(&c_string(path.as_os_str().as_bytes()), &c_argv, envp);
     if sys::is_noexec(&err) {
-        return run_as_script(src, offset, path, argv);
+        return run_as_script(src, offset, path, argv, envp);
     }
     report(src, offset, format_args!("{name}: {}", sys::error_text(&err)));
     if err.kind() == io::ErrorKind::NotFound { 127 } else { 126 }
 }
 
 /// Runs the file `path` as a shell script in a new shell, with `argv` as `$0` and the positional
-/// parameters (XCU 2.9.1.4). A file that is not text is not a script: status 126.
-fn run_as_script(src: &str, offset: usize, path: &Path, argv: &[Vec<u8>]) -> u8 {
+/// parameters, and the variables of `envp` (XCU 2.9.1.4). A file that is not text is not a script:
+/// status 126.
+fn run_as_script(src: &str, offset: usize, path: &Path, argv: &[Vec<u8>], envp: &[CString]) -> u8 {
     let script_name = argv.first().cloned().unwrap_or_default();
     let name = String::from_utf8_lossy(&script_name).into_owned();
     match std::fs::read(path).map(String::from_utf8) {
@@ -268,6 +307,7 @@ fn run_as_script(src: &str, offset: usize, path: &Path, argv: &[Vec<u8>]) -> u8 
                 positional: argv.get(1..).unwrap_or_default().to_vec(),
                 ..Shell::default()
             };
+            sh.import_env(envp.iter().map(|entry| entry.to_bytes()));
             script::run(&mut sh, &text)
         }
         Ok(Err(_)) => {
@@ -297,8 +337,7 @@ pub(crate) fn search(sh: &mut Shell, name: &[u8]) -> Option<PathBuf> {
     if let Some(path) = sh.hash.get(name) {
         return Some(path.clone());
     }
-    let path_var = std::env::var_os("PATH");
-    let dirs = path_var.as_deref().map_or(DEFAULT_PATH, OsStr::as_bytes);
+    let dirs = sh.var(b"PATH").unwrap_or(DEFAULT_PATH).to_vec();
     let mut not_executable = None;
     for dir in dirs.split(|&b| b == b':') {
         let dir = if dir.is_empty() { b"." } else { dir };

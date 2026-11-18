@@ -50,6 +50,10 @@ struct Invocation<'a> {
 fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     let mut sh =
         Shell { pid: sys::pid(), name: shell_name.as_bytes().to_vec(), ..Shell::default() };
+    let environment: Vec<Vec<u8>> = std::env::vars_os()
+        .map(|(name, value)| [name.as_bytes(), b"=", value.as_bytes()].concat())
+        .collect();
+    sh.import_env(environment.iter().map(Vec::as_slice));
     let inv = match parse_options(args, &mut sh) {
         Ok(inv) => inv,
         Err(status) => return status,
@@ -111,7 +115,7 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
                 ('c', true) => inv.command = true,
                 ('s', true) => inv.stdin = true,
                 ('i', true) => inv.interactive = true,
-                ('C', _) => sh.options.noclobber = set,
+                _ if u8::try_from(letter).is_ok_and(|l| sh.options.set(l, set)) => {}
                 _ => {
                     return Err(usage(format_args!("{sign}{letter}: option not supported yet")));
                 }
