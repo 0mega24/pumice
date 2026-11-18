@@ -1,5 +1,6 @@
 //! The run loop: reads and runs one complete command at a time (XCU 2.10).
 
+use std::borrow::Cow;
 use std::path::Path;
 
 use psh_syntax::ErrorKind;
@@ -11,21 +12,7 @@ use crate::sys;
 /// Runs the script `src`. Gives the exit status of the shell. A syntax error stops the script
 /// with status 2 after the commands before it have run (XCU 2.8.1).
 pub(crate) fn run(sh: &mut Shell, src: &str) -> u8 {
-    let mut offset = 0;
-    loop {
-        let next = psh_syntax::parse_next(src, offset);
-        if let Some(err) = next.errors.first() {
-            report_line(err.line, format_args!("syntax error: {}", err.message));
-            return 2;
-        }
-        let Some(list) = next.command else {
-            return sh.status;
-        };
-        if let Err(Flow::Exit(status)) = run_list(sh, src, &list) {
-            return status;
-        }
-        offset = next.end;
-    }
+    run_loop(sh, &mut Cow::Borrowed(src), true)
 }
 
 /// Runs the script file `path` in a new shell. Gives 127 when the file is not found, 126 when it
@@ -51,11 +38,15 @@ pub(crate) fn run_file(path: &Path) -> u8 {
 /// complete, so that a command that reads standard input gets the rest of the script (XCU 3 `sh`,
 /// INPUT FILES). Gives the exit status of the shell.
 pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
-    let mut src = String::new();
+    run_loop(sh, &mut Cow::Owned(String::new()), false)
+}
+
+/// Parses and runs the commands of `src` one at a time. `eof` is true when `src` is already the
+/// whole script; otherwise an incomplete command makes the loop read one more line.
+fn run_loop(sh: &mut Shell, src: &mut Cow<'_, str>, mut eof: bool) -> u8 {
     let mut offset = 0;
-    let mut eof = false;
     loop {
-        let next = psh_syntax::parse_next(&src, offset);
+        let next = psh_syntax::parse_next(src, offset);
         match (next.errors.first(), next.command) {
             (Some(err), _) if err.kind == ErrorKind::Incomplete && !eof => {}
             (Some(err), _) => {
@@ -63,7 +54,7 @@ pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
                 return 2;
             }
             (None, Some(list)) => {
-                if let Err(Flow::Exit(status)) = run_list(sh, &src, &list) {
+                if let Err(Flow::Exit(status)) = run_list(sh, src, &list) {
                     return status;
                 }
                 offset = next.end;
@@ -72,7 +63,7 @@ pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
             (None, None) if eof => return sh.status,
             (None, None) => {}
         }
-        match read_line(&mut src) {
+        match read_line(src.to_mut()) {
             Ok(0) => eof = true,
             Ok(_) => {}
             Err(message) => {
