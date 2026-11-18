@@ -1,9 +1,13 @@
 //! Parameter expansion (XCU 2.6.2).
 
-use psh_syntax::{Modifier, Parameter};
+use std::fmt::Display;
 
+use psh_syntax::{Modifier, ParamOp, Parameter, Word};
+
+use crate::expand::expand_single;
 use crate::field::{Field, Origin};
-use crate::shell::{Flow, Shell, unsupported};
+use crate::pattern::Pattern;
+use crate::shell::{Flow, ReadOnly, Shell, report};
 
 /// Appends the expansion of `param` to `out`. `quoted` is true inside double quotes or a
 /// here-document: the bytes are then not split and not pattern characters.
@@ -16,13 +20,145 @@ pub(crate) fn expand(
 ) -> Result<(), Flow> {
     let origin = if quoted { Origin::Quoted } else { Origin::Expanded };
     match &param.modifier {
-        Modifier::Plain => {
-            if let Some(value) = sh.param(&param.name) {
-                out.push(&value, origin);
-            }
-            Ok(())
+        Modifier::Plain => match sh.param(&param.name) {
+            Some(value) => out.push(&value, origin),
+            None => check_nounset(sh, src, param)?,
+        },
+        Modifier::Length => {
+            let length = if let Some(value) = sh.param(&param.name) {
+                value.len()
+            } else {
+                check_nounset(sh, src, param)?;
+                0
+            };
+            out.push(length.to_string().as_bytes(), origin);
         }
-        Modifier::Length => unsupported(src, param.span.start, "${#parameter}"),
-        Modifier::Op { .. } => unsupported(src, param.span.start, "${parameter op word}"),
+        Modifier::Op { op, colon, word } => match op {
+            ParamOp::Default => {
+                if is_missing(sh, param, *colon) {
+                    out.append_word(&expand_single(sh, src, word)?, quoted);
+                } else {
+                    push_value(sh, param, origin, out);
+                }
+            }
+            ParamOp::Assign => {
+                if is_missing(sh, param, *colon) {
+                    assign(sh, src, param, word, quoted, out)?;
+                } else {
+                    push_value(sh, param, origin, out);
+                }
+            }
+            ParamOp::Error => {
+                if is_missing(sh, param, *colon) {
+                    return fail_unset(sh, src, param, word);
+                }
+                push_value(sh, param, origin, out);
+            }
+            ParamOp::Alternative => {
+                if !is_missing(sh, param, *colon) {
+                    out.append_word(&expand_single(sh, src, word)?, quoted);
+                }
+            }
+            ParamOp::SmallestPrefix
+            | ParamOp::LargestPrefix
+            | ParamOp::SmallestSuffix
+            | ParamOp::LargestSuffix => trim(sh, src, param, *op, word, origin, out)?,
+        },
+    }
+    Ok(())
+}
+
+/// True when the `-`, `=`, `?` and `+` forms treat the parameter as unset: it is unset, or with
+/// `colon` it is null. Like dash, `$@` and `$*` count as set when there are no positional
+/// parameters.
+fn is_missing(sh: &Shell, param: &Parameter, colon: bool) -> bool {
+    sh.param(&param.name).is_none_or(|value| colon && value.is_empty())
+}
+
+fn push_value(sh: &Shell, param: &Parameter, origin: Origin, out: &mut Field) {
+    if let Some(value) = sh.param(&param.name) {
+        out.push(&value, origin);
     }
 }
+
+/// The error of `set -u` for an unset parameter. `$@` and `$*` are exempt (XCU 2.14 `set`).
+fn check_nounset(sh: &Shell, src: &str, param: &Parameter) -> Result<(), Flow> {
+    if sh.options.nounset && !matches!(param.name.as_str(), "@" | "*") {
+        return fail(src, param, "parameter not set");
+    }
+    Ok(())
+}
+
+/// Writes `name: message` and gives the exit of a non-interactive shell (XCU 2.8.1).
+fn fail<T>(src: &str, param: &Parameter, message: impl Display) -> Result<T, Flow> {
+    report(src, param.span.start, format_args!("{}: {message}", param.name));
+    Err(Flow::Exit(2))
+}
+
+/// `${v=word}` for a missing `v`: assigns the expanded word and appends it.
+fn assign(
+    sh: &mut Shell,
+    src: &str,
+    param: &Parameter,
+    word: &Word,
+    quoted: bool,
+    out: &mut Field,
+) -> Result<(), Flow> {
+    let is_variable = param.name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_');
+    if !is_variable {
+        return fail(src, param, "bad variable name");
+    }
+    let value = expand_single(sh, src, word)?;
+    if let Err(ReadOnly) = sh.set_var(param.name.as_bytes(), value.parts().0.to_vec()) {
+        return fail(src, param, "is read only");
+    }
+    out.append_word(&value, quoted);
+    Ok(())
+}
+
+/// `${v?word}` for a missing `v`: writes the word, or a default message when it is empty.
+fn fail_unset<T>(sh: &mut Shell, src: &str, param: &Parameter, word: &Word) -> Result<T, Flow> {
+    let message = expand_single(sh, src, word)?.into_bytes();
+    if message.is_empty() {
+        return fail(src, param, "parameter not set");
+    }
+    fail(src, param, String::from_utf8_lossy(&message))
+}
+
+/// `${v%word}`, `${v%%word}`, `${v#word}` and `${v##word}`: appends `v` without the prefix or
+/// suffix that the pattern `word` matches.
+fn trim(
+    sh: &mut Shell,
+    src: &str,
+    param: &Parameter,
+    op: ParamOp,
+    word: &Word,
+    origin: Origin,
+    out: &mut Field,
+) -> Result<(), Flow> {
+    let pattern = Pattern::new(&expand_single(sh, src, word)?);
+    let Some(value) = sh.param(&param.name) else {
+        return check_nounset(sh, src, param);
+    };
+    out.push(cut(&pattern, &value, op), origin);
+    Ok(())
+}
+
+/// The part of `value` that stays after the removal. A prefix or suffix is tried at each length,
+/// the smallest or the largest first.
+fn cut<'a>(pattern: &Pattern, value: &'a [u8], op: ParamOp) -> &'a [u8] {
+    let mut all = 0..=value.len();
+    let prefix = |n: &usize| value.get(..*n).is_some_and(|part| pattern.matches(part));
+    let suffix = |n: &usize| value.get(*n..).is_some_and(|part| pattern.matches(part));
+    let rest = match op {
+        ParamOp::SmallestPrefix => all.find(prefix).and_then(|n| value.get(n..)),
+        ParamOp::LargestPrefix => all.rev().find(prefix).and_then(|n| value.get(n..)),
+        ParamOp::SmallestSuffix => all.rev().find(suffix).and_then(|n| value.get(..n)),
+        ParamOp::LargestSuffix => all.find(suffix).and_then(|n| value.get(..n)),
+        ParamOp::Default | ParamOp::Assign | ParamOp::Error | ParamOp::Alternative => None,
+    };
+    rest.unwrap_or(value)
+}
+
+#[cfg(test)]
+mod tests;

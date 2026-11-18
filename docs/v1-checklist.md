@@ -8,7 +8,7 @@ exists and passes. Workers replace `-` with the test path.
 | M1 | Lossless lexer: tokens give back the exact input; incomplete input does not fail | `crates/psh-syntax/tests/corpus.rs`, `crates/psh-syntax/tests/syntax/tokens.rs` |
 | M1 | Parser for all of XCU 2.10 grammar, errors with line and column | `crates/psh-syntax/tests/syntax/` (`errors.rs` for line and column) |
 | M1 | Quoting: backslash, single, double, `$'..'` (XCU 2.2) | `tests/posix/2.2/`, `crates/psh/src/dollar.rs` tests, `crates/psh/tests/exec.rs` |
-| M1 | Parameter expansion, all XCU 2.6.2 forms | - |
+| M1 | Parameter expansion, all XCU 2.6.2 forms | `tests/posix/2.6.2/`, `crates/psh/tests/exec.rs` (`parameter_forms`), `crates/psh/src/pattern/tests.rs` |
 | M1 | Command substitution `$(..)` and backquotes | - |
 | M1 | Arithmetic expansion `$(( ))` with checked arithmetic | - |
 | M1 | Tilde expansion, field splitting with `IFS`, pathname expansion, quote removal | - |

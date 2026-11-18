@@ -46,3 +46,34 @@ fn quote_removal_keeps_the_bytes() {
     field.push(b"y", Origin::Literal);
     assert_eq!(field.into_bytes(), b"xy", "bytes after quote removal");
 }
+
+#[test]
+fn a_word_appended_unquoted_is_split_later_except_its_quoted_bytes() {
+    let mut word = Field::default();
+    word.push(b"a", Origin::Literal);
+    word.push(b"b", Origin::Quoted);
+    word.push(b"c", Origin::Expanded);
+    let mut field = Field::default();
+    field.append_word(&word, false);
+    assert_eq!(field.parts().0, b"abc", "bytes");
+    assert_eq!(
+        field.parts().1,
+        [Origin::Expanded, Origin::Quoted, Origin::Expanded],
+        "unquoted bytes are Expanded; a quoted byte stays Quoted"
+    );
+    assert!(field.has_quoted_part(), "the word had a quoted part");
+}
+
+#[test]
+fn a_word_appended_in_quotes_is_all_quoted() {
+    let mut word = Field::default();
+    word.push(b"ab", Origin::Literal);
+    let mut field = Field::default();
+    field.append_word(&word, true);
+    assert_eq!(field.parts().1, [Origin::Quoted; 2], "all bytes Quoted");
+    let mut empty = Field::default();
+    let mut quoted_empty = Field::default();
+    quoted_empty.mark_quoted();
+    empty.append_word(&quoted_empty, false);
+    assert!(empty.has_quoted_part(), "an empty quoted word keeps the quoted part");
+}
