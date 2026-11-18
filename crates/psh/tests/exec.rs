@@ -329,6 +329,8 @@ fn messages_of_the_variable_builtins() {
         ("export -x; echo no", "", 2, "export: Illegal option -x"),
         ("export -; echo no", "", 2, "export: -: bad variable name"),
         ("readonly -q; echo no", "", 2, "readonly: Illegal option -q"),
+        // dash writes the input to stderr under -v, so a suite case can not show $- here.
+        ("set -v; set -; echo \"[$-]\"; set -v; set +; echo \"[$-]\"", "[]\n[v]\n", 0, ""),
     ];
     check_rows(&[], rows);
 }

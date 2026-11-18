@@ -6,3 +6,5 @@ set +
 echo $# "$1"
 set + c
 echo $# "$1"
+set - -u
+echo "$1"
