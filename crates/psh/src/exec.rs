@@ -138,7 +138,6 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
     if failed { 2 } else { status }
 }
 
-/// The offset of the first byte of `command`.
 const fn start(command: &Command) -> usize {
     match command {
         Command::Simple(simple) => simple.span.start,

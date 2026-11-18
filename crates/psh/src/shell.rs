@@ -51,7 +51,6 @@ pub(crate) fn report(src: &str, offset: usize, message: impl Display) {
     report_line(before.matches('\n').count() + 1, message);
 }
 
-/// Writes `psh: line N: message` to standard error.
 pub(crate) fn report_line(line: usize, message: impl Display) {
     // A diagnostic that can not be written has nowhere else to go.
     drop(writeln!(io::stderr(), "psh: line {line}: {message}"));

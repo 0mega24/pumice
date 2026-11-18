@@ -13,7 +13,6 @@ pub(crate) enum Builtin {
 }
 
 impl Builtin {
-    /// The built-in named `name`.
     pub(crate) fn find(name: &[u8]) -> Option<Self> {
         match name {
             b":" => Some(Self::Colon),

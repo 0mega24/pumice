@@ -15,7 +15,6 @@ use nix::sys::stat::{SFlag, stat};
 use nix::sys::wait::{WaitStatus, waitpid};
 use nix::unistd::{AccessFlags, ForkResult, Pid, access, execv, fork, isatty, pipe2, read};
 
-/// A child process that has not been waited for.
 #[derive(Debug)]
 #[must_use = "a child must be waited for"]
 pub(crate) struct Child(Pid);
@@ -74,7 +73,6 @@ fn signal_status(sig: Signal) -> u8 {
     u8::try_from(number.saturating_add(128)).unwrap_or(u8::MAX)
 }
 
-/// Ends the process with `status`.
 pub(crate) fn exit(status: u8) -> ! {
     #[expect(clippy::exit, reason = "the shell process and its children end here")]
     std::process::exit(i32::from(status))
@@ -112,7 +110,6 @@ pub(crate) fn move_fd(fd: OwnedFd, target: RawFd) -> io::Result<()> {
 /// How `open` opens a file. The mode of a new file is 0666 minus the umask.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Open {
-    /// For reading.
     Read,
 
     /// For reading and writing; created when missing.

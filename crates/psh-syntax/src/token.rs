@@ -22,7 +22,6 @@ pub struct Token {
     /// What the parser found the text to be in its context.
     pub kind: TokenKind,
 
-    /// The text of the token.
     pub span: Span,
 }
 

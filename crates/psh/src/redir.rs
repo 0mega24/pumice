@@ -46,7 +46,6 @@ struct Saver {
     /// Every number that a redirection of the command targets.
     targets: Vec<RawFd>,
 
-    /// The copies, in the order of the saves.
     saved: Vec<(RawFd, Option<OwnedFd>)>,
 }
 
@@ -235,12 +234,10 @@ fn save(saver: Option<&mut Saver>, src: &str, offset: usize, fd: RawFd) -> Resul
     saver.map_or(Ok(()), |saver| saver.save(src, offset, fd))
 }
 
-/// The source of a duplication.
 enum DupSource {
     /// `-`: close the descriptor.
     Close,
 
-    /// A descriptor number.
     Fd(RawFd),
 }
 
@@ -295,7 +292,6 @@ fn open_target(noclobber: bool, op: RedirectOp, name: &[u8]) -> io::Result<Owned
     }
 }
 
-/// The text of a here-document.
 fn here_body(src: &str, doc: &HereDoc) -> Result<Vec<u8>, Failure> {
     let mut body = Vec::new();
     for part in &doc.body {

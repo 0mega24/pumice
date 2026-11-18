@@ -1,7 +1,5 @@
-/// A syntax error with its position.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SyntaxError {
-    /// What kind of error it is.
     pub kind: ErrorKind,
 
     /// Byte offset of the error in the source.
@@ -13,11 +11,9 @@ pub struct SyntaxError {
     /// Column of the error in characters, 1-based.
     pub column: usize,
 
-    /// A description for the user.
     pub message: String,
 }
 
-/// The kind of a [`SyntaxError`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorKind {
     /// The input ends inside a construct. More input can complete it.

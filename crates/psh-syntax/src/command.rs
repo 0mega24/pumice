@@ -26,7 +26,6 @@ fn span_of(start: usize, end: usize) -> Span {
     Span::new(start, end.max(start))
 }
 
-/// The text of a word that is only unquoted literal text.
 fn literal_text(word: &Word) -> Option<&str> {
     match word.parts.as_slice() {
         [WordPart::Literal(_, text)] => Some(text),

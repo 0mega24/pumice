@@ -6,7 +6,6 @@ pub struct Program {
     /// From the first command to the end of the last one.
     pub span: Span,
 
-    /// The complete commands, in source order.
     pub commands: Vec<List>,
 }
 
@@ -16,17 +15,14 @@ pub struct List {
     /// From the first and-or list to its last separator.
     pub span: Span,
 
-    /// The items, in source order.
     pub items: Vec<ListItem>,
 }
 
-/// One and-or list in a [`List`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListItem {
     /// The and-or list and its separator.
     pub span: Span,
 
-    /// The commands.
     pub and_or: AndOr,
 
     /// True when the separator is `&`.
@@ -39,7 +35,6 @@ pub struct AndOr {
     /// From the first pipeline to the end of the last one.
     pub span: Span,
 
-    /// The first pipeline.
     pub first: Pipeline,
 
     /// Each later pipeline with the operator before it.
@@ -69,7 +64,6 @@ pub struct Pipeline {
     pub commands: Vec<Command>,
 }
 
-/// One command of a pipeline.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     /// Assignments, words and redirections.
@@ -92,7 +86,6 @@ pub struct SimpleCommand {
     pub items: Vec<SimpleItem>,
 }
 
-/// One item of a [`SimpleCommand`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SimpleItem {
     /// `name=value` before the command name.
@@ -101,7 +94,6 @@ pub enum SimpleItem {
     /// The command name or an argument.
     Word(Word),
 
-    /// A redirection.
     Redirect(Redirect),
 }
 
@@ -111,7 +103,6 @@ pub struct Assignment {
     /// The whole assignment word.
     pub span: Span,
 
-    /// The variable name.
     pub name: String,
 
     /// The text after `=`. It can have no parts.
@@ -124,14 +115,12 @@ pub struct CompoundCommand {
     /// From the first reserved word or `(` to the end of the last redirection.
     pub span: Span,
 
-    /// The command.
     pub kind: CompoundKind,
 
     /// The redirections after the command.
     pub redirects: Vec<Redirect>,
 }
 
-/// The kinds of compound command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CompoundKind {
     /// `{ list; }`
@@ -156,13 +145,10 @@ pub enum CompoundKind {
     Until(LoopClause),
 }
 
-/// A `for` loop.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ForClause {
-    /// The loop variable.
     pub name: String,
 
-    /// The text of the loop variable.
     pub name_span: Span,
 
     /// The words after `in`, or `None` when there is no `in` and the loop uses `"$@"`.
@@ -172,13 +158,9 @@ pub struct ForClause {
     pub body: List,
 }
 
-/// A `case` command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CaseClause {
-    /// The word after `case`.
     pub subject: Word,
-
-    /// The items, in source order.
     pub items: Vec<CaseItem>,
 }
 
@@ -208,7 +190,6 @@ pub enum CaseTerminator {
     FallThrough,
 }
 
-/// An `if` command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IfClause {
     /// The commands after `if`.
@@ -224,7 +205,6 @@ pub struct IfClause {
     pub else_body: Option<List>,
 }
 
-/// A `while` or `until` loop.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoopClause {
     /// The commands before `do`.
@@ -240,13 +220,10 @@ pub struct FunctionDefinition {
     /// From the name to the end of the body.
     pub span: Span,
 
-    /// The function name.
     pub name: String,
 
-    /// The text of the function name.
     pub name_span: Span,
 
-    /// The function body.
     pub body: Box<CompoundCommand>,
 }
 
@@ -266,7 +243,6 @@ pub struct Redirect {
 /// The operator and target of a [`Redirect`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RedirectKind {
-    /// An operator with a word target.
     File(RedirectOp, Word),
 
     /// `<<` or `<<-` with its body.
@@ -301,7 +277,6 @@ pub enum RedirectOp {
 /// A here-document (XCU 2.7.4).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HereDoc {
-    /// The delimiter word after the operator.
     pub delimiter_span: Span,
 
     /// The delimiter after quote removal.
@@ -323,14 +298,10 @@ pub struct HereDoc {
 /// A word: a sequence of parts with no blank between them.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Word {
-    /// The whole word.
     pub span: Span,
-
-    /// The parts, in source order.
     pub parts: Vec<WordPart>,
 }
 
-/// One part of a [`Word`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WordPart {
     /// Literal text, line continuations removed.
@@ -348,7 +319,6 @@ pub enum WordPart {
     /// The parts between double quotes.
     DoubleQuoted(Span, Vec<WordPart>),
 
-    /// A parameter expansion.
     Parameter(Parameter),
 
     /// `$(..)`
@@ -385,7 +355,6 @@ pub enum Modifier {
 
     /// `${name op word}`.
     Op {
-        /// The operator.
         op: ParamOp,
 
         /// True when the operator starts with `:`.

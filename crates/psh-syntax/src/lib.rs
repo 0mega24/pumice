@@ -22,7 +22,6 @@ pub use tree::{
 use command::Step;
 use lexer::Parser;
 
-/// The result of [`parse`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Parse {
     /// The tokens. Their texts, joined, give back the input.
@@ -35,7 +34,6 @@ pub struct Parse {
     pub errors: Vec<SyntaxError>,
 }
 
-/// The result of [`parse_next`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NextCommand {
     /// The tokens from the start offset to `end`.
@@ -44,7 +42,6 @@ pub struct NextCommand {
     /// The complete command, or `None` at the end of input or after a syntax error.
     pub command: Option<List>,
 
-    /// The syntax errors of this step.
     pub errors: Vec<SyntaxError>,
 
     /// The offset after the command, its newline and its here-document bodies.
