@@ -4,7 +4,7 @@ use std::ffi::{CStr, CString, OsStr};
 use std::fs::File;
 use std::io;
 use std::os::fd::{AsRawFd, BorrowedFd, FromRawFd, IntoRawFd, OwnedFd, RawFd};
-use std::os::unix::ffi::OsStrExt;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::Path;
 
 use nix::errno::Errno;
@@ -13,7 +13,7 @@ use nix::sys::signal::{SigHandler, Signal, signal};
 use nix::sys::stat::Mode;
 use nix::sys::stat::{SFlag, stat};
 use nix::sys::wait::{WaitStatus, waitpid};
-use nix::unistd::{AccessFlags, ForkResult, Pid, access, execve, fork, isatty, pipe2, read};
+use nix::unistd::{AccessFlags, ForkResult, Pid, User, access, execve, fork, isatty, pipe2, read};
 
 #[derive(Debug)]
 #[must_use = "a child must be waited for"]
@@ -232,6 +232,12 @@ pub(crate) fn read_stdin(buf: &mut [u8]) -> io::Result<usize> {
             result => return result.map_err(io::Error::from),
         }
     }
+}
+
+/// The home folder of the user `name`, or `None` when there is no such user.
+pub(crate) fn home_of(name: &str) -> Option<Vec<u8>> {
+    let user = User::from_name(name).ok()??;
+    Some(user.dir.into_os_string().into_vec())
 }
 
 /// True when the error is EINVAL.

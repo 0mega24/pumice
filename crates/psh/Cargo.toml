@@ -12,7 +12,7 @@ publish.workspace = true
 
 [dependencies]
 psh-syntax = { path = "../psh-syntax", version = "0.1.0" }
-nix = { version = "0.32", default-features = false, features = ["process", "signal", "fs", "term", "resource"] }
+nix = { version = "0.32", default-features = false, features = ["process", "signal", "fs", "term", "resource", "user"] }
 
 [lints]
 workspace = true

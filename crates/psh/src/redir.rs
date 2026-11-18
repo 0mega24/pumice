@@ -6,12 +6,10 @@ use std::os::fd::{AsRawFd, OwnedFd, RawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
-use psh_syntax::{HereDoc, Redirect, RedirectKind, RedirectOp, WordPart};
+use psh_syntax::{Redirect, RedirectKind, RedirectOp};
 
-use crate::expand::expand_single;
-use crate::field::{Field, Origin};
-use crate::param;
-use crate::shell::{Exec, Flow, Shell, report, unsupported};
+use crate::expand::{expand_body, expand_single};
+use crate::shell::{Exec, Flow, Shell, report};
 use crate::sys::{self, Open};
 
 /// The lowest descriptor number for a saved copy. It is high, so that the copies do not take the
@@ -21,25 +19,39 @@ const SAVE_BASE: RawFd = 100;
 /// The lowest number for a saved copy when the descriptor limit is below `SAVE_BASE`.
 const SAVE_LOW: RawFd = 10;
 
-/// Why a redirection stopped.
-enum Failure {
-    /// The redirection failed; the message is written.
-    Error,
+/// A redirection that failed; the message is written.
+struct Failure;
 
-    /// The shell must change its control flow.
-    Flow(Flow),
+/// The result of a command whose redirection failed. A failed redirection ends the shell for a
+/// special built-in (XCU 2.8.1); else the command does not run and has status 2.
+const fn failed(special: bool) -> Exec {
+    if special { Err(Flow::Exit(2)) } else { Ok(2) }
 }
 
-impl Failure {
-    /// The result of the command. A failed redirection ends the shell for a special built-in
-    /// (XCU 2.8.1); else the command does not run and has status 2.
-    const fn into_exec(self, special: bool) -> Exec {
-        match self {
-            Self::Error if special => Err(Flow::Exit(2)),
-            Self::Error => Ok(2),
-            Self::Flow(flow) => Err(flow),
-        }
-    }
+/// A redirection with its word expanded: the file name, or the body of a here-document.
+pub(crate) struct Expanded<'a> {
+    redirect: &'a Redirect,
+    bytes: Vec<u8>,
+}
+
+/// Expands the words of `redirects`, in order, all before the first one is performed, as dash
+/// does. A command that forks does this in the shell, so that an expansion with a side effect
+/// acts once and in the shell.
+pub(crate) fn expand<'a>(
+    sh: &mut Shell,
+    src: &str,
+    redirects: &[&'a Redirect],
+) -> Result<Vec<Expanded<'a>>, Flow> {
+    redirects
+        .iter()
+        .map(|&redirect| {
+            let bytes = match &redirect.kind {
+                RedirectKind::HereDoc(doc) => expand_body(sh, src, &doc.body)?,
+                RedirectKind::File(_, word) => expand_single(sh, src, word)?.into_bytes(),
+            };
+            Ok(Expanded { redirect, bytes })
+        })
+        .collect()
 }
 
 /// The descriptors that a command changes: the number and the saved copy, `None` when the number
@@ -67,7 +79,7 @@ impl Saver {
                 Err(err) if min > SAVE_LOW && sys::is_invalid(&err) => min = SAVE_LOW,
                 Err(err) => {
                     report(src, offset, format_args!("{}", sys::error_text(&err)));
-                    return Err(Failure::Error);
+                    return Err(Failure);
                 }
             }
         };
@@ -101,11 +113,11 @@ fn raw(fd: &OwnedFd) -> RawFd {
 pub(crate) fn apply(
     sh: &mut Shell,
     src: &str,
-    redirects: &[&Redirect],
+    redirects: &[Expanded<'_>],
     special: bool,
 ) -> Result<(), Exec> {
     for redirect in redirects {
-        perform(sh, src, redirect, None).map_err(|f| f.into_exec(special))?;
+        perform(sh, src, redirect, None).map_err(|Failure| failed(special))?;
     }
     Ok(())
 }
@@ -114,23 +126,18 @@ pub(crate) fn apply(
 pub(crate) fn with_saved(
     sh: &mut Shell,
     src: &str,
-    redirects: &[&Redirect],
+    redirects: &[Expanded<'_>],
     special: bool,
     body: impl FnOnce(&mut Shell) -> Exec,
 ) -> Exec {
     let mut saver = Saver {
-        targets: redirects.iter().filter_map(|r| target(r).ok()).collect(),
+        targets: redirects.iter().filter_map(|r| target(r.redirect).ok()).collect(),
         saved: Vec::new(),
     };
-    let mut failure = None;
-    for redirect in redirects {
-        if let Err(f) = perform(sh, src, redirect, Some(&mut saver)) {
-            failure = Some(f);
-            break;
-        }
-    }
-    let result = if let Some(f) = failure {
-        f.into_exec(special)
+    let performed =
+        redirects.iter().try_for_each(|redirect| perform(sh, src, redirect, Some(&mut saver)));
+    let result = if performed.is_err() {
+        failed(special)
     } else {
         let outer = sh.saved_fds.len();
         sh.saved_fds.extend(saver.saved.iter().filter_map(|(_, copy)| copy.as_ref().map(raw)));
@@ -165,32 +172,32 @@ fn target(redirect: &Redirect) -> Result<RawFd, ()> {
 fn perform(
     sh: &mut Shell,
     src: &str,
-    redirect: &Redirect,
+    expanded: &Expanded<'_>,
     saver: Option<&mut Saver>,
 ) -> Result<(), Failure> {
+    let redirect = expanded.redirect;
     let offset = redirect.span.start;
     let fd = match target(redirect) {
         Ok(fd) if !held(sh, fd, saver.as_deref()) => fd,
         _ => {
             report(src, offset, format_args!("bad fd number"));
-            return Err(Failure::Error);
+            return Err(Failure);
         }
     };
     match &redirect.kind {
-        RedirectKind::HereDoc(doc) => {
-            let body = here_body(sh, src, doc)?;
+        RedirectKind::HereDoc(_) => {
             save(saver, src, offset, fd)?;
-            let file = here_file(&body);
+            let file = here_file(&expanded.bytes);
             place(src, offset, "here-document", file.and_then(|file| sys::move_fd(file, fd)))
         }
-        RedirectKind::File(op, word) => {
-            let name = expand_single(sh, src, word).map_err(Failure::Flow)?.into_bytes();
-            let shown = String::from_utf8_lossy(&name).into_owned();
+        RedirectKind::File(op, _) => {
+            let name = &expanded.bytes;
+            let shown = String::from_utf8_lossy(name).into_owned();
             let result = match op {
                 RedirectOp::DupInput | RedirectOp::DupOutput => {
-                    let Some(from) = dup_source(&name) else {
+                    let Some(from) = dup_source(name) else {
                         report(src, offset, format_args!("{shown}: bad fd number"));
-                        return Err(Failure::Error);
+                        return Err(Failure);
                     };
                     // After the save, so that a source on the number of the new copy is refused.
                     let mut saver = saver;
@@ -199,7 +206,7 @@ fn perform(
                         && held(sh, from, saver.as_deref())
                     {
                         report(src, offset, format_args!("{shown}: bad fd number"));
-                        return Err(Failure::Error);
+                        return Err(Failure);
                     }
                     match from {
                         DupSource::Fd(from) => sys::dup_to(from, fd),
@@ -215,7 +222,7 @@ fn perform(
                 | RedirectOp::Clobber
                 | RedirectOp::ReadWrite => {
                     save(saver, src, offset, fd)?;
-                    open_target(sh.options.noclobber, *op, &name)
+                    open_target(sh.options.noclobber, *op, name)
                         .and_then(|file| sys::move_fd(file, fd))
                 }
             };
@@ -254,7 +261,7 @@ fn dup_source(word: &[u8]) -> Option<DupSource> {
 fn place(src: &str, offset: usize, what: &str, result: io::Result<()>) -> Result<(), Failure> {
     result.map_err(|err| {
         report(src, offset, format_args!("{what}: {}", sys::error_text(&err)));
-        Failure::Error
+        Failure
     })
 }
 
@@ -280,35 +287,6 @@ fn open_target(noclobber: bool, op: RedirectOp, name: &[u8]) -> io::Result<Owned
         }
         RedirectOp::Clobber | RedirectOp::Output => sys::open_file(name, Open::Truncate),
     }
-}
-
-/// The body of `doc` after expansion. The expansions are as in double quotes (XCU 2.7.4).
-fn here_body(sh: &mut Shell, src: &str, doc: &HereDoc) -> Result<Vec<u8>, Failure> {
-    let mut body = Field::default();
-    for part in &doc.body {
-        let (offset, feature) = match part {
-            WordPart::Literal(_, text) => {
-                body.push(text.as_bytes(), Origin::Quoted);
-                continue;
-            }
-            WordPart::Escaped(_, c) => {
-                body.push(c.encode_utf8(&mut [0; 4]).as_bytes(), Origin::Quoted);
-                continue;
-            }
-            WordPart::Parameter(p) => {
-                param::expand(sh, src, p, true, &mut body).map_err(Failure::Flow)?;
-                continue;
-            }
-            WordPart::CommandSubstitution(span, _) => (span.start, "command substitution"),
-            WordPart::Backquoted(b) => (b.span.start, "command substitution"),
-            WordPart::Arithmetic(span, _) => (span.start, "arithmetic expansion"),
-            WordPart::SingleQuoted(span, _)
-            | WordPart::DollarSingleQuoted(span, _)
-            | WordPart::DoubleQuoted(span, _) => (span.start, "quote in here-document"),
-        };
-        return unsupported(src, offset, feature).map_err(Failure::Flow);
-    }
-    Ok(body.into_bytes())
 }
 
 /// A file that holds `body`, read from its start. A pipe would block a writer that has more than
