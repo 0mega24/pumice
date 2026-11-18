@@ -122,7 +122,7 @@ impl Parser<'_> {
                 return Err(self.unclosed(start, "here-document has no end line"));
             }
             for _ in line.chars() {
-                let _ = self.bump();
+                self.bump();
             }
             self.progress(line_start)?;
             let text = line.strip_suffix('\n').unwrap_or(line);
@@ -199,7 +199,7 @@ impl Parser<'_> {
                 literal.flush(self, &mut parts);
                 let tabs_start = self.pos;
                 while matches!(self.peek_raw(), Some('\t')) {
-                    let _ = self.bump();
+                    self.bump();
                 }
                 self.push_token(TokenKind::HereDocBody, tabs_start, self.pos);
             }
@@ -238,9 +238,9 @@ impl Parser<'_> {
     fn body_escape(&mut self) -> WordPart {
         let start = self.pos;
         self.open(TokenKind::Escape);
-        let _ = self.bump();
+        self.bump();
         let quoted = self.bump().unwrap_or('\\');
-        let _ = self.close();
+        self.close();
         WordPart::Escaped(Span::new(start, self.pos), quoted)
     }
 

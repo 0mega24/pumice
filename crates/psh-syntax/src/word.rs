@@ -64,7 +64,7 @@ impl Literal {
     /// Moves the text into `parts` as a literal part.
     pub(crate) fn flush(&mut self, parser: &mut Parser<'_>, parts: &mut Vec<WordPart>) {
         if !self.text.is_empty() {
-            let _ = parser.close();
+            parser.close();
             let text = std::mem::take(&mut self.text);
             parts.push(WordPart::Literal(Span::new(self.start, self.end), text));
         }
@@ -126,9 +126,9 @@ impl Parser<'_> {
     fn escape(&mut self) -> WordPart {
         let start = self.pos;
         self.open(TokenKind::Escape);
-        let _ = self.bump();
+        self.bump();
         let quoted = self.bump();
-        let _ = self.close();
+        self.close();
         let span = Span::new(start, self.pos);
         quoted.map_or_else(
             || WordPart::Literal(span, "\\".to_owned()),
@@ -140,7 +140,7 @@ impl Parser<'_> {
     /// only `$`, `` ` ``, `"` and `\` (XCU 2.2.3). Before another character it is literal.
     pub(crate) fn quoted_escape_char(&self) -> Option<char> {
         let mut ahead = self.rest().chars();
-        let _ = ahead.next();
+        ahead.next();
         ahead.next().filter(|c| matches!(c, '$' | '`' | '"' | '\\'))
     }
 
@@ -148,7 +148,7 @@ impl Parser<'_> {
     pub(crate) fn quoted_escape(&mut self) -> WordPart {
         let quoted = self.quoted_escape_char().unwrap_or('\\');
         let start = self.pos;
-        let _ = self.consume(TokenKind::Escape, 2);
+        self.consume(TokenKind::Escape, 2);
         WordPart::Escaped(Span::new(start, self.pos), quoted)
     }
 
@@ -161,7 +161,7 @@ impl Parser<'_> {
     fn single_quoted(&mut self) -> PResult<WordPart> {
         let start = self.pos;
         self.open(TokenKind::SingleQuoted);
-        let _ = self.bump();
+        self.bump();
         let mut text = String::new();
         loop {
             let before = self.pos;
@@ -172,13 +172,13 @@ impl Parser<'_> {
             }
             self.progress(before)?;
         }
-        let _ = self.close();
+        self.close();
         Ok(WordPart::SingleQuoted(Span::new(start, self.pos), text))
     }
 
     fn double_quoted(&mut self) -> PResult<WordPart> {
         let start = self.pos;
-        let _ = self.consume(TokenKind::DoubleQuote, 1);
+        self.consume(TokenKind::DoubleQuote, 1);
         let mut parts = Vec::new();
         let mut literal = Literal::default();
         loop {
@@ -207,14 +207,14 @@ impl Parser<'_> {
             self.progress(before)?;
         }
         literal.flush(self, &mut parts);
-        let _ = self.consume(TokenKind::DoubleQuote, 1);
+        self.consume(TokenKind::DoubleQuote, 1);
         Ok(WordPart::DoubleQuoted(Span::new(start, self.pos), parts))
     }
 
     /// What the `$` at the position starts, or `None` when it is literal.
     pub(crate) fn peek_dollar(&self, in_double_quotes: bool) -> Option<Dollar> {
         let mut ahead = self.cooked();
-        let _ = ahead.next();
+        ahead.next();
         match ahead.next()? {
             '{' => Some(Dollar::Braced),
             '(' if ahead.next() == Some('(') => Some(Dollar::DoubleParen),

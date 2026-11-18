@@ -144,7 +144,7 @@ impl<'a> Parser<'a> {
 
     /// Ends the open piece and starts a piece of `kind` at the position.
     pub(crate) fn open(&mut self, kind: TokenKind) {
-        let _ = self.close();
+        self.close();
         self.piece = Some((kind, self.pos));
     }
 
@@ -174,9 +174,9 @@ impl<'a> Parser<'a> {
         self.open(kind);
         for _ in 0..count {
             self.skip_continuations();
-            let _ = self.bump();
+            self.bump();
         }
-        let _ = self.close();
+        self.close();
         Span::new(start, self.pos)
     }
 
@@ -191,16 +191,16 @@ impl<'a> Parser<'a> {
                         self.skip_continuations();
                         matches!(self.peek_raw(), Some(' ' | '\t'))
                     } {
-                        let _ = self.bump();
+                        self.bump();
                     }
-                    let _ = self.close();
+                    self.close();
                 }
                 Some('#') => {
                     self.open(TokenKind::Comment);
                     while self.peek_raw().is_some_and(|c| c != '\n') {
-                        let _ = self.bump();
+                        self.bump();
                     }
-                    let _ = self.close();
+                    self.close();
                 }
                 _ => break,
             }
@@ -236,7 +236,7 @@ impl<'a> Parser<'a> {
             return false;
         }
         let count = OPERATORS.iter().find(|(_, o)| *o == op).map_or(1, |(text, _)| text.len());
-        let _ = self.consume(TokenKind::Operator, count);
+        self.consume(TokenKind::Operator, count);
         true
     }
 
@@ -274,7 +274,7 @@ impl<'a> Parser<'a> {
         if self.peek_reserved() != Some(word) {
             return false;
         }
-        let _ = self.consume(TokenKind::Reserved, word.len());
+        self.consume(TokenKind::Reserved, word.len());
         true
     }
 
@@ -325,7 +325,7 @@ impl<'a> Parser<'a> {
     }
 
     pub(crate) fn error(&mut self, kind: ErrorKind, offset: usize, message: String) -> Stop {
-        let _ = self.close();
+        self.close();
         self.errors.push(RawError { kind, offset, message });
         Stop
     }

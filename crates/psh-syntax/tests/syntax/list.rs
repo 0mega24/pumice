@@ -402,7 +402,7 @@ fn nested_program_accepts_a_separator_before_the_parenthesis() {
 
 #[test]
 fn stray_parenthesis_after_a_separator_or_command_is_reported_there() {
-    assert_eq!(first_error("a; )").message, "expected a command, found `)`", "after a separator",);
+    assert_eq!(first_error("a; )").message, "expected a command, found `)`", "after a separator");
     assert_eq!(
         first_error("a )").message,
         "expected a newline or `;`, found `)`",

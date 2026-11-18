@@ -81,7 +81,7 @@ impl Parser<'_> {
     /// Skips to the next newline at depth 0 and reads the here-document bodies after it. The
     /// skipped text still becomes tokens, but no nodes and no more errors.
     fn recover(&mut self) {
-        let _ = self.close();
+        self.close();
         self.depth = 0;
         let errors = self.errors.len();
         loop {
@@ -95,17 +95,17 @@ impl Parser<'_> {
                 }
                 Some(_) => {
                     if let Some(op) = self.peek_operator() {
-                        let _ = self.eat_operator(op);
+                        self.eat_operator(op);
                     } else if self.word().is_err() {
-                        let _ = self.close();
+                        self.close();
                         self.depth = 0;
                     }
                 }
             }
             if self.pos == before {
                 self.open(TokenKind::Word);
-                let _ = self.bump();
-                let _ = self.close();
+                self.bump();
+                self.close();
             }
             if self.pos == before {
                 break;
@@ -406,7 +406,7 @@ impl Parser<'_> {
 
     fn case_item(&mut self) -> PResult<CaseItem> {
         let start = self.pos;
-        let _ = self.eat_operator(Op::LParen);
+        self.eat_operator(Op::LParen);
         let mut patterns = Vec::new();
         loop {
             self.skip_space();
@@ -509,7 +509,7 @@ impl Parser<'_> {
         let start = self.pos;
         let fd = match self.peek_io_number() {
             Some(digits) => {
-                let _ = self.consume(TokenKind::IoNumber, digits.len());
+                self.consume(TokenKind::IoNumber, digits.len());
                 let Ok(fd) = digits.parse() else {
                     let message = "file descriptor number too large".to_owned();
                     return Err(self.error(ErrorKind::Unexpected, start, message));
@@ -531,7 +531,7 @@ impl Parser<'_> {
         };
         let strip_tabs = self.peek_operator() == Some(Op::DLessDash);
         if let Some(operator) = self.peek_operator() {
-            let _ = self.eat_operator(operator);
+            self.eat_operator(operator);
         }
         self.skip_space();
         let Some(target) = self.word()? else {

@@ -8,13 +8,13 @@ impl Parser<'_> {
     pub(crate) fn command_substitution(&mut self) -> PResult<WordPart> {
         self.skip_continuations();
         let start = self.pos;
-        let _ = self.consume(TokenKind::CommandSubstitution, 2);
+        self.consume(TokenKind::CommandSubstitution, 2);
         self.enter()?;
         let outer = self.enter_substitution();
         let program = self.nested_program();
         self.leave_substitution(outer);
         let program = program?;
-        let _ = self.consume(TokenKind::CommandSubstitution, 1);
+        self.consume(TokenKind::CommandSubstitution, 1);
         self.leave();
         Ok(WordPart::CommandSubstitution(Span::new(start, self.pos), program))
     }
@@ -63,7 +63,7 @@ impl Parser<'_> {
         self.open(TokenKind::Arithmetic);
         for _ in 0..3 {
             self.skip_continuations();
-            let _ = self.bump();
+            self.bump();
         }
         let mut text = String::new();
         let mut open = 0_usize;
@@ -85,8 +85,8 @@ impl Parser<'_> {
             self.progress(before)?;
         }
         self.skip_continuations();
-        let _ = self.bump();
-        let _ = self.close();
+        self.bump();
+        self.close();
         Ok(WordPart::Arithmetic(Span::new(start, self.pos), text))
     }
 
@@ -95,9 +95,9 @@ impl Parser<'_> {
         self.skip_continuations();
         let start = self.pos;
         self.open(TokenKind::DollarSingleQuoted);
-        let _ = self.bump();
+        self.bump();
         self.skip_continuations();
-        let _ = self.bump();
+        self.bump();
         let mut text = String::new();
         loop {
             let before = self.pos;
@@ -114,7 +114,7 @@ impl Parser<'_> {
             }
             self.progress(before)?;
         }
-        let _ = self.close();
+        self.close();
         Ok(WordPart::DollarSingleQuoted(Span::new(start, self.pos), text))
     }
 
@@ -123,7 +123,7 @@ impl Parser<'_> {
     pub(crate) fn backquoted(&mut self, in_double_quotes: bool) -> PResult<WordPart> {
         let start = self.pos;
         self.open(TokenKind::Backquoted);
-        let _ = self.bump();
+        self.bump();
         let mut text = String::new();
         let mut offsets = Vec::new();
         loop {
@@ -149,7 +149,7 @@ impl Parser<'_> {
             }
             self.progress(at)?;
         }
-        let _ = self.close();
+        self.close();
         offsets.push(self.pos - 1);
         let mut inner = Parser::new(&text, 0);
         inner.eof_incomplete = false;

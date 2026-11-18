@@ -11,7 +11,7 @@ impl Parser<'_> {
         self.skip_continuations();
         let start = self.pos;
         self.open(TokenKind::Parameter);
-        let _ = self.bump();
+        self.bump();
         self.skip_continuations();
         let mut name = String::new();
         if let Some(c) = self.bump() {
@@ -27,7 +27,7 @@ impl Parser<'_> {
                 }
             }
         }
-        let _ = self.close();
+        self.close();
         WordPart::Parameter(Parameter {
             span: Span::new(start, self.pos),
             name,
@@ -39,11 +39,11 @@ impl Parser<'_> {
     pub(crate) fn braced_parameter(&mut self, in_double_quotes: bool) -> PResult<WordPart> {
         self.skip_continuations();
         let start = self.pos;
-        let _ = self.consume(TokenKind::Parameter, 2);
+        self.consume(TokenKind::Parameter, 2);
         self.enter()?;
         let length = self.is_length_form();
         if length {
-            let _ = self.consume(TokenKind::Parameter, 1);
+            self.consume(TokenKind::Parameter, 1);
         }
         let name = self.parameter_name();
         if name.is_empty() {
@@ -53,7 +53,7 @@ impl Parser<'_> {
         if self.cooked().next() != Some('}') {
             return Err(self.expected("`}`"));
         }
-        let _ = self.consume(TokenKind::Parameter, 1);
+        self.consume(TokenKind::Parameter, 1);
         self.leave();
         Ok(WordPart::Parameter(Parameter { span: Span::new(start, self.pos), name, modifier }))
     }
@@ -89,7 +89,7 @@ impl Parser<'_> {
             String::new()
         };
         if !name.is_empty() {
-            let _ = self.consume(TokenKind::Parameter, name.chars().count());
+            self.consume(TokenKind::Parameter, name.chars().count());
         }
         name
     }
@@ -111,7 +111,7 @@ impl Parser<'_> {
             s if s.starts_with('%') => (ParamOp::SmallestSuffix, false, 1),
             s if s.starts_with('#') => (ParamOp::SmallestPrefix, false, 1),
             s if s.starts_with(':') => {
-                let _ = self.consume(TokenKind::Parameter, 1);
+                self.consume(TokenKind::Parameter, 1);
                 let message = "expected `-`, `=`, `?` or `+` after `:`".to_owned();
                 // Not `expected`: it skips a `#` as the start of a comment.
                 return Err(if self.peek_raw().is_none() {
@@ -122,7 +122,7 @@ impl Parser<'_> {
             }
             _ => return Err(self.expected("`}` or a parameter operator")),
         };
-        let _ = self.consume(TokenKind::Parameter, count);
+        self.consume(TokenKind::Parameter, count);
         self.skip_continuations();
         let start = self.pos;
         let pattern = matches!(
