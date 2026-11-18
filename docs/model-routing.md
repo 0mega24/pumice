@@ -26,3 +26,7 @@ The orchestrator adds a row after each worker job.
 | 2026-11-18 | 0005.1 syntax tests as tables (psh-2h0.15.1) | Claude Opus high | accepted: syntax tests 3742 -> 1903 lines, 300 -> 56 tests (about 740 rows); 1 API drop, resumed | 0 |
 | 2026-11-18 | 0006 code cleanup (psh-2h0.17) | Claude Sonnet medium | accepted: 8 commits, cap_lints 351 -> 551 caught, 2 test gaps filled, parser under parse/ | 0 |
 | 2026-11-18 | 0007 tooling, CI, sccache (psh-2h0.18) | Claude Sonnet medium | accepted: strict Makefile, quick/fix/prune, nix and actions lints, sccache, GitHub CI | 0 (one permission prompt on a heredoc) |
+| 2026-11-18 | 0008 S2 lead (psh-2h0.3) | Claude Opus high (lead) | accepted: own 94/176 -> 201/244, smoosh 25.3%, yash 4.3%, +1040 src lines | 3 check fails (comment words, posix test timeout -> parallel, missed mutants -> 2 tests) |
+| 2026-11-18 | 0008.1 vars and builtins | Claude Sonnet medium | accepted; 12 missed mutants fixed by lead | 1 |
+| 2026-11-18 | 0008.2 ${..} forms and pattern matcher | Claude Sonnet medium | accepted | 0 |
+| 2026-11-18 | 0008.3 field splitting and "$@" | Claude Sonnet medium | accepted | 0 |
