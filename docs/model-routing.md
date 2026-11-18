@@ -30,3 +30,6 @@ The orchestrator adds a row after each worker job.
 | 2026-11-18 | 0008.1 vars and builtins | Claude Sonnet medium | accepted; 12 missed mutants fixed by lead | 1 |
 | 2026-11-18 | 0008.2 ${..} forms and pattern matcher | Claude Sonnet medium | accepted | 0 |
 | 2026-11-18 | 0008.3 field splitting and "$@" | Claude Sonnet medium | accepted | 0 |
+| 2026-11-18 | 0009 S3 lead (psh-2h0.8) | Claude Opus high (lead) | accepted: own 201/244 -> 243/276, smoosh 25.3% -> 37.6%, yash 4.4%, +434 src lines | 2 check fails (nix sandbox: getent, /bin paths) |
+| 2026-11-18 | 0009.1 tilde, here-doc, redirection words | Claude Sonnet medium | accepted; closes psh-8jd | 0 |
+| 2026-11-18 | 0009.2 checked arithmetic evaluator | Claude Sonnet medium | accepted; 1 lead fix (`&&` short circuit on non-numeric) | 0 |

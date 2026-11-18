@@ -13,3 +13,4 @@ Dated log, newest last. One line for each session.
 - 2026-11-18: Brief 0005 merged (test diet): Rust 8,946 -> 6,572 lines; mutants-all 808/351 caught/0 missed before and after; own POSIX suite in make test (94/176). Footgun guard planned (psh-0tq.3).
 - 2026-11-18: Briefs 0006 (cleanup, parser under parse/, mutants cap_lints) and 0007 (strict Makefile, sccache, GitHub CI, decision 0025) merged.
 - 2026-11-18: S2 parameters merged (brief 0008): own POSIX 201/244, smoosh 25.3%, yash 4.3%. Filed psh-8jd, psh-98g.
+- 2026-11-18: S3 substitutions merged (brief 0009): command substitution, checked arithmetic, tilde; own POSIX 243/276, smoosh 37.6%, yash 4.4%. Closed psh-8jd.
