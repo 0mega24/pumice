@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::ffi::CString;
 use std::fmt::Display;
 use std::io::{self, Write};
 use std::os::fd::RawFd;
@@ -42,9 +43,15 @@ pub(crate) struct Shell {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Var {
     pub(crate) value: Option<Vec<u8>>,
-    #[expect(dead_code, reason = "export and the environment of a child read it")]
     pub(crate) exported: bool,
     pub(crate) readonly: bool,
+}
+
+/// True when `name` is a valid variable name: a letter or `_`, then letters, digits and `_`
+/// (XCU 3.235).
+pub(crate) fn is_name(name: &[u8]) -> bool {
+    let valid = |b: &u8| b.is_ascii_alphanumeric() || *b == b'_';
+    name.first().is_some_and(|b| !b.is_ascii_digit()) && name.iter().all(valid)
 }
 
 /// The error of an assignment to a read-only variable.
@@ -57,18 +64,73 @@ impl Shell {
         self.vars.get(name)?.value.as_deref()
     }
 
-    /// Sets the variable `name` to `value`.
+    /// Sets the variable `name` to `value`. With `set -a` the variable is exported.
     pub(crate) fn set_var(&mut self, name: &[u8], value: Vec<u8>) -> Result<(), ReadOnly> {
-        let Some(var) = self.vars.get_mut(name) else {
-            let var = Var { value: Some(value), ..Var::default() };
-            drop(self.vars.insert(name.to_vec(), var));
-            return Ok(());
-        };
+        let allexport = self.options.allexport;
+        let var = self.vars.entry(name.to_vec()).or_default();
         if var.readonly {
             return Err(ReadOnly);
         }
         var.value = Some(value);
+        var.exported |= allexport;
+        self.path_changed(name);
         Ok(())
+    }
+
+    /// Removes the variable `name`. An error when it is read-only.
+    pub(crate) fn unset_var(&mut self, name: &[u8]) -> Result<(), ReadOnly> {
+        if self.vars.get(name).is_some_and(|var| var.readonly) {
+            return Err(ReadOnly);
+        }
+        drop(self.vars.remove(name));
+        self.path_changed(name);
+        Ok(())
+    }
+
+    /// Puts back the variable `name` as it was before a temporary assignment.
+    pub(crate) fn restore_var(&mut self, name: Vec<u8>, old: Option<Var>) {
+        self.path_changed(&name);
+        match old {
+            Some(var) => drop(self.vars.insert(name, var)),
+            None => drop(self.vars.remove(&name)),
+        }
+    }
+
+    /// The command search results are void when `PATH` changes (XCU 2.9.1.4).
+    fn path_changed(&mut self, name: &[u8]) {
+        if name == b"PATH" {
+            self.hash.clear();
+        }
+    }
+
+    /// Takes the variables of the environment `entries` (`name=value`) as exported variables.
+    /// An entry with no `=` or with a name that is not valid is not a variable (XCU 2.5.3).
+    pub(crate) fn import_env<'a>(&mut self, entries: impl Iterator<Item = &'a [u8]>) {
+        for entry in entries {
+            let Some(at) = entry.iter().position(|&b| b == b'=') else {
+                continue;
+            };
+            let (name, value) = entry.split_at(at);
+            if is_name(name) {
+                let value = value.get(1..).unwrap_or_default().to_vec();
+                let var = Var { value: Some(value), exported: true, readonly: false };
+                drop(self.vars.insert(name.to_vec(), var));
+            }
+        }
+    }
+
+    /// The environment of a child: `name=value` for each exported variable that is set. Made
+    /// before the fork, so that the child allocates nothing.
+    pub(crate) fn environment(&self) -> Vec<CString> {
+        let entries = self.vars.iter().filter(|(_, var)| var.exported);
+        entries
+            .filter_map(|(name, var)| {
+                let mut entry = name.clone();
+                entry.push(b'=');
+                entry.extend_from_slice(var.value.as_deref()?);
+                CString::new(entry).ok()
+            })
+            .collect()
     }
 
     /// The value of the parameter `name` (XCU 2.5): a variable, a positional parameter or a
@@ -93,20 +155,73 @@ impl Shell {
     }
 }
 
-/// Shell options (XCU 2.14 `set`).
+/// Shell options (XCU 2.14 `set`). The ones with no effect yet are stored for later slices.
 #[derive(Debug, Default, Clone, Copy)]
+#[expect(clippy::struct_excessive_bools, reason = "one flag per option letter of `set`")]
 pub(crate) struct Options {
+    pub(crate) allexport: bool, // -a: each assigned variable is exported
+    pub(crate) notify: bool,    // -b
     pub(crate) noclobber: bool, // -C: `>` does not overwrite a file
+    pub(crate) errexit: bool,   // -e
+    pub(crate) noglob: bool,    // -f
+    pub(crate) hashall: bool,   // -h
+    pub(crate) monitor: bool,   // -m
+    pub(crate) noexec: bool,    // -n
     pub(crate) nounset: bool,   // -u: the expansion of an unset parameter is an error
+    pub(crate) verbose: bool,   // -v
+    pub(crate) xtrace: bool,    // -x
 }
 
+/// The option letters in the order that dash shows them in `$-`.
+const LETTER_ORDER: &[u8] = b"ubaChvxnmfe";
+
+/// The option names of `set -o`, with their letters.
+const NAMES: &[(&str, u8)] = &[
+    ("allexport", b'a'),
+    ("notify", b'b'),
+    ("noclobber", b'C'),
+    ("errexit", b'e'),
+    ("noglob", b'f'),
+    ("hashall", b'h'),
+    ("monitor", b'm'),
+    ("noexec", b'n'),
+    ("nounset", b'u'),
+    ("verbose", b'v'),
+    ("xtrace", b'x'),
+];
+
 impl Options {
+    /// The flag of the option `letter`, or `None` when there is no such option.
+    fn flag(&mut self, letter: u8) -> Option<&mut bool> {
+        Some(match letter {
+            b'a' => &mut self.allexport,
+            b'b' => &mut self.notify,
+            b'C' => &mut self.noclobber,
+            b'e' => &mut self.errexit,
+            b'f' => &mut self.noglob,
+            b'h' => &mut self.hashall,
+            b'm' => &mut self.monitor,
+            b'n' => &mut self.noexec,
+            b'u' => &mut self.nounset,
+            b'v' => &mut self.verbose,
+            b'x' => &mut self.xtrace,
+            _ => return None,
+        })
+    }
+
+    /// Turns the option `letter` on or off. False when there is no such option.
+    pub(crate) fn set(&mut self, letter: u8, on: bool) -> bool {
+        self.flag(letter).map(|flag| *flag = on).is_some()
+    }
+
+    /// The letter of the option called `name` (`set -o name`).
+    pub(crate) fn letter_of(name: &[u8]) -> Option<u8> {
+        NAMES.iter().find(|(long, _)| long.as_bytes() == name).map(|&(_, letter)| letter)
+    }
+
     /// The letters of the options that are on, as `$-` shows them.
-    fn letters(self) -> Vec<u8> {
-        [(self.noclobber, b'C'), (self.nounset, b'u')]
-            .into_iter()
-            .filter_map(|(on, letter)| on.then_some(letter))
-            .collect()
+    fn letters(mut self) -> Vec<u8> {
+        LETTER_ORDER.iter().copied().filter(|&l| self.flag(l).is_some_and(|on| *on)).collect()
     }
 }
 
