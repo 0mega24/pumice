@@ -11,6 +11,7 @@
 2.13/literal-brackets
 2.14/colon
 2.14/colon-args
+2.14/declare-dashdash
 2.14/exec-command
 2.14/exec-directory
 2.14/exec-missing
@@ -27,6 +28,7 @@
 2.14/export-readonly
 2.14/export-unset-name
 2.14/readonly
+2.14/readonly-list
 2.14/readonly-p
 2.14/readonly-twice
 2.14/set-allexport
@@ -35,6 +37,7 @@
 2.14/set-bad-option
 2.14/set-clear
 2.14/set-dash-operand
+2.14/set-dash-plus
 2.14/set-letters
 2.14/set-list
 2.14/set-long-name
@@ -46,8 +49,10 @@
 2.14/shift-too-far
 2.14/unset
 2.14/unset-bad-name
+2.14/unset-dash
 2.14/unset-exported
 2.14/unset-function
+2.14/unset-options
 2.14/unset-readonly
 2.2/backslash-newline
 2.2/dollar-single

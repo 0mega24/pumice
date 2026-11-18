@@ -280,3 +280,55 @@ fn an_ignored_sigchld_does_not_lose_the_status() {
     ]));
     assert_eq!(out.status.code(), Some(3), "{}", stderr(&out));
 }
+
+#[test]
+fn the_operands_of_dash_c_give_dollar_zero_and_the_positional_parameters() {
+    let out = run_with(Command::new(PSH).args(["-c", "echo \"$0\" \"$1\" $#", "name", "a", "b"]));
+    assert_eq!(stdout(&out), "name a 2\n", "with operands");
+    let bare = run_with(Command::new(PSH).args(["-c", "echo \"$0\" $#"]));
+    assert_eq!(stdout(&bare), format!("{PSH} 0\n"), "$0 is argv[0] without operands");
+}
+
+/// The two lines of `out` are the same process ID.
+fn same_pid(out: &std::process::Output, what: &str) {
+    let text = stdout(out);
+    let mut lines: Vec<&str> = text.lines().collect();
+    lines.sort_unstable();
+    assert_eq!(lines.len(), 2, "{what}: {}", stderr(out));
+    assert!(lines[0].parse::<u32>().is_ok_and(|pid| pid > 1), "{what}: a process ID");
+    assert_eq!(lines[0], lines[1], "{what}");
+}
+
+#[test]
+fn dollar_dollar_and_dollar_bang_are_process_ids() {
+    same_pid(&run("echo $$; sh -c 'echo $PPID'"), "$$ is the parent of a child");
+    // psh forks the background list and then the command; dash runs the command in the list's
+    // process. `$!` is the list, so it is the command or its parent.
+    let out = run("sh -c 'echo $$ $PPID' & echo $!");
+    let text = stdout(&out);
+    let (child, bang): (Vec<&str>, Vec<&str>) = text.lines().partition(|line| line.contains(' '));
+    let bang = bang.first().copied().unwrap_or_default();
+    assert!(bang.parse::<u32>().is_ok_and(|pid| pid > 1), "$! is a process ID: {text:?}");
+    let ids: Vec<&str> = child.first().map_or_else(Vec::new, |line| line.split(' ').collect());
+    assert!(ids.contains(&bang), "$! is the background command or its parent: {text:?}");
+}
+
+#[test]
+fn a_script_with_no_interpreter_line_gets_its_name_and_its_own_process_id() {
+    let dir = TempDir::new();
+    drop(dir.file("s", b"echo \"$0\"; echo $$; sh -c 'echo $PPID'\n", 0o755));
+    let out = run_in(&dir, &[], "./s");
+    let first = stdout(&out).lines().next().map(str::to_owned);
+    assert_eq!(first.as_deref(), Some("./s"), "$0: {}", stderr(&out));
+    same_pid(&run_in(&dir, &[], "./s | tail -n 2"), "$$ of the script shell");
+}
+
+#[test]
+fn messages_of_the_variable_builtins() {
+    let rows: &[Row] = &[
+        ("export -x; echo no", "", 2, "export: Illegal option -x"),
+        ("export -; echo no", "", 2, "export: -: bad variable name"),
+        ("readonly -q; echo no", "", 2, "readonly: Illegal option -q"),
+    ];
+    check_rows(&[], rows);
+}
