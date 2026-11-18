@@ -50,6 +50,7 @@ fn saved_copies_are_not_visible_to_the_script() {
         (": >f 10>g 11>h 12>i; echo x", "x\n", 0, ""),
         ("{ exec 10>f; echo x; } >out; cat out; echo y >&10; cat f", "x\ny\n", 0, ""),
         ("{ exec 100>f; } >out; echo no", "", 2, ""),
+        ("{ echo a; } >f 100>g; cat f", "a\n", 0, ""), // the copy of 1 skips the target 100
         ("exec 100>&-; : >&100 1>f; echo no", "", 2, "100: bad fd number"),
     ];
     check_rows(&[], rows);

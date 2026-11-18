@@ -230,3 +230,6 @@ pub(crate) fn is_invalid(err: &io::Error) -> bool {
 pub(crate) fn is_bad_fd(err: &io::Error) -> bool {
     err.raw_os_error().map(Errno::from_raw) == Some(Errno::EBADF)
 }
+
+#[cfg(test)]
+mod tests;
