@@ -1,16 +1,11 @@
+/// A syntax error with its position. `offset` is a byte offset into the source; `line` and `column`
+/// are 1-based, and `column` counts characters.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SyntaxError {
     pub kind: ErrorKind,
-
-    /// Byte offset of the error in the source.
     pub offset: usize,
-
-    /// Line of the error, 1-based.
     pub line: usize,
-
-    /// Column of the error in characters, 1-based.
     pub column: usize,
-
     pub message: String,
 }
 

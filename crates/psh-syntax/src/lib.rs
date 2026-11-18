@@ -34,17 +34,14 @@ pub struct Parse {
     pub errors: Vec<SyntaxError>,
 }
 
+/// The result of [`parse_next`]. `tokens` run from the start offset to `end`. `command` is `None`
+/// at the end of input or after a syntax error. `end` is the offset after the command, its newline
+/// and its here-document bodies.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NextCommand {
-    /// The tokens from the start offset to `end`.
     pub tokens: Vec<Token>,
-
-    /// The complete command, or `None` at the end of input or after a syntax error.
     pub command: Option<List>,
-
     pub errors: Vec<SyntaxError>,
-
-    /// The offset after the command, its newline and its here-document bodies.
     pub end: usize,
 }
 

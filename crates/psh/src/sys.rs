@@ -107,24 +107,17 @@ pub(crate) fn move_fd(fd: OwnedFd, target: RawFd) -> io::Result<()> {
     Ok(())
 }
 
-/// How `open` opens a file. The mode of a new file is 0666 minus the umask.
+/// How `open` opens a file. The mode of a new file is 0666 minus the umask. `ReadWrite` creates a
+/// missing file. `Truncate` creates a missing file and empties an existing one. `Exclusive` creates
+/// the file and fails when it exists. `Existing` empties an existing file. `Append` writes at the
+/// end and creates a missing file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Open {
     Read,
-
-    /// For reading and writing; created when missing.
     ReadWrite,
-
-    /// For writing; created when missing, emptied when it exists.
     Truncate,
-
-    /// For writing; created, and an error when it exists.
     Exclusive,
-
-    /// For writing; an existing file, emptied.
     Existing,
-
-    /// For writing at the end; created when missing.
     Append,
 }
 

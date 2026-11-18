@@ -1,43 +1,36 @@
 use crate::token::Span;
 
-/// A sequence of complete commands (XCU 2.10.2 `program`).
+/// A sequence of complete commands (XCU 2.10.2 `program`). `span` runs from the first command to
+/// the end of the last one.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Program {
-    /// From the first command to the end of the last one.
     pub span: Span,
-
     pub commands: Vec<List>,
 }
 
-/// And-or lists with their separators: a `complete_command`, a `compound_list` or a `term`.
+/// And-or lists with their separators: a `complete_command`, a `compound_list` or a `term`. `span`
+/// runs from the first and-or list to its last separator.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct List {
-    /// From the first and-or list to its last separator.
     pub span: Span,
-
     pub items: Vec<ListItem>,
 }
 
+/// One and-or list with its separator, in a [`List`]. `asynchronous` is true when the separator is
+/// `&`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListItem {
-    /// The and-or list and its separator.
     pub span: Span,
-
     pub and_or: AndOr,
-
-    /// True when the separator is `&`.
     pub asynchronous: bool,
 }
 
-/// Pipelines joined by `&&` and `||`.
+/// Pipelines joined by `&&` and `||`. `span` runs from the first pipeline to the end of the last
+/// one. `rest` has each later pipeline with the operator before it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AndOr {
-    /// From the first pipeline to the end of the last one.
     pub span: Span,
-
     pub first: Pipeline,
-
-    /// Each later pipeline with the operator before it.
     pub rest: Vec<(AndOrOp, Pipeline)>,
 }
 
@@ -86,38 +79,28 @@ pub struct SimpleCommand {
     pub items: Vec<SimpleItem>,
 }
 
+/// One item of a [`SimpleCommand`]. An `Assignment` is `name=value` before the command name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SimpleItem {
-    /// `name=value` before the command name.
     Assignment(Assignment),
-
-    /// The command name or an argument.
     Word(Word),
-
     Redirect(Redirect),
 }
 
-/// A variable assignment `name=value`.
+/// A variable assignment `name=value`. `value` is the text after `=` and can have no parts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Assignment {
-    /// The whole assignment word.
     pub span: Span,
-
     pub name: String,
-
-    /// The text after `=`. It can have no parts.
     pub value: Word,
 }
 
-/// A compound command (XCU 2.9.4) and the redirections after it.
+/// A compound command (XCU 2.9.4) and the redirections after it. `span` runs from the first
+/// reserved word or `(` to the end of the last redirection.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompoundCommand {
-    /// From the first reserved word or `(` to the end of the last redirection.
     pub span: Span,
-
     pub kind: CompoundKind,
-
-    /// The redirections after the command.
     pub redirects: Vec<Redirect>,
 }
 
@@ -145,16 +128,12 @@ pub enum CompoundKind {
     Until(LoopClause),
 }
 
+/// A `for` loop. `words` is `None` when there is no `in`; the loop then uses `"$@"`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ForClause {
     pub name: String,
-
     pub name_span: Span,
-
-    /// The words after `in`, or `None` when there is no `in` and the loop uses `"$@"`.
     pub words: Option<Vec<Word>>,
-
-    /// The commands between `do` and `done`.
     pub body: List,
 }
 
@@ -214,16 +193,12 @@ pub struct LoopClause {
     pub body: List,
 }
 
-/// A function definition (XCU 2.9.5).
+/// A function definition (XCU 2.9.5). `span` runs from the name to the end of the body.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FunctionDefinition {
-    /// From the name to the end of the body.
     pub span: Span,
-
     pub name: String,
-
     pub name_span: Span,
-
     pub body: Box<CompoundCommand>,
 }
 
@@ -240,12 +215,10 @@ pub struct Redirect {
     pub kind: RedirectKind,
 }
 
-/// The operator and target of a [`Redirect`].
+/// The operator and target of a [`Redirect`]. `HereDoc` is `<<` or `<<-` with its body.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RedirectKind {
     File(RedirectOp, Word),
-
-    /// `<<` or `<<-` with its body.
     HereDoc(HereDoc),
 }
 
@@ -274,24 +247,18 @@ pub enum RedirectOp {
     DupOutput,
 }
 
-/// A here-document (XCU 2.7.4).
+/// A here-document (XCU 2.7.4). `delimiter` is the delimiter after quote removal. `quoted` is true
+/// when a part of the delimiter word is quoted; the body then has no expansions. `strip_tabs` is
+/// true for `<<-`: leading tabs are removed from the body lines and the end line. `body_span`
+/// covers the body lines, from the line after the operator to the end line, the end line included.
+/// `body` is the body after tab removal, without the end line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HereDoc {
     pub delimiter_span: Span,
-
-    /// The delimiter after quote removal.
     pub delimiter: String,
-
-    /// True when a part of the delimiter word is quoted. The body then has no expansions.
     pub quoted: bool,
-
-    /// True for `<<-`: leading tabs are removed from the body lines and the end line.
     pub strip_tabs: bool,
-
-    /// The body lines, from the line after the operator to the end line, the end line included.
     pub body_span: Span,
-
-    /// The body after tab removal, without the end line.
     pub body: Vec<WordPart>,
 }
 
@@ -302,32 +269,19 @@ pub struct Word {
     pub parts: Vec<WordPart>,
 }
 
+/// One part of a [`Word`]. `Literal` text has its line continuations removed. `DollarSingleQuoted`
+/// is the text between `$'` and `'`, with the escape sequences not yet decoded (XCU 2.2.4).
+/// `Arithmetic` is `$((..))` with the text between the parentheses.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WordPart {
-    /// Literal text, line continuations removed.
     Literal(Span, String),
-
-    /// A character quoted with a backslash.
     Escaped(Span, char),
-
-    /// The text between single quotes.
     SingleQuoted(Span, String),
-
-    /// The text between `$'` and `'`, escape sequences not yet decoded (XCU 2.2.4).
     DollarSingleQuoted(Span, String),
-
-    /// The parts between double quotes.
     DoubleQuoted(Span, Vec<WordPart>),
-
     Parameter(Parameter),
-
-    /// `$(..)`
     CommandSubstitution(Span, Program),
-
-    /// A backquoted command substitution.
     Backquoted(Backquoted),
-
-    /// `$((..))` with the text between the parentheses.
     Arithmetic(Span, String),
 }
 

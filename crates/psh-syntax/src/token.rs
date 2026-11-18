@@ -16,12 +16,11 @@ impl Span {
 
 /// A token: its kind and its byte range.
 ///
-/// The tokens of a [`crate::Parse`] cover the input with no gap and no overlap.
+/// `kind` is what the parser found the text to be in its context. The tokens of a [`crate::Parse`]
+/// cover the input with no gap and no overlap.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Token {
-    /// What the parser found the text to be in its context.
     pub kind: TokenKind,
-
     pub span: Span,
 }
 

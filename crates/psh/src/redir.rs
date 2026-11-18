@@ -41,11 +41,9 @@ impl Failure {
 }
 
 /// The descriptors that a command changes: the number and the saved copy, `None` when the number
-/// was closed before.
+/// was closed before. `targets` has every number that a redirection of the command targets.
 struct Saver {
-    /// Every number that a redirection of the command targets.
     targets: Vec<RawFd>,
-
     saved: Vec<(RawFd, Option<OwnedFd>)>,
 }
 
@@ -234,10 +232,9 @@ fn save(saver: Option<&mut Saver>, src: &str, offset: usize, fd: RawFd) -> Resul
     saver.map_or(Ok(()), |saver| saver.save(src, offset, fd))
 }
 
+/// The source of a duplication. `Close` is the word `-`: close the descriptor.
 enum DupSource {
-    /// `-`: close the descriptor.
     Close,
-
     Fd(RawFd),
 }
 
