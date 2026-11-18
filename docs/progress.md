@@ -9,3 +9,4 @@ Dated log, newest last. One line for each session.
 - 2026-11-16: M1 parser done: psh-syntax lexer and parser (0002), 303 tests, 0 missed mutants. Test time budget in 0006; make check 142 s.
 - 2026-11-16: Project standard adopted, rules pruned to the global check budget, M1 replanned as slices (0022, 0023); S1 executor started.
 - 2026-11-16: S1 executor core merged (psh runs scripts with literal words): own POSIX 35.9%, smoosh 12.4%.
+- 2026-11-18: Decision 0024 (lean lints, format, test style). Brief 0004 merged: Rust 10,672 -> 8,946 lines, no logic change.

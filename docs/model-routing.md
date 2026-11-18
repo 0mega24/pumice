@@ -22,3 +22,4 @@ The orchestrator adds a row after each worker job.
 | 2026-11-16 | 0003.2 invocation, script on stdin | Claude Sonnet medium | accepted | 0 |
 | 2026-11-16 | 0003.3 $'..' decoder and own POSIX tests | Claude Sonnet medium | accepted | 0 |
 | 2026-11-16 | 0003 review (sys, redir, exec) | Claude Sonnet high | 0 critical/high, 3 medium, 6 low; 5 fixed, 1 filed | - |
+| 2026-11-18 | 0004 lean lints and format (psh-2h0.14) | Claude Sonnet medium | accepted after 2 follow-ups: wrapper -> file cfg(test); mixed comment blocks -> type docs | 0 |
