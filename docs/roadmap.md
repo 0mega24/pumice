@@ -32,7 +32,7 @@ expected `make posix` gain, and the report gives the measured gain.
 | Slice | Scope | bd |
 |---|---|---|
 | S1 Executor core | `sys` module, `Shell` state, `Field` type (literal and quoted words), simple commands and `PATH` search, pipelines, `!`, `&&`, `\|\|`, `;`, `&`, subshells, groups, all redirections and here documents, `:`, `exit`, `exec`. | psh-2h0.4, brief 0003 |
-| S2 Parameters | Variables, assignments, positional and special parameters, all `${..}` forms, field splitting, `set`, `shift`, `export`, `unset`, `readonly`. | psh-2h0.3 |
+| S2 Parameters | Variables, assignments, positional and special parameters, all `${..}` forms with the pattern matcher they need, field splitting, `set`, `shift`, `export`, `unset`, `readonly`. | psh-2h0.3 |
 | S3 Substitutions | Command substitution, arithmetic (checked), tilde. | psh-2h0.8 |
 | S4 Control flow | `if`, `while`, `until`, `for`, `case`, functions, `return`, `break`, `continue`, pattern matching, pathname expansion. | psh-2h0.9 |
 | S5 Builtins and options | The other XCU chapter 3 builtins, aliases (parser hook), `set` options, `trap`, exit status rules. | psh-2h0.5 |
