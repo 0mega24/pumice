@@ -331,3 +331,18 @@ fn messages_of_the_variable_builtins() {
     ];
     check_rows(&[], rows);
 }
+
+#[test]
+fn arithmetic_errors_end_a_non_interactive_shell() {
+    let rows: &[Row] = &[
+        (
+            "echo $((9223372036854775807 + 1)); echo no",
+            "",
+            2,
+            "arithmetic expression: arithmetic overflow",
+        ),
+        ("echo $((1 / 0)); echo no", "", 2, "arithmetic expression: division by zero"),
+        ("echo $((1 << 64)); echo no", "", 2, "shift count out of range"),
+    ];
+    check_rows(&[], rows);
+}

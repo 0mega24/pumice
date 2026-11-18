@@ -1,0 +1,144 @@
+use super::eval;
+use crate::shell::Shell;
+
+const OVERFLOW: &str = "arithmetic overflow";
+
+#[test]
+#[expect(clippy::too_many_lines, reason = "one table of rows")]
+fn table() {
+    let max = i64::MAX.to_string();
+    let min = format!("({} - 1)", i64::MIN + 1);
+    let rows: Vec<(String, Result<i64, &str>)> = vec![
+        (String::new(), Ok(0)),
+        ("  \n".into(), Ok(0)),
+        ("1 + 2 * 3".into(), Ok(7)),
+        ("(1 + 2) * 3".into(), Ok(9)),
+        ("10 - 3 - 2".into(), Ok(5)),
+        ("7 / 2".into(), Ok(3)),
+        ("-7 / 2".into(), Ok(-3)),
+        ("-7 % 3".into(), Ok(-1)),
+        ("1 << 4".into(), Ok(16)),
+        ("-16 >> 2".into(), Ok(-4)),
+        ("1 + 1 << 2".into(), Ok(8)),
+        ("1 < 2".into(), Ok(1)),
+        ("2 < 2".into(), Ok(0)),
+        ("2 > 2".into(), Ok(0)),
+        ("1 && 0".into(), Ok(0)),
+        ("0 || 1 / 0".into(), Err("division by zero")),
+        ("1 && 1 / 0".into(), Err("division by zero")),
+        ("0 && (0 || 1 / 0)".into(), Ok(0)),
+        ("0 && (1 ? 1 / 0 : 0)".into(), Ok(0)),
+        ("plus + 1".into(), Ok(8)),
+        ("2 <= 1".into(), Ok(0)),
+        ("2 > 1".into(), Ok(1)),
+        ("2 >= 3".into(), Ok(0)),
+        ("2 == 2".into(), Ok(1)),
+        ("2 != 2".into(), Ok(0)),
+        ("6 & 3".into(), Ok(2)),
+        ("6 ^ 3".into(), Ok(5)),
+        ("6 | 3".into(), Ok(7)),
+        ("1 | 2 ^ 3 & 4".into(), Ok(3)),
+        ("1 && 2".into(), Ok(1)),
+        ("0 || 0".into(), Ok(0)),
+        ("0 || 5".into(), Ok(1)),
+        ("-5".into(), Ok(-5)),
+        ("+5".into(), Ok(5)),
+        ("~0".into(), Ok(-1)),
+        ("!0".into(), Ok(1)),
+        ("!7".into(), Ok(0)),
+        ("- - 3".into(), Ok(3)),
+        ("1 ? 2 : 3".into(), Ok(2)),
+        ("0 ? 2 : 3".into(), Ok(3)),
+        ("1 ? 2 : 0 ? 3 : 4".into(), Ok(2)),
+        ("0 ? 2 : 0 ? 3 : 4".into(), Ok(4)),
+        ("010".into(), Ok(8)),
+        ("0x1F".into(), Ok(31)),
+        ("0X1f".into(), Ok(31)),
+        ("0".into(), Ok(0)),
+        ("08".into(), Err("invalid number")),
+        ("0xg".into(), Err("invalid number")),
+        ("1a".into(), Err("invalid number")),
+        ("9223372036854775808".into(), Err("invalid number")),
+        (max.clone(), Ok(i64::MAX)),
+        ("u + 1".into(), Ok(1)),
+        ("e + 1".into(), Ok(1)),
+        ("n * 2".into(), Ok(14)),
+        ("pad + 1".into(), Ok(8)),
+        ("neg".into(), Ok(-4)),
+        ("hex".into(), Ok(255)),
+        ("bad + 1".into(), Err("invalid number")),
+        ("expr".into(), Err("invalid number")),
+        ("n = 3".into(), Ok(3)),
+        ("a = b = 4".into(), Ok(4)),
+        ("n += 3".into(), Ok(10)),
+        ("n -= 3".into(), Ok(4)),
+        ("n *= 3".into(), Ok(21)),
+        ("n /= 2".into(), Ok(3)),
+        ("n %= 4".into(), Ok(3)),
+        ("n <<= 2".into(), Ok(28)),
+        ("n >>= 1".into(), Ok(3)),
+        ("n &= 3".into(), Ok(3)),
+        ("n ^= 1".into(), Ok(6)),
+        ("n |= 8".into(), Ok(15)),
+        ("n == 7".into(), Ok(1)),
+        ("n = 1 ? 2 : 3".into(), Ok(2)),
+        ("ro = 1".into(), Err("read-only variable")),
+        ("1 = 2".into(), Err("syntax error")),
+        ("(n) = 2".into(), Err("syntax error")),
+        ("0 && (x = 5)".into(), Ok(0)),
+        ("1 || (x = 5)".into(), Ok(1)),
+        ("1 ? 2 : (x = 5)".into(), Ok(2)),
+        ("0 ? (x = 5) : 2".into(), Ok(2)),
+        ("0 && 1/0".into(), Ok(0)),
+        ("1 || 1/0".into(), Ok(1)),
+        ("1 ? 2 : 1/0".into(), Ok(2)),
+        ("0 && (".into(), Err("syntax error: operand expected")),
+        ("0 && 1 +".into(), Err("syntax error: operand expected")),
+        ("1 +".into(), Err("syntax error: operand expected")),
+        ("1 2".into(), Err("syntax error")),
+        ("(1".into(), Err("syntax error: missing \")\"")),
+        ("1 ? 2".into(), Err("syntax error: missing \":\"")),
+        ("n++".into(), Err("syntax error: operand expected")),
+        ("1,2".into(), Err("syntax error")),
+        (format!("{max} + 1"), Err(OVERFLOW)),
+        (format!("{min} - 1"), Err(OVERFLOW)),
+        (format!("{max} * 2"), Err(OVERFLOW)),
+        (format!("-{min}"), Err(OVERFLOW)),
+        (format!("{min} / -1"), Err(OVERFLOW)),
+        (format!("{min} % -1"), Err(OVERFLOW)),
+        ("1 / 0".into(), Err("division by zero")),
+        ("1 % 0".into(), Err("division by zero")),
+        ("n /= 0".into(), Err("division by zero")),
+        ("1 << 64".into(), Err("shift count out of range")),
+        ("1 >> 64".into(), Err("shift count out of range")),
+        ("1 << -1".into(), Err("shift count out of range")),
+        ("1 << 63".into(), Ok(i64::MIN)),
+    ];
+    for (expr, want) in rows {
+        let mut sh = Shell::default();
+        for (name, value) in [
+            ("n", "7"),
+            ("e", ""),
+            ("pad", "  7\t"),
+            ("neg", "-4"),
+            ("plus", "+7"),
+            ("hex", "0xff"),
+            ("bad", "abc"),
+            ("expr", "1+2"),
+            ("ro", "1"),
+        ] {
+            sh.set_var(name.as_bytes(), value.as_bytes().to_vec()).expect("set");
+        }
+        sh.vars.get_mut(&b"ro"[..]).expect("ro").readonly = true;
+        assert_eq!(eval(&mut sh, expr.as_bytes()), want, "{expr:?}");
+    }
+}
+
+#[test]
+fn a_side_that_is_not_taken_does_not_assign() {
+    let mut sh = Shell::default();
+    assert_eq!(eval(&mut sh, b"0 && (x = 5)"), Ok(0));
+    assert_eq!(sh.var(b"x"), None);
+    assert_eq!(eval(&mut sh, b"1 ? (y = 6) : (z = 7)"), Ok(6));
+    assert_eq!((sh.var(b"y"), sh.var(b"z")), (Some(&b"6"[..]), None));
+}
