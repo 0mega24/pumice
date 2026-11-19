@@ -12,6 +12,7 @@
 2.14/break-bad-number
 2.14/break-extra-operand
 2.14/break-in-condition
+2.14/break-in-function
 2.14/break-nested
 2.14/break-nested-while
 2.14/break-outside
