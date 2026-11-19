@@ -17,7 +17,7 @@ use crate::builtin::Builtin;
 use crate::expand::{Mode, expand, expand_assignment, expand_single};
 use crate::field::Field;
 use crate::pattern::Pattern;
-use crate::shell::{Exec, Flow, Function, Shell, Var, child_status, report, unsupported};
+use crate::shell::{Exec, Flow, Function, Shell, Var, child_status, report};
 use crate::{redir, script, sys};
 
 /// The search path when `PATH` is not set.
