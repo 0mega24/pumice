@@ -94,7 +94,6 @@ fn a_feature_of_a_later_slice_is_an_error() {
         ("echo [ab]", "pathname expansion"),
         ("x='*'; echo $x", "pathname expansion"),
         ("set -o", "set -o with no name"),
-        ("for i in a; do :; done", "for loop"),
         ("case a in a) ;; esac", "case command"),
     ] {
         let out = run(script);

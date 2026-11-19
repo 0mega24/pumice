@@ -265,11 +265,9 @@ pub(crate) enum Flow {
     Exit(u8),
 
     /// `break n`: stops `n` loops. `n` is at least 1 and at most the loop depth.
-    #[expect(dead_code, reason = "the break built-in comes in job 0010.1")]
     Break(u32),
 
     /// `continue n`: stops `n - 1` loops and starts the next pass of the one after them.
-    #[expect(dead_code, reason = "the continue built-in comes in job 0010.1")]
     Continue(u32),
 
     /// `return n`: the function call ends with status `n`. Outside a function the shell exits, as

@@ -10,7 +10,9 @@ use vars::Attribute;
 /// them before `PATH`, and an error in one makes a non-interactive shell exit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Builtin {
+    Break,
     Colon,
+    Continue,
     Exec,
     Exit,
     Export,
@@ -24,7 +26,9 @@ pub(crate) enum Builtin {
 impl Builtin {
     pub(crate) fn find(name: &[u8]) -> Option<Self> {
         match name {
+            b"break" => Some(Self::Break),
             b":" => Some(Self::Colon),
+            b"continue" => Some(Self::Continue),
             b"exec" => Some(Self::Exec),
             b"exit" => Some(Self::Exit),
             b"export" => Some(Self::Export),
@@ -41,7 +45,9 @@ impl Builtin {
     pub(crate) fn run(self, sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]) -> Exec {
         let operands = argv.get(1..).unwrap_or_default();
         match self {
+            Self::Break => leave(sh, src, offset, "break", operands, Flow::Break),
             Self::Colon => Ok(0),
+            Self::Continue => leave(sh, src, offset, "continue", operands, Flow::Continue),
             Self::Exec => exec(sh, src, offset, operands),
             Self::Exit => exit(sh, src, offset, operands),
             Self::Export => vars::declare(sh, src, offset, Attribute::Export, operands),
@@ -53,6 +59,43 @@ impl Builtin {
             Self::Unset => vars::unset(sh, src, offset, operands),
         }
     }
+}
+
+/// `break [n]` and `continue [n]`: `flow` for `n` loops, cut to the loop depth. Outside a loop
+/// nothing happens.
+fn leave(
+    sh: &Shell,
+    src: &str,
+    offset: usize,
+    name: &str,
+    args: &[Vec<u8>],
+    flow: fn(u32) -> Flow,
+) -> Exec {
+    let count = match args.first().map(|arg| (arg, parse_level(arg))) {
+        None => 1,
+        Some((_, Some(count))) => count,
+        Some((arg, None)) => {
+            let arg = String::from_utf8_lossy(arg);
+            report(src, offset, format_args!("{name}: Illegal number: {arg}"));
+            return Err(Flow::Exit(2));
+        }
+    };
+    if sh.loop_depth == 0 {
+        return Ok(0);
+    }
+    Err(flow(count.min(sh.loop_depth)))
+}
+
+/// The value of a run of decimal digits that is 1 or more. A value too big for `u32` is the
+/// maximum, as the depth cuts it anyway.
+fn parse_level(arg: &[u8]) -> Option<u32> {
+    if arg.is_empty() || !arg.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    let value = arg
+        .iter()
+        .fold(0_u32, |acc, &b| acc.saturating_mul(10).saturating_add(u32::from(b - b'0')));
+    (value > 0).then_some(value)
 }
 
 /// `exec [command [argument...]]`: replaces the shell with `command`. When that fails, the shell

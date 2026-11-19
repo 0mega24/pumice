@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use psh_syntax::{
-    AndOr, AndOrOp, Assignment, Command, CompoundCommand, CompoundKind, IfClause, List, LoopClause,
-    Pipeline, Redirect, SimpleCommand, SimpleItem,
+    AndOr, AndOrOp, Assignment, Command, CompoundCommand, CompoundKind, ForClause, IfClause, List,
+    LoopClause, Pipeline, Redirect, SimpleCommand, SimpleItem,
 };
 
 use crate::builtin::Builtin;
@@ -198,7 +198,9 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
                 Err(err) => Ok(fork_failed(src, offset, &err)),
             }
         }
-        CompoundKind::For(_) => unsupported(src, offset, "for loop"),
+        CompoundKind::For(clause) => redir::with_saved(sh, src, &redirects, false, |sh| {
+            in_loop(sh, |sh| run_for(sh, src, clause))
+        }),
         CompoundKind::Case(_) => unsupported(src, offset, "case command"),
         CompoundKind::If(clause) => {
             redir::with_saved(sh, src, &redirects, false, |sh| run_if(sh, src, clause))
@@ -242,6 +244,37 @@ fn run_while(sh: &mut Shell, src: &str, clause: &LoopClause, while_true: bool) -
             Pass::Break => return Ok(0),
         }
     }
+}
+
+/// Runs the body once for each word, with the variable set to it. The words are those of the `in`
+/// list, or the positional parameters when there is none. The status is that of the last body, or
+/// 0 when no body ran or a `break` stopped the loop (XCU 2.9.4.3).
+fn run_for(sh: &mut Shell, src: &str, clause: &ForClause) -> Exec {
+    let words = match &clause.words {
+        Some(words) => {
+            let mut fields = Vec::new();
+            for word in words {
+                fields.extend(
+                    expand(sh, src, word, Mode::Fields)?.into_iter().map(Field::into_bytes),
+                );
+            }
+            fields
+        }
+        None => sh.positional.clone(),
+    };
+    let mut status = 0;
+    for word in words {
+        if sh.set_var(clause.name.as_bytes(), word).is_err() {
+            report(src, clause.name_span.start, format_args!("{}: is read only", clause.name));
+            return Err(Flow::Exit(2));
+        }
+        match pass(run_list(sh, src, &clause.body))? {
+            Pass::Done(body) => status = body,
+            Pass::Continue => status = 0,
+            Pass::Break => return Ok(0),
+        }
+    }
+    Ok(status)
 }
 
 /// Runs the loop `run` one loop deeper, for `break` and `continue`.
