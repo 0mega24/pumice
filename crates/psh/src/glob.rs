@@ -12,7 +12,7 @@ use crate::pattern::Pattern;
 pub(crate) fn expand(pattern: &Field) -> Vec<Field> {
     let (bytes, origin) = pattern.parts();
     let root = bytes.iter().take_while(|&&b| b == b'/').count();
-    let trailing_slash = bytes.len() > root && bytes.last() == Some(&b'/');
+    let trailing_slash = bytes.last() == Some(&b'/');
     let mut paths = vec![bytes.iter().take(root).copied().collect::<Vec<u8>>()];
     let mut components = vec![Field::default()];
     for (&b, &o) in bytes.iter().zip(origin).skip(root) {
