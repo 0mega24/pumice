@@ -158,9 +158,7 @@ fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
 /// of one source text share one copy. A script read from standard input grows line by line, so
 /// there each definition after more lines makes a new copy.
 fn shared_src(sh: &Shell, src: &str) -> Rc<str> {
-    let same = |f: &&Rc<Function>| {
-        std::ptr::eq(f.src.as_ptr(), src.as_ptr()) && f.src.len() == src.len() || *f.src == *src
-    };
+    let same = |f: &&Rc<Function>| *f.src == *src;
     sh.functions.values().find(same).map_or_else(|| Rc::from(src), |f| Rc::clone(&f.src))
 }
 

@@ -40,6 +40,8 @@ fn statuses_and_messages() {
         ("/", "", 126, "/: Permission denied\n"),
         ("\n\npsh-no-such-command", "", 127, "psh: line 3: psh-no-such-command: not found\n"),
         ("true\n)", "", 2, "psh: line 2: syntax error: "),
+        // A function keeps the text it was defined in, here the backquote, for its line numbers.
+        ("f() { :; }\nx=`\n\ng() { exit x; }; g`", "", 2, "psh: line 3: exit: x: bad number\n"),
     ];
     check_rows(&[], rows);
 }
