@@ -97,9 +97,6 @@ fn a_feature_of_a_later_slice_is_an_error() {
         ("f() { :; }", "function definition"),
         ("for i in a; do :; done", "for loop"),
         ("case a in a) ;; esac", "case command"),
-        ("if true; then :; fi", "if command"),
-        ("while false; do :; done", "while loop"),
-        ("until true; do :; done", "until loop"),
     ] {
         let out = run(script);
         assert_eq!(out.status.code(), Some(2), "status of {script:?}");

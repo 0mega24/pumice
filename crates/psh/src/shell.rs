@@ -7,6 +7,9 @@ use std::fmt::Display;
 use std::io::{self, Write};
 use std::os::fd::RawFd;
 use std::path::PathBuf;
+use std::rc::Rc;
+
+use psh_syntax::CompoundCommand;
 
 /// The state of one shell execution environment (XCU 2.12). A subshell gets a copy.
 #[derive(Debug, Default)]
@@ -40,6 +43,25 @@ pub(crate) struct Shell {
 
     /// The process ID of the last asynchronous list (`$!`).
     pub(crate) last_bg: Option<i32>,
+
+    /// The number of loops that run the current command, for `break` and `continue`. A function
+    /// call starts again at 0, as in dash.
+    pub(crate) loop_depth: u32,
+
+    /// The functions by name (XCU 2.9.5).
+    #[expect(dead_code, reason = "function calls come in job 0010.2")]
+    pub(crate) functions: HashMap<Vec<u8>, Rc<Function>>,
+}
+
+/// A function definition. A call clones the `Rc`, so that the function can redefine or unset
+/// itself while it runs.
+#[derive(Debug)]
+#[expect(dead_code, reason = "function calls come in job 0010.2")]
+pub(crate) struct Function {
+    pub(crate) body: CompoundCommand,
+
+    /// The text that the spans of `body` point into: one copy for each source text.
+    pub(crate) src: Rc<str>,
 }
 
 /// A variable. `value` is `None` for a variable that is exported or read-only but not set.
@@ -243,15 +265,30 @@ impl Options {
 pub(crate) enum Flow {
     /// The shell exits with this status.
     Exit(u8),
+
+    /// `break n`: stops `n` loops. `n` is at least 1 and at most the loop depth.
+    #[expect(dead_code, reason = "the break built-in comes in job 0010.1")]
+    Break(u32),
+
+    /// `continue n`: stops `n - 1` loops and starts the next pass of the one after them.
+    #[expect(dead_code, reason = "the continue built-in comes in job 0010.1")]
+    Continue(u32),
+
+    /// `return n`: the function call ends with status `n`. Outside a function the shell exits, as
+    /// in dash.
+    #[expect(dead_code, reason = "the return built-in comes in job 0010.2")]
+    Return(u8),
 }
 
 /// The result of running a command: its exit status, or a change of control flow.
 pub(crate) type Exec = Result<u8, Flow>;
 
-/// The exit status of a forked child that ran `result`.
+/// The exit status of a forked child that ran `result`. A `break` or `continue` ends the child
+/// with the status of that built-in, 0, as in dash.
 pub(crate) const fn child_status(result: Exec) -> u8 {
     match result {
-        Ok(status) | Err(Flow::Exit(status)) => status,
+        Ok(status) | Err(Flow::Exit(status) | Flow::Return(status)) => status,
+        Err(Flow::Break(_) | Flow::Continue(_)) => 0,
     }
 }
 

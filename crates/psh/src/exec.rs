@@ -8,8 +8,8 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use psh_syntax::{
-    AndOr, AndOrOp, Assignment, Command, CompoundCommand, CompoundKind, List, Pipeline, Redirect,
-    SimpleCommand, SimpleItem,
+    AndOr, AndOrOp, Assignment, Command, CompoundCommand, CompoundKind, IfClause, List, LoopClause,
+    Pipeline, Redirect, SimpleCommand, SimpleItem,
 };
 
 use crate::builtin::Builtin;
@@ -171,9 +171,81 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
         }
         CompoundKind::For(_) => unsupported(src, offset, "for loop"),
         CompoundKind::Case(_) => unsupported(src, offset, "case command"),
-        CompoundKind::If(_) => unsupported(src, offset, "if command"),
-        CompoundKind::While(_) => unsupported(src, offset, "while loop"),
-        CompoundKind::Until(_) => unsupported(src, offset, "until loop"),
+        CompoundKind::If(clause) => {
+            redir::with_saved(sh, src, &redirects, false, |sh| run_if(sh, src, clause))
+        }
+        CompoundKind::While(clause) => redir::with_saved(sh, src, &redirects, false, |sh| {
+            in_loop(sh, |sh| run_while(sh, src, clause, true))
+        }),
+        CompoundKind::Until(clause) => redir::with_saved(sh, src, &redirects, false, |sh| {
+            in_loop(sh, |sh| run_while(sh, src, clause, false))
+        }),
+    }
+}
+
+/// Runs the `then` body of the first condition that gives 0, else the `else` body. With no body
+/// run, the status is 0 (XCU 2.9.4.4).
+fn run_if(sh: &mut Shell, src: &str, clause: &IfClause) -> Exec {
+    let first = (&clause.condition, &clause.then_body);
+    for (condition, body) in std::iter::once(first).chain(clause.elifs.iter().map(|(c, b)| (c, b)))
+    {
+        if run_list(sh, src, condition)? == 0 {
+            return run_list(sh, src, body);
+        }
+    }
+    clause.else_body.as_ref().map_or(Ok(0), |body| run_list(sh, src, body))
+}
+
+/// Runs the body while the condition gives 0 (`while_true`) or not 0 (`until`). The status is
+/// that of the last body, or 0 when no body ran or a `break` stopped the loop (XCU 2.9.4.5).
+fn run_while(sh: &mut Shell, src: &str, clause: &LoopClause, while_true: bool) -> Exec {
+    let mut status = 0;
+    loop {
+        match pass(run_list(sh, src, &clause.condition))? {
+            Pass::Done(condition) if (condition == 0) != while_true => return Ok(status),
+            Pass::Done(_) => {}
+            Pass::Continue => continue,
+            Pass::Break => return Ok(0),
+        }
+        match pass(run_list(sh, src, &clause.body))? {
+            Pass::Done(body) => status = body,
+            Pass::Continue => status = 0,
+            Pass::Break => return Ok(0),
+        }
+    }
+}
+
+/// Runs the loop `run` one loop deeper, for `break` and `continue`.
+pub(crate) fn in_loop(sh: &mut Shell, run: impl FnOnce(&mut Shell) -> Exec) -> Exec {
+    sh.loop_depth += 1;
+    let result = run(sh);
+    sh.loop_depth -= 1;
+    result
+}
+
+/// How a part of one pass of a loop ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Pass {
+    /// It ran to the end with this status.
+    Done(u8),
+
+    /// `continue` for this loop: the next pass starts.
+    Continue,
+
+    /// `break` for this loop: the loop stops.
+    Break,
+}
+
+/// The pass of a loop that `result` ended. A `break` or `continue` for an outer loop goes up
+/// with one loop less.
+pub(crate) fn pass(result: Exec) -> Result<Pass, Flow> {
+    match result {
+        Ok(status) => Ok(Pass::Done(status)),
+        Err(Flow::Break(n @ 2..)) => Err(Flow::Break(n - 1)),
+        Err(Flow::Break(_)) => Ok(Pass::Break),
+        Err(Flow::Continue(n @ 2..)) => Err(Flow::Continue(n - 1)),
+        Err(Flow::Continue(_)) => Ok(Pass::Continue),
+        Err(flow) => Err(flow),
     }
 }
 

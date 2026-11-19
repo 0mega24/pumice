@@ -54,7 +54,8 @@ fn run_loop(sh: &mut Shell, src: &mut Cow<'_, str>, mut eof: bool) -> u8 {
                 return 2;
             }
             (None, Some(list)) => {
-                if let Err(Flow::Exit(status)) = run_list(sh, src, &list) {
+                // `break` and `continue` never pass the outermost loop.
+                if let Err(Flow::Exit(status) | Flow::Return(status)) = run_list(sh, src, &list) {
                     return status;
                 }
                 offset = next.end;
