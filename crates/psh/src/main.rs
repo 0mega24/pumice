@@ -6,6 +6,7 @@ mod dollar;
 mod exec;
 mod expand;
 mod field;
+mod glob;
 mod param;
 mod pattern;
 mod redir;

@@ -3,8 +3,8 @@
 use psh_syntax::{Modifier, Parameter, Word, WordPart};
 
 use crate::field::{Field, Origin};
-use crate::shell::{DEFAULT_IFS, Flow, Shell, unsupported};
-use crate::{arith, dollar, param, subst, sys};
+use crate::shell::{DEFAULT_IFS, Flow, Shell};
+use crate::{arith, dollar, glob, param, subst, sys};
 
 /// The expansion steps that a word gets (0023).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,8 +61,12 @@ fn expand_word(
     let mut fields = Vec::with_capacity(words.done.len());
     for field in &words.done {
         for piece in field.split(ifs) {
-            if is_pattern(&piece) {
-                return unsupported(src, word.span.start, "pathname expansion");
+            if !sh.options.noglob && is_pattern(&piece) {
+                let matches = glob::expand(&piece);
+                if !matches.is_empty() {
+                    fields.extend(matches);
+                    continue;
+                }
             }
             fields.push(piece);
         }
@@ -228,7 +232,7 @@ fn expand_positional(sh: &Shell, at: bool, quoted: bool, mode: Mode, words: &mut
 
 /// True when `field` has a pattern character that is not quoted, so that pathname expansion
 /// applies (XCU 2.13): `*`, `?`, or `[` with a `]` after it.
-fn is_pattern(field: &Field) -> bool {
+pub(crate) fn is_pattern(field: &Field) -> bool {
     let (bytes, origin) = field.parts();
     let mut open = false;
     for (&b, &o) in bytes.iter().zip(origin) {

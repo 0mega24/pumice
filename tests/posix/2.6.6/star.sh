@@ -1,4 +1,4 @@
 # XCU 2.6.6: * matches names in the directory.
-mkdir d && cd d
-: >a1; : >a2; : >b
-echo a*
+mkdir d
+: >d/a1; : >d/a2; : >d/b
+echo d/a*

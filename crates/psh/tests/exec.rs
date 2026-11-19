@@ -88,14 +88,7 @@ fn parameter_forms() {
 
 #[test]
 fn a_feature_of_a_later_slice_is_an_error() {
-    for (script, feature) in [
-        ("echo a*", "pathname expansion"),
-        ("echo a?", "pathname expansion"),
-        ("echo [ab]", "pathname expansion"),
-        ("x='*'; echo $x", "pathname expansion"),
-        ("set -o", "set -o with no name"),
-        ("case a in a) ;; esac", "case command"),
-    ] {
+    for (script, feature) in [("set -o", "set -o with no name")] {
         let out = run(script);
         assert_eq!(out.status.code(), Some(2), "status of {script:?}");
         assert_eq!(stdout(&out), "", "stdout of {script:?}");

@@ -9,13 +9,14 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use psh_syntax::{
-    AndOr, AndOrOp, Assignment, Command, CompoundCommand, CompoundKind, ForClause, IfClause, List,
-    LoopClause, Pipeline, Redirect, SimpleCommand, SimpleItem,
+    AndOr, AndOrOp, Assignment, CaseClause, CaseTerminator, Command, CompoundCommand, CompoundKind,
+    ForClause, IfClause, List, LoopClause, Pipeline, Redirect, SimpleCommand, SimpleItem,
 };
 
 use crate::builtin::Builtin;
-use crate::expand::{Mode, expand, expand_assignment};
+use crate::expand::{Mode, expand, expand_assignment, expand_single};
 use crate::field::Field;
+use crate::pattern::Pattern;
 use crate::shell::{Exec, Flow, Function, Shell, Var, child_status, report, unsupported};
 use crate::{redir, script, sys};
 
@@ -201,7 +202,9 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
         CompoundKind::For(clause) => redir::with_saved(sh, src, &redirects, false, |sh| {
             in_loop(sh, |sh| run_for(sh, src, clause))
         }),
-        CompoundKind::Case(_) => unsupported(src, offset, "case command"),
+        CompoundKind::Case(clause) => {
+            redir::with_saved(sh, src, &redirects, false, |sh| run_case(sh, src, clause))
+        }
         CompoundKind::If(clause) => {
             redir::with_saved(sh, src, &redirects, false, |sh| run_if(sh, src, clause))
         }
@@ -212,6 +215,33 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
             in_loop(sh, |sh| run_while(sh, src, clause, false))
         }),
     }
+}
+
+/// Runs the body of the first item with a pattern that matches the subject, and with `;&` the
+/// bodies after it. The patterns expand in order and only up to the match (XCU 2.9.4.3).
+fn run_case(sh: &mut Shell, src: &str, clause: &CaseClause) -> Exec {
+    let subject = expand_single(sh, src, &clause.subject)?;
+    let text = subject.parts().0;
+    let mut start = None;
+    'items: for (index, item) in clause.items.iter().enumerate() {
+        for word in &item.patterns {
+            let pattern = expand_single(sh, src, word)?;
+            if Pattern::new(&pattern).matches(text) {
+                start = Some(index);
+                break 'items;
+            }
+        }
+    }
+    let mut status = 0;
+    for item in clause.items.iter().skip(start.unwrap_or(clause.items.len())) {
+        if let Some(body) = &item.body {
+            status = run_list(sh, src, body)?;
+        }
+        if item.terminator != Some(CaseTerminator::FallThrough) {
+            break;
+        }
+    }
+    Ok(status)
 }
 
 /// Runs the `then` body of the first condition that gives 0, else the `else` body. With no body
