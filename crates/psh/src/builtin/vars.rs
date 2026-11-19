@@ -139,7 +139,7 @@ pub(super) fn declare(
     Ok(0)
 }
 
-/// `unset [-fv] name...`: removes variables. There are no functions yet, so `-f` removes nothing.
+/// `unset [-fv] name...`: removes the variables, or with `-f` the functions, called `name`.
 pub(super) fn unset(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     let mut functions = false;
     let mut rest = args;
@@ -167,7 +167,9 @@ pub(super) fn unset(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
             let name = String::from_utf8_lossy(name);
             return fail(src, offset, format_args!("unset: {name}: bad variable name"));
         }
-        if !functions && sh.unset_var(name).is_err() {
+        if functions {
+            drop(sh.functions.remove(name));
+        } else if sh.unset_var(name).is_err() {
             let name = String::from_utf8_lossy(name);
             return fail(src, offset, format_args!("unset: {name}: is read only"));
         }

@@ -6,6 +6,7 @@ use std::io;
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use psh_syntax::{
     AndOr, AndOrOp, Assignment, Command, CompoundCommand, CompoundKind, IfClause, List, LoopClause,
@@ -15,7 +16,7 @@ use psh_syntax::{
 use crate::builtin::Builtin;
 use crate::expand::{Mode, expand, expand_assignment};
 use crate::field::Field;
-use crate::shell::{Exec, Flow, Shell, Var, child_status, report, unsupported};
+use crate::shell::{Exec, Flow, Function, Shell, Var, child_status, report, unsupported};
 use crate::{redir, script, sys};
 
 /// The search path when `PATH` is not set.
@@ -144,7 +145,35 @@ fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
     match command {
         Command::Simple(simple) => run_simple(sh, src, simple),
         Command::Compound(compound) => run_compound(sh, src, compound),
-        Command::Function(function) => unsupported(src, function.span.start, "function definition"),
+        Command::Function(definition) => {
+            let function = Function { body: (*definition.body).clone(), src: shared_src(sh, src) };
+            drop(sh.functions.insert(definition.name.as_bytes().to_vec(), Rc::new(function)));
+            Ok(0)
+        }
+    }
+}
+
+/// The `Rc` of a stored function whose source text is `src`, or a new one, so that all functions
+/// of one source text share one copy. A script read from standard input grows line by line, so
+/// there each definition after more lines makes a new copy.
+fn shared_src(sh: &Shell, src: &str) -> Rc<str> {
+    let same = |f: &&Rc<Function>| {
+        std::ptr::eq(f.src.as_ptr(), src.as_ptr()) && f.src.len() == src.len() || *f.src == *src
+    };
+    sh.functions.values().find(same).map_or_else(|| Rc::from(src), |f| Rc::clone(&f.src))
+}
+
+/// Calls `function` with the arguments `args`. The positional parameters and the loop depth are
+/// restored after the call, and a `return` ends it.
+fn call(sh: &mut Shell, function: &Function, args: &[Vec<u8>]) -> Exec {
+    let positional = std::mem::replace(&mut sh.positional, args.to_vec());
+    let loop_depth = std::mem::replace(&mut sh.loop_depth, 0);
+    let result = run_compound(sh, &function.src, &function.body);
+    sh.positional = positional;
+    sh.loop_depth = loop_depth;
+    match result {
+        Err(Flow::Return(status)) => Ok(status),
+        other => other,
     }
 }
 
@@ -292,6 +321,15 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         });
     }
     let saved = assign_temporary(sh, src, &assignments)?;
+    if let Some(function) = sh.functions.get(name).map(Rc::clone) {
+        let result = redir::with_saved(sh, src, &redirects, false, |sh| {
+            call(sh, &function, argv.get(1..).unwrap_or_default())
+        });
+        for (var, old) in saved.into_iter().rev() {
+            sh.restore_var(var, old);
+        }
+        return result;
+    }
     let program = program(sh, &argv);
     let child = || {
         if let Err(result) = redir::apply(sh, src, &redirects, false) {

@@ -15,6 +15,7 @@ pub(crate) enum Builtin {
     Exit,
     Export,
     Readonly,
+    Return,
     Set,
     Shift,
     Unset,
@@ -28,6 +29,7 @@ impl Builtin {
             b"exit" => Some(Self::Exit),
             b"export" => Some(Self::Export),
             b"readonly" => Some(Self::Readonly),
+            b"return" => Some(Self::Return),
             b"set" => Some(Self::Set),
             b"shift" => Some(Self::Shift),
             b"unset" => Some(Self::Unset),
@@ -44,6 +46,8 @@ impl Builtin {
             Self::Exit => exit(sh, src, offset, operands),
             Self::Export => vars::declare(sh, src, offset, Attribute::Export, operands),
             Self::Readonly => vars::declare(sh, src, offset, Attribute::Readonly, operands),
+            Self::Return => Err(status_operand(sh, src, offset, "return", operands)
+                .map_or_else(|flow| flow, Flow::Return)),
             Self::Set => vars::set(sh, src, offset, operands),
             Self::Shift => vars::shift(sh, src, offset, operands),
             Self::Unset => vars::unset(sh, src, offset, operands),
@@ -63,14 +67,25 @@ fn exec(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
 
 /// `exit [n]`: the shell exits with `n` modulo 256, or with the last status.
 fn exit(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
+    Err(status_operand(sh, src, offset, "exit", args).map_or_else(|flow| flow, Flow::Exit))
+}
+
+/// The status that the first operand of `exit` or `return` gives: the last status when there is
+/// no operand. A bad number ends the shell with 2.
+fn status_operand(
+    sh: &Shell,
+    src: &str,
+    offset: usize,
+    name: &str,
+    args: &[Vec<u8>],
+) -> Result<u8, Flow> {
     let Some(arg) = args.first() else {
-        return Err(Flow::Exit(sh.status));
+        return Ok(sh.status);
     };
-    let Some(status) = parse_status(arg) else {
-        report(src, offset, format_args!("exit: {}: bad number", String::from_utf8_lossy(arg)));
-        return Err(Flow::Exit(2));
-    };
-    Err(Flow::Exit(status))
+    parse_status(arg).ok_or_else(|| {
+        report(src, offset, format_args!("{name}: {}: bad number", String::from_utf8_lossy(arg)));
+        Flow::Exit(2)
+    })
 }
 
 /// The value of a non-empty run of decimal digits, modulo 256.

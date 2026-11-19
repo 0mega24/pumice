@@ -49,14 +49,12 @@ pub(crate) struct Shell {
     pub(crate) loop_depth: u32,
 
     /// The functions by name (XCU 2.9.5).
-    #[expect(dead_code, reason = "function calls come in job 0010.2")]
     pub(crate) functions: HashMap<Vec<u8>, Rc<Function>>,
 }
 
 /// A function definition. A call clones the `Rc`, so that the function can redefine or unset
 /// itself while it runs.
 #[derive(Debug)]
-#[expect(dead_code, reason = "function calls come in job 0010.2")]
 pub(crate) struct Function {
     pub(crate) body: CompoundCommand,
 
@@ -276,7 +274,6 @@ pub(crate) enum Flow {
 
     /// `return n`: the function call ends with status `n`. Outside a function the shell exits, as
     /// in dash.
-    #[expect(dead_code, reason = "the return built-in comes in job 0010.2")]
     Return(u8),
 }
 
