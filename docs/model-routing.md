@@ -33,3 +33,7 @@ The orchestrator adds a row after each worker job.
 | 2026-11-18 | 0009 S3 lead (psh-2h0.8) | Claude Opus high (lead) | accepted: own 201/244 -> 243/276, smoosh 25.3% -> 37.6%, yash 4.4%, +434 src lines | 2 check fails (nix sandbox: getent, /bin paths) |
 | 2026-11-18 | 0009.1 tilde, here-doc, redirection words | Claude Sonnet medium | accepted; closes psh-8jd | 0 |
 | 2026-11-18 | 0009.2 checked arithmetic evaluator | Claude Sonnet medium | accepted; 1 lead fix (`&&` short circuit on non-numeric) | 0 |
+| 2026-11-18 | 0010 S4 lead (psh-2h0.9) | Claude Opus high (lead) | accepted: own 243/276 -> 328/337, smoosh 37.6% -> 53.2%, yash 9.9%, +351 src lines | 3 check fails (comment word, clippy one-row loop, 6 missed mutants in core) |
+| 2026-11-18 | 0010.1 for, break, continue | Claude Sonnet medium | accepted | 0 |
+| 2026-11-18 | 0010.2 functions, return, unset -f | Claude Sonnet medium | accepted | 0 |
+| 2026-11-18 | 0010.3 case and pathname expansion | Claude Sonnet medium | accepted; left a one-row table loop (clippy) | 1 |
