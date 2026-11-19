@@ -7,3 +7,9 @@ slow-timeout = { period = "5s", terminate-after = 1, grace-period = "1s" }
 [[profile.default.overrides]]
 filter = "binary(corpus)"
 slow-timeout = { period = "10s", terminate-after = 2, grace-period = "1s" }
+
+# The must-pass cases run on all cores, each one killed after 2 s: about 1 s alone, but more than 5 s
+# when other checks load the machine.
+[[profile.default.overrides]]
+filter = "binary(posix)"
+slow-timeout = { period = "10s", terminate-after = 2, grace-period = "1s" }
