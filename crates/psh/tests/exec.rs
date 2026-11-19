@@ -88,16 +88,10 @@ fn parameter_forms() {
 
 #[test]
 fn a_feature_of_a_later_slice_is_an_error() {
-    for (script, feature) in [("set -o", "set -o with no name")] {
-        let out = run(script);
-        assert_eq!(out.status.code(), Some(2), "status of {script:?}");
-        assert_eq!(stdout(&out), "", "stdout of {script:?}");
-        assert_eq!(
-            stderr(&out),
-            format!("psh: line 1: {feature}: not supported yet\n"),
-            "message of {script:?}"
-        );
-    }
+    let out = run("set -o");
+    assert_eq!(out.status.code(), Some(2), "status");
+    assert_eq!(stdout(&out), "", "stdout");
+    assert_eq!(stderr(&out), "psh: line 1: set -o with no name: not supported yet\n", "message");
 }
 
 #[test]
