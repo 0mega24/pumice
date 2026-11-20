@@ -27,8 +27,10 @@ dash_bin=$(command -v dash) || { echo "run.sh: dash not found" >&2; exit 2; }
 ln -s "$dash_bin" "$work/bin/sh"
 PATH=$work/bin:$PATH
 export PATH
-cc -o "$work/limit" "$here/limit.c" || exit 2
-jobs=${PSH_POSIX_JOBS:-8}
+limit_bin=$work/limit
+cc -o "$limit_bin" "$here/limit.c" || exit 2
+. "$here/smoosh.sh"
+jobs=${PSH_POSIX_JOBS:-$(nproc)}
 skip_file=$here/skip.txt
 
 # $1 = suite, $2 = test name
@@ -41,17 +43,6 @@ is_skipped() {
 report_counts() {
     printf '%s %s\n' "$1" "$2"
 }
-
-# $1 = test name; the test file is already in $ydir.
-yash_one() (
-    cd "$ydir" || exit 1
-    tst=$1.tst
-    set -- ./resetsig "$dash_bin" ./run-test.sh "$psh" "$tst"
-    if grep -q %REQUIRETTY% "$tst"; then
-        if ./ptwrap ./checkfg 2>/dev/null; then set -- ./ptwrap "$@"; fi
-    fi
-    timeout --foreground -k 2 900 "$@" </dev/null >/dev/null 2>&1
-)
 
 run_yash() {
     ydir=$work/yash
@@ -66,17 +57,15 @@ run_yash() {
     for tool in resetsig ptwrap checkfg; do
         cc -o "$ydir/$tool" "$PUMICE_YASH_TESTS/$tool.c" 2>/dev/null || echo "run.sh: cannot build $tool" >&2
     done
-    running=0
+    export ydir psh dash_bin
+    # A rolling pool: one slow test does not hold back the others.
     for src in "$PUMICE_YASH_TESTS"/*-p.tst; do
         name=${src##*/}
         name=${name%.tst}
         is_skipped yash "$name" && continue
         cp "$src" "$ydir/$name.tst"
-        yash_one "$name" &
-        running=$((running + 1))
-        if [ "$running" -ge "$jobs" ]; then wait; running=0; fi
-    done
-    wait
+        echo "$name"
+    done | xargs -P "$jobs" -n 1 "$here/yash-one.sh"
     ypass=0 ytotal=0
     for src in "$PUMICE_YASH_TESTS"/*-p.tst; do
         name=${src##*/}
@@ -95,40 +84,23 @@ run_yash() {
 }
 
 run_smoosh() {
-    sdir=$work/smoosh
-    mkdir "$sdir"
-    for tool in fds argv getenv readdir; do
-        cc -o "$sdir/$tool" "$PUMICE_SMOOSH_TESTS/util/$tool.c" 2>/dev/null || echo "run.sh: cannot build $tool" >&2
-    done
-    cp "$PUMICE_SMOOSH_TESTS"/util/var.sh "$sdir"/ 2>/dev/null
-    spass=0 stotal=0
-    TEST_UTIL=$sdir TEST_SHELL=$psh
-    export TEST_UTIL TEST_SHELL
+    smoosh_setup
+    spass=0 stotal=0 rpass=0 rtotal=0
     for src in "$PUMICE_SMOOSH_TESTS"/shell/*.test; do
         name=${src##*/}
         name=${name%.test}
         is_skipped smoosh "$name" && continue
         stotal=$((stotal + 1))
-        base=${src%.test}
-        want_ec=0
-        [ -s "$base.ec" ] && want_ec=$(cat "$base.ec")
-        tdir=$sdir/run.$stotal
-        mkdir "$tdir"
-        (
-            cd "$tdir" || exit 1
-            "$work/limit" "$limit" "$psh" "$src" >"$sdir/out" 2>"$sdir/err" </dev/null
-            echo $? >"$sdir/ec"
-        )
-        rm -rf "$tdir"
-        got_ec=$(cat "$sdir/ec")
-        good=1
-        [ "$got_ec" = "$want_ec" ] || good=0
-        if [ -f "$base.out" ]; then cmp -s "$base.out" "$sdir/out" || good=0; fi
-        if [ -f "$base.err" ]; then cmp -s "$base.err" "$sdir/err" || good=0; fi
-        [ "$good" -eq 1 ] || echo "fail: smoosh $name" >&2
-        spass=$((spass + good))
+        inref=0
+        if grep -qx "$name" "$here/smoosh-ref.txt" 2>/dev/null; then inref=1; rtotal=$((rtotal + 1)); fi
+        if smoosh_one "$psh" "$name"; then
+            spass=$((spass + 1))
+            rpass=$((rpass + inref))
+        else
+            echo "fail: smoosh $name" >&2
+        fi
     done
-    report_counts "$spass" "$stotal"
+    printf '%s %s %s %s\n' "$spass" "$stotal" "$rpass" "$rtotal"
 }
 
 run_own() {
@@ -146,7 +118,7 @@ run_own() {
         mkdir "$odir/run"
         (
             cd "$odir/run" || exit 1
-            "$work/limit" "$limit" "$psh" "$src" >"$odir/out" 2>"$odir/err" </dev/null
+            "$limit_bin" "$limit" "$psh" "$src" >"$odir/out" 2>"$odir/err" </dev/null
             echo $? >"$odir/ec"
         )
         good=1
@@ -165,13 +137,14 @@ line() {
 
 # PSH_POSIX_SUITES picks the suites to run, for example "own".
 suites=${PSH_POSIX_SUITES:-yash smoosh own}
-yp=0 yt=0 sp=0 st=0 op=0 ot=0
-case " $suites " in *" yash "*) set -- $(run_yash); yp=$1 yt=$2 ;; esac
-case " $suites " in *" smoosh "*) set -- $(run_smoosh); sp=$1 st=$2 ;; esac
-case " $suites " in *" own "*) set -- $(run_own); op=$1 ot=$2 ;; esac
+yp=0 yt=0 sp=0 st=0 rp=0 rt=0 op=0 ot=0
+case " $suites " in *" yash "*) echo "run.sh: yash (jobs $jobs)" >&2; set -- $(run_yash); yp=$1 yt=$2 ;; esac
+case " $suites " in *" smoosh "*) echo "run.sh: smoosh (jobs $jobs)" >&2; set -- $(run_smoosh); sp=$1 st=$2 rp=$3 rt=$4 ;; esac
+case " $suites " in *" own "*) echo "run.sh: own (jobs $jobs)" >&2; set -- $(run_own); op=$1 ot=$2 ;; esac
 
 line yash "$yp" "$yt"
 line smoosh "$sp" "$st"
+line target "$rp" "$rt"
 line own "$op" "$ot"
 line total $((yp + sp + op)) $((yt + st + ot))
 

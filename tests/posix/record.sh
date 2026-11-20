@@ -1,6 +1,7 @@
 #!/bin/sh
 # Writes the expected files of every own test from dash. A test listed in record-with-yash.txt is
-# recorded from yash. Run it with dash through `make posix-record`.
+# recorded from yash. It also writes smoosh-ref.txt: the smoosh tests that dash or yash passes.
+# Run it with dash through `make posix-record`.
 
 set -u
 
@@ -27,3 +28,22 @@ for src in "$here"/*/*.sh; do
     cp "$work/status" "$base.status"
     if [ -s "$work/err" ]; then : >"$base.stderr"; else rm -f "$base.stderr"; fi
 done
+
+# smoosh target list (0020). Tests that start "sh" get dash, as in run.sh.
+: "${PUMICE_SMOOSH_TESTS:?not set (enter nix develop)}"
+mkdir "$work/bin"
+ln -s "$dash_bin" "$work/bin/sh"
+PATH=$work/bin:$PATH
+export PATH
+limit=10
+limit_bin=$work/limit
+cc -o "$limit_bin" "$here/limit.c" || exit 2
+. "$here/smoosh.sh"
+smoosh_setup
+: >"$work/ref"
+for src in "$PUMICE_SMOOSH_TESTS"/shell/*.test; do
+    name=${src##*/}
+    name=${name%.test}
+    if smoosh_one "$dash_bin" "$name" || smoosh_one "$yash_bin" "$name"; then echo "$name" >>"$work/ref"; fi
+done
+LC_ALL=C sort "$work/ref" >"$here/smoosh-ref.txt"
