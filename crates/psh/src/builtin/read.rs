@@ -78,7 +78,7 @@ fn split(bytes: &[u8], origin: &[Origin], ifs: &[u8], count: usize) -> Vec<Vec<u
         let mut end = (at..bytes.len()).find(|&i| is_sep(i)).unwrap_or(bytes.len());
         // The separator after the field: white space, one other `IFS` byte, white space.
         let mut next = skip_space(end);
-        if next < bytes.len() && is_sep(next) {
+        if is_sep(next) {
             next = skip_space(next + 1);
         }
         // The last variable keeps the rest, unless the separator ended the line.
