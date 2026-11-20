@@ -11,9 +11,15 @@ smoosh_setup() {
     cp "$PUMICE_SMOOSH_TESTS"/util/var.sh "$sdir"/ 2>/dev/null
     TEST_UTIL=$sdir
     export TEST_UTIL
+    # Tests run $TEST_SHELL unquoted with IFS set to digits and letters; a bare name that has none
+    # of them (not a path) stays one word.
+    mkdir "$sdir/shells"
+    PATH=$sdir/shells:$PATH
+    export PATH
 }
 
-# $1 = shell, $2 = test name. Returns 0 when the shell gives the expected output and exit status.
+# $1 = shell, $2 = test name. Returns 0 when the shell, run under the name "tsut", gives the
+# expected output and exit status.
 smoosh_one() {
     src=$PUMICE_SMOOSH_TESTS/shell/$2.test
     base=${src%.test}
@@ -24,7 +30,8 @@ smoosh_one() {
     mkdir "$tdir"
     (
         cd "$tdir" || exit 1
-        TEST_SHELL=$1
+        ln -sf "$1" "$sdir/shells/tsut"
+        TEST_SHELL=tsut
         export TEST_SHELL
         "$limit_bin" "$limit" "$1" "$src" >"$sdir/out" 2>"$sdir/err" </dev/null
         echo $? >"$sdir/ec"

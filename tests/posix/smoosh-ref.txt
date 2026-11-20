@@ -156,3 +156,4 @@ sh.env.ppid
 sh.file.weirdness
 sh.monitor.bg
 sh.monitor.fg
+sh.set.ifs
