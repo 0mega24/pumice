@@ -1,5 +1,6 @@
 //! Built-in utilities (XCU 1.7, 2.15).
 
+mod test;
 mod vars;
 
 use std::ffi::OsStr;
@@ -125,17 +126,16 @@ impl Builtin {
             Self::Shift => vars::shift(sh, src, offset, operands),
             Self::Unset => vars::unset(sh, src, offset, operands),
             Self::Command => command(sh, src, offset, operands),
+            Self::Bracket | Self::Test => Ok(test::run(src, offset, argv)),
 
             // Until the shell has them, these run the program of the same name.
-            Self::Bracket
-            | Self::Cd
+            Self::Cd
             | Self::Echo
             | Self::Getopts
             | Self::Hash
             | Self::Printf
             | Self::Pwd
             | Self::Read
-            | Self::Test
             | Self::Times
             | Self::Type
             | Self::Ulimit

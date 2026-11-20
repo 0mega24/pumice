@@ -1,0 +1,13 @@
+empty=1
+one=0
+unary=0
+binary=0
+bang=0
+and-list
+or-list
+no-close=2
+bare=2
+no-close-two=2
+extra-close=2
+test-close=0
+test-extra=2
