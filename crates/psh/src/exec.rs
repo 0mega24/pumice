@@ -649,20 +649,24 @@ pub(crate) fn search(sh: &mut Shell, name: &[u8]) -> Option<PathBuf> {
     if let Some(path) = sh.hash.get(name) {
         return Some(path.clone());
     }
-    let dirs = sh.var(b"PATH").unwrap_or(DEFAULT_PATH).to_vec();
+    let dirs = sh.var(b"PATH").unwrap_or(DEFAULT_PATH);
+    let mut found = None;
     let mut not_executable = None;
     for dir in dirs.split(|&b| b == b':') {
         let dir = if dir.is_empty() { b"." } else { dir };
         let candidate = Path::new(OsStr::from_bytes(dir)).join(OsStr::from_bytes(name));
         if sys::is_executable(&candidate) {
-            drop(sh.hash.insert(name.to_vec(), candidate.clone()));
-            return Some(candidate);
+            found = Some(candidate);
+            break;
         }
         if not_executable.is_none() && sys::is_regular(&candidate) {
             not_executable = Some(candidate);
         }
     }
-    not_executable
+    if let Some(path) = &found {
+        drop(sh.hash.insert(name.to_vec(), path.clone()));
+    }
+    found.or(not_executable)
 }
 
 fn wait(src: &str, offset: usize, child: &sys::Child) -> u8 {
