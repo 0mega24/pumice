@@ -20,7 +20,7 @@ jobs:
   # Decides which jobs a change needs. Drafts get no CI at all.
   changes:
     if: github.event.pull_request.draft != true
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, nixmox, fast]
     timeout-minutes: 5
     permissions:
       contents: read
@@ -61,7 +61,7 @@ jobs:
   # Code: make check, with mutants on the diff since BASE. Docs only: the no-compile checks.
   check:
     needs: changes
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, nixmox, big]
     timeout-minutes: 45
     permissions:
       contents: read
@@ -95,7 +95,7 @@ jobs:
   nix:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, nixmox, big]
     timeout-minutes: 45
     permissions:
       contents: read
@@ -113,7 +113,7 @@ jobs:
   ci-passed:
     if: always() && github.event.pull_request.draft != true
     needs: [changes, check, nix]
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, nixmox, fast]
     timeout-minutes: 5
     permissions: {}
     steps:
