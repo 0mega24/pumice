@@ -71,9 +71,10 @@ A decision record is necessary before you:
 
 ## Orchestration (project part)
 
-- Merge check: `make check && nix build .#psh`, locally before each merge. GitHub CI runs the same on each push
+- Merge check: `make check && nix build .#psh`, on dev-02 before each merge. GitHub CI runs the same on each push
   to `main` (0025); a red run after a merge gets a fix commit.
-- Worktree folder: `../pumice-<id>`, branch `<id>`.
+- Worktrees: one `tdm` space per topic and per worker (`tdm new <id> pumice`), branch `<id>`. Builds and
+  workers run on dev-02.
 - Workers also run `make mutants` (zero missed) once, at the end.
 - A brief that adds a feature also fills its Proof cell in docs/v1-checklist.md.
 - Static builds (`.#psh-static-*`) run before a release or when a brief touches `flake.nix` or C dependencies.
