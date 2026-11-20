@@ -15,26 +15,18 @@ fn field(text: &str) -> Field {
     field
 }
 
-fn check(cases: &[(&str, &str, bool)]) {
-    for &(pattern, text, want) in cases {
-        let got = Pattern::new(&field(pattern)).matches(text.as_bytes());
-        assert_eq!(got, want, "pattern {pattern:?} on text {text:?}");
-    }
-}
-
 #[test]
-fn plain_bytes_match_whole_text_only() {
-    check(&[("abc", "abc", true), ("abc", "ab", false), ("abc", "abcd", false), ("a", "b", false)]);
-}
-
-#[test]
-fn empty_pattern_and_text() {
-    check(&[("", "", true), ("", "a", false), ("a", "", false), ("*", "", true), ("?", "", false)]);
-}
-
-#[test]
-fn star_matches_any_run() {
-    check(&[
+fn matcher_cases() {
+    let cases: [(&str, &str, bool); 59] = [
+        ("abc", "abc", true),
+        ("abc", "ab", false),
+        ("abc", "abcd", false),
+        ("a", "b", false),
+        ("", "", true),
+        ("", "a", false),
+        ("a", "", false),
+        ("*", "", true),
+        ("?", "", false),
         ("*", "abc", true),
         ("a*", "a", true),
         ("a*c", "abbc", true),
@@ -43,17 +35,10 @@ fn star_matches_any_run() {
         ("*a*a", "baxa", true),
         ("**", "x", true),
         ("a*b*c", "aXbYbZc", true),
-    ]);
-}
-
-#[test]
-fn question_mark_matches_one_byte() {
-    check(&[("?", "a", true), ("?", "ab", false), ("a?c", "abc", true), ("??", "\u{e9}", true)]);
-}
-
-#[test]
-fn quoted_characters_are_plain() {
-    check(&[
+        ("?", "a", true),
+        ("?", "ab", false),
+        ("a?c", "abc", true),
+        ("??", "\u{e9}", true),
         ("\\*", "*", true),
         ("\\*", "a", false),
         ("a\\?", "a?", true),
@@ -61,12 +46,6 @@ fn quoted_characters_are_plain() {
         ("\\[a]", "[a]", true),
         ("\\[a]", "a", false),
         ("[a\\]]", "]", true),
-    ]);
-}
-
-#[test]
-fn bracket_sets_and_ranges() {
-    check(&[
         ("[abc]", "b", true),
         ("[abc]", "d", false),
         ("[a-c]", "b", true),
@@ -78,12 +57,6 @@ fn bracket_sets_and_ranges() {
         ("[-a]", "-", true),
         ("[a\\-c]", "b", false),
         ("[a\\-c]", "-", true),
-    ]);
-}
-
-#[test]
-fn bracket_negation() {
-    check(&[
         ("[!a]", "b", true),
         ("[!a]", "a", false),
         ("[^a]", "b", true),
@@ -91,27 +64,22 @@ fn bracket_negation() {
         ("[!a-c]", "d", true),
         ("[!]", "!", false),
         ("[a!]", "!", true),
-    ]);
-}
-
-#[test]
-fn closing_bracket_first_is_a_member() {
-    check(&[("[]a]", "]", true), ("[]a]", "a", true), ("[]a]", "b", false), ("[!]a]", "b", true)]);
-}
-
-#[test]
-fn unmatched_open_bracket_is_plain() {
-    check(&[
+        ("[]a]", "]", true),
+        ("[]a]", "a", true),
+        ("[]a]", "b", false),
+        ("[!]a]", "b", true),
         ("[", "[", true),
         ("[a", "[a", true),
         ("[a", "a", false),
         ("a[", "a[", true),
         ("[!", "[!", true),
         ("[]", "[]", true),
-    ]);
-}
-
-#[test]
-fn matches_bytes_not_characters() {
-    check(&[("?", "\u{e9}", false), ("??", "\u{e9}", true), ("[a-z]", "\u{e9}", false)]);
+        ("?", "\u{e9}", false),
+        ("??", "\u{e9}", true),
+        ("[a-z]", "\u{e9}", false),
+    ];
+    for (pattern, text, want) in cases {
+        let got = Pattern::new(&field(pattern)).matches(text.as_bytes());
+        assert_eq!(got, want, "pattern {pattern:?} on text {text:?}");
+    }
 }
