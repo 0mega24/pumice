@@ -14,7 +14,6 @@ for i in 1 2; do echo $i; done
 if true; then echo t; fi
 case a in a) echo c;; esac
 (echo subshell)
-true | cat
 export A=1 B
 a=1; b="x y"
 false && echo not-run

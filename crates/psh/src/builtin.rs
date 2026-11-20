@@ -3,6 +3,7 @@
 mod alias;
 mod cd;
 mod getopts;
+mod jobs;
 mod limits;
 mod printf;
 mod read;
@@ -12,10 +13,10 @@ pub(crate) mod trap;
 mod vars;
 
 use std::ffi::OsStr;
-use std::os::unix::ffi::{OsStrExt, OsStringExt};
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
-use crate::exec::{DEFAULT_PATH, exec_external, program, run_program};
+use crate::exec::{DEFAULT_PATH, exec_external, program, program_at, run_program};
 use crate::shell::{Exec, Flow, Shell, report};
 use crate::{script, sys};
 use vars::Attribute;
@@ -57,6 +58,8 @@ pub(crate) enum Builtin {
     Ulimit,
     Umask,
     Unalias,
+    Wait,
+    Kill,
 }
 
 impl Builtin {
@@ -94,6 +97,8 @@ impl Builtin {
             b"ulimit" => Self::Ulimit,
             b"umask" => Self::Umask,
             b"unalias" => Self::Unalias,
+            b"wait" => Self::Wait,
+            b"kill" => Self::Kill,
             _ => return None,
         })
     }
@@ -161,6 +166,8 @@ impl Builtin {
             Self::Type => Ok(search::type_(sh, src, offset, operands)),
             Self::Ulimit => Ok(limits::ulimit(src, offset, operands)),
             Self::Umask => Ok(limits::umask(src, offset, operands)),
+            Self::Wait => jobs::wait(sh, src, offset, operands),
+            Self::Kill => jobs::kill(src, offset, operands),
             Self::Echo => Ok(printf::echo(src, offset, operands)),
             Self::Getopts => Ok(getopts::getopts(sh, src, offset, operands)),
             Self::Printf => Ok(printf::printf(src, offset, operands)),
@@ -284,14 +291,13 @@ fn command(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
             result => result,
         };
     }
-    let mut command_line = args.to_vec();
-    if default_path
-        && let (Some(program), Some(path)) =
-            (command_line.first_mut(), search::default_search(sh, name))
-    {
-        *program = path.into_os_string().into_vec();
-    }
-    Ok(run_program(sh, src, offset, &command_line, &[]))
+    let program = if default_path {
+        let path = search::default_search(sh, name);
+        program_at(sh, args, path)
+    } else {
+        program(sh, args)
+    };
+    Ok(run_program(sh, src, offset, &program, &[], false))
 }
 
 /// `break [n]` and `continue [n]`: `flow` for `n` loops, cut to the loop depth. Outside a loop

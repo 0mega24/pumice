@@ -453,3 +453,16 @@ set/verbose-dot
 set/verbose
 set/xtrace-ps4
 set/xtrace
+2.9.3/async
+2.9.3/async-pid
+command/argv0
+wait/operands
+wait/unknown-pid
+wait/bad-operand
+wait/killed-child
+wait/trapped-signal
+kill/self
+kill/child
+kill/list
+kill/errors
+2.9.3/async-list

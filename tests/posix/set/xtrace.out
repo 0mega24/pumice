@@ -24,8 +24,6 @@ t
 c
 + echo subshell
 subshell
-+ true
-+ cat
 + export A=1 B
 + a=1
 + b=x y

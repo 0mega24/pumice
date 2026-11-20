@@ -1,0 +1,18 @@
+none 2
+no arg 2
+bad name 2
+bad option 2
+list word 2
+list number 2
+list zero 2
+letter 2
+too big 2
+HUP
+RTMAX
+list high 2
+list 65 2
+RTMAX
+list 128 2
+word 2
+no pid 2
+gone 1

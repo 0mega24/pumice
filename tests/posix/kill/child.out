@@ -1,0 +1,12 @@
+[] 143
+[-TERM] 143
+[-s TERM] 143
+[-sTERM] 143
+[-15] 143
+[-s 15] 143
+[-KILL] 137
+[-9] 137
+[-s KILL] 137
+zero 0
+hup 0
+hup status 129

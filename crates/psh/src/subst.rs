@@ -29,6 +29,7 @@ pub(crate) fn output(
             return 2;
         }
         trap::in_child(sh, |sh| {
+            sh.jobs.clear();
             program.commands.iter().try_fold(0, |_, list| run_list(sh, src, list))
         })
     });

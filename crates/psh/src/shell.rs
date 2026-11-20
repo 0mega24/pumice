@@ -58,6 +58,14 @@ pub(crate) struct Shell {
     /// The functions by name (XCU 2.9.5).
     pub(crate) functions: HashMap<Vec<u8>, Rc<Function>>,
 
+    /// The background processes, in start order. A finished one keeps its status, so `wait` can give
+    /// it more than once, as dash does.
+    pub(crate) jobs: Vec<Job>,
+
+    /// Set for the next simple command only: it is the last thing a child shell does, so it
+    /// replaces the child with its program and does not fork again (`$!` is then the program).
+    pub(crate) exec_last: bool,
+
     /// The trap actions by signal number; 0 is `EXIT`. An empty action ignores the signal.
     pub(crate) traps: HashMap<i32, Vec<u8>>,
 
@@ -67,6 +75,15 @@ pub(crate) struct Shell {
     /// True while a command runs where its status is tested (`if`, `&&`, `!`, ...): `set -e` does
     /// not exit there (XCU 2.8.1). A subshell and a function call keep it.
     pub(crate) errexit_ignored: bool,
+}
+
+/// A background process.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Job {
+    pub(crate) pid: i32,
+
+    /// The exit status once `wait` has reaped the process.
+    pub(crate) status: Option<u8>,
 }
 
 /// A function definition. A call clones the `Rc`, so that the function can redefine or unset
@@ -386,4 +403,10 @@ pub(crate) fn report(src: &str, offset: usize, message: impl Display) {
 pub(crate) fn report_line(line: usize, message: impl Display) {
     // A diagnostic that can not be written has nowhere else to go.
     drop(writeln!(io::stderr(), "psh: line {line}: {message}"));
+}
+
+/// Reports a feature that the shell does not have yet. The shell exits with status 2.
+pub(crate) fn unsupported<T>(src: &str, offset: usize, feature: &str) -> Result<T, Flow> {
+    report(src, offset, format_args!("{feature}: not supported yet"));
+    Err(Flow::Exit(2))
 }
