@@ -75,3 +75,19 @@ fn unknown_escape_keeps_the_backslash() {
     assert_eq!(decode("\\\n"), b"\\\n", "newline");
     assert_eq!(decode("a\\"), b"a\\", "trailing backslash");
 }
+
+#[test]
+fn unicode_escapes() {
+    let cases: [(&str, &[u8]); 7] = [
+        (r"é", "é".as_bytes()),
+        (r"\u41", b"A"),
+        (r"\u0e9x", "éx".as_bytes()),
+        (r"ée", "ée".as_bytes()),
+        (r"\U0001F600", "😀".as_bytes()),
+        (r"\U41", b"A"),
+        (r"\uZ", b"\\uZ"),
+    ];
+    for (text, want) in cases {
+        assert_eq!(decode(text), want, "escape {text}");
+    }
+}

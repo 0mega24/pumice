@@ -466,3 +466,4 @@ kill/child
 kill/list
 kill/errors
 2.9.3/async-list
+2.2/dollar-single-unicode

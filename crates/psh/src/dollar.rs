@@ -41,13 +41,28 @@ pub(crate) fn decode(text: &str) -> Vec<u8> {
             b'x' => {
                 let (value, used) = number(bytes.get(i..).unwrap_or_default(), 16, 2);
                 i += used;
-                out.extend(value);
+                out.extend(value.map(low_byte));
+            }
+            b'u' | b'U' => {
+                let max = if e == b'u' { 4 } else { 8 };
+                let (value, used) = number(bytes.get(i..).unwrap_or_default(), 16, max);
+                // No digit, or not a Unicode scalar value: the escape stays as written.
+                match value.and_then(char::from_u32) {
+                    Some(c) => {
+                        i += used;
+                        out.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes());
+                    }
+                    None => {
+                        out.push(b'\\');
+                        out.push(e);
+                    }
+                }
             }
             b'0'..=b'7' => {
                 i -= 1;
                 let (value, used) = number(bytes.get(i..).unwrap_or_default(), 8, 3);
                 i += used;
-                out.extend(value);
+                out.extend(value.map(low_byte));
             }
             _ => {
                 out.push(b'\\');
@@ -58,9 +73,14 @@ pub(crate) fn decode(text: &str) -> Vec<u8> {
     out
 }
 
-/// Reads up to `max` digits of `radix` from `rest`. Gives the byte (the value modulo 256; none
-/// when there is no digit) and the digit count.
-fn number(rest: &[u8], radix: u32, max: usize) -> (Option<u8>, usize) {
+/// The value modulo 256: `\x` and octal escapes wrap, as in dash.
+fn low_byte(value: u32) -> u8 {
+    u8::try_from(value & 0xff).unwrap_or_default()
+}
+
+/// Reads up to `max` digits of `radix` from `rest`. Gives the value (none when there is no digit)
+/// and the digit count.
+fn number(rest: &[u8], radix: u32, max: usize) -> (Option<u32>, usize) {
     let mut value: u32 = 0;
     let mut used = 0;
     for &d in rest.iter().take(max) {
@@ -70,8 +90,7 @@ fn number(rest: &[u8], radix: u32, max: usize) -> (Option<u8>, usize) {
         value = value * radix + digit;
         used += 1;
     }
-    let byte = (used > 0).then(|| u8::try_from(value & 0xff).unwrap_or_default());
-    (byte, used)
+    ((used > 0).then_some(value), used)
 }
 
 #[cfg(test)]
