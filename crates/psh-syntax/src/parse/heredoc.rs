@@ -221,7 +221,7 @@ impl Parser<'_> {
             }
             literal.flush(self, &mut parts);
             parts.push(match c {
-                '\\' => self.body_escape(),
+                '\\' => self.escape(),
                 '`' => self.backquoted(true)?,
                 _ => self.dollar(true)?,
             });
@@ -231,17 +231,6 @@ impl Parser<'_> {
         let mut parts = merge_literals(parts);
         self.fill_parts(&mut parts)?;
         Ok(parts)
-    }
-
-    /// A backslash and the `$`, `` ` `` or `\` after it. No continuation can be between them: a
-    /// `\` before a newline is the second character, not the start of one.
-    fn body_escape(&mut self) -> WordPart {
-        let start = self.pos;
-        self.open(TokenKind::Escape);
-        self.bump();
-        let quoted = self.bump().unwrap_or('\\');
-        self.close();
-        WordPart::Escaped(Span::new(start, self.pos), quoted)
     }
 
     /// Fails when a here-document still waits for its body at the end of input.

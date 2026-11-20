@@ -123,7 +123,7 @@ impl Parser<'_> {
     }
 
     /// A backslash outside quotes: it quotes the next character (XCU 2.2.1).
-    fn escape(&mut self) -> WordPart {
+    pub(super) fn escape(&mut self) -> WordPart {
         let start = self.pos;
         self.open(TokenKind::Escape);
         self.bump();
