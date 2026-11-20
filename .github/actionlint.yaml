@@ -1,0 +1,6 @@
+# Labels of the self-hosted nixmox runners (nixmox: modules/features/github-runner.nix).
+self-hosted-runner:
+  labels:
+    - nixmox
+    - fast
+    - big
