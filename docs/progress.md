@@ -17,3 +17,4 @@ Dated log, newest last. One line for each session.
 - 2026-11-18: S4 control flow merged (brief 0010): if, while, until, for, case, functions, break, continue, return, globs; own POSIX 328/337, smoosh 53.2%, yash 9.9%. Filed psh-pqr.
 - 2026-11-19: S5a builtins merged (brief 0011): ., eval, cd, read, printf, test, getopts, command and the rest; own POSIX 406/412, smoosh 62.9%, yash 14.1%. Filed psh-z36. S5b is psh-2h0.19.
 - 2026-11-20: S5b signals and options merged (brief 0012, run on dev-02): trap, wait, kill, set -e -x -v -n, pipefail, aliases (0026); own POSIX 473/473, smoosh 72.6%, yash 15.5%. M1 slices done.
+- 2026-11-20: M1 exit triage merged (brief 0013): smoosh target 136/159, yash 15.5% (97% of yash cases need -i/+m: interactive and job control), own 100%; 19 bd tasks psh-2h0.20-.38; 0020 drops both-fail triage.

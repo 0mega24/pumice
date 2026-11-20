@@ -45,3 +45,4 @@ The orchestrator adds a row after each worker job.
 | 2026-11-20 | 0012.1 wait, kill, $! | Claude Sonnet medium | accepted; signal cases with sleep and open pipes rewritten by lead | 1 |
 | 2026-11-20 | 0012.2 set -e -x -v -n, pipefail | Claude Sonnet medium | accepted; deleted shell::unsupported, kept at merge | 0 |
 | 2026-11-20 | 0012.3 aliases (0026) | Claude Sonnet medium | accepted | 0 |
+| 2026-11-20 | 0013 M1 exit triage (psh-2h0.10, .11), dev-02 | Claude Sonnet medium | accepted: smoosh-ref.txt, limit.c tty fix (posix 15 min -> 1 min), 19 bd tasks; orchestrator found the sighup7-p cause | 1 (blocked on sighup7-p hang) |
