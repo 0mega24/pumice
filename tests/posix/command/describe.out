@@ -1,0 +1,23 @@
+if
+if is a shell keyword
+v=0 V=0
+cd
+cd is a shell builtin
+v=0 V=0
+.
+. is a special shell builtin
+v=0 V=0
+f
+f is a shell function
+v=0 V=0
+bin/tool
+tool is a tracked alias for bin/tool
+v=0 V=0
+nonexistent: not found
+v=127 V=127
+bin/tool
+tool is a tracked alias for bin/tool
+tool is a tracked alias for bin/tool
+cd
+./bin/tool
+0 0 0

@@ -41,3 +41,19 @@ fn is_tty_tells_a_terminal_from_a_pipe() {
     let (read_end, _write_end) = pipe2(OFlag::O_CLOEXEC).expect("make a pipe");
     assert!(!is_tty(read_end.as_raw_fd()), "a pipe is not a terminal");
 }
+
+#[test]
+fn seconds_and_microseconds_make_microseconds() {
+    assert_eq!(micros(3, 5), 3_000_005);
+    assert_eq!(micros(0, 7), 7);
+}
+
+#[test]
+fn cpu_times_grow_with_work() {
+    let start = std::time::Instant::now();
+    while start.elapsed() < std::time::Duration::from_millis(100) {
+        std::hint::black_box(0);
+    }
+    let [own, _] = cpu_times();
+    assert!(own[0] + own[1] > 10_000, "cpu time {own:?}");
+}

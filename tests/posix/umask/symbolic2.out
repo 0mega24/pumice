@@ -1,0 +1,12 @@
+u=rwx,g=rx,o=rwx
+u=rx,g=rx,o=
+u=rwx,g=,o=
+u=rwx,g=rx,o=rx
+u=rwx,g=rx,o=r
+u=rx,g=rx,o=
+u=rwx,g=rx,o=
+u=,g=,o=
+u=rx,g=rx,o=rwx
+u=rwx,g=rx,o=
+u=rx,g=rx,o=rx
+u=rwx,g=rx,o=rx

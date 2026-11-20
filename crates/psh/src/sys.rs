@@ -9,6 +9,8 @@ use std::path::Path;
 
 use nix::errno::Errno;
 use nix::fcntl::{FcntlArg, FdFlag, OFlag, fcntl, open};
+pub(crate) use nix::sys::resource::Resource;
+use nix::sys::resource::{RLIM_INFINITY, UsageWho, getrlimit, getrusage, setrlimit};
 use nix::sys::signal::{SigHandler, Signal, signal};
 use nix::sys::stat::Mode;
 use nix::sys::stat::{SFlag, stat};
@@ -344,6 +346,52 @@ pub(crate) fn write_stdout(mut buf: &[u8]) -> io::Result<()> {
 pub(crate) fn home_of(name: &str) -> Option<Vec<u8>> {
     let user = User::from_name(name).ok()??;
     Some(user.dir.into_os_string().into_vec())
+}
+
+/// Changes the current folder to `path`.
+pub(crate) fn chdir(path: &Path) -> bool {
+    nix::unistd::chdir(path).is_ok()
+}
+
+/// The file creation mask. `set` is the new mask, or `None` to only read it.
+pub(crate) fn umask(set: Option<u32>) -> u32 {
+    let old = nix::sys::stat::umask(Mode::from_bits_truncate(set.unwrap_or(0)));
+    if set.is_none() {
+        let _ = nix::sys::stat::umask(old);
+    }
+    old.bits()
+}
+
+/// The soft and hard limit of `resource`; `None` is no limit.
+pub(crate) fn limits(resource: Resource) -> io::Result<(Option<u64>, Option<u64>)> {
+    let (soft, hard) = getrlimit(resource).map_err(io::Error::from)?;
+    let finite = |limit| (limit != RLIM_INFINITY).then_some(limit);
+    Ok((finite(soft), finite(hard)))
+}
+
+/// Sets the soft and hard limit of `resource`; `None` is no limit.
+pub(crate) fn set_limits(
+    resource: Resource,
+    soft: Option<u64>,
+    hard: Option<u64>,
+) -> io::Result<()> {
+    setrlimit(resource, soft.unwrap_or(RLIM_INFINITY), hard.unwrap_or(RLIM_INFINITY))
+        .map_err(io::Error::from)
+}
+
+/// The user and system time in microseconds of the shell and of its children that were waited for.
+pub(crate) fn cpu_times() -> [[i64; 2]; 2] {
+    let read = |who| {
+        getrusage(who).map_or([0, 0], |usage| {
+            let (user, system) = (usage.user_time(), usage.system_time());
+            [micros(user.tv_sec(), user.tv_usec()), micros(system.tv_sec(), system.tv_usec())]
+        })
+    };
+    [read(UsageWho::RUSAGE_SELF), read(UsageWho::RUSAGE_CHILDREN)]
+}
+
+fn micros(secs: i64, rest: i64) -> i64 {
+    secs * 1_000_000 + rest
 }
 
 /// True when the error is EINVAL.

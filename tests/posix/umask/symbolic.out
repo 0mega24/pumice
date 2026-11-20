@@ -1,0 +1,10 @@
+u=rwx,g=rx,o=rx
+0027
+0227
+0226
+u=rx,g=rx,o=x
+u=rwx,g=x,o=
+0777
+u=,g=,o=
+0000
+u=rwx,g=rwx,o=rwx
