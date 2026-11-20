@@ -112,12 +112,12 @@ mutants: ## Mutants of the diff against BASE (zero missed)
 	mkdir -p $(MUTANTS_DIR)
 	git diff $(BASE) -- '*.rs' > $(MUTANTS_DIR)/changes.diff
 	if [ -s $(MUTANTS_DIR)/changes.diff ]; then \
-		$(DEV) sh -c 'ulimit -v 2000000; exec env -u CARGO_TARGET_DIR cargo mutants -j 3 --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR)'; \
+		$(DEV) sh -c 'ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j 3 --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR)'; \
 	else echo "mutants: no Rust changes since $(BASE)"; fi
 
 mutants-all: ## Mutants of the whole workspace
 	mkdir -p target
-	$(DEV) sh -c 'ulimit -v 2000000; exec env -u CARGO_TARGET_DIR cargo mutants -j 3 --output target/mutants-all'
+	$(DEV) sh -c 'ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j 3 --output target/mutants-all'
 
 ##@ Nix and POSIX suites
 .PHONY: flake-check static posix posix-record prune
