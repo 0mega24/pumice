@@ -26,3 +26,12 @@ umask -S
 umask 027
 umask a=rx,o+w
 umask -S
+umask 027
+umask uu+w
+umask -S
+umask 022
+umask u=o
+umask -S
+umask 022
+umask g=o
+umask -S

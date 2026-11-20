@@ -300,11 +300,15 @@ pub(crate) fn set_limits(
 pub(crate) fn cpu_times() -> [[i64; 2]; 2] {
     let read = |who| {
         getrusage(who).map_or([0, 0], |usage| {
-            let micros = |t: nix::sys::time::TimeVal| t.tv_sec() * 1_000_000 + t.tv_usec();
-            [micros(usage.user_time()), micros(usage.system_time())]
+            let (user, system) = (usage.user_time(), usage.system_time());
+            [micros(user.tv_sec(), user.tv_usec()), micros(system.tv_sec(), system.tv_usec())]
         })
     };
     [read(UsageWho::RUSAGE_SELF), read(UsageWho::RUSAGE_CHILDREN)]
+}
+
+fn micros(secs: i64, rest: i64) -> i64 {
+    secs * 1_000_000 + rest
 }
 
 /// True when the error is EINVAL.
