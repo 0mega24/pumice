@@ -118,7 +118,14 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
             match (letter, set) {
                 ('c', true) => inv.command = true,
                 ('s', true) => inv.stdin = true,
-                ('i', true) => inv.interactive = true,
+                ('i', _) => inv.interactive = set,
+                ('o', _) => {
+                    index += 1;
+                    let name = args.get(index).map(|name| name.as_bytes());
+                    if !name.is_some_and(|name| sh.options.set_named(name, set)) {
+                        return Err(usage(format_args!("{sign}o: bad option name")));
+                    }
+                }
                 _ if u8::try_from(letter).is_ok_and(|l| sh.options.set(l, set)) => {}
                 _ => {
                     return Err(usage(format_args!("{sign}{letter}: option not supported yet")));

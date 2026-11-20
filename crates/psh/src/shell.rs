@@ -258,6 +258,9 @@ pub(crate) struct Options {
     pub(crate) verbose: bool,   // -v
     pub(crate) xtrace: bool,    // -x
     pub(crate) pipefail: bool,  // -o pipefail: has no letter, as in dash
+    pub(crate) ignoreeof: bool, // -o ignoreeof: interactive only
+    pub(crate) nolog: bool,     // -o nolog: interactive only
+    pub(crate) vi: bool,        // -o vi: interactive only
 }
 
 /// One option of `set` (XCU 2.14).
@@ -287,7 +290,7 @@ macro_rules! opt {
 const OPTS: &[Opt] = &[
     opt!("errexit", Some(b'e'), errexit),
     opt!("noglob", Some(b'f'), noglob),
-    opt!("ignoreeof"),
+    opt!("ignoreeof", None, ignoreeof),
     opt!("interactive"),
     opt!("monitor", Some(b'm'), monitor),
     opt!("noexec", Some(b'n'), noexec),
@@ -295,13 +298,13 @@ const OPTS: &[Opt] = &[
     opt!("xtrace", Some(b'x'), xtrace),
     opt!("verbose", Some(b'v'), verbose),
     Opt { listed: false, ..opt!("hashall", Some(b'h'), hashall) },
-    opt!("vi"),
+    opt!("vi", None, vi),
     opt!("emacs"),
     opt!("noclobber", Some(b'C'), noclobber),
     opt!("allexport", Some(b'a'), allexport),
     opt!("notify", Some(b'b'), notify),
     opt!("nounset", Some(b'u'), nounset),
-    opt!("nolog"),
+    opt!("nolog", None, nolog),
     opt!("pipefail", None, pipefail),
     opt!("debug"),
 ];

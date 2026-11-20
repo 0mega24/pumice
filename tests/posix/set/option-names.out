@@ -1,0 +1,11 @@
+errexit         on
+noglob          on
+ignoreeof       on
+vi              on
+noclobber       on
+allexport       on
+notify          on
+nolog           on
+5
+ubaCvxfe
+6
