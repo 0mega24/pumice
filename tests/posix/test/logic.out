@@ -21,3 +21,6 @@ dangling-and=1
 dangling-or=0
 and-as-string=0
 or-as-string=0
+bang-four-words=0
+bang-five-words=0
+paren-bang=0

@@ -1,6 +1,7 @@
 # XCU test: a syntax error or a bad number gives status 2, and the shell goes on.
 test 1 2; echo "two-words=$?"
 test a b c; echo "three-words=$?"
+test a b ")"; echo "close-paren-last=$?"
 test a b c d e; echo "five-words=$?"
 test 1 -foo 2; echo "unknown=$?"
 test -nt a; echo "binary-alone=$?"

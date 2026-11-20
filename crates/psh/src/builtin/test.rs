@@ -30,8 +30,6 @@ pub(super) fn run(src: &str, offset: usize, argv: &[Vec<u8>]) -> u8 {
 
 fn evaluate(args: &[Vec<u8>]) -> Truth {
     match args {
-        [] => Ok(false),
-        [only] => Ok(!only.is_empty()),
         // The rules of XCU test for up to four arguments, which the grammar below gets wrong.
         [lhs, op, rhs] if BINARY.contains(&op.as_slice()) => binary(op, lhs, rhs),
         [bang, rest @ ..] if bang == b"!" && rest.len() < 4 => Ok(!evaluate(rest)?),
@@ -89,7 +87,8 @@ impl<'a> Parser<'a> {
     }
 
     fn not(&mut self) -> Truth {
-        if self.peek() == Some(b"!") && self.pos + 1 < self.args.len() {
+        // A `!` at the end is false negated, which gives the same truth as the string `!`.
+        if self.peek() == Some(b"!") {
             self.pos += 1;
             return Ok(!self.not()?);
         }
@@ -190,3 +189,6 @@ fn number(arg: &[u8]) -> Result<i64, String> {
         .fold(0_i64, |acc, &d| acc.saturating_mul(10).saturating_add(i64::from(d - b'0')));
     Ok(if negative { -magnitude } else { magnitude })
 }
+
+#[cfg(test)]
+mod tests;
