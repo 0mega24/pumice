@@ -1,0 +1,25 @@
+status 1
+in-sub
+after
+status 1
+in-group
+then
+after
+status 1
+status 1
+
+status 1
+in-eval
+after-eval
+status 1
+status 1
+status 1
+in-bang
+after-bang
+after-group
+status 1
+status 3
+status 1
+status 1
+status 127
+after-plus-e

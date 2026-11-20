@@ -2,7 +2,7 @@
 
 use std::ffi::{CStr, CString, OsStr};
 use std::fs::File;
-use std::io;
+use std::io::{self, Write};
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
@@ -14,7 +14,7 @@ use psh_syntax::{
 };
 
 use crate::builtin::{Builtin, trap};
-use crate::expand::{Mode, expand, expand_assignment, expand_single};
+use crate::expand::{Mode, expand, expand_assignment, expand_body, expand_single};
 use crate::field::Field;
 use crate::pattern::Pattern;
 use crate::shell::{Exec, Flow, Function, Shell, Var, child_status, report};
@@ -69,28 +69,51 @@ fn run_async(sh: &mut Shell, src: &str, and_or: &AndOr) -> u8 {
 
 /// Runs the pipelines of `and_or`, each one only when the status before it permits (XCU 2.9.3.2).
 fn run_and_or(sh: &mut Shell, src: &str, and_or: &AndOr) -> Exec {
-    sh.status = run_pipeline(sh, src, &and_or.first)?;
-    for (op, pipeline) in &and_or.rest {
+    sh.status = run_pipeline(sh, src, &and_or.first, and_or.rest.is_empty())?;
+    for (index, (op, pipeline)) in and_or.rest.iter().enumerate() {
         let run = match op {
             AndOrOp::And => sh.status == 0,
             AndOrOp::Or => sh.status != 0,
         };
         if run {
-            sh.status = run_pipeline(sh, src, pipeline)?;
+            sh.status = run_pipeline(sh, src, pipeline, index + 1 == and_or.rest.len())?;
         }
     }
     Ok(sh.status)
 }
 
+/// Runs `run` with `set -e` ignored when `ignored` is true (XCU 2.8.1): its status is tested.
+fn with_errexit_ignored(
+    sh: &mut Shell,
+    ignored: bool,
+    run: impl FnOnce(&mut Shell) -> Exec,
+) -> Exec {
+    let before = sh.errexit_ignored;
+    sh.errexit_ignored |= ignored;
+    let result = run(sh);
+    sh.errexit_ignored = before;
+    result
+}
+
 /// Runs a pipeline (XCU 2.9.2). A single command runs in the shell; each command of a longer
-/// pipeline runs in a child.
-fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline) -> Exec {
-    let status = match pipeline.commands.as_slice() {
-        [command] => run_command(sh, src, command)?,
-        commands => run_children(sh, src, commands),
-    };
+/// pipeline runs in a child. `last` is true for the last pipeline of its and-or list: only its
+/// failure, and only when it is not negated, ends a shell with `set -e`.
+fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> Exec {
+    let ignored = pipeline.negated || !last;
+    let status = with_errexit_ignored(sh, ignored, |sh| match pipeline.commands.as_slice() {
+        [command] => run_command(sh, src, command),
+        commands => Ok(run_children(sh, src, commands)),
+    })?;
     sh.status = if pipeline.negated { u8::from(status == 0) } else { status };
     trap::run_pending(sh)?;
+    // The other compound commands end with the status of a command inside them, which was checked.
+    let checked = match pipeline.commands.as_slice() {
+        [Command::Compound(compound)] => matches!(compound.kind, CompoundKind::Subshell(_)),
+        _ => true,
+    };
+    if sh.options.errexit && !ignored && !sh.errexit_ignored && checked && sh.status != 0 {
+        return Err(Flow::Exit(sh.status));
+    }
     Ok(sh.status)
 }
 
@@ -142,7 +165,10 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
     let offset = commands.last().map_or(0, |c| c.span().start);
     let mut status = 0;
     for child in children {
-        status = wait(src, offset, &child);
+        let child_status = wait(src, offset, &child);
+        if child_status != 0 || !sh.options.pipefail {
+            status = child_status;
+        }
     }
     if failed { 2 } else { status }
 }
@@ -258,7 +284,7 @@ fn run_if(sh: &mut Shell, src: &str, clause: &IfClause) -> Exec {
     let first = (&clause.condition, &clause.then_body);
     for (condition, body) in std::iter::once(first).chain(clause.elifs.iter().map(|(c, b)| (c, b)))
     {
-        if run_list(sh, src, condition)? == 0 {
+        if with_errexit_ignored(sh, true, |sh| run_list(sh, src, condition))? == 0 {
             return run_list(sh, src, body);
         }
     }
@@ -270,7 +296,8 @@ fn run_if(sh: &mut Shell, src: &str, clause: &IfClause) -> Exec {
 fn run_while(sh: &mut Shell, src: &str, clause: &LoopClause, while_true: bool) -> Exec {
     let mut status = 0;
     loop {
-        match pass(run_list(sh, src, &clause.condition))? {
+        let condition = with_errexit_ignored(sh, true, |sh| run_list(sh, src, &clause.condition));
+        match pass(condition)? {
             Pass::Done(condition) if (condition == 0) != while_true => return Ok(status),
             Pass::Done(_) => {}
             Pass::Continue => continue,
@@ -369,10 +396,14 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     let redirects = redir::expand(sh, src, &redirects)?;
     let Some(name) = argv.first() else {
         // With no command name, the status is that of the last command substitution.
-        return redir::with_saved(sh, src, &redirects, false, |sh| {
+        let result = redir::with_saved(sh, src, &redirects, false, |sh| {
             assign(sh, src, &assignments)?;
             Ok(sh.subst_status)
         });
+        if result.is_ok() {
+            trace(sh, &assignments, &[]);
+        }
+        return result;
     };
     let offset = simple.span.start;
     let builtin = Builtin::find(name);
@@ -382,17 +413,20 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         // the assignments go to the new program.
         if builtin == Builtin::Exec {
             drop(assign_temporary(sh, src, &assignments)?);
+            trace(sh, &assignments, &argv);
             if let Err(result) = redir::apply(sh, src, &redirects, true) {
                 return result;
             }
             return builtin.run(sh, src, offset, &argv);
         }
         assign(sh, src, &assignments)?;
+        trace(sh, &assignments, &argv);
         return redir::with_saved(sh, src, &redirects, true, |sh| {
             builtin.run(sh, src, offset, &argv)
         });
     }
     let saved = assign_temporary(sh, src, &assignments)?;
+    trace(sh, &assignments, &argv);
     let result = if let Some(function) = sh.functions.get(name).map(Rc::clone) {
         redir::with_saved(sh, src, &redirects, false, |sh| {
             call(sh, &function, argv.get(1..).unwrap_or_default())
@@ -406,6 +440,37 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         sh.restore_var(var, old);
     }
     result
+}
+
+/// With `set -x`, writes the command to standard error after `PS4`: the assignments as they are
+/// set, then the words, joined with spaces and not quoted, as dash does.
+fn trace(sh: &mut Shell, assignments: &[&Assignment], argv: &[Vec<u8>]) {
+    if !sh.options.xtrace {
+        return;
+    }
+    let mut line = ps4(sh);
+    let assigned = assignments.iter().map(|a| {
+        let name = a.name.as_bytes();
+        [name, b"=", sh.var(name).unwrap_or_default()].concat()
+    });
+    let words = assigned.chain(argv.iter().cloned()).collect::<Vec<_>>().join(&b' ');
+    line.extend_from_slice(&words);
+    line.push(b'\n');
+    // A trace line that can not be written has nowhere else to go.
+    drop(io::stderr().write_all(&line));
+}
+
+/// The value of `PS4`, expanded as in a here-document. Gives it as it is when it does not parse.
+/// The trace is off while it expands, so that a command in `PS4` does not trace itself.
+fn ps4(sh: &mut Shell) -> Vec<u8> {
+    let text = String::from_utf8_lossy(sh.var(b"PS4").unwrap_or_default()).into_owned();
+    let Ok(word) = psh_syntax::parse_arithmetic(&text) else {
+        return text.into_bytes();
+    };
+    sh.options.xtrace = false;
+    let prefix = expand_body(sh, &text, &word.parts).unwrap_or_default();
+    sh.options.xtrace = true;
+    prefix
 }
 
 /// Runs the program for the command `argv` in a child with the redirections `redirects`, and

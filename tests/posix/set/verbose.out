@@ -1,0 +1,16 @@
+before
+echo a; echo b
+a
+b
+# a comment
+
+if true; then
+  echo c
+fi
+c
+eval 'echo from-eval'
+from-eval
+x=$(echo sub
+)
+set +v
+after

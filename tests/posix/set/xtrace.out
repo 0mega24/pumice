@@ -1,0 +1,36 @@
++ echo a b c  q d"e
+a b c  q d"e
++ x=1 y=a b echo hi
+hi
++ x=1 y=2
++ echo a
++ 
++ echo sub
++ echo 3 sub
+3 sub
++ echo *.nomatch a* $x a b
+*.nomatch a* $x a b
++ f a b
++ echo in a b
+in a b
++ echo 1
+1
++ echo 2
+2
++ true
++ echo t
+t
++ echo c
+c
++ echo subshell
+subshell
++ true
++ cat
++ export A=1 B
++ a=1
++ b=x y
++ false
++ echo tab x
+tab x
++ set +x
+off

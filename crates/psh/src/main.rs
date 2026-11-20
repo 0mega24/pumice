@@ -69,7 +69,7 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
                 set_positional(&mut sh, params);
             }
             match text.to_str() {
-                Some(src) => script::run(&mut sh, src),
+                Some(src) => script::run_command_string(&mut sh, src),
                 None => usage(format_args!("-c: the command is not valid UTF-8")),
             }
         }

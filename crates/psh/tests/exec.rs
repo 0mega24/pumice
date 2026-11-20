@@ -31,7 +31,7 @@ fn statuses_and_messages() {
     let rows: &[Row] = &[
         ("sh -c 'kill -9 $$'", "", 137, ""), // dash prints "Killed", so no suite case
         ("sh -c 'kill -INT $$; echo survived' &", "survived\n", 0, ""),
-        ("set -hmnvx; echo \"$-\"", "hvxnm\n", 0, ""), // dash has no -h, so no suite case
+        ("set -hmvx; echo \"$-\"", "hvxm\n", 0, ""), // dash has no -h, so no suite case
         ("exit x; echo no", "", 2, "bad number"),
         ("exit ''", "", 2, "bad number"),
         ("exit 1a", "", 2, "bad number"),
@@ -86,14 +86,6 @@ fn parameter_forms() {
         ("echo \"${nope-a  b}\" ${nope-\"c  d\"}", "a  b c  d\n", 0, ""),
     ];
     check_rows(&[], rows);
-}
-
-#[test]
-fn a_feature_of_a_later_slice_is_an_error() {
-    let out = run("set -o");
-    assert_eq!(out.status.code(), Some(2), "status");
-    assert_eq!(stdout(&out), "", "stdout");
-    assert_eq!(stderr(&out), "psh: line 1: set -o with no name: not supported yet\n", "message");
 }
 
 #[test]

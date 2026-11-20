@@ -240,7 +240,7 @@ fn dot(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
             return fail(src, offset, format_args!(".: cannot open {shown}: {err}"));
         }
     };
-    match script::run_text(sh, text) {
+    match script::run_sourced(sh, text) {
         Err(Flow::Return(status)) => Ok(status),
         result => result,
     }
