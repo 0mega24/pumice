@@ -58,8 +58,25 @@ pub(crate) struct Shell {
     /// The functions by name (XCU 2.9.5).
     pub(crate) functions: HashMap<Vec<u8>, Rc<Function>>,
 
+    /// The background processes, in start order. A finished one keeps its status, so `wait` can give
+    /// it more than once, as dash does.
+    pub(crate) jobs: Vec<Job>,
+
+    /// Set for the next simple command only: it is the last thing a child shell does, so it
+    /// replaces the child with its program and does not fork again (`$!` is then the program).
+    pub(crate) exec_last: bool,
+
     /// The trap actions by signal number; 0 is `EXIT`. An empty action ignores the signal.
     pub(crate) traps: HashMap<i32, Vec<u8>>,
+}
+
+/// A background process.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Job {
+    pub(crate) pid: i32,
+
+    /// The exit status once `wait` has reaped the process.
+    pub(crate) status: Option<u8>,
 }
 
 /// A function definition. A call clones the `Rc`, so that the function can redefine or unset

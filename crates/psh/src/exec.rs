@@ -17,7 +17,7 @@ use crate::builtin::{Builtin, trap};
 use crate::expand::{Mode, expand, expand_assignment, expand_single};
 use crate::field::Field;
 use crate::pattern::Pattern;
-use crate::shell::{Exec, Flow, Function, Shell, Var, child_status, report};
+use crate::shell::{Exec, Flow, Function, Job, Shell, Var, child_status, report};
 use crate::{redir, script, sys};
 
 /// The search path when `PATH` is not set.
@@ -41,6 +41,7 @@ pub(crate) fn run_list(sh: &mut Shell, src: &str, list: &List) -> Exec {
 fn run_async(sh: &mut Shell, src: &str, and_or: &AndOr) -> u8 {
     let started = sys::spawn(|| {
         trap::in_child(sh, |sh| {
+            sh.jobs.clear();
             sys::ignore_interrupts();
             match File::open("/dev/null") {
                 Ok(null) => {
@@ -54,17 +55,26 @@ fn run_async(sh: &mut Shell, src: &str, and_or: &AndOr) -> u8 {
                     return Ok(2);
                 }
             }
+            sh.exec_last = is_one_simple(and_or);
             run_and_or(sh, src, and_or)
         })
     });
     match started {
         Ok(child) => {
             sh.last_bg = Some(child.id());
+            sh.jobs.push(Job { pid: child.id(), status: None });
             drop(child);
             0
         }
         Err(err) => fork_failed(src, and_or.span.start, &err),
     }
+}
+
+/// True when `and_or` is one simple command, which a child shell can replace with its program.
+fn is_one_simple(and_or: &AndOr) -> bool {
+    and_or.rest.is_empty()
+        && !and_or.first.negated
+        && matches!(and_or.first.commands.as_slice(), [Command::Simple(_)])
 }
 
 /// Runs the pipelines of `and_or`, each one only when the status before it permits (XCU 2.9.3.2).
@@ -127,7 +137,11 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
                     return 2;
                 }
             }
-            trap::in_child(sh, |sh| run_command(sh, src, command))
+            trap::in_child(sh, |sh| {
+                sh.jobs.clear();
+                sh.exec_last = matches!(command, Command::Simple(_));
+                run_command(sh, src, command)
+            })
         });
         match started {
             Ok(child) => children.push(child),
@@ -200,7 +214,14 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
                 if let Err(result) = redir::apply(sh, src, &redirects, false) {
                     return child_status(result);
                 }
-                trap::in_child(sh, |sh| run_list(sh, src, list))
+                trap::in_child(sh, |sh| {
+                    sh.jobs.clear();
+                    sh.exec_last = matches!(
+                        list.items.as_slice(),
+                        [item] if !item.asynchronous && is_one_simple(&item.and_or)
+                    );
+                    run_list(sh, src, list)
+                })
             };
             match sys::spawn(child) {
                 Ok(child) => Ok(wait(src, offset, &child)),
@@ -351,6 +372,7 @@ pub(crate) fn pass(result: Exec) -> Result<Pass, Flow> {
 
 /// Runs a simple command (XCU 2.9.1).
 fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
+    let last = std::mem::take(&mut sh.exec_last);
     sh.subst_status = 0;
     let mut argv = Vec::new();
     let mut assignments = Vec::new();
@@ -400,7 +422,8 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     } else if let Some(builtin) = builtin {
         redir::with_saved(sh, src, &redirects, false, |sh| builtin.run(sh, src, offset, &argv))
     } else {
-        Ok(run_program(sh, src, offset, &argv, &redirects))
+        let program = program(sh, &argv);
+        Ok(run_program(sh, src, offset, &program, &redirects, last))
     };
     for (var, old) in saved.into_iter().rev() {
         sh.restore_var(var, old);
@@ -408,23 +431,27 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     result
 }
 
-/// Runs the program for the command `argv` in a child with the redirections `redirects`, and
-/// waits for it. Gives its exit status.
+/// Runs `program` in a child with the redirections `redirects`, and waits for it. Gives its exit
+/// status. With `replace` the shell is a child shell that ends with this command, so the program
+/// replaces it and no second process is made; this returns only when the exec fails.
 pub(crate) fn run_program(
     sh: &mut Shell,
     src: &str,
     offset: usize,
-    argv: &[Vec<u8>],
+    program: &Program,
     redirects: &[redir::Expanded<'_>],
+    replace: bool,
 ) -> u8 {
-    let program = program(sh, argv);
-    let child = || {
-        if let Err(result) = redir::apply(sh, src, redirects, false) {
+    let child = |shell: &mut Shell| {
+        if let Err(result) = redir::apply(shell, src, redirects, false) {
             return child_status(result);
         }
-        exec_external(src, offset, &program)
+        exec_external(src, offset, program)
     };
-    match sys::spawn(child) {
+    if replace {
+        return child(sh);
+    }
+    match sys::spawn(|| child(sh)) {
         Ok(started) => wait(src, offset, &started),
         Err(err) => fork_failed(src, offset, &err),
     }
@@ -488,6 +515,11 @@ impl Program {
 /// The program for the command `argv`, with the exported variables of `sh`.
 pub(crate) fn program(sh: &mut Shell, argv: &[Vec<u8>]) -> Program {
     let path = argv.first().and_then(|name| search(sh, name));
+    program_at(sh, argv, path)
+}
+
+/// The program at `path` for the command `argv`; `argv[0]` stays the name that the user wrote.
+pub(crate) fn program_at(sh: &Shell, argv: &[Vec<u8>], path: Option<PathBuf>) -> Program {
     Program {
         path: path.map(|path| c_string(path.as_os_str().as_bytes())),
         argv: argv.iter().map(|arg| c_string(arg)).collect(),

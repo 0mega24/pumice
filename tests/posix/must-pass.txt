@@ -410,3 +410,15 @@ trap/return-in-trap
 2.11/exit-trap
 2.11/ignore-trap
 2.11/trap-command
+2.9.3/async
+2.9.3/async-pid
+command/argv0
+wait/operands
+wait/unknown-pid
+wait/bad-operand
+wait/killed-child
+wait/trapped-signal
+kill/self
+kill/child
+kill/list
+kill/errors

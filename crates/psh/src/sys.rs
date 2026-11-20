@@ -199,6 +199,12 @@ pub(crate) fn take_signal() -> Option<i32> {
     found.and_then(|number| i32::try_from(number).ok())
 }
 
+/// The lowest signal number that is pending, left pending, or `None`.
+pub(crate) fn pending_signal() -> Option<i32> {
+    let found = PENDING.iter().position(|flag| flag.load(Ordering::SeqCst))?;
+    i32::try_from(found).ok()
+}
+
 const fn libc_signal(sig: Signal) -> i32 {
     #[expect(clippy::as_conversions, reason = "Signal is a repr(i32) enum of the signal numbers")]
     let number = sig as i32;
@@ -255,6 +261,43 @@ pub(crate) fn wait(child: &Child) -> io::Result<u8> {
             Err(err) => return Err(err.into()),
         }
     }
+}
+
+/// How the wait for one process ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Waited {
+    /// The process ended with this status.
+    Status(u8),
+
+    /// A signal with a handler arrived first; the caller runs its trap.
+    Interrupted,
+
+    /// The process is not a child of this shell.
+    NotChild,
+}
+
+/// Waits for the child process `pid`. Unlike `wait`, it gives EINTR to the caller.
+pub(crate) fn wait_pid(pid: i32) -> Waited {
+    loop {
+        match waitpid(Pid::from_raw(pid), None) {
+            Ok(WaitStatus::Exited(_, code)) => {
+                return Waited::Status(u8::try_from(code & 0xff).unwrap_or(1));
+            }
+            Ok(WaitStatus::Signaled(_, sig, _)) => return Waited::Status(signal_status(sig)),
+            Ok(_) => {}
+            Err(Errno::EINTR) => return Waited::Interrupted,
+            Err(_) => return Waited::NotChild,
+        }
+    }
+}
+
+/// Sends the signal `number` to the process `pid`; 0 only tests that it exists.
+pub(crate) fn kill(pid: i32, number: i32) -> io::Result<()> {
+    let sig = match number {
+        0 => None,
+        _ => Some(Signal::try_from(number).map_err(io::Error::from)?),
+    };
+    nix::sys::signal::kill(Pid::from_raw(pid), sig).map_err(io::Error::from)
 }
 
 fn signal_status(sig: Signal) -> u8 {
