@@ -37,3 +37,7 @@ The orchestrator adds a row after each worker job.
 | 2026-11-18 | 0010.1 for, break, continue | Claude Sonnet medium | accepted | 0 |
 | 2026-11-18 | 0010.2 functions, return, unset -f | Claude Sonnet medium | accepted | 0 |
 | 2026-11-18 | 0010.3 case and pathname expansion | Claude Sonnet medium | accepted; left a one-row table loop (clippy) | 1 |
+| 2026-11-19 | 0011 S5a lead (psh-2h0.5) | Claude Opus high (lead) | accepted: own 328/337 -> 406/412, smoosh 53.2% -> 62.9%, yash 14.1%, +1669 src lines (budget 1100: printf, ulimit) | 2 gate fails (10 missed mutants, nix sandbox setuid) |
+| 2026-11-19 | 0011.1 cd pwd umask ulimit times hash type command | Claude Sonnet medium | accepted | 0 |
+| 2026-11-19 | 0011.2 read echo printf getopts | Claude Sonnet medium | accepted | 0 |
+| 2026-11-19 | 0011.3 test and [ | Claude Sonnet medium | accepted; 10 missed mutants fixed by lead | 1 |
