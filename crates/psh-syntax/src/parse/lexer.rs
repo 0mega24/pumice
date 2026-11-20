@@ -74,11 +74,13 @@ pub(crate) fn is_name(s: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+/// The lookup of `parse_next`: word text, start offset, true for the command name (0026).
+pub(crate) type AliasLookup<'a> = &'a dyn Fn(&str, usize, bool) -> bool;
+
 /// Recursive-descent parser that also produces the token list.
 ///
 /// The parser keeps at most one open token, the piece. A line continuation in a piece ends it
 /// and starts a new piece of the same kind after the continuation.
-#[derive(Debug)]
 pub(crate) struct Parser<'a> {
     pub(crate) src: &'a str,
     pub(crate) pos: usize,
@@ -88,6 +90,10 @@ pub(crate) struct Parser<'a> {
     pub(crate) depth: usize,
     pub(crate) eof_incomplete: bool,
     pub(crate) here_docs: HereDocs,
+    pub(crate) alias: Option<AliasLookup<'a>>,
+
+    /// The word that the lookup took as an alias. The parser stopped there.
+    pub(crate) alias_hit: Option<Span>,
 }
 
 impl<'a> Parser<'a> {
@@ -101,6 +107,8 @@ impl<'a> Parser<'a> {
             depth: 0,
             eof_incomplete: true,
             here_docs: HereDocs::default(),
+            alias: None,
+            alias_hit: None,
         }
     }
 
@@ -261,6 +269,38 @@ impl<'a> Parser<'a> {
             }
         }
         Some(text)
+    }
+
+    /// The span of the word at the position when it is unquoted literal text that is not a reserved
+    /// word, and the lookup takes it as an alias (0026). Stops the parser when it does.
+    pub(crate) fn alias_word(&mut self, command_name: bool) -> PResult<()> {
+        let Some(lookup) = self.alias else { return Ok(()) };
+        let mut text = String::new();
+        let mut rest = self.rest();
+        while !rest.is_empty() {
+            if let Some(after) = rest.strip_prefix("\\\n") {
+                rest = after;
+                continue;
+            }
+            let Some(c) = rest.chars().next() else { break };
+            if is_delimiter(c) {
+                break;
+            }
+            if matches!(c, '\'' | '"' | '\\' | '$' | '`') {
+                return Ok(());
+            }
+            text.push(c);
+            rest = rest.get(c.len_utf8()..).unwrap_or("");
+        }
+        if text.is_empty()
+            || RESERVED.contains(&text.as_str())
+            || !lookup(&text, self.pos, command_name)
+        {
+            return Ok(());
+        }
+        self.close();
+        self.alias_hit = Some(Span::new(self.pos, self.src.len() - rest.len()));
+        Err(Stop)
     }
 
     /// The reserved word at the position, if the word there is one (XCU 2.4).

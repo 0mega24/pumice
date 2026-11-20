@@ -42,6 +42,7 @@ impl Parser<'_> {
         match self.top_command() {
             Ok(Some(list)) => Step::Command(list),
             Ok(None) => Step::End,
+            Err(Stop) if self.alias_hit.is_some() => Step::Error,
             Err(Stop) => {
                 self.recover();
                 Step::Error

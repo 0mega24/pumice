@@ -25,6 +25,7 @@ impl Parser<'_> {
                 self.progress(before)?;
                 continue;
             }
+            self.alias_word(!command_name)?;
             let Some(word) = self.word()? else { break };
             if items.is_empty() {
                 self.skip_space();

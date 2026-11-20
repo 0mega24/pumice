@@ -111,7 +111,7 @@ fn many_commands_in_a_row_do_not_reach_the_depth_limit() {
 /// `parse_next(src, offset)` as the end offset, the command text and tree, and the errors.
 /// Asserts that the tokens cover the input from `offset` to the end offset.
 fn next(src: &str, offset: usize) -> String {
-    let next = parse_next(src, offset);
+    let next = parse_next(src, offset, &|_, _, _| false);
     let mut pos = offset.min(src.len());
     for token in &next.tokens {
         assert_eq!(token.span.start, pos, "no gap before {token:?}");
@@ -155,7 +155,7 @@ fn parse_next_loop_gives_the_same_result_as_parse() {
     let mut errors = Vec::new();
     let mut offset = 0;
     while offset < src.len() {
-        let next = parse_next(src, offset);
+        let next = parse_next(src, offset, &|_, _, _| false);
         assert!(next.end > offset, "each call makes progress at {offset}");
         commands.extend(next.command);
         tokens.extend(next.tokens);
@@ -166,4 +166,60 @@ fn parse_next_loop_gives_the_same_result_as_parse() {
     assert_eq!(tokens, whole.tokens, "same tokens");
     assert_eq!(errors, whole.errors, "same errors");
     assert_lossless(src, &tokens);
+}
+
+/// The calls of the lookup for `src`: word, offset, command name. The lookup takes `take`.
+fn alias_calls(src: &str, take: &str) -> (Vec<(String, usize, bool)>, Option<Span>) {
+    let calls = std::cell::RefCell::new(Vec::new());
+    let next = parse_next(src, 0, &|word, at, command| {
+        calls.borrow_mut().push((word.to_owned(), at, command));
+        word == take
+    });
+    if next.alias.is_some() {
+        assert!(next.command.is_none() && next.errors.is_empty(), "a stop has no command or error");
+        assert_eq!(next.end, next.alias.map_or(0, |a| a.start), "the parser stops at the word");
+    }
+    (calls.into_inner(), next.alias)
+}
+
+#[test]
+fn alias_stops_at_the_command_name() {
+    let (calls, hit) = alias_calls("  x=1 >f ll -a\n", "ll");
+    assert_eq!(calls, [("ll".to_owned(), 9, true)], "the name after assignment and redirect");
+    assert_eq!(hit, Some(Span { start: 9, end: 11 }));
+}
+
+#[test]
+fn alias_looks_up_later_words_as_not_command_name() {
+    let (calls, hit) = alias_calls("echo a b\n", "b");
+    let want = [("echo", 0, true), ("a", 5, false), ("b", 7, false)];
+    assert_eq!(calls, want.map(|(w, at, c)| (w.to_owned(), at, c)));
+    assert_eq!(hit, Some(Span { start: 7, end: 8 }));
+}
+
+#[test]
+fn alias_looks_up_command_names_in_compound_commands() {
+    let (_, hit) = alias_calls("if true; then x; fi\n", "x");
+    assert_eq!(hit, Some(Span { start: 14, end: 15 }));
+}
+
+#[test]
+fn alias_skips_quoted_and_reserved_words() {
+    let src = "'ll' \"ll\" l\\l $ll `ll` if\n";
+    let (calls, hit) = alias_calls(src, "ll");
+    assert_eq!(calls, [], "no lookup for quoted words or reserved words");
+    assert_eq!(hit, None);
+}
+
+#[test]
+fn alias_word_with_a_line_continuation_gives_its_raw_span() {
+    let (calls, hit) = alias_calls("l\\\nl x\n", "ll");
+    assert_eq!(calls[0], ("ll".to_owned(), 0, true));
+    assert_eq!(hit, Some(Span { start: 0, end: 4 }));
+}
+
+#[test]
+fn parse_has_no_lookup() {
+    assert!(parse("ll -a\n").errors.is_empty(), "no stop and no error without a lookup");
+    assert_eq!(parse("ll -a\n").program.commands.len(), 1);
 }
