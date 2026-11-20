@@ -15,7 +15,7 @@ struct Pending {
     strip_tabs: bool,
 }
 
-type Bodies = std::vec::IntoIter<(Span, Vec<WordPart>)>;
+type Bodies = std::vec::IntoIter<(usize, Span, Vec<WordPart>)>;
 
 /// Here-documents between their operator and the end of their body.
 #[derive(Debug, Default)]
@@ -261,7 +261,7 @@ impl Parser<'_> {
     fn take_bodies(&mut self) -> Bodies {
         let mut bodies = std::mem::take(&mut self.here_docs.bodies);
         bodies.sort_by_key(|(order, ..)| *order);
-        bodies.into_iter().map(|(_, span, parts)| (span, parts)).collect::<Vec<_>>().into_iter()
+        bodies.into_iter()
     }
 
     /// Takes the here-documents that wait outside a command substitution: a newline inside it
@@ -357,7 +357,7 @@ fn fill_redirect(redirect: &mut Redirect, bodies: &mut Bodies) {
     match &mut redirect.kind {
         RedirectKind::File(_, target) => fill_word(target, bodies),
         RedirectKind::HereDoc(here_doc) => {
-            if let Some((span, parts)) = bodies.next() {
+            if let Some((_, span, parts)) = bodies.next() {
                 here_doc.body_span = span;
                 here_doc.body = parts;
             }
