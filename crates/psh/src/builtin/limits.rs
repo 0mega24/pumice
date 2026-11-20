@@ -90,7 +90,10 @@ fn parse_symbolic(mode: &[u8], current: u32) -> Option<u32> {
             match op {
                 b'+' => perms |= bits,
                 b'-' => perms &= !bits,
-                b'=' => perms = perms & !who | bits,
+                b'=' => {
+                    perms &= !who;
+                    perms |= bits;
+                }
                 _ => return None,
             }
             actions = tail;

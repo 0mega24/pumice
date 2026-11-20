@@ -366,3 +366,4 @@ ulimit/set-get
 umask/errors
 umask/octal
 umask/symbolic
+umask/symbolic2

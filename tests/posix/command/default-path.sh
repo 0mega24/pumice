@@ -12,5 +12,9 @@ command -pv cd
 command -p -V cd
 command -v true2
 c=$?
+command -p -v sh >/dev/null
+d=$?
+command -p sh -c 'exit 3'
+e=$?
 PATH=$old
-echo $a $b $c
+echo $a $b $c $d $e

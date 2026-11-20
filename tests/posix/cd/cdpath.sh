@@ -13,6 +13,13 @@ CDPATH=$base/nonexistent
 cd here
 echo "${PWD#"$base"}"
 cd "$base/lib"
+CDPATH=$base/lib
+cd "$base"
+out=$(cd .)
+echo "[${out#"$base"}]"
+out=$(cd ..)
+echo "[${out#"$base"}]"
+cd "$base/lib"
 CDPATH=
 cd sub
 echo "${PWD#"$base"}"

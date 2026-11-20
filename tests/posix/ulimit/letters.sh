@@ -7,4 +7,4 @@ ulimit -t unlimited; ulimit -t
 ulimit -c 0; ulimit -c
 ulimit -s 4096; ulimit -s
 ulimit -d 8192; ulimit -d
-ulimit -v 4096000; ulimit -v
+ulimit -v 1000000; ulimit -v

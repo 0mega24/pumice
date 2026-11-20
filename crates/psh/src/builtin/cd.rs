@@ -47,7 +47,7 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
         // after a link.
         let target = if physical { path } else { logical(&before, &path) };
         let folder = Path::new(OsStr::from_bytes(&target));
-        (sys::is_dir(folder) && sys::chdir(folder)).then_some((target, from_cdpath))
+        sys::chdir(folder).then_some((target, from_cdpath))
     });
     let Some((target, from_cdpath)) = entered else {
         report(src, offset, format_args!("cd: can't cd to {}", String::from_utf8_lossy(&dest)));

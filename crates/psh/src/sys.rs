@@ -270,12 +270,6 @@ pub(crate) fn chdir(path: &Path) -> bool {
     nix::unistd::chdir(path).is_ok()
 }
 
-/// True when `path` is a folder (links followed).
-pub(crate) fn is_dir(path: &Path) -> bool {
-    stat(path)
-        .is_ok_and(|st| SFlag::from_bits_truncate(st.st_mode) & SFlag::S_IFMT == SFlag::S_IFDIR)
-}
-
 /// The file creation mask. `set` is the new mask, or `None` to only read it.
 pub(crate) fn umask(set: Option<u32>) -> u32 {
     let old = nix::sys::stat::umask(Mode::from_bits_truncate(set.unwrap_or(0)));
