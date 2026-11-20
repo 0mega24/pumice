@@ -87,7 +87,7 @@ jobs:
           key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
       - if: needs.changes.outputs.code == 'true'
-        run: nix develop -c make check BASE="$BASE"
+        run: nix develop -c make check BASE="$BASE" MUTANTS_JOBS=6
       - if: needs.changes.outputs.code != 'true'
         run: nix develop -c make quick
 

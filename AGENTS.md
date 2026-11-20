@@ -71,7 +71,7 @@ A decision record is necessary before you:
 
 ## Orchestration (project part)
 
-- Merge check: `make check && nix build .#psh`, on dev-02 before each merge. GitHub CI runs the same on each push
+- Merge check: `make check MUTANTS_JOBS=8 && nix build .#psh`, on dev-02 before each merge. GitHub CI runs the same on each push
   to `main` (0025); a red run after a merge gets a fix commit.
 - Worktrees: one `tdm` space per topic and per worker (`tdm new <id> pumice`), branch `<id>`. Builds and
   workers run on dev-02.
