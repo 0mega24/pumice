@@ -61,6 +61,15 @@ Contracts that must not break:
   `pub` beyond `pub(crate)`; extract at the third copy; zero missed mutants in changed lines.
 - Comments say why, never history, origin or process (spec/decisions/0007). `make comments` checks words.
 
+Lean rules (every brief and worker; the report gives net source and test lines):
+
+- Before you write a function, search for one that does the job (`rg`). Extend it; do not add a second.
+- Script behavior is a suite case (data, no code). A Rust test is a table: one test function, one row per
+  case, through the helpers in `crates/psh/tests/common/` or the module's `tests.rs`. No copied test bodies.
+- No new helper, module, trait, option or flag for one caller. A new file only for a new topic.
+- Delete what your change makes dead, in the same branch.
+- Stay in the brief's line budget. Over it: stop and say why before you go on.
+
 A decision record is necessary before you:
 
 - Add a runtime dependency (crate) or a flake input.
