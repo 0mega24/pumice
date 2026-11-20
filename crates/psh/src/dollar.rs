@@ -47,15 +47,12 @@ pub(crate) fn decode(text: &str) -> Vec<u8> {
                 let max = if e == b'u' { 4 } else { 8 };
                 let (value, used) = number(bytes.get(i..).unwrap_or_default(), 16, max);
                 // No digit, or not a Unicode scalar value: the escape stays as written.
-                match value.and_then(char::from_u32) {
-                    Some(c) => {
-                        i += used;
-                        out.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes());
-                    }
-                    None => {
-                        out.push(b'\\');
-                        out.push(e);
-                    }
+                if let Some(c) = value.and_then(char::from_u32) {
+                    i += used;
+                    out.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes());
+                } else {
+                    out.push(b'\\');
+                    out.push(e);
                 }
             }
             b'0'..=b'7' => {
