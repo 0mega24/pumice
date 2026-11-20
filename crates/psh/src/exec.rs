@@ -41,7 +41,6 @@ pub(crate) fn run_list(sh: &mut Shell, src: &str, list: &List) -> Exec {
 fn run_async(sh: &mut Shell, src: &str, and_or: &AndOr) -> u8 {
     let started = sys::spawn(|| {
         trap::in_child(sh, |sh| {
-            sh.jobs.clear();
             sys::ignore_interrupts();
             match File::open("/dev/null") {
                 Ok(null) => {
@@ -161,7 +160,6 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
                 }
             }
             trap::in_child(sh, |sh| {
-                sh.jobs.clear();
                 sh.exec_last = matches!(command, Command::Simple(_));
                 run_command(sh, src, command)
             })
@@ -241,7 +239,6 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
                     return child_status(result);
                 }
                 trap::in_child(sh, |sh| {
-                    sh.jobs.clear();
                     sh.exec_last = matches!(
                         list.items.as_slice(),
                         [item] if !item.asynchronous && is_one_simple(&item.and_or)

@@ -92,6 +92,7 @@ pub(crate) fn in_child(sh: &mut Shell, body: impl FnOnce(&mut Shell) -> Exec) ->
         }
         false
     });
+    sh.jobs.clear();
     let result = body(sh);
     exit(sh, result)
 }
