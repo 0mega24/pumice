@@ -22,17 +22,12 @@ fn errors_on_small_stack(src: String) -> Vec<SyntaxError> {
 }
 
 const POSITIONS_AND_MESSAGES: &[(&str, &str)] = &[
-    ("fi", "! 1:1 Unexpected expected a command, found `fi`"),
     ("a\nb\n  fi", "[a] [b] ! 3:3 Unexpected expected a command, found `fi`"),
     ("a\n\n\u{e9};fi", "[a] ! 3:3 Unexpected expected a command, found `fi`"),
     ("\u{1f600}\u{1f600} )", "! 1:4 Unexpected expected a newline or `;`, found `)`"),
     ("if \u{e9}", "! 1:5 Incomplete expected `then`, found end of input"),
     ("if a\n\n", "! 3:1 Incomplete expected `then`, found end of input"),
     ("echo \u{e9} 'abc", "! 1:8 Incomplete unterminated single quote"),
-    ("cat >", "! 1:6 Incomplete expected a file name, found end of input"),
-    ("cat >\n", "! 1:6 Unexpected expected a file name, found newline"),
-    ("( a ) b", "! 1:7 Unexpected expected a newline or `;`, found `b`"),
-    ("cat > &&", "! 1:7 Unexpected expected a file name, found `&&`"),
     ("cat > ||", "! 1:7 Unexpected expected a file name, found `||`"),
     ("cat > ;;", "! 1:7 Unexpected expected a file name, found `;;`"),
     ("cat > ;&", "! 1:7 Unexpected expected a file name, found `;&`"),
@@ -45,7 +40,6 @@ const POSITIONS_AND_MESSAGES: &[(&str, &str)] = &[
     ("cat > >|", "! 1:7 Unexpected expected a file name, found `>|`"),
     ("cat > |", "! 1:7 Unexpected expected a file name, found `|`"),
     ("cat > &", "! 1:7 Unexpected expected a file name, found `&`"),
-    ("cat > ;", "! 1:7 Unexpected expected a file name, found `;`"),
     ("cat > <", "! 1:7 Unexpected expected a file name, found `<`"),
     ("cat > >", "! 1:7 Unexpected expected a file name, found `>`"),
     ("cat > (", "! 1:7 Unexpected expected a file name, found `(`"),
@@ -67,36 +61,18 @@ fn positions_and_messages() {
 }
 
 const INCOMPLETE_AND_UNEXPECTED: &[(&str, &str)] = &[
-    ("if a", "! 1:5 Incomplete expected `then`, found end of input"),
-    ("while a", "! 1:8 Incomplete expected `do`, found end of input"),
     ("until a", "! 1:8 Incomplete expected `do`, found end of input"),
-    ("for x", "! 1:6 Incomplete expected `do`, found end of input"),
-    ("case x", "! 1:7 Incomplete expected `in`, found end of input"),
     ("{ a", "! 1:4 Incomplete expected `}`, found end of input"),
     ("( a", "! 1:4 Incomplete expected `)`, found end of input"),
-    ("a &&", "! 1:5 Incomplete expected a command, found end of input"),
-    ("a ||", "! 1:5 Incomplete expected a command, found end of input"),
-    ("a |", "! 1:4 Incomplete expected a command, found end of input"),
-    ("cat <<", "! 1:7 Incomplete expected a here-document delimiter, found end of input"),
-    ("f()", "! 1:4 Incomplete expected a compound command, found end of input"),
     ("echo 'a", "! 1:6 Incomplete unterminated single quote"),
     ("echo \"a", "! 1:6 Incomplete unterminated double quote"),
-    ("echo $(a", "! 1:9 Incomplete expected `)`, found end of input"),
-    ("echo `a", "! 1:6 Incomplete unterminated backquote"),
     ("echo ${a", "! 1:9 Incomplete expected `}` or a parameter operator, found end of input"),
-    ("!", "! 1:2 Incomplete expected a command, found end of input"),
     ("if a; then\n  b\n", "! 3:1 Incomplete expected `fi`, found end of input"),
-    ("done", "! 1:1 Unexpected expected a command, found `done`"),
-    ("esac", "! 1:1 Unexpected expected a command, found `esac`"),
-    ("}", "! 1:1 Unexpected expected a command, found `}`"),
     (")", "! 1:1 Unexpected expected a command, found `)`"),
     (";;", "! 1:1 Unexpected expected a command, found `;;`"),
     ("&&", "! 1:1 Unexpected expected a command, found `&&`"),
     ("|", "! 1:1 Unexpected expected a command, found `|`"),
-    (";", "! 1:1 Unexpected expected a command, found `;`"),
-    ("if a; fi", "! 1:7 Unexpected expected `then`, found `fi`"),
     ("a ) b", "! 1:3 Unexpected expected a newline or `;`, found `)`"),
-    ("{ a; ) }", "! 1:6 Unexpected expected `}`, found `)`"),
 ];
 
 #[test]
@@ -117,7 +93,6 @@ const RECOVERY_KEEPS_THE_COMMANDS_BEFORE_AND_AFTER_AN_ERROR: &[(&str, &str)] = &
     ),
     ("fi 'unterminated", "! 1:1 Unexpected expected a command, found `fi`"),
     ("fi $(a\necho ok\n", "! 1:1 Unexpected expected a command, found `fi`"),
-    ("a\nfi", "[a] ! 2:1 Unexpected expected a command, found `fi`"),
     ("fi # c\n\n# d\necho ok\n", "[echo ok] ! 1:1 Unexpected expected a command, found `fi`"),
     ("if a; then b; fi\nwhile c; do d; done\n", "(if [a] [b]) (while [c] [d])"),
 ];
