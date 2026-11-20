@@ -13,7 +13,7 @@ use psh_syntax::{
     ForClause, IfClause, List, LoopClause, Pipeline, Redirect, SimpleCommand, SimpleItem,
 };
 
-use crate::builtin::Builtin;
+use crate::builtin::{Builtin, trap};
 use crate::expand::{Mode, expand, expand_assignment, expand_single};
 use crate::field::Field;
 use crate::pattern::Pattern;
@@ -40,20 +40,22 @@ pub(crate) fn run_list(sh: &mut Shell, src: &str, list: &List) -> Exec {
 /// child ignores SIGINT and SIGQUIT, and its standard input is `/dev/null`.
 fn run_async(sh: &mut Shell, src: &str, and_or: &AndOr) -> u8 {
     let started = sys::spawn(|| {
-        sys::ignore_interrupts();
-        match File::open("/dev/null") {
-            Ok(null) => {
-                if let Err(err) = sys::move_fd(null.into(), 0) {
+        trap::in_child(sh, |sh| {
+            sys::ignore_interrupts();
+            match File::open("/dev/null") {
+                Ok(null) => {
+                    if let Err(err) = sys::move_fd(null.into(), 0) {
+                        report(src, and_or.span.start, format_args!("/dev/null: {err}"));
+                        return Ok(2);
+                    }
+                }
+                Err(err) => {
                     report(src, and_or.span.start, format_args!("/dev/null: {err}"));
-                    return 2;
+                    return Ok(2);
                 }
             }
-            Err(err) => {
-                report(src, and_or.span.start, format_args!("/dev/null: {err}"));
-                return 2;
-            }
-        }
-        child_status(run_and_or(sh, src, and_or))
+            run_and_or(sh, src, and_or)
+        })
     });
     match started {
         Ok(child) => {
@@ -87,7 +89,9 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline) -> Exec {
         [command] => run_command(sh, src, command)?,
         commands => run_children(sh, src, commands),
     };
-    Ok(if pipeline.negated { u8::from(status == 0) } else { status })
+    sh.status = if pipeline.negated { u8::from(status == 0) } else { status };
+    trap::run_pending(sh)?;
+    Ok(sh.status)
 }
 
 /// Runs each command in a child, the output of each one connected to the input of the next.
@@ -123,7 +127,7 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
                     return 2;
                 }
             }
-            child_status(run_command(sh, src, command))
+            trap::in_child(sh, |sh| run_command(sh, src, command))
         });
         match started {
             Ok(child) => children.push(child),
@@ -196,7 +200,7 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
                 if let Err(result) = redir::apply(sh, src, &redirects, false) {
                     return child_status(result);
                 }
-                child_status(run_list(sh, src, list))
+                trap::in_child(sh, |sh| run_list(sh, src, list))
             };
             match sys::spawn(child) {
                 Ok(child) => Ok(wait(src, offset, &child)),

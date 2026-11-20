@@ -5,14 +5,16 @@ use std::path::Path;
 
 use psh_syntax::ErrorKind;
 
+use crate::builtin::trap;
 use crate::exec::run_list;
-use crate::shell::{Exec, Flow, Shell, child_status, report_line};
+use crate::shell::{Exec, Flow, Shell, report_line};
 use crate::sys;
 
 /// Runs the script `src`. Gives the exit status of the shell. A syntax error stops the script
 /// with status 2 after the commands before it have run (XCU 2.8.1).
 pub(crate) fn run(sh: &mut Shell, src: &str) -> u8 {
-    child_status(run_loop(sh, &mut Cow::Borrowed(src), true))
+    let result = run_loop(sh, &mut Cow::Borrowed(src), true);
+    trap::exit(sh, result)
 }
 
 /// Runs the text of `eval` or `.` in the shell `sh`. Gives the status of the last command, or 0
@@ -44,7 +46,8 @@ pub(crate) fn run_file(sh: &mut Shell, path: &Path) -> u8 {
 /// complete, so that a command that reads standard input gets the rest of the script (XCU 3 `sh`,
 /// INPUT FILES). Gives the exit status of the shell.
 pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
-    child_status(run_loop(sh, &mut Cow::Owned(String::new()), false))
+    let result = run_loop(sh, &mut Cow::Owned(String::new()), false);
+    trap::exit(sh, result)
 }
 
 /// Parses and runs the commands of `src` one at a time. `eof` is true when `src` is already the

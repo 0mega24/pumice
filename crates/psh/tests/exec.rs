@@ -162,6 +162,19 @@ fn a_writer_stops_without_a_message_when_its_reader_exits() {
     assert_eq!(stderr(&out), "", "SIGPIPE stops yes with no message");
 }
 
+/// The parent of psh ignores SIGPIPE: psh and its children keep that, and a trap can not change
+/// it (XCU 2.11). The Rust runtime ignores SIGPIPE itself, so only a run from a shell shows this.
+#[test]
+fn sigpipe_ignored_at_entry_stays_ignored() {
+    let script = "trap 'echo trapped' PIPE; kill -s PIPE $$; echo alive";
+    let ignored = format!("trap '' PIPE; exec \"$0\" -c \"{script}\"");
+    let out = run_with(Command::new("dash").args(["-c", &ignored, PSH]));
+    assert_eq!(stdout(&out), "alive\n", "the signal stays ignored and the trap is not run");
+    let default =
+        run_with(Command::new("dash").args(["-c", "exec \"$0\" -c 'kill -s PIPE $$'", PSH]));
+    assert_eq!(default.status.code(), None, "with the default action SIGPIPE ends psh");
+}
+
 #[test]
 fn a_background_list_reads_dev_null() {
     let mut child = Command::new(PSH)

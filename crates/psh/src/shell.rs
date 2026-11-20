@@ -57,6 +57,9 @@ pub(crate) struct Shell {
 
     /// The functions by name (XCU 2.9.5).
     pub(crate) functions: HashMap<Vec<u8>, Rc<Function>>,
+
+    /// The trap actions by signal number; 0 is `EXIT`. An empty action ignores the signal.
+    pub(crate) traps: HashMap<i32, Vec<u8>>,
 }
 
 /// A function definition. A call clones the `Rc`, so that the function can redefine or unset

@@ -399,3 +399,14 @@ umask/errors
 umask/octal
 umask/symbolic
 umask/symbolic2
+trap/list
+trap/reset
+trap/bad-condition
+trap/status-kept
+trap/exit-in-trap
+trap/exit-status
+trap/return-in-trap
+2.12/traps-in-subshell
+2.11/exit-trap
+2.11/ignore-trap
+2.11/trap-command

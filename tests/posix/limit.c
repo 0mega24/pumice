@@ -27,6 +27,11 @@ int main(int argc, char **argv)
     if (child < 0)
         return 125;
     if (child == 0) {
+        /* A launcher can start the harness with signals blocked; the shell under test must get
+         * them, or its trap tests depend on the launcher. */
+        sigset_t none;
+        sigemptyset(&none);
+        sigprocmask(SIG_SETMASK, &none, NULL);
         execvp(argv[2], &argv[2]);
         _exit(errno == ENOENT ? 127 : 126);
     }

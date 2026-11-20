@@ -6,8 +6,9 @@ use std::os::fd::AsRawFd;
 
 use psh_syntax::Program;
 
+use crate::builtin::trap;
 use crate::exec::run_list;
-use crate::shell::{Flow, Shell, child_status, report};
+use crate::shell::{Flow, Shell, report};
 use crate::sys;
 
 /// Runs `program` in a child with its standard output on a pipe and gives that output without
@@ -27,7 +28,9 @@ pub(crate) fn output(
             report(src, offset, format_args!("pipe: {}", sys::error_text(&err)));
             return 2;
         }
-        child_status(program.commands.iter().try_fold(0, |_, list| run_list(sh, src, list)))
+        trap::in_child(sh, |sh| {
+            program.commands.iter().try_fold(0, |_, list| run_list(sh, src, list))
+        })
     });
     let child = started.or_else(|err| fail(src, offset, "fork", &err))?;
     // The parent reads to the end before it waits: a child that fills the pipe would block.

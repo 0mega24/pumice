@@ -7,6 +7,7 @@ mod printf;
 mod read;
 mod search;
 mod test;
+pub(crate) mod trap;
 mod vars;
 
 use std::ffi::OsStr;
@@ -36,6 +37,7 @@ pub(crate) enum Builtin {
     Set,
     Shift,
     Times,
+    Trap,
     Unset,
     Bracket,
     Cd,
@@ -70,6 +72,7 @@ impl Builtin {
             b"set" => Self::Set,
             b"shift" => Self::Shift,
             b"times" => Self::Times,
+            b"trap" => Self::Trap,
             b"unset" => Self::Unset,
             b"[" => Self::Bracket,
             b"cd" => Self::Cd,
@@ -107,6 +110,7 @@ impl Builtin {
                 | Self::Set
                 | Self::Shift
                 | Self::Times
+                | Self::Trap
                 | Self::Unset
         )
     }
@@ -146,6 +150,7 @@ impl Builtin {
             Self::Hash => Ok(search::hash(sh, src, offset, operands)),
             Self::Pwd => Ok(cd::pwd(sh, src, offset, operands)),
             Self::Times => Ok(limits::times(src, offset)),
+            Self::Trap => Ok(trap::trap(sh, src, offset, operands)),
             Self::Type => Ok(search::type_(sh, src, offset, operands)),
             Self::Ulimit => Ok(limits::ulimit(src, offset, operands)),
             Self::Umask => Ok(limits::umask(src, offset, operands)),

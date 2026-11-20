@@ -1,17 +1,18 @@
 //! System calls. The only module that uses `nix` or `unsafe`.
 
-use std::ffi::{CStr, CString, OsStr};
+use std::ffi::{CStr, CString, OsStr, c_int};
 use std::fs::File;
 use std::io;
 use std::os::fd::{AsRawFd, BorrowedFd, FromRawFd, IntoRawFd, OwnedFd, RawFd};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use nix::errno::Errno;
 use nix::fcntl::{FcntlArg, FdFlag, OFlag, fcntl, open};
 pub(crate) use nix::sys::resource::Resource;
 use nix::sys::resource::{RLIM_INFINITY, UsageWho, getrlimit, getrusage, setrlimit};
-use nix::sys::signal::{SigHandler, Signal, signal};
+use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction, signal};
 use nix::sys::stat::Mode;
 use nix::sys::stat::{SFlag, stat};
 use nix::sys::wait::{WaitStatus, waitpid};
@@ -58,11 +59,26 @@ pub(crate) fn is_cwd(path: &[u8]) -> bool {
         }
 }
 
+/// True when SIGPIPE was ignored when the process started. The Rust runtime ignores SIGPIPE
+/// before `main`, so a function in `.init_array`, which runs before it, reads it.
+static PIPE_IGNORED: AtomicBool = AtomicBool::new(false);
+
+#[used]
+#[expect(unsafe_code, reason = "a function that runs before the Rust runtime starts")]
+#[unsafe(link_section = ".init_array")]
+static READ_PIPE_DISPOSITION: extern "C" fn() = read_pipe_disposition;
+
+extern "C" fn read_pipe_disposition() {
+    PIPE_IGNORED.store(is_ignored(libc_signal(Signal::SIGPIPE)), Ordering::Relaxed);
+}
+
 /// Sets the signal dispositions that the shell needs at startup.
 pub(crate) fn init() {
-    // The Rust runtime ignores SIGPIPE before `main`. A shell and the commands it starts must get
-    // the default action, so that a writer to a closed pipe stops.
-    set_signal(Signal::SIGPIPE, SigHandler::SigDfl);
+    // A shell and the commands it starts get the SIGPIPE disposition that the shell got, so that
+    // a writer to a closed pipe stops, unless the parent ignored SIGPIPE (XCU 2.11).
+    let pipe =
+        if PIPE_IGNORED.load(Ordering::Relaxed) { SigHandler::SigIgn } else { SigHandler::SigDfl };
+    set_signal(Signal::SIGPIPE, pipe);
     // With SIGCHLD ignored, the kernel reaps children at once and waitpid() can not give their
     // status.
     set_signal(Signal::SIGCHLD, SigHandler::SigDfl);
@@ -81,6 +97,141 @@ fn set_signal(sig: Signal, handler: SigHandler) {
     // context.
     // The only error is EINVAL for a signal that can not be caught; these signals can.
     let _ = unsafe { signal(sig, handler) };
+}
+
+/// The number of the highest signal, plus one.
+const SIGNALS: usize = 65;
+
+/// One flag for each signal number: the signal arrived and its trap has not run yet.
+static PENDING: [AtomicBool; SIGNALS] = [const { AtomicBool::new(false) }; SIGNALS];
+
+/// True when a flag of `PENDING` may be set, so that the check between commands is one load.
+static ANY_PENDING: AtomicBool = AtomicBool::new(false);
+
+extern "C" fn on_signal(sig: c_int) {
+    if let Some(flag) = usize::try_from(sig).ok().and_then(|sig| PENDING.get(sig)) {
+        flag.store(true, Ordering::SeqCst);
+        ANY_PENDING.store(true, Ordering::SeqCst);
+    }
+}
+
+/// What the shell does when a signal arrives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Disposition {
+    Default,
+    Ignore,
+
+    /// The handler marks the signal as pending; the shell runs its trap later. No `SA_RESTART`,
+    /// so that a `waitpid` stops with EINTR.
+    Catch,
+}
+
+/// One flag for each signal number: the shell has read the disposition that the signal had when
+/// the shell started.
+static SEEN: [AtomicBool; SIGNALS] = [const { AtomicBool::new(false) }; SIGNALS];
+
+/// One flag for each signal number: the signal was ignored when the shell started, so it stays
+/// ignored (XCU 2.11).
+static FIXED: [AtomicBool; SIGNALS] = [const { AtomicBool::new(false) }; SIGNALS];
+
+/// Sets what the process does when the signal `number` arrives. Nothing happens for a number that
+/// is not a signal, a signal that can not be caught, or a signal that was ignored when the shell
+/// started. The first call for a signal reads that disposition, so the shell must not change a
+/// signal in another way before; SIGINT and SIGQUIT of an asynchronous list count as ignored at
+/// the start, as in dash.
+pub(crate) fn set_disposition(number: i32, disposition: Disposition) {
+    let Ok(sig) = Signal::try_from(number) else {
+        return;
+    };
+    let index = usize::try_from(number).unwrap_or(0);
+    let (Some(seen), Some(fixed)) = (SEEN.get(index), FIXED.get(index)) else {
+        return;
+    };
+    if !seen.swap(true, Ordering::Relaxed) && is_ignored(number) {
+        fixed.store(true, Ordering::Relaxed);
+    }
+    if fixed.load(Ordering::Relaxed) {
+        return;
+    }
+    let handler = match disposition {
+        Disposition::Default => SigHandler::SigDfl,
+        Disposition::Ignore => SigHandler::SigIgn,
+        Disposition::Catch => SigHandler::Handler(on_signal),
+    };
+    let action = SigAction::new(handler, SaFlags::empty(), SigSet::empty());
+    #[expect(unsafe_code, reason = "sigaction() is unsafe because a handler can be any function")]
+    // SAFETY: `on_signal` only stores to atomics, which is async-signal-safe.
+    // EINVAL for SIGKILL and SIGSTOP: they keep their action, as in dash.
+    let _ = unsafe { sigaction(sig, &action) };
+}
+
+/// True when the process ignores the signal `number`. Reads the disposition by setting `SIG_IGN`
+/// and putting back the old one: a signal that arrives in between is lost, not fatal.
+pub(crate) fn is_ignored(number: i32) -> bool {
+    let Ok(sig) = Signal::try_from(number) else {
+        return false;
+    };
+    let ignore = SigAction::new(SigHandler::SigIgn, SaFlags::empty(), SigSet::empty());
+    #[expect(unsafe_code, reason = "sigaction() is unsafe because a handler can be any function")]
+    // SAFETY: SIG_IGN runs no code, and the old action goes back unchanged.
+    let Ok(old) = (unsafe { sigaction(sig, &ignore) }) else {
+        return false;
+    };
+    if matches!(old.handler(), SigHandler::SigIgn) {
+        return true;
+    }
+    #[expect(unsafe_code, reason = "sigaction() is unsafe because a handler can be any function")]
+    // SAFETY: the old action was in place before; it is put back as it was.
+    let _ = unsafe { sigaction(sig, &old) };
+    false
+}
+
+/// Takes the lowest signal number that arrived since the last call, or `None`.
+pub(crate) fn take_signal() -> Option<i32> {
+    if !ANY_PENDING.swap(false, Ordering::SeqCst) {
+        return None;
+    }
+    let found = PENDING.iter().position(|flag| flag.swap(false, Ordering::SeqCst));
+    if found.is_some() {
+        // Others may still be pending; the next call looks again.
+        ANY_PENDING.store(true, Ordering::SeqCst);
+    }
+    found.and_then(|number| i32::try_from(number).ok())
+}
+
+const fn libc_signal(sig: Signal) -> i32 {
+    #[expect(clippy::as_conversions, reason = "Signal is a repr(i32) enum of the signal numbers")]
+    let number = sig as i32;
+    number
+}
+
+/// The signals by number, with their names without `SIG`, in number order.
+pub(crate) fn signals() -> impl Iterator<Item = (i32, &'static str)> {
+    Signal::iterator().map(|sig| {
+        let name = sig.as_str();
+        (libc_signal(sig), name.strip_prefix("SIG").unwrap_or(name))
+    })
+}
+
+/// The number of the signal `name`: a number, or a name without `SIG` in any case, as dash reads
+/// it. `EXIT` is 0.
+pub(crate) fn signal_number(name: &[u8]) -> Option<i32> {
+    if !name.is_empty() && name.iter().all(u8::is_ascii_digit) {
+        let number = std::str::from_utf8(name).ok()?.parse().ok()?;
+        return (number == 0 || Signal::try_from(number).is_ok()).then_some(number);
+    }
+    if name.eq_ignore_ascii_case(b"EXIT") {
+        return Some(0);
+    }
+    signals().find(|(_, known)| known.as_bytes().eq_ignore_ascii_case(name)).map(|(n, _)| n)
+}
+
+/// The name of the signal `number` without `SIG`; `EXIT` for 0.
+pub(crate) fn signal_name(number: i32) -> Option<&'static str> {
+    if number == 0 {
+        return Some("EXIT");
+    }
+    signals().find(|&(n, _)| n == number).map(|(_, name)| name)
 }
 
 /// Starts a child process that runs `body` and exits with the status it returns.
@@ -107,9 +258,7 @@ pub(crate) fn wait(child: &Child) -> io::Result<u8> {
 }
 
 fn signal_status(sig: Signal) -> u8 {
-    #[expect(clippy::as_conversions, reason = "Signal is a repr(i32) enum of the signal numbers")]
-    let number = sig as i32;
-    u8::try_from(number.saturating_add(128)).unwrap_or(u8::MAX)
+    u8::try_from(libc_signal(sig).saturating_add(128)).unwrap_or(u8::MAX)
 }
 
 pub(crate) fn exit(status: u8) -> ! {
