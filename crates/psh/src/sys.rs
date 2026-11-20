@@ -31,6 +31,29 @@ pub(crate) fn pid() -> i32 {
     nix::unistd::getpid().as_raw()
 }
 
+/// The process ID of the parent of the shell.
+pub(crate) fn ppid() -> i32 {
+    nix::unistd::getppid().as_raw()
+}
+
+/// The path of the current folder, from `getcwd`.
+pub(crate) fn cwd() -> Option<Vec<u8>> {
+    nix::unistd::getcwd().ok().map(|path| path.into_os_string().into_vec())
+}
+
+/// True when `path` is an absolute path with no `.` or `..` part that names the current folder.
+pub(crate) fn is_cwd(path: &[u8]) -> bool {
+    let logical = path.starts_with(b"/")
+        && !path.split(|&b| b == b'/').any(|part| part == b"." || part == b"..");
+    logical
+        && match (stat(Path::new(OsStr::from_bytes(path))), stat(".")) {
+            (Ok(given), Ok(current)) => {
+                given.st_dev == current.st_dev && given.st_ino == current.st_ino
+            }
+            _ => false,
+        }
+}
+
 /// Sets the signal dispositions that the shell needs at startup.
 pub(crate) fn init() {
     // The Rust runtime ignores SIGPIPE before `main`. A shell and the commands it starts must get

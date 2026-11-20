@@ -6,13 +6,19 @@ use std::path::Path;
 use psh_syntax::ErrorKind;
 
 use crate::exec::run_list;
-use crate::shell::{Flow, Shell, report_line};
+use crate::shell::{Exec, Flow, Shell, child_status, report_line};
 use crate::sys;
 
 /// Runs the script `src`. Gives the exit status of the shell. A syntax error stops the script
 /// with status 2 after the commands before it have run (XCU 2.8.1).
 pub(crate) fn run(sh: &mut Shell, src: &str) -> u8 {
-    run_loop(sh, &mut Cow::Borrowed(src), true)
+    child_status(run_loop(sh, &mut Cow::Borrowed(src), true))
+}
+
+/// Runs the text of `eval` or `.` in the shell `sh`. Gives the status of the last command, or 0
+/// when there is none. A syntax error is an error of the built-in (XCU 2.8.1).
+pub(crate) fn run_text(sh: &mut Shell, text: String) -> Exec {
+    run_loop(sh, &mut Cow::Owned(text), true)
 }
 
 /// Runs the script file `path` in the new shell `sh`. Gives 127 when the file is not found, 126 when it
@@ -38,30 +44,28 @@ pub(crate) fn run_file(sh: &mut Shell, path: &Path) -> u8 {
 /// complete, so that a command that reads standard input gets the rest of the script (XCU 3 `sh`,
 /// INPUT FILES). Gives the exit status of the shell.
 pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
-    run_loop(sh, &mut Cow::Owned(String::new()), false)
+    child_status(run_loop(sh, &mut Cow::Owned(String::new()), false))
 }
 
 /// Parses and runs the commands of `src` one at a time. `eof` is true when `src` is already the
 /// whole script; otherwise an incomplete command makes the loop read one more line.
-fn run_loop(sh: &mut Shell, src: &mut Cow<'_, str>, mut eof: bool) -> u8 {
+fn run_loop(sh: &mut Shell, src: &mut Cow<'_, str>, mut eof: bool) -> Exec {
     let mut offset = 0;
+    let mut status = 0;
     loop {
         let next = psh_syntax::parse_next(src, offset);
         match (next.errors.first(), next.command) {
             (Some(err), _) if err.kind == ErrorKind::Incomplete && !eof => {}
             (Some(err), _) => {
                 report_line(err.line, format_args!("syntax error: {}", err.message));
-                return 2;
+                return Err(Flow::Error(2));
             }
             (None, Some(list)) => {
-                // `break` and `continue` never pass the outermost loop.
-                if let Err(Flow::Exit(status) | Flow::Return(status)) = run_list(sh, src, &list) {
-                    return status;
-                }
+                status = run_list(sh, src, &list)?;
                 offset = next.end;
                 continue;
             }
-            (None, None) if eof => return sh.status,
+            (None, None) if eof => return Ok(status),
             (None, None) => {}
         }
         match read_line(src.to_mut()) {
@@ -69,7 +73,7 @@ fn run_loop(sh: &mut Shell, src: &mut Cow<'_, str>, mut eof: bool) -> u8 {
             Ok(_) => {}
             Err(message) => {
                 report_line(src.matches('\n').count() + 1, message);
-                return 2;
+                return Err(Flow::Exit(2));
             }
         }
     }

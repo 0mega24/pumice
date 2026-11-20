@@ -1,9 +1,8 @@
 //! The built-ins that work on variables, options and positional parameters: `export`, `readonly`,
 //! `unset`, `shift` and `set` (XCU 2.15).
 
-use std::io::{self, Write};
-
-use crate::shell::{Exec, Flow, Options, Shell, Var, is_name, report, unsupported};
+use super::{fail, write_out};
+use crate::shell::{Exec, Flow, Options, Shell, Var, is_name, unsupported};
 
 /// The attribute that `export` and `readonly` give.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,21 +27,9 @@ impl Attribute {
     }
 }
 
-/// Reports a special built-in error: the shell exits with status 2 (XCU 2.8.1).
-fn fail(src: &str, offset: usize, message: impl std::fmt::Display) -> Exec {
-    report(src, offset, message);
-    Err(Flow::Exit(2))
-}
-
 fn illegal_option(src: &str, offset: usize, command: &str, option: &[u8]) -> Exec {
     let option = String::from_utf8_lossy(option);
     fail(src, offset, format_args!("{command}: Illegal option {option}"))
-}
-
-/// Writes `text` to standard output in one call. Gives 1 when that fails.
-fn write_out(text: &[u8]) -> u8 {
-    let mut out = io::stdout();
-    u8::from(out.write_all(text).and_then(|()| out.flush()).is_err())
 }
 
 /// `value` in single quotes, so that the shell reads it back as the same text (XCU 2.2.2).

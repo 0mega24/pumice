@@ -72,3 +72,32 @@ fn terminal_on_stdin_is_an_error() {
     assert!(stdout(&out).contains("interactive mode is not available yet"), "{}", stdout(&out));
     assert_eq!(out.status.code(), Some(2), "status");
 }
+
+#[test]
+fn startup_variables() {
+    let ppid = psh_stdin(&["-c", "echo $PPID"], b"");
+    assert_eq!(stdout(&ppid), format!("{}\n", std::process::id()), "PPID");
+
+    let dir = common::TempDir::new();
+    let link = dir.0.join("link");
+    std::os::unix::fs::symlink(&dir.0, &link).expect("symlink");
+    let physical = dir.0.canonicalize().expect("canonical path");
+    let link = link.to_str().expect("UTF-8 path");
+    let physical = physical.to_str().expect("UTF-8 path");
+    let cases = [
+        (link.to_owned(), link),
+        ("/".to_owned(), physical),
+        ("link".to_owned(), physical),
+        (format!("{link}/."), physical),
+        (format!("{link}/../link"), physical),
+    ];
+    for (given, want) in cases {
+        let out = common::run_with(
+            Command::new(common::PSH)
+                .args(["-c", "echo \"$PWD\""])
+                .env("PWD", &given)
+                .current_dir(link),
+        );
+        assert_eq!(stdout(&out), format!("{want}\n"), "PWD={given}");
+    }
+}

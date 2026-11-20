@@ -26,11 +26,23 @@
 2.14/break-zero
 2.14/colon
 2.14/colon-args
+2.14/command-special-error
 2.14/continue-nested
 2.14/continue-outside
 2.14/continue-status
 2.14/continue-subshell
 2.14/declare-dashdash
+2.14/dot
+2.14/dot-not-found
+2.14/dot-path
+2.14/dot-return
+2.14/dot-status
+2.14/dot-syntax-error
+2.14/eval
+2.14/eval-empty
+2.14/eval-flow
+2.14/eval-nested
+2.14/eval-syntax-error
 2.14/exec-command
 2.14/exec-directory
 2.14/exec-missing
@@ -66,6 +78,8 @@
 2.14/shift-bad-number
 2.14/shift-default
 2.14/shift-too-far
+2.14/special-assign
+2.14/special-redirect-error
 2.14/unset
 2.14/unset-bad-name
 2.14/unset-dash
@@ -99,6 +113,7 @@
 2.5/positional
 2.5/shell-vars
 2.5/star-quoted
+2.5/startup
 2.6.1/tilde-assign
 2.6.1/tilde-assign-quoted
 2.6.1/tilde-empty
@@ -250,6 +265,7 @@
 2.9.1/assign
 2.9.1/assign-only
 2.9.1/function-before-path
+2.9.1/function-before-regular
 2.9.1/function-over-builtin
 2.9.1/function-prefix-assign
 2.9.1/prefix-builtin
@@ -259,6 +275,7 @@
 2.9.1/prefix-restore
 2.9.1/prefix-several
 2.9.1/redirect-first
+2.9.1/regular-builtin
 2.9.1/simple-args
 2.9.2/bang-forms
 2.9.2/bang-pipeline
@@ -322,3 +339,7 @@
 2.9.5/return-outside
 2.9.5/return-status
 2.9.5/return-subshell
+2.9.5/special-name
+command/options
+false/status
+true/status

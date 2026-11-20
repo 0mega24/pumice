@@ -1,0 +1,4 @@
+IFS
+OPTIND=1
+PPID
+PWD

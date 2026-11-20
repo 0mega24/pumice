@@ -1,18 +1,27 @@
-//! Built-in utilities (XCU 2.15).
+//! Built-in utilities (XCU 1.7, 2.15).
 
 mod vars;
 
-use crate::exec::{exec_external, program};
+use std::ffi::OsStr;
+use std::io::{self, Write};
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
+
+use crate::exec::{DEFAULT_PATH, exec_external, program, run_program};
 use crate::shell::{Exec, Flow, Shell, report};
+use crate::{script, sys};
 use vars::Attribute;
 
-/// A built-in utility. All of these are special built-ins (XCU 2.15): the command search finds
-/// them before `PATH`, and an error in one makes a non-interactive shell exit.
+/// A built-in utility. The special built-ins (XCU 2.15) come first: the command search finds them
+/// before functions, and their errors end a non-interactive shell (XCU 2.8.1). The regular ones
+/// come after functions and before `PATH`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Builtin {
     Break,
     Colon,
     Continue,
+    Dot,
+    Eval,
     Exec,
     Exit,
     Export,
@@ -20,25 +29,80 @@ pub(crate) enum Builtin {
     Return,
     Set,
     Shift,
+    Times,
     Unset,
+    Bracket,
+    Cd,
+    Command,
+    Echo,
+    False,
+    Getopts,
+    Hash,
+    Printf,
+    Pwd,
+    Read,
+    Test,
+    True,
+    Type,
+    Ulimit,
+    Umask,
 }
 
 impl Builtin {
     pub(crate) fn find(name: &[u8]) -> Option<Self> {
-        match name {
-            b"break" => Some(Self::Break),
-            b":" => Some(Self::Colon),
-            b"continue" => Some(Self::Continue),
-            b"exec" => Some(Self::Exec),
-            b"exit" => Some(Self::Exit),
-            b"export" => Some(Self::Export),
-            b"readonly" => Some(Self::Readonly),
-            b"return" => Some(Self::Return),
-            b"set" => Some(Self::Set),
-            b"shift" => Some(Self::Shift),
-            b"unset" => Some(Self::Unset),
-            _ => None,
-        }
+        Some(match name {
+            b"break" => Self::Break,
+            b":" => Self::Colon,
+            b"continue" => Self::Continue,
+            b"." => Self::Dot,
+            b"eval" => Self::Eval,
+            b"exec" => Self::Exec,
+            b"exit" => Self::Exit,
+            b"export" => Self::Export,
+            b"readonly" => Self::Readonly,
+            b"return" => Self::Return,
+            b"set" => Self::Set,
+            b"shift" => Self::Shift,
+            b"times" => Self::Times,
+            b"unset" => Self::Unset,
+            b"[" => Self::Bracket,
+            b"cd" => Self::Cd,
+            b"command" => Self::Command,
+            b"echo" => Self::Echo,
+            b"false" => Self::False,
+            b"getopts" => Self::Getopts,
+            b"hash" => Self::Hash,
+            b"printf" => Self::Printf,
+            b"pwd" => Self::Pwd,
+            b"read" => Self::Read,
+            b"test" => Self::Test,
+            b"true" => Self::True,
+            b"type" => Self::Type,
+            b"ulimit" => Self::Ulimit,
+            b"umask" => Self::Umask,
+            _ => return None,
+        })
+    }
+
+    /// True for a special built-in (XCU 2.15).
+    pub(crate) const fn is_special(self) -> bool {
+        matches!(
+            self,
+            Self::Break
+                | Self::Colon
+                | Self::Continue
+                | Self::Dot
+                | Self::Eval
+                | Self::Exec
+                | Self::Exit
+                | Self::Export
+                | Self::Readonly
+                | Self::Return
+                | Self::Set
+                | Self::Shift
+                | Self::Times
+                | Self::Unset
+        )
     }
 
     /// Runs the built-in with the arguments `argv`, the name first.
@@ -46,18 +110,141 @@ impl Builtin {
         let operands = argv.get(1..).unwrap_or_default();
         match self {
             Self::Break => leave(sh, src, offset, "break", operands, Flow::Break),
-            Self::Colon => Ok(0),
+            Self::Colon | Self::True => Ok(0),
             Self::Continue => leave(sh, src, offset, "continue", operands, Flow::Continue),
+            Self::Dot => dot(sh, src, offset, operands),
+            Self::Eval => eval(sh, src, offset, operands),
             Self::Exec => exec(sh, src, offset, operands),
             Self::Exit => exit(sh, src, offset, operands),
             Self::Export => vars::declare(sh, src, offset, Attribute::Export, operands),
+            Self::False => Ok(1),
             Self::Readonly => vars::declare(sh, src, offset, Attribute::Readonly, operands),
             Self::Return => Err(status_operand(sh, src, offset, "return", operands)
                 .map_or_else(|flow| flow, Flow::Return)),
             Self::Set => vars::set(sh, src, offset, operands),
             Self::Shift => vars::shift(sh, src, offset, operands),
             Self::Unset => vars::unset(sh, src, offset, operands),
+            Self::Command => command(sh, src, offset, operands),
+
+            // Until the shell has them, these run the program of the same name.
+            Self::Bracket
+            | Self::Cd
+            | Self::Echo
+            | Self::Getopts
+            | Self::Hash
+            | Self::Printf
+            | Self::Pwd
+            | Self::Read
+            | Self::Test
+            | Self::Times
+            | Self::Type
+            | Self::Ulimit
+            | Self::Umask => Ok(run_program(sh, src, offset, argv, &[])),
         }
+    }
+}
+
+/// The options at the start of `args`, as dash reads them: each argument that starts with `-`
+/// gives its letters, `--` ends the options, and `-` alone is an operand. Gives the letters in
+/// order and the operands, or `None` after it reports a letter that is not in `valid`.
+pub(super) fn options<'a>(
+    src: &str,
+    offset: usize,
+    name: &str,
+    args: &'a [Vec<u8>],
+    valid: &[u8],
+) -> Option<(Vec<u8>, &'a [Vec<u8>])> {
+    let mut letters = Vec::new();
+    let mut rest = args;
+    while let Some((arg, tail)) = rest.split_first() {
+        match arg.as_slice() {
+            b"--" => return Some((letters, tail)),
+            [b'-', given @ ..] if !given.is_empty() => {
+                if let Some(&bad) = given.iter().find(|letter| !valid.contains(letter)) {
+                    let bad = char::from(bad);
+                    report(src, offset, format_args!("{name}: Illegal option -{bad}"));
+                    return None;
+                }
+                letters.extend_from_slice(given);
+            }
+            _ => break,
+        }
+        rest = tail;
+    }
+    Some((letters, rest))
+}
+
+/// Writes `text` to standard output in one call. Gives 1 when that fails.
+pub(super) fn write_out(text: &[u8]) -> u8 {
+    let mut out = io::stdout();
+    u8::from(out.write_all(text).and_then(|()| out.flush()).is_err())
+}
+
+/// Reports an error of a special built-in (XCU 2.8.1).
+fn fail(src: &str, offset: usize, message: impl std::fmt::Display) -> Exec {
+    report(src, offset, message);
+    Err(Flow::Error(2))
+}
+
+/// `. file`: runs the commands of `file` in the shell. A `file` with no `/` is searched in the
+/// folders of `PATH` only, as in dash. A `return` ends the file.
+fn dot(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
+    let Some(name) = args.first() else {
+        return Ok(0);
+    };
+    let shown = String::from_utf8_lossy(name);
+    let path = if name.contains(&b'/') {
+        PathBuf::from(OsStr::from_bytes(name))
+    } else {
+        let dirs = sh.var(b"PATH").unwrap_or(DEFAULT_PATH);
+        let found = dirs.split(|&b| b == b':').find_map(|dir| {
+            let dir = if dir.is_empty() { b"." } else { dir };
+            let path = Path::new(OsStr::from_bytes(dir)).join(OsStr::from_bytes(name));
+            sys::is_regular(&path).then_some(path)
+        });
+        let Some(path) = found else {
+            return fail(src, offset, format_args!(".: {shown}: not found"));
+        };
+        path
+    };
+    let text = match std::fs::read(&path).map(String::from_utf8) {
+        Ok(Ok(text)) => text,
+        Ok(Err(_)) => return fail(src, offset, format_args!(".: {shown}: not valid UTF-8")),
+        Err(err) => {
+            let err = sys::error_text(&err);
+            return fail(src, offset, format_args!(".: cannot open {shown}: {err}"));
+        }
+    };
+    match script::run_text(sh, text) {
+        Err(Flow::Return(status)) => Ok(status),
+        result => result,
+    }
+}
+
+/// `eval [argument...]`: runs the arguments, joined with spaces, as commands in the shell.
+fn eval(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
+    match String::from_utf8(args.join(&b' ')) {
+        Ok(text) => script::run_text(sh, text),
+        Err(_) => fail(src, offset, "eval: the text is not valid UTF-8"),
+    }
+}
+
+/// `command [-p] [--] name [argument...]`: runs the built-in or the program `name` with no
+/// search for a function. A special built-in loses its special properties, so its errors do not
+/// end the shell.
+fn command(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
+    let Some((_, args)) = options(src, offset, "command", args, b"pvV") else {
+        return Ok(2);
+    };
+    let Some(name) = args.first() else {
+        return Ok(0);
+    };
+    match Builtin::find(name) {
+        Some(builtin) => match builtin.run(sh, src, offset, args) {
+            Err(Flow::Error(status)) => Ok(status),
+            result => result,
+        },
+        None => Ok(run_program(sh, src, offset, args, &[])),
     }
 }
 
@@ -76,8 +263,7 @@ fn leave(
         Some((_, Some(count))) => count,
         Some((arg, None)) => {
             let arg = String::from_utf8_lossy(arg);
-            report(src, offset, format_args!("{name}: Illegal number: {arg}"));
-            return Err(Flow::Exit(2));
+            return fail(src, offset, format_args!("{name}: Illegal number: {arg}"));
         }
     };
     if sh.loop_depth == 0 {
@@ -127,7 +313,7 @@ fn status_operand(
     };
     parse_status(arg).ok_or_else(|| {
         report(src, offset, format_args!("{name}: {}: bad number", String::from_utf8_lossy(arg)));
-        Flow::Exit(2)
+        Flow::Error(2)
     })
 }
 

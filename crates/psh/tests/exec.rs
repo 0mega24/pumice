@@ -241,7 +241,7 @@ fn a_file_that_is_run_with_no_interpreter() {
 
 #[test]
 fn a_failed_fork_gives_status_two() {
-    for script in ["(exit 0)", "true", "true | true", "true &"] {
+    for script in ["(exit 0)", "env", "true | true", "true &"] {
         let out = run_limited("-u 1", script);
         assert_eq!(out.status.code(), Some(2), "status of {script:?}");
         assert!(stderr(&out).contains("fork: "), "message of {script:?}: {}", stderr(&out));

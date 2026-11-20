@@ -25,7 +25,7 @@ struct Failure;
 /// The result of a command whose redirection failed. A failed redirection ends the shell for a
 /// special built-in (XCU 2.8.1); else the command does not run and has status 2.
 const fn failed(special: bool) -> Exec {
-    if special { Err(Flow::Exit(2)) } else { Ok(2) }
+    if special { Err(Flow::Error(2)) } else { Ok(2) }
 }
 
 /// A redirection with its word expanded: the file name, or the body of a here-document.

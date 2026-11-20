@@ -11,6 +11,8 @@ use std::rc::Rc;
 
 use psh_syntax::CompoundCommand;
 
+use crate::sys;
+
 /// The state of one shell execution environment (XCU 2.12). A subshell gets a copy.
 #[derive(Debug, Default)]
 pub(crate) struct Shell {
@@ -134,8 +136,9 @@ impl Shell {
     }
 
     /// Takes the variables of the environment `entries` (`name=value`) as exported variables.
-    /// An entry with no `=` or with a name that is not valid is not a variable. `IFS` then gets
-    /// its default value, also when the environment has one (XCU 2.5.3).
+    /// An entry with no `=` or with a name that is not valid is not a variable. Then sets the
+    /// variables that dash sets at startup: `IFS` gets its default value, also when the
+    /// environment has one (XCU 2.5.3), and `OPTIND`, `PPID` and `PWD`.
     pub(crate) fn import_env<'a>(&mut self, entries: impl Iterator<Item = &'a [u8]>) {
         for entry in entries {
             let Some(at) = entry.iter().position(|&b| b == b'=') else {
@@ -148,8 +151,20 @@ impl Shell {
                 drop(self.vars.insert(name.to_vec(), var));
             }
         }
-        // At startup no variable is read-only, so this assignment can not fail.
-        let _ = self.set_var(b"IFS", DEFAULT_IFS.to_vec());
+        let pwd = match self.var(b"PWD") {
+            Some(pwd) if sys::is_cwd(pwd) => pwd.to_vec(),
+            _ => sys::cwd().unwrap_or_default(),
+        };
+        let ppid = sys::ppid().to_string().into_bytes();
+        for (name, value) in [
+            (&b"IFS"[..], DEFAULT_IFS.to_vec()),
+            (b"OPTIND", b"1".to_vec()),
+            (b"PPID", ppid),
+            (b"PWD", pwd),
+        ] {
+            // At startup no variable is read-only, so these assignments can not fail.
+            let _ = self.set_var(name, value);
+        }
     }
 
     /// The environment of a child: `name=value` for each exported variable that is set. Made
@@ -273,6 +288,10 @@ pub(crate) enum Flow {
     /// `return n`: the function call ends with status `n`. Outside a function the shell exits, as
     /// in dash.
     Return(u8),
+
+    /// An error of a special built-in, or a syntax error in the text of `eval` or `.`: the shell
+    /// exits with this status, unless `command` runs the built-in (XCU 2.8.1).
+    Error(u8),
 }
 
 /// The result of running a command: its exit status, or a change of control flow.
@@ -282,7 +301,7 @@ pub(crate) type Exec = Result<u8, Flow>;
 /// with the status of that built-in, 0, as in dash.
 pub(crate) const fn child_status(result: Exec) -> u8 {
     match result {
-        Ok(status) | Err(Flow::Exit(status) | Flow::Return(status)) => status,
+        Ok(status) | Err(Flow::Exit(status) | Flow::Return(status) | Flow::Error(status)) => status,
         Err(Flow::Break(_) | Flow::Continue(_)) => 0,
     }
 }

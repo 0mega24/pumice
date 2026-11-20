@@ -21,7 +21,8 @@ use crate::shell::{Exec, Flow, Function, Shell, Var, child_status, report};
 use crate::{redir, script, sys};
 
 /// The search path when `PATH` is not set.
-const DEFAULT_PATH: &[u8] = b"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+pub(crate) const DEFAULT_PATH: &[u8] =
+    b"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 
 /// Runs the and-or lists of `list` in order (XCU 2.9.3).
 pub(crate) fn run_list(sh: &mut Shell, src: &str, list: &List) -> Exec {
@@ -147,6 +148,11 @@ fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
         Command::Simple(simple) => run_simple(sh, src, simple),
         Command::Compound(compound) => run_compound(sh, src, compound),
         Command::Function(definition) => {
+            // dash rejects these names when it parses the definition.
+            if Builtin::find(definition.name.as_bytes()).is_some_and(Builtin::is_special) {
+                report(src, definition.span.start, "syntax error: Bad function name");
+                return Err(Flow::Exit(2));
+            }
             let function = Function { body: (*definition.body).clone(), src: shared_src(sh, src) };
             drop(sh.functions.insert(definition.name.as_bytes().to_vec(), Rc::new(function)));
             Ok(0)
@@ -365,8 +371,9 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         });
     };
     let offset = simple.span.start;
-    if let Some(builtin) = Builtin::find(name) {
-        // All built-ins are special: their assignments stay in the shell (XCU 2.9.1.1), and a
+    let builtin = Builtin::find(name);
+    if let Some(builtin) = builtin.filter(|builtin| builtin.is_special()) {
+        // The assignments before a special built-in stay in the shell (XCU 2.9.1.1), and a
         // redirection error ends the shell. With `exec` the redirections stay in the shell, and
         // the assignments go to the new program.
         if builtin == Builtin::Exec {
@@ -382,29 +389,40 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         });
     }
     let saved = assign_temporary(sh, src, &assignments)?;
-    if let Some(function) = sh.functions.get(name).map(Rc::clone) {
-        let result = redir::with_saved(sh, src, &redirects, false, |sh| {
+    let result = if let Some(function) = sh.functions.get(name).map(Rc::clone) {
+        redir::with_saved(sh, src, &redirects, false, |sh| {
             call(sh, &function, argv.get(1..).unwrap_or_default())
-        });
-        for (var, old) in saved.into_iter().rev() {
-            sh.restore_var(var, old);
-        }
-        return result;
+        })
+    } else if let Some(builtin) = builtin {
+        redir::with_saved(sh, src, &redirects, false, |sh| builtin.run(sh, src, offset, &argv))
+    } else {
+        Ok(run_program(sh, src, offset, &argv, &redirects))
+    };
+    for (var, old) in saved.into_iter().rev() {
+        sh.restore_var(var, old);
     }
-    let program = program(sh, &argv);
+    result
+}
+
+/// Runs the program for the command `argv` in a child with the redirections `redirects`, and
+/// waits for it. Gives its exit status.
+pub(crate) fn run_program(
+    sh: &mut Shell,
+    src: &str,
+    offset: usize,
+    argv: &[Vec<u8>],
+    redirects: &[redir::Expanded<'_>],
+) -> u8 {
+    let program = program(sh, argv);
     let child = || {
-        if let Err(result) = redir::apply(sh, src, &redirects, false) {
+        if let Err(result) = redir::apply(sh, src, redirects, false) {
             return child_status(result);
         }
         exec_external(src, offset, &program)
     };
-    let started = sys::spawn(child);
-    for (var, old) in saved.into_iter().rev() {
-        sh.restore_var(var, old);
-    }
-    match started {
-        Ok(started) => Ok(wait(src, offset, &started)),
-        Err(err) => Ok(fork_failed(src, offset, &err)),
+    match sys::spawn(child) {
+        Ok(started) => wait(src, offset, &started),
+        Err(err) => fork_failed(src, offset, &err),
     }
 }
 
