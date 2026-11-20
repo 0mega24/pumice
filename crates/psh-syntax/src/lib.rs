@@ -30,11 +30,13 @@ pub struct Parse {
 
 /// The result of [`parse_next`]. `tokens` run from the start offset to `end`. `command` is `None`
 /// at the end of input or after a syntax error. `end` is the offset after the command, its newline
-/// and its here-document bodies.
+/// and its here-document bodies. `alias` is the word that the lookup took as an alias: the parser
+/// stopped before it, with no error and no command (0026).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NextCommand {
     pub tokens: Vec<Token>,
     pub command: Option<List>,
+    pub alias: Option<Span>,
     pub errors: Vec<SyntaxError>,
     pub end: usize,
 }
@@ -52,10 +54,16 @@ pub fn parse(src: &str) -> Parse {
 }
 
 /// Parses the next complete command of `src` from byte offset `offset` (XCU 2.10). Blank lines
-/// and comments before the command are skipped.
+/// and comments before the command are skipped. `alias` is called with the text and offset of each
+/// unquoted literal word of a simple command, and true for the command name (0026).
 #[must_use]
-pub fn parse_next(src: &str, offset: usize) -> NextCommand {
+pub fn parse_next(
+    src: &str,
+    offset: usize,
+    alias: &dyn Fn(&str, usize, bool) -> bool,
+) -> NextCommand {
     let mut parser = Parser::new(src, offset.min(src.len()));
+    parser.alias = Some(alias);
     let command = match parser.step() {
         Step::Command(list) => Some(list),
         Step::Error | Step::End => None,
@@ -63,6 +71,7 @@ pub fn parse_next(src: &str, offset: usize) -> NextCommand {
     NextCommand {
         tokens: parser.tokens,
         command,
+        alias: parser.alias_hit,
         errors: parser.errors.into_iter().map(|e| e.locate(src)).collect(),
         end: parser.pos,
     }

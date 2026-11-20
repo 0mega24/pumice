@@ -1,5 +1,6 @@
 //! Built-in utilities (XCU 1.7, 2.15).
 
+mod alias;
 mod cd;
 mod getopts;
 mod limits;
@@ -39,6 +40,7 @@ pub(crate) enum Builtin {
     Times,
     Trap,
     Unset,
+    Alias,
     Bracket,
     Cd,
     Command,
@@ -54,6 +56,7 @@ pub(crate) enum Builtin {
     Type,
     Ulimit,
     Umask,
+    Unalias,
 }
 
 impl Builtin {
@@ -74,6 +77,7 @@ impl Builtin {
             b"times" => Self::Times,
             b"trap" => Self::Trap,
             b"unset" => Self::Unset,
+            b"alias" => Self::Alias,
             b"[" => Self::Bracket,
             b"cd" => Self::Cd,
             b"command" => Self::Command,
@@ -89,6 +93,7 @@ impl Builtin {
             b"type" => Self::Type,
             b"ulimit" => Self::Ulimit,
             b"umask" => Self::Umask,
+            b"unalias" => Self::Unalias,
             _ => return None,
         })
     }
@@ -145,6 +150,8 @@ impl Builtin {
             Self::Set => vars::set(sh, src, offset, operands),
             Self::Shift => vars::shift(sh, src, offset, operands),
             Self::Unset => vars::unset(sh, src, offset, operands),
+            Self::Alias => Ok(alias::alias(sh, src, offset, operands)),
+            Self::Unalias => Ok(alias::unalias(sh, src, offset, operands)),
             Self::Cd => Ok(cd::cd(sh, src, offset, operands)),
             Self::Command => command(sh, src, offset, operands),
             Self::Hash => Ok(search::hash(sh, src, offset, operands)),

@@ -60,6 +60,9 @@ pub(crate) struct Shell {
 
     /// The trap actions by signal number; 0 is `EXIT`. An empty action ignores the signal.
     pub(crate) traps: HashMap<i32, Vec<u8>>,
+
+    /// The alias values by name (XCU 2.3.1).
+    pub(crate) aliases: HashMap<Vec<u8>, Vec<u8>>,
 }
 
 /// A function definition. A call clones the `Rc`, so that the function can redefine or unset
