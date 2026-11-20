@@ -1,2 +1,6 @@
 [files]
 extend-exclude = ["flake.lock", "Cargo.lock"]
+
+[default.extend-words]
+# `-ot` is the "older than" operator of test.
+ot = "ot"

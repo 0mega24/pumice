@@ -3,6 +3,7 @@
 mod getopts;
 mod printf;
 mod read;
+mod test;
 mod vars;
 
 use std::ffi::OsStr;
@@ -143,13 +144,12 @@ impl Builtin {
             Self::Getopts => Ok(getopts::getopts(sh, src, offset, operands)),
             Self::Printf => Ok(printf::printf(src, offset, operands)),
             Self::Read => Ok(read::read(sh, src, offset, operands)),
+            Self::Bracket | Self::Test => Ok(test::run(src, offset, argv)),
 
             // Until the shell has them, these run the program of the same name.
-            Self::Bracket
-            | Self::Cd
+            Self::Cd
             | Self::Hash
             | Self::Pwd
-            | Self::Test
             | Self::Times
             | Self::Type
             | Self::Ulimit

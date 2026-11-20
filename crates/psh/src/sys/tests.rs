@@ -9,3 +9,35 @@ fn error_kinds_are_told_apart() {
     assert!(is_bad_fd(&bad_fd), "EBADF is a bad fd");
     assert!(!is_bad_fd(&invalid), "EINVAL is not a bad fd");
 }
+
+// A socket and a block device can not be made in a suite case without a tool or root.
+#[test]
+fn file_test_tells_sockets_and_block_devices() {
+    use std::os::unix::fs::FileTypeExt;
+
+    let dir = std::env::temp_dir().join(format!("psh-file-test-{}", pid()));
+    std::fs::create_dir_all(&dir).expect("make the scratch folder");
+    let path = dir.join("socket");
+    let listener = std::os::unix::net::UnixListener::bind(&path).expect("bind a socket");
+    let name = path.as_os_str().as_bytes();
+    assert!(file_test(b'S', name), "a socket is a socket");
+    assert!(!file_test(b'b', name), "a socket is not a block device");
+    drop(listener);
+    std::fs::remove_dir_all(&dir).expect("remove the scratch folder");
+
+    let block = std::fs::read_dir("/dev")
+        .expect("read /dev")
+        .flatten()
+        .find(|entry| entry.metadata().is_ok_and(|meta| meta.file_type().is_block_device()));
+    if let Some(device) = block {
+        assert!(file_test(b'b', device.path().as_os_str().as_bytes()), "a block device");
+    }
+}
+
+#[test]
+fn is_tty_tells_a_terminal_from_a_pipe() {
+    let pty = nix::pty::openpty(None, None).expect("open a pseudo terminal");
+    assert!(is_tty(pty.slave.as_raw_fd()), "the slave side is a terminal");
+    let (read_end, _write_end) = pipe2(OFlag::O_CLOEXEC).expect("make a pipe");
+    assert!(!is_tty(read_end.as_raw_fd()), "a pipe is not a terminal");
+}

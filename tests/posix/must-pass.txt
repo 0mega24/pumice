@@ -363,4 +363,14 @@ read/ifs-default
 read/ifs-empty
 read/ifs-mixed
 read/rest-of-input
+test/arguments
+test/bracket
+test/error
+test/file-compare
+test/file-mode
+test/file-type
+test/find
+test/integer
+test/logic
+test/string
 true/status

@@ -232,6 +232,75 @@ pub(crate) fn is_regular(path: &Path) -> bool {
         .is_ok_and(|st| SFlag::from_bits_truncate(st.st_mode) & SFlag::S_IFMT == SFlag::S_IFREG)
 }
 
+/// A file test of `test`: `op` is the letter of `-b -c -d -e -f -g -h -k -L -O -G -p -r -s -S -u -w
+/// -x`. A file that does not exist fails every test.
+pub(crate) fn file_test(op: u8, path: &[u8]) -> bool {
+    use nix::sys::stat::{Mode, lstat};
+
+    let path = Path::new(OsStr::from_bytes(path));
+    let access_flag = match op {
+        b'r' => Some(AccessFlags::R_OK),
+        b'w' => Some(AccessFlags::W_OK),
+        b'x' => Some(AccessFlags::X_OK),
+        _ => None,
+    };
+    if let Some(flag) = access_flag {
+        return access(path, flag).is_ok();
+    }
+    let Ok(st) = (if matches!(op, b'h' | b'L') { lstat(path) } else { stat(path) }) else {
+        return false;
+    };
+    let kind = SFlag::from_bits_truncate(st.st_mode) & SFlag::S_IFMT;
+    let has = |bit| Mode::from_bits_truncate(st.st_mode).contains(bit);
+    match op {
+        b'e' => true,
+        b'b' => kind == SFlag::S_IFBLK,
+        b'c' => kind == SFlag::S_IFCHR,
+        b'd' => kind == SFlag::S_IFDIR,
+        b'f' => kind == SFlag::S_IFREG,
+        b'p' => kind == SFlag::S_IFIFO,
+        b'S' => kind == SFlag::S_IFSOCK,
+        b'h' | b'L' => kind == SFlag::S_IFLNK,
+        b's' => st.st_size > 0,
+        b'u' => has(Mode::S_ISUID),
+        b'g' => has(Mode::S_ISGID),
+        b'k' => has(Mode::S_ISVTX),
+        b'O' => st.st_uid == nix::unistd::geteuid().as_raw(),
+        b'G' => st.st_gid == nix::unistd::getegid().as_raw(),
+        _ => false,
+    }
+}
+
+/// The file comparison `op` of `test`: `-nt` (newer), `-ot` (older) or `-ef` (same file). A file
+/// that does not exist is older than one that does.
+pub(crate) fn file_cmp(op: &[u8], left: &[u8], right: &[u8]) -> bool {
+    type Stat = Option<nix::sys::stat::FileStat>;
+    fn newer(x: &Stat, y: &Stat) -> bool {
+        match (x, y) {
+            (Some(x), Some(y)) => (x.st_mtime, x.st_mtime_nsec) > (y.st_mtime, y.st_mtime_nsec),
+            (Some(_), None) => true,
+            _ => false,
+        }
+    }
+    let stat_of = |path: &[u8]| stat(Path::new(OsStr::from_bytes(path))).ok();
+    let (left, right) = (stat_of(left), stat_of(right));
+    match op {
+        b"-nt" => newer(&left, &right),
+        b"-ot" => newer(&right, &left),
+        _ => {
+            matches!((left, right), (Some(l), Some(r)) if l.st_dev == r.st_dev && l.st_ino == r.st_ino)
+        }
+    }
+}
+
+/// True when descriptor `fd` is a terminal.
+pub(crate) fn is_tty(fd: RawFd) -> bool {
+    #[expect(unsafe_code, reason = "borrows a descriptor by number")]
+    // SAFETY: the borrow ends with this call; a closed `fd` makes isatty fail with EBADF.
+    let borrowed = unsafe { BorrowedFd::borrow_raw(fd) };
+    isatty(borrowed).unwrap_or(false)
+}
+
 /// True when the error says that the file is not in an executable format.
 pub(crate) fn is_noexec(err: &io::Error) -> bool {
     err.raw_os_error().map(Errno::from_raw) == Some(Errno::ENOEXEC)
