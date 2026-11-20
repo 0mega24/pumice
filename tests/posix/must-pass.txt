@@ -410,3 +410,4 @@ trap/return-in-trap
 2.11/exit-trap
 2.11/ignore-trap
 2.11/trap-command
+trap/numbers

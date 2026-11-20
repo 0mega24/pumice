@@ -1,0 +1,3 @@
+trap -- 'echo zero' EXIT
+trap -- 'echo usr1' USR1
+zero

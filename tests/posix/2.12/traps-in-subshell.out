@@ -2,4 +2,5 @@ trap -- '' USR2
 sub
 in
 own exit
+subshell 138
 sub exit
