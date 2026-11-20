@@ -47,7 +47,7 @@ xtrace          off
 verbose         off
 vi              off
 emacs           off
-noclobber       off
+noclobber       on
 allexport       off
 notify          off
 nounset         off
@@ -65,7 +65,7 @@ set +o xtrace
 set +o verbose
 set +o vi
 set +o emacs
-set +o noclobber
+set -o noclobber
 set +o allexport
 set +o notify
 set +o nounset

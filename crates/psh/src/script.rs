@@ -80,7 +80,7 @@ fn run_loop(sh: &mut Shell, src: &mut Cow<'_, str>, mut eof: bool, show: bool) -
             }
             (None, Some(list)) => {
                 if show {
-                    show_lines(sh, src, &mut shown, line_end(src, next.end));
+                    show_lines(sh, src, &mut shown, next.end);
                 }
                 if !sh.options.noexec {
                     status = run_list(sh, src, &list)?;
@@ -105,14 +105,6 @@ fn run_loop(sh: &mut Shell, src: &mut Cow<'_, str>, mut eof: bool, show: bool) -
             }
         }
     }
-}
-
-/// The end of the line that has the byte `end` of `src`, or `end` when a line ends there.
-fn line_end(src: &str, end: usize) -> usize {
-    if src.get(..end).is_some_and(|text| text.ends_with('\n')) {
-        return end;
-    }
-    src.get(end..).and_then(|rest| rest.find('\n')).map_or(src.len(), |at| end + at + 1)
 }
 
 /// With `set -v`, writes the text of `src` from `shown` to `end` to standard error. Moves `shown`

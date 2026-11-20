@@ -2,7 +2,7 @@
 exec 2>&1
 echo before
 set -v
-echo a; echo b
+echo a; echo b # trailing comment
 # a comment
 
 if true; then

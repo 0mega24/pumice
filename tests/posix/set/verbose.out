@@ -1,5 +1,5 @@
 before
-echo a; echo b
+echo a; echo b # trailing comment
 a
 b
 # a comment

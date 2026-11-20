@@ -2,6 +2,5 @@
 set -o
 set +o
 set -o pipefail -o noclobber
-set +o noclobber
 set -o
 set +o
