@@ -1,6 +1,6 @@
 # 0020: POSIX test harness
 
-Status: accepted, 2026-11-16. Changed 2026-11-16: smoosh target.
+Status: accepted, 2026-11-16. Changed 2026-11-16: smoosh target. Changed 2026-11-20: no triage of tests that dash and yash both fail.
 
 ## Context
 
@@ -51,9 +51,8 @@ smoosh target:
   passes each smoosh test that dash or yash passes.
 - `tests/posix/smoosh-ref.txt` lists these tests. `make posix-record` writes it from dash and yash. It is
   never written by hand.
-- Each smoosh test that both dash and yash fail is triaged once: a `skip.txt` entry (rules above), or a bd
-  task when the test is in POSIX.1-2024 and its expected output is correct. These bd tasks are v1 work
-  (0019), not M1 work.
+- A smoosh test that both dash and yash fail is out of scope: no `skip.txt` entry and no bd task, unless a
+  reference shell passes it later. The gate is `smoosh-ref.txt` only.
 - `make posix` prints the smoosh pass rate on the target list and on the full suite.
 
 ## Consequences
