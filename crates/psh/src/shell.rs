@@ -244,7 +244,7 @@ impl Shell {
 
 /// Shell options (XCU 2.14 `set`). The ones with no effect yet are stored for later slices.
 #[derive(Debug, Default, Clone, Copy)]
-#[expect(clippy::struct_excessive_bools, reason = "one flag per option letter of `set`")]
+#[expect(clippy::struct_excessive_bools, reason = "one flag per option of `set`")]
 pub(crate) struct Options {
     pub(crate) allexport: bool, // -a: each assigned variable is exported
     pub(crate) notify: bool,    // -b
@@ -260,91 +260,74 @@ pub(crate) struct Options {
     pub(crate) pipefail: bool,  // -o pipefail: has no letter, as in dash
 }
 
-/// The option names that `set -o` lists, in the order of dash. The names that psh does not have are
-/// always off.
-const TABLE: &[&str] = &[
-    "errexit",
-    "noglob",
-    "ignoreeof",
-    "interactive",
-    "monitor",
-    "noexec",
-    "stdin",
-    "xtrace",
-    "verbose",
-    "vi",
-    "emacs",
-    "noclobber",
-    "allexport",
-    "notify",
-    "nounset",
-    "nolog",
-    "pipefail",
-    "debug",
-];
+/// One option of `set` (XCU 2.14).
+struct Opt {
+    name: &'static str,
+    letter: Option<u8>,
 
-/// The option letters in the order that dash shows them in `$-`.
-const LETTER_ORDER: &[u8] = b"ubaChvxnmfe";
+    /// The field that holds the option. `None` for a name that `set -o` lists, as dash does, but
+    /// that psh does not have: it is always off and can not be set.
+    flag: Option<fn(&mut Options) -> &mut bool>,
 
-/// The option names of `set -o`, with their letters.
-const NAMES: &[(&str, u8)] = &[
-    ("allexport", b'a'),
-    ("notify", b'b'),
-    ("noclobber", b'C'),
-    ("errexit", b'e'),
-    ("noglob", b'f'),
-    ("hashall", b'h'),
-    ("monitor", b'm'),
-    ("noexec", b'n'),
-    ("nounset", b'u'),
-    ("verbose", b'v'),
-    ("xtrace", b'x'),
+    /// False for an option that `set -o` does not list.
+    listed: bool,
+}
+
+macro_rules! opt {
+    ($name:literal, $letter:expr, $field:ident) => {
+        Opt { name: $name, letter: $letter, flag: Some(|o| &mut o.$field), listed: true }
+    };
+    ($name:literal) => {
+        Opt { name: $name, letter: None, flag: None, listed: true }
+    };
+}
+
+/// The options in the order that `set -o` lists them, as dash does. `$-` shows the letters in the
+/// reverse order, as dash does.
+const OPTS: &[Opt] = &[
+    opt!("errexit", Some(b'e'), errexit),
+    opt!("noglob", Some(b'f'), noglob),
+    opt!("ignoreeof"),
+    opt!("interactive"),
+    opt!("monitor", Some(b'm'), monitor),
+    opt!("noexec", Some(b'n'), noexec),
+    opt!("stdin"),
+    opt!("xtrace", Some(b'x'), xtrace),
+    opt!("verbose", Some(b'v'), verbose),
+    Opt { listed: false, ..opt!("hashall", Some(b'h'), hashall) },
+    opt!("vi"),
+    opt!("emacs"),
+    opt!("noclobber", Some(b'C'), noclobber),
+    opt!("allexport", Some(b'a'), allexport),
+    opt!("notify", Some(b'b'), notify),
+    opt!("nounset", Some(b'u'), nounset),
+    opt!("nolog"),
+    opt!("pipefail", None, pipefail),
+    opt!("debug"),
 ];
 
 impl Options {
-    /// The flag of the option `letter`, or `None` when there is no such option.
-    fn flag(&mut self, letter: u8) -> Option<&mut bool> {
-        Some(match letter {
-            b'a' => &mut self.allexport,
-            b'b' => &mut self.notify,
-            b'C' => &mut self.noclobber,
-            b'e' => &mut self.errexit,
-            b'f' => &mut self.noglob,
-            b'h' => &mut self.hashall,
-            b'm' => &mut self.monitor,
-            b'n' => &mut self.noexec,
-            b'u' => &mut self.nounset,
-            b'v' => &mut self.verbose,
-            b'x' => &mut self.xtrace,
-            _ => return None,
-        })
-    }
-
     /// Turns the option `letter` on or off. False when there is no such option.
     pub(crate) fn set(&mut self, letter: u8, on: bool) -> bool {
-        self.flag(letter).map(|flag| *flag = on).is_some()
+        self.set_where(|opt| opt.letter == Some(letter), on)
     }
 
     /// Turns the option called `name` on or off (`set -o name`). False when there is no such option.
     pub(crate) fn set_named(&mut self, name: &[u8], on: bool) -> bool {
-        if name == b"pipefail" {
-            self.pipefail = on;
-            return true;
-        }
-        let letter = NAMES.iter().find(|(long, _)| long.as_bytes() == name).map(|&(_, l)| l);
-        letter.is_some_and(|letter| self.set(letter, on))
+        self.set_where(|opt| opt.name.as_bytes() == name, on)
+    }
+
+    fn set_where(&mut self, found: impl Fn(&Opt) -> bool, on: bool) -> bool {
+        let flag = OPTS.iter().find(|opt| found(opt)).and_then(|opt| opt.flag);
+        flag.map(|flag| *flag(self) = on).is_some()
     }
 
     /// The lines of `set -o` (`commands` false) or of `set +o` (`commands` true).
     pub(crate) fn table(mut self, commands: bool) -> String {
         let mut out = if commands { String::new() } else { "Current option settings\n".to_owned() };
-        for &name in TABLE {
-            let on = if name == "pipefail" {
-                self.pipefail
-            } else {
-                let letter = NAMES.iter().find(|(long, _)| *long == name).map(|&(_, l)| l);
-                letter.and_then(|l| self.flag(l)).is_some_and(|flag| *flag)
-            };
+        for opt in OPTS.iter().filter(|opt| opt.listed) {
+            let on = opt.flag.is_some_and(|flag| *flag(&mut self));
+            let name = opt.name;
             let line = if commands {
                 format!("set {}o {name}\n", if on { '-' } else { '+' })
             } else {
@@ -357,7 +340,15 @@ impl Options {
 
     /// The letters of the options that are on, as `$-` shows them.
     fn letters(mut self) -> Vec<u8> {
-        LETTER_ORDER.iter().copied().filter(|&l| self.flag(l).is_some_and(|on| *on)).collect()
+        let mut letters = Vec::new();
+        for opt in OPTS.iter().rev() {
+            if let (Some(letter), Some(flag)) = (opt.letter, opt.flag)
+                && *flag(&mut self)
+            {
+                letters.push(letter);
+            }
+        }
+        letters
     }
 }
 
