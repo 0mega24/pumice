@@ -15,15 +15,11 @@ fn run(script: &str) -> std::process::Output {
     run_in(&TempDir::new(), &[], script)
 }
 
-fn path_with(dirs: &[&Path]) -> String {
-    let mut parts: Vec<String> = dirs.iter().map(|d| d.display().to_string()).collect();
-    parts.push(std::env::var("PATH").expect("PATH is set"));
-    parts.join(":")
-}
-
 /// Runs `psh -c script` with `PATH` that starts with `dirs`.
 fn run_in_path(script: &str, dirs: &[&Path]) -> std::process::Output {
-    run_with(Command::new(PSH).args(["-c", script]).env("PATH", path_with(dirs)))
+    let mut parts: Vec<String> = dirs.iter().map(|d| d.display().to_string()).collect();
+    parts.push(std::env::var("PATH").expect("PATH is set"));
+    run_with(Command::new(PSH).args(["-c", script]).env("PATH", parts.join(":")))
 }
 
 #[test]

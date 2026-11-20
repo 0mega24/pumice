@@ -84,23 +84,17 @@ fn check_all(files: &[PathBuf], stride: usize) {
 
 /// The yash files are large: a prefix at every line costs about 25 s, at every 8th line about 3 s.
 #[test]
-fn yash_files_lex_losslessly_at_every_eighth_line_prefix() {
-    let mut files = Vec::new();
-    files_in(&env_dir("PUMICE_YASH_TESTS"), false, &mut files);
-    check_all(&files, 8);
-}
-
-#[test]
-fn smoosh_shell_files_lex_losslessly_at_every_line_prefix() {
-    let mut files = Vec::new();
-    files_in(&env_dir("PUMICE_SMOOSH_TESTS").join("shell"), false, &mut files);
-    check_all(&files, 1);
-}
-
-#[test]
-fn own_posix_files_lex_losslessly_at_every_line_prefix() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/posix");
-    let mut files = Vec::new();
-    files_in(&root, true, &mut files);
-    check_all(&files, 1);
+fn corpus_files_lex_losslessly_at_each_prefix() {
+    let own = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/posix");
+    // root, whether to keep only `.sh` files (the own suite), line stride
+    let corpora = [
+        (env_dir("PUMICE_YASH_TESTS"), false, 8),
+        (env_dir("PUMICE_SMOOSH_TESTS").join("shell"), false, 1),
+        (own, true, 1),
+    ];
+    for (root, only_sh, stride) in corpora {
+        let mut files = Vec::new();
+        files_in(&root, only_sh, &mut files);
+        check_all(&files, stride);
+    }
 }
