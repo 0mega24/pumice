@@ -50,6 +50,11 @@ pub(crate) struct Shell {
     /// call starts again at 0, as in dash.
     pub(crate) loop_depth: u32,
 
+    /// The place of the next `getopts` call: the word (1 for the first) and the byte in it, 0 at
+    /// the start of the word. Assigning `OPTIND` sets it to that word, as dash does. dash keeps
+    /// the byte for options that are grouped in one word (`-ab`) and `OPTIND` can not show it.
+    pub(crate) getopts: (usize, usize),
+
     /// The functions by name (XCU 2.9.5).
     pub(crate) functions: HashMap<Vec<u8>, Rc<Function>>,
 }
@@ -95,6 +100,10 @@ impl Shell {
     /// Sets the variable `name` to `value`. With `set -a` the variable is exported.
     pub(crate) fn set_var(&mut self, name: &[u8], value: Vec<u8>) -> Result<(), ReadOnly> {
         let exported = self.options.allexport;
+        if name == b"OPTIND" {
+            let word = std::str::from_utf8(&value).ok().and_then(|text| text.parse().ok());
+            self.getopts = (word.unwrap_or(1), 0);
+        }
         if let Some(var) = self.vars.get_mut(name) {
             if var.readonly {
                 return Err(ReadOnly);

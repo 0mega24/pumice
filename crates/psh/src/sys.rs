@@ -13,7 +13,9 @@ use nix::sys::signal::{SigHandler, Signal, signal};
 use nix::sys::stat::Mode;
 use nix::sys::stat::{SFlag, stat};
 use nix::sys::wait::{WaitStatus, waitpid};
-use nix::unistd::{AccessFlags, ForkResult, Pid, User, access, execve, fork, isatty, pipe2, read};
+use nix::unistd::{
+    AccessFlags, ForkResult, Pid, User, access, execve, fork, isatty, pipe2, read, write,
+};
 
 #[derive(Debug)]
 #[must_use = "a child must be waited for"]
@@ -255,6 +257,18 @@ pub(crate) fn read_stdin(buf: &mut [u8]) -> io::Result<usize> {
             result => return result.map_err(io::Error::from),
         }
     }
+}
+
+/// Writes all of `buf` to descriptor 1. Unlike `io::stdout`, it reports a closed descriptor.
+pub(crate) fn write_stdout(mut buf: &[u8]) -> io::Result<()> {
+    while !buf.is_empty() {
+        match write(io::stdout(), buf) {
+            Err(Errno::EINTR) => {}
+            Err(err) => return Err(io::Error::from(err)),
+            Ok(written) => buf = buf.get(written..).unwrap_or_default(),
+        }
+    }
+    Ok(())
 }
 
 /// The home folder of the user `name`, or `None` when there is no such user.

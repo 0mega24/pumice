@@ -1,5 +1,8 @@
 //! Built-in utilities (XCU 1.7, 2.15).
 
+mod getopts;
+mod printf;
+mod read;
 mod vars;
 
 use std::ffi::OsStr;
@@ -107,6 +110,17 @@ impl Builtin {
 
     /// Runs the built-in with the arguments `argv`, the name first.
     pub(crate) fn run(self, sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]) -> Exec {
+        // A NUL ends an argument, as for a program (dash).
+        let cut: Vec<Vec<u8>>;
+        let argv = if argv.iter().any(|arg| arg.contains(&0)) {
+            cut = argv
+                .iter()
+                .map(|arg| arg.split(|&b| b == 0).next().unwrap_or_default().to_vec())
+                .collect();
+            &cut
+        } else {
+            argv
+        };
         let operands = argv.get(1..).unwrap_or_default();
         match self {
             Self::Break => leave(sh, src, offset, "break", operands, Flow::Break),
@@ -125,16 +139,16 @@ impl Builtin {
             Self::Shift => vars::shift(sh, src, offset, operands),
             Self::Unset => vars::unset(sh, src, offset, operands),
             Self::Command => command(sh, src, offset, operands),
+            Self::Echo => Ok(printf::echo(src, offset, operands)),
+            Self::Getopts => Ok(getopts::getopts(sh, src, offset, operands)),
+            Self::Printf => Ok(printf::printf(src, offset, operands)),
+            Self::Read => Ok(read::read(sh, src, offset, operands)),
 
             // Until the shell has them, these run the program of the same name.
             Self::Bracket
             | Self::Cd
-            | Self::Echo
-            | Self::Getopts
             | Self::Hash
-            | Self::Printf
             | Self::Pwd
-            | Self::Read
             | Self::Test
             | Self::Times
             | Self::Type

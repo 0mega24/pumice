@@ -1,0 +1,402 @@
+//! `echo` and `printf`, with the output of dash.
+
+use super::options;
+use crate::shell::report;
+use crate::sys;
+
+/// The byte that the escape at the start of `s` (the text after a backslash) stands for, and the
+/// length of the escape. `None` for an unknown escape, which stays as typed. With `zero_prefix`
+/// (the arguments of `echo` and `%b`), `\0` takes up to three more octal digits; in a `printf`
+/// format, up to three digits in all.
+fn escape(s: &[u8], zero_prefix: bool) -> Option<(u8, usize)> {
+    let single = |byte| Some((byte, 1));
+    match *s.first()? {
+        b'a' => single(7),
+        b'b' => single(8),
+        b'f' => single(12),
+        b'n' => single(b'\n'),
+        b'r' => single(b'\r'),
+        b't' => single(b'\t'),
+        b'v' => single(11),
+        b'\\' => single(b'\\'),
+        b'0'..=b'7' => {
+            let skip = usize::from(zero_prefix && s.first() == Some(&b'0'));
+            let digits = s.get(skip..).unwrap_or_default().iter().take(3);
+            let digits = digits.take_while(|b| (b'0'..=b'7').contains(b));
+            let (value, count) = digits.fold((0_u8, 0), |(value, count), b| {
+                (value.wrapping_mul(8).wrapping_add(b - b'0'), count + 1)
+            });
+            Some((value, skip + count))
+        }
+        _ => None,
+    }
+}
+
+/// Appends `text` with its escapes made, as `echo` and `%b` read them. Gives true at `\c`, which
+/// ends all output.
+fn unescape(text: &[u8], out: &mut Vec<u8>) -> bool {
+    let mut at = 0;
+    while let Some(&byte) = text.get(at) {
+        at += 1;
+        if byte != b'\\' {
+            out.push(byte);
+            continue;
+        }
+        let rest = text.get(at..).unwrap_or_default();
+        if rest.first() == Some(&b'c') {
+            return true;
+        }
+        match escape(rest, true) {
+            Some((value, len)) => {
+                out.push(value);
+                at += len;
+            }
+            None => out.push(b'\\'),
+        }
+    }
+    false
+}
+
+/// `echo [-n] [string...]`: only `-n` as the first argument is an option.
+pub(super) fn echo(src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
+    let (newline, strings) = match args.split_first() {
+        Some((first, rest)) if first == b"-n" => (false, rest),
+        _ => (true, args),
+    };
+    let mut out = Vec::new();
+    for (index, string) in strings.iter().enumerate() {
+        if index > 0 {
+            out.push(b' ');
+        }
+        if unescape(string, &mut out) {
+            return write_all(src, offset, "echo", &out);
+        }
+    }
+    if newline {
+        out.push(b'\n');
+    }
+    write_all(src, offset, "echo", &out)
+}
+
+/// Writes `out` to standard output. Gives 1 and reports it when that fails.
+fn write_all(src: &str, offset: usize, name: &str, out: &[u8]) -> u8 {
+    match sys::write_stdout(out) {
+        Ok(()) => 0,
+        Err(err) => {
+            report(src, offset, format_args!("{name}: write error: {}", sys::error_text(&err)));
+            1
+        }
+    }
+}
+
+/// A width or precision: given in the format, or taken from the arguments (`*`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Count {
+    Fixed(usize),
+    Star,
+}
+
+/// One conversion of a format: `%`, the flags, the width, the precision and the letter.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Spec {
+    flags: Vec<u8>,
+    width: Option<Count>,
+    precision: Option<Count>,
+    conversion: u8,
+}
+
+/// A part of a format.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Piece {
+    Text(Vec<u8>),
+    Conversion(Spec),
+
+    /// A format error. It ends the format: the pieces before it still run.
+    Bad(String),
+}
+
+/// Reads the number at the start of `at` in `format`. Gives `None` when there is no digit.
+fn digits(format: &[u8], at: &mut usize) -> Option<usize> {
+    let count = format.get(*at..)?.iter().take_while(|b| b.is_ascii_digit()).count();
+    let text = format.get(*at..*at + count)?;
+    *at += count;
+    let value = text
+        .iter()
+        .fold(0_usize, |acc, b| acc.saturating_mul(10).saturating_add(usize::from(b - b'0')));
+    (count > 0).then_some(value)
+}
+
+/// Reads a width or precision: `*` or digits.
+fn count(format: &[u8], at: &mut usize) -> Option<Count> {
+    if format.get(*at) == Some(&b'*') {
+        *at += 1;
+        return Some(Count::Star);
+    }
+    digits(format, at).map(Count::Fixed)
+}
+
+/// Splits a `printf` format into text and conversions, with the escapes of the text made.
+fn parse(format: &[u8]) -> Vec<Piece> {
+    let mut pieces = Vec::new();
+    let mut text = Vec::new();
+    let mut at = 0;
+    while let Some(&byte) = format.get(at) {
+        at += 1;
+        match byte {
+            b'\\' => match escape(format.get(at..).unwrap_or_default(), false) {
+                Some((value, len)) => {
+                    text.push(value);
+                    at += len;
+                }
+                None => text.push(b'\\'),
+            },
+            b'%' if format.get(at) == Some(&b'%') => {
+                text.push(b'%');
+                at += 1;
+            }
+            b'%' => {
+                let start = at - 1;
+                let flags = format.get(at..).unwrap_or_default();
+                let flags: Vec<u8> =
+                    flags.iter().copied().take_while(|b| b"-+ #0".contains(b)).collect();
+                at += flags.len();
+                let width = count(format, &mut at);
+                let mut precision = None;
+                if format.get(at) == Some(&b'.') {
+                    at += 1;
+                    precision = Some(count(format, &mut at).unwrap_or(Count::Fixed(0)));
+                }
+                let conversion = format.get(at).copied();
+                let piece = match conversion {
+                    Some(letter) if b"diouxXcsb".contains(&letter) => {
+                        at += 1;
+                        Piece::Conversion(Spec { flags, width, precision, conversion: letter })
+                    }
+                    Some(_) => {
+                        let shown = String::from_utf8_lossy(format.get(start..=at).unwrap_or(b""));
+                        Piece::Bad(format!("{shown}: invalid directive"))
+                    }
+                    None => Piece::Bad("missing format character".to_owned()),
+                };
+                if !text.is_empty() {
+                    pieces.push(Piece::Text(std::mem::take(&mut text)));
+                }
+                let bad = matches!(piece, Piece::Bad(_));
+                pieces.push(piece);
+                if bad {
+                    return pieces;
+                }
+            }
+            _ => text.push(byte),
+        }
+    }
+    if !text.is_empty() {
+        pieces.push(Piece::Text(text));
+    }
+    pieces
+}
+
+/// The value of a number argument as `strtoimax` reads it, with the message of dash when the
+/// argument is not a whole number. `'c` and `"c` give the code of `c`.
+fn number(arg: &[u8]) -> (i64, Option<String>) {
+    if let [b'\'' | b'"', rest @ ..] = arg {
+        return (i64::from(rest.first().copied().unwrap_or(0)), None);
+    }
+    let text = arg.trim_ascii_start();
+    let (negative, text) = match text {
+        [b'-', rest @ ..] => (true, rest),
+        [b'+', rest @ ..] => (false, rest),
+        _ => (false, text),
+    };
+    let (radix, body) = match text {
+        [b'0', b'x' | b'X', rest @ ..] if rest.first().is_some_and(u8::is_ascii_hexdigit) => {
+            (16, rest)
+        }
+        [b'0', ..] => (8, text),
+        _ => (10, text),
+    };
+    let used = body.iter().take_while(|b| char::from(**b).is_digit(radix)).count();
+    let magnitude = body.iter().take(used).fold(0_u64, |acc, &b| {
+        let digit = u64::from(char::from(b).to_digit(radix).unwrap_or(0));
+        acc.saturating_mul(u64::from(radix)).saturating_add(digit)
+    });
+    let value = if negative { magnitude.wrapping_neg() } else { magnitude };
+    let shown = String::from_utf8_lossy(arg);
+    let note = if arg.is_empty() {
+        None
+    } else if used == 0 {
+        Some(format!("{shown}: expected numeric value"))
+    } else if used < body.len() {
+        Some(format!("{shown}: not completely converted"))
+    } else {
+        None
+    };
+    (value.cast_signed(), note)
+}
+
+/// The integer conversions (`d i o u x X`) of `value` with the flags, width and precision. `value`
+/// is the number as dash reads it; the unsigned conversions read its bits.
+fn integer(spec: &Spec, width: usize, left: bool, precision: Option<usize>, value: i64) -> Vec<u8> {
+    let flag = |f: u8| spec.flags.contains(&f);
+    let signed = matches!(spec.conversion, b'd' | b'i');
+    let negative = signed && value < 0;
+    let magnitude = if signed { value.unsigned_abs() } else { value.cast_unsigned() };
+    let mut digits = match spec.conversion {
+        b'o' => format!("{magnitude:o}"),
+        b'x' => format!("{magnitude:x}"),
+        b'X' => format!("{magnitude:X}"),
+        _ => magnitude.to_string(),
+    };
+    if precision == Some(0) && magnitude == 0 {
+        digits.clear();
+    }
+    if let Some(min) = precision {
+        digits = format!("{digits:0>min$}");
+    }
+    if flag(b'#') && spec.conversion == b'o' && !digits.starts_with('0') {
+        digits.insert(0, '0');
+    }
+    let mut prefix = String::new();
+    if negative {
+        prefix.push('-');
+    } else if signed && flag(b'+') {
+        prefix.push('+');
+    } else if signed && flag(b' ') {
+        prefix.push(' ');
+    }
+    if flag(b'#') && magnitude != 0 && matches!(spec.conversion, b'x' | b'X') {
+        prefix.push_str(if spec.conversion == b'x' { "0x" } else { "0X" });
+    }
+    if flag(b'0') && !left && precision.is_none() {
+        let room = width.saturating_sub(prefix.len());
+        digits = format!("{digits:0>room$}");
+    }
+    pad(format!("{prefix}{digits}").into_bytes(), width, left)
+}
+
+/// `text` filled with spaces to `width`, on the right when `left`.
+fn pad(mut text: Vec<u8>, width: usize, left: bool) -> Vec<u8> {
+    let fill = width.saturating_sub(text.len());
+    if left {
+        text.resize(text.len() + fill, b' ');
+        text
+    } else {
+        let mut out = vec![b' '; fill];
+        out.append(&mut text);
+        out
+    }
+}
+
+/// What a run of the format gives.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Rendered {
+    out: Vec<u8>,
+
+    /// The messages for standard error, in order.
+    notes: Vec<String>,
+
+    /// The status: 1 after a bad number, 2 after a format error.
+    status: u8,
+}
+
+/// Runs the pieces of a format for `args`, and again while arguments are left and the last run
+/// used one.
+fn render(pieces: &[Piece], args: &[Vec<u8>]) -> Rendered {
+    let mut done = Rendered::default();
+    let mut used = 0;
+    loop {
+        let start = used;
+        for piece in pieces {
+            match piece {
+                Piece::Text(text) => done.out.extend_from_slice(text),
+                Piece::Bad(message) => {
+                    done.notes.push(message.clone());
+                    done.status = 2;
+                    return done;
+                }
+                Piece::Conversion(spec) => {
+                    if convert(spec, args, &mut used, &mut done) {
+                        return done;
+                    }
+                }
+            }
+        }
+        if used >= args.len() || used == start {
+            return done;
+        }
+    }
+}
+
+/// Runs one conversion. Gives true when `%b` met `\c`, which ends all output.
+fn convert(spec: &Spec, args: &[Vec<u8>], used: &mut usize, done: &mut Rendered) -> bool {
+    let mut next = || {
+        let arg = args.get(*used).cloned().unwrap_or_default();
+        *used += 1;
+        arg
+    };
+    let int = |arg: &[u8], run: &mut Rendered| {
+        let (value, note) = number(arg);
+        if let Some(note) = note {
+            run.notes.push(note);
+            run.status = run.status.max(1);
+        }
+        value
+    };
+    let mut width = 0;
+    let mut left = spec.flags.contains(&b'-');
+    match spec.width {
+        Some(Count::Fixed(n)) => width = n,
+        Some(Count::Star) => {
+            let value = int(&next(), done);
+            left |= value < 0;
+            width = usize::try_from(value.unsigned_abs()).unwrap_or(usize::MAX);
+        }
+        None => {}
+    }
+    let precision = match spec.precision {
+        Some(Count::Fixed(n)) => Some(n),
+        Some(Count::Star) => usize::try_from(int(&next(), done)).ok(),
+        None => None,
+    };
+    let arg = next();
+    let mut stop = false;
+    let mut text = match spec.conversion {
+        b'c' => vec![arg.first().copied().unwrap_or(0)],
+        b's' => arg,
+        b'b' => {
+            let mut text = Vec::new();
+            stop = unescape(&arg, &mut text);
+            text
+        }
+        _ => {
+            let value = int(&arg, done);
+            done.out.extend(integer(spec, width, left, precision, value));
+            return false;
+        }
+    };
+    if let (b's' | b'b', Some(n)) = (spec.conversion, precision) {
+        text.truncate(n);
+    }
+    done.out.extend(pad(text, width, left));
+    stop
+}
+
+/// `printf format [argument...]`.
+pub(super) fn printf(src: &str, offset: usize, operands: &[Vec<u8>]) -> u8 {
+    let Some((_, operands)) = options(src, offset, "printf", operands, b"") else {
+        return 2;
+    };
+    let Some((format, args)) = operands.split_first() else {
+        report(src, offset, "printf: usage: printf format [arg ...]");
+        return 2;
+    };
+    let done = render(&parse(format), args);
+    let written = write_all(src, offset, "printf", &done.out);
+    for note in &done.notes {
+        report(src, offset, format_args!("printf: {note}"));
+    }
+    done.status.max(written)
+}
+
+#[cfg(test)]
+mod tests;
