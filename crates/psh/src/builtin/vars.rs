@@ -98,7 +98,7 @@ pub(super) fn declare(
             }
             out.push(b'\n');
         }
-        return Ok(write_out(&out));
+        return Ok(write_out(src, offset, attr.name(), &out));
     }
     for operand in operands {
         let (name, value) = match operand.iter().position(|&b| b == b'=') {
@@ -206,7 +206,7 @@ pub(super) fn set(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) ->
             quote(value, &mut out);
             out.push(b'\n');
         }
-        return Ok(write_out(&out));
+        return Ok(write_out(src, offset, "set", &out));
     }
     let mut replace = false;
     let mut index = 0;

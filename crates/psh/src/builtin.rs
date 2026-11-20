@@ -10,7 +10,6 @@ mod test;
 mod vars;
 
 use std::ffi::OsStr;
-use std::io::{self, Write};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
@@ -146,7 +145,7 @@ impl Builtin {
             Self::Command => command(sh, src, offset, operands),
             Self::Hash => Ok(search::hash(sh, src, offset, operands)),
             Self::Pwd => Ok(cd::pwd(sh, src, offset, operands)),
-            Self::Times => Ok(limits::times()),
+            Self::Times => Ok(limits::times(src, offset)),
             Self::Type => Ok(search::type_(sh, src, offset, operands)),
             Self::Ulimit => Ok(limits::ulimit(src, offset, operands)),
             Self::Umask => Ok(limits::umask(src, offset, operands)),
@@ -189,10 +188,16 @@ pub(super) fn options<'a>(
     Some((letters, rest))
 }
 
-/// Writes `text` to standard output in one call. Gives 1 when that fails.
-pub(super) fn write_out(text: &[u8]) -> u8 {
-    let mut out = io::stdout();
-    u8::from(out.write_all(text).and_then(|()| out.flush()).is_err())
+/// Writes `text` to standard output. Gives 1 and reports it when that fails, also for a closed
+/// descriptor, which `io::stdout` does not report.
+pub(super) fn write_out(src: &str, offset: usize, name: &str, text: &[u8]) -> u8 {
+    match sys::write_stdout(text) {
+        Ok(()) => 0,
+        Err(err) => {
+            report(src, offset, format_args!("{name}: write error: {}", sys::error_text(&err)));
+            1
+        }
+    }
 }
 
 /// Reports an error of a special built-in (XCU 2.8.1).
@@ -257,7 +262,9 @@ fn command(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     let default_path = letters.contains(&b'p');
     if letters.iter().any(|letter| matches!(letter, b'v' | b'V')) {
         let verbose = letters.contains(&b'V');
-        return Ok(search::describe(sh, std::slice::from_ref(name), verbose, default_path));
+        let (text, status) =
+            search::describe(sh, std::slice::from_ref(name), verbose, default_path);
+        return Ok(status.max(write_out(src, offset, "command", &text)));
     }
     if let Some(builtin) = Builtin::find(name) {
         return match builtin.run(sh, src, offset, args) {

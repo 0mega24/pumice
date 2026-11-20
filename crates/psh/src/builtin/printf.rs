@@ -1,8 +1,7 @@
 //! `echo` and `printf`, with the output of dash.
 
-use super::options;
+use super::{options, write_out};
 use crate::shell::report;
-use crate::sys;
 
 /// The byte that the escape at the start of `s` (the text after a backslash) stands for, and the
 /// length of the escape. `None` for an unknown escape, which stays as typed. With `zero_prefix`
@@ -69,24 +68,13 @@ pub(super) fn echo(src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
             out.push(b' ');
         }
         if unescape(string, &mut out) {
-            return write_all(src, offset, "echo", &out);
+            return write_out(src, offset, "echo", &out);
         }
     }
     if newline {
         out.push(b'\n');
     }
-    write_all(src, offset, "echo", &out)
-}
-
-/// Writes `out` to standard output. Gives 1 and reports it when that fails.
-fn write_all(src: &str, offset: usize, name: &str, out: &[u8]) -> u8 {
-    match sys::write_stdout(out) {
-        Ok(()) => 0,
-        Err(err) => {
-            report(src, offset, format_args!("{name}: write error: {}", sys::error_text(&err)));
-            1
-        }
-    }
+    write_out(src, offset, "echo", &out)
 }
 
 /// A width or precision: given in the format, or taken from the arguments (`*`).
@@ -391,7 +379,7 @@ pub(super) fn printf(src: &str, offset: usize, operands: &[Vec<u8>]) -> u8 {
         return 2;
     };
     let done = render(&parse(format), args);
-    let written = write_all(src, offset, "printf", &done.out);
+    let written = write_out(src, offset, "printf", &done.out);
     for note in &done.notes {
         report(src, offset, format_args!("printf: {note}"));
     }

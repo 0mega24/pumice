@@ -50,12 +50,18 @@ pub(super) fn type_(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
     let Some((_, names)) = options(src, offset, "type", args, b"") else {
         return 2;
     };
-    describe(sh, names, true, false)
+    let (text, status) = describe(sh, names, true, false);
+    status.max(write_out(src, offset, "type", &text))
 }
 
 /// The text of `command -v` (the name, or the path) or of `command -V` and `type` for each of
 /// `names`, written in one call. A name that is not found gives 127, and `-V` says so.
-pub(super) fn describe(sh: &mut Shell, names: &[Vec<u8>], verbose: bool, default_path: bool) -> u8 {
+pub(super) fn describe(
+    sh: &mut Shell,
+    names: &[Vec<u8>],
+    verbose: bool,
+    default_path: bool,
+) -> (Vec<u8>, u8) {
     let mut out = Vec::new();
     let mut status = 0;
     for name in names {
@@ -88,7 +94,7 @@ pub(super) fn describe(sh: &mut Shell, names: &[Vec<u8>], verbose: bool, default
         }
         out.push(b'\n');
     }
-    status.max(write_out(&out))
+    (out, status)
 }
 
 /// How `name` is read, in the order of the command search: a reserved word, a special built-in,

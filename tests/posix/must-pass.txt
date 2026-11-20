@@ -365,6 +365,7 @@ printf/integers
 printf/nul
 printf/strings
 pwd/basic
+pwd/closed-output
 pwd/no-path
 read/backslash
 read/continuation

@@ -15,7 +15,7 @@ pub(super) fn umask(src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
     let current = sys::umask(None) & 0o777;
     let Some(mode) = operands.first() else {
         let text = if letters.is_empty() { format!("{current:04o}\n") } else { symbolic(current) };
-        return write_out(text.as_bytes());
+        return write_out(src, offset, "umask", text.as_bytes());
     };
     let numeric = mode.first().is_some_and(u8::is_ascii_digit);
     let mask = if numeric { octal(mode) } else { parse_symbolic(mode, current) };
@@ -132,7 +132,7 @@ pub(super) fn ulimit(src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
         return 2;
     }
     if flag(b'a') {
-        return ulimit_all(flag(b'H') && !flag(b'S'));
+        return ulimit_all(src, offset, flag(b'H') && !flag(b'S'));
     }
     let Some(&(_, _, resource, unit)) = LIMITS.iter().find(|limit| limit.0 == which) else {
         return 2;
@@ -144,7 +144,7 @@ pub(super) fn ulimit(src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
     };
     let Some(arg) = operands.first() else {
         let value = if hard && !soft { current.1 } else { current.0 };
-        return write_out(format!("{}\n", show(value, unit)).as_bytes());
+        return write_out(src, offset, "ulimit", format!("{}\n", show(value, unit)).as_bytes());
     };
     let value = match arg.as_slice() {
         b"unlimited" => None,
@@ -178,18 +178,18 @@ fn limit_error(src: &str, offset: usize, what: &str, err: &std::io::Error) -> u8
 }
 
 /// `ulimit -a`: one line for each limit.
-pub(super) fn ulimit_all(hard: bool) -> u8 {
+pub(super) fn ulimit_all(src: &str, offset: usize, hard: bool) -> u8 {
     let mut text = String::new();
     for (_, name, resource, unit) in LIMITS {
         let (soft_limit, hard_limit) = sys::limits(resource).unwrap_or_default();
         let value = show(if hard { hard_limit } else { soft_limit }, unit);
         let _ = writeln!(text, "{name:<20} {value}");
     }
-    write_out(text.as_bytes())
+    write_out(src, offset, "ulimit", text.as_bytes())
 }
 
 /// `times`: the user and system time of the shell, then of its children.
-pub(super) fn times() -> u8 {
+pub(super) fn times(src: &str, offset: usize) -> u8 {
     let clock = |micros: i64| {
         format!(
             "{}m{}.{:06}s",
@@ -206,5 +206,5 @@ pub(super) fn times() -> u8 {
         clock(children[0]),
         clock(children[1])
     );
-    write_out(text.as_bytes())
+    write_out(src, offset, "times", text.as_bytes())
 }

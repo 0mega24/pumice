@@ -54,7 +54,11 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
         return 2;
     };
     let new = if physical { sys::cwd().unwrap_or(target) } else { target };
-    let status = if print_new || from_cdpath { write_out(&[&new[..], b"\n"].concat()) } else { 0 };
+    let status = if print_new || from_cdpath {
+        write_out(src, offset, "cd", &[&new[..], b"\n"].concat())
+    } else {
+        0
+    };
     set_exported(sh, b"OLDPWD", before);
     set_exported(sh, b"PWD", new);
     status
@@ -100,7 +104,7 @@ pub(super) fn pwd(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 
         return 1;
     };
     path.push(b'\n');
-    write_out(&path)
+    write_out(src, offset, "pwd", &path)
 }
 
 #[cfg(test)]
