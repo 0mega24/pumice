@@ -1,0 +1,7 @@
+. ./sourced
+echo one
+one
+echo two
+two
+echo end
+end

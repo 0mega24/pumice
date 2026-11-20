@@ -1,0 +1,14 @@
+[0] echo one
+one
+[1] n=1
+[1] echo two
+two
+sub> PS4=$(echo sub)> 
+sub> echo three
+three
+PS4=
+echo four
+four
+unset PS4
+echo five
+five

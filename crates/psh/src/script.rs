@@ -1,6 +1,7 @@
 //! The run loop: reads and runs one complete command at a time (XCU 2.10).
 
 use std::borrow::Cow;
+use std::io::{self, Write};
 use std::path::Path;
 
 use psh_syntax::{ErrorKind, Span};
@@ -13,14 +14,26 @@ use crate::sys;
 /// Runs the script `src`. Gives the exit status of the shell. A syntax error stops the script
 /// with status 2 after the commands before it have run (XCU 2.8.1).
 pub(crate) fn run(sh: &mut Shell, src: &str) -> u8 {
-    let result = run_loop(sh, &mut Cow::Borrowed(src), true);
+    let result = run_loop(sh, &mut Cow::Borrowed(src), true, true);
     trap::exit(sh, result)
 }
 
-/// Runs the text of `eval` or `.` in the shell `sh`. Gives the status of the last command, or 0
+/// Runs the text of `-c`, like [`run`]. `set -v` does not show it: dash shows only text that it
+/// reads from a file or from standard input.
+pub(crate) fn run_command_string(sh: &mut Shell, src: &str) -> u8 {
+    let result = run_loop(sh, &mut Cow::Borrowed(src), true, false);
+    trap::exit(sh, result)
+}
+
+/// Runs the text of `eval` in the shell `sh`. Gives the status of the last command, or 0
 /// when there is none. A syntax error is an error of the built-in (XCU 2.8.1).
 pub(crate) fn run_text(sh: &mut Shell, text: String) -> Exec {
-    run_loop(sh, &mut Cow::Owned(text), true)
+    run_loop(sh, &mut Cow::Owned(text), true, false)
+}
+
+/// Runs the text of the file of `.`, like [`run_text`], but `set -v` shows it.
+pub(crate) fn run_sourced(sh: &mut Shell, text: String) -> Exec {
+    run_loop(sh, &mut Cow::Owned(text), true, true)
 }
 
 /// Runs the script file `path` in the new shell `sh`. Gives 127 when the file is not found, 126 when it
@@ -30,7 +43,7 @@ pub(crate) fn run_file(sh: &mut Shell, path: &Path) -> u8 {
     let bytes = match std::fs::read(path) {
         Ok(bytes) => bytes,
         Err(err) => {
-            let status = if err.kind() == std::io::ErrorKind::NotFound { 127 } else { 126 };
+            let status = if err.kind() == io::ErrorKind::NotFound { 127 } else { 126 };
             report_line(0, format_args!("{name}: {}", sys::error_text(&err)));
             return status;
         }
@@ -46,7 +59,7 @@ pub(crate) fn run_file(sh: &mut Shell, path: &Path) -> u8 {
 /// complete, so that a command that reads standard input gets the rest of the script (XCU 3 `sh`,
 /// INPUT FILES). Gives the exit status of the shell.
 pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
-    let result = run_loop(sh, &mut Cow::Owned(String::new()), false);
+    let result = run_loop(sh, &mut Cow::Owned(String::new()), false, true);
     trap::exit(sh, result)
 }
 
@@ -99,9 +112,11 @@ fn substitute(sh: &Shell, src: &mut String, done: &mut Vec<Substituted>, span: S
 }
 
 /// Parses and runs the commands of `src` one at a time. `eof` is true when `src` is already the
-/// whole script; otherwise an incomplete command makes the loop read one more line.
-fn run_loop(sh: &mut Shell, src: &mut Cow<'_, str>, mut eof: bool) -> Exec {
+/// whole script; otherwise an incomplete command makes the loop read one more line. With `show`,
+/// `set -v` writes the lines before the command that ends in them runs.
+fn run_loop(sh: &mut Shell, src: &mut Cow<'_, str>, mut eof: bool, show: bool) -> Exec {
     let mut offset = 0;
+    let mut shown = 0;
     let mut status = 0;
     let mut done = Vec::new();
     loop {
@@ -119,12 +134,22 @@ fn run_loop(sh: &mut Shell, src: &mut Cow<'_, str>, mut eof: bool) -> Exec {
                 return Err(Flow::Error(2));
             }
             (None, Some(list)) => {
-                status = run_list(sh, src, &list)?;
+                if show {
+                    show_lines(sh, src, &mut shown, next.end);
+                }
+                if !sh.options.noexec {
+                    status = run_list(sh, src, &list)?;
+                }
                 offset = next.end;
                 done.clear();
                 continue;
             }
-            (None, None) if eof => return Ok(status),
+            (None, None) if eof => {
+                if show {
+                    show_lines(sh, src, &mut shown, src.len());
+                }
+                return Ok(status);
+            }
             (None, None) => {}
         }
         match read_line(src.to_mut()) {
@@ -136,6 +161,18 @@ fn run_loop(sh: &mut Shell, src: &mut Cow<'_, str>, mut eof: bool) -> Exec {
             }
         }
     }
+}
+
+/// With `set -v`, writes the text of `src` from `shown` to `end` to standard error. Moves `shown`
+/// to `end` also when the option is off, so that `set -v` shows the lines after it.
+fn show_lines(sh: &Shell, src: &str, shown: &mut usize, end: usize) {
+    if sh.options.verbose
+        && let Some(text) = src.get(*shown..end)
+    {
+        // A line that can not be written has nowhere else to go.
+        drop(io::stderr().write_all(text.as_bytes()));
+    }
+    *shown = (*shown).max(end);
 }
 
 /// Appends the next line of standard input, with its newline, to `src`. Reads one byte at a time:

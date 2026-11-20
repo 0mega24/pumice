@@ -1,0 +1,2 @@
+# dash keeps a status above 255 in a function call (return 300 gives 300); psh keeps 8 bits. POSIX leaves it unspecified.
+own 2.8/return-above-255

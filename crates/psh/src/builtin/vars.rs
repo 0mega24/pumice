@@ -2,7 +2,7 @@
 //! `unset`, `shift` and `set` (XCU 2.15).
 
 use super::{fail, write_out};
-use crate::shell::{Exec, Flow, Options, Shell, Var, is_name, unsupported};
+use crate::shell::{Exec, Flow, Shell, Var, is_name};
 
 /// The attribute that `export` and `readonly` give.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -232,17 +232,17 @@ pub(super) fn set(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) ->
                     if letter == b'o' {
                         index += 1;
                         let Some(name) = args.get(index) else {
-                            return unsupported(src, offset, "set -o with no name");
+                            let table = sh.options.table(!on);
+                            return Ok(write_out(src, offset, "set", table.as_bytes()));
                         };
-                        let Some(named) = Options::letter_of(name) else {
+                        if !sh.options.set_named(name, on) {
                             let name = String::from_utf8_lossy(name);
                             return fail(
                                 src,
                                 offset,
                                 format_args!("set: Illegal option -o {name}"),
                             );
-                        };
-                        sh.options.set(named, on);
+                        }
                     } else if !sh.options.set(letter, on) {
                         let option = [*sign, letter];
                         return illegal_option(src, offset, "set", &option);

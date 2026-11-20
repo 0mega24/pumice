@@ -63,6 +63,10 @@ pub(crate) struct Shell {
 
     /// The alias values by name (XCU 2.3.1).
     pub(crate) aliases: HashMap<Vec<u8>, Vec<u8>>,
+
+    /// True while a command runs where its status is tested (`if`, `&&`, `!`, ...): `set -e` does
+    /// not exit there (XCU 2.8.1). A subshell and a function call keep it.
+    pub(crate) errexit_ignored: bool,
 }
 
 /// A function definition. A call clones the `Rc`, so that the function can redefine or unset
@@ -180,6 +184,9 @@ impl Shell {
             // At startup no variable is read-only, so these assignments can not fail.
             let _ = self.set_var(name, value);
         }
+        if self.var(b"PS4").is_none() {
+            let _ = self.set_var(b"PS4", b"+ ".to_vec());
+        }
     }
 
     /// The environment of a child: `name=value` for each exported variable that is set. Made
@@ -233,7 +240,31 @@ pub(crate) struct Options {
     pub(crate) nounset: bool,   // -u: the expansion of an unset parameter is an error
     pub(crate) verbose: bool,   // -v
     pub(crate) xtrace: bool,    // -x
+    pub(crate) pipefail: bool,  // -o pipefail: has no letter, as in dash
 }
+
+/// The option names that `set -o` lists, in the order of dash. The names that psh does not have are
+/// always off.
+const TABLE: &[&str] = &[
+    "errexit",
+    "noglob",
+    "ignoreeof",
+    "interactive",
+    "monitor",
+    "noexec",
+    "stdin",
+    "xtrace",
+    "verbose",
+    "vi",
+    "emacs",
+    "noclobber",
+    "allexport",
+    "notify",
+    "nounset",
+    "nolog",
+    "pipefail",
+    "debug",
+];
 
 /// The option letters in the order that dash shows them in `$-`.
 const LETTER_ORDER: &[u8] = b"ubaChvxnmfe";
@@ -277,9 +308,34 @@ impl Options {
         self.flag(letter).map(|flag| *flag = on).is_some()
     }
 
-    /// The letter of the option called `name` (`set -o name`).
-    pub(crate) fn letter_of(name: &[u8]) -> Option<u8> {
-        NAMES.iter().find(|(long, _)| long.as_bytes() == name).map(|&(_, letter)| letter)
+    /// Turns the option called `name` on or off (`set -o name`). False when there is no such option.
+    pub(crate) fn set_named(&mut self, name: &[u8], on: bool) -> bool {
+        if name == b"pipefail" {
+            self.pipefail = on;
+            return true;
+        }
+        let letter = NAMES.iter().find(|(long, _)| long.as_bytes() == name).map(|&(_, l)| l);
+        letter.is_some_and(|letter| self.set(letter, on))
+    }
+
+    /// The lines of `set -o` (`commands` false) or of `set +o` (`commands` true).
+    pub(crate) fn table(mut self, commands: bool) -> String {
+        let mut out = if commands { String::new() } else { "Current option settings\n".to_owned() };
+        for &name in TABLE {
+            let on = if name == "pipefail" {
+                self.pipefail
+            } else {
+                let letter = NAMES.iter().find(|(long, _)| *long == name).map(|&(_, l)| l);
+                letter.and_then(|l| self.flag(l)).is_some_and(|flag| *flag)
+            };
+            let line = if commands {
+                format!("set {}o {name}\n", if on { '-' } else { '+' })
+            } else {
+                format!("{name:<16}{}\n", if on { "on" } else { "off" })
+            };
+            out.push_str(&line);
+        }
+        out
     }
 
     /// The letters of the options that are on, as `$-` shows them.
@@ -330,10 +386,4 @@ pub(crate) fn report(src: &str, offset: usize, message: impl Display) {
 pub(crate) fn report_line(line: usize, message: impl Display) {
     // A diagnostic that can not be written has nowhere else to go.
     drop(writeln!(io::stderr(), "psh: line {line}: {message}"));
-}
-
-/// Reports a feature that the shell does not have yet. The shell exits with status 2.
-pub(crate) fn unsupported<T>(src: &str, offset: usize, feature: &str) -> Result<T, Flow> {
-    report(src, offset, format_args!("{feature}: not supported yet"));
-    Err(Flow::Exit(2))
 }
