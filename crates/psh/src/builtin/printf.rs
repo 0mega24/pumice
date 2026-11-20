@@ -348,7 +348,7 @@ fn convert(spec: &Spec, args: &[Vec<u8>], used: &mut usize, done: &mut Rendered)
         Some(Count::Fixed(n)) => width = n,
         Some(Count::Star) => {
             let value = int(&next(), done);
-            left |= value < 0;
+            left |= value.is_negative();
             width = usize::try_from(value.unsigned_abs()).unwrap_or(usize::MAX);
         }
         None => {}

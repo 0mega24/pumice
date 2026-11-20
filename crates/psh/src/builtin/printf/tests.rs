@@ -76,6 +76,7 @@ fn numbers() {
         assert_eq!((got, note.is_none()), (value, clean), "number {arg:?}");
     }
     assert_eq!(number(b"abc").1.as_deref(), Some("abc: expected numeric value"));
+    assert_eq!(number(b"0x").1.as_deref(), Some("0x: not completely converted"));
     assert_eq!(number(b"12x").1.as_deref(), Some("12x: not completely converted"));
 }
 

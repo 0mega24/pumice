@@ -70,19 +70,12 @@ fn split(bytes: &[u8], origin: &[Origin], ifs: &[u8], count: usize) -> Vec<Vec<u
         origin.get(at) != Some(&Origin::Quoted) && bytes.get(at).is_some_and(|b| ifs.contains(b))
     };
     let is_space = |at: usize| is_sep(at) && bytes.get(at).is_some_and(|b| b" \t\n".contains(b));
-    let skip_space = |mut at: usize| {
-        while at < bytes.len() && is_space(at) {
-            at += 1;
-        }
-        at
-    };
+    let skip_space =
+        |from: usize| (from..bytes.len()).find(|&i| !is_space(i)).unwrap_or(bytes.len());
     let mut values = Vec::with_capacity(count);
     let mut at = skip_space(0);
     for left in (0..count).rev() {
-        let mut end = at;
-        while end < bytes.len() && !is_sep(end) {
-            end += 1;
-        }
+        let mut end = (at..bytes.len()).find(|&i| is_sep(i)).unwrap_or(bytes.len());
         // The separator after the field: white space, one other `IFS` byte, white space.
         let mut next = skip_space(end);
         if next < bytes.len() && is_sep(next) {
@@ -90,10 +83,7 @@ fn split(bytes: &[u8], origin: &[Origin], ifs: &[u8], count: usize) -> Vec<Vec<u
         }
         // The last variable keeps the rest, unless the separator ended the line.
         if left == 0 && next < bytes.len() {
-            end = bytes.len();
-            while end > at && is_space(end - 1) {
-                end -= 1;
-            }
+            end = (at..bytes.len()).rfind(|&i| !is_space(i)).map_or(at, |i| i + 1);
         }
         values.push(bytes.get(at..end).unwrap_or_default().to_vec());
         at = next;
