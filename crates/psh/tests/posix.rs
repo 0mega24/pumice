@@ -71,11 +71,14 @@ fn the_must_pass_cases_pass() {
     let threads = std::thread::available_parallelism().map_or(4, usize::from);
     let (suite, path) = (&suite, &path);
     let failures: Vec<String> = std::thread::scope(|scope| {
-        let parts: Vec<_> = names
-            .chunks(names.len().div_ceil(threads).max(1))
-            .map(|part| {
+        // Every thread takes every n-th case: cases of one area stand together in the list, and a
+        // change that makes them all wait for the time limit then costs it once, not once a case.
+        let names = &names;
+        let parts: Vec<_> = (0..threads)
+            .map(|first| {
                 scope.spawn(move || {
-                    let diffs = part.iter().map(|name| (name, run_case(suite, name, path)));
+                    let part = names.iter().skip(first).step_by(threads);
+                    let diffs = part.map(|name| (name, run_case(suite, name, path)));
                     diffs
                         .filter_map(|(name, diff)| Some(format!("{name}:{}", diff?)))
                         .collect::<Vec<_>>()

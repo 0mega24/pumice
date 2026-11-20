@@ -3,11 +3,11 @@
 # has opened it for reading, which is after the subshell reset its signals.
 mkfifo f
 trap 'echo caught' TERM
-( read x <f ) &
+( read x <f ) >/dev/null 2>&1 &
 p=$!
 exec 3>f
 kill -TERM $p
 wait $p 2>/dev/null; echo "term $?"
 exec 3>&-
-sh -c 'kill -9 $$' &
+sh -c 'kill -9 $$' >/dev/null 2>&1 &
 wait $! 2>/dev/null; echo "kill $?"
