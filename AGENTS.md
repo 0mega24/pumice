@@ -69,6 +69,8 @@ Lean rules (every brief and worker; the report gives net source and test lines):
 - No new helper, module, trait, option or flag for one caller. A new file only for a new topic.
 - Delete what your change makes dead, in the same branch.
 - Stay in the brief's line budget. Over it: stop and say why before you go on.
+- Size limit (soft): all Rust source (no tests) stays under 75,000 lines for v1, the size of the fish core.
+  Aim far lower. Each milestone exit gives the count in docs/progress.md.
 
 A decision record is necessary before you:
 
