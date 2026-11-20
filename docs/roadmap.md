@@ -35,5 +35,6 @@ expected `make posix` gain, and the report gives the measured gain.
 | S2 Parameters | Variables, assignments, positional and special parameters, all `${..}` forms with the pattern matcher they need, field splitting, `set`, `shift`, `export`, `unset`, `readonly`. | psh-2h0.3 |
 | S3 Substitutions | Command substitution, arithmetic (checked), tilde. | psh-2h0.8 |
 | S4 Control flow | `if`, `while`, `until`, `for`, `case`, functions, `return`, `break`, `continue`, pattern matching, pathname expansion. | psh-2h0.9 |
-| S5 Builtins and options | The other XCU chapter 3 builtins, aliases (parser hook), `set` options, `trap`, exit status rules. | psh-2h0.5 |
+| S5a Builtins | The other XCU chapter 3 builtins for scripts: `.`, `eval`, `cd`, `read`, `printf`, `test`, `getopts`, `command` and the rest; special and regular builtin rules. | psh-2h0.5, brief 0011 |
+| S5b Signals and options | `trap`, `wait`, `kill`, `set` option effects, aliases (parser hook), exit status rules. | psh-2h0.19 |
 | T smoosh triage | `smoosh-ref.txt`, triage of the tests that dash and yash both fail. | psh-2h0.10 |
