@@ -54,6 +54,11 @@ run_yash() {
     # name of the symlink, so tests that run the shell as "sh" still do.
     sed 's|^\([[:space:]]*\)exec "\$testee" "\$@"$|\1exec '"$work"'/limit '"$limit"' "$testee" "$@"|' "$ydir/run-test.sh" > "$ydir/run-test.limited"
     mv "$ydir/run-test.limited" "$ydir/run-test.sh"
+    # A case that starts the shell with -i or -m (an option word that holds i or m) counts for M2
+    # (0020); its title gets the prefix "[m2] ", which the counting below reads.
+    sed '/^    test_case_name=/{n;s/$/\n    for arg; do case $arg in -[im]*|-[a-z]*[im]*) test_case_name="[m2] $test_case_name"; break ;; esac; done/;}' "$ydir/run-test.sh" > "$ydir/run-test.tagged"
+    mv "$ydir/run-test.tagged" "$ydir/run-test.sh"
+    chmod u+x "$ydir/run-test.sh"
     for tool in resetsig ptwrap checkfg; do
         cc -o "$ydir/$tool" "$PUMICE_YASH_TESTS/$tool.c" 2>/dev/null || echo "run.sh: cannot build $tool" >&2
     done
@@ -66,21 +71,22 @@ run_yash() {
         cp "$src" "$ydir/$name.tst"
         echo "$name"
     done | xargs -P "$jobs" -n 1 "$here/yash-one.sh"
-    ypass=0 ytotal=0
+    p1=0 t1=0 p2=0 t2=0
     for src in "$PUMICE_YASH_TESTS"/*-p.tst; do
         name=${src##*/}
         name=${name%.tst}
         is_skipped yash "$name" && continue
         trs=$ydir/$name.trs
-        [ -f "$trs" ] || { ytotal=$((ytotal + 1)); continue; }
-        ok=$(grep -c '^%%% OK\[' "$trs")
-        bad=$(grep -c '^%%% ERROR\[' "$trs")
-        skipped=$(grep -c '^%%% SKIPPED:' "$trs")
+        [ -f "$trs" ] || { t1=$((t1 + 1)); continue; }
         grep '^%%% ERROR\[\|^%%% SKIPPED:' "$trs" | sed 's/^%%% /fail: yash /' >&2
-        ypass=$((ypass + ok))
-        ytotal=$((ytotal + ok + bad + skipped))
+        set -- $(awk '/^%%% (OK\[|ERROR\[|SKIPPED:)/ {
+                m = ($0 ~ /: \[m2\] /)
+                t[m]++
+                if ($0 ~ /^%%% OK\[/) p[m]++
+            } END { print p[0] + 0, t[0] + 0, p[1] + 0, t[1] + 0 }' "$trs")
+        p1=$((p1 + $1)) t1=$((t1 + $2)) p2=$((p2 + $3)) t2=$((t2 + $4))
     done
-    report_counts "$ypass" "$ytotal"
+    printf '%s %s %s %s\n' "$p1" "$t1" "$p2" "$t2"
 }
 
 run_smoosh() {
@@ -132,20 +138,21 @@ run_own() {
 }
 
 line() {
-    awk -v n="$1" -v p="$2" -v t="$3" 'BEGIN { printf "%-7s %d/%d  %.1f%%\n", n, p, t, (t ? 100 * p / t : 0) }'
+    awk -v n="$1" -v p="$2" -v t="$3" 'BEGIN { printf "%-8s %d/%d  %.1f%%\n", n, p, t, (t ? 100 * p / t : 0) }'
 }
 
 # PSH_POSIX_SUITES picks the suites to run, for example "own".
 suites=${PSH_POSIX_SUITES:-yash smoosh own}
-yp=0 yt=0 sp=0 st=0 rp=0 rt=0 op=0 ot=0
-case " $suites " in *" yash "*) echo "run.sh: yash (jobs $jobs)" >&2; set -- $(run_yash); yp=$1 yt=$2 ;; esac
+y1p=0 y1t=0 y2p=0 y2t=0 sp=0 st=0 rp=0 rt=0 op=0 ot=0
+case " $suites " in *" yash "*) echo "run.sh: yash (jobs $jobs)" >&2; set -- $(run_yash); y1p=$1 y1t=$2 y2p=$3 y2t=$4 ;; esac
 case " $suites " in *" smoosh "*) echo "run.sh: smoosh (jobs $jobs)" >&2; set -- $(run_smoosh); sp=$1 st=$2 rp=$3 rt=$4 ;; esac
 case " $suites " in *" own "*) echo "run.sh: own (jobs $jobs)" >&2; set -- $(run_own); op=$1 ot=$2 ;; esac
 
-line yash "$yp" "$yt"
+line yash-m1 "$y1p" "$y1t"
+line yash-m2 "$y2p" "$y2t"
 line smoosh "$sp" "$st"
 line target "$rp" "$rt"
 line own "$op" "$ot"
-line total $((yp + sp + op)) $((yt + st + ot))
+line total $((y1p + y2p + sp + op)) $((y1t + y2t + st + ot))
 
-[ "$yp" -eq "$yt" ] && [ "$sp" -eq "$st" ] && [ "$op" -eq "$ot" ]
+[ "$((y1p + y2p))" -eq "$((y1t + y2t))" ] && [ "$sp" -eq "$st" ] && [ "$op" -eq "$ot" ]
