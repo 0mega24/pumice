@@ -41,3 +41,7 @@ The orchestrator adds a row after each worker job.
 | 2026-11-19 | 0011.1 cd pwd umask ulimit times hash type command | Claude Sonnet medium | accepted | 0 |
 | 2026-11-19 | 0011.2 read echo printf getopts | Claude Sonnet medium | accepted | 0 |
 | 2026-11-19 | 0011.3 test and [ | Claude Sonnet medium | accepted; 10 missed mutants fixed by lead | 1 |
+| 2026-11-20 | 0012 S5b lead (psh-2h0.19), dev-02 | Claude Opus high (lead) | accepted: own 406/412 -> 473/473, smoosh 72.6%, yash 15.5%, +948 src lines; decision 0026 | 2 gate fails (3 missed mutants in core, 10 mutant timeouts) |
+| 2026-11-20 | 0012.1 wait, kill, $! | Claude Sonnet medium | accepted; signal cases with sleep and open pipes rewritten by lead | 1 |
+| 2026-11-20 | 0012.2 set -e -x -v -n, pipefail | Claude Sonnet medium | accepted; deleted shell::unsupported, kept at merge | 0 |
+| 2026-11-20 | 0012.3 aliases (0026) | Claude Sonnet medium | accepted | 0 |
