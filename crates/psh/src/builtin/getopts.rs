@@ -125,3 +125,6 @@ pub(super) fn getopts(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]
     sh.getopts = (next.word, next.at);
     u8::from(next.end)
 }
+
+#[cfg(test)]
+mod tests;
