@@ -1,6 +1,7 @@
 # 0020: POSIX test harness
 
-Status: accepted, 2026-11-16. Changed 2026-11-16: smoosh target. Changed 2026-11-20: no triage of tests that dash and yash both fail.
+Status: accepted, 2026-11-16. Changed 2026-11-16: smoosh target. Changed 2026-11-20: no triage of tests that dash and yash both fail; yash cases with `-i` or `-m` count
+for M2.
 
 ## Context
 
@@ -44,6 +45,14 @@ Skips:
 - `tests/posix/skip.txt`: suite, test and the POSIX section that shows the test is outside POSIX.1-2024.
 - A skip is permitted only when the test uses a feature outside POSIX.1-2024, or when the POSIX text shows the
   expected output is wrong. The orchestrator approves each entry.
+
+yash scope:
+
+- About 9,100 of the 11,079 yash cases start the shell as an interactive shell or with job control (`-i`
+  or `-m`; most are the generated `sig*-p` cases). Interactive mode and job control are M2 work. These
+  cases count for the M2 exit check, not for M1. The M1 exit check needs 100% of the other yash cases.
+- `make posix` prints the yash pass rate of both parts. A case that runs the shell with `+i` or `+m` (not
+  interactive, no job control) is an M1 case.
 
 smoosh target:
 

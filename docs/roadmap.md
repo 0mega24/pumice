@@ -5,8 +5,8 @@ Each milestone ends with its exit check, run by the orchestrator.
 
 | Milestone | Scope | Decisions | Exit check |
 |---|---|---|---|
-| M1 POSIX core | `psh-syntax`: lossless lexer, parser, syntax tree. `psh`: expansions, executor, redirections, pipelines, POSIX builtins, `set` options, traps. | 0008, 0020, 0021, 0022, 0023 | 100% on yash and own tests; 100% of the smoosh target list (0020). |
-| M2 Interactive base | First a basic prompt (see below). Then job control and signals. `psh-editor`: raw mode, rendering, keymaps, history file, highlighting, autosuggestions, terminal protocols, transient prompt, async segments. | 0009, 0011 | Checklist lines for M2 pass; start and redraw budgets met (0017). |
+| M1 POSIX core | `psh-syntax`: lossless lexer, parser, syntax tree. `psh`: expansions, executor, redirections, pipelines, POSIX builtins, `set` options, traps. | 0008, 0020, 0021, 0022, 0023 | 100% on own tests and on the yash cases without `-i` or `-m`; 100% of the smoosh target list (0020). |
+| M2 Interactive base | First a basic prompt (see below). Then job control and signals. `psh-editor`: raw mode, rendering, keymaps, history file, highlighting, autosuggestions, terminal protocols, transient prompt, async segments. | 0009, 0011 | Checklist lines for M2 pass; 100% of the yash cases with `-i` or `-m` (0020); start and redraw budgets met (0017). |
 | M3 Config and extension | Startup files and the guard, the Lua API, completion specs, abbreviations, plugin manager and lock file, built-in integrations. | 0003, 0010, 0015, 0016 | Checklist lines for M3 pass; the user's `.zshrc` ports with no missing feature. |
 | M4 Extensions | L2 bash and L3 zsh features, compat corpus. | 0008, 0019 | L2 suite pass, L3 tests pass, compat corpus works. |
 | M5 Agent and restricted | `--agent` with JSON errors, trace and limits. Restricted profiles with all layers. Footgun guard: refuse deterministic destructive patterns (fork bomb, `rm -rf /`), with an override. | 0002, 0012, 0013 | Checklist lines for M5 pass, including a refusal test for each rule. |
