@@ -50,7 +50,9 @@ pub(crate) fn expand(
                 }
             }
             ParamOp::Alternative => {
-                if !is_missing(sh, param, *colon) {
+                // Missing is unset, or with `colon` null. Like dash, `$@` and `$*` count as set
+                // when there are no positional parameters.
+                if !sh.param(&param.name).is_none_or(|value| *colon && value.is_empty()) {
                     out.append_word(&expand_single(sh, src, word)?, quoted);
                 }
             }
@@ -63,14 +65,7 @@ pub(crate) fn expand(
     Ok(())
 }
 
-/// True when the `-`, `=`, `?` and `+` forms treat the parameter as unset: it is unset, or with
-/// `colon` it is null. Like dash, `$@` and `$*` count as set when there are no positional
-/// parameters.
-fn is_missing(sh: &Shell, param: &Parameter, colon: bool) -> bool {
-    sh.param(&param.name).is_none_or(|value| colon && value.is_empty())
-}
-
-/// Appends the value of `param` when it is not missing (see [`is_missing`]). False when it is
+/// Appends the value of `param` when it is set and, with `colon`, not null. False when it is
 /// missing, so that the caller uses the word.
 fn push_present(
     sh: &Shell,
