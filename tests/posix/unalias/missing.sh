@@ -1,0 +1,2 @@
+unalias nope
+echo $?

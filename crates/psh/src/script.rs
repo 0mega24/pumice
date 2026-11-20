@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::path::Path;
 
-use psh_syntax::ErrorKind;
+use psh_syntax::{ErrorKind, Span};
 
 use crate::builtin::trap;
 use crate::exec::run_list;
@@ -50,13 +50,72 @@ pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
     trap::exit(sh, result)
 }
 
+/// The text of an alias value that replaced a word of the command that is read (0026).
+struct Substituted {
+    name: String,
+    start: usize,
+    end: usize,
+
+    /// True when the value ends with a blank, so that the next word is checked too.
+    blank: bool,
+}
+
+/// True when the lookup of `parse_next` takes the word `name` at `at` as an alias: it is an alias,
+/// no substitution of the same name contains `at`, and the word is the command name or follows
+/// only blanks after a substitution whose value ends with a blank.
+fn is_alias(
+    sh: &Shell,
+    src: &str,
+    done: &[Substituted],
+    name: &str,
+    at: usize,
+    command: bool,
+) -> bool {
+    sh.aliases.contains_key(name.as_bytes())
+        && !done.iter().any(|d| d.name == name && d.start <= at && at < d.end)
+        && (command
+            || done.iter().any(|d| {
+                d.blank
+                    && src
+                        .get(d.end..at)
+                        .is_some_and(|gap| gap.bytes().all(|b| b == b' ' || b == b'\t'))
+            }))
+}
+
+/// Replaces the word at `span` with the value of its alias, and updates `done` (0026).
+fn substitute(sh: &Shell, src: &mut String, done: &mut Vec<Substituted>, span: Span) {
+    let name = src.get(span.start..span.end).unwrap_or("").replace("\\\n", "");
+    let value =
+        String::from_utf8_lossy(sh.aliases.get(name.as_bytes()).map_or(&[][..], Vec::as_slice))
+            .into_owned();
+    src.replace_range(span.start..span.end, &value);
+    let end = span.start + value.len();
+    for d in done.iter_mut() {
+        if d.start >= span.end {
+            d.start = d.start - (span.end - span.start) + value.len();
+            d.end = d.end - (span.end - span.start) + value.len();
+        } else if d.end > span.start {
+            d.end = d.end - (span.end - span.start) + value.len();
+        }
+    }
+    let blank = value.ends_with([' ', '\t']);
+    done.push(Substituted { name, start: span.start, end, blank });
+}
+
 /// Parses and runs the commands of `src` one at a time. `eof` is true when `src` is already the
 /// whole script; otherwise an incomplete command makes the loop read one more line.
 fn run_loop(sh: &mut Shell, src: &mut Cow<'_, str>, mut eof: bool) -> Exec {
     let mut offset = 0;
     let mut status = 0;
+    let mut done = Vec::new();
     loop {
-        let next = psh_syntax::parse_next(src, offset);
+        let next = psh_syntax::parse_next(src, offset, &|name, at, command| {
+            is_alias(sh, src, &done, name, at, command)
+        });
+        if let Some(span) = next.alias {
+            substitute(sh, src.to_mut(), &mut done, span);
+            continue;
+        }
         match (next.errors.first(), next.command) {
             (Some(err), _) if err.kind == ErrorKind::Incomplete && !eof => {}
             (Some(err), _) => {
@@ -66,6 +125,7 @@ fn run_loop(sh: &mut Shell, src: &mut Cow<'_, str>, mut eof: bool) -> Exec {
             (None, Some(list)) => {
                 status = run_list(sh, src, &list)?;
                 offset = next.end;
+                done.clear();
                 continue;
             }
             (None, None) if eof => return Ok(status),
