@@ -175,12 +175,19 @@ fn list_signals(src: &str, offset: usize, operand: Option<&Vec<u8>>) -> u8 {
         report(src, offset, format_args!("kill: Illegal number: {}", lossy(operand)));
         return 2;
     };
-    let number = if status > 128 { status - 128 } else { status };
-    if !(1..NSIG).contains(&number) {
-        let shown = lossy(operand);
-        report(src, offset, format_args!("kill: invalid signal number or exit status: {shown}"));
-        return 2;
-    }
+    let number = match status {
+        1..NSIG => status,
+        129..=192 => status - 128,
+        _ => {
+            let shown = lossy(operand);
+            report(
+                src,
+                offset,
+                format_args!("kill: invalid signal number or exit status: {shown}"),
+            );
+            return 2;
+        }
+    };
     text.extend_from_slice(label(number).as_bytes());
     text.push(b'\n');
     write_out(src, offset, "kill", &text)
@@ -201,8 +208,8 @@ fn label(number: i32) -> String {
 /// The signal number of `-s` or `-name` in `kill`: a number up to 64, or a name. `EXIT` is not a
 /// signal here.
 fn decode(arg: &[u8]) -> Option<i32> {
-    if arg.iter().all(u8::is_ascii_digit) && !arg.is_empty() {
-        return parse_number(arg).filter(|&number| number < NSIG);
+    if let Some(number) = parse_number(arg) {
+        return (number < NSIG).then_some(number);
     }
     if arg.eq_ignore_ascii_case(b"EXIT") {
         return None;
@@ -212,7 +219,7 @@ fn decode(arg: &[u8]) -> Option<i32> {
 
 /// The value of a non-empty run of decimal digits.
 fn parse_number(arg: &[u8]) -> Option<i32> {
-    if arg.is_empty() || !arg.iter().all(u8::is_ascii_digit) {
+    if !arg.iter().all(u8::is_ascii_digit) {
         return None;
     }
     std::str::from_utf8(arg).ok()?.parse().ok()

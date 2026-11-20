@@ -293,11 +293,13 @@ pub(crate) fn wait_pid(pid: i32) -> Waited {
 
 /// Sends the signal `number` to the process `pid`; 0 only tests that it exists.
 pub(crate) fn kill(pid: i32, number: i32) -> io::Result<()> {
-    let sig = match number {
-        0 => None,
-        _ => Some(Signal::try_from(number).map_err(io::Error::from)?),
-    };
-    nix::sys::signal::kill(Pid::from_raw(pid), sig).map_err(io::Error::from)
+    #[expect(unsafe_code, reason = "kill() takes numbers that nix has no type for (RTMIN..RTMAX)")]
+    // SAFETY: kill() reads no memory of the process; a bad number or pid is an error.
+    if unsafe { nix::libc::kill(pid, number) } == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
 }
 
 fn signal_status(sig: Signal) -> u8 {

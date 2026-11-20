@@ -422,3 +422,4 @@ kill/self
 kill/child
 kill/list
 kill/errors
+2.9.3/async-list
