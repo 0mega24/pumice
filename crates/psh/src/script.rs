@@ -72,7 +72,7 @@ fn is_alias(
     command: bool,
 ) -> bool {
     sh.aliases.contains_key(name.as_bytes())
-        && !done.iter().any(|d| d.name == name && d.start <= at && at < d.end)
+        && !done.iter().any(|d| d.name == name && (d.start..d.end).contains(&at))
         && (command
             || done.iter().any(|d| {
                 d.blank
@@ -89,15 +89,11 @@ fn substitute(sh: &Shell, src: &mut String, done: &mut Vec<Substituted>, span: S
         String::from_utf8_lossy(sh.aliases.get(name.as_bytes()).map_or(&[][..], Vec::as_slice))
             .into_owned();
     src.replace_range(span.start..span.end, &value);
-    let end = span.start + value.len();
-    for d in done.iter_mut() {
-        if d.start >= span.end {
-            d.start = d.start - (span.end - span.start) + value.len();
-            d.end = d.end - (span.end - span.start) + value.len();
-        } else if d.end > span.start {
-            d.end = d.end - (span.end - span.start) + value.len();
-        }
+    // Every earlier substitution is left of the span or holds it: the parser reads left to right.
+    for d in done.iter_mut().filter(|d| d.end >= span.end) {
+        d.end = d.end - (span.end - span.start) + value.len();
     }
+    let end = span.start + value.len();
     let blank = value.ends_with([' ', '\t']);
     done.push(Substituted { name, start: span.start, end, blank });
 }

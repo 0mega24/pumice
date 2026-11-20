@@ -110,6 +110,10 @@
 2.3/alias-recursion
 2.3/alias-simple
 2.3/alias-syntax
+2.3/alias-nested
+2.3/alias-nested-recursion
+2.3/alias-blank-next-word-only
+2.3/alias-blank-tab
 2.3/alias-trailing-blank
 2.4/not-in-argument
 2.5/assign-join
