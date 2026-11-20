@@ -1,10 +1,13 @@
 //! Built-in utilities (XCU 1.7, 2.15).
 
+mod cd;
+mod limits;
+mod search;
 mod vars;
 
 use std::ffi::OsStr;
 use std::io::{self, Write};
-use std::os::unix::ffi::OsStrExt;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
 use crate::exec::{DEFAULT_PATH, exec_external, program, run_program};
@@ -124,22 +127,19 @@ impl Builtin {
             Self::Set => vars::set(sh, src, offset, operands),
             Self::Shift => vars::shift(sh, src, offset, operands),
             Self::Unset => vars::unset(sh, src, offset, operands),
+            Self::Cd => Ok(cd::cd(sh, src, offset, operands)),
             Self::Command => command(sh, src, offset, operands),
+            Self::Hash => Ok(search::hash(sh, src, offset, operands)),
+            Self::Pwd => Ok(cd::pwd(sh, src, offset, operands)),
+            Self::Times => Ok(limits::times()),
+            Self::Type => Ok(search::type_(sh, src, offset, operands)),
+            Self::Ulimit => Ok(limits::ulimit(src, offset, operands)),
+            Self::Umask => Ok(limits::umask(src, offset, operands)),
 
             // Until the shell has them, these run the program of the same name.
-            Self::Bracket
-            | Self::Cd
-            | Self::Echo
-            | Self::Getopts
-            | Self::Hash
-            | Self::Printf
-            | Self::Pwd
-            | Self::Read
-            | Self::Test
-            | Self::Times
-            | Self::Type
-            | Self::Ulimit
-            | Self::Umask => Ok(run_program(sh, src, offset, argv, &[])),
+            Self::Bracket | Self::Echo | Self::Getopts | Self::Printf | Self::Read | Self::Test => {
+                Ok(run_program(sh, src, offset, argv, &[]))
+            }
         }
     }
 }
@@ -229,23 +229,35 @@ fn eval(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     }
 }
 
-/// `command [-p] [--] name [argument...]`: runs the built-in or the program `name` with no
-/// search for a function. A special built-in loses its special properties, so its errors do not
-/// end the shell.
+/// `command [-p] [-v|-V] name [argument...]`: runs the built-in or the program `name` with no
+/// search for a function, or with `-v` or `-V` says how `name` is read. A special built-in loses
+/// its special properties, so its errors do not end the shell. `-p` searches the default path.
 fn command(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
-    let Some((_, args)) = options(src, offset, "command", args, b"pvV") else {
+    let Some((letters, args)) = options(src, offset, "command", args, b"pvV") else {
         return Ok(2);
     };
     let Some(name) = args.first() else {
         return Ok(0);
     };
-    match Builtin::find(name) {
-        Some(builtin) => match builtin.run(sh, src, offset, args) {
+    let default_path = letters.contains(&b'p');
+    if letters.iter().any(|letter| matches!(letter, b'v' | b'V')) {
+        let verbose = letters.contains(&b'V');
+        return Ok(search::describe(sh, std::slice::from_ref(name), verbose, default_path));
+    }
+    if let Some(builtin) = Builtin::find(name) {
+        return match builtin.run(sh, src, offset, args) {
             Err(Flow::Error(status)) => Ok(status),
             result => result,
-        },
-        None => Ok(run_program(sh, src, offset, args, &[])),
+        };
     }
+    let mut command_line = args.to_vec();
+    if default_path
+        && let (Some(program), Some(path)) =
+            (command_line.first_mut(), search::default_search(sh, name))
+    {
+        *program = path.into_os_string().into_vec();
+    }
+    Ok(run_program(sh, src, offset, &command_line, &[]))
 }
 
 /// `break [n]` and `continue [n]`: `flow` for `n` loops, cut to the loop depth. Outside a loop

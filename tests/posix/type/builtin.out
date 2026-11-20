@@ -1,0 +1,10 @@
+if is a shell keyword
+cd is a shell builtin
+. is a special shell builtin
+f is a shell function
+tool is bin/tool
+nonexistent: not found
+nonexistent: not found
+cd is a shell builtin
+nonexistent: not found
+127 0 2 127 127
