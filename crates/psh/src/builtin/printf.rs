@@ -77,7 +77,7 @@ pub(super) fn echo(src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
     write_out(src, offset, "echo", &out)
 }
 
-/// A width or precision: given in the format, or taken from the arguments (`*`).
+/// A width or precision: a number in the format, or the next argument (`*`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Count {
     Fixed(usize),
