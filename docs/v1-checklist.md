@@ -17,7 +17,7 @@ exists and passes. Workers replace `-` with the test path.
 | M1 | Redirections: `<`, `>`, `>>`, `>\|`, `<>`, `<&`, `>&`, here documents | - |
 | M1 | All POSIX special builtins and the shell builtins of XCU chapter 3 | `tests/posix/2.14/`, `tests/posix/<builtin>/` (`cd`, `command`, `echo`, `false`, `getopts`, `hash`, `printf`, `pwd`, `read`, `test`, `times`, `true`, `type`, `ulimit`, `umask`); `trap`, `wait`, `kill` and the `set` option effects: S5b |
 | M1 | `set` options: `-e`, `-u`, `-x`, `-f`, `-n`, `-v`, `-C`, `-a`, `-b`, `-m`, `-o pipefail` | - |
-| M1 | `trap` and signal handling for scripts | - |
+| M1 | `trap` and signal handling for scripts | `tests/posix/trap/`, `tests/posix/2.11/`, `tests/posix/2.12/traps-in-subshell`; `crates/psh/tests/exec.rs` `sigpipe_ignored_at_entry_stays_ignored` |
 | M1 | Exit status rules of XCU 2.8.2 | - |
 | M2 | Job control: process groups, `fg`, `bg`, `jobs`, `wait`, Ctrl-Z, Ctrl-C | - |
 | M2 | Raw mode is restored on exit, on suspend and before each command | - |
