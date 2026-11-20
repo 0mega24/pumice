@@ -15,7 +15,7 @@ exists and passes. Workers replace `-` with the test path.
 | M1 | Simple commands, pipelines, `&&`/`\|\|`, lists, `&`, subshells, groups | `tests/posix/2.9.1/`-`2.9.4/`, `tests/posix/2.14/`, `crates/psh/tests/exec.rs` |
 | M1 | `if`, `while`, `until`, `for`, `case` (with `;&`), functions | `tests/posix/2.9.4/`, `tests/posix/2.9.5/`, `tests/posix/2.9.1/function-*`, `tests/posix/2.14/` (`break-*`, `continue-*`, `unset-function*`) |
 | M1 | Redirections: `<`, `>`, `>>`, `>\|`, `<>`, `<&`, `>&`, here documents | - |
-| M1 | All POSIX special builtins and the shell builtins of XCU chapter 3 | - |
+| M1 | All POSIX special builtins and the shell builtins of XCU chapter 3 | `tests/posix/2.14/`, `tests/posix/<builtin>/` (`cd`, `command`, `echo`, `false`, `getopts`, `hash`, `printf`, `pwd`, `read`, `test`, `times`, `true`, `type`, `ulimit`, `umask`); `trap`, `wait`, `kill` and the `set` option effects: S5b |
 | M1 | `set` options: `-e`, `-u`, `-x`, `-f`, `-n`, `-v`, `-C`, `-a`, `-b`, `-m`, `-o pipefail` | - |
 | M1 | `trap` and signal handling for scripts | - |
 | M1 | Exit status rules of XCU 2.8.2 | - |
