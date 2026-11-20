@@ -182,40 +182,38 @@ fn alias_calls(src: &str, take: &str) -> (Vec<(String, usize, bool)>, Option<Spa
     (calls.into_inner(), next.alias)
 }
 
-#[test]
-fn alias_stops_at_the_command_name() {
-    let (calls, hit) = alias_calls("  x=1 >f ll -a\n", "ll");
-    assert_eq!(calls, [("ll".to_owned(), 9, true)], "the name after assignment and redirect");
-    assert_eq!(hit, Some(Span { start: 9, end: 11 }));
-}
+type Call = (&'static str, usize, bool);
+
+/// Source, aliased word, expected calls (None: not checked), expected stop span.
+type AliasCase = (&'static str, &'static str, Option<&'static [Call]>, Option<Span>);
 
 #[test]
-fn alias_looks_up_later_words_as_not_command_name() {
-    let (calls, hit) = alias_calls("echo a b\n", "b");
-    let want = [("echo", 0, true), ("a", 5, false), ("b", 7, false)];
-    assert_eq!(calls, want.map(|(w, at, c)| (w.to_owned(), at, c)));
-    assert_eq!(hit, Some(Span { start: 7, end: 8 }));
-}
-
-#[test]
-fn alias_looks_up_command_names_in_compound_commands() {
-    let (_, hit) = alias_calls("if true; then x; fi\n", "x");
-    assert_eq!(hit, Some(Span { start: 14, end: 15 }));
-}
-
-#[test]
-fn alias_skips_quoted_and_reserved_words() {
-    let src = "'ll' \"ll\" l\\l $ll `ll` if\n";
-    let (calls, hit) = alias_calls(src, "ll");
-    assert_eq!(calls, [], "no lookup for quoted words or reserved words");
-    assert_eq!(hit, None);
-}
-
-#[test]
-fn alias_word_with_a_line_continuation_gives_its_raw_span() {
-    let (calls, hit) = alias_calls("l\\\nl x\n", "ll");
-    assert_eq!(calls[0], ("ll".to_owned(), 0, true));
-    assert_eq!(hit, Some(Span { start: 0, end: 4 }));
+fn alias_lookups() {
+    let cases: [AliasCase; 5] = [
+        // the name after an assignment and a redirect
+        ("  x=1 >f ll -a\n", "ll", Some(&[("ll", 9, true)]), Some(Span { start: 9, end: 11 })),
+        // later words are not command names
+        (
+            "echo a b\n",
+            "b",
+            Some(&[("echo", 0, true), ("a", 5, false), ("b", 7, false)]),
+            Some(Span { start: 7, end: 8 }),
+        ),
+        // command names inside compound commands
+        ("if true; then x; fi\n", "x", None, Some(Span { start: 14, end: 15 })),
+        // no lookup for quoted words or reserved words
+        ("'ll' \"ll\" l\\l $ll `ll` if\n", "ll", Some(&[]), None),
+        // a line continuation gives the raw span
+        ("l\\\nl x\n", "ll", Some(&[("ll", 0, true)]), Some(Span { start: 0, end: 4 })),
+    ];
+    for (src, take, want_calls, want_hit) in cases {
+        let (calls, hit) = alias_calls(src, take);
+        if let Some(want) = want_calls {
+            let want: Vec<_> = want.iter().map(|&(w, at, c)| (w.to_owned(), at, c)).collect();
+            assert_eq!(calls, want, "calls for {src:?}");
+        }
+        assert_eq!(hit, want_hit, "stop for {src:?}");
+    }
 }
 
 #[test]
