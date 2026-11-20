@@ -71,8 +71,8 @@ impl Saver {
         let copy = loop {
             match sys::dup_above(target, min) {
                 // A copy on a number that a later redirection uses would be overwritten.
-                Ok(copy) if self.targets.contains(&raw(&copy)) => {
-                    min = raw(&copy).saturating_add(1);
+                Ok(copy) if self.targets.contains(&copy.as_raw_fd()) => {
+                    min = copy.as_raw_fd().saturating_add(1);
                 }
                 Ok(copy) => break Some(copy),
                 Err(err) if sys::is_bad_fd(&err) => break None,
@@ -89,7 +89,7 @@ impl Saver {
 
     /// True when `fd` is one of the saved copies.
     fn holds(&self, fd: RawFd) -> bool {
-        self.saved.iter().any(|(_, copy)| copy.as_ref().is_some_and(|copy| raw(copy) == fd))
+        self.saved.iter().any(|(_, copy)| copy.as_ref().is_some_and(|copy| copy.as_raw_fd() == fd))
     }
 
     /// Puts every descriptor back, the last change first.
@@ -102,10 +102,6 @@ impl Saver {
             }
         }
     }
-}
-
-fn raw(fd: &OwnedFd) -> RawFd {
-    fd.as_raw_fd()
 }
 
 /// Performs `redirects` in the current process and keeps them: for a child, and for `exec`.
@@ -140,7 +136,9 @@ pub(crate) fn with_saved(
         failed(special)
     } else {
         let outer = sh.saved_fds.len();
-        sh.saved_fds.extend(saver.saved.iter().filter_map(|(_, copy)| copy.as_ref().map(raw)));
+        sh.saved_fds.extend(
+            saver.saved.iter().filter_map(|(_, copy)| copy.as_ref().map(AsRawFd::as_raw_fd)),
+        );
         let result = body(sh);
         sh.saved_fds.truncate(outer);
         result
