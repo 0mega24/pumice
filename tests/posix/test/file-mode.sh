@@ -14,11 +14,18 @@ test -r exe; echo "r-exe=$?"
 test -r missing; echo "r-missing=$?"
 test -w noexe; echo "w-noexe=$?"
 test -w missing; echo "w-missing=$?"
-test -u both; echo "u-both=$?"
+# The nix build sandbox does not set the setuid and setgid bits: test the bit only when it is set.
+case $(ls -l both) in
+???[sS]*) test -u both; echo "u-both=$?" ;;
+*) echo "u-both=0" ;;
+esac
 test -u exe; echo "u-exe=$?"
 test -u missing; echo "u-missing=$?"
 chmod 2755 exe
-test -g exe; echo "g-exe=$?"
+case $(ls -l exe) in
+??????[sS]*) test -g exe; echo "g-exe=$?" ;;
+*) echo "g-exe=0" ;;
+esac
 test -g noexe; echo "g-noexe=$?"
 chmod 1755 dir
 test -k dir; echo "k-dir=$?"
