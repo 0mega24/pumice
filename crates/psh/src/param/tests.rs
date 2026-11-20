@@ -19,39 +19,28 @@ fn trim(op: ParamOp) -> Modifier {
 }
 
 #[test]
-fn nounset_makes_an_unset_parameter_an_error() {
-    let mut sh = Shell::default();
-    sh.options.nounset = true;
-    let forms = [Modifier::Plain, Modifier::Length, trim(ParamOp::SmallestPrefix)];
-    for modifier in forms {
+fn nounset_and_unset_parameters() {
+    let err = Err(Flow::Exit(2));
+    let empty = Ok(Vec::new());
+    // nounset, name, modifier, result; each row has a fresh shell
+    let mut cases = vec![
+        (true, "@", Modifier::Plain, empty.clone()),
+        (true, "*", Modifier::Plain, empty.clone()),
+        (false, "nope", Modifier::Plain, empty.clone()),
+        (false, "nope", Modifier::Length, Ok(b"0".to_vec())),
+    ];
+    for modifier in [Modifier::Plain, Modifier::Length, trim(ParamOp::SmallestPrefix)] {
         for name in ["nope", "1"] {
-            let result = run(&mut sh, &parameter(name, modifier.clone()));
-            assert_eq!(result, Err(Flow::Exit(2)), "{modifier:?} of the unset {name}");
+            cases.push((true, name, modifier.clone(), err.clone()));
         }
     }
-}
-
-#[test]
-fn nounset_does_not_apply_to_at_and_star() {
-    let mut sh = Shell::default();
-    sh.options.nounset = true;
-    for name in ["@", "*"] {
-        assert_eq!(run(&mut sh, &parameter(name, Modifier::Plain)), Ok(Vec::new()), "${name}");
-    }
-}
-
-#[test]
-fn nounset_does_not_apply_to_the_forms_with_a_default() {
-    let mut sh = Shell::default();
-    sh.options.nounset = true;
     for op in [ParamOp::Default, ParamOp::Assign, ParamOp::Alternative] {
-        assert_eq!(run(&mut sh, &parameter("nope", trim(op))), Ok(Vec::new()), "{op:?}");
+        cases.push((true, "nope", trim(op), empty.clone()));
     }
-}
-
-#[test]
-fn an_unset_parameter_is_empty_without_nounset() {
-    let mut sh = Shell::default();
-    assert_eq!(run(&mut sh, &parameter("nope", Modifier::Plain)), Ok(Vec::new()), "plain");
-    assert_eq!(run(&mut sh, &parameter("nope", Modifier::Length)), Ok(b"0".to_vec()), "length");
+    for (nounset, name, modifier, want) in cases {
+        let mut sh = Shell::default();
+        sh.options.nounset = nounset;
+        let got = run(&mut sh, &parameter(name, modifier.clone()));
+        assert_eq!(got, want, "{modifier:?} of {name} with nounset {nounset}");
+    }
 }
