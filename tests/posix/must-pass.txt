@@ -111,6 +111,8 @@
 2.3/alias-simple
 2.3/alias-syntax
 2.3/alias-nested
+2.3/alias-range-end
+2.3/alias-range-grows
 2.3/alias-nested-recursion
 2.3/alias-blank-next-word-only
 2.3/alias-blank-tab
