@@ -21,3 +21,4 @@ Dated log, newest last. One line for each session.
 - 2026-11-20: Brief 0014 merged: option table, +i/+m/-o at invocation, yash rate split. psh yash-m1 96.0% (dash 96.4%), yash-m2 32.3%; 163 M1 cases left in bd groups. Lean rules and a 75k soft size limit in AGENTS.md.
 - 2026-11-20: Lean audit (0015, Codex) and cleanup (0016) merged: -17 source, -113 test lines; Rust source about 8,400 lines.
 - 2026-11-22: Brief 0017 merged (three parallel jobs on dev-02): yash-m1 99.2% (3995/4026), smoosh target 86.8%, own 499/499. 31 yash-m1 and 21 smoosh-target cases left. Rust source about 8,750 lines.
+- 2026-11-22: Brief 0018 merged; M1 exit check passes (dev-02): yash-m1 4009/4009, smoosh target 153/153, own 514/514. Decision 0027 (dash behavior for built-ins without a PATH search). Rust source 8,981 lines (soft limit 75,000). Open: psh-zxr (one SIGSEGV in wait/trapped-signal).

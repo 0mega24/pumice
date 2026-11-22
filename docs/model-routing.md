@@ -52,3 +52,4 @@ The orchestrator adds a row after each worker job.
 | 2026-11-22 | 0017 m1-stdin, dev-02 | Claude Sonnet medium | accepted: stdin continuation, LINENO, command exec; +31 src | 0 |
 | 2026-11-22 | 0017 m1-builtins, dev-02 | Claude Sonnet medium | accepted: 12 builtin groups, 18 approved skips; +212 src (budget 200) | 0 |
 | 2026-11-22 | 0017 m1-words, dev-02 | Claude Sonnet medium | accepted: aliases at keywords, ${..} words, patterns, tilde, async signals; +108 src; one hand-written .out removed at merge | 1 (missed mutant after merge, fixed by orchestrator) |
+| 2026-11-22 | 0018 m1-finish, dev-02 | Claude Sonnet medium | accepted: M1 exit; +236 src (budget 150, approved); set -h removed then restored on user correction | 1 (set -h reverted) |
