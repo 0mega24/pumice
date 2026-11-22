@@ -398,6 +398,14 @@ pub(crate) fn pass(result: Exec) -> Result<Pass, Flow> {
 fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     let last = std::mem::take(&mut sh.exec_last);
     sh.subst_status = 0;
+    // Counting lines only for a command that names LINENO keeps the run loop linear.
+    if let Some(text) = src.get(simple.span.start..simple.span.end)
+        && text.contains("LINENO")
+    {
+        let line = src[..simple.span.start].matches('\n').count() + 1;
+        // Not read-only: the assignment can not fail.
+        let _ = sh.set_var(b"LINENO", line.to_string().into_bytes());
+    }
     let mut argv = Vec::new();
     let mut assignments = Vec::new();
     let mut redirects = Vec::new();
@@ -413,6 +421,13 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     }
     // The targets expand after the words and before the assignments, in the shell, as in dash.
     let redirects = redir::expand(sh, src, &redirects)?;
+    // `command exec` is `exec` without the special properties: its redirections stay, and an error
+    // does not end the shell.
+    let plain_exec = argv.first().is_some_and(|name| name == b"command")
+        && argv.get(1).is_some_and(|name| name == b"exec");
+    if plain_exec {
+        argv.remove(0);
+    }
     let Some(name) = argv.first() else {
         // With no command name, the status is that of the last command substitution.
         let result = redir::with_saved(sh, src, &redirects, false, |sh| {
@@ -433,7 +448,7 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         if builtin == Builtin::Exec {
             drop(assign_temporary(sh, src, &assignments)?);
             trace(sh, &assignments, &argv);
-            if let Err(result) = redir::apply(sh, src, &redirects, true) {
+            if let Err(result) = redir::apply(sh, src, &redirects, !plain_exec) {
                 return result;
             }
             return builtin.run(sh, src, offset, &argv);
@@ -444,22 +459,34 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
             builtin.run(sh, src, offset, &argv)
         });
     }
+    let function = sh.functions.get(name).map(Rc::clone);
+    if function.is_some() || builtin.is_some() {
+        // The redirections happen before the assignments of a function or built-in.
+        return redir::with_saved(sh, src, &redirects, false, |sh| {
+            let saved = assign_temporary(sh, src, &assignments)?;
+            trace(sh, &assignments, &argv);
+            let result = match (&function, builtin) {
+                (Some(function), _) => call(sh, function, argv.get(1..).unwrap_or_default()),
+                (None, Some(builtin)) => builtin.run(sh, src, offset, &argv),
+                (None, None) => Ok(0),
+            };
+            restore(sh, saved);
+            result
+        });
+    }
     let saved = assign_temporary(sh, src, &assignments)?;
     trace(sh, &assignments, &argv);
-    let result = if let Some(function) = sh.functions.get(name).map(Rc::clone) {
-        redir::with_saved(sh, src, &redirects, false, |sh| {
-            call(sh, &function, argv.get(1..).unwrap_or_default())
-        })
-    } else if let Some(builtin) = builtin {
-        redir::with_saved(sh, src, &redirects, false, |sh| builtin.run(sh, src, offset, &argv))
-    } else {
-        let program = program(sh, &argv);
-        Ok(run_program(sh, src, offset, &program, &redirects, last))
-    };
+    let program = program(sh, &argv);
+    let result = Ok(run_program(sh, src, offset, &program, &redirects, last));
+    restore(sh, saved);
+    result
+}
+
+/// Puts the variables of `saved` back, last first.
+fn restore(sh: &mut Shell, saved: Saved) {
     for (var, old) in saved.into_iter().rev() {
         sh.restore_var(var, old);
     }
-    result
 }
 
 /// With `set -x`, writes the command to standard error after `PS4`: the assignments as they are

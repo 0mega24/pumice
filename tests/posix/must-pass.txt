@@ -467,3 +467,7 @@ kill/list
 kill/errors
 2.9.3/async-list
 2.2/dollar-single-unicode
+2.2/stdin-continuation
+2.5.3/lineno
+command/exec-redirect
+2.9.1/redirect-before-assignment
