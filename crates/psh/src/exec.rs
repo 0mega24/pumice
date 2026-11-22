@@ -402,7 +402,7 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     if let Some(text) = src.get(simple.span.start..simple.span.end)
         && text.contains("LINENO")
     {
-        let line = src[..simple.span.start].matches('\n').count() + 1;
+        let line = src.get(..simple.span.start).unwrap_or_default().matches('\n').count() + 1;
         // Not read-only: the assignment can not fail.
         let _ = sh.set_var(b"LINENO", line.to_string().into_bytes());
     }
