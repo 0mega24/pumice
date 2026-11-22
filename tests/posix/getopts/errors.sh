@@ -3,7 +3,7 @@ PATH=/nonexistent
 parse() {
     OPTIND=1
     while getopts "$@"; do
-        echo "opt=$opt arg=${OPTARG-unset} ind=$OPTIND"
+        echo "opt=$opt arg=${OPTARG:-none} ind=$OPTIND"
     done 2>/dev/null
     echo "end opt=$opt ind=$OPTIND"
 }

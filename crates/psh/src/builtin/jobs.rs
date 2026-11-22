@@ -27,7 +27,7 @@ pub(super) fn wait(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
         }
         return Ok(0);
     }
-    // An operand that is not a job leaves the status as it was, as in dash.
+    // An unknown pid counts as a process that exited with 127 (XCU `wait`).
     let mut status = 127;
     for operand in operands {
         let Some(pid) = parse_number(operand) else {
@@ -35,6 +35,7 @@ pub(super) fn wait(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
             return Ok(2);
         };
         let Some(index) = sh.jobs.iter().position(|job| job.pid == pid) else {
+            status = 127;
             continue;
         };
         match wait_job(sh, index)? {

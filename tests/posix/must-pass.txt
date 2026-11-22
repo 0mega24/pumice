@@ -467,3 +467,14 @@ kill/list
 kill/errors
 2.9.3/async-list
 2.2/dollar-single-unicode
+2.14/dashdash
+2.14/exec-dashdash-only
+2.14/declutil
+alias/print-name
+cd/errors-posix
+command/describe-path
+getopts/unset-optarg
+kill/fault
+read/delimiter
+trap/status-default
+trap/subst

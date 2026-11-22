@@ -7,7 +7,6 @@ use crate::shell::{Shell, is_name, report};
 /// What `getopts` does to `OPTARG`.
 #[derive(Debug, PartialEq, Eq)]
 enum Optarg {
-    Keep,
     Set(Vec<u8>),
     Unset,
 }
@@ -30,7 +29,7 @@ fn step(optstring: &[u8], words: &[Vec<u8>], word: usize, at: usize) -> Step {
     let silent = optstring.first() == Some(&b':');
     let letters = optstring.get(usize::from(silent)..).unwrap_or_default();
     let end =
-        |to| Step { value: b'?', optarg: Optarg::Keep, message: None, word: to, at: 0, end: true };
+        |to| Step { value: b'?', optarg: Optarg::Unset, message: None, word: to, at: 0, end: true };
     let Some(text) = words.get(word - 1) else {
         return end(word);
     };
@@ -46,19 +45,12 @@ fn step(optstring: &[u8], words: &[Vec<u8>], word: usize, at: usize) -> Step {
     let pos = at.max(1);
     let letter = text.get(pos).copied().unwrap_or(0);
     let shown = char::from(letter);
-    let mut next = Step {
-        value: letter,
-        optarg: Optarg::Set(Vec::new()),
-        message: None,
-        word,
-        at: pos + 1,
-        end: false,
-    };
+    let mut next =
+        Step { value: letter, optarg: Optarg::Unset, message: None, word, at: pos + 1, end: false };
     match letters.iter().position(|&b| b == letter && b != b':') {
         None if silent => (next.value, next.optarg) = (b'?', Optarg::Set(vec![letter])),
         None => {
             next.value = b'?';
-            next.optarg = Optarg::Unset;
             next.message = Some(format!("Illegal option -{shown}"));
         }
         Some(index) if letters.get(index + 1) == Some(&b':') => {
@@ -73,7 +65,6 @@ fn step(optstring: &[u8], words: &[Vec<u8>], word: usize, at: usize) -> Step {
                 (next.value, next.optarg) = (b':', Optarg::Set(vec![letter]));
             } else {
                 next.value = b'?';
-                next.optarg = Optarg::Unset;
                 next.message = Some(format!("No arg for -{shown} option"));
             }
         }
@@ -111,7 +102,6 @@ pub(super) fn getopts(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]
     let optind = next.word + usize::from(next.at > 0);
     let assigned = sh.set_var(name, vec![next.value]).and_then(|()| {
         match next.optarg {
-            Optarg::Keep => {}
             Optarg::Set(value) => sh.set_var(b"OPTARG", value)?,
             Optarg::Unset => sh.unset_var(b"OPTARG")?,
         }

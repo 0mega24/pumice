@@ -28,6 +28,8 @@ pub(crate) fn output(
             report(src, offset, format_args!("pipe: {}", sys::error_text(&err)));
             return 2;
         }
+        // `trap` in a command substitution still lists the traps of the shell (XCU 2.12).
+        sh.parent_traps.clone_from(&sh.traps);
         trap::in_child(sh, |sh| {
             program.commands.iter().try_fold(0, |_, list| run_list(sh, src, list))
         })

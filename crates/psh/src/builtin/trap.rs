@@ -10,13 +10,20 @@ use crate::sys::{self, Disposition};
 /// again. An action of `-`, or a first operand that is a condition, resets the conditions; an
 /// empty action ignores them. A bad condition stops with status 1, as in dash.
 pub(super) fn trap(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
+    let (print, args) = match args.split_first() {
+        Some((first, rest)) if first == b"-p" => (true, rest),
+        _ => (false, args),
+    };
     let args = match args.split_first() {
         Some((first, rest)) if first == b"--" => rest,
         _ => args,
     };
     let Some((first, rest)) = args.split_first() else {
-        return list(sh, src, offset);
+        return list(sh, src, offset, print, args);
     };
+    if print {
+        return list(sh, src, offset, print, args);
+    }
     let (action, conditions) = if rest.is_empty() || sys::signal_number(first).is_some() {
         (None, args)
     } else {
@@ -31,9 +38,11 @@ pub(super) fn trap(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
         let disposition = match action {
             None => {
                 drop(sh.traps.remove(&number));
+                drop(sh.parent_traps.remove(&number));
                 Disposition::Default
             }
             Some(action) => {
+                drop(sh.parent_traps.remove(&number));
                 drop(sh.traps.insert(number, action.clone()));
                 if action.is_empty() { Disposition::Ignore } else { Disposition::Catch }
             }
@@ -45,17 +54,40 @@ pub(super) fn trap(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
     0
 }
 
-/// Writes `trap -- 'action' NAME` for each trap, in signal number order.
-fn list(sh: &Shell, src: &str, offset: usize) -> u8 {
-    let mut numbers: Vec<i32> = sh.traps.keys().copied().collect();
-    numbers.sort_unstable();
+/// Writes `trap -- 'action' NAME` in signal number order: for the `names`, or for each trap, or
+/// with `-p` and no names for each condition, a default one as `-`. A subshell still lists the
+/// traps of its parent (XCU `trap`).
+fn list(sh: &Shell, src: &str, offset: usize, print: bool, names: &[Vec<u8>]) -> u8 {
+    let mut numbers = Vec::new();
+    for name in names {
+        let Some(number) = sys::signal_number(name) else {
+            let shown = String::from_utf8_lossy(name);
+            report(src, offset, format_args!("trap: {shown}: bad trap"));
+            return 1;
+        };
+        numbers.push(number);
+    }
+    if names.is_empty() {
+        numbers = if print {
+            std::iter::once(0).chain(sys::signals().map(|(number, _)| number)).collect()
+        } else {
+            sh.traps.keys().chain(sh.parent_traps.keys()).copied().collect()
+        };
+        numbers.sort_unstable();
+        numbers.dedup();
+    }
     let mut text = Vec::new();
     for number in numbers {
-        let (Some(action), Some(name)) = (sh.traps.get(&number), sys::signal_name(number)) else {
+        let action = sh.traps.get(&number).or_else(|| sh.parent_traps.get(&number));
+        let Some(name) = sys::signal_name(number) else { continue };
+        if action.is_none() && !print {
             continue;
-        };
+        }
         text.extend_from_slice(b"trap -- ");
-        quote(action, &mut text);
+        match action {
+            Some(action) => quote(action, &mut text),
+            None => text.push(b'-'),
+        }
         text.push(b' ');
         text.extend_from_slice(name.as_bytes());
         text.push(b'\n');
@@ -72,10 +104,18 @@ pub(crate) fn run_pending(sh: &mut Shell) -> Result<(), crate::shell::Flow> {
         };
         let text = String::from_utf8_lossy(action).into_owned();
         let status = sh.status;
-        script::run_text(sh, text)?;
+        run_action(sh, text, status)?;
         sh.status = status;
     }
     Ok(())
+}
+
+/// Runs a trap action; `exit` and `return` with no operand in it give `status`.
+fn run_action(sh: &mut Shell, text: String, status: u8) -> Exec {
+    let outer = sh.trap_status.replace(status);
+    let result = script::run_text(sh, text);
+    sh.trap_status = outer;
+    result
 }
 
 /// Runs `body` as the shell of a new child process: a subshell, a command substitution, an
@@ -93,6 +133,7 @@ pub(crate) fn in_child(sh: &mut Shell, body: impl FnOnce(&mut Shell) -> Exec) ->
         false
     });
     sh.jobs.clear();
+    sh.trap_status = None;
     let result = body(sh);
     exit(sh, result)
 }
@@ -105,7 +146,7 @@ pub(crate) fn exit(sh: &mut Shell, result: Exec) -> u8 {
         return status;
     };
     sh.status = status;
-    match script::run_text(sh, String::from_utf8_lossy(&action).into_owned()) {
+    match run_action(sh, String::from_utf8_lossy(&action).into_owned(), status) {
         Ok(_) => status,
         flow => child_status(flow),
     }

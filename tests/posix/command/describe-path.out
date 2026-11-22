@@ -1,0 +1,4 @@
+alias abc='echo ABC'
+echo absolute
+foo absolute
+cd

@@ -139,6 +139,11 @@ impl Builtin {
             argv
         };
         let operands = argv.get(1..).unwrap_or_default();
+        // `.` and `exec` accept `--` (XBD 12.2); eval, exit, return and shift do not, as in dash.
+        let operands = match operands.split_first() {
+            Some((first, rest)) if first == b"--" && matches!(self, Self::Dot | Self::Exec) => rest,
+            _ => operands,
+        };
         match self {
             Self::Break => leave(sh, src, offset, "break", operands, Flow::Break),
             Self::Colon | Self::True => Ok(0),
@@ -361,7 +366,7 @@ fn status_operand(
     args: &[Vec<u8>],
 ) -> Result<u8, Flow> {
     let Some(arg) = args.first() else {
-        return Ok(sh.status);
+        return Ok(sh.trap_status.unwrap_or(sh.status));
     };
     parse_status(arg).ok_or_else(|| {
         report(src, offset, format_args!("{name}: {}: bad number", String::from_utf8_lossy(arg)));

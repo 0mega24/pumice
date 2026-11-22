@@ -1,10 +1,10 @@
-opt=? arg=unset ind=2
-opt=a arg= ind=3
+opt=? arg=none ind=2
+opt=a arg=none ind=3
 end opt=? ind=3
-opt=? arg=unset ind=2
+opt=? arg=none ind=2
 end opt=? ind=2
 opt=? arg=x ind=2
-opt=a arg= ind=3
+opt=a arg=none ind=3
 end opt=? ind=3
 opt=: arg=b ind=2
 end opt=? ind=2

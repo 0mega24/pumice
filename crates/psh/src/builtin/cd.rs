@@ -11,7 +11,7 @@ use crate::sys;
 /// `cd [-L|-P] [dir]`: changes the folder and sets `PWD` and `OLDPWD`. `-` is `OLDPWD`. A `dir`
 /// that does not start with `/`, `.` or `..` is searched in the folders of `CDPATH` first.
 pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
-    let Some((letters, operands)) = options(src, offset, "cd", args, b"LP") else {
+    let Some((letters, operands)) = options(src, offset, "cd", args, b"LPe") else {
         return 2;
     };
     let var = |name: &[u8]| sh.var(name).unwrap_or_default().to_vec();
@@ -19,6 +19,11 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
     let print_new = dest == b"-";
     if print_new {
         dest = var(b"OLDPWD");
+    }
+    // An empty operand is an error (XCU `cd`, POSIX.1-2024); an empty `HOME` or `OLDPWD` is not.
+    if dest.is_empty() && operands.first().is_some_and(|operand| operand.is_empty()) {
+        report(src, offset, "cd: can't cd to ");
+        return 1;
     }
     if dest.is_empty() {
         dest = b".".to_vec();
@@ -45,7 +50,7 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
     let entered = candidates.into_iter().find_map(|(path, from_cdpath)| {
         // With -L dash goes to the logical path, which can differ from the path that `..` gives
         // after a link.
-        let target = if physical { path } else { logical(&before, &path) };
+        let target = if physical { Some(path) } else { logical(&before, &path) }?;
         let folder = Path::new(OsStr::from_bytes(&target));
         sys::chdir(folder).then_some((target, from_cdpath))
     });
@@ -59,37 +64,60 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
     } else {
         0
     };
-    set_exported(sh, b"OLDPWD", before);
-    set_exported(sh, b"PWD", new);
-    status
+    // A read-only `PWD` or `OLDPWD` makes `cd` fail (XBD 8.1).
+    let failed = [(&b"OLDPWD"[..], before), (b"PWD", new)]
+        .into_iter()
+        .filter(|(name, value)| !set_exported(sh, name, value.clone()))
+        .count();
+    if failed > 0 {
+        report(src, offset, "cd: PWD or OLDPWD is read only");
+    }
+    status.max(u8::from(failed > 0))
 }
 
-fn set_exported(sh: &mut Shell, name: &[u8], value: Vec<u8>) {
-    // A read-only variable keeps its value, as in dash.
-    if sh.set_var(name, value).is_ok()
-        && let Some(var) = sh.vars.get_mut(name)
-    {
+/// Sets and exports `name`. False when the variable is read only.
+fn set_exported(sh: &mut Shell, name: &[u8], value: Vec<u8>) -> bool {
+    if sh.set_var(name, value).is_err() {
+        return false;
+    }
+    if let Some(var) = sh.vars.get_mut(name) {
         var.exported = true;
     }
+    true
 }
 
 /// The path of `dest` from the folder `pwd`, with no `.` part, no empty part and no `dir/..`
-/// part, and with no check of links (XCU `cd`, step 8).
-fn logical(pwd: &[u8], dest: &[u8]) -> Vec<u8> {
+/// part. A component of `dest` before a `..` must be a folder, else `None` (XCU `cd`, step 8).
+fn logical(pwd: &[u8], dest: &[u8]) -> Option<Vec<u8>> {
     let start: &[u8] = if dest.starts_with(b"/") { b"" } else { pwd };
-    let mut parts = Vec::new();
-    for part in start.split(|&b| b == b'/').chain(dest.split(|&b| b == b'/')) {
-        match part {
-            b"" | b"." => {}
-            b".." => drop(parts.pop()),
-            _ => parts.push(part),
+    let mut parts: Vec<&[u8]> = Vec::new();
+    let mut base = 0;
+    for (from_dest, text) in [(false, start), (true, dest)] {
+        for part in text.split(|&b| b == b'/') {
+            match part {
+                b"" | b"." => {}
+                b".." => {
+                    if from_dest && parts.len() > base && !is_folder(&parts) {
+                        return None;
+                    }
+                    parts.pop();
+                    base = base.min(parts.len());
+                }
+                _ => parts.push(part),
+            }
         }
+        base = parts.len();
     }
     let mut path = parts.iter().flat_map(|part| [&b"/"[..], part]).collect::<Vec<_>>().concat();
     if path.is_empty() {
         path.push(b'/');
     }
-    path
+    Some(path)
+}
+
+fn is_folder(parts: &[&[u8]]) -> bool {
+    let path = parts.iter().flat_map(|part| [&b"/"[..], part]).collect::<Vec<_>>().concat();
+    Path::new(OsStr::from_bytes(&path)).is_dir()
 }
 
 /// `pwd [-L|-P]`: writes `PWD` when it names the folder (`-L`, the default), else the path from
