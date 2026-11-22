@@ -472,3 +472,4 @@ kill/errors
 2.6.5/split-quoted-empty
 2.6.2/operand-quotes
 2.13/pattern-expansion-backslash
+2.11/async-interrupt-trap
