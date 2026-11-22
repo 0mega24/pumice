@@ -21,7 +21,7 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
         dest = var(b"OLDPWD");
     }
     // An empty operand is an error (XCU `cd`, POSIX.1-2024); an empty `HOME` or `OLDPWD` is not.
-    if dest.is_empty() && operands.first().is_some_and(Vec::is_empty) {
+    if operands.first().is_some_and(Vec::is_empty) {
         report(src, offset, "cd: can't cd to ");
         return 1;
     }
@@ -65,14 +65,18 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
         0
     };
     // A read-only `PWD` or `OLDPWD` makes `cd` fail (XBD 8.1).
-    let failed = [(&b"OLDPWD"[..], before), (b"PWD", new)]
-        .into_iter()
-        .filter(|(name, value)| !set_exported(sh, name, value.clone()))
-        .count();
-    if failed > 0 {
-        report(src, offset, "cd: PWD or OLDPWD is read only");
+    let mut status = status;
+    for (name, value) in [(&b"OLDPWD"[..], before), (b"PWD", new)] {
+        if !set_exported(sh, name, value) {
+            report(
+                src,
+                offset,
+                format_args!("cd: {}: is read only", String::from_utf8_lossy(name)),
+            );
+            status = 1;
+        }
     }
-    status.max(u8::from(failed > 0))
+    status
 }
 
 /// Sets and exports `name`. False when the variable is read only.

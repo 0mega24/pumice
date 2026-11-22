@@ -3,3 +3,4 @@ trap 'echo x' USR1
 p=$(trap)
 echo "[$p]"
 trap -p USR1
+trap -p INT
