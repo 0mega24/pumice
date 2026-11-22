@@ -17,7 +17,3 @@ does this. dash does not: it runs its built-in `echo` with any `PATH`.
   `PATH` lookup for each call costs a system call for no gain.
 - The yash cases `simple-p` 172 and 207 test the POSIX rule. They have entries in `skip.txt` that name
   this record.
-
-## Consequences
-
-- A script that needs the rule can call `command -p` or set no `PATH` and use a path with a slash.
