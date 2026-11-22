@@ -127,16 +127,16 @@ fn run_loop(sh: &mut Shell, src: &mut Cow<'_, str>, mut eof: bool, show: bool) -
             substitute(sh, src.to_mut(), &mut done, span);
             continue;
         }
+        // The parser ends a word at a final `\<newline>`, but the next line may continue it.
+        let continued =
+            next.tokens.last().is_some_and(|token| token.kind == TokenKind::LineContinuation);
         match (next.errors.first(), next.command) {
+            _ if continued && !eof => {}
             (Some(err), _) if err.kind == ErrorKind::Incomplete && !eof => {}
             (Some(err), _) => {
                 report_line(err.line, format_args!("syntax error: {}", err.message));
                 return Err(Flow::Error(2));
             }
-            // The parser ends a word at a final `\<newline>`; the next line may continue it.
-            (None, Some(_))
-                if !eof
-                    && next.tokens.last().is_some_and(|t| t.kind == TokenKind::LineContinuation) => {}
             (None, Some(list)) => {
                 if show {
                     show_lines(sh, src, &mut shown, next.end);
