@@ -45,8 +45,11 @@ const ERRORS: &[(&str, &str)] = &[
     ("echo ${x:%%a}", "! 1:10 Unexpected expected `-`, `=`, `?` or `+` after `:`"),
     ("echo ${a.b}", "! 1:9 Unexpected expected `}` or a parameter operator, found `.b}`"),
     ("echo ${1x}", "! 1:8 Unexpected expected a parameter name, found `1x}`"),
+    ("echo ${", "! 1:8 Incomplete expected a parameter name, found end of input"),
+    ("echo ${x:", "! 1:10 Incomplete expected `-`, `=`, `?` or `+` after `:`"),
     ("echo ${x:-", "! 1:11 Incomplete expected `}`, found end of input"),
     ("echo ${x:-${y", "! 1:14 Incomplete expected `}` or a parameter operator, found end of input"),
+    ("echo ${x-'a}", "! 1:10 Incomplete unterminated single quote"),
 ];
 
 #[test]

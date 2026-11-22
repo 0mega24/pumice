@@ -19,8 +19,30 @@ fn trees() {
 }
 
 const ERRORS: &[(&str, &str)] = &[
+    ("( )", "! 1:3 Unexpected expected a command, found `)`"),
+    ("(a", "! 1:3 Incomplete expected `)`, found end of input"),
+    ("(", "! 1:2 Incomplete expected a command, found end of input"),
+    ("(a;;)", "! 1:3 Unexpected expected `)`, found `;;`"),
+    ("{ a;", "! 1:5 Incomplete expected `}`, found end of input"),
+    ("{ a; ) }", "! 1:6 Unexpected expected `}`, found `)`"),
+    ("if a; fi", "! 1:7 Unexpected expected `then`, found `fi`"),
+    ("if a", "! 1:5 Incomplete expected `then`, found end of input"),
+    ("if a; then b", "! 1:13 Incomplete expected `fi`, found end of input"),
+    ("until a; done", "! 1:10 Unexpected expected `do`, found `done`"),
+    ("while a; do b; fi", "! 1:16 Unexpected expected `done`, found `fi`"),
     ("for a=b in a; do :; done", "! 1:5 Unexpected invalid loop variable name"),
+    ("for ; do :; done", "! 1:5 Unexpected expected loop variable name, found `;`"),
     ("for x in a & do", "! 1:12 Unexpected expected `;` or a newline, found `&`"),
+    ("for", "! 1:4 Incomplete expected loop variable name, found end of input"),
+    ("for x", "! 1:6 Incomplete expected `do`, found end of input"),
+    ("for x in", "! 1:9 Incomplete expected `;` or a newline, found end of input"),
+    ("for x do :;", "! 1:12 Incomplete expected `done`, found end of input"),
+    ("case x in ) ;; esac", "! 1:11 Unexpected expected a pattern, found `)`"),
+    ("case in esac", "! 1:9 Unexpected expected `in`, found `esac`"),
+    ("case", "! 1:5 Incomplete expected a word, found end of input"),
+    ("case x", "! 1:7 Incomplete expected `in`, found end of input"),
+    ("case x in", "! 1:10 Incomplete expected a pattern, found end of input"),
+    ("case x in a)", "! 1:13 Incomplete expected `esac`, found end of input"),
 ];
 
 #[test]

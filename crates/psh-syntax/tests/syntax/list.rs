@@ -15,6 +15,8 @@ fn trees() {
 }
 
 const ERRORS: &[(&str, &str)] = &[
+    (";", "! 1:1 Unexpected expected a command, found `;`"),
+    ("!", "! 1:2 Incomplete expected a command, found end of input"),
     ("a )", "! 1:3 Unexpected expected a newline or `;`, found `)`"),
 ];
 

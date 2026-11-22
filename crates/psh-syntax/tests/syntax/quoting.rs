@@ -12,6 +12,9 @@ fn trees() {
 }
 
 const ERRORS: &[(&str, &str)] = &[
+    ("echo 'a\nb", "! 1:6 Incomplete unterminated single quote"),
+    ("echo \"a $(b)", "! 1:6 Incomplete unterminated double quote"),
+    ("echo $'a\\'", "! 1:6 Incomplete unterminated `$'`"),
 ];
 
 #[test]

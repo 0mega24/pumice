@@ -15,8 +15,16 @@ fn trees() {
 }
 
 const ERRORS: &[(&str, &str)] = &[
+    ("echo $(a", "! 1:9 Incomplete expected `)`, found end of input"),
+    ("echo $(case x in x) a;;", "! 1:24 Incomplete expected a pattern, found end of input"),
+    ("echo $(a ;; b)", "! 1:10 Unexpected expected a newline or `;`, found `;;`"),
+    ("echo `a", "! 1:6 Incomplete unterminated backquote"),
+    ("echo `a 'b`", "! 1:9 Unexpected unterminated single quote"),
+    ("echo `a $(b`", "! 1:12 Unexpected expected `)`, found end of input"),
+    ("echo `a \"b`", "! 1:9 Unexpected unterminated double quote"),
     ("echo `if a; then b`", "! 1:19 Unexpected expected `fi`, found end of input"),
     ("echo `a &&`", "! 1:11 Unexpected expected a command, found end of input"),
+    ("echo $((", "! 1:6 Incomplete unterminated arithmetic expansion"),
 ];
 
 #[test]
@@ -43,6 +51,7 @@ fn spans() {
 }
 
 const ARITHMETIC: &[(&str, &str)] = &[
+    ("${x", "! 1:4 Unexpected expected `}` or a parameter operator, found end of input"),
 ];
 
 #[test]

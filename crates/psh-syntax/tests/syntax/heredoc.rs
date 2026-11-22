@@ -26,6 +26,8 @@ fn trees() {
 }
 
 const ERRORS: &[(&str, &str)] = &[
+    ("cat <<EOF\n", "! 2:1 Incomplete here-document has no end line"),
+    ("cat <<EOF", "! 1:10 Incomplete here-document has no body"),
     (
         "cat <<EOF\n$(echo\nEOF\necho next\n",
         "[echo next] ! 3:1 Unexpected expected `)`, found end of input",

@@ -12,7 +12,14 @@ fn trees() {
 
 const ERRORS: &[(&str, &str)] = &[
     ("a-b() { :; }", "! 1:1 Unexpected invalid function name"),
+    ("f() ;", "! 1:5 Unexpected expected a compound command, found `;`"),
+    ("f( x) { :; }", "! 1:4 Unexpected expected `)`, found `x`"),
+    ("f()", "! 1:4 Incomplete expected a compound command, found end of input"),
+    ("f(", "! 1:3 Incomplete expected `)`, found end of input"),
+    ("f() { :;", "! 1:9 Incomplete expected `}`, found end of input"),
     ("f() (", "! 1:6 Incomplete expected a command, found end of input"),
+    (">x f() { :; }", "! 1:5 Unexpected expected a newline or `;`, found `(`"),
+    ("if() { :; }", "! 1:4 Unexpected expected a command, found `)`"),
 ];
 
 #[test]
