@@ -1,7 +1,7 @@
 use psh_syntax::{Modifier, ParamOp, Parameter, Span, Word};
 
-use super::expand;
-use crate::field::Field;
+use super::expand_param;
+use crate::expand::{Mode, Words};
 use crate::shell::{Flow, Shell};
 
 fn parameter(name: &str, modifier: Modifier) -> Parameter {
@@ -9,9 +9,9 @@ fn parameter(name: &str, modifier: Modifier) -> Parameter {
 }
 
 fn run(sh: &mut Shell, param: &Parameter) -> Result<Vec<u8>, Flow> {
-    let mut out = Field::default();
-    expand(sh, "", param, false, &mut out)?;
-    Ok(out.into_bytes())
+    let mut words = Words::default();
+    expand_param(sh, "", param, (false, Mode::Single), &mut words)?;
+    Ok(words.field.into_bytes())
 }
 
 fn trim(op: ParamOp) -> Modifier {

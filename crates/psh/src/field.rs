@@ -14,11 +14,14 @@ pub(crate) enum Origin {
 }
 
 /// An expanded field: bytes, the origin of each byte, and whether the word had a quoted part.
+/// `empty_quoted` has the byte offsets of the quoted parts that gave no byte (`""`), so that
+/// field splitting knows which of the new fields they belong to.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Field {
     bytes: Vec<u8>,
     origin: Vec<Origin>,
     quoted_part: bool,
+    empty_quoted: Vec<usize>,
 }
 
 impl Field {
@@ -28,12 +31,16 @@ impl Field {
         self.origin.resize(self.bytes.len(), origin);
         if origin == Origin::Quoted {
             self.quoted_part = true;
+            if bytes.is_empty() {
+                self.empty_quoted.push(self.bytes.len());
+            }
         }
     }
 
     /// Marks that the word had a quoted part, also when the part gave no byte (`""`).
     pub(crate) fn mark_quoted(&mut self) {
         self.quoted_part = true;
+        self.empty_quoted.push(self.bytes.len());
     }
 
     /// The bytes and their origins.
@@ -53,11 +60,15 @@ impl Field {
     /// keep the origins of their bytes.
     pub(crate) fn split(&self, ifs: &[u8]) -> Vec<Self> {
         let mut fields = Vec::new();
-        let mut current = Self { quoted_part: self.quoted_part, ..Self::default() };
+        let mut current = Self::default();
+        let mut marks = self.empty_quoted.iter().peekable();
         // True when white space just ended a field: a non-white-space separator after it is part
         // of the same separator.
         let mut after_space = false;
-        for (&byte, &origin) in self.bytes.iter().zip(&self.origin) {
+        for (index, (&byte, &origin)) in self.bytes.iter().zip(&self.origin).enumerate() {
+            while marks.next_if(|&&at| at <= index).is_some() {
+                current.quoted_part = true;
+            }
             if origin != Origin::Expanded || !ifs.contains(&byte) {
                 current.push(&[byte], origin);
                 after_space = false;
@@ -72,6 +83,9 @@ impl Field {
                 current.mark_quoted(); // keeps the empty field
                 fields.push(std::mem::take(&mut current));
             }
+        }
+        if marks.next().is_some() {
+            current.quoted_part = true;
         }
         if current.has_content() {
             fields.push(current);
@@ -92,11 +106,13 @@ impl Field {
     /// Appends `word`, the expansion of the word of `${v-word}`: unquoted bytes get the origin
     /// `Expanded`, so that field splitting reads them later. With `quoted`, all bytes are `Quoted`.
     pub(crate) fn append_word(&mut self, word: &Self, quoted: bool) {
+        let base = self.bytes.len();
         self.bytes.extend_from_slice(&word.bytes);
         self.origin.extend(word.origin.iter().map(|&o| {
             if quoted || o == Origin::Quoted { Origin::Quoted } else { Origin::Expanded }
         }));
         self.quoted_part |= word.quoted_part;
+        self.empty_quoted.extend(word.empty_quoted.iter().map(|at| base + at));
     }
 }
 

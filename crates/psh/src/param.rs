@@ -4,20 +4,21 @@ use std::fmt::Display;
 
 use psh_syntax::{Modifier, ParamOp, Parameter, Word};
 
-use crate::expand::expand_single;
+use crate::expand::{Mode, Words, expand, expand_single};
 use crate::field::{Field, Origin};
 use crate::pattern::Pattern;
 use crate::shell::{Flow, ReadOnly, Shell, report};
 
-/// Appends the expansion of `param` to `out`. `quoted` is true inside double quotes or a
+/// Appends the expansion of `param` to `words`. `quoted` is true inside double quotes or a
 /// here-document: the bytes are then not split and not pattern characters.
-pub(crate) fn expand(
+pub(crate) fn expand_param(
     sh: &mut Shell,
     src: &str,
     param: &Parameter,
-    quoted: bool,
-    out: &mut Field,
+    (quoted, mode): (bool, Mode),
+    words: &mut Words,
 ) -> Result<(), Flow> {
+    let out = &mut words.field;
     let origin = if quoted { Origin::Quoted } else { Origin::Expanded };
     match &param.modifier {
         Modifier::Plain => match sh.param(&param.name) {
@@ -36,7 +37,7 @@ pub(crate) fn expand(
         Modifier::Op { op, colon, word } => match op {
             ParamOp::Default => {
                 if !push_present(sh, param, *colon, origin, out) {
-                    out.append_word(&expand_single(sh, src, word)?, quoted);
+                    append_pieces(sh, src, word, (quoted, mode), words)?;
                 }
             }
             ParamOp::Assign => {
@@ -53,7 +54,7 @@ pub(crate) fn expand(
                 // Missing is unset, or with `colon` null. Like dash, `$@` and `$*` count as set
                 // when there are no positional parameters.
                 if !sh.param(&param.name).is_none_or(|value| *colon && value.is_empty()) {
-                    out.append_word(&expand_single(sh, src, word)?, quoted);
+                    append_pieces(sh, src, word, (quoted, mode), words)?;
                 }
             }
             ParamOp::SmallestPrefix
@@ -61,6 +62,25 @@ pub(crate) fn expand(
             | ParamOp::SmallestSuffix
             | ParamOp::LargestSuffix => trim(sh, src, param, *op, word, origin, out)?,
         },
+    }
+    Ok(())
+}
+
+/// Appends the expansion of the word of `${v-word}` or `${v+word}`. Where the result is not one
+/// field, a `"$@"` in the word keeps its field breaks.
+fn append_pieces(
+    sh: &mut Shell,
+    src: &str,
+    word: &Word,
+    (quoted, mode): (bool, Mode),
+    words: &mut Words,
+) -> Result<(), Flow> {
+    let inner = if mode == Mode::Single { Mode::Single } else { Mode::Pieces };
+    for (index, piece) in expand(sh, src, word, inner)?.iter().enumerate() {
+        if index > 0 {
+            words.done.push(std::mem::take(&mut words.field));
+        }
+        words.field.append_word(piece, quoted);
     }
     Ok(())
 }

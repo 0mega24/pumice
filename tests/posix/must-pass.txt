@@ -468,3 +468,5 @@ kill/errors
 2.9.3/async-list
 2.2/dollar-single-unicode
 2.6.1/tilde-home-edge
+2.6.2/at-in-word
+2.6.5/split-quoted-empty

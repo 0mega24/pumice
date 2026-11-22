@@ -4,3 +4,5 @@
 2.2/dollar-single-nul
 2.9.4/case-fallthrough-chain
 2.6.1/tilde-home-edge
+2.6.1/tilde-empty
+2.6.1/tilde-slash

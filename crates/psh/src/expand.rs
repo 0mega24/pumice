@@ -15,14 +15,18 @@ pub(crate) enum Mode {
     /// No field splitting and no pathname expansion, for assignment values, redirection targets
     /// and pattern words: one field. Its origins stay for the pattern matcher.
     Single,
+
+    /// For the word of `${v-word}` and `${v+word}`: the fields of `Fields` before field splitting,
+    /// so that `"$@"` in the word keeps its field breaks.
+    Pieces,
 }
 
 /// The fields of one word while its parts expand. A field break (`"$@"`) moves `field` to
 /// `done`.
 #[derive(Debug, Default)]
-struct Words {
-    done: Vec<Field>,
-    field: Field,
+pub(crate) struct Words {
+    pub(crate) done: Vec<Field>,
+    pub(crate) field: Field,
 }
 
 /// Expands `word`. An expansion error is written, and the result is the change of control flow.
@@ -54,7 +58,7 @@ fn expand_word(
         }
     }
     words.done.push(words.field);
-    if mode == Mode::Single {
+    if mode != Mode::Fields {
         return Ok(words.done);
     }
     let ifs = sh.var(b"IFS").unwrap_or(DEFAULT_IFS);
@@ -179,7 +183,7 @@ fn expand_part(
         WordPart::Parameter(p) if is_positional_list(p) => {
             expand_positional(sh, is_at(p), quoted, mode, words);
         }
-        WordPart::Parameter(p) => param::expand(sh, src, p, quoted, field)?,
+        WordPart::Parameter(p) => param::expand_param(sh, src, p, (quoted, mode), words)?,
         WordPart::CommandSubstitution(span, program) => {
             field.push(&subst::output(sh, src, span.start, program)?, origin(quoted));
         }
