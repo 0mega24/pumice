@@ -47,6 +47,30 @@ report_counts() {
 # Yash cases that need job control, though they start the shell with no -i or -m: M2 (0020).
 yash_m2=" builtins-p.tst:344 "
 
+# Yash files whose cases all start the shell with -i or -m: M2 (0020). They run only when the suites
+# hold "m2"; the slowest take minutes.
+yash_m2_files="
+    job-p sigstop3-p sigstop7-p sigcont3-p
+    sigcont4-p sigcont5-p sigcont6-p sigcont7-p sigcont8-p sighup3-p
+    sighup4-p sighup5-p sighup6-p sighup7-p sighup8-p sigint3-p
+    sigint4-p sigint5-p sigint6-p sigint7-p sigint8-p sigquit3-p
+    sigquit4-p sigquit5-p sigquit6-p sigquit7-p sigquit8-p sigterm3-p
+    sigterm4-p sigterm5-p sigterm6-p sigterm7-p sigterm8-p sigurg3-p
+    sigurg4-p sigurg5-p sigurg6-p sigurg7-p sigurg8-p sigtstp3-p
+    sigtstp4-p sigtstp7-p sigtstp8-p sigttin3-p sigttin4-p sigttin7-p
+    sigttin8-p sigttou3-p sigttou4-p sigttou7-p sigttou8-p
+"
+
+# Prints the names of the yash files to run.
+yash_files() {
+    for src in "$PUMICE_YASH_TESTS"/*-p.tst; do
+        name=${src##*/}
+        name=${name%.tst}
+        case " $suites " in *" m2 "*) ;; *) case " $(echo $yash_m2_files) " in *" $name "*) continue ;; esac ;; esac
+        is_skipped yash "$name" || echo "$name"
+    done
+}
+
 run_yash() {
     ydir=$work/yash
     mkdir "$ydir"
@@ -67,18 +91,18 @@ run_yash() {
     done
     export ydir psh dash_bin
     # A rolling pool: one slow test does not hold back the others.
-    for src in "$PUMICE_YASH_TESTS"/*-p.tst; do
-        name=${src##*/}
-        name=${name%.tst}
-        is_skipped yash "$name" && continue
-        cp "$src" "$ydir/$name.tst"
+    yash_files | while read -r name; do
+        # bg-p and fg-p hold one M1 case; their -m cases wait for the time limit, so without m2 they
+        # are blanked (line numbers stay the same).
+        case " $suites " in *" m2 "*) cut=0 ;; *) cut=1 ;; esac
+        case $name in
+        bg-p | fg-p) [ "$cut" = 1 ] && { awk '/^test_[a-zA-Z]+ .* -m$/ { cut = 1 } cut { if (/^__END__$/) cut = 0; print ""; next } { print }' "$PUMICE_YASH_TESTS/$name.tst" >"$ydir/$name.tst"; echo "$name"; continue; } ;;
+        esac
+        cp "$PUMICE_YASH_TESTS/$name.tst" "$ydir/$name.tst"
         echo "$name"
     done | xargs -P "$jobs" -n 1 "$here/yash-one.sh"
     p1=0 t1=0 p2=0 t2=0
-    for src in "$PUMICE_YASH_TESTS"/*-p.tst; do
-        name=${src##*/}
-        name=${name%.tst}
-        is_skipped yash "$name" && continue
+    for name in $(yash_files); do
         trs=$ydir/$name.trs
         [ -f "$trs" ] || { t1=$((t1 + 1)); continue; }
         # A skip.txt entry "yash <file>:<line>" leaves out one case of a file.
@@ -104,6 +128,19 @@ smoosh_m2=" builtin.jobs builtin.kill.jobs builtin.readonly.assign.interactive s
 
 run_smoosh() {
     smoosh_setup
+    ln -s "$psh" "$sdir/shells/tsut"
+    export here psh work limit_bin limit sdir TEST_UTIL PUMICE_SMOOSH_TESTS
+    # The cases run in a rolling pool; each prints "ok <name>" or "fail <name>".
+    for src in "$PUMICE_SMOOSH_TESTS"/shell/*.test; do
+        name=${src##*/}
+        name=${name%.test}
+        is_skipped smoosh "$name" || echo "$name"
+    done | xargs -P "$jobs" -n 1 sh -c '. "$here/smoosh.sh"; if smoosh_one "$psh" "$1"; then echo "ok $1"; else echo "fail $1"; fi' _ >"$work/smoosh.res"
+    # A case that depends on free process IDs (kill -s 0 $(($$+5))) can fail when the pool runs; the
+    # failures run once more, one at a time.
+    for name in $(sed -n 's/^fail //p' "$work/smoosh.res"); do
+        if smoosh_one "$psh" "$name"; then echo "ok $name" >>"$work/smoosh.res"; fi
+    done
     spass=0 stotal=0 rpass=0 rtotal=0 r2pass=0 r2total=0
     for src in "$PUMICE_SMOOSH_TESTS"/shell/*.test; do
         name=${src##*/}
@@ -117,7 +154,7 @@ run_smoosh() {
             *) inref=1; rtotal=$((rtotal + 1)) ;;
             esac
         fi
-        if smoosh_one "$psh" "$name"; then
+        if grep -qx "ok $name" "$work/smoosh.res"; then
             spass=$((spass + 1))
             rpass=$((rpass + inref))
             r2pass=$((r2pass + inref2))
@@ -131,28 +168,17 @@ run_smoosh() {
 run_own() {
     odir=$work/own
     mkdir "$odir"
-    opass=0 ototal=0
+    export odir psh limit_bin limit
     for src in "$here"/*/*.sh; do
         [ -f "$src" ] || continue
         base=${src%.sh}
         name=${base#"$here"/}
         is_skipped own "$name" && continue
-        ototal=$((ototal + 1))
-        want_ec=$(cat "$base.status" 2>/dev/null) || continue
-        rm -rf "$odir/run"
-        mkdir "$odir/run"
-        (
-            cd "$odir/run" || exit 1
-            "$limit_bin" "$limit" "$psh" "$src" >"$odir/out" 2>"$odir/err" </dev/null
-            echo $? >"$odir/ec"
-        )
-        good=1
-        [ "$(cat "$odir/ec")" = "$want_ec" ] || good=0
-        cmp -s "$base.out" "$odir/out" || good=0
-        if [ -f "$base.stderr" ] && [ ! -s "$odir/err" ]; then good=0; fi
-        [ "$good" -eq 1 ] || echo "fail: own $name" >&2
-        opass=$((opass + good))
-    done
+        echo "$name"
+    done | xargs -P "$jobs" -n 1 "$here/own-one.sh" "$here" >"$odir/res"
+    ototal=$(wc -l <"$odir/res")
+    opass=$(grep -c '^ok ' "$odir/res")
+    grep '^fail ' "$odir/res" | sed 's/^fail /fail: own /' | sort >&2
     report_counts "$opass" "$ototal"
 }
 
@@ -160,7 +186,7 @@ line() {
     awk -v n="$1" -v p="$2" -v t="$3" 'BEGIN { printf "%-8s %d/%d  %.1f%%\n", n, p, t, (t ? 100 * p / t : 0) }'
 }
 
-# PSH_POSIX_SUITES picks the suites to run, for example "own".
+# PSH_POSIX_SUITES picks the suites to run, for example "own"; "m2" adds the M2 yash files.
 suites=${PSH_POSIX_SUITES:-yash smoosh own}
 y1p=0 y1t=0 y2p=0 y2t=0 sp=0 st=0 rp=0 rt=0 r2p=0 r2t=0 op=0 ot=0
 case " $suites " in *" yash "*) echo "run.sh: yash (jobs $jobs)" >&2; set -- $(run_yash); y1p=$1 y1t=$2 y2p=$3 y2t=$4 ;; esac
@@ -168,7 +194,10 @@ case " $suites " in *" smoosh "*) echo "run.sh: smoosh (jobs $jobs)" >&2; set --
 case " $suites " in *" own "*) echo "run.sh: own (jobs $jobs)" >&2; set -- $(run_own); op=$1 ot=$2 ;; esac
 
 line yash-m1 "$y1p" "$y1t"
-line yash-m2 "$y2p" "$y2t"
+case " $suites " in
+*" m2 "*) line yash-m2 "$y2p" "$y2t" ;;
+*) y2p=0 y2t=0; echo "yash-m2  not run (the M2 files; add m2 to PSH_POSIX_SUITES)" ;;
+esac
 line smoosh "$sp" "$st"
 line target "$rp" "$rt"
 line target-m2 "$r2p" "$r2t"

@@ -25,20 +25,22 @@ smoosh_one() {
     base=${src%.test}
     want_ec=0
     [ -s "$base.ec" ] && want_ec=$(cat "$base.ec")
-    tdir=$sdir/run
+    # One scratch folder for each test, so tests can run in parallel.
+    tdir=$sdir/run.$2
     rm -rf "$tdir"
     mkdir "$tdir"
+    # The link stays when it is right already: parallel runs share it.
+    [ "$(readlink "$sdir/shells/tsut")" = "$1" ] || ln -sf "$1" "$sdir/shells/tsut"
     (
         cd "$tdir" || exit 1
-        ln -sf "$1" "$sdir/shells/tsut"
         TEST_SHELL=tsut
         export TEST_SHELL
-        "$limit_bin" "$limit" "$1" "$src" >"$sdir/out" 2>"$sdir/err" </dev/null
-        echo $? >"$sdir/ec"
+        "$limit_bin" "$limit" "$1" "$src" >"$tdir.out" 2>"$tdir.err" </dev/null
+        echo $? >"$tdir.ec"
     )
     rm -rf "$tdir"
-    [ "$(cat "$sdir/ec")" = "$want_ec" ] || return 1
-    if [ -f "$base.out" ]; then cmp -s "$base.out" "$sdir/out" || return 1; fi
-    if [ -f "$base.err" ]; then cmp -s "$base.err" "$sdir/err" || return 1; fi
+    [ "$(cat "$tdir.ec")" = "$want_ec" ] || return 1
+    if [ -f "$base.out" ]; then cmp -s "$base.out" "$tdir.out" || return 1; fi
+    if [ -f "$base.err" ]; then cmp -s "$base.err" "$tdir.err" || return 1; fi
     return 0
 }

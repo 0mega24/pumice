@@ -39,7 +39,9 @@ Runner:
 - `tests/posix/run.sh`, POSIX sh, run with dash. `make posix` runs it against `PSH` (default
   `target/debug/psh`) and prints the pass rate of each suite. It exits 0 only when `yash-m1`, `target` and
   `own` are at 100% (the M1 exit check); the M2 lines have their own gate at the M2 exit.
-- Each test runs under `timeout 10`. A timeout is a failure.
+- Each test runs under a 10 s limit. A timeout is a failure. The yash, smoosh and own cases run in
+  parallel (`PSH_POSIX_JOBS`, default `nproc`); a smoosh case that fails runs once more alone, because
+  `kill -s 0 $(($$+5))` depends on free process IDs.
 - `make posix` is not in `make check` until the M1 exit check passes.
 
 Skips:
@@ -61,6 +63,10 @@ yash scope:
   the POSIX behavior, and yash does not have it yet.
 - Yash cases that need job control but start the shell with no `-i` or `-m` count for M2. `yash_m2` in
   `run.sh` names them (`builtins-p.tst:344`).
+- A yash file whose cases are all M2 (`yash_m2_files` in `run.sh`, about 50 files; `sigstop3-p` alone takes
+  320 s) runs only when `PSH_POSIX_SUITES` holds `m2` (`PSH_POSIX_SUITES="yash smoosh own m2"`). Without
+  it, the `yash-m2` line says the M2 files did not run. `bg-p` and `fg-p` hold one M1 case each; without
+  `m2` their `-m` cases are blanked.
 
 smoosh target:
 
