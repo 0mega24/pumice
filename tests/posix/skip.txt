@@ -25,3 +25,5 @@ yash return-p:148
 yash simple-p:172
 # spec/decisions/0027: psh runs pwd as a built-in with no PATH search, as dash does; XCU 2.9.1.4 requires the search.
 yash simple-p:207
+# XCU 2.8.1: an error in the special built-in set (an invalid option) makes a non-interactive shell exit, here with status 2; the test expects 0.
+smoosh builtin.trap.exitcode
