@@ -91,6 +91,8 @@ fn startup_variables() {
     let cases = [
         (link.to_owned(), link),
         ("/".to_owned(), physical),
+        // Same device, other inode: a mutant that ORs the two tests keeps it.
+        (dir.0.parent().expect("parent").to_str().expect("UTF-8 path").to_owned(), physical),
         ("link".to_owned(), physical),
         (format!("{link}/."), physical),
         (format!("{link}/../link"), physical),
