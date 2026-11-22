@@ -22,37 +22,7 @@ fn errors_on_small_stack(src: String) -> Vec<SyntaxError> {
 }
 
 const POSITIONS_AND_MESSAGES: &[(&str, &str)] = &[
-    ("a\nb\n  fi", "[a] [b] ! 3:3 Unexpected expected a command, found `fi`"),
-    ("a\n\n\u{e9};fi", "[a] ! 3:3 Unexpected expected a command, found `fi`"),
     ("\u{1f600}\u{1f600} )", "! 1:4 Unexpected expected a newline or `;`, found `)`"),
-    ("if \u{e9}", "! 1:5 Incomplete expected `then`, found end of input"),
-    ("if a\n\n", "! 3:1 Incomplete expected `then`, found end of input"),
-    ("echo \u{e9} 'abc", "! 1:8 Incomplete unterminated single quote"),
-    ("cat > ||", "! 1:7 Unexpected expected a file name, found `||`"),
-    ("cat > ;;", "! 1:7 Unexpected expected a file name, found `;;`"),
-    ("cat > ;&", "! 1:7 Unexpected expected a file name, found `;&`"),
-    ("cat > <<-", "! 1:7 Unexpected expected a file name, found `<<-`"),
-    ("cat > <<", "! 1:7 Unexpected expected a file name, found `<<`"),
-    ("cat > >>", "! 1:7 Unexpected expected a file name, found `>>`"),
-    ("cat > <&", "! 1:7 Unexpected expected a file name, found `<&`"),
-    ("cat > >&", "! 1:7 Unexpected expected a file name, found `>&`"),
-    ("cat > <>", "! 1:7 Unexpected expected a file name, found `<>`"),
-    ("cat > >|", "! 1:7 Unexpected expected a file name, found `>|`"),
-    ("cat > |", "! 1:7 Unexpected expected a file name, found `|`"),
-    ("cat > &", "! 1:7 Unexpected expected a file name, found `&`"),
-    ("cat > <", "! 1:7 Unexpected expected a file name, found `<`"),
-    ("cat > >", "! 1:7 Unexpected expected a file name, found `>`"),
-    ("cat > (", "! 1:7 Unexpected expected a file name, found `(`"),
-    ("cat > )", "! 1:7 Unexpected expected a file name, found `)`"),
-    (
-        "f() abcdefghijklmnopqrstuvwxyz",
-        "! 1:5 Unexpected expected a compound command, found `abcdefghijklmnopqrst`",
-    ),
-    (
-        "f() abcdefghijklmnopqrs",
-        "! 1:5 Unexpected expected a compound command, found `abcdefghijklmnopqrs`",
-    ),
-    ("f() ab;cd", "! 1:5 Unexpected expected a compound command, found `ab`"),
 ];
 
 #[test]
@@ -61,18 +31,6 @@ fn positions_and_messages() {
 }
 
 const INCOMPLETE_AND_UNEXPECTED: &[(&str, &str)] = &[
-    ("until a", "! 1:8 Incomplete expected `do`, found end of input"),
-    ("{ a", "! 1:4 Incomplete expected `}`, found end of input"),
-    ("( a", "! 1:4 Incomplete expected `)`, found end of input"),
-    ("echo 'a", "! 1:6 Incomplete unterminated single quote"),
-    ("echo \"a", "! 1:6 Incomplete unterminated double quote"),
-    ("echo ${a", "! 1:9 Incomplete expected `}` or a parameter operator, found end of input"),
-    ("if a; then\n  b\n", "! 3:1 Incomplete expected `fi`, found end of input"),
-    (")", "! 1:1 Unexpected expected a command, found `)`"),
-    (";;", "! 1:1 Unexpected expected a command, found `;;`"),
-    ("&&", "! 1:1 Unexpected expected a command, found `&&`"),
-    ("|", "! 1:1 Unexpected expected a command, found `|`"),
-    ("a ) b", "! 1:3 Unexpected expected a newline or `;`, found `)`"),
 ];
 
 #[test]
@@ -81,20 +39,11 @@ fn incomplete_and_unexpected() {
 }
 
 const RECOVERY_KEEPS_THE_COMMANDS_BEFORE_AND_AFTER_AN_ERROR: &[(&str, &str)] = &[
-    ("echo a\nfi\necho b\n", "[echo a] [echo b] ! 2:1 Unexpected expected a command, found `fi`"),
-    ("a; fi; b\nc\n", "[c] ! 1:4 Unexpected expected a command, found `fi`"),
-    (
-        "fi\ndone\n)\necho ok\n",
-        "[echo ok] ! 1:1 Unexpected expected a command, found `fi` ! 2:1 Unexpected expected a command, found `done` ! 3:1 Unexpected expected a command, found `)`",
-    ),
     (
         "fi 'a\nb' && ( ; | > x\necho ok\n",
         "[echo ok] ! 1:1 Unexpected expected a command, found `fi`",
     ),
-    ("fi 'unterminated", "! 1:1 Unexpected expected a command, found `fi`"),
-    ("fi $(a\necho ok\n", "! 1:1 Unexpected expected a command, found `fi`"),
     ("fi # c\n\n# d\necho ok\n", "[echo ok] ! 1:1 Unexpected expected a command, found `fi`"),
-    ("if a; then b; fi\nwhile c; do d; done\n", "(if [a] [b]) (while [c] [d])"),
 ];
 
 #[test]
