@@ -1,6 +1,17 @@
 test_tool = "nextest"
 exclude_re = []
 
+# Only the critical modules need zero missed mutants (spec/decisions/0028).
+examine_globs = [
+    "crates/psh-syntax/src/parse/**",
+    "crates/psh/src/arith.rs",
+    "crates/psh/src/field.rs",
+    "crates/psh/src/pattern.rs",
+    "crates/psh/src/glob.rs",
+    "crates/psh/src/redir.rs",
+    "crates/psh/src/sys.rs",
+]
+
 # Lints at deny level would make mutants unviable (a mutant often leaves an unused item).
 cap_lints = true
 

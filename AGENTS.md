@@ -58,7 +58,9 @@ Contracts that must not break:
 - The minimal build (no `data` feature) has no SQL or table dependencies.
 - The static musl binaries must build for x86_64 and aarch64.
 - Code and test quality rules are in spec/decisions/0006: `#[expect]` with a reason, never `#[allow]`; no
-  `pub` beyond `pub(crate)`; extract at the third copy; zero missed mutants in changed lines.
+  `pub` beyond `pub(crate)`; extract at the third copy.
+- Each test needs a reason: behavior a user sees, or an invariant of a critical module. Zero missed
+  mutants only in the critical modules (spec/decisions/0028, `.cargo/mutants.toml`).
 - Comments say why, never history, origin or process (spec/decisions/0007). `make comments` checks words.
 
 Lean rules (every brief and worker; the report gives net source and test lines):
@@ -86,7 +88,7 @@ A decision record is necessary before you:
   to `main` (0025); a red run after a merge gets a fix commit.
 - Worktrees: one `tdm` space per topic and per worker (`tdm new <id> pumice`), branch `<id>`. Builds and
   workers run on dev-02.
-- Workers also run `make mutants` (zero missed) once, at the end.
+- Workers also run `make mutants` (zero missed in the critical modules) once, at the end.
 - A brief that adds a feature also fills its Proof cell in docs/v1-checklist.md.
 - Static builds (`.#psh-static-*`) run before a release or when a brief touches `flake.nix` or C dependencies.
 

@@ -1,6 +1,6 @@
 # 0006: Lints, formatting and test quality
 
-Status: accepted, 2026-11-15. Changed 2026-11-16: test time budget.
+Status: accepted, 2026-11-15. Changed 2026-11-16: test time budget. Changed 2026-11-22: 0028 limits mutants to critical modules.
 
 ## Context
 
