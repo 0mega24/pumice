@@ -21,3 +21,7 @@ yash return-p:296
 yash shift-p:88
 # XCU return: the pre-trap $? is the default only when return ends the trap action itself, not a function that the trap called.
 yash return-p:148
+# spec/decisions/0027: psh runs echo as a built-in with no PATH search, as dash does; XCU 2.9.1.4 requires the search.
+yash simple-p:172
+# spec/decisions/0027: psh runs pwd as a built-in with no PATH search, as dash does; XCU 2.9.1.4 requires the search.
+yash simple-p:207
