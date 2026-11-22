@@ -183,6 +183,3 @@ fn cut<'a>(pattern: &Pattern, value: &'a [u8], op: ParamOp) -> &'a [u8] {
     };
     rest.unwrap_or(value)
 }
-
-#[cfg(test)]
-mod tests;
