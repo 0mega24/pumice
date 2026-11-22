@@ -96,8 +96,12 @@ fn list(sh: &Shell, src: &str, offset: usize, print: bool, names: &[Vec<u8>]) ->
 }
 
 /// Runs the actions of the signals that arrived. `$?` is the same after each action as before
-/// it. An `exit` or `return` in an action goes up to the caller.
+/// it. An `exit` or `return` in an action goes up to the caller. While an action runs, a new
+/// signal waits for the loop of the outer call: nested actions would overflow the stack in a storm.
 pub(crate) fn run_pending(sh: &mut Shell) -> Result<(), crate::shell::Flow> {
+    if sh.trap_status.is_some() {
+        return Ok(());
+    }
     while let Some(number) = sys::take_signal() {
         let Some(action) = sh.traps.get(&number).filter(|action| !action.is_empty()) else {
             continue;
