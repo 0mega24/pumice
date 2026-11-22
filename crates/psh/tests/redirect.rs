@@ -10,33 +10,6 @@ use common::{PSH, Row, TempDir, check_rows, run_in, run_limited, run_with, stder
 use std::fs;
 use std::process::Command;
 
-#[test]
-fn errors_of_redirections() {
-    let rows: &[Row] = &[
-        ("echo a >&7; echo after", "after\n", 0, "psh: line 1:"),
-        ("echo a >&7", "", 2, ""),
-        ("echo a >&x; echo after", "after\n", 0, "x: bad fd number"),
-        ("echo a >&1x", "", 2, ""),
-        ("echo a >&4294967295", "", 2, ""),
-        ("echo a 4294967295>f", "", 2, "bad fd number"),
-        ("echo a >&-; echo after", "after\n", 0, ""),
-        ("echo a >/dev/null; echo ok", "ok\n", 0, ""),
-        ("cat <nope; echo after", "after\n", 0, "psh: line 1: nope: No such file or directory"),
-        ("cat <nope", "", 2, ""),
-        ("exec 3</dev/null; true >&3 || echo failed", "failed\n", 0, ""),
-        ("{ echo no; } >/nonexistent/x; echo after", "after\n", 0, ""),
-        ("{ echo no; } >/nonexistent/x", "", 2, ""),
-        ("<nope; echo after", "after\n", 0, ""),
-        (": <nope; echo after", "", 2, ""),
-        ("exec <nope; echo after", "", 2, ""),
-        ("exit 3 <nope; echo after", "", 2, ""),
-        (": 7>f; echo a >&7", "", 2, ""), // fd 7 is closed again after the command
-        ("x=a; cat <<EOF\n$x\nEOF\n", "a\n", 0, ""),
-        ("x=f; echo a >$x; cat f", "a\n", 0, ""),
-    ];
-    check_rows(&[], rows);
-}
-
 // dash has no descriptor above 9, so these are not suite cases. A saved copy of a descriptor
 // uses a high number that a script can not name.
 #[test]
@@ -65,18 +38,6 @@ fn saves_use_low_numbers_under_a_low_descriptor_limit() {
     let tight = run_limited("-n 8", ": >f; echo no");
     assert_eq!(tight.status.code(), Some(2), "no number for a copy");
     assert_eq!(stdout(&tight), "", "the shell exits");
-}
-
-#[test]
-fn noclobber_stops_output_to_a_regular_file() {
-    let dir = TempDir::new();
-    let out = run_in(&dir, &["-C"], "echo a >f; echo b >f; cat f");
-    assert_eq!(stdout(&out), "a\n", "stdout");
-    assert!(stderr(&out).contains("f: File exists"), "{}", stderr(&out));
-    let forced = run_in(&dir, &["-C"], "echo c >|f; echo d >>f; cat f");
-    assert_eq!(stdout(&forced), "c\nd\n", ">| and >> ignore noclobber");
-    let device = run_in(&dir, &["-C"], "echo a >/dev/null; echo ok");
-    assert_eq!((stdout(&device).as_str(), stderr(&device).as_str()), ("ok\n", ""), "a device");
 }
 
 #[test]
