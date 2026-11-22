@@ -6,3 +6,4 @@
 2.6.1/tilde-home-edge
 2.6.1/tilde-empty
 2.6.1/tilde-slash
+2.3/alias-compound-words

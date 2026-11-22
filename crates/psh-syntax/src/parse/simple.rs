@@ -1,5 +1,5 @@
 use crate::error::ErrorKind;
-use crate::parse::lexer::{Op, PResult, Parser};
+use crate::parse::lexer::{Op, PResult, Parser, RESERVED};
 use crate::parse::span_of;
 use crate::parse::word::{WordMode, word_from_parts};
 use crate::token::{Span, TokenKind};
@@ -25,7 +25,7 @@ impl Parser<'_> {
                 self.progress(before)?;
                 continue;
             }
-            self.alias_word(!command_name)?;
+            self.alias_word(!command_name, &RESERVED)?;
             let Some(word) = self.word()? else { break };
             if items.is_empty() {
                 self.skip_space();
@@ -84,7 +84,7 @@ impl Parser<'_> {
         if let Some(operator) = self.peek_operator() {
             self.eat_operator(operator);
         }
-        self.skip_space();
+        self.alias_word(false, &[])?;
         let Some(target) = self.word()? else {
             let what = if op.is_some() { "a file name" } else { "a here-document delimiter" };
             return Err(self.expected(what));
