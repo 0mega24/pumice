@@ -89,6 +89,3 @@ fn number(rest: &[u8], radix: u32, max: usize) -> (Option<u32>, usize) {
     }
     ((used > 0).then_some(value), used)
 }
-
-#[cfg(test)]
-mod tests;

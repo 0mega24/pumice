@@ -92,6 +92,7 @@
 2.2/backslash-newline
 2.2/dollar-single
 2.2/dollar-single-escapes
+2.2/dollar-single-edges
 2.2/dollar-single-field
 2.2/dollar-single-join
 2.2/dollar-single-nul
