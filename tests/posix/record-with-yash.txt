@@ -29,3 +29,4 @@ hash/stale-entry
 2.14/dot-unreadable
 trap/subshell-lists-parent
 2.9.4/subshell-break
+hash/hashall-function

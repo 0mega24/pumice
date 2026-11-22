@@ -505,3 +505,4 @@ trap/subshell-lists-parent
 2.9.1/redirect-only-subshell
 alias/continuation
 hash/stale-entry
+hash/hashall-function

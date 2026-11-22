@@ -227,9 +227,54 @@ fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
                 report(src, definition.span.start, "syntax error: Bad function name");
                 return Err(Flow::Exit(2));
             }
+            if sh.options.hashall {
+                hash_commands(sh, &definition.body);
+            }
             let function = Function { body: (*definition.body).clone(), src: shared_src(sh, src) };
             drop(sh.functions.insert(definition.name.as_bytes().to_vec(), Rc::new(function)));
             Ok(0)
+        }
+    }
+}
+
+/// With `set -h`, looks up the programs that `body` names with a literal word when the function is
+/// defined, so that `hash` lists them (XCU `set`).
+fn hash_commands(sh: &mut Shell, body: &CompoundCommand) {
+    let lists: Vec<&List> = match &body.kind {
+        CompoundKind::BraceGroup(list) | CompoundKind::Subshell(list) => vec![list],
+        CompoundKind::For(clause) => vec![&clause.body],
+        CompoundKind::Case(clause) => clause.items.iter().filter_map(|i| i.body.as_ref()).collect(),
+        CompoundKind::If(clause) => {
+            let elifs = clause.elifs.iter().flat_map(|(cond, then)| [cond, then]);
+            [&clause.condition, &clause.then_body]
+                .into_iter()
+                .chain(elifs)
+                .chain(&clause.else_body)
+                .collect()
+        }
+        CompoundKind::While(clause) | CompoundKind::Until(clause) => {
+            vec![&clause.condition, &clause.body]
+        }
+    };
+    for item in lists.iter().flat_map(|list| &list.items) {
+        let rest = item.and_or.rest.iter().map(|(_, pipeline)| pipeline);
+        for command in std::iter::once(&item.and_or.first).chain(rest).flat_map(|p| &p.commands) {
+            match command {
+                Command::Simple(simple) => {
+                    let name = simple.items.iter().find_map(|part| match part {
+                        SimpleItem::Word(Word { parts, .. }) => Some(parts),
+                        SimpleItem::Assignment(_) | SimpleItem::Redirect(_) => None,
+                    });
+                    if let Some([WordPart::Literal(_, name)]) = name.map(Vec::as_slice)
+                        && Builtin::find(name.as_bytes()).is_none()
+                        && !sh.functions.contains_key(name.as_bytes())
+                    {
+                        drop(search(sh, name.as_bytes()));
+                    }
+                }
+                Command::Compound(compound) => hash_commands(sh, compound),
+                Command::Function(_) => {}
+            }
         }
     }
 }
