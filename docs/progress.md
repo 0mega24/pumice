@@ -22,3 +22,4 @@ Dated log, newest last. One line for each session.
 - 2026-11-20: Lean audit (0015, Codex) and cleanup (0016) merged: -17 source, -113 test lines; Rust source about 8,400 lines.
 - 2026-11-22: Brief 0017 merged (three parallel jobs on dev-02): yash-m1 99.2% (3995/4026), smoosh target 86.8%, own 499/499. 31 yash-m1 and 21 smoosh-target cases left. Rust source about 8,750 lines.
 - 2026-11-22: Brief 0018 merged; M1 exit check passes (dev-02): yash-m1 4009/4009, smoosh target 153/153, own 514/514. Decision 0027 (dash behavior for built-ins without a PATH search). Rust source 8,981 lines (soft limit 75,000). Open: psh-zxr (one SIGSEGV in wait/trapped-signal).
+- 2026-11-22: Decision 0028 (each test needs a reason; mutants only in critical modules). Brief 0019 merged: make posix 6:02 -> 0:31 (M2-only yash files run with PSH_POSIX_SUITES=m2; smoosh and own in parallel), make test 11.6 -> 4.9 s, -372 test lines.
