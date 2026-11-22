@@ -1,4 +1,4 @@
-use crate::common::{check, check_spans, show, tokens};
+use crate::common::{check, check_spans, show};
 
 const TREES: &[(&str, &str)] = &[
     (r#"echo "\$ \` \" \\ \a \'""#, r#"[echo (dq \$ " " \` " " \" " " \\ " \\a \\'")]"#),
@@ -22,17 +22,7 @@ fn errors() {
     check(show, ERRORS);
 }
 
-const TOKENS_OF_QUOTES: &[(&str, &str)] = &[
-];
-
-#[test]
-fn tokens_of_quotes() {
-    check(tokens, TOKENS_OF_QUOTES);
-}
-
-const SPANS: &[(&str, &str, &[&str])] = &[
-    ("echo \"a\nb\\\nc\"", "dq", &["\"a\nb\\\nc\""]),
-];
+const SPANS: &[(&str, &str, &[&str])] = &[("echo \"a\nb\\\nc\"", "dq", &["\"a\nb\\\nc\""])];
 
 #[test]
 fn spans() {

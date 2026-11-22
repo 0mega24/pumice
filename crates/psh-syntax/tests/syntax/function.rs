@@ -27,9 +27,8 @@ fn errors() {
     check(show, ERRORS);
 }
 
-const SPANS: &[(&str, &str, &[&str])] = &[
-    ("f() { :; } >out 2>&1", "fn", &["f() { :; } >out 2>&1"]),
-];
+const SPANS: &[(&str, &str, &[&str])] =
+    &[("f() { :; } >out 2>&1", "fn", &["f() { :; } >out 2>&1"])];
 
 #[test]
 fn spans() {

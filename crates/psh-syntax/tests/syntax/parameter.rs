@@ -57,9 +57,8 @@ fn errors() {
     check(show, ERRORS);
 }
 
-const TOKENS_OF_PARAMETERS: &[(&str, &str)] = &[
-    ("echo $name $1 $@", "Word:echo _ Parameter:$name _ Parameter:$1 _ Parameter:$@"),
-];
+const TOKENS_OF_PARAMETERS: &[(&str, &str)] =
+    &[("echo $name $1 $@", "Word:echo _ Parameter:$name _ Parameter:$1 _ Parameter:$@")];
 
 #[test]
 fn tokens_of_parameters() {

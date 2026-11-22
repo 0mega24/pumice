@@ -1,4 +1,4 @@
-use crate::common::{check, check_spans, show, tokens};
+use crate::common::{check, check_spans, show};
 
 const TREES: &[(&str, &str)] = &[
     ("cmd >> target", "[cmd (>> target)]"),
@@ -31,17 +31,7 @@ fn errors() {
     check(show, ERRORS);
 }
 
-const TOKENS_OF_IO_NUMBERS: &[(&str, &str)] = &[
-];
-
-#[test]
-fn tokens_of_io_numbers() {
-    check(tokens, TOKENS_OF_IO_NUMBERS);
-}
-
-const SPANS: &[(&str, &str, &[&str])] = &[
-    ("cmd <& target", "redir", &["<& target"]),
-];
+const SPANS: &[(&str, &str, &[&str])] = &[("cmd <& target", "redir", &["<& target"])];
 
 #[test]
 fn spans() {

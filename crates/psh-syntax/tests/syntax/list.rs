@@ -4,10 +4,8 @@ use crate::common::{
     assert_lossless, check, check_spans, error, parse_ok, print, show, text, tokens,
 };
 
-const TREES: &[(&str, &str)] = &[
-    ("a;\n", "[a]"),
-    ("echo $(a; ) $(b &  )", "[echo (cs [a]) (cs (& [b]))]"),
-];
+const TREES: &[(&str, &str)] =
+    &[("a;\n", "[a]"), ("echo $(a; ) $(b &  )", "[echo (cs [a]) (cs (& [b]))]")];
 
 #[test]
 fn trees() {
@@ -25,18 +23,15 @@ fn errors() {
     check(show, ERRORS);
 }
 
-const TOKENS_OF_LISTS_AND_COMMENTS: &[(&str, &str)] = &[
-    ("# c\n", r##"Comment:"# c" Newline:"\n""##),
-];
+const TOKENS_OF_LISTS_AND_COMMENTS: &[(&str, &str)] =
+    &[("# c\n", r##"Comment:"# c" Newline:"\n""##)];
 
 #[test]
 fn tokens_of_lists_and_comments() {
     check(tokens, TOKENS_OF_LISTS_AND_COMMENTS);
 }
 
-const SPANS: &[(&str, &str, &[&str])] = &[
-    ("( a ; b   )", "list", &["( a ; b   )", "a ; b"]),
-];
+const SPANS: &[(&str, &str, &[&str])] = &[("( a ; b   )", "list", &["( a ; b   )", "a ; b"])];
 
 #[test]
 fn spans() {

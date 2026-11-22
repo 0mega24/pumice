@@ -1,4 +1,4 @@
-use crate::common::{check, check_spans, show, tokens};
+use crate::common::{check, show};
 
 const TREES: &[(&str, &str)] = &[
     ("until a\ndo\n b\n c\ndone", "(until [a] (; [b] [c]))"),
@@ -48,20 +48,4 @@ const ERRORS: &[(&str, &str)] = &[
 #[test]
 fn errors() {
     check(show, ERRORS);
-}
-
-const TOKENS_OF_RESERVED_WORDS: &[(&str, &str)] = &[
-];
-
-#[test]
-fn tokens_of_reserved_words() {
-    check(tokens, TOKENS_OF_RESERVED_WORDS);
-}
-
-const SPANS: &[(&str, &str, &[&str])] = &[
-];
-
-#[test]
-fn spans() {
-    check_spans(SPANS);
 }
