@@ -478,3 +478,4 @@ kill/fault
 read/delimiter
 trap/status-default
 trap/subst
+read/dash-operand

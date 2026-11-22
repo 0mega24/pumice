@@ -6,4 +6,3 @@ read -d x c d
 A B:C D ExF
 END
 echo "[$a] [$b] [$c] [$d]"
-echo v | { read - x 2>/dev/null || echo failed; }
