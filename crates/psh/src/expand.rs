@@ -117,11 +117,12 @@ fn tilde(sh: &Shell, text: &str, place: TildePlace, assignment: bool, field: &mu
                 .or(place.end.then_some(rest.len()))
             && let Some(home) = home(sh, rest.get(1..stop).unwrap_or_default())
         {
-            // An empty `HOME` gives no byte: pushing nothing keeps the word from being a field.
-            if !home.is_empty() {
-                field.push(&home, Origin::Quoted);
-            }
             rest = rest.get(stop..).unwrap_or_default();
+            // The result counts as quoted, so an empty `HOME` still gives one empty field. A
+            // trailing slash of `HOME` is not doubled by the slash of the word.
+            field.mark_quoted();
+            let cut = home.len() - usize::from(rest.starts_with('/') && home.ends_with(b"/"));
+            field.push(home.get(..cut).unwrap_or_default(), Origin::Quoted);
             start = false;
             continue;
         }
