@@ -21,7 +21,7 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
         dest = var(b"OLDPWD");
     }
     // An empty operand is an error (XCU `cd`, POSIX.1-2024); an empty `HOME` or `OLDPWD` is not.
-    if dest.is_empty() && operands.first().is_some_and(|operand| operand.is_empty()) {
+    if dest.is_empty() && operands.first().is_some_and(Vec::is_empty) {
         report(src, offset, "cd: can't cd to ");
         return 1;
     }

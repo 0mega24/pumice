@@ -424,9 +424,9 @@ fn declaration_operand(
     if let Some(first) = parts.first_mut() {
         *first = WordPart::Literal(*span, value.to_owned());
     }
-    let value = expand_assignment(sh, src, &Word { span: word.span, parts })?;
+    let expanded = expand_assignment(sh, src, &Word { span: word.span, parts })?;
     let mut operand = [name.as_bytes(), b"="].concat();
-    operand.extend(value.into_bytes());
+    operand.extend(expanded.into_bytes());
     Ok(Some(operand))
 }
 
