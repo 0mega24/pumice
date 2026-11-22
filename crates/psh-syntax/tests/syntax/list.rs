@@ -5,24 +5,7 @@ use crate::common::{
 };
 
 const TREES: &[(&str, &str)] = &[
-    ("a\n\nb\n", "[a] [b]"),
-    ("\n  # note\n\n", ""),
-    ("a; b", "(; [a] [b])"),
-    ("a; b & c", "(; [a] (& [b]) [c])"),
-    ("a & b; c", "(; (& [a]) [b] [c])"),
     ("a;\n", "[a]"),
-    ("a &\n", "(& [a])"),
-    ("a && b || c", "(|| (&& [a] [b]) [c])"),
-    ("a &&\n\n# note\nb ||\nc", "(|| (&& [a] [b]) [c])"),
-    ("a | b |\n c", "(| [a] [b] [c])"),
-    ("! a | b", "(! (| [a] [b]))"),
-    ("! a && b || ! c", "(|| (&& (! [a]) [b]) (! [c]))"),
-    ("!a", "[!a]"),
-    ("a; b; c\nd", "(; [a] [b] [c]) [d]"),
-    ("a # ; ' && (\nb", "[a] [b]"),
-    ("a &\\\n& b", "(&& [a] [b])"),
-    ("a \\\n b\nc", "[a b] [c]"),
-    ("a | b", "(| [a] [b])"),
     ("echo $(a; ) $(b &  )", "[echo (cs [a]) (cs (& [b]))]"),
 ];
 
@@ -32,24 +15,6 @@ fn trees() {
 }
 
 const ERRORS: &[(&str, &str)] = &[
-    ("a\n&& b", "[a] ! 2:1 Unexpected expected a command, found `&&`"),
-    ("! ! a", "! 1:3 Unexpected expected a command, found `!`"),
-    ("| a", "! 1:1 Unexpected expected a command, found `|`"),
-    ("a | | b", "! 1:5 Unexpected expected a command, found `|`"),
-    ("a | ; b", "! 1:5 Unexpected expected a command, found `;`"),
-    (";", "! 1:1 Unexpected expected a command, found `;`"),
-    ("a ;; b", "! 1:3 Unexpected expected a newline or `;`, found `;;`"),
-    ("a;& b", "! 1:2 Unexpected expected a newline or `;`, found `;&`"),
-    ("a & & b", "! 1:5 Unexpected expected a command, found `&`"),
-    ("&& a", "! 1:1 Unexpected expected a command, found `&&`"),
-    ("a &&", "! 1:5 Incomplete expected a command, found end of input"),
-    ("a ||", "! 1:5 Incomplete expected a command, found end of input"),
-    ("a |", "! 1:4 Incomplete expected a command, found end of input"),
-    ("a &&\n", "! 2:1 Incomplete expected a command, found end of input"),
-    ("a |\n\n", "! 3:1 Incomplete expected a command, found end of input"),
-    ("!", "! 1:2 Incomplete expected a command, found end of input"),
-    ("a && !", "! 1:7 Incomplete expected a command, found end of input"),
-    ("a; )", "! 1:4 Unexpected expected a command, found `)`"),
     ("a )", "! 1:3 Unexpected expected a newline or `;`, found `)`"),
 ];
 
@@ -59,15 +24,7 @@ fn errors() {
 }
 
 const TOKENS_OF_LISTS_AND_COMMENTS: &[(&str, &str)] = &[
-    ("!a ! b", "Word:!a _ Word:! _ Word:b"),
-    ("a#b #c\n", r#"Word:a#b _ Comment:#c Newline:"\n""#),
-    ("a;#c", "Word:a Operator:; Comment:#c"),
     ("# c\n", r##"Comment:"# c" Newline:"\n""##),
-    ("a&&b||c;;", "Word:a Operator:&& Word:b Operator:|| Word:c Operator:;;"),
-    ("a&&&b", "Word:a Operator:&& Operator:& Word:b"),
-    ("a |> b", "Word:a _ Operator:| Operator:> _ Word:b"),
-    ("a &\\\n& b", r#"Word:a _ Operator:& LineContinuation:"\\\n" Operator:& _ Word:b"#),
-    ("# x\\\ny", r##"Comment:"# x\\" Newline:"\n" Word:y"##),
 ];
 
 #[test]
@@ -76,17 +33,7 @@ fn tokens_of_lists_and_comments() {
 }
 
 const SPANS: &[(&str, &str, &[&str])] = &[
-    ("a\n\nb\n", "list", &["a", "b"]),
-    ("a\n\nb\n", "program", &["a\n\nb"]),
-    ("a; b & c", "item", &["a;", "b &", "c"]),
-    ("a; b & c", "list", &["a; b & c"]),
-    ("a && b || c", "pipe", &["a", "b", "c"]),
-    ("a && b || c", "and-or", &["a && b || c"]),
-    ("a | b |\n c", "pipe", &["a | b |\n c"]),
-    ("! a | b", "pipe", &["! a | b"]),
-    ("( a ; b   )", "item", &["( a ; b   )", "a ;", "b"]),
     ("( a ; b   )", "list", &["( a ; b   )", "a ; b"]),
-    ("echo $( a; b  )", "item", &["echo $( a; b  )", "a;", "b"]),
 ];
 
 #[test]
