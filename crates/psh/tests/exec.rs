@@ -55,36 +55,6 @@ fn tilde_of_a_known_user() {
 }
 
 #[test]
-fn parameter_forms() {
-    let rows: &[Row] = &[
-        ("x=hello; echo ${#x} ${#nope}", "5 0\n", 0, ""),
-        (
-            "x=; echo \"[${x-a}][${x:-a}][${nope-a}][${nope:-a}][${x=a}][${x:=b}]\"",
-            "[][a][a][a][][b]\n",
-            0,
-            "",
-        ),
-        ("echo ${nope=a b}; echo $nope", "a b\na b\n", 0, ""),
-        ("echo ${nope:=a}; echo ${nope=b}; echo $nope", "a\na\na\n", 0, ""),
-        ("echo ${1=x}; echo no", "", 2, "1: bad variable name"),
-        ("echo ${nope?}; echo no", "", 2, "nope: parameter not set"),
-        ("echo ${nope?$HOME}; echo no", "", 2, "nope: "),
-        ("y=why; echo ${nope:?$y text}; echo no", "", 2, "nope: why text"),
-        ("x=; echo \"[${x?m}]\"; echo ${x:?m}; echo no", "[]\n", 2, "x: m"),
-        ("x=1; echo ${x?m}${x:?m}", "11\n", 0, ""),
-        ("x=; echo \"[${x+w}][${x:+w}][${nope+w}][${nope:+w}]\"", "[w][][][]\n", 0, ""),
-        ("x=a.b.c; echo ${x#*.} ${x##*.} ${x%.*} ${x%%.*}", "b.c c a.b a\n", 0, ""),
-        ("x=abc; echo ${x#} ${x%%} ${x#?} ${x%[b-c]} ${x#[!a]}", "abc abc bc ab abc\n", 0, ""),
-        ("x='a*b'; echo ${x#'a*'} ${x#a\\*}", "b b\n", 0, ""),
-        ("echo ${@-a}${*:-b}", "b\n", 0, ""),
-        ("echo ${x-${nope?m}}; echo no", "", 2, "nope: m"),
-        ("x=1; echo ${x-${nope?m}}", "1\n", 0, ""),
-        ("echo \"${nope-a  b}\" ${nope-\"c  d\"}", "a  b c  d\n", 0, ""),
-    ];
-    check_rows(&[], rows);
-}
-
-#[test]
 fn the_environment_gives_exported_variables_with_valid_names() {
     let out = run_with(
         Command::new(PSH)
@@ -129,13 +99,6 @@ fn a_change_of_path_voids_the_search_results() {
     let out = run(&script);
     assert_eq!(stdout(&out), "first\nsecond\n", "{}", stderr(&out));
     assert!(stderr(&out).contains("prog: not found"), "{}", stderr(&out));
-}
-
-#[test]
-fn the_command_search_uses_the_path_variable() {
-    let out = run("PATH=/nonexistent; ls");
-    assert_eq!(out.status.code(), Some(127), "status");
-    assert!(stderr(&out).contains("ls: not found"), "{}", stderr(&out));
 }
 
 #[test]
@@ -317,28 +280,10 @@ fn a_script_with_no_interpreter_line_gets_its_name_and_its_own_process_id() {
 }
 
 #[test]
-fn messages_of_the_variable_builtins() {
+fn set_minus_v_shows_in_the_option_flags() {
     let rows: &[Row] = &[
-        ("export -x; echo no", "", 2, "export: Illegal option -x"),
-        ("export -; echo no", "", 2, "export: -: bad variable name"),
-        ("readonly -q; echo no", "", 2, "readonly: Illegal option -q"),
         // dash writes the input to stderr under -v, so a suite case can not show $- here.
         ("set -v; set -; echo \"[$-]\"; set -v; set +; echo \"[$-]\"", "[]\n[v]\n", 0, ""),
-    ];
-    check_rows(&[], rows);
-}
-
-#[test]
-fn arithmetic_errors_end_a_non_interactive_shell() {
-    let rows: &[Row] = &[
-        (
-            "echo $((9223372036854775807 + 1)); echo no",
-            "",
-            2,
-            "arithmetic expression: arithmetic overflow",
-        ),
-        ("echo $((1 / 0)); echo no", "", 2, "arithmetic expression: division by zero"),
-        ("echo $((1 << 64)); echo no", "", 2, "shift count out of range"),
     ];
     check_rows(&[], rows);
 }
