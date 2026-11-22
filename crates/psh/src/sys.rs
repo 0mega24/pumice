@@ -87,10 +87,12 @@ pub(crate) fn init() {
 /// Makes the process ignore SIGINT and SIGQUIT, as an asynchronous list does when job control is
 /// off (XCU 2.11).
 pub(crate) fn ignore_interrupts() {
-    for sig in [Signal::SIGINT, Signal::SIGQUIT] {
+    for (number, sig) in
+        [(nix::libc::SIGINT, Signal::SIGINT), (nix::libc::SIGQUIT, Signal::SIGQUIT)]
+    {
         // Reads what the parent left before the shell changes it: only that stays fixed, so a
         // `trap` of the list can still reset the signal.
-        note_start(sig as i32);
+        note_start(number);
         set_signal(sig, SigHandler::SigIgn);
     }
 }

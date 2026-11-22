@@ -294,10 +294,7 @@ impl<'a> Parser<'a> {
             text.push(c);
             rest = rest.get(c.len_utf8()..).unwrap_or("");
         }
-        if text.is_empty()
-            || skip.contains(&text.as_str())
-            || !lookup(&text, self.pos, command)
-        {
+        if text.is_empty() || skip.contains(&text.as_str()) || !lookup(&text, self.pos, command) {
             return Ok(());
         }
         self.close();

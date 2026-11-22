@@ -191,7 +191,12 @@ type AliasCase = (&'static str, &'static str, Option<&'static [Call]>, Option<Sp
 fn alias_lookups() {
     let cases: [AliasCase; 5] = [
         // the name after an assignment and a redirect; the operand of a redirect is a lookup too
-        ("  x=1 >f ll -a\n", "ll", Some(&[("f", 7, false), ("ll", 9, true)]), Some(Span { start: 9, end: 11 })),
+        (
+            "  x=1 >f ll -a\n",
+            "ll",
+            Some(&[("f", 7, false), ("ll", 9, true)]),
+            Some(Span { start: 9, end: 11 }),
+        ),
         // later words are not command names
         (
             "echo a b\n",

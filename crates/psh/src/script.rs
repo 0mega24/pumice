@@ -90,9 +90,10 @@ fn is_alias(
             || done.iter().any(|d| {
                 // After a value that ends with a blank, or as the first word of a value that
                 // replaced a word that was checked.
-                let gap = if d.blank { src.get(d.end..at) } else { None };
-                let lead = if (d.start..d.end).contains(&at) { src.get(d.start..at) } else { gap };
-                lead.is_some_and(|gap| gap.bytes().all(|b| b == b' ' || b == b'\t'))
+                let after = if d.blank { src.get(d.end..at) } else { None };
+                let lead =
+                    if (d.start..d.end).contains(&at) { src.get(d.start..at) } else { after };
+                lead.is_some_and(|text| text.bytes().all(|b| b == b' ' || b == b'\t'))
             }))
 }
 
