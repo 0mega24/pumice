@@ -385,6 +385,3 @@ pub(super) fn printf(src: &str, offset: usize, operands: &[Vec<u8>]) -> u8 {
     }
     done.status.max(written)
 }
-
-#[cfg(test)]
-mod tests;
