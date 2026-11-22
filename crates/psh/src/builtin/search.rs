@@ -3,6 +3,7 @@
 use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
 
+use super::vars::quote;
 use super::{Builtin, options, write_out};
 use crate::exec::search;
 use crate::shell::{Shell, report};
@@ -16,11 +17,16 @@ const KEYWORDS: [&str; 16] = [
 
 /// What a command name means.
 enum Found {
+    Alias(Vec<u8>),
     Keyword,
     Special,
-    Builtin,
+    /// A regular built-in, with the program of the same name in `PATH` when there is one.
+    Builtin(Option<PathBuf>),
     Function,
-    Program { path: PathBuf, tracked: bool },
+    Program {
+        path: PathBuf,
+        tracked: bool,
+    },
 }
 
 /// `hash [-r] [name...]`: `-r` forgets the paths that the shell found. A `name` is searched in
@@ -73,24 +79,43 @@ pub(super) fn describe(
             status = 127;
             continue;
         };
-        let (plain, note): (&[u8], &[u8]) = match &found {
-            Found::Keyword => (name, b" is a shell keyword"),
-            Found::Special => (name, b" is a special shell builtin"),
-            Found::Builtin => (name, b" is a shell builtin"),
-            Found::Function => (name, b" is a shell function"),
-            Found::Program { path, tracked: false } => (path.as_os_str().as_bytes(), b" is "),
-            Found::Program { path, tracked: true } => {
-                (path.as_os_str().as_bytes(), b" is a tracked alias for ")
-            }
-        };
         if verbose {
+            let note: &[u8] = match &found {
+                Found::Alias(_) => b" is an alias for ",
+                Found::Keyword => b" is a shell keyword",
+                Found::Special => b" is a special shell builtin",
+                Found::Builtin(_) => b" is a shell builtin",
+                Found::Function => b" is a shell function",
+                Found::Program { tracked: false, .. } => b" is ",
+                Found::Program { tracked: true, .. } => b" is a tracked alias for ",
+            };
             out.extend_from_slice(name);
             out.extend_from_slice(note);
-            if matches!(found, Found::Program { .. }) {
-                out.extend_from_slice(plain);
+            match &found {
+                Found::Alias(value) => out.extend_from_slice(value),
+                Found::Program { path, .. } => out.extend_from_slice(path.as_os_str().as_bytes()),
+                Found::Builtin(Some(path)) => {
+                    out.extend_from_slice(b" (");
+                    out.extend_from_slice(path.as_os_str().as_bytes());
+                    out.push(b')');
+                }
+                Found::Keyword | Found::Special | Found::Builtin(None) | Found::Function => {}
             }
         } else {
-            out.extend_from_slice(plain);
+            match &found {
+                Found::Alias(value) => {
+                    out.extend_from_slice(b"alias ");
+                    out.extend_from_slice(name);
+                    out.push(b'=');
+                    quote(value, &mut out);
+                }
+                Found::Program { path, .. } | Found::Builtin(Some(path)) => {
+                    out.extend_from_slice(path.as_os_str().as_bytes());
+                }
+                Found::Keyword | Found::Special | Found::Builtin(None) | Found::Function => {
+                    out.extend_from_slice(name);
+                }
+            }
         }
         out.push(b'\n');
     }
@@ -101,6 +126,9 @@ pub(super) fn describe(
 /// a function, a regular built-in, a program. `default_path` ignores `PATH` and the hash.
 fn lookup(sh: &mut Shell, name: &[u8], default_path: bool) -> Option<Found> {
     let builtin = Builtin::find(name);
+    if let Some(value) = sh.aliases.get(name) {
+        return Some(Found::Alias(value.clone()));
+    }
     if KEYWORDS.iter().any(|word| word.as_bytes() == name) {
         return Some(Found::Keyword);
     }
@@ -110,12 +138,22 @@ fn lookup(sh: &mut Shell, name: &[u8], default_path: bool) -> Option<Found> {
     if sh.functions.contains_key(name) {
         return Some(Found::Function);
     }
-    if builtin.is_some() {
-        return Some(Found::Builtin);
-    }
     let tracked = sh.hash.contains_key(name);
-    let path = if default_path { default_search(sh, name) } else { search(sh, name) }?;
-    sys::is_executable(&path).then_some(Found::Program { path, tracked })
+    let path = if default_path { default_search(sh, name) } else { search(sh, name) }
+        .filter(|path| sys::is_executable(path))
+        .map(|path| if name.contains(&b'/') { absolute(path) } else { path });
+    if builtin.is_some() {
+        return Some(Found::Builtin(path));
+    }
+    Some(Found::Program { path: path?, tracked })
+}
+
+/// `path` from the root, as `command -v` writes a name with a slash (XCU `command`).
+fn absolute(path: PathBuf) -> PathBuf {
+    if path.is_absolute() {
+        return path;
+    }
+    std::env::current_dir().map_or(path.clone(), |cwd| cwd.join(path).components().collect())
 }
 
 /// The program for `name` when `PATH` is the default path (`command -p`).

@@ -471,3 +471,15 @@ kill/errors
 2.5.3/lineno
 command/exec-redirect
 2.9.1/redirect-before-assignment
+2.14/dashdash
+2.14/exec-dashdash-only
+2.14/declutil
+alias/print-name
+cd/errors-posix
+command/describe-path
+getopts/unset-optarg
+kill/fault
+read/delimiter
+trap/status-default
+trap/subst
+read/dash-operand

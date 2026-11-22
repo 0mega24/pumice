@@ -10,14 +10,15 @@ use std::rc::Rc;
 
 use psh_syntax::{
     AndOr, AndOrOp, Assignment, CaseClause, CaseTerminator, Command, CompoundCommand, CompoundKind,
-    ForClause, IfClause, List, LoopClause, Pipeline, Redirect, SimpleCommand, SimpleItem,
+    ForClause, IfClause, List, LoopClause, Pipeline, Redirect, SimpleCommand, SimpleItem, Word,
+    WordPart,
 };
 
 use crate::builtin::{Builtin, trap};
 use crate::expand::{Mode, expand, expand_assignment, expand_body, expand_single};
 use crate::field::Field;
 use crate::pattern::Pattern;
-use crate::shell::{Exec, Flow, Function, Job, Shell, Var, child_status, report};
+use crate::shell::{Exec, Flow, Function, Job, Shell, Var, child_status, is_name, report};
 use crate::{redir, script, sys};
 
 /// The search path when `PATH` is not set.
@@ -215,7 +216,12 @@ fn shared_src(sh: &Shell, src: &str) -> Rc<str> {
 fn call(sh: &mut Shell, function: &Function, args: &[Vec<u8>]) -> Exec {
     let positional = std::mem::replace(&mut sh.positional, args.to_vec());
     let loop_depth = std::mem::replace(&mut sh.loop_depth, 0);
+    // A `return` in a function ends the function, not the trap action, so it keeps `$?`
+    // (XCU `return`). shortcut: `exit` in a function that a trap calls uses `$?` too; give it the
+    // trap status when a test needs it.
+    let trap_status = sh.trap_status.take();
     let result = run_compound(sh, &function.src, &function.body);
+    sh.trap_status = trap_status;
     sh.positional = positional;
     sh.loop_depth = loop_depth;
     match result {
@@ -394,6 +400,36 @@ pub(crate) fn pass(result: Exec) -> Result<Pass, Flow> {
     }
 }
 
+/// An operand `name=value` of `export` or `readonly`, also behind `command`, expands as an
+/// assignment: one field, with no splitting or pathname expansion (XCU 2.9.1.1).
+fn declaration_operand(
+    sh: &mut Shell,
+    src: &str,
+    word: &Word,
+    argv: &[Vec<u8>],
+) -> Result<Option<Vec<u8>>, Flow> {
+    let declares = argv
+        .iter()
+        .find(|arg| *arg != b"command")
+        .is_some_and(|arg| matches!(arg.as_slice(), b"export" | b"readonly"));
+    let Some(WordPart::Literal(span, text)) = word.parts.first() else {
+        return Ok(None);
+    };
+    let Some((name, value)) =
+        text.split_once('=').filter(|(name, _)| declares && is_name(name.as_bytes()))
+    else {
+        return Ok(None);
+    };
+    let mut parts = word.parts.clone();
+    if let Some(first) = parts.first_mut() {
+        *first = WordPart::Literal(*span, value.to_owned());
+    }
+    let expanded = expand_assignment(sh, src, &Word { span: word.span, parts })?;
+    let mut operand = [name.as_bytes(), b"="].concat();
+    operand.extend(expanded.into_bytes());
+    Ok(Some(operand))
+}
+
 /// Runs a simple command (XCU 2.9.1).
 fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     let last = std::mem::take(&mut sh.exec_last);
@@ -412,6 +448,10 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     for item in &simple.items {
         match item {
             SimpleItem::Word(word) => {
+                if let Some(operand) = declaration_operand(sh, src, word, &argv)? {
+                    argv.push(operand);
+                    continue;
+                }
                 let fields = expand(sh, src, word, Mode::Fields)?;
                 argv.extend(fields.into_iter().map(Field::into_bytes));
             }

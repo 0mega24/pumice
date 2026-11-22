@@ -69,6 +69,13 @@ pub(crate) struct Shell {
     /// The trap actions by signal number; 0 is `EXIT`. An empty action ignores the signal.
     pub(crate) traps: HashMap<i32, Vec<u8>>,
 
+    /// The `$?` from before the running trap action: the default status of `exit` and `return`
+    /// there (XCU `exit`, `return`); a function called there does not see it.
+    pub(crate) trap_status: Option<u8>,
+
+    /// The traps of the shell that started a command substitution, which `trap` there still lists.
+    pub(crate) parent_traps: HashMap<i32, Vec<u8>>,
+
     /// The alias values by name (XCU 2.3.1).
     pub(crate) aliases: HashMap<Vec<u8>, Vec<u8>>,
 

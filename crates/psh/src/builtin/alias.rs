@@ -6,9 +6,12 @@ use crate::shell::{Shell, report};
 
 /// `alias [name[=value]...]`: with no operand, writes every alias in name order. An operand with
 /// no `=` writes that alias, or stops with status 1 at the end when there is none. As in dash,
-/// there are no options and a leading `=` belongs to the name, and each alias is written as one
-/// quoted word `'name=value'`.
+/// there are no options but `--`, and a leading `=` belongs to the name.
 pub(super) fn alias(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
+    let args = match args {
+        [first, rest @ ..] if first == b"--" => rest,
+        _ => args,
+    };
     let mut text = Vec::new();
     if args.is_empty() {
         let mut all: Vec<_> = sh.aliases.iter().collect();
@@ -35,10 +38,23 @@ pub(super) fn alias(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
 }
 
 fn write_alias(name: &[u8], value: &[u8], out: &mut Vec<u8>) {
-    let mut line = name.to_vec();
-    line.push(b'=');
-    line.extend_from_slice(value);
-    quote(&line, out);
+    out.extend_from_slice(name);
+    out.push(b'=');
+    // Quotes only the runs that need it, and writes each `'` as `\'`.
+    let plain = |b: &u8| !b.is_ascii() || b.is_ascii_alphanumeric() || b"_./-:,@%+".contains(b);
+    if value.is_empty() {
+        out.extend_from_slice(b"''");
+    }
+    for (at, run) in value.split(|&b| b == b'\'').enumerate() {
+        if at > 0 {
+            out.extend_from_slice(b"\\'");
+        }
+        if run.iter().all(plain) {
+            out.extend_from_slice(run);
+        } else {
+            quote(run, out);
+        }
+    }
     out.push(b'\n');
 }
 

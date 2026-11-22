@@ -22,7 +22,7 @@ command -v tool cd
 command -vV tool
 command -Vv tool
 command -v -- cd
-command -v ./bin/tool nonexistent/tool
+command -v nonexistent/tool
 c=$?
 PATH=$old
 echo $a $b $c

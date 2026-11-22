@@ -82,6 +82,10 @@ pub(crate) fn init() {
     // With SIGCHLD ignored, the kernel reaps children at once and waitpid() can not give their
     // status.
     set_signal(Signal::SIGCHLD, SigHandler::SigDfl);
+    // The Rust runtime catches these to report a stack overflow, so `kill -s SEGV $$` would not
+    // end the shell.
+    set_signal(Signal::SIGSEGV, SigHandler::SigDfl);
+    set_signal(Signal::SIGBUS, SigHandler::SigDfl);
 }
 
 /// Makes the process ignore SIGINT and SIGQUIT, as an asynchronous list does when job control is

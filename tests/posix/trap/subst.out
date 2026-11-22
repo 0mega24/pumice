@@ -1,0 +1,3 @@
+[trap -- 'echo x' USR1]
+trap -- 'echo x' USR1
+trap -- - INT

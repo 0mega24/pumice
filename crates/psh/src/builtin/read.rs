@@ -1,16 +1,52 @@
 //! `read` (XCU 4 read).
 
-use super::options;
 use crate::field::{Field, Origin};
 use crate::shell::{DEFAULT_IFS, Shell, is_name, report};
 use crate::sys;
 
-/// `read [-r] var...`: reads a line from standard input and splits it into the variables. Gives 1
-/// when the input ends before a newline; the variables are set anyway.
+/// `read [-r] [-d delim] var...`: reads a line from standard input, up to `delim` (the first byte
+/// of it, newline by default), and splits it into the variables. Gives 1 when the input ends
+/// before the delimiter; the variables are set anyway.
 pub(super) fn read(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
-    let Some((letters, names)) = options(src, offset, "read", args, b"r") else {
-        return 2;
-    };
+    let (mut raw, mut delim, mut names) = (false, b'\n', args);
+    while let Some((arg, tail)) = names.split_first() {
+        let letters = match arg.as_slice() {
+            b"--" => {
+                names = tail;
+                break;
+            }
+            [b'-', letters @ ..] if !letters.is_empty() => letters,
+            _ => break,
+        };
+        names = tail;
+        for (at, &letter) in letters.iter().enumerate() {
+            match letter {
+                b'r' => raw = true,
+                b'd' => {
+                    let given = letters.get(at + 1..).filter(|value| !value.is_empty());
+                    let Some(value) = given.or_else(|| {
+                        names.split_first().map(|(v, t)| {
+                            names = t;
+                            v.as_slice()
+                        })
+                    }) else {
+                        report(src, offset, "read: No arg for -d option");
+                        return 2;
+                    };
+                    delim = value.first().copied().unwrap_or(0);
+                    break;
+                }
+                _ => {
+                    report(
+                        src,
+                        offset,
+                        format_args!("read: Illegal option -{}", char::from(letter)),
+                    );
+                    return 2;
+                }
+            }
+        }
+    }
     if names.is_empty() {
         report(src, offset, "read: arg count");
         return 2;
@@ -20,7 +56,7 @@ pub(super) fn read(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
         report(src, offset, format_args!("read: {bad}: bad variable name"));
         return 2;
     }
-    let (line, complete) = match read_line(!letters.contains(&b'r')) {
+    let (line, complete) = match read_line(!raw, delim) {
         Ok(read) => read,
         Err(err) => {
             report(src, offset, format_args!("read: {}", sys::error_text(&err)));
@@ -41,8 +77,8 @@ pub(super) fn read(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
 
 /// Reads one line, a byte at a time, so that the bytes after it stay for the next command. With
 /// `escapes` a backslash quotes the next byte, and backslash-newline is removed. Gives the line,
-/// with the quoted bytes marked, and whether a newline ended it.
-fn read_line(escapes: bool) -> std::io::Result<(Field, bool)> {
+/// with the quoted bytes marked, and whether `delim` ended it.
+fn read_line(escapes: bool, delim: u8) -> std::io::Result<(Field, bool)> {
     let mut line = Field::default();
     let mut byte = [0_u8; 1];
     let mut quote = false;
@@ -56,7 +92,7 @@ fn read_line(escapes: bool) -> std::io::Result<(Field, bool)> {
                 line.push(&byte, Origin::Quoted);
                 quote = false;
             }
-            (false, [b'\n']) => return Ok((line, true)),
+            (false, [b]) if b == delim => return Ok((line, true)),
             (false, [b'\\']) if escapes => quote = true,
             (false, _) => line.push(&byte, Origin::Expanded),
         }
