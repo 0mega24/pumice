@@ -27,3 +27,5 @@ yash simple-p:172
 yash simple-p:207
 # XCU 2.8.1: an error in the special built-in set (an invalid option) makes a non-interactive shell exit, here with status 2; the test expects 0.
 smoosh builtin.trap.exitcode
+# Outside POSIX: `set -h` (hash utilities at function definition) is not in the base; smoosh names the test nonposix.
+smoosh semantics.-h.nonposix
