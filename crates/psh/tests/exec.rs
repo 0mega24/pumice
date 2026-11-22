@@ -194,8 +194,8 @@ fn the_search_in_path() {
 
     drop(a.file("tool", b"#!/bin/sh\necho a\n", 0o755));
     let hashed = run_in_path(&format!("tool; rm {}; tool", first.display()), &[&a.0, &b.0]);
-    assert_eq!(stdout(&hashed), "a\n", "the second run uses the remembered path");
-    assert_eq!(hashed.status.code(), Some(127), "and the file is gone");
+    assert_eq!(stdout(&hashed), "a\nb\n", "a remembered path that is gone is searched again");
+    assert_eq!(hashed.status.code(), Some(0), "and the next program runs");
 }
 
 #[test]

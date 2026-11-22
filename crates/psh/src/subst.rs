@@ -30,13 +30,13 @@ pub(crate) fn output(
             report(src, offset, format_args!("pipe: {}", sys::error_text(&err)));
             return 2;
         }
-        trap::in_child(sh, |sh| match again {
-            Some(text) => run_text(sh, text.to_owned()),
-            None => {
-                // One simple command is replaced by its program, so that its `$PPID` is the shell.
-                sh.exec_last = matches!(program.commands.as_slice(), [list] if is_lone_list(list));
-                program.commands.iter().try_fold(0, |_, list| run_list(sh, src, list))
+        trap::in_child(sh, |sh| {
+            if let Some(text) = again {
+                return run_text(sh, text.to_owned());
             }
+            // One simple command is replaced by its program, so that its `$PPID` is the shell.
+            sh.exec_last = matches!(program.commands.as_slice(), [list] if is_lone_list(list));
+            program.commands.iter().try_fold(0, |_, list| run_list(sh, src, list))
         })
     });
     let child = started.or_else(|err| fail(src, offset, "fork", &err))?;

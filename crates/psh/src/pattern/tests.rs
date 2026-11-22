@@ -17,7 +17,7 @@ fn field(text: &str) -> Field {
 
 #[test]
 fn matcher_cases() {
-    let cases: [(&str, &str, bool); 66] = [
+    let cases: [(&str, &str, bool); 78] = [
         ("abc", "abc", true),
         ("abc", "ab", false),
         ("abc", "abcd", false),
@@ -78,6 +78,18 @@ fn matcher_cases() {
         ("??", "\u{e9}", true),
         ("[a-z]", "\u{e9}", false),
         ("[[:lower:]]", "a", true),
+        ("[[:alnum:]]", "5", true),
+        ("[[:alpha:]]", "5", false),
+        ("[[:alpha:]]", "q", true),
+        ("[[:blank:]]", "\t", true),
+        ("[[:cntrl:]]", "\u{1}", true),
+        ("[[:graph:]]", "!", true),
+        ("[[:print:]]", " ", true),
+        ("[[:space:]]", "\n", true),
+        ("[[:upper:]]", "A", true),
+        ("[[:punct:]]", "!", true),
+        ("[[:xdigit:]]", "f", true),
+        ("[[.a=]]", "a", false),
         ("[[:lower:]]", "A", false),
         ("[![:digit:]]", "a", true),
         ("[x[:digit:]]", "x", true),

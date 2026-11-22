@@ -245,7 +245,7 @@ fn hash_commands(sh: &mut Shell, body: &CompoundCommand) {
         CompoundKind::For(clause) => vec![&clause.body],
         CompoundKind::Case(clause) => clause.items.iter().filter_map(|i| i.body.as_ref()).collect(),
         CompoundKind::If(clause) => {
-            let elifs = clause.elifs.iter().flat_map(|(condition, body)| [condition, body]);
+            let elifs = clause.elifs.iter().flat_map(|(cond, then)| [cond, then]);
             [&clause.condition, &clause.then_body]
                 .into_iter()
                 .chain(elifs)
@@ -261,9 +261,9 @@ fn hash_commands(sh: &mut Shell, body: &CompoundCommand) {
         for command in std::iter::once(&item.and_or.first).chain(rest).flat_map(|p| &p.commands) {
             match command {
                 Command::Simple(simple) => {
-                    let name = simple.items.iter().find_map(|item| match item {
+                    let name = simple.items.iter().find_map(|part| match part {
                         SimpleItem::Word(Word { parts, .. }) => Some(parts),
-                        _ => None,
+                        SimpleItem::Assignment(_) | SimpleItem::Redirect(_) => None,
                     });
                     if let Some([WordPart::Literal(_, name)]) = name.map(Vec::as_slice)
                         && Builtin::find(name.as_bytes()).is_none()

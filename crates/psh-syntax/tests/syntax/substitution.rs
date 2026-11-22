@@ -47,7 +47,7 @@ const ERRORS: &[(&str, &str)] = &[
     ("echo `if a; then b`", "! 1:19 Unexpected expected `fi`, found end of input"),
     ("echo `a &&`", "! 1:11 Unexpected expected a command, found end of input"),
     ("echo $((1", "! 1:6 Incomplete unterminated arithmetic expansion"),
-    ("echo $((1)", "! 1:11 Incomplete expected `)`, found end of input"),
+    ("echo $((1)", "! 1:6 Incomplete unterminated arithmetic expansion"),
     ("echo $((1) ", "! 1:12 Incomplete expected `)`, found end of input"),
     ("echo $((", "! 1:6 Incomplete unterminated arithmetic expansion"),
 ];

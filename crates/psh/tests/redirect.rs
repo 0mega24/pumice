@@ -23,6 +23,7 @@ fn errors_of_redirections() {
         ("echo a >/dev/null; echo ok", "ok\n", 0, ""),
         ("cat <nope; echo after", "after\n", 0, "psh: line 1: nope: No such file or directory"),
         ("cat <nope", "", 2, ""),
+        ("exec 3</dev/null; true >&3 || echo failed", "failed\n", 0, ""),
         ("{ echo no; } >/nonexistent/x; echo after", "after\n", 0, ""),
         ("{ echo no; } >/nonexistent/x", "", 2, ""),
         ("<nope; echo after", "after\n", 0, ""),
