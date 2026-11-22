@@ -209,11 +209,12 @@ fn expand_part(
         }
         WordPart::Parameter(p) => param::expand_param(sh, src, p, (quoted, mode), words)?,
         WordPart::CommandSubstitution(span, program) => {
-            field.push(&subst::output(sh, src, span.start, program)?, origin(quoted));
+            let again = if sh.aliases.is_empty() { None } else { src.get(span.start + 2..span.end - 1) };
+            field.push(&subst::output(sh, src, span.start, (program, again))?, origin(quoted));
         }
         // The spans of a backquoted program are offsets into its own text.
         WordPart::Backquoted(b) => {
-            field.push(&subst::output(sh, &b.text, 0, &b.program)?, origin(quoted));
+            field.push(&subst::output(sh, &b.text, 0, (&b.program, None))?, origin(quoted));
         }
         WordPart::Arithmetic(span, text) => {
             field.push(&arith::expand(sh, src, span.start, text)?, origin(quoted));

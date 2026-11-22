@@ -8,17 +8,19 @@ use psh_syntax::Program;
 
 use crate::builtin::trap;
 use crate::exec::run_list;
+use crate::script::run_text;
 use crate::shell::{Flow, Shell, report};
 use crate::sys;
 
 /// Runs `program` in a child with its standard output on a pipe and gives that output without
 /// its trailing newlines. `src` is the text that the spans of `program` point into. The status
-/// of the child goes to `sh.subst_status`.
+/// of the child goes to `sh.subst_status`. With `again`, the child reads that text instead, so that
+/// it gets the aliases of now.
 pub(crate) fn output(
     sh: &mut Shell,
     src: &str,
     offset: usize,
-    program: &Program,
+    (program, again): (&Program, Option<&str>),
 ) -> Result<Vec<u8>, Flow> {
     let (read, write) = sys::pipe().or_else(|err| fail(src, offset, "pipe", &err))?;
     let read_raw = read.as_raw_fd();
@@ -28,8 +30,9 @@ pub(crate) fn output(
             report(src, offset, format_args!("pipe: {}", sys::error_text(&err)));
             return 2;
         }
-        trap::in_child(sh, |sh| {
-            program.commands.iter().try_fold(0, |_, list| run_list(sh, src, list))
+        trap::in_child(sh, |sh| match again {
+            Some(text) => run_text(sh, text.to_owned()),
+            None => program.commands.iter().try_fold(0, |_, list| run_list(sh, src, list)),
         })
     });
     let child = started.or_else(|err| fail(src, offset, "fork", &err))?;
