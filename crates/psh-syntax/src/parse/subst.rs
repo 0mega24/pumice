@@ -46,7 +46,8 @@ impl Parser<'_> {
     }
 
     /// `$((..))` is arithmetic when its parentheses close as `))`. Else, as in `$((a) | b)`, it
-    /// is a command substitution that starts with a subshell (XCU 2.6.3).
+    /// is a command substitution that starts with a subshell (XCU 2.6.3). A `)` at the end of the
+    /// input leaves it arithmetic, so that the missing `)` is a syntax error (XCU 2.6.3 rationale).
     pub(crate) fn arithmetic_or_substitution(&mut self) -> PResult<WordPart> {
         let mut depth = 0_usize;
         let mut ahead = self.cooked().skip(3).peekable();
@@ -54,7 +55,7 @@ impl Parser<'_> {
             match ahead.next() {
                 None => break true,
                 Some('(') => depth += 1,
-                Some(')') if depth == 0 => break ahead.peek() == Some(&')'),
+                Some(')') if depth == 0 => break ahead.peek().is_none_or(|&next| next == ')'),
                 Some(')') => depth -= 1,
                 Some(_) => {}
             }

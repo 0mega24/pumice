@@ -21,10 +21,6 @@ use crate::pattern::Pattern;
 use crate::shell::{Exec, Flow, Function, Job, Shell, Var, child_status, is_name, report};
 use crate::{redir, script, sys};
 
-/// The search path when `PATH` is not set.
-pub(crate) const DEFAULT_PATH: &[u8] =
-    b"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
-
 /// Runs the and-or lists of `list` in order (XCU 2.9.3).
 pub(crate) fn run_list(sh: &mut Shell, src: &str, list: &List) -> Exec {
     for item in &list.items {
@@ -430,6 +426,37 @@ fn declaration_operand(
     Ok(Some(operand))
 }
 
+/// A simple command with no name: the assignments stay in the shell, and the redirections are
+/// performed in a subshell. The status is that of the last command substitution, or of the
+/// failed redirection (XCU 2.9.1.4).
+fn run_nameless(
+    sh: &mut Shell,
+    src: &str,
+    offset: usize,
+    assignments: &[&Assignment],
+    redirects: &[&Redirect],
+) -> Exec {
+    let mut status = sh.subst_status;
+    if !redirects.is_empty() {
+        let child = || {
+            trap::in_child(sh, |sh| {
+                let expanded = redir::expand(sh, src, redirects)?;
+                if let Err(result) = redir::apply(sh, src, &expanded, false) {
+                    return result;
+                }
+                Ok(sh.subst_status)
+            })
+        };
+        status = match sys::spawn(child) {
+            Ok(child) => wait(src, offset, &child),
+            Err(err) => fork_failed(src, offset, &err),
+        };
+    }
+    assign(sh, src, assignments)?;
+    trace(sh, assignments, &[]);
+    Ok(status)
+}
+
 /// Runs a simple command (XCU 2.9.1).
 fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     let last = std::mem::take(&mut sh.exec_last);
@@ -460,6 +487,10 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         }
     }
     // The targets expand after the words and before the assignments, in the shell, as in dash.
+    // With no command name they expand in a subshell with the redirections (XCU 2.9.1.4).
+    if argv.is_empty() {
+        return run_nameless(sh, src, simple.span.start, &assignments, &redirects);
+    }
     let redirects = redir::expand(sh, src, &redirects)?;
     // `command exec` is `exec` without the special properties: its redirections stay, and an error
     // does not end the shell.
@@ -469,15 +500,7 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         argv.remove(0);
     }
     let Some(name) = argv.first() else {
-        // With no command name, the status is that of the last command substitution.
-        let result = redir::with_saved(sh, src, &redirects, false, |sh| {
-            assign(sh, src, &assignments)?;
-            Ok(sh.subst_status)
-        });
-        if result.is_ok() {
-            trace(sh, &assignments, &[]);
-        }
-        return result;
+        return Ok(0);
     };
     let offset = simple.span.start;
     let builtin = Builtin::find(name);
@@ -713,10 +736,14 @@ pub(crate) fn search(sh: &mut Shell, name: &[u8]) -> Option<PathBuf> {
     if name.contains(&b'/') {
         return Some(PathBuf::from(OsStr::from_bytes(name)));
     }
+    // A hashed program that is gone or not executable is dropped, and the search starts again.
     if let Some(path) = sh.hash.get(name) {
-        return Some(path.clone());
+        if sys::is_executable(path) {
+            return Some(path.clone());
+        }
+        drop(sh.hash.remove(name));
     }
-    let dirs = sh.var(b"PATH").unwrap_or(DEFAULT_PATH);
+    let dirs = sh.var(b"PATH").unwrap_or(sys::default_path());
     let mut found = None;
     let mut not_executable = None;
     for dir in dirs.split(|&b| b == b':') {

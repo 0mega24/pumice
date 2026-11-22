@@ -276,7 +276,7 @@ struct Opt {
     letter: Option<u8>,
 
     /// The field that holds the option. `None` for a name that `set -o` lists, as dash does, but
-    /// that psh does not have: it is always off and can not be set.
+    /// that psh does not have: it is always off and `set -o` of it is an error.
     flag: Option<fn(&mut Options) -> &mut bool>,
 
     /// False for an option that `set -o` does not list.
@@ -328,8 +328,16 @@ impl Options {
     }
 
     fn set_where(&mut self, found: impl Fn(&Opt) -> bool, on: bool) -> bool {
-        let flag = OPTS.iter().find(|opt| found(opt)).and_then(|opt| opt.flag);
-        flag.map(|flag| *flag(self) = on).is_some()
+        match OPTS.iter().find(|opt| found(opt)) {
+            Some(Opt { flag: Some(flag), .. }) => {
+                *flag(self) = on;
+                true
+            }
+            // An option that psh does not have is off, so `set +o name` (the output of `set +o`)
+            // is accepted.
+            Some(_) => !on,
+            None => false,
+        }
     }
 
     /// The lines of `set -o` (`commands` false) or of `set +o` (`commands` true).

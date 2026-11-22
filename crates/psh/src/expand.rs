@@ -209,8 +209,10 @@ fn expand_part(
         }
         WordPart::Parameter(p) => param::expand_param(sh, src, p, (quoted, mode), words)?,
         WordPart::CommandSubstitution(span, program) => {
-            let again =
-                if sh.aliases.is_empty() { None } else { src.get(span.start + 2..span.end - 1) };
+            // shortcut: a text that defines an alias without the word "alias" (through eval or a
+            // variable) is not read again line by line; upgrade when a case needs it.
+            let inner = src.get(span.start + 2..span.end - 1);
+            let again = inner.filter(|text| !sh.aliases.is_empty() || text.contains("alias"));
             field.push(&subst::output(sh, src, span.start, (program, again))?, origin(quoted));
         }
         // The spans of a backquoted program are offsets into its own text.

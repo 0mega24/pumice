@@ -317,6 +317,25 @@ pub(crate) fn kill(pid: i32, number: i32) -> io::Result<()> {
     }
 }
 
+/// The standard search path (`confstr(_CS_PATH)`), used when `PATH` is unset and by `command -p`.
+/// Hosts such as NixOS keep the standard utilities elsewhere than `/bin`.
+pub(crate) fn default_path() -> &'static [u8] {
+    static PATH: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    PATH.get_or_init(|| {
+        #[expect(unsafe_code, reason = "nix has no confstr without its `feature` module")]
+        // SAFETY: a null buffer with length 0 only returns the needed size; the second call
+        // writes at most `size` bytes into a buffer of that size.
+        let value = unsafe {
+            let size = nix::libc::confstr(nix::libc::_CS_PATH, std::ptr::null_mut(), 0);
+            let mut buf = vec![0u8; size];
+            nix::libc::confstr(nix::libc::_CS_PATH, buf.as_mut_ptr().cast(), size);
+            buf.pop();
+            buf
+        };
+        if value.is_empty() { b"/usr/bin:/bin".to_vec() } else { value }
+    })
+}
+
 fn signal_status(sig: Signal) -> u8 {
     u8::try_from(libc_signal(sig).saturating_add(128)).unwrap_or(u8::MAX)
 }
@@ -412,6 +431,20 @@ pub(crate) fn dup_to(from: RawFd, target: RawFd) -> io::Result<()> {
         .map_err(io::Error::from)?;
     let _kept: RawFd = new.into_raw_fd();
     Ok(())
+}
+
+/// False when `fd` is open for reading only and `output` is true, or for writing only and
+/// `output` is false: a duplication from it is an error (XCU 2.7.6, 2.7.5). A closed `fd` is left
+/// to the duplication, which fails.
+pub(crate) fn allows_dup(fd: RawFd, output: bool) -> bool {
+    #[expect(unsafe_code, reason = "borrows a descriptor by number")]
+    // SAFETY: the borrow ends with this call; a closed `fd` makes fcntl fail with EBADF.
+    let borrowed = unsafe { BorrowedFd::borrow_raw(fd) };
+    let Ok(flags) = fcntl(borrowed, FcntlArg::F_GETFL) else {
+        return true;
+    };
+    let mode = OFlag::from_bits_truncate(flags).intersection(OFlag::O_ACCMODE);
+    mode != if output { OFlag::O_RDONLY } else { OFlag::O_WRONLY }
 }
 
 /// Gives a file with no name in `std::env::temp_dir()`, open for reading and writing. `O_TMPFILE`

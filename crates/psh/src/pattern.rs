@@ -108,7 +108,8 @@ impl Pattern {
 }
 
 /// Parses a bracket expression. `chars` starts after the `[`. Returns the set and the number of
-/// bytes used, up to and with the closing `]`; `None` when there is no closing `]`.
+/// bytes used, up to and with the closing `]`; `None` when there is no closing `]`. Character
+/// classes are ranges of the POSIX locale; collating symbols and equivalence classes are one byte.
 fn parse_set(chars: &[(u8, bool)]) -> Option<(Item, usize)> {
     let mut i = 0;
     let negate = matches!(chars.first(), Some(&(b'!' | b'^', true)));
@@ -118,22 +119,67 @@ fn parse_set(chars: &[(u8, bool)]) -> Option<(Item, usize)> {
     let first = i;
     let mut ranges = Vec::new();
     loop {
-        let &(low, special) = chars.get(i)?;
-        if low == b']' && special && i > first {
+        let &(byte, special) = chars.get(i)?;
+        if byte == b']' && special && i > first {
             return Some((Item::Set { negate, ranges }, i + 1));
         }
+        if let Some((class, used)) = class(chars.get(i..)?) {
+            ranges.extend_from_slice(class);
+            i += used;
+            continue;
+        }
+        let (low, used) = element(chars, i)?;
+        i += used;
         // `a-z`, unless the `-` is the last byte before the closing `]`.
-        if let (Some(&(b'-', true)), Some(&(high, high_special))) =
-            (chars.get(i + 1), chars.get(i + 2))
-            && !(high == b']' && high_special)
+        if let (Some(&(b'-', true)), Some(&(next, next_special))) = (chars.get(i), chars.get(i + 1))
+            && !(next == b']' && next_special)
         {
+            let (high, high_used) = element(chars, i + 1)?;
             ranges.push((low, high));
-            i += 3;
+            i += 1 + high_used;
         } else {
             ranges.push((low, low));
-            i += 1;
         }
     }
+}
+
+/// The range endpoint at `at`: a byte, or a one-byte collating symbol `[.c.]` or equivalence
+/// class `[=c=]`. Gives the byte and the bytes used.
+fn element(chars: &[(u8, bool)], at: usize) -> Option<(u8, usize)> {
+    match chars.get(at..)? {
+        [(b'[', true), (kind @ (b'.' | b'='), true), (c, _), (end, true), (b']', true), ..]
+            if end == kind =>
+        {
+            Some((*c, 5))
+        }
+        [(b, _), ..] => Some((*b, 1)),
+        [] => None,
+    }
+}
+
+/// A character class `[:name:]` at the start of `chars`: its ranges and the bytes used.
+fn class(chars: &[(u8, bool)]) -> Option<(&'static [(u8, u8)], usize)> {
+    let [(b'[', true), (b':', true), rest @ ..] = chars else {
+        return None;
+    };
+    let end = rest.windows(2).position(|pair| matches!(pair, [(b':', true), (b']', true)]))?;
+    let name: Vec<u8> = rest.get(..end)?.iter().map(|&(b, _)| b).collect();
+    let ranges: &[(u8, u8)] = match name.as_slice() {
+        b"alnum" => &[(b'0', b'9'), (b'A', b'Z'), (b'a', b'z')],
+        b"alpha" => &[(b'A', b'Z'), (b'a', b'z')],
+        b"blank" => &[(b'\t', b'\t'), (b' ', b' ')],
+        b"cntrl" => &[(0, 31), (127, 127)],
+        b"digit" => &[(b'0', b'9')],
+        b"graph" => &[(33, 126)],
+        b"lower" => &[(b'a', b'z')],
+        b"print" => &[(32, 126)],
+        b"punct" => &[(33, 47), (58, 64), (91, 96), (123, 126)],
+        b"space" => &[(9, 13), (b' ', b' ')],
+        b"upper" => &[(b'A', b'Z')],
+        b"xdigit" => &[(b'0', b'9'), (b'A', b'F'), (b'a', b'f')],
+        _ => return None,
+    };
+    Some((ranges, end + 4))
 }
 
 #[cfg(test)]

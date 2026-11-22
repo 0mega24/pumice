@@ -93,7 +93,9 @@ fn is_alias(
                 let after = if d.blank { src.get(d.end..at) } else { None };
                 let lead =
                     if (d.start..d.end).contains(&at) { src.get(d.start..at) } else { after };
-                lead.is_some_and(|text| text.bytes().all(|b| b == b' ' || b == b'\t'))
+                lead.is_some_and(|text| {
+                    text.replace("\\\n", "").bytes().all(|b| b == b' ' || b == b'\t')
+                })
             }))
 }
 

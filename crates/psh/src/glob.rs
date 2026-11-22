@@ -22,9 +22,13 @@ pub(crate) fn expand(pattern: &Field) -> Vec<Field> {
             _ => {}
         }
     }
+    // True when the last component was matched against a folder listing: its names exist, even in a
+    // folder without search permission.
+    let mut listed = false;
     for component in components.iter().filter(|c| !c.parts().0.is_empty()) {
         let name = component.parts().0;
-        paths = if is_pattern(component) {
+        listed = is_pattern(component);
+        paths = if listed {
             let matcher = Pattern::new(component);
             paths.iter().flat_map(|dir| children(dir, name, &matcher)).collect()
         } else {
@@ -32,6 +36,9 @@ pub(crate) fn expand(pattern: &Field) -> Vec<Field> {
         };
     }
     paths.retain(|path| {
+        if listed && !trailing_slash {
+            return true;
+        }
         let path = Path::new(std::ffi::OsStr::from_bytes(path));
         if trailing_slash { path.is_dir() } else { path.symlink_metadata().is_ok() }
     });

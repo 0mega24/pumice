@@ -225,9 +225,12 @@ impl<'a> Parser<'a> {
         if first.is_ascii_digit() { constant(word) } else { self.value(self.variable(word)) }
     }
 
-    /// The value of a variable: a constant, with blanks and a sign allowed. Unset is 0.
+    /// The value of a variable: a constant, with blanks and a sign allowed. Unset is 0, or an error
+    /// with `set -u` (XCU 2.14 `set`).
     fn variable(&self, name: &[u8]) -> Num {
-        let Some(text) = self.sh.var(name) else { return Ok(0) };
+        let Some(text) = self.sh.var(name) else {
+            return if self.sh.options.nounset { Err("parameter not set") } else { Ok(0) };
+        };
         let text = text.trim_ascii();
         let (negative, digits) = match text.split_first() {
             Some((b'-', rest)) => (true, rest),

@@ -17,7 +17,7 @@ fn field(text: &str) -> Field {
 
 #[test]
 fn matcher_cases() {
-    let cases: [(&str, &str, bool); 59] = [
+    let cases: [(&str, &str, bool); 66] = [
         ("abc", "abc", true),
         ("abc", "ab", false),
         ("abc", "abcd", false),
@@ -77,6 +77,13 @@ fn matcher_cases() {
         ("?", "\u{e9}", false),
         ("??", "\u{e9}", true),
         ("[a-z]", "\u{e9}", false),
+        ("[[:lower:]]", "a", true),
+        ("[[:lower:]]", "A", false),
+        ("[![:digit:]]", "a", true),
+        ("[x[:digit:]]", "x", true),
+        ("[[.-.]a]", "-", true),
+        ("[[.0.]-[.2.]]", "1", true),
+        ("[[=a=]]", "a", true),
     ];
     for (pattern, text, want) in cases {
         let got = Pattern::new(&field(pattern)).matches(text.as_bytes());

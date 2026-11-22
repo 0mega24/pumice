@@ -206,6 +206,12 @@ fn perform(
                         report(src, offset, format_args!("{shown}: bad fd number"));
                         return Err(Failure);
                     }
+                    if let DupSource::Fd(from) = from
+                        && !sys::allows_dup(from, *op == RedirectOp::DupOutput)
+                    {
+                        report(src, offset, format_args!("{shown}: file descriptor not open for that use"));
+                        return Err(Failure);
+                    }
                     match from {
                         DupSource::Fd(from) => sys::dup_to(from, fd),
                         DupSource::Close => {

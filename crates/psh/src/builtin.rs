@@ -16,7 +16,7 @@ use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
-use crate::exec::{DEFAULT_PATH, exec_external, program, program_at, run_program};
+use crate::exec::{exec_external, program, program_at, run_program};
 use crate::shell::{Exec, Flow, Shell, report};
 use crate::{script, sys};
 use vars::Attribute;
@@ -240,7 +240,7 @@ fn dot(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     let path = if name.contains(&b'/') {
         PathBuf::from(OsStr::from_bytes(name))
     } else {
-        let dirs = sh.var(b"PATH").unwrap_or(DEFAULT_PATH);
+        let dirs = sh.var(b"PATH").unwrap_or(sys::default_path());
         let found = dirs.split(|&b| b == b':').find_map(|dir| {
             let dir = if dir.is_empty() { b"." } else { dir };
             let path = Path::new(OsStr::from_bytes(dir)).join(OsStr::from_bytes(name));
