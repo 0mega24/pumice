@@ -74,8 +74,8 @@ struct Substituted {
 }
 
 /// True when the lookup of `parse_next` takes the word `name` at `at` as an alias: it is an alias,
-/// no substitution of the same name contains `at`, and the word is the command name or follows
-/// only blanks after a substitution whose value ends with a blank.
+/// no substitution of the same name contains `at`, and the word is the command name, follows only
+/// blanks after a substitution whose value ends with a blank, or starts a substituted value.
 fn is_alias(
     sh: &Shell,
     src: &str,
@@ -88,10 +88,12 @@ fn is_alias(
         && !done.iter().any(|d| d.name == name && (d.start..d.end).contains(&at))
         && (command
             || done.iter().any(|d| {
-                d.blank
-                    && src
-                        .get(d.end..at)
-                        .is_some_and(|gap| gap.bytes().all(|b| b == b' ' || b == b'\t'))
+                // After a value that ends with a blank, or as the first word of a value that
+                // replaced a word that was checked.
+                let after = if d.blank { src.get(d.end..at) } else { None };
+                let lead =
+                    if (d.start..d.end).contains(&at) { src.get(d.start..at) } else { after };
+                lead.is_some_and(|text| text.bytes().all(|b| b == b' ' || b == b'\t'))
             }))
 }
 

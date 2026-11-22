@@ -84,6 +84,7 @@ impl Parser<'_> {
     }
 
     fn do_group(&mut self) -> PResult<List> {
+        self.alias_word(false, &["do"])?;
         self.expect_reserved("do")?;
         let body = self.compound_list()?;
         self.expect_reserved("done")?;
@@ -102,17 +103,18 @@ impl Parser<'_> {
     }
 
     fn for_clause(&mut self) -> PResult<ForClause> {
-        self.skip_space();
+        self.alias_word(false, &[])?;
         let word = self.word()?;
         let (name, name_span) = self.name(word, "loop variable name")?;
         let words = if self.eat_operator(Op::Semi) {
             None
         } else {
             self.linebreak()?;
+            self.alias_word(false, &["in", "do"])?;
             if self.eat_reserved("in") {
                 let mut words = Vec::new();
                 loop {
-                    self.skip_space();
+                    self.alias_word(false, &[])?;
                     let before = self.pos;
                     let Some(item) = self.word()? else { break };
                     words.push(item);
@@ -132,16 +134,18 @@ impl Parser<'_> {
     }
 
     fn case_clause(&mut self) -> PResult<CaseClause> {
-        self.skip_space();
+        self.alias_word(false, &[])?;
         let Some(subject) = self.word()? else {
             return Err(self.expected("a word"));
         };
         self.linebreak()?;
+        self.alias_word(false, &["in"])?;
         self.expect_reserved("in")?;
         let mut items = Vec::new();
         loop {
             self.linebreak()?;
             let before = self.pos;
+            self.alias_word(false, &["esac"])?;
             if self.eat_reserved("esac") {
                 break;
             }
@@ -163,13 +167,14 @@ impl Parser<'_> {
         self.eat_operator(Op::LParen);
         let mut patterns = Vec::new();
         loop {
-            self.skip_space();
+            self.alias_word(false, &[])?;
             let before = self.pos;
             let Some(word) = self.word()? else {
                 return Err(self.expected("a pattern"));
             };
             patterns.push(word);
             self.progress(before)?;
+            self.alias_word(false, &[])?;
             if !self.eat_operator(Op::Pipe) {
                 break;
             }
@@ -194,7 +199,9 @@ impl Parser<'_> {
     pub(super) fn function_definition(&mut self, word: Word) -> PResult<FunctionDefinition> {
         let (name, name_span) = self.name(Some(word), "function name")?;
         self.expect_operator(Op::LParen, "`(`")?;
+        self.alias_word(false, &[])?;
         self.expect_operator(Op::RParen, "`)`")?;
+        self.alias_word(false, &[])?;
         self.linebreak()?;
         let compound = self.peek_reserved().is_some_and(|w| COMPOUND_STARTS.contains(&w))
             || self.peek_operator() == Some(Op::LParen);

@@ -15,14 +15,31 @@ pub(crate) enum Mode {
     /// No field splitting and no pathname expansion, for assignment values, redirection targets
     /// and pattern words: one field. Its origins stay for the pattern matcher.
     Single,
+
+    /// For the word of `${v-word}` and `${v+word}`: the fields of `Fields` before field splitting,
+    /// so that `"$@"` in the word keeps its field breaks.
+    Pieces,
+}
+
+/// Where a tilde-prefix of a word is expanded (XCU 2.6.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Tilde {
+    /// Nowhere: the word is in double quotes.
+    Off,
+
+    /// At the start of the word.
+    Word,
+
+    /// At the start and after each `:`, in an assignment.
+    Assignment,
 }
 
 /// The fields of one word while its parts expand. A field break (`"$@"`) moves `field` to
 /// `done`.
 #[derive(Debug, Default)]
-struct Words {
-    done: Vec<Field>,
-    field: Field,
+pub(crate) struct Words {
+    pub(crate) done: Vec<Field>,
+    pub(crate) field: Field,
 }
 
 /// Expands `word`. An expansion error is written, and the result is the change of control flow.
@@ -32,29 +49,30 @@ pub(crate) fn expand(
     word: &Word,
     mode: Mode,
 ) -> Result<Vec<Field>, Flow> {
-    expand_word(sh, src, word, (mode, false))
+    expand_word(sh, src, word, (mode, Tilde::Word))
 }
 
-/// Expands `word`; with `assignment`, a tilde-prefix also starts after each `:` (XCU 2.6.1).
+/// Expands `word`; `tilde` tells where a tilde-prefix is expanded.
 fn expand_word(
     sh: &mut Shell,
     src: &str,
     word: &Word,
-    (mode, assignment): (Mode, bool),
+    (mode, tilde): (Mode, Tilde),
 ) -> Result<Vec<Field>, Flow> {
     let mut words = Words::default();
     for (index, part) in word.parts.iter().enumerate() {
         if let WordPart::Literal(_, text) = part
+            && tilde != Tilde::Off
             && text.contains('~')
         {
             let place = TildePlace { start: index == 0, end: index + 1 == word.parts.len() };
-            tilde(sh, text, place, assignment, &mut words.field);
+            expand_tilde(sh, text, place, tilde == Tilde::Assignment, &mut words.field);
         } else {
             expand_part(sh, src, part, (false, mode), &mut words)?;
         }
     }
     words.done.push(words.field);
-    if mode == Mode::Single {
+    if mode != Mode::Fields {
         return Ok(words.done);
     }
     let ifs = sh.var(b"IFS").unwrap_or(DEFAULT_IFS);
@@ -74,6 +92,16 @@ fn expand_word(
     Ok(fields)
 }
 
+/// Expands the word of a `${v-word}` operator. In double quotes (`quoted`) it has no tilde-prefix.
+pub(crate) fn expand_operand(
+    sh: &mut Shell,
+    src: &str,
+    word: &Word,
+    (mode, quoted): (Mode, bool),
+) -> Result<Vec<Field>, Flow> {
+    expand_word(sh, src, word, (mode, if quoted { Tilde::Off } else { Tilde::Word }))
+}
+
 /// Expands `word` to one field ([`Mode::Single`]).
 pub(crate) fn expand_single(sh: &mut Shell, src: &str, word: &Word) -> Result<Field, Flow> {
     Ok(expand(sh, src, word, Mode::Single)?.pop().unwrap_or_default())
@@ -81,7 +109,7 @@ pub(crate) fn expand_single(sh: &mut Shell, src: &str, word: &Word) -> Result<Fi
 
 /// Expands the value of an assignment to one field ([`Mode::Single`]).
 pub(crate) fn expand_assignment(sh: &mut Shell, src: &str, word: &Word) -> Result<Field, Flow> {
-    Ok(expand_word(sh, src, word, (Mode::Single, true))?.pop().unwrap_or_default())
+    Ok(expand_word(sh, src, word, (Mode::Single, Tilde::Assignment))?.pop().unwrap_or_default())
 }
 
 /// Expands the body of a here-document as in double quotes (XCU 2.7.4).
@@ -106,7 +134,7 @@ struct TildePlace {
 /// Appends the unquoted `text` and expands its tilde-prefixes (XCU 2.6.1). A prefix runs from `~`
 /// to the first `/` (in an assignment also `:`); a quoted or expanded part after it, in the same
 /// word, ends the chance. `HOME` unset, or a user that does not exist, leaves the text as it is.
-fn tilde(sh: &Shell, text: &str, place: TildePlace, assignment: bool, field: &mut Field) {
+fn expand_tilde(sh: &Shell, text: &str, place: TildePlace, assignment: bool, field: &mut Field) {
     let mut rest = text;
     let mut start = place.start;
     while !rest.is_empty() {
@@ -117,11 +145,12 @@ fn tilde(sh: &Shell, text: &str, place: TildePlace, assignment: bool, field: &mu
                 .or(place.end.then_some(rest.len()))
             && let Some(home) = home(sh, rest.get(1..stop).unwrap_or_default())
         {
-            // An empty `HOME` gives no byte: pushing nothing keeps the word from being a field.
-            if !home.is_empty() {
-                field.push(&home, Origin::Quoted);
-            }
             rest = rest.get(stop..).unwrap_or_default();
+            // The result counts as quoted, so an empty `HOME` still gives one empty field. A
+            // trailing slash of `HOME` is not doubled by the slash of the word.
+            field.mark_quoted();
+            let cut = home.len() - usize::from(rest.starts_with('/') && home.ends_with(b"/"));
+            field.push(home.get(..cut).unwrap_or_default(), Origin::Quoted);
             start = false;
             continue;
         }
@@ -178,13 +207,15 @@ fn expand_part(
         WordPart::Parameter(p) if is_positional_list(p) => {
             expand_positional(sh, is_at(p), quoted, mode, words);
         }
-        WordPart::Parameter(p) => param::expand(sh, src, p, quoted, field)?,
+        WordPart::Parameter(p) => param::expand_param(sh, src, p, (quoted, mode), words)?,
         WordPart::CommandSubstitution(span, program) => {
-            field.push(&subst::output(sh, src, span.start, program)?, origin(quoted));
+            let again =
+                if sh.aliases.is_empty() { None } else { src.get(span.start + 2..span.end - 1) };
+            field.push(&subst::output(sh, src, span.start, (program, again))?, origin(quoted));
         }
         // The spans of a backquoted program are offsets into its own text.
         WordPart::Backquoted(b) => {
-            field.push(&subst::output(sh, &b.text, 0, &b.program)?, origin(quoted));
+            field.push(&subst::output(sh, &b.text, 0, (&b.program, None))?, origin(quoted));
         }
         WordPart::Arithmetic(span, text) => {
             field.push(&arith::expand(sh, src, span.start, text)?, origin(quoted));

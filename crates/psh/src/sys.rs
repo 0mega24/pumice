@@ -91,8 +91,14 @@ pub(crate) fn init() {
 /// Makes the process ignore SIGINT and SIGQUIT, as an asynchronous list does when job control is
 /// off (XCU 2.11).
 pub(crate) fn ignore_interrupts() {
-    set_signal(Signal::SIGINT, SigHandler::SigIgn);
-    set_signal(Signal::SIGQUIT, SigHandler::SigIgn);
+    for (number, sig) in
+        [(nix::libc::SIGINT, Signal::SIGINT), (nix::libc::SIGQUIT, Signal::SIGQUIT)]
+    {
+        // Reads what the parent left before the shell changes it: only that stays fixed, so a
+        // `trap` of the list can still reset the signal.
+        note_start(number);
+        set_signal(sig, SigHandler::SigIgn);
+    }
 }
 
 fn set_signal(sig: Signal, handler: SigHandler) {
@@ -138,23 +144,28 @@ static SEEN: [AtomicBool; SIGNALS] = [const { AtomicBool::new(false) }; SIGNALS]
 /// ignored (XCU 2.11).
 static FIXED: [AtomicBool; SIGNALS] = [const { AtomicBool::new(false) }; SIGNALS];
 
-/// Sets what the process does when the signal `number` arrives. Nothing happens for a number that
-/// is not a signal, a signal that can not be caught, or a signal that was ignored when the shell
-/// started. The first call for a signal reads that disposition, so the shell must not change a
-/// signal in another way before; SIGINT and SIGQUIT of an asynchronous list count as ignored at
-/// the start, as in dash.
-pub(crate) fn set_disposition(number: i32, disposition: Disposition) {
-    let Ok(sig) = Signal::try_from(number) else {
-        return;
-    };
+/// Reads the disposition that the signal `number` had when the shell started, once. True when it
+/// was ignored, so that it stays ignored.
+fn note_start(number: i32) -> bool {
     let index = usize::try_from(number).unwrap_or(0);
     let (Some(seen), Some(fixed)) = (SEEN.get(index), FIXED.get(index)) else {
-        return;
+        return false;
     };
     if !seen.swap(true, Ordering::Relaxed) && is_ignored(number) {
         fixed.store(true, Ordering::Relaxed);
     }
-    if fixed.load(Ordering::Relaxed) {
+    fixed.load(Ordering::Relaxed)
+}
+
+/// Sets what the process does when the signal `number` arrives. Nothing happens for a number that
+/// is not a signal, a signal that can not be caught, or a signal that was ignored when the shell
+/// started. The first call for a signal reads that disposition, so the shell must not change a
+/// signal in another way before, except through [`ignore_interrupts`].
+pub(crate) fn set_disposition(number: i32, disposition: Disposition) {
+    let Ok(sig) = Signal::try_from(number) else {
+        return;
+    };
+    if note_start(number) {
         return;
     }
     let handler = match disposition {

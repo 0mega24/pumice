@@ -52,6 +52,14 @@ impl Pattern {
         while let Some(&(b, special)) = chars.get(i) {
             i += 1;
             items.push(match (b, special) {
+                // A backslash that came from an expansion escapes the next byte (XCU 2.13.1).
+                (b'\\', true) => match chars.get(i) {
+                    Some(&(next, _)) => {
+                        i += 1;
+                        Item::Byte(next)
+                    }
+                    None => Item::Byte(b),
+                },
                 (b'*', true) => Item::Star,
                 (b'?', true) => Item::Any,
                 (b'[', true) => match chars.get(i..).and_then(parse_set) {

@@ -57,7 +57,7 @@ const OPERATORS: [(&str, Op); 18] = [
     (")", Op::RParen),
 ];
 
-const RESERVED: [&str; 16] = [
+pub(super) const RESERVED: [&str; 16] = [
     "!", "{", "}", "case", "do", "done", "elif", "else", "esac", "fi", "for", "if", "in", "then",
     "until", "while",
 ];
@@ -271,9 +271,11 @@ impl<'a> Parser<'a> {
         Some(text)
     }
 
-    /// The span of the word at the position when it is unquoted literal text that is not a reserved
-    /// word, and the lookup takes it as an alias (0026). Stops the parser when it does.
-    pub(crate) fn alias_word(&mut self, command_name: bool) -> PResult<()> {
+    /// Gives the word at the position to the alias lookup when it is unquoted literal text and not
+    /// one of the reserved words `skip` (0026). Skips blanks first. Stops the parser when the lookup takes it. At
+    /// `command` position the lookup also takes a word that starts a command.
+    pub(crate) fn alias_word(&mut self, command: bool, skip: &[&str]) -> PResult<()> {
+        self.skip_space();
         let Some(lookup) = self.alias else { return Ok(()) };
         let mut text = String::new();
         let mut rest = self.rest();
@@ -292,10 +294,7 @@ impl<'a> Parser<'a> {
             text.push(c);
             rest = rest.get(c.len_utf8()..).unwrap_or("");
         }
-        if text.is_empty()
-            || RESERVED.contains(&text.as_str())
-            || !lookup(&text, self.pos, command_name)
-        {
+        if text.is_empty() || skip.contains(&text.as_str()) || !lookup(&text, self.pos, command) {
             return Ok(());
         }
         self.close();
