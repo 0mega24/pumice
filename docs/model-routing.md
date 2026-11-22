@@ -49,3 +49,6 @@ The orchestrator adds a row after each worker job.
 | 2026-11-20 | 0014 invocation options (psh-2h0.20, .27), dev-02 | Claude Sonnet medium | accepted: one option table (-9), +i +m -o at invocation, yash-m1/m2 split; psh yash-m1 96.0% (dash 96.4%) | 0 |
 | 2026-11-20 | 0015 lean audit, dev-02 | Codex sol medium | accepted: 13 items, est. 144 lines; codebase already lean | 0 |
 | 2026-11-20 | 0016 lean cleanup, dev-02 | Claude Sonnet medium | accepted: -17 source, -113 test lines, no behavior change | 0 |
+| 2026-11-22 | 0017 m1-stdin, dev-02 | Claude Sonnet medium | accepted: stdin continuation, LINENO, command exec; +31 src | 0 |
+| 2026-11-22 | 0017 m1-builtins, dev-02 | Claude Sonnet medium | accepted: 12 builtin groups, 18 approved skips; +212 src (budget 200) | 0 |
+| 2026-11-22 | 0017 m1-words, dev-02 | Claude Sonnet medium | accepted: aliases at keywords, ${..} words, patterns, tilde, async signals; +108 src; one hand-written .out removed at merge | 1 (missed mutant after merge, fixed by orchestrator) |

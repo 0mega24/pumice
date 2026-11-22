@@ -15,3 +15,4 @@ Gotchas and open problems. Remove an entry when it is fixed.
   `hc run --bg --rm --name test-<id> -- ~/.config/herdr-core/sigclear <cmd>`.
 - A script (file, `-c` or standard input) that is not valid UTF-8 is rejected, because `psh-syntax` takes
   `&str`.
+- Run `make posix-record` on dev-02 only. The smoosh test `semantics.errexit.carryover` needs `/bin/echo`: a host with it (the laptop) writes a different `tests/posix/smoosh-ref.txt`.

@@ -20,3 +20,4 @@ Dated log, newest last. One line for each session.
 - 2026-11-20: M1 exit triage merged (brief 0013): smoosh target 136/159, yash 15.5% (97% of yash cases need -i/+m: interactive and job control), own 100%; 19 bd tasks psh-2h0.20-.38; 0020 drops both-fail triage.
 - 2026-11-20: Brief 0014 merged: option table, +i/+m/-o at invocation, yash rate split. psh yash-m1 96.0% (dash 96.4%), yash-m2 32.3%; 163 M1 cases left in bd groups. Lean rules and a 75k soft size limit in AGENTS.md.
 - 2026-11-20: Lean audit (0015, Codex) and cleanup (0016) merged: -17 source, -113 test lines; Rust source about 8,400 lines.
+- 2026-11-22: Brief 0017 merged (three parallel jobs on dev-02): yash-m1 99.2% (3995/4026), smoosh target 86.8%, own 499/499. 31 yash-m1 and 21 smoosh-target cases left. Rust source about 8,750 lines.
