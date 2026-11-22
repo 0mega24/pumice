@@ -1,2 +1,23 @@
 # dash keeps a status above 255 in a function call (return 300 gives 300); psh keeps 8 bits. POSIX leaves it unspecified.
 own 2.8/return-above-255
+# XCU 2.9.5: the application shall ensure that fname is not the name of a special built-in utility, so the result of the definition is the shell's.
+yash builtins-p:136
+yash builtins-p:143
+yash builtins-p:150
+yash builtins-p:155
+yash builtins-p:160
+yash builtins-p:165
+yash builtins-p:170
+yash builtins-p:175
+yash builtins-p:181
+yash builtins-p:186
+yash builtins-p:191
+yash builtins-p:196
+yash builtins-p:201
+# XCU 2.15: eval, exit, return and shift are not described as conforming to XBD 12.2, and an application shall not use '--' with them.
+yash eval-p:22
+yash exit-p:207
+yash return-p:296
+yash shift-p:88
+# XCU return: the pre-trap $? is the default only when return ends the trap action itself, not a function that the trap called.
+yash return-p:148

@@ -78,12 +78,15 @@ run_yash() {
         is_skipped yash "$name" && continue
         trs=$ydir/$name.trs
         [ -f "$trs" ] || { t1=$((t1 + 1)); continue; }
-        grep '^%%% ERROR\[\|^%%% SKIPPED:' "$trs" | sed 's/^%%% /fail: yash /' >&2
+        # A skip.txt entry "yash <file>:<line>" leaves out one case of a file.
+        cases=$(grep -v '^#' "$skip_file" | awk -v n="$name" '$1 == "yash" { split($2, a, ":"); if (a[1] == n) printf "%s ", a[2] }')
+        awk -v cases=" $cases" -v f="$name.tst" '{ if (match($0, / [^ ]+\.tst:[0-9]+:/)) { at = substr($0, RSTART + 1, RLENGTH - 2); sub(/^.*:/, "", at); if (index(cases, " " at " ")) next } print }' "$trs" > "$trs.kept"
+        grep '^%%% ERROR\[\|^%%% SKIPPED:' "$trs.kept" | sed 's/^%%% /fail: yash /' >&2
         set -- $(awk '/^%%% (OK\[|ERROR\[|SKIPPED:)/ {
                 m = ($0 ~ /: \[m2\] /)
                 t[m]++
                 if ($0 ~ /^%%% OK\[/) p[m]++
-            } END { print p[0] + 0, t[0] + 0, p[1] + 0, t[1] + 0 }' "$trs")
+            } END { print p[0] + 0, t[0] + 0, p[1] + 0, t[1] + 0 }' "$trs.kept")
         p1=$((p1 + $1)) t1=$((t1 + $2)) p2=$((p2 + $3)) t2=$((t2 + $4))
     done
     printf '%s %s %s %s\n' "$p1" "$t1" "$p2" "$t2"
