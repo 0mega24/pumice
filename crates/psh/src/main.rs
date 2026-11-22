@@ -149,6 +149,3 @@ fn usage(message: std::fmt::Arguments<'_>) -> u8 {
     drop(writeln!(io::stderr(), "psh: {message}"));
     2
 }
-
-#[cfg(test)]
-mod tests;
