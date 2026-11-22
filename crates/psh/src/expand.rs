@@ -21,6 +21,19 @@ pub(crate) enum Mode {
     Pieces,
 }
 
+/// Where a tilde-prefix of a word is expanded (XCU 2.6.1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Tilde {
+    /// Nowhere: the word is in double quotes.
+    Off,
+
+    /// At the start of the word.
+    Word,
+
+    /// At the start and after each `:`, in an assignment.
+    Assignment,
+}
+
 /// The fields of one word while its parts expand. A field break (`"$@"`) moves `field` to
 /// `done`.
 #[derive(Debug, Default)]
@@ -36,23 +49,24 @@ pub(crate) fn expand(
     word: &Word,
     mode: Mode,
 ) -> Result<Vec<Field>, Flow> {
-    expand_word(sh, src, word, (mode, false))
+    expand_word(sh, src, word, (mode, Tilde::Word))
 }
 
-/// Expands `word`; with `assignment`, a tilde-prefix also starts after each `:` (XCU 2.6.1).
+/// Expands `word`; `tilde` tells where a tilde-prefix is expanded.
 fn expand_word(
     sh: &mut Shell,
     src: &str,
     word: &Word,
-    (mode, assignment): (Mode, bool),
+    (mode, tilde): (Mode, Tilde),
 ) -> Result<Vec<Field>, Flow> {
     let mut words = Words::default();
     for (index, part) in word.parts.iter().enumerate() {
         if let WordPart::Literal(_, text) = part
+            && tilde != Tilde::Off
             && text.contains('~')
         {
             let place = TildePlace { start: index == 0, end: index + 1 == word.parts.len() };
-            tilde(sh, text, place, assignment, &mut words.field);
+            expand_tilde(sh, text, place, tilde == Tilde::Assignment, &mut words.field);
         } else {
             expand_part(sh, src, part, (false, mode), &mut words)?;
         }
@@ -78,6 +92,16 @@ fn expand_word(
     Ok(fields)
 }
 
+/// Expands the word of a `${v-word}` operator. In double quotes (`quoted`) it has no tilde-prefix.
+pub(crate) fn expand_operand(
+    sh: &mut Shell,
+    src: &str,
+    word: &Word,
+    (mode, quoted): (Mode, bool),
+) -> Result<Vec<Field>, Flow> {
+    expand_word(sh, src, word, (mode, if quoted { Tilde::Off } else { Tilde::Word }))
+}
+
 /// Expands `word` to one field ([`Mode::Single`]).
 pub(crate) fn expand_single(sh: &mut Shell, src: &str, word: &Word) -> Result<Field, Flow> {
     Ok(expand(sh, src, word, Mode::Single)?.pop().unwrap_or_default())
@@ -85,7 +109,7 @@ pub(crate) fn expand_single(sh: &mut Shell, src: &str, word: &Word) -> Result<Fi
 
 /// Expands the value of an assignment to one field ([`Mode::Single`]).
 pub(crate) fn expand_assignment(sh: &mut Shell, src: &str, word: &Word) -> Result<Field, Flow> {
-    Ok(expand_word(sh, src, word, (Mode::Single, true))?.pop().unwrap_or_default())
+    Ok(expand_word(sh, src, word, (Mode::Single, Tilde::Assignment))?.pop().unwrap_or_default())
 }
 
 /// Expands the body of a here-document as in double quotes (XCU 2.7.4).
@@ -110,7 +134,7 @@ struct TildePlace {
 /// Appends the unquoted `text` and expands its tilde-prefixes (XCU 2.6.1). A prefix runs from `~`
 /// to the first `/` (in an assignment also `:`); a quoted or expanded part after it, in the same
 /// word, ends the chance. `HOME` unset, or a user that does not exist, leaves the text as it is.
-fn tilde(sh: &Shell, text: &str, place: TildePlace, assignment: bool, field: &mut Field) {
+fn expand_tilde(sh: &Shell, text: &str, place: TildePlace, assignment: bool, field: &mut Field) {
     let mut rest = text;
     let mut start = place.start;
     while !rest.is_empty() {

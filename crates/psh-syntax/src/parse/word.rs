@@ -96,7 +96,12 @@ impl Parser<'_> {
                 break;
             }
             let special = match c {
-                '\\' => !mode.in_double_quotes() || self.quoted_brace_escape_char().is_some(),
+                '\\' => {
+                    !mode.in_double_quotes()
+                        || self.quoted_brace_escape_char().is_some()
+                        // The single quote quotes in this pattern, so a backslash can escape it.
+                        || mode == WordMode::QuotedPatternBrace && self.rest().starts_with("\\'")
+                }
                 '\'' => mode != WordMode::QuotedBrace,
                 '$' => self.peek_dollar(mode.in_double_quotes()).is_some(),
                 '"' | '`' => true,

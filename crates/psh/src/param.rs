@@ -4,7 +4,7 @@ use std::fmt::Display;
 
 use psh_syntax::{Modifier, ParamOp, Parameter, Word};
 
-use crate::expand::{Mode, Words, expand, expand_single};
+use crate::expand::{Mode, Words, expand_operand, expand_single};
 use crate::field::{Field, Origin};
 use crate::pattern::Pattern;
 use crate::shell::{Flow, ReadOnly, Shell, report};
@@ -76,7 +76,7 @@ fn append_pieces(
     words: &mut Words,
 ) -> Result<(), Flow> {
     let inner = if mode == Mode::Single { Mode::Single } else { Mode::Pieces };
-    for (index, piece) in expand(sh, src, word, inner)?.iter().enumerate() {
+    for (index, piece) in expand_operand(sh, src, word, (inner, quoted))?.iter().enumerate() {
         if index > 0 {
             words.done.push(std::mem::take(&mut words.field));
         }
@@ -130,11 +130,13 @@ fn assign(
     if !is_variable {
         return fail(src, param, "bad variable name");
     }
-    let value = expand_single(sh, src, word)?;
+    let value = expand_operand(sh, src, word, (Mode::Single, quoted))?.pop().unwrap_or_default();
     if let Err(ReadOnly) = sh.set_var(param.name.as_bytes(), value.parts().0.to_vec()) {
         return fail(src, param, "is read only");
     }
-    out.append_word(&value, quoted);
+    // The assigned text is the result of an expansion: quote removal is done, and the text is
+    // split in the same way as the value of a variable.
+    out.push(value.parts().0, if quoted { Origin::Quoted } else { Origin::Expanded });
     Ok(())
 }
 
