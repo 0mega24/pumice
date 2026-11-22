@@ -54,3 +54,4 @@ The orchestrator adds a row after each worker job.
 | 2026-11-22 | 0017 m1-words, dev-02 | Claude Sonnet medium | accepted: aliases at keywords, ${..} words, patterns, tilde, async signals; +108 src; one hand-written .out removed at merge | 1 (missed mutant after merge, fixed by orchestrator) |
 | 2026-11-22 | 0018 m1-finish, dev-02 | Claude Sonnet medium | accepted: M1 exit; +236 src (budget 150, approved); set -h removed then restored on user correction | 1 (set -h reverted) |
 | 2026-11-22 | 0019 thin-tests, dev-02 | Claude Sonnet medium | accepted: -372 test lines, make posix 6 min -> 31 s; restored 2 tests after mutants-all | 0 |
+| 2026-11-22 | 0020 thin-parser, dev-02 | Claude Sonnet medium | accepted after one fix: mutant cover dropped 38 error messages, one row each restored; own step skipped | 1 |
