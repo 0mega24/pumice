@@ -120,9 +120,12 @@ fn run_action(sh: &mut Shell, text: String, status: u8) -> Exec {
 
 /// Runs `body` as the shell of a new child process: a subshell, a command substitution, an
 /// asynchronous list or a command of a pipeline (XCU 2.12). Caught signals get their default
-/// action again; ignored ones stay ignored. Gives the exit status of the child, after its `EXIT`
-/// trap.
+/// action again; ignored ones stay ignored. `trap` with no operand still lists the traps of the
+/// parent (XCU 2.12). A `break` does not reach the loops of the parent. Gives the exit status of
+/// the child, after its `EXIT` trap.
 pub(crate) fn in_child(sh: &mut Shell, body: impl FnOnce(&mut Shell) -> Exec) -> u8 {
+    sh.parent_traps.clone_from(&sh.traps);
+    sh.loop_depth = 0;
     sh.traps.retain(|&number, action| {
         if action.is_empty() {
             return true;

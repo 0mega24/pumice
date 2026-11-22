@@ -90,7 +90,9 @@ impl Parser<'_> {
             self.progress(before)?;
         }
         self.skip_continuations();
-        self.bump();
+        if self.bump() != Some(')') {
+            return Err(self.unclosed(start, "unterminated arithmetic expansion"));
+        }
         self.close();
         Ok(WordPart::Arithmetic(Span::new(start, self.pos), text))
     }

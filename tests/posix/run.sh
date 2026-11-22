@@ -44,6 +44,9 @@ report_counts() {
     printf '%s %s\n' "$1" "$2"
 }
 
+# Yash cases that need job control, though they start the shell with no -i or -m: M2 (0020).
+yash_m2=" builtins-p.tst:344 "
+
 run_yash() {
     ydir=$work/yash
     mkdir "$ydir"
@@ -81,35 +84,48 @@ run_yash() {
         # A skip.txt entry "yash <file>:<line>" leaves out one case of a file.
         cases=$(grep -v '^#' "$skip_file" | awk -v n="$name" '$1 == "yash" { split($2, a, ":"); if (a[1] == n) printf "%s ", a[2] }')
         awk -v cases=" $cases" -v f="$name.tst" '{ if (match($0, / [^ ]+\.tst:[0-9]+:/)) { at = substr($0, RSTART + 1, RLENGTH - 2); sub(/^.*:/, "", at); if (index(cases, " " at " ")) next } print }' "$trs" > "$trs.kept"
-        grep '^%%% ERROR\[\|^%%% SKIPPED:' "$trs.kept" | sed 's/^%%% /fail: yash /' >&2
-        set -- $(awk '/^%%% (OK\[|ERROR\[|SKIPPED:)/ {
+        # A case that yash itself reports as SKIPPED needs a yash-only feature: it counts nowhere.
+        # A case marked as a known failure of yash (-f) that passes is a pass: its text is the
+        # POSIX behavior (0020).
+        grep '^%%% ERROR\[' "$trs.kept" | grep -v PASSED_UNEXPECTEDLY | sed 's/^%%% /fail: yash /' >&2
+        set -- $(awk -v m2cases="$yash_m2" '/^%%% (OK\[|ERROR\[)/ {
                 m = ($0 ~ /: \[m2\] /)
+                if (match($0, / [^ ]+\.tst:[0-9]+:/) && index(m2cases, substr($0, RSTART, RLENGTH - 1) " ")) m = 1
                 t[m]++
-                if ($0 ~ /^%%% OK\[/) p[m]++
+                if ($0 ~ /^%%% OK\[|^%%% ERROR\[PASSED_UNEXPECTEDLY/) p[m]++
             } END { print p[0] + 0, t[0] + 0, p[1] + 0, t[1] + 0 }' "$trs.kept")
         p1=$((p1 + $1)) t1=$((t1 + $2)) p2=$((p2 + $3)) t2=$((t2 + $4))
     done
     printf '%s %s %s %s\n' "$p1" "$t1" "$p2" "$t2"
 }
 
+# Smoosh target tests that need job control or an interactive shell: they count for M2 (0020).
+smoosh_m2=" builtin.jobs builtin.kill.jobs builtin.readonly.assign.interactive sh.monitor.bg sh.monitor.fg "
+
 run_smoosh() {
     smoosh_setup
-    spass=0 stotal=0 rpass=0 rtotal=0
+    spass=0 stotal=0 rpass=0 rtotal=0 r2pass=0 r2total=0
     for src in "$PUMICE_SMOOSH_TESTS"/shell/*.test; do
         name=${src##*/}
         name=${name%.test}
         is_skipped smoosh "$name" && continue
         stotal=$((stotal + 1))
-        inref=0
-        if grep -qx "$name" "$here/smoosh-ref.txt" 2>/dev/null; then inref=1; rtotal=$((rtotal + 1)); fi
+        inref=0 inref2=0
+        if grep -qx "$name" "$here/smoosh-ref.txt" 2>/dev/null; then
+            case $smoosh_m2 in
+            *" $name "*) inref2=1; r2total=$((r2total + 1)) ;;
+            *) inref=1; rtotal=$((rtotal + 1)) ;;
+            esac
+        fi
         if smoosh_one "$psh" "$name"; then
             spass=$((spass + 1))
             rpass=$((rpass + inref))
+            r2pass=$((r2pass + inref2))
         else
             echo "fail: smoosh $name" >&2
         fi
     done
-    printf '%s %s %s %s\n' "$spass" "$stotal" "$rpass" "$rtotal"
+    printf '%s %s %s %s %s %s\n' "$spass" "$stotal" "$rpass" "$rtotal" "$r2pass" "$r2total"
 }
 
 run_own() {
@@ -146,16 +162,18 @@ line() {
 
 # PSH_POSIX_SUITES picks the suites to run, for example "own".
 suites=${PSH_POSIX_SUITES:-yash smoosh own}
-y1p=0 y1t=0 y2p=0 y2t=0 sp=0 st=0 rp=0 rt=0 op=0 ot=0
+y1p=0 y1t=0 y2p=0 y2t=0 sp=0 st=0 rp=0 rt=0 r2p=0 r2t=0 op=0 ot=0
 case " $suites " in *" yash "*) echo "run.sh: yash (jobs $jobs)" >&2; set -- $(run_yash); y1p=$1 y1t=$2 y2p=$3 y2t=$4 ;; esac
-case " $suites " in *" smoosh "*) echo "run.sh: smoosh (jobs $jobs)" >&2; set -- $(run_smoosh); sp=$1 st=$2 rp=$3 rt=$4 ;; esac
+case " $suites " in *" smoosh "*) echo "run.sh: smoosh (jobs $jobs)" >&2; set -- $(run_smoosh); sp=$1 st=$2 rp=$3 rt=$4 r2p=$5 r2t=$6 ;; esac
 case " $suites " in *" own "*) echo "run.sh: own (jobs $jobs)" >&2; set -- $(run_own); op=$1 ot=$2 ;; esac
 
 line yash-m1 "$y1p" "$y1t"
 line yash-m2 "$y2p" "$y2t"
 line smoosh "$sp" "$st"
 line target "$rp" "$rt"
+line target-m2 "$r2p" "$r2t"
 line own "$op" "$ot"
 line total $((y1p + y2p + sp + op)) $((y1t + y2t + st + ot))
 
-[ "$((y1p + y2p))" -eq "$((y1t + y2t))" ] && [ "$sp" -eq "$st" ] && [ "$op" -eq "$ot" ]
+# The M1 exit check (0020): yash-m1, the smoosh target and own at 100%.
+[ "$y1p" -eq "$y1t" ] && [ "$rp" -eq "$rt" ] && [ "$op" -eq "$ot" ]

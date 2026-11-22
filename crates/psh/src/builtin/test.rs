@@ -171,11 +171,11 @@ fn binary(op: &[u8], lhs: &[u8], rhs: &[u8]) -> Truth {
     })
 }
 
-/// An integer as dash reads it: leading white space and a sign are fine, a number too large for
+/// An integer as dash reads it: white space around it and a sign are fine, a number too large for
 /// 64 bits gives the nearest limit, and anything else is an error.
 fn number(arg: &[u8]) -> Result<i64, String> {
     let illegal = || format!("Illegal number: {}", String::from_utf8_lossy(arg));
-    let trimmed = arg.trim_ascii_start();
+    let trimmed = arg.trim_ascii();
     let (negative, digits) = match trimmed {
         [b'-', rest @ ..] => (true, rest),
         [b'+', rest @ ..] => (false, rest),

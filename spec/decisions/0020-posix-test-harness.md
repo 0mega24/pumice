@@ -1,7 +1,8 @@
 # 0020: POSIX test harness
 
 Status: accepted, 2026-11-16. Changed 2026-11-16: smoosh target. Changed 2026-11-20: no triage of tests that dash and yash both fail; yash cases with `-i` or `-m` count
-for M2.
+for M2. Changed 2026-11-22: yash cases that yash reports as skipped do not count; job-control tests of
+smoosh and yash count for M2; the exit status of `make posix` is the M1 exit check.
 
 ## Context
 
@@ -36,7 +37,8 @@ Own tests:
 Runner:
 
 - `tests/posix/run.sh`, POSIX sh, run with dash. `make posix` runs it against `PSH` (default
-  `target/debug/psh`) and prints the pass rate of each suite. It exits 0 only at 100% on all suites.
+  `target/debug/psh`) and prints the pass rate of each suite. It exits 0 only when `yash-m1`, `target` and
+  `own` are at 100% (the M1 exit check); the M2 lines have their own gate at the M2 exit.
 - Each test runs under `timeout 10`. A timeout is a failure.
 - `make posix` is not in `make check` until the M1 exit check passes.
 
@@ -53,6 +55,12 @@ yash scope:
   cases count for the M2 exit check, not for M1. The M1 exit check needs 100% of the other yash cases.
 - `make posix` prints the yash pass rate of both parts. A case that runs the shell with `+i` or `+m` (not
   interactive, no job control) is an M1 case.
+- A case that yash's own harness reports as `SKIPPED` (its prerequisite is a yash-only feature, and dash
+  skips it too) is not counted in pass or total.
+- A case that yash marks as a known failure of yash (`-f`) and that psh passes is a pass: the test text is
+  the POSIX behavior, and yash does not have it yet.
+- Yash cases that need job control but start the shell with no `-i` or `-m` count for M2. `yash_m2` in
+  `run.sh` names them (`builtins-p.tst:344`).
 
 smoosh target:
 
@@ -62,7 +70,11 @@ smoosh target:
   never written by hand.
 - A smoosh test that both dash and yash fail is out of scope: no `skip.txt` entry and no bd task, unless a
   reference shell passes it later. The gate is `smoosh-ref.txt` only.
-- `make posix` prints the smoosh pass rate on the target list and on the full suite.
+- A target test that needs job control or an interactive shell counts for M2, as the yash `-i` and `-m`
+  cases do. `smoosh_m2` in `run.sh` names them (`builtin.jobs`, `builtin.kill.jobs`,
+  `builtin.readonly.assign.interactive`, `sh.monitor.bg`, `sh.monitor.fg`).
+- `make posix` prints the smoosh pass rate on the full suite, and on the target list for M1 (`target`)
+  and for M2 (`target-m2`).
 
 ## Consequences
 

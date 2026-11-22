@@ -30,8 +30,7 @@ enum Found {
 }
 
 /// `hash [-r] [name...]`: `-r` forgets the paths that the shell found. A `name` is searched in
-/// `PATH`, and reported when it is not found. With no operand dash lists the paths; this shell
-/// writes nothing.
+/// `PATH`, and reported when it is not found. With no operand it lists the paths, as dash does.
 pub(super) fn hash(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
     let Some((letters, names)) = options(src, offset, "hash", args, b"r") else {
         return 2;
@@ -39,6 +38,13 @@ pub(super) fn hash(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
     if !letters.is_empty() {
         sh.hash.clear();
         return 0;
+    }
+    if names.is_empty() {
+        let mut paths: Vec<&[u8]> =
+            sh.hash.values().map(|path| path.as_os_str().as_bytes()).collect();
+        paths.sort_unstable();
+        let text: Vec<u8> = paths.iter().flat_map(|path| [*path, b"\n"].concat()).collect();
+        return write_out(src, offset, "hash", &text);
     }
     let mut status = 0;
     for name in names {

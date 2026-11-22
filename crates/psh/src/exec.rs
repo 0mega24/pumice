@@ -51,7 +51,7 @@ fn run_async(sh: &mut Shell, src: &str, and_or: &AndOr) -> u8 {
                     return Ok(2);
                 }
             }
-            sh.exec_last = is_one_simple(and_or);
+            sh.exec_last = has_lone_end(and_or);
             run_and_or(sh, src, and_or)
         })
     });
@@ -66,11 +66,31 @@ fn run_async(sh: &mut Shell, src: &str, and_or: &AndOr) -> u8 {
     }
 }
 
-/// True when `and_or` is one simple command, which a child shell can replace with its program.
-fn is_one_simple(and_or: &AndOr) -> bool {
+/// True when a child shell that runs `command` last can become that command: a simple command
+/// (replaced by its program) or a subshell (which is then the child itself).
+fn is_lone(command: &Command) -> bool {
+    match command {
+        Command::Simple(_) => true,
+        Command::Compound(compound) => matches!(compound.kind, CompoundKind::Subshell(_)),
+        Command::Function(_) => false,
+    }
+}
+
+/// True when a child shell that runs `and_or` has nothing to do after its last command: one
+/// command, or a pipeline whose last command the child runs itself (`run_children`).
+fn has_lone_end(and_or: &AndOr) -> bool {
+    let pipeline = &and_or.first;
     and_or.rest.is_empty()
-        && !and_or.first.negated
-        && matches!(and_or.first.commands.as_slice(), [Command::Simple(_)])
+        && !pipeline.negated
+        && match pipeline.commands.as_slice() {
+            [command] => is_lone(command),
+            commands => !commands.is_empty(),
+        }
+}
+
+/// True when `list` is one such and-or list that runs in the foreground.
+pub(crate) fn is_lone_list(list: &List) -> bool {
+    matches!(list.items.as_slice(), [item] if !item.asynchronous && has_lone_end(&item.and_or))
 }
 
 /// Runs the pipelines of `and_or`, each one only when the status before it permits (XCU 2.9.3.2).
@@ -124,8 +144,11 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> E
 }
 
 /// Runs each command in a child, the output of each one connected to the input of the next.
-/// Gives the status of the last one, or 2 when a pipe or a child could not be made.
+/// Gives the status of the last one, or 2 when a pipe or a child could not be made. When the shell
+/// is a child that has only this pipeline to run (`exec_last`), it runs the last command itself.
 fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
+    let own_last = std::mem::take(&mut sh.exec_last);
+    let mut own_status = None;
     let mut children = Vec::new();
     let mut input: Option<OwnedFd> = None;
     let mut failed = false;
@@ -144,6 +167,18 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
         };
         let next_raw = next_input.as_ref().map(AsRawFd::as_raw_fd);
         let stdin = input.take();
+        if own_last && index + 1 == commands.len() {
+            if let Some(fd) = stdin
+                && let Err(err) = sys::move_fd(fd, 0)
+            {
+                report(src, command.span().start, format_args!("pipe: {err}"));
+                failed = true;
+                break;
+            }
+            sh.exec_last = is_lone(command);
+            own_status = Some(child_status(run_command(sh, src, command)));
+            break;
+        }
         let started = sys::spawn(|| {
             if let Some(fd) = next_raw {
                 sys::close(fd);
@@ -157,7 +192,7 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
                 }
             }
             trap::in_child(sh, |sh| {
-                sh.exec_last = matches!(command, Command::Simple(_));
+                sh.exec_last = is_lone(command);
                 run_command(sh, src, command)
             })
         });
@@ -173,8 +208,8 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
     }
     let offset = commands.last().map_or(0, |c| c.span().start);
     let mut status = 0;
-    for child in children {
-        let child_status = wait(src, offset, &child);
+    let statuses = children.iter().map(|child| wait(src, offset, child)).chain(own_status);
+    for child_status in statuses {
         if child_status != 0 || !sh.options.pipefail {
             status = child_status;
         }
@@ -192,9 +227,54 @@ fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
                 report(src, definition.span.start, "syntax error: Bad function name");
                 return Err(Flow::Exit(2));
             }
+            if sh.options.hashall {
+                hash_commands(sh, &definition.body);
+            }
             let function = Function { body: (*definition.body).clone(), src: shared_src(sh, src) };
             drop(sh.functions.insert(definition.name.as_bytes().to_vec(), Rc::new(function)));
             Ok(0)
+        }
+    }
+}
+
+/// With `set -h`, looks up the programs that `body` names with a literal word when the function is
+/// defined, so that `hash` lists them (XCU `set`).
+fn hash_commands(sh: &mut Shell, body: &CompoundCommand) {
+    let lists: Vec<&List> = match &body.kind {
+        CompoundKind::BraceGroup(list) | CompoundKind::Subshell(list) => vec![list],
+        CompoundKind::For(clause) => vec![&clause.body],
+        CompoundKind::Case(clause) => clause.items.iter().filter_map(|i| i.body.as_ref()).collect(),
+        CompoundKind::If(clause) => {
+            let elifs = clause.elifs.iter().flat_map(|(condition, body)| [condition, body]);
+            [&clause.condition, &clause.then_body]
+                .into_iter()
+                .chain(elifs)
+                .chain(&clause.else_body)
+                .collect()
+        }
+        CompoundKind::While(clause) | CompoundKind::Until(clause) => {
+            vec![&clause.condition, &clause.body]
+        }
+    };
+    for item in lists.iter().flat_map(|list| &list.items) {
+        let rest = item.and_or.rest.iter().map(|(_, pipeline)| pipeline);
+        for command in std::iter::once(&item.and_or.first).chain(rest).flat_map(|p| &p.commands) {
+            match command {
+                Command::Simple(simple) => {
+                    let name = simple.items.iter().find_map(|item| match item {
+                        SimpleItem::Word(Word { parts, .. }) => Some(parts),
+                        _ => None,
+                    });
+                    if let Some([WordPart::Literal(_, name)]) = name.map(Vec::as_slice)
+                        && Builtin::find(name.as_bytes()).is_none()
+                        && !sh.functions.contains_key(name.as_bytes())
+                    {
+                        drop(search(sh, name.as_bytes()));
+                    }
+                }
+                Command::Compound(compound) => hash_commands(sh, compound),
+                Command::Function(_) => {}
+            }
         }
     }
 }
@@ -236,18 +316,21 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
             redir::with_saved(sh, src, &redirects, false, |sh| run_list(sh, src, list))
         }
         CompoundKind::Subshell(list) => {
-            let child = || {
+            // A child that has only this subshell to run is the subshell, so that its ID is the
+            // one that `$!` and `kill` use.
+            let direct = std::mem::take(&mut sh.exec_last);
+            let mut child = || {
                 if let Err(result) = redir::apply(sh, src, &redirects, false) {
                     return child_status(result);
                 }
                 trap::in_child(sh, |sh| {
-                    sh.exec_last = matches!(
-                        list.items.as_slice(),
-                        [item] if !item.asynchronous && is_one_simple(&item.and_or)
-                    );
+                    sh.exec_last = is_lone_list(list);
                     run_list(sh, src, list)
                 })
             };
+            if direct {
+                return Ok(child());
+            }
             match sys::spawn(child) {
                 Ok(child) => Ok(wait(src, offset, &child)),
                 Err(err) => Ok(fork_failed(src, offset, &err)),
@@ -436,7 +519,7 @@ fn run_nameless(
     assignments: &[&Assignment],
     redirects: &[&Redirect],
 ) -> Exec {
-    let mut status = sh.subst_status;
+    let mut redirect_status = 0;
     if !redirects.is_empty() {
         let child = || {
             trap::in_child(sh, |sh| {
@@ -447,14 +530,14 @@ fn run_nameless(
                 Ok(sh.subst_status)
             })
         };
-        status = match sys::spawn(child) {
+        redirect_status = match sys::spawn(child) {
             Ok(child) => wait(src, offset, &child),
             Err(err) => fork_failed(src, offset, &err),
         };
     }
     assign(sh, src, assignments)?;
     trace(sh, assignments, &[]);
-    Ok(status)
+    Ok(if redirect_status == 0 { sh.subst_status } else { redirect_status })
 }
 
 /// Runs a simple command (XCU 2.9.1).

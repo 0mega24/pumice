@@ -231,7 +231,8 @@ fn fail(src: &str, offset: usize, message: impl std::fmt::Display) -> Exec {
 }
 
 /// `. file`: runs the commands of `file` in the shell. A `file` with no `/` is searched in the
-/// folders of `PATH` only, as in dash. A `return` ends the file.
+/// folders of `PATH` only, as in dash, and a file that is not readable is passed over. A `return` ends
+/// the file.
 fn dot(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     let Some(name) = args.first() else {
         return Ok(0);
@@ -244,7 +245,7 @@ fn dot(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
         let found = dirs.split(|&b| b == b':').find_map(|dir| {
             let dir = if dir.is_empty() { b"." } else { dir };
             let path = Path::new(OsStr::from_bytes(dir)).join(OsStr::from_bytes(name));
-            sys::is_regular(&path).then_some(path)
+            (sys::is_regular(&path) && std::fs::File::open(&path).is_ok()).then_some(path)
         });
         let Some(path) = found else {
             return fail(src, offset, format_args!(".: {shown}: not found"));

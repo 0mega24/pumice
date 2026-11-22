@@ -209,7 +209,11 @@ fn perform(
                     if let DupSource::Fd(from) = from
                         && !sys::allows_dup(from, *op == RedirectOp::DupOutput)
                     {
-                        report(src, offset, format_args!("{shown}: file descriptor not open for that use"));
+                        report(
+                            src,
+                            offset,
+                            format_args!("{shown}: file descriptor not open for that use"),
+                        );
                         return Err(Failure);
                     }
                     match from {

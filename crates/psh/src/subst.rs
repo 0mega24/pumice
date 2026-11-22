@@ -7,7 +7,7 @@ use std::os::fd::AsRawFd;
 use psh_syntax::Program;
 
 use crate::builtin::trap;
-use crate::exec::run_list;
+use crate::exec::{is_lone_list, run_list};
 use crate::script::run_text;
 use crate::shell::{Flow, Shell, report};
 use crate::sys;
@@ -30,11 +30,13 @@ pub(crate) fn output(
             report(src, offset, format_args!("pipe: {}", sys::error_text(&err)));
             return 2;
         }
-        // `trap` in a command substitution still lists the traps of the shell (XCU 2.12).
-        sh.parent_traps.clone_from(&sh.traps);
         trap::in_child(sh, |sh| match again {
             Some(text) => run_text(sh, text.to_owned()),
-            None => program.commands.iter().try_fold(0, |_, list| run_list(sh, src, list)),
+            None => {
+                // One simple command is replaced by its program, so that its `$PPID` is the shell.
+                sh.exec_last = matches!(program.commands.as_slice(), [list] if is_lone_list(list));
+                program.commands.iter().try_fold(0, |_, list| run_list(sh, src, list))
+            }
         })
     });
     let child = started.or_else(|err| fail(src, offset, "fork", &err))?;

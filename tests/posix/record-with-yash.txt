@@ -23,4 +23,10 @@ alias/redefine
 2.6.1/tilde-empty
 2.6.1/tilde-slash
 2.3/alias-compound-words
-2.3/alias-cmdsub-defined
+2.6.4/nounset
+2.9.1/redirect-only-subshell
+hash/stale-entry
+2.14/dot-unreadable
+trap/subshell-lists-parent
+2.9.4/subshell-break
+hash/hashall-function
