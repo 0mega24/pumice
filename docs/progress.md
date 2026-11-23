@@ -25,3 +25,4 @@ Dated log, newest last. One line for each session.
 - 2026-11-22: Decision 0028 (each test needs a reason; mutants only in critical modules). Brief 0019 merged: make posix 6:02 -> 0:31 (M2-only yash files run with PSH_POSIX_SUITES=m2; smoosh and own in parallel), make test 11.6 -> 4.9 s, -372 test lines.
 - 2026-11-22: Brief 0020 merged: parser test rows 725 -> 171 (one row kept per error message), -742 test lines; own-suite dedup skipped (data, fast).
 - 2026-11-22: Brief 0021 merged: no nested trap actions (stack overflow in a signal storm, psh-zxr). M1 closed. Rust source about 8,985 lines.
+- 2026-11-22: README and checklist match M1 (PR #2). PR flow and review principles (docs/review.md, PR #3): changes reach main only through PRs. M2 slices I1-I6 in the roadmap (PR #4).
