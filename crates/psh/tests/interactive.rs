@@ -43,7 +43,7 @@ const ROWS: &[Row] = &[
     ("", &[("", "$ "), ("echo aa bb\x17\r", "\r\naa\r\n")], 0),
     ("", &[("", "$ "), ("echo aa bb\x01\x1bf\x1bd\r", "\r\nbb\r\n")], 0),
     ("", &[("", "$ "), ("echo aa bb\x1b\x7f\r", "\r\naa\r\n")], 0),
-    ("", &[("", "$ "), ("echo ba\x14\r", "\r\nab\r\n")], 0),
+    ("", &[("", "$ "), ("echo yx\x14\r", "\r\nxy\r\n")], 0),
     ("", &[("", "$ "), ("echo xy\x08z\r", "\r\nxz\r\n")], 0),
     // Ctrl-L clears the screen and draws the prompt and the line at the top.
     ("", &[("", "$ "), ("echo k\x0c", "\x1b[H\x1b[2J$ echo k"), ("\x15", "\x1b[K")], 0),
