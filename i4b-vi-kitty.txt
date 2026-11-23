@@ -716,7 +716,7 @@ $ echo one ONE three
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEthree
+$ echo one three
 
 
 
@@ -739,7 +739,99 @@ $ echo one ONEthree
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEthree
+$ echo one three
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi
+$ echo one ONE three
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi
+$ echo one ONE three
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi
+$ echo one ONE hree
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi
+$ echo one ONE hree
 
 
 
@@ -808,100 +900,8 @@ $ echo one ONE three
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEthree
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-> env -u PS1 psh
-$ set -o vi
-$ echo one ONEthree
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-> env -u PS1 psh
-$ set -o vi
-$ echo one ONEt hree
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-> env -u PS1 psh
-$ set -o vi
-$ echo one ONEt hree
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-> env -u PS1 psh
-$ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $
 
 
@@ -923,8 +923,8 @@ $
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $
 
 
@@ -946,8 +946,8 @@ $
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 
 
@@ -969,8 +969,8 @@ $ echo history
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $
@@ -992,8 +992,8 @@ $
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $
@@ -1015,8 +1015,8 @@ $
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $
@@ -1038,8 +1038,8 @@ $
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $ echo history
@@ -1061,8 +1061,8 @@ $ echo history
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $ echo history
@@ -1084,11 +1084,11 @@ $ echo history
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
-$ echo one ONEt hree
+$ echo one ONE three
 
 
 
@@ -1107,11 +1107,11 @@ $ echo one ONEt hree
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
-$ echo one ONEt hree
+$ echo one ONE three
 
 
 
@@ -1130,31 +1130,8 @@ $ echo one ONEt hree
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
-$ echo history
-history
-$ echo history
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-> env -u PS1 psh
-$ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $ echo history
@@ -1176,8 +1153,31 @@ $ echo history
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
+$ echo history
+history
+$ echo history
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $ echo histor^C
@@ -1199,8 +1199,8 @@ $ echo histor^C
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $ echo histor^C
@@ -1222,8 +1222,8 @@ $
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $ echo histor^C
@@ -1245,8 +1245,8 @@ $ set -o emacs
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $ echo histor^C
@@ -1268,8 +1268,8 @@ $
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $ echo histor^C
@@ -1291,8 +1291,8 @@ $
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $ echo histor^C
@@ -1314,8 +1314,8 @@ $ echo emacs again
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $ echo histor^C
@@ -1337,8 +1337,8 @@ $ echo emacs again
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $ echo histor^C
@@ -1360,8 +1360,8 @@ $ echo emacs again
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $ echo histor^C
@@ -1383,8 +1383,8 @@ $ echo emacs again
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $ echo histor^C
@@ -1406,8 +1406,8 @@ $ echo emacs Xagain
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $ echo histor^C
@@ -1429,8 +1429,8 @@ $ echo emacs Xagain
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $ echo histor^C
@@ -1452,8 +1452,8 @@ $
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $ echo histor^C
@@ -1475,8 +1475,8 @@ $
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $ echo histor^C
@@ -1484,7 +1484,7 @@ $ set -o emacs
 $ echo emacs Xagain
 emacs Xagain
 $
->
+
 
 
 
@@ -1498,8 +1498,8 @@ $
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
 $ set -o vi
-$ echo one ONEt hree
-one ONEt hree
+$ echo one ONE three
+one ONE three
 $ echo history
 history
 $ echo histor^C
