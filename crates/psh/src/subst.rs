@@ -24,7 +24,7 @@ pub(crate) fn output(
 ) -> Result<Vec<u8>, Flow> {
     let (read, write) = sys::pipe().or_else(|err| fail(src, offset, "pipe", &err))?;
     let read_raw = read.as_raw_fd();
-    let started = sys::spawn(|| {
+    let started = sys::spawn(None, || {
         sys::close(read_raw);
         if let Err(err) = sys::move_fd(write, 1) {
             report(src, offset, format_args!("pipe: {}", sys::error_text(&err)));

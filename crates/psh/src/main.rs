@@ -45,6 +45,9 @@ struct Invocation<'a> {
     /// `-i` or `+i`: the shell is interactive or not, whatever its input is.
     interactive: Option<bool>,
 
+    /// `-m` or `+m`: job control is on or off; by default on in an interactive shell (XCU `sh`).
+    monitor: Option<bool>,
+
     /// The operands, after the options.
     operands: &'a [OsString],
 }
@@ -67,7 +70,11 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     let reads_stdin = !inv.command && (inv.stdin || inv.operands.is_empty());
     sh.options.interactive =
         inv.interactive.unwrap_or_else(|| reads_stdin && sys::is_tty(0) && sys::is_tty(2));
-    match (inv.command, inv.operands.split_first()) {
+    sh.options.monitor = inv.monitor.unwrap_or(sh.options.monitor || sh.options.interactive);
+    if sh.options.monitor {
+        builtin::jobs::monitor(&mut sh);
+    }
+    let status = match (inv.command, inv.operands.split_first()) {
         (true, Some((text, rest))) => {
             if let Some((name, params)) = rest.split_first() {
                 sh.name = name.as_bytes().to_vec();
@@ -88,7 +95,9 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
             set_positional(&mut sh, inv.operands);
             script::run_stdin(&mut sh)
         }
-    }
+    };
+    builtin::jobs::release(&mut sh);
+    status
 }
 
 fn set_positional(sh: &mut Shell, params: &[OsString]) {
@@ -121,6 +130,7 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
                 ('c', true) => inv.command = true,
                 ('s', true) => inv.stdin = true,
                 ('i', _) => inv.interactive = Some(set),
+                ('m', _) => inv.monitor = Some(set),
                 ('o', _) => {
                     index += 1;
                     let name = args.get(index).map(|name| name.as_bytes());

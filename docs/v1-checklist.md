@@ -19,8 +19,8 @@ exists and passes. Workers replace `-` with the test path.
 | M1 | `set` options: `-e`, `-u`, `-x`, `-f`, `-n`, `-v`, `-C`, `-a`, `-b`, `-m`, `-o pipefail` | `tests/posix/set/` (`errexit-*`, `xtrace*`, `verbose*`, `noexec*`, `pipefail`, `option-table`) |
 | M1 | `trap` and signal handling for scripts | `tests/posix/trap/`, `tests/posix/2.11/`, `tests/posix/2.12/traps-in-subshell`; `crates/psh/tests/exec.rs` `sigpipe_ignored_at_entry_stays_ignored` |
 | M1 | Exit status rules of XCU 2.8.2 | `tests/posix/2.8/` (`not-found*`, `not-executable*`, `signal-status`, `pipeline-last`); `return-above-255` is in `skip.txt` |
-| M2 | Job control: process groups, `fg`, `bg`, `jobs`, `wait`, Ctrl-Z, Ctrl-C | - |
-| M2 | Raw mode is restored on exit, on suspend and before each command | `crates/psh/tests/interactive.rs` `rows`: on exit `Pty::finish` checks the mode, before each command the `stty -a` row; suspend comes in I2 |
+| M2 | Job control: process groups, `fg`, `bg`, `jobs`, `wait`, Ctrl-Z, Ctrl-C | `crates/psh/tests/interactive.rs` `rows`: the job control rows (Ctrl-Z, `jobs`, `bg`, `fg`, Ctrl-C, reports, `set -b`, `exit` warning); smoosh `sh.monitor.bg`, `sh.monitor.fg`, `builtin.jobs`, `builtin.kill.jobs` |
+| M2 | Raw mode is restored on exit, on suspend and before each command | `crates/psh/tests/interactive.rs` `rows`: on exit `Pty::finish` checks the mode, before each command the `stty -a` row, on suspend the `stty -icanon; kill -TSTP` row |
 | M2 | emacs and vi keymaps with named actions | - |
 | M2 | Multi-line edit, wide characters, resize | - |
 | M2 | Syntax highlighting from `psh-syntax`; unknown commands marked | - |

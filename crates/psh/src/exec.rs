@@ -14,11 +14,11 @@ use psh_syntax::{
     WordPart,
 };
 
-use crate::builtin::{Builtin, trap};
+use crate::builtin::{Builtin, jobs, trap};
 use crate::expand::{Mode, expand, expand_assignment, expand_body, expand_single};
 use crate::field::Field;
 use crate::pattern::Pattern;
-use crate::shell::{Exec, Flow, Function, Job, Shell, Var, child_status, is_name, report};
+use crate::shell::{Exec, Flow, Function, Shell, Var, child_status, is_name, report};
 use crate::{redir, script, sys};
 
 /// Runs the and-or lists of `list` in order (XCU 2.9.3).
@@ -36,17 +36,14 @@ pub(crate) fn run_list(sh: &mut Shell, src: &str, list: &List) -> Exec {
 /// Starts `and_or` in a child and does not wait for it (XCU 2.9.3.1). With job control off, the
 /// child ignores SIGINT and SIGQUIT, and its standard input is `/dev/null`.
 fn run_async(sh: &mut Shell, src: &str, and_or: &AndOr) -> u8 {
-    let started = sys::spawn(|| {
+    let job_control = sh.job_control;
+    let group = jobs::group(sh, 0, false);
+    let started = sys::spawn(group, || {
         trap::in_child(sh, |sh| {
-            sys::ignore_interrupts();
-            match File::open("/dev/null") {
-                Ok(null) => {
-                    if let Err(err) = sys::move_fd(null.into(), 0) {
-                        report(src, and_or.span.start, format_args!("/dev/null: {err}"));
-                        return Ok(2);
-                    }
-                }
-                Err(err) => {
+            if !job_control {
+                sys::ignore_interrupts();
+                let null = File::open("/dev/null").and_then(|null| sys::move_fd(null.into(), 0));
+                if let Err(err) = null {
                     report(src, and_or.span.start, format_args!("/dev/null: {err}"));
                     return Ok(2);
                 }
@@ -58,7 +55,8 @@ fn run_async(sh: &mut Shell, src: &str, and_or: &AndOr) -> u8 {
     match started {
         Ok(child) => {
             sh.last_bg = Some(child.id());
-            sh.jobs.push(Job { pid: child.id(), status: None });
+            let text = src.get(and_or.span.start..and_or.span.end).unwrap_or_default();
+            jobs::add(sh, &[child.id()], text.to_owned(), true);
             drop(child);
             0
         }
@@ -126,6 +124,10 @@ fn with_errexit_ignored(
 /// failure, and only when it is not negated, ends a shell with `set -e`.
 fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> Exec {
     let ignored = pipeline.negated || !last;
+    if sh.job_control {
+        let text = src.get(pipeline.span.start..pipeline.span.end).unwrap_or_default();
+        text.clone_into(&mut sh.job_text);
+    }
     let status = with_errexit_ignored(sh, ignored, |sh| match pipeline.commands.as_slice() {
         [command] => run_command(sh, src, command),
         commands => Ok(run_children(sh, src, commands)),
@@ -179,7 +181,8 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
             own_status = Some(child_status(run_command(sh, src, command)));
             break;
         }
-        let started = sys::spawn(|| {
+        let group = jobs::group(sh, children.first().map_or(0, sys::Child::id), true);
+        let started = sys::spawn(group, || {
             if let Some(fd) = next_raw {
                 sys::close(fd);
             }
@@ -208,7 +211,7 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
     }
     let offset = commands.last().map_or(0, |c| c.span().start);
     let mut status = 0;
-    let statuses = children.iter().map(|child| wait(src, offset, child)).chain(own_status);
+    let statuses = wait_foreground(sh, src, offset, children).into_iter().chain(own_status);
     for child_status in statuses {
         if child_status != 0 || !sh.options.pipefail {
             status = child_status;
@@ -319,6 +322,7 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
             // A child that has only this subshell to run is the subshell, so that its ID is the
             // one that `$!` and `kill` use.
             let direct = std::mem::take(&mut sh.exec_last);
+            let group = jobs::group(sh, 0, true);
             let mut child = || {
                 if let Err(result) = redir::apply(sh, src, &redirects, false) {
                     return child_status(result);
@@ -331,8 +335,8 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
             if direct {
                 return Ok(child());
             }
-            match sys::spawn(child) {
-                Ok(child) => Ok(wait(src, offset, &child)),
+            match sys::spawn(group, child) {
+                Ok(child) => Ok(wait_foreground(sh, src, offset, vec![child]).pop().unwrap_or(2)),
                 Err(err) => Ok(fork_failed(src, offset, &err)),
             }
         }
@@ -530,7 +534,7 @@ fn run_nameless(
                 Ok(sh.subst_status)
             })
         };
-        redirect_status = match sys::spawn(child) {
+        redirect_status = match sys::spawn(None, child) {
             Ok(child) => wait(src, offset, &child),
             Err(err) => fork_failed(src, offset, &err),
         };
@@ -688,8 +692,9 @@ pub(crate) fn run_program(
     if replace {
         return child(sh);
     }
-    match sys::spawn(|| child(sh)) {
-        Ok(started) => wait(src, offset, &started),
+    let group = jobs::group(sh, 0, true);
+    match sys::spawn(group, || child(sh)) {
+        Ok(started) => wait_foreground(sh, src, offset, vec![started]).pop().unwrap_or(2),
         Err(err) => fork_failed(src, offset, &err),
     }
 }
@@ -846,6 +851,18 @@ pub(crate) fn search(sh: &mut Shell, name: &[u8]) -> Option<PathBuf> {
         drop(sh.hash.insert(name.to_vec(), path.clone()));
     }
     found.or(not_executable)
+}
+
+/// Waits for the processes of a foreground job and gives the status of each; with job control
+/// through the job table (XCU 2.11).
+fn wait_foreground(sh: &mut Shell, src: &str, offset: usize, children: Vec<sys::Child>) -> Vec<u8> {
+    if !sh.job_control {
+        return children.iter().map(|child| wait(src, offset, child)).collect();
+    }
+    let pids: Vec<i32> = children.iter().map(sys::Child::id).collect();
+    drop(children);
+    let index = jobs::add(sh, &pids, sh.job_text.clone(), false);
+    jobs::foreground(sh, index, false)
 }
 
 fn wait(src: &str, offset: usize, child: &sys::Child) -> u8 {

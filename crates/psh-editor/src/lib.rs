@@ -23,38 +23,49 @@ pub enum Input {
 pub struct Editor;
 
 impl Editor {
-    /// Writes `prompt` and reads one line. The terminal is in raw mode only while this runs.
+    /// Writes `prompt` and reads one line. The terminal is in raw mode only while this waits for a
+    /// key. A signal that the shell catches calls `on_signal` with the terminal in its old mode,
+    /// after a newline; when it gives true, the prompt and the line come back, else the line is
+    /// discarded.
     ///
     /// # Errors
     ///
     /// The terminal can not be read, written or put in raw mode.
-    pub fn read(&mut self, prompt: &str) -> io::Result<Input> {
-        // The prompt goes out in raw mode: a key typed after it is never echoed or taken by the
-        // old mode.
-        let _raw = Raw::enter()?;
-        write_err(prompt.as_bytes())?;
-        // shortcut: a redraw goes back to the start of the line only, so a prompt with a newline
-        // shows its last line again; the multi-line buffer of I4 redraws all of it.
-        match edit(prompt.rsplit('\n').next().unwrap_or_default()) {
-            Err(err) if err.kind() == io::ErrorKind::Interrupted => {
-                write_err(b"\n")?;
-                Ok(Input::Interrupt)
+    pub fn read(&mut self, prompt: &str, on_signal: &mut dyn FnMut() -> bool) -> io::Result<Input> {
+        let (mut line, mut cursor) = (String::new(), 0);
+        loop {
+            // The prompt goes out in raw mode: a key typed after it is never echoed or taken by
+            // the old mode.
+            let raw = Raw::enter()?;
+            write_err(prompt.as_bytes())?;
+            // shortcut: a redraw goes back to the start of the line only, so a prompt with a
+            // newline shows its last line again; the multi-line buffer of I4 redraws all of it.
+            let last = prompt.rsplit('\n').next().unwrap_or_default();
+            if !line.is_empty() {
+                draw(last, &line, cursor)?;
             }
-            Err(err) if err.kind() == io::ErrorKind::UnexpectedEof => Ok(Input::Eof),
-            result => result,
+            match edit(last, &mut line, &mut cursor) {
+                Err(err) if err.kind() == io::ErrorKind::Interrupted => {
+                    write_err(b"\n")?;
+                    drop(raw);
+                    if !on_signal() {
+                        return Ok(Input::Interrupt);
+                    }
+                }
+                Err(err) if err.kind() == io::ErrorKind::UnexpectedEof => return Ok(Input::Eof),
+                result => return result,
+            }
         }
     }
 }
 
-/// Edits one line after `prompt` until Enter, Ctrl-C or Ctrl-D on an empty line.
-fn edit(prompt: &str) -> io::Result<Input> {
-    let mut line = String::new();
-    let mut cursor = 0;
+/// Edits `line` after `prompt` until Enter, Ctrl-C or Ctrl-D on an empty line.
+fn edit(prompt: &str, line: &mut String, cursor: &mut usize) -> io::Result<Input> {
     loop {
         match read_byte()? {
             b'\r' | b'\n' => {
                 write_err(b"\n")?;
-                return Ok(Input::Line(line));
+                return Ok(Input::Line(std::mem::take(line)));
             }
             0x03 => {
                 write_err(b"^C\n")?;
@@ -64,32 +75,32 @@ fn edit(prompt: &str) -> io::Result<Input> {
                 write_err(b"\n")?;
                 return Ok(Input::Eof);
             }
-            0x04 => delete(&mut line, cursor),
-            0x01 => cursor = 0,
-            0x05 => cursor = line.len(),
+            0x04 => delete(line, *cursor),
+            0x01 => *cursor = 0,
+            0x05 => *cursor = line.len(),
             0x08 | 0x7f => {
-                if cursor > 0 {
-                    cursor = before(&line, cursor);
-                    delete(&mut line, cursor);
+                if *cursor > 0 {
+                    *cursor = before(line, *cursor);
+                    delete(line, *cursor);
                 }
             }
             0x1b => match escape()?.as_slice() {
-                b"[C" | b"OC" => cursor = after(&line, cursor),
-                b"[D" | b"OD" => cursor = before(&line, cursor),
-                b"[H" | b"OH" | b"[1~" | b"[7~" => cursor = 0,
-                b"[F" | b"OF" | b"[4~" | b"[8~" => cursor = line.len(),
-                b"[3~" => delete(&mut line, cursor),
+                b"[C" | b"OC" => *cursor = after(line, *cursor),
+                b"[D" | b"OD" => *cursor = before(line, *cursor),
+                b"[H" | b"OH" | b"[1~" | b"[7~" => *cursor = 0,
+                b"[F" | b"OF" | b"[4~" | b"[8~" => *cursor = line.len(),
+                b"[3~" => delete(line, *cursor),
                 _ => {}
             },
             lead @ 0x20.. => {
                 if let Some(text) = utf8(lead)? {
-                    line.insert_str(cursor, &text);
-                    cursor += text.len();
+                    line.insert_str(*cursor, &text);
+                    *cursor += text.len();
                 }
             }
             _ => {}
         }
-        draw(prompt, &line, cursor)?;
+        draw(prompt, line, *cursor)?;
     }
 }
 

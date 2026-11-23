@@ -10,15 +10,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use nix::errno::Errno;
 use nix::fcntl::{FcntlArg, FdFlag, OFlag, fcntl, open};
-pub(crate) use nix::libc::{SIGINT, SIGQUIT, SIGTERM};
+pub(crate) use nix::libc::{SIGCHLD, SIGCONT, SIGINT, SIGQUIT, SIGTERM};
 pub(crate) use nix::sys::resource::Resource;
 use nix::sys::resource::{RLIM_INFINITY, UsageWho, getrlimit, getrusage, setrlimit};
 use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction, signal};
 use nix::sys::stat::Mode;
 use nix::sys::stat::{SFlag, stat};
-use nix::sys::wait::{WaitStatus, waitpid};
+pub(crate) use nix::sys::termios::Termios;
+use nix::sys::termios::{SetArg, tcgetattr, tcsetattr};
+use nix::sys::wait::{WaitPidFlag, WaitStatus, waitpid};
 use nix::unistd::{
-    AccessFlags, ForkResult, Pid, User, access, execve, fork, isatty, pipe2, read, write,
+    AccessFlags, ForkResult, Pid, User, access, execve, fork, getpgrp, isatty, pipe2, read,
+    setpgid, tcgetpgrp, tcsetpgrp, write,
 };
 
 #[derive(Debug)]
@@ -254,15 +257,99 @@ pub(crate) fn signal_name(number: i32) -> Option<&'static str> {
     signals().find(|&(n, _)| n == number).map(|(_, name)| name)
 }
 
-/// Starts a child process that runs `body` and exits with the status it returns.
-pub(crate) fn spawn(body: impl FnOnce() -> u8) -> io::Result<Child> {
+/// The process group of a new child of a job with job control (XCU 2.11).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Group {
+    /// The group to join; 0 makes a new group that the child leads.
+    pub(crate) id: i32,
+
+    /// The terminal that the group gets, for a job in the foreground.
+    pub(crate) tty: Option<RawFd>,
+}
+
+/// Starts a child process that runs `body` and exits with the status it returns. With a `group`,
+/// the child joins it and the stop signals get their default action.
+pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Result<Child> {
     #[expect(unsafe_code, reason = "fork() is unsafe in a process with more than one thread")]
     // SAFETY: the shell has one thread, so the child gets a consistent copy of all memory and
     // locks.
     match unsafe { fork() }.map_err(io::Error::from)? {
-        ForkResult::Parent { child } => Ok(Child(child)),
-        ForkResult::Child => exit(body()),
+        ForkResult::Parent { child } => {
+            // Both sides set the group, so that it exists before the child runs a program and
+            // before the next child of the job joins it. The one that comes second fails.
+            if let Some(group) = group {
+                let _ = setpgid(child, Pid::from_raw(group.id));
+            }
+            Ok(Child(child))
+        }
+        ForkResult::Child => {
+            if let Some(group) = group {
+                let _ = setpgid(Pid::from_raw(0), Pid::from_raw(group.id));
+                if let Some(fd) = group.tty {
+                    #[expect(unsafe_code, reason = "borrows a descriptor by number")]
+                    // SAFETY: the shell keeps the terminal descriptor open while it has children.
+                    let tty = unsafe { BorrowedFd::borrow_raw(fd) };
+                    let _ = tcsetpgrp(tty, getpgrp());
+                }
+                job_signals(false);
+            }
+            exit(body())
+        }
     }
+}
+
+/// Ignores the job control stop signals, or gives them their default action, also when they were
+/// ignored at the start, as in dash.
+pub(crate) fn job_signals(ignore: bool) {
+    let handler = if ignore { SigHandler::SigIgn } else { SigHandler::SigDfl };
+    for sig in [Signal::SIGTSTP, Signal::SIGTTIN, Signal::SIGTTOU] {
+        set_signal(sig, handler);
+    }
+}
+
+/// Puts the shell in the foreground of `tty` in a group of its own (XCU 2.11); a shell in the
+/// background stops until it is moved there. Gives the group that had the terminal, or `None`
+/// when `tty` is not the controlling terminal.
+pub(crate) fn take_terminal(tty: BorrowedFd<'_>) -> Option<i32> {
+    loop {
+        let own = getpgrp();
+        if tcgetpgrp(tty).ok()? == own {
+            break;
+        }
+        let _ = nix::sys::signal::killpg(own, Signal::SIGTTIN);
+    }
+    let before = getpgrp();
+    // Before the group changes: a group in the background that sets the terminal gets SIGTTOU.
+    job_signals(true);
+    // EPERM for a session leader, which leads its group already.
+    let _ = setpgid(Pid::from_raw(0), Pid::from_raw(0));
+    tcsetpgrp(tty, getpgrp()).ok()?;
+    Some(before.as_raw())
+}
+
+pub(crate) fn set_foreground(tty: BorrowedFd<'_>, group: i32) {
+    // A group that is gone leaves the terminal where it is; nothing else can be done.
+    let _ = tcsetpgrp(tty, Pid::from_raw(group));
+}
+
+pub(crate) fn tty_mode(tty: BorrowedFd<'_>) -> Option<Termios> {
+    tcgetattr(tty).ok()
+}
+
+pub(crate) fn set_tty_mode(tty: BorrowedFd<'_>, mode: &Termios) {
+    // A terminal that can not be set has nothing else to try.
+    let _ = tcsetattr(tty, SetArg::TCSADRAIN, mode);
+}
+
+/// The `strsignal` text of the signal `number`, as `jobs` shows it.
+pub(crate) fn signal_text(number: i32) -> String {
+    #[expect(unsafe_code, reason = "nix has no strsignal")]
+    // SAFETY: strsignal gives a string that stays valid until the next call; it is copied here.
+    let text = unsafe {
+        let text = nix::libc::strsignal(number);
+        (!text.is_null()).then(|| CStr::from_ptr(text).to_string_lossy().into_owned())
+    };
+    text.unwrap_or_else(|| number.to_string())
 }
 
 /// Waits for `child` to end. Gives its exit status, or 128 plus the signal number that ended it.
@@ -277,11 +364,33 @@ pub(crate) fn wait(child: &Child) -> io::Result<u8> {
     }
 }
 
+/// A change of state of a child process: its exit status, or the signal that ended or stopped it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Change {
+    Exited(u8),
+    Killed(i32),
+    Stopped(i32),
+}
+
+impl Change {
+    pub(crate) fn status(self) -> u8 {
+        match self {
+            Self::Exited(status) => status,
+            Self::Killed(number) | Self::Stopped(number) => {
+                u8::try_from(number.saturating_add(128)).unwrap_or(u8::MAX)
+            }
+        }
+    }
+}
+
 /// How the wait for one process ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Waited {
-    /// The process ended with this status.
-    Status(u8),
+    /// The process ended or stopped.
+    Changed(Change),
+
+    /// With no wait: the process has not changed.
+    Running,
 
     /// A signal with a handler arrived first; the caller runs its trap.
     Interrupted,
@@ -290,18 +399,26 @@ pub(crate) enum Waited {
     NotChild,
 }
 
-/// Waits for the child process `pid`. Unlike `wait`, it gives EINTR to the caller.
-pub(crate) fn wait_pid(pid: i32) -> Waited {
-    loop {
-        match waitpid(Pid::from_raw(pid), None) {
-            Ok(WaitStatus::Exited(_, code)) => {
-                return Waited::Status(u8::try_from(code & 0xff).unwrap_or(1));
-            }
-            Ok(WaitStatus::Signaled(_, sig, _)) => return Waited::Status(signal_status(sig)),
-            Ok(_) => {}
-            Err(Errno::EINTR) => return Waited::Interrupted,
-            Err(_) => return Waited::NotChild,
+/// Waits for the child process `pid` to end, or to stop when `stops` is true: with job control
+/// only, as without it `wait` waits through a stop (XCU `wait`). With `block` false, gives
+/// `Running` at once when it has not changed. Unlike `wait`, it gives EINTR to the caller.
+pub(crate) fn wait_pid(pid: i32, block: bool, stops: bool) -> Waited {
+    let mut flags = WaitPidFlag::empty();
+    if stops {
+        flags = flags.union(WaitPidFlag::WUNTRACED);
+    }
+    if !block {
+        flags = flags.union(WaitPidFlag::WNOHANG);
+    }
+    match waitpid(Pid::from_raw(pid), Some(flags)) {
+        Ok(WaitStatus::Exited(_, code)) => {
+            Waited::Changed(Change::Exited(u8::try_from(code).unwrap_or(1)))
         }
+        Ok(WaitStatus::Signaled(_, sig, _)) => Waited::Changed(Change::Killed(libc_signal(sig))),
+        Ok(WaitStatus::Stopped(_, sig)) => Waited::Changed(Change::Stopped(libc_signal(sig))),
+        Ok(_) => Waited::Running,
+        Err(Errno::EINTR) => Waited::Interrupted,
+        Err(_) => Waited::NotChild,
     }
 }
 

@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::ffi::CString;
 use std::fmt::Display;
 use std::io::{self, Write};
-use std::os::fd::RawFd;
+use std::os::fd::{OwnedFd, RawFd};
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -58,9 +58,27 @@ pub(crate) struct Shell {
     /// The functions by name (XCU 2.9.5).
     pub(crate) functions: HashMap<Vec<u8>, Rc<Function>>,
 
-    /// The background processes, in start order. A finished one keeps its status, so `wait` can give
-    /// it more than once, as dash does.
+    /// The jobs, in start order. Without job control a finished one keeps its status, so `wait` can
+    /// give it more than once, as dash does.
     pub(crate) jobs: Vec<Job>,
+
+    /// The job number of `%+` (XCU `jobs`).
+    pub(crate) current: Option<usize>,
+
+    /// The job number of `%-`.
+    pub(crate) previous: Option<usize>,
+
+    /// True while `-m` is on in this shell: each job runs in its own process group (XCU 2.11).
+    pub(crate) job_control: bool,
+
+    /// Set when job control has a terminal.
+    pub(crate) terminal: Option<Terminal>,
+
+    /// The text of the pipeline that runs, for the job that it starts.
+    pub(crate) job_text: String,
+
+    /// 2 after `exit` warned of stopped jobs; less at each prompt. A second `exit` at once exits.
+    pub(crate) exit_warning: u8,
 
     /// Set for the next simple command only: it is the last thing a child shell does, so it
     /// replaces the child with its program and does not fork again (`$!` is then the program).
@@ -84,13 +102,36 @@ pub(crate) struct Shell {
     pub(crate) errexit_ignored: bool,
 }
 
-/// A background process.
-#[derive(Debug, Clone, Copy)]
+/// A job: the processes of one pipeline or asynchronous list (XBD 3.204).
+#[derive(Debug)]
 pub(crate) struct Job {
-    pub(crate) pid: i32,
+    /// The number of `%n`: the lowest one that was free when the job started, as in dash.
+    pub(crate) number: usize,
 
-    /// The exit status once `wait` has reaped the process.
-    pub(crate) status: Option<u8>,
+    /// The process group with job control, else the first process.
+    pub(crate) pgid: i32,
+
+    /// Each process with its last change of state; `None` while it runs.
+    pub(crate) procs: Vec<(i32, Option<sys::Change>)>,
+
+    /// The state changed, and the shell has not reported it yet.
+    pub(crate) changed: bool,
+
+    /// The command text, as `jobs` shows it.
+    pub(crate) text: String,
+}
+
+/// The terminal of a shell with job control.
+#[derive(Debug)]
+pub(crate) struct Terminal {
+    /// A copy of the descriptor, close-on-exec.
+    pub(crate) fd: OwnedFd,
+
+    /// The process group that had the terminal before; it gets it back when the shell ends.
+    pub(crate) group: i32,
+
+    /// The mode of the shell, set again when a job stops or a signal ends it.
+    pub(crate) mode: Option<sys::Termios>,
 }
 
 /// A function definition. A call clones the `Rc`, so that the function can redefine or unset
@@ -425,10 +466,4 @@ pub(crate) fn report(src: &str, offset: usize, message: impl Display) {
 pub(crate) fn report_line(line: usize, message: impl Display) {
     // A diagnostic that can not be written has nowhere else to go.
     drop(writeln!(io::stderr(), "psh: line {line}: {message}"));
-}
-
-/// Reports a feature that the shell does not have yet. A non-interactive shell exits with status 2.
-pub(crate) fn unsupported<T>(src: &str, offset: usize, feature: &str) -> Result<T, Flow> {
-    report(src, offset, format_args!("{feature}: not supported yet"));
-    Err(Flow::Fatal(2))
 }

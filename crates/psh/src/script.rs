@@ -9,10 +9,10 @@ use std::path::Path;
 use psh_editor::{Editor, Input};
 use psh_syntax::{ErrorKind, Span, TokenKind};
 
-use crate::builtin::trap;
+use crate::builtin::{jobs, trap};
 use crate::exec::{expand_var, run_list};
 use crate::shell::{Exec, Flow, Shell, report_line};
-use crate::sys;
+use crate::sys::{self, Disposition};
 
 /// Runs the script `src`. Gives the exit status of the shell. A syntax error stops the script
 /// with status 2 after the commands before it have run (XCU 2.8.1).
@@ -78,7 +78,7 @@ pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
             flow => return trap::exit(sh, flow),
         }
         result = run_loop(sh, &mut Cow::Owned(String::new()), false, true, editor.as_mut());
-        if result.is_ok() {
+        if result.is_ok() && !jobs::warn_stopped(sh) {
             return trap::exit(sh, Ok(sh.status));
         }
     }
@@ -214,6 +214,10 @@ fn read_next(
     src: &mut String,
     more: bool,
 ) -> Result<usize, Flow> {
+    if sh.options.interactive && !more {
+        jobs::notify(sh);
+        sh.exit_warning = sh.exit_warning.saturating_sub(1);
+    }
     // shortcut: no `!` (history number) in `PS1`; the history of I3 adds it.
     let prompt = if sh.options.interactive {
         expand_var(sh, if more { b"PS2" } else { b"PS1" })
@@ -226,21 +230,34 @@ fn read_next(
             drop(io::stderr().write_all(&prompt));
             read_line(src)
         }
-        Some(editor) => match editor.read(&String::from_utf8_lossy(&prompt)) {
-            Ok(Input::Line(text)) => {
-                src.push_str(&text);
-                src.push('\n');
-                Ok(text.len() + 1)
+        Some(editor) => {
+            // With `set -b` a job that ends is reported at once: SIGCHLD stops the wait for a key.
+            let notify =
+                sh.options.notify && sh.job_control && !sh.traps.contains_key(&sys::SIGCHLD);
+            if notify {
+                sys::set_disposition(sys::SIGCHLD, Disposition::Catch);
             }
-            Ok(Input::Eof) => Ok(0),
-            Ok(Input::Interrupt) => {
-                // shortcut: a trapped signal at the prompt also discards the line; I2 waits for
-                // signals with `poll` and runs the trap.
-                trap::run_pending(sh)?;
-                return Err(Flow::Error(130));
+            let mut flow = Ok(());
+            let mut on_signal = || {
+                flow = trap::run_pending(sh);
+                jobs::notify(sh);
+                flow.is_ok()
+            };
+            let input = editor.read(&String::from_utf8_lossy(&prompt), &mut on_signal);
+            if notify {
+                sys::set_disposition(sys::SIGCHLD, Disposition::Default);
             }
-            Err(err) => Err(format!("terminal: {}", sys::error_text(&err))),
-        },
+            match input {
+                Ok(Input::Line(text)) => {
+                    src.push_str(&text);
+                    src.push('\n');
+                    Ok(text.len() + 1)
+                }
+                Ok(Input::Eof) => Ok(0),
+                Ok(Input::Interrupt) => return Err(flow.err().unwrap_or(Flow::Error(130))),
+                Err(err) => Err(format!("terminal: {}", sys::error_text(&err))),
+            }
+        }
     };
     read.map_err(|message| {
         report_line(src.matches('\n').count() + 1, message);

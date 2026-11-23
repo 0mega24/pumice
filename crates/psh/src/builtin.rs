@@ -3,7 +3,7 @@
 mod alias;
 mod cd;
 mod getopts;
-mod jobs;
+pub(crate) mod jobs;
 mod limits;
 mod printf;
 mod read;
@@ -60,6 +60,9 @@ pub(crate) enum Builtin {
     Unalias,
     Wait,
     Kill,
+    Jobs,
+    Fg,
+    Bg,
 }
 
 impl Builtin {
@@ -99,6 +102,9 @@ impl Builtin {
             b"unalias" => Self::Unalias,
             b"wait" => Self::Wait,
             b"kill" => Self::Kill,
+            b"jobs" => Self::Jobs,
+            b"fg" => Self::Fg,
+            b"bg" => Self::Bg,
             _ => return None,
         })
     }
@@ -157,7 +163,14 @@ impl Builtin {
             Self::Readonly => vars::declare(sh, src, offset, Attribute::Readonly, operands),
             Self::Return => Err(status_operand(sh, src, offset, "return", operands)
                 .map_or_else(|flow| flow, Flow::Return)),
-            Self::Set => vars::set(sh, src, offset, operands),
+            Self::Set => {
+                let monitor = sh.options.monitor;
+                let result = vars::set(sh, src, offset, operands);
+                if sh.options.monitor != monitor {
+                    jobs::monitor(sh);
+                }
+                result
+            }
             Self::Shift => vars::shift(sh, src, offset, operands),
             Self::Unset => vars::unset(sh, src, offset, operands),
             Self::Alias => Ok(alias::alias(sh, src, offset, operands)),
@@ -172,7 +185,10 @@ impl Builtin {
             Self::Ulimit => Ok(limits::ulimit(src, offset, operands)),
             Self::Umask => Ok(limits::umask(src, offset, operands)),
             Self::Wait => jobs::wait(sh, src, offset, operands),
-            Self::Kill => jobs::kill(src, offset, operands),
+            Self::Kill => jobs::kill(sh, src, offset, operands),
+            Self::Jobs => Ok(jobs::jobs(sh, src, offset, operands)),
+            Self::Fg => Ok(jobs::resume(sh, src, offset, operands, true)),
+            Self::Bg => Ok(jobs::resume(sh, src, offset, operands, false)),
             Self::Echo => Ok(printf::echo(src, offset, operands)),
             Self::Getopts => Ok(getopts::getopts(sh, src, offset, operands)),
             Self::Printf => Ok(printf::printf(src, offset, operands)),
@@ -352,8 +368,12 @@ fn exec(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     Err(Flow::Exit(exec_external(src, offset, &program)))
 }
 
-/// `exit [n]`: the shell exits with `n` modulo 256, or with the last status.
-fn exit(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
+/// `exit [n]`: the shell exits with `n` modulo 256, or with the last status. With stopped jobs
+/// the first `exit` only warns.
+fn exit(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
+    if jobs::warn_stopped(sh) {
+        return Ok(0);
+    }
     Err(status_operand(sh, src, offset, "exit", args).map_or_else(|flow| flow, Flow::Exit))
 }
 

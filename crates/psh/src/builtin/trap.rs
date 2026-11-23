@@ -39,7 +39,8 @@ pub(super) fn trap(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
             None => {
                 drop(sh.traps.remove(&number));
                 drop(sh.parent_traps.remove(&number));
-                Disposition::Default
+                let interactive = INTERACTIVE.iter().find(|&&(n, _)| n == number);
+                interactive.filter(|_| sh.options.interactive).map_or(Disposition::Default, |i| i.1)
             }
             Some(action) => {
                 drop(sh.parent_traps.remove(&number));
@@ -145,6 +146,9 @@ pub(crate) fn in_child(sh: &mut Shell, body: impl FnOnce(&mut Shell) -> Exec) ->
         false
     });
     sh.jobs.clear();
+    (sh.current, sh.previous) = (None, None);
+    sh.job_control = false;
+    sh.terminal = None;
     sh.trap_status = None;
     let result = body(sh);
     exit(sh, result)
@@ -174,8 +178,6 @@ const INTERACTIVE: [(i32, Disposition); 3] = [
 
 /// In an interactive shell, sets the signals of `INTERACTIVE` that have no trap to their
 /// interactive disposition (`on`), or back to the default for a child (XCU 2.11).
-// shortcut: `trap - INT` (or QUIT, TERM) gives the default action, not the interactive one; I2
-// sets the signals again for job control.
 pub(crate) fn set_interactive(sh: &Shell, on: bool) {
     if !sh.options.interactive {
         return;
