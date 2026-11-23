@@ -482,3 +482,46 @@ fn a_long_line_wraps_and_a_resize_draws_it_again() {
     type_(&mut pty, "\r", "\r\nabcdefghijkl\r\n");
     pty.finish();
 }
+
+/// Highlighting, the suggestion and Tab (I5), on a terminal that is not `dumb`. Each row is the keys
+/// to type and a text that the terminal then shows. Ctrl-U clears the line between the rows.
+const ASSIST_ROWS: &[(&str, &str)] = &[
+    // Colors: an unknown command, a known one, a keyword, a quote, a variable.
+    ("zzqq", "\x1b[31mzzqq"),
+    ("\x15echo", "\x1b[32mecho"),
+    ("\x15if", "\x1b[34mif"),
+    ("\x15echo 'a b'", "\x1b[33m'a b'"),
+    ("\x15echo $HOME", "\x1b[36m$HOME"),
+    // The suggestion is the newest line that starts with the buffer; Right takes it.
+    ("\x15echo suggested\r", "suggested\r\n"),
+    ("echo sug", "\x1b[2mgested"),
+    ("\x1b[C\r", "\r\nsuggested\r\n"),
+    // Alt-F takes one word of the suggestion.
+    ("echo suggested\r", "suggested\r\n"),
+    ("echo s\x1bf\r", "\r\nsuggested\r\n"),
+    // Tab: a command, a folder, a file in a folder, a variable.
+    ("is-inter\t", "is-interactive"),
+    ("\x15ls do\t", "\x1b[0m docs/"),
+    ("\x15ls docs/rea\t", "docs/readme.txt"),
+    ("\x15echo $PSHZ\t", "$PSHZVAR"),
+    // Many matches: the common prefix, then the list on a second Tab.
+    ("\x15ls docs/x\t", "docs/xa"),
+    ("\t", "docs/xa1  docs/xa2\r\n$ "),
+];
+
+#[test]
+fn highlight_suggestion_and_completion() {
+    let dir = TempDir::new();
+    fs::create_dir_all(dir.0.join("docs")).expect("folder");
+    for name in ["readme.txt", "xa1", "xa2"] {
+        fs::write(dir.0.join("docs").join(name), "").expect("file");
+    }
+    let mut pty = Pty::start_as(&dir, PSH, &[("TERM", "xterm"), ("PSHZVAR", "1")]);
+    type_(&mut pty, "", "$ ");
+    for &(keys, want) in ASSIST_ROWS {
+        eprintln!("row: {keys:?} {want:?}");
+        type_(&mut pty, keys, want);
+    }
+    type_(&mut pty, "\x15", "$ ");
+    assert_eq!(pty.finish(), 0);
+}

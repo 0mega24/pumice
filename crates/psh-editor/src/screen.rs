@@ -3,10 +3,46 @@
 
 use std::fmt::Write as _;
 use std::io::{self, Write};
+use std::ops::Range;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction};
 use unicode_width::UnicodeWidthChar;
+
+/// The look of a part of the line, one for each kind of token. The colors are one table of SGR codes;
+/// themes come with Lua (M3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Style {
+    Command,
+    Unknown,
+    Keyword,
+    String,
+    Variable,
+    Operator,
+    Comment,
+    Error,
+}
+
+impl Style {
+    const fn sgr(self) -> &'static str {
+        match self {
+            Self::Command => "\x1b[32m",
+            Self::Unknown => "\x1b[31m",
+            Self::Keyword => "\x1b[34m",
+            Self::String => "\x1b[33m",
+            Self::Variable => "\x1b[36m",
+            Self::Operator => "\x1b[35m",
+            Self::Comment => "\x1b[90m",
+            Self::Error => "\x1b[31;4m",
+        }
+    }
+}
+
+/// The look of the suggestion.
+const DIM: &str = "\x1b[2m";
+
+/// Ends the colors of a row.
+const RESET: &str = "\x1b[0m";
 
 /// Set by the `SIGWINCH` handler; `take_resize` reads and clears it.
 static RESIZED: AtomicBool = AtomicBool::new(false);
@@ -80,15 +116,33 @@ fn escapes(prompt: &str) -> impl Iterator<Item = (char, bool)> + '_ {
     })
 }
 
-/// Puts the prompt and the line in rows of `width` columns. A newline starts a row, a character
-/// that does not fit goes to the next row, and a row that is full is followed by a row, which holds
-/// the cursor when it is at the end of the full row.
-fn layout(prompt: &str, line: &str, cursor: usize, width: usize) -> Frame {
+/// Ends the colors of the last row and starts a new row.
+fn next_row(rows: &mut Vec<String>, paint: &mut &str) {
+    if let Some(row) = rows.last_mut().filter(|_| !paint.is_empty()) {
+        row.push_str(RESET);
+    }
+    *paint = "";
+    rows.push(String::new());
+}
+
+/// Puts the prompt, the line and the suggestion `hint` after it in rows of `width` columns. `spans`
+/// are the colors of the line. A newline starts a row, a character that does not fit goes to the
+/// next row, and a row that is full is followed by a row, which holds the cursor when it is at the
+/// end of the full row. A row that has a color ends with a reset.
+fn layout(
+    (prompt, line, hint): (&str, &str, &str),
+    cursor: usize,
+    width: usize,
+    spans: &[(Range<usize>, Style)],
+) -> Frame {
     let mut rows = vec![String::new()];
-    let (mut col, mut at) = (0, (0, 0));
+    let (mut col, mut at, mut span) = (0, (0, 0), 0);
+    // The color that is on in the last row.
+    let mut paint = "";
     let chars = escapes(prompt)
         .map(|(c, hidden)| (None, c, hidden))
-        .chain(line.char_indices().map(|(i, c)| (Some(i), c, false)));
+        .chain(line.char_indices().map(|(i, c)| (Some(i), c, false)))
+        .chain(hint.char_indices().map(|(i, c)| (Some(line.len() + i), c, false)));
     for (i, c, hidden) in chars {
         let cols = match c {
             _ if hidden => 0,
@@ -96,36 +150,54 @@ fn layout(prompt: &str, line: &str, cursor: usize, width: usize) -> Frame {
             _ => char_width(c),
         };
         if cols > 0 && col > 0 && col + cols > width {
-            rows.push(String::new());
+            next_row(&mut rows, &mut paint);
             col = 0;
         }
         if i == Some(cursor) {
             at = (rows.len() - 1, col);
         }
+        let want = match i {
+            Some(i) if i >= line.len() => DIM,
+            Some(i) => {
+                while spans.get(span).is_some_and(|(range, _)| range.end <= i) {
+                    span += 1;
+                }
+                spans.get(span).filter(|(range, _)| range.start <= i).map_or("", |s| s.1.sgr())
+            }
+            None => "",
+        };
         let Some(row) = rows.last_mut() else { break };
         match c {
             '\n' => {
-                rows.push(String::new());
+                next_row(&mut rows, &mut paint);
                 col = 0;
             }
-            '\t' => {
-                row.extend(std::iter::repeat_n(' ', cols));
-                col += cols;
-            }
             // A control character that is not in an escape sequence has no shape.
-            _ if !hidden && c.width().is_none() => {}
+            _ if !hidden && c != '\t' && c.width().is_none() => {}
             _ => {
-                row.push(c);
+                if want != paint {
+                    row.push_str(if paint.is_empty() { "" } else { RESET });
+                    row.push_str(want);
+                    paint = want;
+                }
+                if c == '\t' {
+                    row.extend(std::iter::repeat_n(' ', cols));
+                } else {
+                    row.push(c);
+                }
                 col += cols;
             }
         }
         if col >= width {
-            rows.push(String::new());
+            next_row(&mut rows, &mut paint);
             col = 0;
         }
     }
-    if cursor == line.len() {
+    if cursor == line.len() && hint.is_empty() {
         at = (rows.len() - 1, col);
+    }
+    if let Some(row) = rows.last_mut().filter(|_| !paint.is_empty()) {
+        row.push_str(RESET);
     }
     Frame { rows, cursor: at }
 }
@@ -150,9 +222,19 @@ fn move_rows(out: &mut String, from: usize, to: usize) {
 pub(crate) struct Screen {
     rows: Vec<String>,
     row: usize,
+
+    /// The colors of the line and the suggestion after it, for the next draw.
+    spans: Vec<(Range<usize>, Style)>,
+    hint: String,
 }
 
 impl Screen {
+    /// Sets the colors and the suggestion that the next draws show.
+    pub(crate) fn look(&mut self, spans: Vec<(Range<usize>, Style)>, hint: &str) {
+        self.spans = spans;
+        hint.clone_into(&mut self.hint);
+    }
+
     /// Draws the prompt and the line again, and puts the terminal cursor at the byte `cursor`.
     pub(crate) fn draw(&mut self, prompt: &str, line: &str, cursor: usize) -> io::Result<()> {
         write_err(self.render(prompt, line, cursor, columns()).as_bytes())
@@ -162,10 +244,12 @@ impl Screen {
     /// the new width puts it, clears down, and draws.
     pub(crate) fn resize(&mut self, prompt: &str, line: &str, cursor: usize) -> io::Result<()> {
         let mut out = String::new();
-        move_rows(&mut out, layout(prompt, line, cursor, columns()).cursor.0, 0);
+        let frame = layout((prompt, line, &self.hint), cursor, columns(), &self.spans);
+        move_rows(&mut out, frame.cursor.0, 0);
         out.push_str("\r\x1b[J");
         write_err(out.as_bytes())?;
-        *self = Self::default();
+        self.rows.clear();
+        self.row = 0;
         self.draw(prompt, line, cursor)
     }
 
@@ -175,7 +259,8 @@ impl Screen {
         move_rows(&mut out, self.row, self.rows.len().saturating_sub(1));
         out.push_str(&String::from_utf8_lossy(text));
         write_err(out.as_bytes())?;
-        *self = Self::default();
+        self.rows.clear();
+        self.row = 0;
         Ok(())
     }
 
@@ -183,7 +268,7 @@ impl Screen {
     /// row that differs and end with the cursor in place. The work is the size of the buffer for the
     /// layout and the size of the changed rows for the output.
     fn render(&mut self, prompt: &str, line: &str, cursor: usize, width: usize) -> String {
-        let new = layout(prompt, line, cursor, width);
+        let new = layout((prompt, line, &self.hint), cursor, width, &self.spans);
         let old = &self.rows;
         let first = old.iter().zip(&new.rows).take_while(|(a, b)| a == b).count();
         let start = first.min(old.len().saturating_sub(1));
@@ -233,6 +318,9 @@ mod tests {
     fn a_key_press_on_a_long_buffer_redraws_within_the_budget() {
         let mut line = "x\u{65e5}".repeat(500);
         let mut screen = Screen::default();
+        // A color on every fifth character, and a suggestion after the line.
+        let spans = (0..line.len()).step_by(5).map(|at| (at..at + 1, Style::Command)).collect();
+        screen.look(spans, "suggestion");
         drop(screen.render("$ ", &line, 500, 80));
         let start = std::time::Instant::now();
         for _ in 0..100 {

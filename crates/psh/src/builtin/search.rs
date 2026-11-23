@@ -128,6 +128,11 @@ pub(super) fn describe(
     (out, status)
 }
 
+/// Is `name` a command: a reserved word, a built-in, a function, an alias or a program in `PATH`?
+pub(crate) fn is_command(sh: &mut Shell, name: &[u8]) -> bool {
+    lookup(sh, name, false).is_some()
+}
+
 /// How `name` is read, in the order of the command search: a reserved word, a special built-in,
 /// a function, a regular built-in, a program. `default_path` ignores `PATH` and the hash.
 fn lookup(sh: &mut Shell, name: &[u8], default_path: bool) -> Option<Found> {

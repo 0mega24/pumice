@@ -9,6 +9,7 @@ mod limits;
 mod printf;
 mod read;
 mod search;
+pub(crate) use search::is_command;
 mod test;
 pub(crate) mod trap;
 mod vars;
@@ -69,49 +70,51 @@ pub(crate) enum Builtin {
 }
 
 impl Builtin {
+    /// Each built-in with its name.
+    pub(crate) const ALL: [(&[u8], Self); 39] = [
+        (b"break", Self::Break),
+        (b":", Self::Colon),
+        (b"continue", Self::Continue),
+        (b".", Self::Dot),
+        (b"eval", Self::Eval),
+        (b"exec", Self::Exec),
+        (b"exit", Self::Exit),
+        (b"export", Self::Export),
+        (b"readonly", Self::Readonly),
+        (b"return", Self::Return),
+        (b"set", Self::Set),
+        (b"shift", Self::Shift),
+        (b"times", Self::Times),
+        (b"trap", Self::Trap),
+        (b"unset", Self::Unset),
+        (b"alias", Self::Alias),
+        (b"[", Self::Bracket),
+        (b"cd", Self::Cd),
+        (b"command", Self::Command),
+        (b"echo", Self::Echo),
+        (b"false", Self::False),
+        (b"getopts", Self::Getopts),
+        (b"hash", Self::Hash),
+        (b"printf", Self::Printf),
+        (b"pwd", Self::Pwd),
+        (b"read", Self::Read),
+        (b"test", Self::Test),
+        (b"true", Self::True),
+        (b"type", Self::Type),
+        (b"ulimit", Self::Ulimit),
+        (b"umask", Self::Umask),
+        (b"unalias", Self::Unalias),
+        (b"wait", Self::Wait),
+        (b"kill", Self::Kill),
+        (b"jobs", Self::Jobs),
+        (b"fg", Self::Fg),
+        (b"bg", Self::Bg),
+        (b"fc", Self::Fc),
+        (b"is-interactive", Self::IsInteractive),
+    ];
+
     pub(crate) fn find(name: &[u8]) -> Option<Self> {
-        Some(match name {
-            b"break" => Self::Break,
-            b":" => Self::Colon,
-            b"continue" => Self::Continue,
-            b"." => Self::Dot,
-            b"eval" => Self::Eval,
-            b"exec" => Self::Exec,
-            b"exit" => Self::Exit,
-            b"export" => Self::Export,
-            b"readonly" => Self::Readonly,
-            b"return" => Self::Return,
-            b"set" => Self::Set,
-            b"shift" => Self::Shift,
-            b"times" => Self::Times,
-            b"trap" => Self::Trap,
-            b"unset" => Self::Unset,
-            b"alias" => Self::Alias,
-            b"[" => Self::Bracket,
-            b"cd" => Self::Cd,
-            b"command" => Self::Command,
-            b"echo" => Self::Echo,
-            b"false" => Self::False,
-            b"getopts" => Self::Getopts,
-            b"hash" => Self::Hash,
-            b"printf" => Self::Printf,
-            b"pwd" => Self::Pwd,
-            b"read" => Self::Read,
-            b"test" => Self::Test,
-            b"true" => Self::True,
-            b"type" => Self::Type,
-            b"ulimit" => Self::Ulimit,
-            b"umask" => Self::Umask,
-            b"unalias" => Self::Unalias,
-            b"wait" => Self::Wait,
-            b"kill" => Self::Kill,
-            b"jobs" => Self::Jobs,
-            b"fg" => Self::Fg,
-            b"bg" => Self::Bg,
-            b"fc" => Self::Fc,
-            b"is-interactive" => Self::IsInteractive,
-            _ => return None,
-        })
+        Self::ALL.iter().find(|(known, _)| *known == name).map(|&(_, builtin)| builtin)
     }
 
     /// True for a special built-in (XCU 2.15).
