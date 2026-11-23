@@ -1,0 +1,1383 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh> sleep 10
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh> sleep 10
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh> sleep 10
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh> sleep 10
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh> sleep 10
+^C
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh> sleep 10
+^Cpsh>
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh> sleep 10
+psh> echo $?
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh> sleep 10
+psh> echo $?
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh> sleep 10
+psh> echo $?
+130
+psh>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh> sleep 10
+psh> echo $?
+130
+psh>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh> sleep 10
+psh> echo $?
+130
+psh> echo this line is dropped
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh> sleep 10
+psh> echo $?
+130
+psh> echo this line is dropped
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh> sleep 10
+psh> echo $?
+130
+psh> echo this line is dropped^C
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh> sleep 10
+psh> echo $?
+130
+psh> echo this line is dropped^C
+psh>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh> sleep 10
+psh> echo $?
+130
+psh> echo this line is dropped^C
+psh> echo bye
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh> sleep 10
+psh> echo $?
+130
+psh> echo this line is dropped^C
+psh> echo bye
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh> sleep 10
+psh> echo $?
+130
+psh> echo this line is dropped^C
+psh> echo bye
+bye
+psh>
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh> sleep 10
+psh> echo $?
+130
+psh> echo this line is dropped^C
+psh> echo bye
+bye
+psh>
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh> sleep 10
+psh> echo $?
+130
+psh> echo this line is dropped^C
+psh> echo bye
+bye
+psh>
+>
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh
+\[\e[38;2;90;86;224m\]> \[\e[0m\]PS1='psh> '
+psh> echo $-
+i
+psh> for i in 1 2
+> do echo "n=$i"; done
+n=1
+n=2
+psh> echo ${nope?not set}
+psh: line 5: nope: not set
+psh> echo still here, status $?
+still here, status 2
+psh> sleep 10
+psh> echo $?
+130
+psh> echo this line is dropped^C
+psh> echo bye
+bye
+psh>
+>
+
+
+────────────────────────────────────────────────────────────────────────────────
