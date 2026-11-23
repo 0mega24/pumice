@@ -1,0 +1,831 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+> psh history import bash
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+> psh history import bash
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+> psh history import bash
+imported 0
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+> psh history import bash
+imported 0
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+> psh history import bash
+imported 0
+> psh history import nushell
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+> psh history import bash
+imported 0
+> psh history import nushell
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+> psh history import bash
+imported 0
+> psh history import nushell
+psh: history import: usage: history import zsh|bash|fish [file]
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+> psh history import bash
+imported 0
+> psh history import nushell
+psh: history import: usage: history import zsh|bash|fish [file]
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+> psh history import bash
+imported 0
+> psh history import nushell
+psh: history import: usage: history import zsh|bash|fish [file]
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+> psh history import bash
+imported 0
+> psh history import nushell
+psh: history import: usage: history import zsh|bash|fish [file]
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+> psh history import bash
+imported 0
+> psh history import nushell
+psh: history import: usage: history import zsh|bash|fish [file]
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+> psh history import bash
+imported 0
+> psh history import nushell
+psh: history import: usage: history import zsh|bash|fish [file]
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+> psh history import bash
+imported 0
+> psh history import nushell
+psh: history import: usage: history import zsh|bash|fish [file]
+> env -u PS1 psh
+$ ls -l /tmp
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+> psh history import bash
+imported 0
+> psh history import nushell
+psh: history import: usage: history import zsh|bash|fish [file]
+> env -u PS1 psh
+$ ls -l /tmp
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+> psh history import bash
+imported 0
+> psh history import nushell
+psh: history import: usage: history import zsh|bash|fish [file]
+> env -u PS1 psh
+$ echo from bash
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+> psh history import bash
+imported 0
+> psh history import nushell
+psh: history import: usage: history import zsh|bash|fish [file]
+> env -u PS1 psh
+$ echo from bash
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+> psh history import bash
+imported 0
+> psh history import nushell
+psh: history import: usage: history import zsh|bash|fish [file]
+> env -u PS1 psh
+$ echo from bash^C
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+> psh history import bash
+imported 0
+> psh history import nushell
+psh: history import: usage: history import zsh|bash|fish [file]
+> env -u PS1 psh
+$ echo from bash^C
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+> psh history import bash
+imported 0
+> psh history import nushell
+psh: history import: usage: history import zsh|bash|fish [file]
+> env -u PS1 psh
+$ echo from bash^C
+$
+>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh history import bash
+imported 2
+> psh history import bash
+imported 0
+> psh history import nushell
+psh: history import: usage: history import zsh|bash|fish [file]
+> env -u PS1 psh
+$ echo from bash^C
+$
+>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
