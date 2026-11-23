@@ -26,3 +26,4 @@ Dated log, newest last. One line for each session.
 - 2026-11-22: Brief 0020 merged: parser test rows 725 -> 171 (one row kept per error message), -742 test lines; own-suite dedup skipped (data, fast).
 - 2026-11-22: Brief 0021 merged: no nested trap actions (stack overflow in a signal storm, psh-zxr). M1 closed. Rust source about 8,985 lines.
 - 2026-11-22: README and checklist match M1 (PR #2). PR flow and review principles (docs/review.md, PR #3): changes reach main only through PRs. M2 slices I1-I6 in the roadmap (PR #4).
+- 2026-11-22: I1 Prompt merged (brief 0022, PR #5): interactive mode, psh-editor, pty tests. yash -i cases 2 -> 3505/4622, yash-m2 82%. Review found one critical (expansion error under command), fixed. +322 source lines.
