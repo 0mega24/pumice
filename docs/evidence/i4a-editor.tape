@@ -40,8 +40,8 @@ Enter Sleep 800ms
 Type "echo kept" Sleep 400ms Ctrl+L Sleep 1s
 Enter Sleep 800ms
 
-# The error case: Ctrl-Y with nothing killed after Ctrl-U of an empty line does nothing.
-Ctrl+U Ctrl+Y Sleep 600ms Type "echo ok" Enter Sleep 800ms
+# The error case: a command that does not exist, after a yank that replaced the line.
+Ctrl+Y Sleep 600ms Ctrl+U Type "nosuchcmd" Enter Sleep 800ms
 Ctrl+D Sleep 1500ms
 
 Hide
