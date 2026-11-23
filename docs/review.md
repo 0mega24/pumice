@@ -7,8 +7,8 @@ How a change gets to `main`, and what a review checks. AGENTS.md points here.
 1. One topic is one branch and one pull request. Nobody pushes to `main`. GitHub does not protect the
    branch on this plan, so this is a rule, not a setting.
 2. The worker commits on its branch, pushes it, and runs its "Done when:" check on dev-02.
-3. The orchestrator opens the PR (`gh pr create --base main --head <topic>`). The body gives the goal,
-   the brief, the check results and the net source and test lines.
+3. The orchestrator opens the PR (`gh pr create --base main --head <topic>`). The body gives the
+   evidence below.
 4. CI runs on the PR. `ci-passed` must be green. CI runs on the merge result, so it is the merge
    check; the orchestrator does not run `make check` again.
 5. Review (below). The worker fixes the findings on the same branch.
@@ -18,10 +18,32 @@ How a change gets to `main`, and what a review checks. AGENTS.md points here.
 7. The log lines (docs/progress.md, docs/model-routing.md) go on the branch before the merge, so that
    `main` changes only through merges.
 
+## Evidence
+
+A PR body shows what the change does, not only that checks passed. It gives:
+
+- the goal and the brief, in two lines;
+- each check that ran, with its command and the last lines of its output (`make check`, `nix build`);
+- `make posix` counts before and after, as a table;
+- the red and the green result of the new tests: the test name and the failure text before the fix;
+- the net source and test lines;
+- the review findings and how each one was fixed (added after the review).
+
+A change that a person sees in a terminal (interactive mode, the editor, prompts, job control, CLI
+options, messages) also gets a recording of a real session:
+
+1. Write `docs/evidence/<topic>.tape` (vhs) that shows the new behavior and one error case. Copy the
+   settings of `docs/evidence/i1-prompt.tape`. Start `psh` with `env -u PS1`, so no prompt of the
+   recording shell leaks in.
+2. On dev-02, after `make build`: `docs/evidence/record.sh <topic>`. It puts the GIF and a text
+   transcript on the `evidence` branch (it never merges) and prints the Markdown for the PR body.
+3. The tape merges with the PR, so the recording can be made again.
+
 ## Who reviews
 
 - A PR that changes code gets one review pass by a reviewer that did not write it: a new agent with
-  only the PR number and this file, read-only. It reads `gh pr diff <n>` and the code around each
+  only the PR number and this file, read-only. The reviewer also checks that the evidence shows the
+  behavior that the PR claims. It reads `gh pr diff <n>` and the code around each
   change, not the worker's report. It writes its findings as one PR comment.
 - A docs-only PR: the orchestrator reads the diff. No reviewer agent.
 - A second pass only when a critical fix changed the design.
