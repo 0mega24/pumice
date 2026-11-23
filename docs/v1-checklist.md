@@ -30,8 +30,8 @@ exists and passes. Workers replace `-` with the test path.
 | M2 | `psh history import zsh\|bash\|fish` | - |
 | M2 | kitty keyboard protocol, with fallback | `interactive.rs` `kitty_keys_decode_to_the_keys_of_the_tables` (query, push, pop, Ctrl and Alt keys, Esc); `rows` run with `TERM=dumb`: no query, legacy keys |
 | M2 | OSC 133 and OSC 7 | - |
-| M2 | Transient prompt | - |
-| M2 | Async prompt segments | - |
+| M3 | Transient prompt | - |
+| M3 | Async prompt segments | - |
 | M3 | Startup files and modes as in the 0003 table; `--pure` | - |
 | M3 | `.pshrc` guard: top-level `return`, `is-interactive` | - |
 | M3 | Lua: prompt and theme | - |
