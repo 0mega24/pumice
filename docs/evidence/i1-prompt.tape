@@ -16,7 +16,8 @@ Hide
 Type `export PATH="$PWD/target/debug:$PATH" && cd "$(mktemp -d)" && clear` Enter
 Show
 
-Type "psh" Sleep 300ms Enter Sleep 800ms
+Type "env -u PS1 psh" Sleep 300ms Enter Sleep 800ms
+Type "echo default prompt" Sleep 300ms Enter Sleep 800ms
 Type "PS1='psh> '" Sleep 300ms Enter Sleep 600ms
 Type "echo $-" Sleep 300ms Enter Sleep 800ms
 Type "for i in 1 2" Sleep 300ms Enter Sleep 600ms
