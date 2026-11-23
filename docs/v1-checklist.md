@@ -7,14 +7,14 @@ exists and passes. Workers replace `-` with the test path.
 |---|---|---|
 | M1 | Lossless lexer: tokens give back the exact input; incomplete input does not fail | `crates/psh-syntax/tests/corpus.rs`, `crates/psh-syntax/tests/syntax/tokens.rs` |
 | M1 | Parser for all of XCU 2.10 grammar, errors with line and column | `crates/psh-syntax/tests/syntax/` (`errors.rs` for line and column) |
-| M1 | Quoting: backslash, single, double, `$'..'` (XCU 2.2) | `tests/posix/2.2/`, `crates/psh/src/dollar.rs` tests, `crates/psh/tests/exec.rs` |
-| M1 | Parameter expansion, all XCU 2.6.2 forms | `tests/posix/2.6.2/`, `crates/psh/tests/exec.rs` (`parameter_forms`), `crates/psh/src/pattern/tests.rs` |
+| M1 | Quoting: backslash, single, double, `$'..'` (XCU 2.2) | `tests/posix/2.2/` (`dollar-single-*` for `$'..'`) |
+| M1 | Parameter expansion, all XCU 2.6.2 forms | `tests/posix/2.6.2/`, `crates/psh/src/pattern/tests.rs` |
 | M1 | Command substitution `$(..)` and backquotes | `tests/posix/2.6.3/`, `tests/posix/2.7/` (redirection targets, here-documents) |
-| M1 | Arithmetic expansion `$(( ))` with checked arithmetic | `tests/posix/2.6.4/`, `crates/psh/src/arith/tests.rs`, `crates/psh/tests/exec.rs` (`arithmetic_errors_end_a_non_interactive_shell`) |
+| M1 | Arithmetic expansion `$(( ))` with checked arithmetic | `tests/posix/2.6.4/`, `crates/psh/src/arith/tests.rs` |
 | M1 | Tilde expansion, field splitting with `IFS`, pathname expansion, quote removal | tilde: `tests/posix/2.6.1/`, `crates/psh/tests/exec.rs`; field splitting: `tests/posix/2.6.5/`, `tests/posix/2.5/`, `crates/psh/src/field/tests.rs`; pathname expansion: `tests/posix/2.6.6/`, `tests/posix/2.13/`, `crates/psh/src/glob/tests.rs`; quote removal: `tests/posix/2.6.7/` |
 | M1 | Simple commands, pipelines, `&&`/`\|\|`, lists, `&`, subshells, groups | `tests/posix/2.9.1/`-`2.9.4/`, `tests/posix/2.14/`, `crates/psh/tests/exec.rs` |
 | M1 | `if`, `while`, `until`, `for`, `case` (with `;&`), functions | `tests/posix/2.9.4/`, `tests/posix/2.9.5/`, `tests/posix/2.9.1/function-*`, `tests/posix/2.14/` (`break-*`, `continue-*`, `unset-function*`) |
-| M1 | Redirections: `<`, `>`, `>>`, `>\|`, `<>`, `<&`, `>&`, here documents | - |
+| M1 | Redirections: `<`, `>`, `>>`, `>\|`, `<>`, `<&`, `>&`, here documents | `tests/posix/2.7/`, `crates/psh/tests/redirect.rs` |
 | M1 | All POSIX special builtins and the shell builtins of XCU chapter 3 | `tests/posix/2.14/`, `tests/posix/<builtin>/` (`alias`, `cd`, `command`, `echo`, `false`, `getopts`, `hash`, `kill`, `printf`, `pwd`, `read`, `test`, `times`, `trap`, `true`, `type`, `ulimit`, `umask`, `unalias`, `wait`); the `set` option effects: `tests/posix/set/` |
 | M1 | `set` options: `-e`, `-u`, `-x`, `-f`, `-n`, `-v`, `-C`, `-a`, `-b`, `-m`, `-o pipefail` | `tests/posix/set/` (`errexit-*`, `xtrace*`, `verbose*`, `noexec*`, `pipefail`, `option-table`) |
 | M1 | `trap` and signal handling for scripts | `tests/posix/trap/`, `tests/posix/2.11/`, `tests/posix/2.12/traps-in-subshell`; `crates/psh/tests/exec.rs` `sigpipe_ignored_at_entry_stays_ignored` |
