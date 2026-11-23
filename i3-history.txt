@@ -1,0 +1,1130 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$ hi
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$ hi
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$ hi^C
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$ hi^C
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$ hi^C
+(reverse-i-search)`':
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$ hi^C
+(reverse-i-search)`one': echo one
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$ hi^C
+(reverse-i-search)`one': echo one
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$ hi^C
+(reverse-i-search)`one': echo one
+one
+$
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$ hi^C
+(reverse-i-search)`one': echo one
+one
+$
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$ hi^C
+(reverse-i-search)`one': echo one
+one
+$ fc -l
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$ hi^C
+(reverse-i-search)`one': echo one
+one
+$ fc -l
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$ hi^C
+(reverse-i-search)`one': echo one
+one
+$ fc -l
+1       echo one
+2       hi
+3       echo one
+$
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$ hi^C
+(reverse-i-search)`one': echo one
+one
+$ fc -l
+1       echo one
+2       hi
+3       echo one
+$
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$ hi^C
+(reverse-i-search)`one': echo one
+one
+$ fc -l
+1       echo one
+2       hi
+3       echo one
+$ fc -s zzz
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$ hi^C
+(reverse-i-search)`one': echo one
+one
+$ fc -l
+1       echo one
+2       hi
+3       echo one
+$ fc -s zzz
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$ hi^C
+(reverse-i-search)`one': echo one
+one
+$ fc -l
+1       echo one
+2       hi
+3       echo one
+$ fc -s zzz
+psh: line 3: fc: no command found
+$
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$ hi^C
+(reverse-i-search)`one': echo one
+one
+$ fc -l
+1       echo one
+2       hi
+3       echo one
+$ fc -s zzz
+psh: line 3: fc: no command found
+$
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$ hi^C
+(reverse-i-search)`one': echo one
+one
+$ fc -l
+1       echo one
+2       hi
+3       echo one
+$ fc -s zzz
+psh: line 3: fc: no command found
+$
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+pshrc loaded
+$ echo one
+one
+$ hi
+hello
+$
+> env -u PS1 psh
+pshrc loaded
+$ hi^C
+(reverse-i-search)`one': echo one
+one
+$ fc -l
+1       echo one
+2       hi
+3       echo one
+$ fc -s zzz
+psh: line 3: fc: no command found
+$
+>
+
+
+────────────────────────────────────────────────────────────────────────────────
