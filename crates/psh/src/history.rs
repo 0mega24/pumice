@@ -1,5 +1,6 @@
 //! The history file that the interactive shells share (0011).
 
+use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -177,4 +178,133 @@ fn parse(line: &[u8]) -> Option<(String, String)> {
 fn unix_ms() -> u64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
     u64::try_from(since.as_millis()).unwrap_or(0)
+}
+
+/// Reads an old history file: the time in ms (0: none) and the text of each command.
+type Parser = fn(&[u8]) -> Vec<(u64, String)>;
+
+/// `psh history import zsh|bash|fish [file]`: appends the entries of an old history file to the
+/// history, oldest first, with the session `import`. An entry that an earlier import wrote (same
+/// time and text) is skipped, so a second run adds nothing. Gives the number of entries added.
+pub(crate) fn import(sh: &Shell, args: &[Vec<u8>]) -> Result<usize, String> {
+    let var = |name: &[u8]| sh.var(name).filter(|v| !v.is_empty());
+    let home = var(b"HOME").map(|home| PathBuf::from(OsStr::from_bytes(home)));
+    let data = var(b"XDG_DATA_HOME").map(|dir| PathBuf::from(OsStr::from_bytes(dir)));
+    let (kind, given) = args.split_first().ok_or("usage: history import zsh|bash|fish [file]")?;
+    let (parse, default): (Parser, _) = match std::str::from_utf8(kind).ok() {
+        Some("zsh") => (zsh, home.map(|h| h.join(".zsh_history"))),
+        Some("bash") => (bash, home.map(|h| h.join(".bash_history"))),
+        Some("fish") => (
+            fish,
+            data.or_else(|| home.map(|h| h.join(".local/share")))
+                .map(|d| d.join("fish/fish_history")),
+        ),
+        _ => return Err("usage: history import zsh|bash|fish [file]".into()),
+    };
+    let path = given
+        .first()
+        .map(|f| PathBuf::from(OsStr::from_bytes(f)))
+        .or(default)
+        .ok_or("no history file to read")?;
+    let bytes = fs::read(&path)
+        .map_err(|e| format!("{}: {}", path.display(), crate::sys::error_text(&e)))?;
+    let mut entries = parse(&bytes);
+    // An entry with no time takes the time of the one before it.
+    let mut last = 0;
+    for (t, _) in &mut entries {
+        if *t == 0 {
+            *t = last;
+        }
+        last = *t;
+    }
+    entries.sort_by_key(|&(t, _)| t);
+    let history = History { sid: "import".into(), ..History::open(sh) };
+    let file = history.file().ok_or("the history file can not be opened")?;
+    let mut file = Flock::lock(file, FlockArg::LockExclusive).map_err(|(_, e)| e.to_string())?;
+    let mut old = String::new();
+    file.read_to_string(&mut old).map_err(|e| e.to_string())?;
+    let mut seen: HashSet<(u64, String)> = old
+        .lines()
+        .filter_map(|line| {
+            let entry: Value = serde_json::from_str(line).ok()?;
+            (entry.get("sid")? == "import").then_some(())?;
+            Some((entry.get("t")?.as_u64()?, entry.get("cmd")?.as_str()?.to_owned()))
+        })
+        .collect();
+    let mut added = 0;
+    for (t, cmd) in entries {
+        let entry = json!({"t": t, "cmd": cmd, "cwd": "", "exit": 0, "dur_ms": 0, "sid": "import"});
+        if seen.insert((t, cmd)) {
+            writeln!(file, "{entry}").map_err(|e| e.to_string())?;
+            added += 1;
+        }
+    }
+    Ok(added)
+}
+
+/// The commands of a zsh history, with the time in ms. A line that ends in a backslash goes on with
+/// the next one. The bytes that zsh escapes come back first.
+fn zsh(bytes: &[u8]) -> Vec<(u64, String)> {
+    let text = String::from_utf8_lossy(&unmeta(bytes)).into_owned();
+    let mut entries = Vec::new();
+    let mut open: Option<String> = None;
+    for line in text.lines() {
+        let line = open.take().map_or_else(|| line.to_owned(), |prev| format!("{prev}\n{line}"));
+        if let Some(head) = line.strip_suffix('\\') {
+            open = Some(head.to_owned());
+            continue;
+        }
+        let timed = line.strip_prefix(": ").and_then(|rest| {
+            let (head, cmd) = rest.split_once(';')?;
+            Some((head.split_once(':')?.0.parse::<u64>().ok()?, cmd))
+        });
+        let (t, cmd) = timed.map_or((0, line.as_str()), |(t, cmd)| (t.saturating_mul(1000), cmd));
+        entries.push((t, cmd.to_owned()));
+    }
+    entries.extend(open.map(|cmd| (0, cmd)));
+    entries.retain(|(_, cmd)| !cmd.is_empty());
+    entries
+}
+
+/// Undoes the escape of zsh: a byte of 0x83 or more is written as 0x83 and the byte with bit 5
+/// flipped.
+fn unmeta(bytes: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut iter = bytes.iter();
+    while let Some(&b) = iter.next() {
+        out.push(if b == 0x83 { iter.next().map_or(b, |n| n ^ 32) } else { b });
+    }
+    out
+}
+
+/// The commands of a bash history. A line `#<seconds>` gives the time of the command after it.
+fn bash(bytes: &[u8]) -> Vec<(u64, String)> {
+    let text = String::from_utf8_lossy(bytes);
+    let mut t = 0;
+    let mut entries = Vec::new();
+    for line in text.lines().filter(|line| !line.is_empty()) {
+        match line.strip_prefix('#').and_then(|n| n.parse::<u64>().ok()) {
+            Some(seconds) => t = seconds.saturating_mul(1000),
+            None => entries.push((std::mem::take(&mut t), line.to_owned())),
+        }
+    }
+    entries
+}
+
+/// The commands of a fish history: `- cmd: <text>` with `\n` and `\\` escaped, then `when: <seconds>`.
+fn fish(bytes: &[u8]) -> Vec<(u64, String)> {
+    let text = String::from_utf8_lossy(bytes);
+    let mut entries: Vec<(u64, String)> = Vec::new();
+    for line in text.lines() {
+        if let Some(cmd) = line.strip_prefix("- cmd: ") {
+            let cmd = cmd.replace("\\\\", "\u{0}").replace("\\n", "\n").replace('\u{0}', "\\");
+            entries.push((0, cmd));
+        } else if let Some(seconds) = line.strip_prefix("  when: ")
+            && let (Some(last), Ok(seconds)) = (entries.last_mut(), seconds.trim().parse::<u64>())
+        {
+            last.0 = seconds.saturating_mul(1000);
+        }
+    }
+    entries.retain(|(_, cmd)| !cmd.is_empty());
+    entries
 }

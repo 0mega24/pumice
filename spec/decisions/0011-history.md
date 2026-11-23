@@ -17,7 +17,7 @@ atuin to be able to take over.
 - Size: when the file has more than `history_size` entries, the shell writes a compact copy and renames it
   over the old file.
 - Options: `history_size`, `ignore_dups`, `ignore_space` (a command that starts with a space is not saved).
-- `psh history import zsh|bash|fish` reads old history files.
+- `history import zsh|bash|fish [file]` (a built-in; other forms are a usage error) reads old history files.
 - atuin: the `history_add` hook can return `false` to stop the save. The atuin integration (0016) uses
   `pre_exec`, `post_exec` and its own Ctrl-R binding.
 

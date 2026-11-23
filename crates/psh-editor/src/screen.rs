@@ -4,8 +4,11 @@
 use std::fmt::Write as _;
 use std::io::{self, Write};
 use std::ops::Range;
+use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use nix::fcntl::OFlag;
 use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction};
 use unicode_width::UnicodeWidthChar;
 
@@ -47,23 +50,65 @@ const RESET: &str = "\x1b[0m";
 /// Set by the `SIGWINCH` handler; `take_resize` reads and clears it.
 static RESIZED: AtomicBool = AtomicBool::new(false);
 
+/// Set by `wake`: a signal that the shell catches came in.
+static SIGNALED: AtomicBool = AtomicBool::new(false);
+
+/// The read and the write end of the pipe that the signal handlers write a byte to. The wait for
+/// a key polls the read end, so a signal that comes just before the wait still ends it.
+static WAKE: OnceLock<(OwnedFd, OwnedFd)> = OnceLock::new();
+
+/// Writes the byte. A full pipe already holds a wake-up, so the error is dropped.
+fn poke() {
+    if let Some((_, write)) = WAKE.get() {
+        let _ = nix::unistd::write(write, &[1]);
+    }
+}
+
 extern "C" fn on_resize(_: i32) {
     RESIZED.store(true, Ordering::Relaxed);
+    poke();
 }
 
-/// Makes `SIGWINCH` interrupt a read of the terminal, so that the editor draws again.
-pub(crate) fn watch_resize() {
-    // No SA_RESTART: the blocked read must return.
+/// Called by the handler of a signal that the shell catches: the wait for a key ends with
+/// `Interrupted`. Only atomics and a `write`, so it is safe in a signal handler.
+pub fn wake() {
+    SIGNALED.store(true, Ordering::Relaxed);
+    poke();
+}
+
+/// Sets up the pipe, and makes `SIGWINCH` wake the wait for a key, so that the editor draws again.
+pub(crate) fn watch_resize() -> io::Result<()> {
+    if WAKE.get().is_none() {
+        let (read, write) = nix::unistd::pipe2(OFlag::O_CLOEXEC | OFlag::O_NONBLOCK)?;
+        drop(WAKE.set((read, write)));
+    }
+    // No SA_RESTART: a blocked read of a key must return.
     let action = SigAction::new(SigHandler::Handler(on_resize), SaFlags::empty(), SigSet::empty());
     #[expect(unsafe_code, reason = "sigaction() is unsafe because a handler can be any function")]
-    // SAFETY: the handler only stores in an atomic, which is async-signal-safe.
+    // SAFETY: the handler only stores in an atomic and writes to a pipe, which are async-signal-safe.
     let _ = unsafe { sigaction(Signal::SIGWINCH, &action) };
     RESIZED.store(false, Ordering::Relaxed);
+    SIGNALED.store(false, Ordering::Relaxed);
+    drain();
+    Ok(())
 }
 
-/// Has the terminal changed its size since `take_resize`?
-pub(crate) fn resize_pending() -> bool {
-    RESIZED.load(Ordering::Relaxed)
+/// The read end of the pipe, once `watch_resize` made it.
+pub(crate) fn wake_fd() -> Option<BorrowedFd<'static>> {
+    WAKE.get().map(|(read, _)| read.as_fd())
+}
+
+/// Empties the pipe.
+pub(crate) fn drain() {
+    if let Some(read) = wake_fd() {
+        let mut buf = [0_u8; 64];
+        while matches!(nix::unistd::read(read, &mut buf), Ok(1..)) {}
+    }
+}
+
+/// Did a signal that the shell catches come in since the last call?
+pub(crate) fn take_signal() -> bool {
+    SIGNALED.swap(false, Ordering::Relaxed)
 }
 
 /// Did the terminal change its size since the last call?

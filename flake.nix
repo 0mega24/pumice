@@ -153,11 +153,13 @@
                   cargo-nextest
                   deadnix
                   gnumake
+                  hyperfine
                   nixfmt
                   sccache
                   statix
                   typos
                   zizmor
+                  zsh
                 ]);
             }
           );

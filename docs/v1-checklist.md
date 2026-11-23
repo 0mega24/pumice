@@ -27,11 +27,11 @@ exists and passes. Workers replace `-` with the test path.
 | M2 | Autosuggestions from history and completions | `crates/psh/tests/interactive.rs` `highlight_suggestion_and_completion` (suggestion with Right and Alt-F; Tab for a command, a folder, a file, a variable, the common prefix and the list) |
 | M2 | History file with metadata, shared between sessions, `ignore_dups`, `ignore_space` | `crates/psh/tests/interactive.rs`: `history_is_shared_and_private`, `history_skips_bad_lines_and_keeps_the_newest`, `history_does_not_follow_a_symlink`, `rows` (Up, Down, Ctrl-R, `fc`, `!` in `PS1`, ignored lines) |
 | M2 | `~/.profile` (login), `ENV`, `~/.pshrc` with its guard, `--pure`, `is-interactive` | `crates/psh/tests/interactive.rs`: `pshrc_stops_at_the_guard_in_a_script_and_loads_whole_when_interactive` |
-| M2 | `psh history import zsh\|bash\|fish` | - |
+| M2 | `history import zsh\|bash\|fish` | `crates/psh/tests/cli.rs` `history_import_reads_old_files_and_adds_nothing_twice`, `history_import_rejects_a_bad_format_and_a_missing_file`, `a_script_named_history_gets_its_operands` |
 | M2 | kitty keyboard protocol, with fallback | `interactive.rs` `kitty_keys_decode_to_the_keys_of_the_tables` (query, push, pop, Ctrl and Alt keys, Esc); `rows` run with `TERM=dumb`: no query, legacy keys |
-| M2 | OSC 133 and OSC 7 | - |
-| M2 | Transient prompt | - |
-| M2 | Async prompt segments | - |
+| M2 | OSC 133 and OSC 7 | `crates/psh/tests/interactive.rs` `the_terminal_gets_semantic_marks_and_the_folder`; the wait on one `poll`: `an_idle_prompt_does_not_wake_up`, `a_long_line_wraps_and_a_resize_draws_it_again` |
+| M3 | Transient prompt | - |
+| M3 | Async prompt segments | - |
 | M3 | Startup files and modes as in the 0003 table; `--pure` | - |
 | M3 | `.pshrc` guard: top-level `return`, `is-interactive` | - |
 | M3 | Lua: prompt and theme | - |

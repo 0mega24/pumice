@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 use std::ffi::OsStr;
+use std::fmt::Write as _;
 use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
@@ -221,9 +222,13 @@ fn run_loop(
                     show_lines(sh, src, &mut shown, next.end);
                 }
                 if !sh.options.noexec {
+                    let marks = marks(editor.is_some());
+                    mark(marks, "\x1b]133;C\x07");
                     let started = Instant::now();
                     let result = run_list(sh, src, &list);
-                    sh.history.add(*result.as_ref().unwrap_or(&sh.status), started.elapsed());
+                    let code = *result.as_ref().unwrap_or(&sh.status);
+                    sh.history.add(code, started.elapsed());
+                    mark(marks, &format!("\x1b]133;D;{code}\x07"));
                     status = result?;
                 }
                 offset = next.end;
@@ -244,6 +249,38 @@ fn run_loop(
     }
 }
 
+/// Does the terminal get the semantic marks (0009)? Only the editor's prompts have them, and not on
+/// a `dumb` terminal.
+fn marks(editor: bool) -> bool {
+    editor && std::env::var_os("TERM").is_some_and(|term| term != "dumb")
+}
+
+/// Writes a mark, which is an escape sequence that a terminal reads: no text of the shell.
+fn mark(on: bool, text: &str) {
+    if on {
+        // A mark that can not be written has nowhere else to go.
+        drop(io::stderr().write_all(text.as_bytes()));
+    }
+}
+
+/// OSC 7: the host and the current folder as a `file` URL, percent-encoded. Empty when the folder
+/// is not known.
+fn folder_mark() -> String {
+    let Some(cwd) = sys::cwd() else { return String::new() };
+    let host = nix::unistd::gethostname().unwrap_or_default();
+    let mut url = format!("\x1b]7;file://{}", host.to_string_lossy());
+    for byte in cwd {
+        if byte.is_ascii_alphanumeric() || b"/-._~".contains(&byte) {
+            url.push(char::from(byte));
+        } else {
+            // Writing to a `String` does not fail.
+            let _ = write!(url, "%{byte:02X}");
+        }
+    }
+    url.push('\x07');
+    url
+}
+
 /// Appends the next line of input, with its newline, to `src`: from `editor`, or from standard
 /// input after the prompt of an interactive shell. The prompt is `PS2` when `more`, else `PS1`
 /// (XCU 2.5.3). Ctrl-C discards the command. Gives the number of bytes added, 0 at the end.
@@ -259,12 +296,19 @@ fn read_next(
         sh.history.pending.clear();
         sh.history.sync();
     }
+    let marks = !more && marks(editor.is_some());
+    if marks {
+        mark(true, &format!("{}\x1b]133;A\x07", folder_mark()));
+    }
     let prompt = if sh.options.interactive {
         expand_var(sh, if more { b"PS2" } else { b"PS1" })
     } else {
         Vec::new()
     };
-    let prompt = if more { prompt } else { history_number(&prompt, sh.history.cmds.len() + 1) };
+    let mut prompt = if more { prompt } else { history_number(&prompt, sh.history.cmds.len() + 1) };
+    if marks {
+        prompt.extend_from_slice(b"\x1b]133;B\x07");
+    }
     let read = match editor {
         None => {
             // A prompt that can not be written has nowhere else to go.

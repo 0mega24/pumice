@@ -125,6 +125,8 @@ extern "C" fn on_signal(sig: c_int) {
         flag.store(true, Ordering::SeqCst);
         ANY_PENDING.store(true, Ordering::SeqCst);
     }
+    // Ends the editor's wait for a key.
+    psh_editor::wake();
 }
 
 /// What the shell does when a signal arrives.
