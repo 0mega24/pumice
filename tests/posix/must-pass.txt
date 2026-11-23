@@ -463,6 +463,7 @@ wait/unknown-pid
 wait/bad-operand
 wait/killed-child
 wait/trapped-signal
+wait/stopped-child
 kill/self
 kill/child
 kill/list

@@ -77,7 +77,7 @@ pub(crate) fn foreground(sh: &mut Shell, index: usize, resume: bool) -> Vec<u8> 
     }
     for (pid, change) in job.procs.iter_mut().filter(|(_, change)| change.is_none()) {
         *change = Some(loop {
-            match sys::wait_pid(*pid, true) {
+            match sys::wait_pid(*pid, true, true) {
                 Waited::Changed(new) => break new,
                 Waited::NotChild => break Change::Exited(127),
                 Waited::Running | Waited::Interrupted => {}
@@ -140,10 +140,11 @@ pub(crate) fn warn_stopped(sh: &mut Shell) -> bool {
 
 /// Reads the changes of the jobs without waiting.
 fn update(sh: &mut Shell) {
+    let stops = sh.job_control;
     for job in &mut sh.jobs {
         for (pid, change) in &mut job.procs {
             if matches!(change, None | Some(Change::Stopped(_)))
-                && let Waited::Changed(new) = sys::wait_pid(*pid, false)
+                && let Waited::Changed(new) = sys::wait_pid(*pid, false, stops)
             {
                 *change = Some(new);
                 job.changed = true;
@@ -394,8 +395,11 @@ fn wait_job(sh: &mut Shell, index: usize) -> Result<ControlFlow<u8>, Flow> {
             // A signal that arrived before the wait would not stop it, so look first. A signal
             // that arrives between this check and the system call is still missed.
             let signal = sys::pending_signal();
-            let waited =
-                if signal.is_some() { Waited::Interrupted } else { sys::wait_pid(pid, true) };
+            let waited = if signal.is_some() {
+                Waited::Interrupted
+            } else {
+                sys::wait_pid(pid, true, sh.job_control)
+            };
             match waited {
                 Waited::Changed(change) => break change,
                 Waited::NotChild => break Change::Exited(127),

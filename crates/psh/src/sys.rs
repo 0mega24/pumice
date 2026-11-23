@@ -399,14 +399,17 @@ pub(crate) enum Waited {
     NotChild,
 }
 
-/// Waits for the child process `pid` to end or stop. With `block` false, gives `Running` at once
-/// when it has not changed. Unlike `wait`, it gives EINTR to the caller.
-pub(crate) fn wait_pid(pid: i32, block: bool) -> Waited {
-    let flags = if block {
-        WaitPidFlag::WUNTRACED
-    } else {
-        WaitPidFlag::WUNTRACED.union(WaitPidFlag::WNOHANG)
-    };
+/// Waits for the child process `pid` to end, or to stop when `stops` is true: with job control
+/// only, as without it `wait` waits through a stop (XCU `wait`). With `block` false, gives
+/// `Running` at once when it has not changed. Unlike `wait`, it gives EINTR to the caller.
+pub(crate) fn wait_pid(pid: i32, block: bool, stops: bool) -> Waited {
+    let mut flags = WaitPidFlag::empty();
+    if stops {
+        flags = flags.union(WaitPidFlag::WUNTRACED);
+    }
+    if !block {
+        flags = flags.union(WaitPidFlag::WNOHANG);
+    }
     match waitpid(Pid::from_raw(pid), Some(flags)) {
         Ok(WaitStatus::Exited(_, code)) => {
             Waited::Changed(Change::Exited(u8::try_from(code).unwrap_or(1)))
