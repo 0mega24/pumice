@@ -7,6 +7,7 @@ mod exec;
 mod expand;
 mod field;
 mod glob;
+mod history;
 mod param;
 mod pattern;
 mod redir;
@@ -70,6 +71,8 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     let reads_stdin = !inv.command && (inv.stdin || inv.operands.is_empty());
     sh.options.interactive =
         inv.interactive.unwrap_or_else(|| reads_stdin && sys::is_tty(0) && sys::is_tty(2));
+    // A login shell is one whose name starts with `-` (XCU `sh`).
+    sh.options.login = shell_name.as_bytes().first() == Some(&b'-');
     sh.options.monitor = inv.monitor.unwrap_or(sh.options.monitor || sh.options.interactive);
     if sh.options.monitor {
         builtin::jobs::monitor(&mut sh);
@@ -112,6 +115,11 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
     while let Some(text) = args.get(index).and_then(|arg| arg.to_str()) {
         if matches!(text, "--version" | "-V") {
             return Err(say(format_args!("psh (pumice) {VERSION}")));
+        }
+        if text == "--pure" {
+            sh.options.pure = true;
+            index += 1;
+            continue;
         }
         if matches!(text, "--" | "-") {
             index += 1;

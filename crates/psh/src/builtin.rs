@@ -2,6 +2,7 @@
 
 mod alias;
 mod cd;
+mod fc;
 mod getopts;
 pub(crate) mod jobs;
 mod limits;
@@ -63,6 +64,8 @@ pub(crate) enum Builtin {
     Jobs,
     Fg,
     Bg,
+    Fc,
+    IsInteractive,
 }
 
 impl Builtin {
@@ -105,6 +108,8 @@ impl Builtin {
             b"jobs" => Self::Jobs,
             b"fg" => Self::Fg,
             b"bg" => Self::Bg,
+            b"fc" => Self::Fc,
+            b"is-interactive" => Self::IsInteractive,
             _ => return None,
         })
     }
@@ -189,6 +194,8 @@ impl Builtin {
             Self::Jobs => Ok(jobs::jobs(sh, src, offset, operands)),
             Self::Fg => Ok(jobs::resume(sh, src, offset, operands, true)),
             Self::Bg => Ok(jobs::resume(sh, src, offset, operands, false)),
+            Self::Fc => fc::fc(sh, src, offset, operands),
+            Self::IsInteractive => Ok(u8::from(!sh.options.interactive)),
             Self::Echo => Ok(printf::echo(src, offset, operands)),
             Self::Getopts => Ok(getopts::getopts(sh, src, offset, operands)),
             Self::Printf => Ok(printf::printf(src, offset, operands)),

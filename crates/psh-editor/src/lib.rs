@@ -26,12 +26,17 @@ impl Editor {
     /// Writes `prompt` and reads one line. The terminal is in raw mode only while this waits for a
     /// key. A signal that the shell catches calls `on_signal` with the terminal in its old mode,
     /// after a newline; when it gives true, the prompt and the line come back, else the line is
-    /// discarded.
+    /// discarded. `history` is the older commands, oldest first, for Up, Down and Ctrl-R.
     ///
     /// # Errors
     ///
     /// The terminal can not be read, written or put in raw mode.
-    pub fn read(&mut self, prompt: &str, on_signal: &mut dyn FnMut() -> bool) -> io::Result<Input> {
+    pub fn read(
+        &mut self,
+        prompt: &str,
+        history: &[String],
+        on_signal: &mut dyn FnMut() -> bool,
+    ) -> io::Result<Input> {
         let (mut line, mut cursor) = (String::new(), 0);
         loop {
             // The prompt goes out in raw mode: a key typed after it is never echoed or taken by
@@ -44,7 +49,7 @@ impl Editor {
             if !line.is_empty() {
                 draw(last, &line, cursor)?;
             }
-            match edit(last, &mut line, &mut cursor) {
+            match edit(last, history, &mut line, &mut cursor) {
                 Err(err) if err.kind() == io::ErrorKind::Interrupted => {
                     write_err(b"\n")?;
                     drop(raw);
@@ -60,7 +65,14 @@ impl Editor {
 }
 
 /// Edits `line` after `prompt` until Enter, Ctrl-C or Ctrl-D on an empty line.
-fn edit(prompt: &str, line: &mut String, cursor: &mut usize) -> io::Result<Input> {
+fn edit(
+    prompt: &str,
+    history: &[String],
+    line: &mut String,
+    cursor: &mut usize,
+) -> io::Result<Input> {
+    // The place in `history` (its length: none) and the line being typed, which Down gives back.
+    let (mut at, mut draft) = (history.len(), String::new());
     loop {
         match read_byte()? {
             b'\r' | b'\n' => {
@@ -76,6 +88,12 @@ fn edit(prompt: &str, line: &mut String, cursor: &mut usize) -> io::Result<Input
                 return Ok(Input::Eof);
             }
             0x04 => delete(line, *cursor),
+            0x12 => {
+                if let Some(text) = search(history, line, cursor)? {
+                    write_err(b"\n")?;
+                    return Ok(Input::Line(text));
+                }
+            }
             0x01 => *cursor = 0,
             0x05 => *cursor = line.len(),
             0x08 | 0x7f => {
@@ -90,6 +108,17 @@ fn edit(prompt: &str, line: &mut String, cursor: &mut usize) -> io::Result<Input
                 b"[H" | b"OH" | b"[1~" | b"[7~" => *cursor = 0,
                 b"[F" | b"OF" | b"[4~" | b"[8~" => *cursor = line.len(),
                 b"[3~" => delete(line, *cursor),
+                b"[A" | b"OA" if at > 0 => {
+                    if at == history.len() {
+                        draft.clone_from(line);
+                    }
+                    at -= 1;
+                    recall(history.get(at), line, cursor);
+                }
+                b"[B" | b"OB" if at < history.len() => {
+                    at += 1;
+                    recall(history.get(at).or(Some(&draft)), line, cursor);
+                }
                 _ => {}
             },
             lead @ 0x20.. => {
@@ -101,6 +130,52 @@ fn edit(prompt: &str, line: &mut String, cursor: &mut usize) -> io::Result<Input
             _ => {}
         }
         draw(prompt, line, *cursor)?;
+    }
+}
+
+/// Puts `text` in the line, with the cursor at its end.
+fn recall(text: Option<&String>, line: &mut String, cursor: &mut usize) {
+    // shortcut: a command of many lines draws as one line; the multi-line buffer of I4 shows it.
+    line.clone_from(text.unwrap_or(&String::new()));
+    *cursor = line.len();
+}
+
+/// Ctrl-R: searches `history` back for the text typed. Enter gives the line to run; Ctrl-G and
+/// Ctrl-C leave the search and keep `line`; another control key keeps the match in `line`.
+fn search(history: &[String], line: &mut String, cursor: &mut usize) -> io::Result<Option<String>> {
+    let (saved, mut query, mut found) = ((line.clone(), *cursor), String::new(), history.len());
+    loop {
+        let shown = history.get(found).map_or("", String::as_str);
+        draw(&format!("(reverse-i-search)`{query}': "), shown, shown.len())?;
+        // The search goes back from here: after the match for a typed key, before it for Ctrl-R.
+        let mut from = history.len();
+        match read_byte()? {
+            0x12 if found < history.len() => from = found,
+            0x07 | 0x03 => {
+                (*line, *cursor) = saved;
+                return Ok(None);
+            }
+            0x08 | 0x7f => drop(query.pop()),
+            lead @ 0x20.. => {
+                if let Some(text) = utf8(lead)? {
+                    query.push_str(&text);
+                    from = if found < history.len() { found + 1 } else { from };
+                }
+            }
+            0x12 => {}
+            key => {
+                if key == 0x1b {
+                    drop(escape()?);
+                }
+                if found < history.len() {
+                    recall(history.get(found), line, cursor);
+                }
+                // Enter runs the match, as in bash.
+                return Ok((key == b'\r' || key == b'\n').then(|| line.clone()));
+            }
+        }
+        let hit = history.get(..from).and_then(|old| old.iter().rposition(|c| c.contains(&query)));
+        found = if query.is_empty() { history.len() } else { hit.unwrap_or(history.len()) };
     }
 }
 

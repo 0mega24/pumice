@@ -25,7 +25,8 @@ exists and passes. Workers replace `-` with the test path.
 | M2 | Multi-line edit, wide characters, resize | - |
 | M2 | Syntax highlighting from `psh-syntax`; unknown commands marked | - |
 | M2 | Autosuggestions from history and completions | - |
-| M2 | History file with metadata, shared between sessions, `ignore_dups`, `ignore_space` | - |
+| M2 | History file with metadata, shared between sessions, `ignore_dups`, `ignore_space` | `crates/psh/tests/interactive.rs`: `history_is_shared_and_private`, `history_skips_bad_lines_and_keeps_the_newest`, `history_does_not_follow_a_symlink`, `rows` (Up, Down, Ctrl-R, `fc`, `!` in `PS1`, ignored lines) |
+| M2 | `~/.profile` (login), `ENV`, `~/.pshrc` with its guard, `--pure`, `is-interactive` | `crates/psh/tests/interactive.rs`: `pshrc_stops_at_the_guard_in_a_script_and_loads_whole_when_interactive` |
 | M2 | `psh history import zsh\|bash\|fish` | - |
 | M2 | kitty keyboard protocol, with fallback | - |
 | M2 | OSC 133 and OSC 7 | - |
