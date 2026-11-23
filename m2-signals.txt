@@ -1,0 +1,1107 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$ sleep 60
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$ sleep 60
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$ sleep 60
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$ sleep 60
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$ sleep 60
+^Z
+[1] + Stopped                    sleep 60
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$ sleep 60
+^Z
+[1] + Stopped                    sleep 60
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$ sleep 60
+^Z
+[1] + Stopped                    sleep 60
+$ bg
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$ sleep 60
+^Z
+[1] + Stopped                    sleep 60
+$ bg
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$ sleep 60
+^Z
+[1] + Stopped                    sleep 60
+$ bg
+[1] sleep 60
+$
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$ sleep 60
+^Z
+[1] + Stopped                    sleep 60
+$ bg
+[1] sleep 60
+$
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$ sleep 60
+^Z
+[1] + Stopped                    sleep 60
+$ bg
+[1] sleep 60
+$ echo "pid $!"; kill -s TERM -- -$!
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$ sleep 60
+^Z
+[1] + Stopped                    sleep 60
+$ bg
+[1] sleep 60
+$ echo "pid $!"; kill -s TERM -- -$!
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$ sleep 60
+^Z
+[1] + Stopped                    sleep 60
+$ bg
+[1] sleep 60
+$ echo "pid $!"; kill -s TERM -- -$!
+pid 3332127
+$
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$ sleep 60
+^Z
+[1] + Stopped                    sleep 60
+$ bg
+[1] sleep 60
+$ echo "pid $!"; kill -s TERM -- -$!
+pid 3332127
+$
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$ sleep 60
+^Z
+[1] + Stopped                    sleep 60
+$ bg
+[1] sleep 60
+$ echo "pid $!"; kill -s TERM -- -$!
+pid 3332127
+$ jobs
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$ sleep 60
+^Z
+[1] + Stopped                    sleep 60
+$ bg
+[1] sleep 60
+$ echo "pid $!"; kill -s TERM -- -$!
+pid 3332127
+$ jobs
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$ sleep 60
+^Z
+[1] + Stopped                    sleep 60
+$ bg
+[1] sleep 60
+$ echo "pid $!"; kill -s TERM -- -$!
+pid 3332127
+$ jobs
+[1] + Terminated                 sleep 60
+$
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$ sleep 60
+^Z
+[1] + Stopped                    sleep 60
+$ bg
+[1] sleep 60
+$ echo "pid $!"; kill -s TERM -- -$!
+pid 3332127
+$ jobs
+[1] + Terminated                 sleep 60
+$
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$ sleep 60
+^Z
+[1] + Stopped                    sleep 60
+$ bg
+[1] sleep 60
+$ echo "pid $!"; kill -s TERM -- -$!
+pid 3332127
+$ jobs
+[1] + Terminated                 sleep 60
+$
+>
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ trap 'echo caught USR1' USR1; kill -s USR1 $$
+caught USR1
+$ exec /no/such/cmd
+psh: line 2: /no/such/cmd: No such file or directory
+$ echo "still here, status $?"
+still here, status 127
+$ sleep 60
+^Z
+[1] + Stopped                    sleep 60
+$ bg
+[1] sleep 60
+$ echo "pid $!"; kill -s TERM -- -$!
+pid 3332127
+$ jobs
+[1] + Terminated                 sleep 60
+$
+>
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
