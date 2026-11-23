@@ -4,27 +4,29 @@ use std::borrow::Cow;
 use std::ffi::OsStr;
 use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use psh_editor::{Editor, Input};
 use psh_syntax::{ErrorKind, Span, TokenKind};
 
 use crate::builtin::{jobs, trap};
 use crate::exec::{expand_var, run_list};
+use crate::history::History;
 use crate::shell::{Exec, Flow, Shell, report_line};
 use crate::sys::{self, Disposition};
 
 /// Runs the script `src`. Gives the exit status of the shell. A syntax error stops the script
 /// with status 2 after the commands before it have run (XCU 2.8.1).
 pub(crate) fn run(sh: &mut Shell, src: &str) -> u8 {
-    let result = run_loop(sh, &mut Cow::Borrowed(src), true, true, None);
+    let result = startup(sh).and_then(|_| run_loop(sh, &mut Cow::Borrowed(src), true, true, None));
     trap::exit(sh, result)
 }
 
 /// Runs the text of `-c`, like [`run`]. `set -v` does not show it: dash shows only text that it
 /// reads from a file or from standard input.
 pub(crate) fn run_command_string(sh: &mut Shell, src: &str) -> u8 {
-    let result = run_loop(sh, &mut Cow::Borrowed(src), true, false, None);
+    let result = startup(sh).and_then(|_| run_loop(sh, &mut Cow::Borrowed(src), true, false, None));
     trap::exit(sh, result)
 }
 
@@ -60,7 +62,7 @@ pub(crate) fn run_file(sh: &mut Shell, path: &Path) -> u8 {
 
 /// Runs the script on standard input. Reads one line at a time and runs a command as soon as it is
 /// complete, so that a command that reads standard input gets the rest of the script (XCU 3 `sh`,
-/// INPUT FILES). An interactive shell first runs the file that `ENV` names, reads with the editor
+/// INPUT FILES). An interactive shell first runs its startup files, reads with the editor
 /// when standard input is a terminal, and goes on after an error (XCU 2.8.1). Gives the exit
 /// status of the shell: at the end of input, the status of the last command.
 pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
@@ -69,7 +71,11 @@ pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
     let mut result = Ok(0);
     if interactive {
         trap::set_interactive(sh, true);
-        result = source_env(sh);
+    }
+    result = result.and_then(|_| startup(sh));
+    if editor.is_some() {
+        // After the startup files, so that they can set `HISTSIZE`.
+        sh.history = History::open(sh);
     }
     loop {
         match result {
@@ -84,13 +90,42 @@ pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
     }
 }
 
-/// Runs the file that `ENV` names, after expansion, as `.` does (XCU 2.5.3). A file that can not
-/// be read is passed over, as in dash.
-fn source_env(sh: &mut Shell) -> Exec {
-    let path = expand_var(sh, b"ENV");
-    match std::fs::read(Path::new(OsStr::from_bytes(&path))).map(String::from_utf8) {
-        Ok(Ok(text)) => run_sourced(sh, text),
-        _ => Ok(0),
+/// Runs the startup files that need no Lua (0003). An interactive login shell runs `~/.profile`;
+/// an interactive shell runs the file that `ENV` names, after expansion (XCU 2.5.3). Then every
+/// shell runs `~/.pshrc`, which a script stops at its guard. `--pure` runs none of them.
+fn startup(sh: &mut Shell) -> Exec {
+    if sh.options.pure {
+        return Ok(0);
+    }
+    if sh.options.interactive {
+        if sh.options.login
+            && let Some(profile) = home_file(sh, ".profile")
+        {
+            source(sh, &profile)?;
+        }
+        let env = expand_var(sh, b"ENV");
+        source(sh, Path::new(OsStr::from_bytes(&env)))?;
+    }
+    match home_file(sh, ".pshrc") {
+        Some(rc) => source(sh, &rc),
+        None => Ok(0),
+    }
+}
+
+fn home_file(sh: &Shell, name: &str) -> Option<PathBuf> {
+    sh.var(b"HOME").map(|home| Path::new(OsStr::from_bytes(home)).join(name))
+}
+
+/// Runs the file `path` as `.` does: a `return` ends it. A file that can not be read is passed
+/// over, as in dash. An interactive shell goes on after an error in it (0003).
+fn source(sh: &mut Shell, path: &Path) -> Exec {
+    let Ok(Ok(text)) = std::fs::read(path).map(String::from_utf8) else {
+        return Ok(0);
+    };
+    match run_sourced(sh, text) {
+        Err(Flow::Return(status)) => Ok(status),
+        Err(Flow::Error(status) | Flow::Fatal(status)) if sh.options.interactive => Ok(status),
+        result => result,
     }
 }
 
@@ -185,7 +220,10 @@ fn run_loop(
                     show_lines(sh, src, &mut shown, next.end);
                 }
                 if !sh.options.noexec {
-                    status = run_list(sh, src, &list)?;
+                    let started = Instant::now();
+                    let result = run_list(sh, src, &list);
+                    sh.history.add(*result.as_ref().unwrap_or(&sh.status), started.elapsed());
+                    status = result?;
                 }
                 offset = next.end;
                 done.clear();
@@ -217,13 +255,15 @@ fn read_next(
     if sh.options.interactive && !more {
         jobs::notify(sh);
         sh.exit_warning = sh.exit_warning.saturating_sub(1);
+        sh.history.pending.clear();
+        sh.history.sync();
     }
-    // shortcut: no `!` (history number) in `PS1`; the history of I3 adds it.
     let prompt = if sh.options.interactive {
         expand_var(sh, if more { b"PS2" } else { b"PS1" })
     } else {
         Vec::new()
     };
+    let prompt = if more { prompt } else { history_number(&prompt, sh.history.cmds.len() + 1) };
     let read = match editor {
         None => {
             // A prompt that can not be written has nowhere else to go.
@@ -237,18 +277,23 @@ fn read_next(
             if notify {
                 sys::set_disposition(sys::SIGCHLD, Disposition::Catch);
             }
+            // The editor reads the commands while `on_signal` holds the shell.
+            let cmds = std::mem::take(&mut sh.history.cmds);
             let mut flow = Ok(());
             let mut on_signal = || {
                 flow = trap::run_pending(sh);
                 jobs::notify(sh);
                 flow.is_ok()
             };
-            let input = editor.read(&String::from_utf8_lossy(&prompt), &mut on_signal);
+            let input = editor.read(&String::from_utf8_lossy(&prompt), &cmds, &mut on_signal);
+            sh.history.cmds = cmds;
             if notify {
                 sys::set_disposition(sys::SIGCHLD, Disposition::Default);
             }
             match input {
                 Ok(Input::Line(text)) => {
+                    sh.history.pending.push_str(&text);
+                    sh.history.pending.push('\n');
                     src.push_str(&text);
                     src.push('\n');
                     Ok(text.len() + 1)
@@ -263,6 +308,23 @@ fn read_next(
         report_line(src.matches('\n').count() + 1, message);
         Flow::Exit(2)
     })
+}
+
+/// Replaces `!` in the expanded `PS1` with `number`, the history number of the command, and `!!`
+/// with `!` (XCU 2.5.3).
+fn history_number(prompt: &[u8], number: usize) -> Vec<u8> {
+    let mut out = Vec::with_capacity(prompt.len());
+    let mut bytes = prompt.iter().copied().peekable();
+    while let Some(byte) = bytes.next() {
+        if byte != b'!' {
+            out.push(byte);
+        } else if bytes.next_if_eq(&b'!').is_some() {
+            out.push(b'!');
+        } else {
+            out.extend(number.to_string().bytes());
+        }
+    }
+    out
 }
 
 /// With `set -v`, writes the text of `src` from `shown` to `end` to standard error. Moves `shown`

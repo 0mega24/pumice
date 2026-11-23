@@ -6,7 +6,11 @@
 #[expect(dead_code, reason = "each test file uses a part of the helpers")]
 mod common;
 
-use common::{Pty, TempDir};
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::process::Command;
+
+use common::{PSH, Pty, TempDir, run_with, stdout};
 
 /// The text of `$HOME/env` (no file when empty); the steps, each the keys to type and a text
 /// that the terminal then shows; the exit status after Ctrl-D at the next prompt.
@@ -147,6 +151,60 @@ const ROWS: &[Row] = &[
     ("", &[("", "$ "), ("set +m; \"$PSH\" -c 'set -m'; echo back\r", "back\r\n$ ")], 0),
     // The file that ENV names, after expansion, runs before the first prompt.
     ("x=from-env PS1='env> '", &[("", "env> "), ("echo $x\r", "from-env")], 0),
+    // Up and Down walk the history; Down past the newest line gives the line being typed back.
+    (
+        "",
+        &[("", "$ "), ("echo one\r", "one\r\n$ "), ("\x1b[A", "$ echo one"), ("\r", "\r\none\r\n")],
+        0,
+    ),
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("echo a\recho b\r", "b\r\n$ "),
+            ("echo c\x1b[A\x1b[A", "$ echo a"),
+            ("\x1b[B\x1b[B", "$ echo c"),
+            ("\r", "\r\nc\r\n"),
+        ],
+        0,
+    ),
+    // Ctrl-R finds the newest line with the text; Enter runs it; Ctrl-G leaves the search.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("echo alpha\recho beta\r", "beta\r\n$ "),
+            ("\x12al", "`al': echo alpha"),
+            ("\r", "\r\nalpha\r\n$ "),
+            ("\x12be\x07echo ok\r", "\r\nok\r\n"),
+        ],
+        0,
+    ),
+    // `fc -l` lists with numbers, not the line of a repeat or one that starts with a space.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("echo a\recho a\r echo b\r", "b\r\n$ "),
+            ("fc -l\r", "1\techo a\r\n$ "),
+            ("fc -ln\r", "\techo a\r\n\tfc -l\r\n$ "),
+        ],
+        0,
+    ),
+    // `fc -s old=new` runs the line again with the change; `-e` edits it first.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("echo one\r", "one\r\n$ "),
+            ("fc -s one=two\r", "echo two\r\ntwo\r\n$ "),
+            ("fc -e 'sed -i s/two/six/'\r", "echo six\r\nsix\r\n$ "),
+            ("fc -s\r", "six\r\n$ "),
+        ],
+        0,
+    ),
+    // `!` in PS1 is the number of the line, `!!` a `!`.
+    ("PS1='!:!!> '", &[("", "1:!> "), ("echo\r", "2:!> ")], 0),
 ];
 
 #[test]
@@ -167,4 +225,92 @@ fn rows() {
         }
         assert_eq!(pty.finish(), want_status, "status of {steps:?}");
     }
+}
+
+/// Types `keys` and waits for `want`.
+fn type_(pty: &mut Pty, keys: &str, want: &str) {
+    pty.send(keys);
+    pty.expect(want);
+}
+
+/// The history file of the session in `dir`.
+fn history_file(dir: &TempDir) -> std::path::PathBuf {
+    dir.0.join("data/pumice/history")
+}
+
+#[test]
+fn history_is_shared_and_private() {
+    let dir = TempDir::new();
+    let (mut a, mut b) = (Pty::start(&dir), Pty::start(&dir));
+    for pty in [&mut a, &mut b] {
+        pty.expect("$ ");
+    }
+    type_(&mut a, "echo from-a\r", "from-a\r\n$ ");
+    // The empty line of `b` gives a new prompt, which reads what `a` wrote.
+    type_(&mut b, "\r\x1b[A", "$ echo from-a");
+    let file = history_file(&dir);
+    let text = fs::read_to_string(&file).expect("history file");
+    assert!(text.contains(r#""cmd":"echo from-a""#), "{text}");
+    assert_eq!(fs::metadata(&file).expect("stat").permissions().mode() & 0o777, 0o600);
+    // Ctrl-D ends a shell only on an empty line.
+    type_(&mut b, "\x03", "^C");
+    assert_eq!((a.finish(), b.finish()), (0, 130));
+}
+
+#[test]
+fn history_skips_bad_lines_and_keeps_the_newest() {
+    let dir = TempDir::new();
+    fs::create_dir_all(dir.0.join("data/pumice")).expect("folder");
+    let line = |n: u32| {
+        format!(
+            "{{\"t\":{n},\"cmd\":\"echo {n}\",\"cwd\":\"/\",\"exit\":0,\"dur_ms\":1,\"sid\":\"x\"}}\n"
+        )
+    };
+    let lines: String = (1..=5).map(line).collect();
+    fs::write(history_file(&dir), format!("not json\n{lines}{{\"cmd\":1}}\n")).expect("seed");
+    let mut pty = Pty::start_as(&dir, PSH, &[("HISTSIZE", "3")]);
+    type_(&mut pty, "", "$ ");
+    type_(&mut pty, "\x1b[A\x1b[A\x1b[A\x1b[A", "$ echo 3");
+    type_(&mut pty, "\x03", "^C");
+    pty.finish();
+    let text = fs::read_to_string(history_file(&dir)).expect("history file");
+    assert!(text.contains("echo 5") && !text.contains("echo 2"), "{text}");
+}
+
+#[test]
+fn history_does_not_follow_a_symlink() {
+    let dir = TempDir::new();
+    fs::create_dir_all(dir.0.join("data/pumice")).expect("folder");
+    let victim = dir.0.join("victim");
+    std::os::unix::fs::symlink(&victim, history_file(&dir)).expect("link");
+    let mut pty = Pty::start(&dir);
+    type_(&mut pty, "echo x\r", "x\r\n$ ");
+    pty.finish();
+    assert!(!victim.exists());
+}
+
+/// A `.pshrc` that sets `A`, then stops in a script, then sets `B`.
+const PSHRC: &str = "A=1; export A\nis-interactive || return\nB=2; export B\n";
+
+#[test]
+fn pshrc_stops_at_the_guard_in_a_script_and_loads_whole_when_interactive() {
+    let dir = TempDir::new();
+    let _rc = dir.file(".pshrc", PSHRC.as_bytes(), 0o644);
+    let _profile = dir.file(".profile", b"P=1\n", 0o644);
+    let script = |flags: &[&str]| {
+        let mut command = Command::new(PSH);
+        command.env("HOME", &dir.0).env_remove("ENV").args(flags).args(["-c", "echo $A$B$P"]);
+        stdout(&run_with(&mut command))
+    };
+    assert_eq!(script(&[]), "1\n");
+    assert_eq!(script(&["--pure"]), "\n");
+    let mut pty = Pty::start(&dir);
+    type_(&mut pty, "", "$ ");
+    type_(&mut pty, "echo $A$B$P\r", "\r\n12\r\n");
+    pty.finish();
+    // A login shell reads `.profile` first.
+    let mut login = Pty::start_as(&dir, "-psh", &[]);
+    type_(&mut login, "", "$ ");
+    type_(&mut login, "echo $A$B$P\r", "\r\n121\r\n");
+    login.finish();
 }

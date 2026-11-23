@@ -55,6 +55,7 @@ pub(crate) fn run_in(dir: &TempDir, flags: &[&str], script: &str) -> Output {
             .args(["-s", "KILL", "5", PSH])
             .args(flags)
             .args(["-c", script])
+            .env("HOME", &dir.0)
             .current_dir(&dir.0),
     )
 }
@@ -63,6 +64,7 @@ pub(crate) fn run_in(dir: &TempDir, flags: &[&str], script: &str) -> Output {
 pub(crate) fn psh_stdin(args: &[&str], input: &[u8]) -> Output {
     let mut child = Command::new(PSH)
         .args(args)
+        .env("HOME", "/nonexistent")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -96,6 +98,7 @@ pub(crate) fn run_limited(ulimit: &str, script: &str) -> Output {
     run_with(
         Command::new("bash")
             .args(["-c", &format!("ulimit {ulimit} && exec \"$0\" -c \"$1\""), PSH, script])
+            .env("HOME", &dir.0)
             .current_dir(&dir.0),
     )
 }
@@ -116,15 +119,21 @@ pub(crate) struct Pty {
 const PTY_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 
 impl Pty {
-    /// Starts `psh` with no operands in `dir`, with `HOME` set to it, `ENV` set to `$HOME/env`
-    /// (not expanded) and `PSH` set to its path. The terminal is the controlling terminal of a
-    /// new session, as for a login shell, so that job control works.
+    /// Starts `psh` with no operands in `dir`, with `HOME` set to it, `XDG_DATA_HOME` to its
+    /// `data` folder, `ENV` to `$HOME/env` (not expanded) and `PSH` to its path. The terminal is
+    /// the controlling terminal of a new session, as for a login shell, so that job control works.
     pub(crate) fn start(dir: &TempDir) -> Self {
+        Self::start_as(dir, PSH, &[])
+    }
+
+    /// Like `start`, with `arg0` as the name of the shell and `envs` added to its environment.
+    pub(crate) fn start_as(dir: &TempDir, arg0: &str, envs: &[(&str, &str)]) -> Self {
         use std::os::unix::process::CommandExt;
 
         let pty = nix::pty::openpty(None, None).expect("open a pseudo-terminal");
         let slave = fs::File::from(pty.slave);
         let mut command = Command::new(PSH);
+        command.arg0(arg0).envs(envs.iter().copied());
         #[expect(unsafe_code, reason = "the child makes the terminal its controlling terminal")]
         // SAFETY: setsid and ioctl are async-signal-safe and touch no memory of the parent.
         unsafe {
@@ -142,6 +151,7 @@ impl Pty {
             .stderr(slave)
             .current_dir(&dir.0)
             .env("HOME", &dir.0)
+            .env("XDG_DATA_HOME", dir.0.join("data"))
             .env("ENV", "$HOME/env")
             .env("PSH", PSH)
             .env_remove("PS1")

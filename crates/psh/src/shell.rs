@@ -11,6 +11,7 @@ use std::rc::Rc;
 
 use psh_syntax::CompoundCommand;
 
+use crate::history::History;
 use crate::sys;
 
 /// The state of one shell execution environment (XCU 2.12). A subshell gets a copy.
@@ -100,6 +101,9 @@ pub(crate) struct Shell {
     /// True while a command runs where its status is tested (`if`, `&&`, `!`, ...): `set -e` does
     /// not exit there (XCU 2.8.1). A subshell and a function call keep it.
     pub(crate) errexit_ignored: bool,
+
+    /// The commands of an interactive shell, and the file that holds them (0011).
+    pub(crate) history: History,
 }
 
 /// A job: the processes of one pipeline or asynchronous list (XBD 3.204).
@@ -313,6 +317,8 @@ pub(crate) struct Options {
     pub(crate) ignoreeof: bool,   // -o ignoreeof: interactive only
     pub(crate) nolog: bool,       // -o nolog: interactive only
     pub(crate) vi: bool,          // -o vi: interactive only
+    pub(crate) login: bool,       // argv[0] starts with `-`: reads `~/.profile` (0003)
+    pub(crate) pure: bool,        // --pure: reads no startup file (0003)
 }
 
 /// One option of `set` (XCU 2.14).
