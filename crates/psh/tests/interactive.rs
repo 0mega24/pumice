@@ -588,3 +588,27 @@ fn the_terminal_gets_semantic_marks_and_the_folder() {
     assert!(!dumb.expect("hi\r\n$ ").contains("\x1b]"));
     dumb.finish();
 }
+
+/// 0017: the time from the start of psh to its first prompt, the median of 21 starts. It is a
+/// timing, so `make test` skips it; `make bench` runs it in release.
+#[test]
+#[ignore = "a timing that depends on the load; `make bench` runs it"]
+fn start_to_the_first_prompt() {
+    let mut times = Vec::new();
+    for _ in 0..21 {
+        let dir = TempDir::new();
+        let start = std::time::Instant::now();
+        let mut pty = Pty::start_as(&dir, PSH, &[("TERM", "xterm")]);
+        // The answer of a terminal that has the kitty keyboard protocol, so that psh does not wait
+        // for it.
+        pty.send("\x1b[?0u");
+        pty.expect("$ \x1b]133;B\x07");
+        times.push(start.elapsed());
+        pty.finish();
+    }
+    times.sort();
+    eprintln!(
+        "start to the first prompt: {:?}",
+        times.get(times.len() / 2).copied().unwrap_or_default()
+    );
+}

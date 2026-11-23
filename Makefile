@@ -136,6 +136,16 @@ posix: ## POSIX suites against PSH
 posix-record: ## Record own expected output from dash
 	$(DEV) dash tests/posix/record.sh
 
+##@ Benchmarks
+.PHONY: bench bench-check
+# Release build and benchmarks at full priority.
+bench: ## Measure the budgets of 0017 against dash, bash and zsh (LOWPRIO=0 for exact numbers)
+	$(DEV) cargo build --release -p psh --locked
+	$(DEV) bench/bench.sh run
+
+bench-check: ## Fail on more than 20% regression against bench/baseline.json (run make bench first)
+	$(DEV) bench/bench.sh check
+
 ##@ Housekeeping
 # git branch -d refuses a branch that another worktree has checked out, so it is safe to try all.
 .PHONY: prune
