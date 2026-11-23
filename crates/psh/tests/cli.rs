@@ -133,8 +133,8 @@ fn history_import_reads_old_files_and_adds_nothing_twice() {
         for count in [want.len(), 0] {
             let out = run();
             assert_eq!(stdout(&out), format!("imported {count}\n"), "{format}: {}", stderr(&out));
-            let text = std::fs::read_to_string(&history).expect("history file");
-            let got: Vec<(u64, String)> = text
+            let saved = std::fs::read_to_string(&history).expect("history file");
+            let got: Vec<(u64, String)> = saved
                 .lines()
                 .map(|l| serde_json::from_str::<serde_json::Value>(l).expect("json line"))
                 .map(|e| {

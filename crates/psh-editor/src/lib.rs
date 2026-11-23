@@ -419,14 +419,14 @@ const ESC_WAIT: u8 = 50;
 /// Reads a key. A resize of the terminal draws `prompt`, `line` and `cursor` again and waits for
 /// the key. A signal that the shell catches gives `Interrupted`.
 fn next_key(screen: &mut Screen, prompt: &str, line: &str, cursor: usize) -> io::Result<Key> {
-    let wake = screen::wake_fd().ok_or_else(|| io::Error::other("the wake-up pipe is not set"))?;
+    let pipe = screen::wake_fd().ok_or_else(|| io::Error::other("the wake-up pipe is not set"))?;
     loop {
         if screen::take_resize() {
             screen.resize(prompt, line, cursor)?;
         }
         let stdin = io::stdin();
         let mut fds =
-            [PollFd::new(stdin.as_fd(), PollFlags::POLLIN), PollFd::new(wake, PollFlags::POLLIN)];
+            [PollFd::new(stdin.as_fd(), PollFlags::POLLIN), PollFd::new(pipe, PollFlags::POLLIN)];
         // A signal during the wait leaves a byte in the pipe, which the next round sees.
         match poll(&mut fds, PollTimeout::NONE) {
             Ok(_) | Err(nix::errno::Errno::EINTR) => {}

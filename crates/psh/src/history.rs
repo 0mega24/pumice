@@ -180,6 +180,9 @@ fn unix_ms() -> u64 {
     u64::try_from(since.as_millis()).unwrap_or(0)
 }
 
+/// Reads an old history file: the time in ms (0: none) and the text of each command.
+type Parser = fn(&[u8]) -> Vec<(u64, String)>;
+
 /// `psh history import zsh|bash|fish [file]`: appends the entries of an old history file to the
 /// history, oldest first, with the session `import`. An entry that an earlier import wrote (same
 /// time and text) is skipped, so a second run adds nothing. Gives the number of entries added.
@@ -188,7 +191,7 @@ pub(crate) fn import(sh: &Shell, args: &[OsString]) -> Result<usize, String> {
     let home = var(b"HOME").map(|home| PathBuf::from(OsStr::from_bytes(home)));
     let data = var(b"XDG_DATA_HOME").map(|dir| PathBuf::from(OsStr::from_bytes(dir)));
     let (kind, given) = args.split_first().ok_or("usage: history import zsh|bash|fish [file]")?;
-    let (parse, default): (fn(&[u8]) -> Vec<(u64, String)>, _) = match kind.to_str() {
+    let (parse, default): (Parser, _) = match kind.to_str() {
         Some("zsh") => (zsh, home.map(|h| h.join(".zsh_history"))),
         Some("bash") => (bash, home.map(|h| h.join(".bash_history"))),
         Some("fish") => (
@@ -218,9 +221,11 @@ pub(crate) fn import(sh: &Shell, args: &[OsString]) -> Result<usize, String> {
     file.read_to_string(&mut old).map_err(|e| e.to_string())?;
     let mut seen: HashSet<(u64, String)> = old
         .lines()
-        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-        .filter(|e| e["sid"] == "import")
-        .filter_map(|e| Some((e["t"].as_u64()?, e["cmd"].as_str()?.to_owned())))
+        .filter_map(|line| {
+            let entry: Value = serde_json::from_str(line).ok()?;
+            (entry.get("sid")? == "import").then_some(())?;
+            Some((entry.get("t")?.as_u64()?, entry.get("cmd")?.as_str()?.to_owned()))
+        })
         .collect();
     let mut added = 0;
     for (t, cmd) in entries {
