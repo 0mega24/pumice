@@ -19,7 +19,12 @@ fn run(script: &str) -> std::process::Output {
 fn run_in_path(script: &str, dirs: &[&Path]) -> std::process::Output {
     let mut parts: Vec<String> = dirs.iter().map(|d| d.display().to_string()).collect();
     parts.push(std::env::var("PATH").expect("PATH is set"));
-    run_with(Command::new(PSH).args(["-c", script]).env("PATH", parts.join(":")))
+    run_with(
+        Command::new(PSH)
+            .env("HOME", "/nonexistent")
+            .args(["-c", script])
+            .env("PATH", parts.join(":")),
+    )
 }
 
 #[test]
@@ -58,6 +63,7 @@ fn tilde_of_a_known_user() {
 fn the_environment_gives_exported_variables_with_valid_names() {
     let out = run_with(
         Command::new(PSH)
+            .env("HOME", "/nonexistent")
             .args(["-c", "echo \"$GOOD_VAR\"; env | grep -E '^(GOOD_VAR|EQ|1X|_ok)='"])
             .env("GOOD_VAR", "v")
             .env("EQ", "b=c")
@@ -72,7 +78,9 @@ fn the_environment_gives_exported_variables_with_valid_names() {
 #[test]
 fn ifs_from_the_environment_gets_the_default_value_and_stays_exported() {
     let script = "printf '[%s]' \"$IFS\"; env | grep -c '^IFS='";
-    let out = run_with(Command::new(PSH).args(["-c", script]).env("IFS", ":"));
+    let out = run_with(
+        Command::new(PSH).env("HOME", "/nonexistent").args(["-c", script]).env("IFS", ":"),
+    );
     assert_eq!(stdout(&out), "[ \t\n]1\n", "as dash: {}", stderr(&out));
 }
 
@@ -80,7 +88,12 @@ fn ifs_from_the_environment_gets_the_default_value_and_stays_exported() {
 fn a_script_with_no_shebang_gets_the_exported_variables() {
     let dir = TempDir::new();
     let script = dir.file("s", b"echo \"[$a] [$b]\"\n", 0o755);
-    let out = run_with(Command::new(PSH).args(["-c", "a=1; export b=2; ./s"]).current_dir(&dir.0));
+    let out = run_with(
+        Command::new(PSH)
+            .env("HOME", "/nonexistent")
+            .args(["-c", "a=1; export b=2; ./s"])
+            .current_dir(&dir.0),
+    );
     assert_eq!(stdout(&out), "[] [2]\n", "{}", stderr(&out));
     drop(script);
 }
@@ -129,6 +142,7 @@ fn sigpipe_ignored_at_entry_stays_ignored() {
 #[test]
 fn a_background_list_reads_dev_null() {
     let mut child = Command::new(PSH)
+        .env("HOME", "/nonexistent")
         .args(["-c", "cat &"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -166,8 +180,13 @@ fn an_empty_path_entry_is_the_current_folder() {
     let dir = TempDir::new();
     drop(dir.file("tool", b"#!/bin/sh\necho here\n", 0o755));
     let path = format!(":{}", std::env::var("PATH").expect("PATH is set"));
-    let out =
-        run_with(Command::new(PSH).args(["-c", "tool"]).env("PATH", path).current_dir(&dir.0));
+    let out = run_with(
+        Command::new(PSH)
+            .env("HOME", "/nonexistent")
+            .args(["-c", "tool"])
+            .env("PATH", path)
+            .current_dir(&dir.0),
+    );
     assert_eq!(stdout(&out), "here\n", "found in the current folder");
 }
 
@@ -175,16 +194,20 @@ fn an_empty_path_entry_is_the_current_folder() {
 fn script_files() {
     let dir = TempDir::new();
     let script = dir.file("s.sh", b"echo one\nfalse\n", 0o644);
-    let out = run_with(Command::new(PSH).arg(&script));
+    let out = run_with(Command::new(PSH).env("HOME", "/nonexistent").arg(&script));
     assert_eq!((stdout(&out).as_str(), out.status.code()), ("one\n", Some(1)), "a script file");
 
-    let missing = run_with(Command::new(PSH).arg("/psh-no-such-file"));
+    let missing = run_with(Command::new(PSH).env("HOME", "/nonexistent").arg("/psh-no-such-file"));
     assert_eq!(missing.status.code(), Some(127), "missing");
     assert!(stderr(&missing).contains("No such file or directory"), "message");
-    assert_eq!(run_with(Command::new(PSH).arg("/")).status.code(), Some(126), "a folder");
+    assert_eq!(
+        run_with(Command::new(PSH).env("HOME", "/nonexistent").arg("/")).status.code(),
+        Some(126),
+        "a folder"
+    );
 
     let bad = dir.file("bad.sh", b"echo \xff\n", 0o644);
-    let utf8 = run_with(Command::new(PSH).arg(&bad));
+    let utf8 = run_with(Command::new(PSH).env("HOME", "/nonexistent").arg(&bad));
     assert_eq!((utf8.status.code(), stdout(&utf8).as_str()), (Some(2), ""), "not UTF-8");
     assert!(stderr(&utf8).contains("not valid UTF-8"), "message");
 }
@@ -229,19 +252,26 @@ fn a_failed_pipe_gives_status_two_after_the_started_commands() {
 
 #[test]
 fn an_ignored_sigchld_does_not_lose_the_status() {
-    let out = run_with(Command::new("bash").args([
-        "-c",
-        "trap '' CHLD; exec \"$0\" -c 'sh -c \"exit 3\"'",
-        PSH,
-    ]));
+    let out = run_with(
+        Command::new("bash")
+            .args(["-c", "trap '' CHLD; exec \"$0\" -c 'sh -c \"exit 3\"'", PSH])
+            .env("HOME", "/nonexistent"),
+    );
     assert_eq!(out.status.code(), Some(3), "{}", stderr(&out));
 }
 
 #[test]
 fn the_operands_of_dash_c_give_dollar_zero_and_the_positional_parameters() {
-    let out = run_with(Command::new(PSH).args(["-c", "echo \"$0\" \"$1\" $#", "name", "a", "b"]));
+    let out = run_with(Command::new(PSH).env("HOME", "/nonexistent").args([
+        "-c",
+        "echo \"$0\" \"$1\" $#",
+        "name",
+        "a",
+        "b",
+    ]));
     assert_eq!(stdout(&out), "name a 2\n", "with operands");
-    let bare = run_with(Command::new(PSH).args(["-c", "echo \"$0\" $#"]));
+    let bare =
+        run_with(Command::new(PSH).env("HOME", "/nonexistent").args(["-c", "echo \"$0\" $#"]));
     assert_eq!(stdout(&bare), format!("{PSH} 0\n"), "$0 is argv[0] without operands");
 }
 
