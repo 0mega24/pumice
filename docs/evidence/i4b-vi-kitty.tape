@@ -23,8 +23,8 @@ Type "set -o vi" Enter Sleep 600ms
 # cw: change a word. Esc, b b to the first word, cw, new text, Esc.
 Type "echo one two three" Sleep 500ms
 Escape Sleep 400ms Type "bb" Sleep 400ms Type "cw" Sleep 400ms Type "ONE" Sleep 400ms Escape Sleep 600ms
-# dw, then u brings the word back, x deletes a character, p puts it back.
-Type "dw" Sleep 600ms Type "u" Sleep 600ms Type "x" Sleep 500ms Type "p" Sleep 800ms
+# dw, then u brings the word back; x deletes a character and P puts it back.
+Type "bdw" Sleep 700ms Type "u" Sleep 700ms Type "wx" Sleep 600ms Type "P" Sleep 800ms
 Enter Sleep 800ms
 
 # k and j walk the history.
