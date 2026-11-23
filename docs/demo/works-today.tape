@@ -18,12 +18,11 @@ Type `export PATH="$PWD/target/debug:$PATH" && d=$(mktemp -d) && mkdir "$d/demo"
 Type `PS1='\[\e[1;94m\]\W \[\e[1;97m\]$\[\e[0m\] '`  Enter
 Type `printf 'c\nb\na\n' > names.txt && clear` Enter
 Show
-
-Type `psh -c 'sort < names.txt | tr a-z A-Z > up.txt && cat up.txt'` Sleep 400ms Enter Sleep 1200ms
-Type `psh -c 'grep -q zebra names.txt || echo "no zebra here"'` Sleep 400ms Enter Sleep 1200ms
-Type `psh -c '{ echo out; echo err >&2; } 2>&1 | wc -l'` Sleep 400ms Enter Sleep 1200ms
-Type `printf 'cat <<EOF\nhello from a here document\nEOF\n' | psh` Sleep 400ms Enter Sleep 1200ms
-Type `psh -c 'nosuchcmd'; echo $?` Sleep 400ms Enter Sleep 3s
-
+Type `psh -c 'for f in a b c; do echo "$f=$((n += 1))"; done'` Sleep 400ms Enter Sleep 1200ms
+Type `psh -c 'f=pkg.tar.gz; echo "${f%%.*} ${f#*.} ${#f}"'` Sleep 400ms Enter Sleep 1200ms
+Type `psh -c 'hi() { echo "hi, ${1:-you}"; }; hi world; hi'` Sleep 400ms Enter Sleep 1200ms
+Type `psh -c 'trap "echo bye" EXIT; sort names.txt | head -n 1'` Sleep 400ms Enter Sleep 1200ms
+Type `printf 'echo "$(wc -l < names.txt) names"\n' | psh` Sleep 400ms Enter Sleep 1200ms
+Type `psh -c 'set -u; echo "$nope"'; echo "status $?"` Sleep 400ms Enter Sleep 3s
 Hide
 Type `cd / && rm -rf "$d"` Enter
