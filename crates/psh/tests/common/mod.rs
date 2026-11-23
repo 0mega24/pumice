@@ -133,7 +133,8 @@ impl Pty {
         let pty = nix::pty::openpty(None, None).expect("open a pseudo-terminal");
         let slave = fs::File::from(pty.slave);
         let mut command = Command::new(PSH);
-        command.arg0(arg0).envs(envs.iter().copied());
+        // A terminal that is not `dumb` gets the kitty query, so a test asks for it with `TERM`.
+        command.arg0(arg0).env("TERM", "dumb").envs(envs.iter().copied());
         #[expect(unsafe_code, reason = "the child makes the terminal its controlling terminal")]
         // SAFETY: setsid and ioctl are async-signal-safe and touch no memory of the parent.
         unsafe {

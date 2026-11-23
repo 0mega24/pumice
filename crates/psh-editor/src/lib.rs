@@ -3,6 +3,7 @@
 
 mod keymap;
 mod screen;
+mod vi;
 
 use std::io;
 use std::os::fd::AsFd;
@@ -12,6 +13,7 @@ use nix::sys::termios::{OutputFlags, SetArg, Termios, cfmakeraw, tcgetattr, tcse
 
 use keymap::{Action, apply, lookup, vertical};
 use screen::{Screen, watch_resize};
+use vi::Vi;
 
 /// What the user gave at the prompt.
 #[derive(Debug, PartialEq, Eq)]
@@ -26,18 +28,29 @@ pub enum Input {
     Eof,
 }
 
+/// The keys that edit the line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Keymap {
+    Emacs,
+    Vi,
+}
+
 /// Reads one line at a time from the terminal.
 #[derive(Debug, Default)]
 pub struct Editor {
     /// The text that the last kill took out, which Ctrl-Y puts back.
     kill: String,
+
+    /// Whether the terminal has the kitty keyboard protocol; `None` until the first prompt asks.
+    kitty: Option<bool>,
 }
 
 impl Editor {
     /// Writes `prompt` and reads one line. The terminal is in raw mode only while this waits for a
     /// key. A signal that the shell catches calls `on_signal` with the terminal in its old mode,
     /// after a newline; when it gives true, the prompt and the line come back, else the line is
-    /// discarded. `history` is the older commands, oldest first, for Up, Down and Ctrl-R.
+    /// discarded. `history` is the older commands, oldest first, for Up, Down and Ctrl-R. `keymap`
+    /// gives the keys for this line.
     ///
     /// # Errors
     ///
@@ -46,17 +59,33 @@ impl Editor {
         &mut self,
         prompt: &str,
         history: &[String],
+        keymap: Keymap,
         on_signal: &mut dyn FnMut() -> bool,
     ) -> io::Result<Input> {
         watch_resize();
+        let kitty = if let Some(kitty) = self.kitty {
+            kitty
+        } else {
+            // `dumb` is a terminal that has no escape sequences.
+            let smart = std::env::var_os("TERM").is_some_and(|term| term != "dumb");
+            let _raw = Raw::enter(false)?;
+            *self.kitty.insert(smart && query_kitty()?)
+        };
         let (mut line, mut cursor) = (String::new(), 0);
         loop {
             // The prompt goes out in raw mode: a key typed after it is never echoed or taken by
             // the old mode.
-            let raw = Raw::enter()?;
+            let raw = Raw::enter(kitty)?;
             let mut screen = Screen::default();
             screen.draw(prompt, &line, cursor)?;
-            match edit(&mut screen, prompt, history, (&mut line, &mut cursor), &mut self.kill) {
+            match edit(
+                &mut screen,
+                prompt,
+                history,
+                keymap,
+                (&mut line, &mut cursor),
+                &mut self.kill,
+            ) {
                 Err(err) if err.kind() == io::ErrorKind::Interrupted => {
                     screen.finish(b"\n")?;
                     drop(raw);
@@ -76,65 +105,124 @@ fn edit(
     screen: &mut Screen,
     prompt: &str,
     history: &[String],
+    keymap: Keymap,
     (line, cursor): (&mut String, &mut usize),
     kill: &mut String,
 ) -> io::Result<Input> {
+    let mut vi = (keymap == Keymap::Vi).then(Vi::default);
+    // The key after an ESC that vi mode took apart.
+    let mut pending = None;
     // The place in `history` (its length: none) and the line being typed, which Down gives back.
     let (mut at, mut draft) = (history.len(), String::new());
     loop {
-        match next_key(screen, prompt, line, *cursor)? {
-            Key::Text(text) => {
+        let key = match pending.take() {
+            Some(key) => key,
+            None => next_key(screen, prompt, line, *cursor)?,
+        };
+        let action = match (key, vi.as_mut()) {
+            (Key::Text(text), Some(vi)) if vi.in_command_mode() => {
+                text.chars().next().and_then(|c| vi.command(c, line, cursor, kill))
+            }
+            (Key::Text(text), _) => {
                 line.insert_str(*cursor, &text);
                 *cursor += text.len();
+                None
             }
-            Key::Seq(bytes) => match lookup(&bytes) {
-                Some(Action::AcceptLine) => {
+            // In vi mode, ESC and the key typed at once are two keys; an arrow key is not.
+            (Key::Seq(bytes), Some(vi))
+                if let [0x1b, byte] = *bytes.as_slice()
+                    && !b"[O".contains(&byte) =>
+            {
+                vi.escape(line, cursor);
+                pending = Some(match byte {
+                    byte @ 0x20..=0x7e => Key::Text(char::from(byte).to_string()),
+                    byte => Key::Seq(vec![byte]),
+                });
+                None
+            }
+            (Key::Seq(bytes), Some(vi)) if bytes == [0x1b] => {
+                vi.escape(line, cursor);
+                None
+            }
+            (Key::Seq(bytes), _) => lookup(&bytes),
+        };
+        match action {
+            Some(Action::AcceptLine) => {
+                screen.finish(b"\n")?;
+                return Ok(Input::Line(std::mem::take(line)));
+            }
+            Some(Action::Interrupt) => {
+                screen.finish(b"^C\n")?;
+                return Ok(Input::Interrupt);
+            }
+            Some(Action::EndOfFile) if line.is_empty() => {
+                screen.finish(b"\n")?;
+                return Ok(Input::Eof);
+            }
+            Some(Action::ReverseSearch) => {
+                if let Some(text) = search(screen, history, line, cursor)? {
                     screen.finish(b"\n")?;
-                    return Ok(Input::Line(std::mem::take(line)));
+                    return Ok(Input::Line(text));
                 }
-                Some(Action::Interrupt) => {
-                    screen.finish(b"^C\n")?;
-                    return Ok(Input::Interrupt);
-                }
-                Some(Action::EndOfFile) if line.is_empty() => {
-                    screen.finish(b"\n")?;
-                    return Ok(Input::Eof);
-                }
-                Some(Action::ReverseSearch) => {
-                    if let Some(text) = search(screen, history, line, cursor)? {
-                        screen.finish(b"\n")?;
-                        return Ok(Input::Line(text));
+            }
+            Some(Action::ClearScreen) => {
+                screen::write_err(b"\x1b[H\x1b[2J")?;
+                *screen = Screen::default();
+            }
+            Some(Action::UpLineOrHistory) => match vertical(line, *cursor, true) {
+                Some(to) => *cursor = to,
+                None if at > 0 => {
+                    if at == history.len() {
+                        draft.clone_from(line);
                     }
+                    at -= 1;
+                    recall(history.get(at), line, cursor);
                 }
-                Some(Action::ClearScreen) => {
-                    screen::write_err(b"\x1b[H\x1b[2J")?;
-                    *screen = Screen::default();
-                }
-                Some(Action::UpLineOrHistory) => match vertical(line, *cursor, true) {
-                    Some(to) => *cursor = to,
-                    None if at > 0 => {
-                        if at == history.len() {
-                            draft.clone_from(line);
-                        }
-                        at -= 1;
-                        recall(history.get(at), line, cursor);
-                    }
-                    None => {}
-                },
-                Some(Action::DownLineOrHistory) => match vertical(line, *cursor, false) {
-                    Some(to) => *cursor = to,
-                    None if at < history.len() => {
-                        at += 1;
-                        recall(history.get(at).or(Some(&draft)), line, cursor);
-                    }
-                    None => {}
-                },
-                Some(action) => apply(action, line, cursor, kill),
                 None => {}
             },
+            Some(Action::DownLineOrHistory) => match vertical(line, *cursor, false) {
+                Some(to) => *cursor = to,
+                None if at < history.len() => {
+                    at += 1;
+                    recall(history.get(at).or(Some(&draft)), line, cursor);
+                }
+                None => {}
+            },
+            Some(Action::ViSearch) => {
+                if let Some(found) = vi_search(screen, history.get(..at).unwrap_or_default())? {
+                    if at == history.len() {
+                        draft.clone_from(line);
+                    }
+                    at = found;
+                    recall(history.get(at), line, cursor);
+                }
+            }
+            Some(action) => apply(action, line, cursor, kill),
+            None => {}
+        }
+        if vi.as_ref().is_some_and(Vi::in_command_mode) {
+            vi::clamp(line, cursor);
         }
         screen.draw(prompt, line, *cursor)?;
     }
+}
+
+/// `/` of vi mode: reads a text and gives the index of the newest of `old` that holds it. Enter
+/// ends the text; any other control key gives `None`.
+fn vi_search(screen: &mut Screen, old: &[String]) -> io::Result<Option<usize>> {
+    let mut query = String::new();
+    loop {
+        screen.draw("/", &query, query.len())?;
+        match next_key(screen, "/", &query, query.len())? {
+            Key::Text(text) => query.push_str(&text),
+            Key::Seq(key) => match key.as_slice() {
+                [0x08 | 0x7f] => drop(query.pop()),
+                [b'\r' | b'\n'] => break,
+                _ => return Ok(None),
+            },
+        }
+    }
+    Ok(old.iter().rposition(|command| !query.is_empty() && command.contains(&query)))
 }
 
 /// Puts `text` in the line, with the cursor at its end.
@@ -185,11 +273,12 @@ fn search(
     }
 }
 
-/// The terminal in raw mode; the old mode comes back on drop, also when a panic unwinds.
-struct Raw(Termios);
+/// The terminal in raw mode; the old mode comes back on drop, also when a panic unwinds. With
+/// `kitty`, the keyboard flags are pushed on entry and popped on drop.
+struct Raw(Termios, bool);
 
 impl Raw {
-    fn enter() -> io::Result<Self> {
+    fn enter(kitty: bool) -> io::Result<Self> {
         let old = tcgetattr(io::stdin())?;
         let mut raw = old.clone();
         cfmakeraw(&mut raw);
@@ -197,13 +286,20 @@ impl Raw {
         raw.output_flags.insert(OutputFlags::OPOST);
         // TCSADRAIN, not TCSAFLUSH: keys typed ahead stay for the next read.
         tcsetattr(io::stdin(), SetArg::TCSADRAIN, &raw)?;
-        Ok(Self(old))
+        if kitty {
+            // Flag 1: keys that are ambiguous in the legacy encoding come as `CSI code ; mods u`.
+            screen::write_err(b"\x1b[>1u")?;
+        }
+        Ok(Self(old, kitty))
     }
 }
 
 impl Drop for Raw {
     fn drop(&mut self) {
         // A terminal that can not be set back has nothing else to try.
+        if self.1 {
+            drop(screen::write_err(b"\x1b[<u"));
+        }
         let _ = tcsetattr(io::stdin(), SetArg::TCSADRAIN, &self.0);
     }
 }
@@ -240,6 +336,40 @@ fn next_key(screen: &mut Screen, prompt: &str, line: &str, cursor: usize) -> io:
     }
 }
 
+/// Asks the terminal for the kitty keyboard flags (`CSI ? u`). Only a terminal that has the
+/// protocol answers. A key typed in the wait is taken for the answer: shortcut, it is lost, and
+/// only at the first prompt.
+fn query_kitty() -> io::Result<bool> {
+    screen::write_err(b"\x1b[?u")?;
+    Ok(poll_stdin(ESC_WAIT)?
+        && matches!(read_key()?, Key::Seq(key) if key.starts_with(b"\x1b[?") && key.ends_with(b"u")))
+}
+
+/// Turns the kitty key `CSI code ; mods u` into the key that the legacy encoding gives, so that
+/// the keymaps have one table. Ctrl with Tab, Enter, Backspace or Esc as a letter has no legacy
+/// key: it stays as it came and no keymap binds it.
+fn kitty_key(seq: &[u8]) -> Option<Key> {
+    let params = std::str::from_utf8(seq.strip_prefix(b"\x1b[")?.strip_suffix(b"u")?).ok()?;
+    let (code, mods) = params.split_once(';').unwrap_or((params, "1"));
+    let c = char::from_u32(code.split(':').next()?.parse().ok()?)?;
+    let mods = mods.split(':').next()?.parse::<u32>().ok()?.saturating_sub(1);
+    let mut bytes = Vec::new();
+    if mods & 2 != 0 {
+        bytes.push(0x1b);
+    }
+    if mods & 4 != 0 {
+        if !(c.is_ascii_alphabetic() || "@[\\]^_".contains(c)) || "himHIM[".contains(c) {
+            return Some(Key::Seq(seq.to_vec()));
+        }
+        bytes.extend(u8::try_from(c.to_ascii_uppercase()).map(|b| b & 0x1f));
+    } else if bytes.is_empty() && !c.is_ascii_control() {
+        return Some(Key::Text(c.to_string()));
+    } else {
+        bytes.extend(c.to_string().bytes());
+    }
+    Some(Key::Seq(bytes))
+}
+
 /// Reads the bytes of one key.
 fn read_key() -> io::Result<Key> {
     let lead = read_byte()?;
@@ -265,7 +395,7 @@ fn read_key() -> io::Result<Key> {
             }
         }
     }
-    Ok(Key::Seq(key))
+    Ok(kitty_key(&key).unwrap_or(Key::Seq(key)))
 }
 
 /// Waits up to `ms` milliseconds for a byte on the terminal. Gives true when one can be read.

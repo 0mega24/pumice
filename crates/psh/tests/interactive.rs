@@ -259,9 +259,64 @@ const ROWS: &[Row] = &[
     ("PS1='!:!!> '", &[("", "1:!> "), ("echo\r", "2:!> ")], 0),
 ];
 
+/// The rows of the vi keymap, in their own test so that each stays inside the time limit.
+const VI_ROWS: &[Row] = &[
+    // `set -o vi` (XCU sh, vi-mode): ESC and the next key typed at once are two keys. h, l, w, b, 0,
+    // $, then i, a, A, I.
+    ("", &[("", "$ "), ("set -o vi\recho abc\x1bhiX\r", "\r\naXbc\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho one two\x1bbbiX\r", "\r\nXone two\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho one\x1b0wiX\r", "\r\nXone\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho ab\x1b0$iX\r", "\r\naXb\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho ab\x1b0AX\r", "\r\nabX\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\ra b\x1bIecho \r", "\r\na b\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho b\x1b0waX\r", "\r\nbX\r\n")], 0),
+    // x, a count, dw, cw, u and p.
+    ("", &[("", "$ "), ("set -o vi\recho abc\x1bxx\r", "\r\na\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho abcd\x1b0w3x\r", "\r\nd\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho one two\x1bbbdw\r", "\r\ntwo\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho one two\x1bbbcwx\x1b\r", "\r\nx two\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho one two\x1bbbdwu\r", "\r\none two\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho yx\x1b0wxp\r", "\r\nxy\r\n")], 0),
+    // A count that does not fit in a number does not stop the shell.
+    ("", &[("", "$ "), ("set -o vi\recho a\x1b99999999999999999999wiX\r", "\r\nXa\r\n")], 0),
+    // k and j walk the history, `/` searches it back; Enter in command mode runs the line.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("set -o vi\recho a\recho b\r", "b\r\n$ "),
+            ("\x1bkk", "$ echo a"),
+            ("j", "$ echo b"),
+            ("\r", "\r\nb\r\n"),
+        ],
+        0,
+    ),
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("set -o vi\recho alpha\recho beta\r", "beta\r\n$ "),
+            ("\x1b/al\r", "$ echo alpha"),
+            ("\r", "\r\nalpha\r\n"),
+        ],
+        0,
+    ),
+    // `set -o emacs` gives the emacs keys back: ESC b is Alt-B.
+    ("", &[("", "$ "), ("set -o vi\rset -o emacs\recho a\x1bbX\r", "\r\nXa\r\n")], 0),
+];
+
 #[test]
 fn rows() {
-    for &(env, steps, want_status) in ROWS {
+    run_rows(ROWS);
+}
+
+#[test]
+fn vi_rows() {
+    run_rows(VI_ROWS);
+}
+
+fn run_rows(rows: &[Row]) {
+    for &(env, steps, want_status) in rows {
         let dir = TempDir::new();
         if !env.is_empty() {
             let _path = dir.file("env", env.as_bytes(), 0o644);
@@ -283,6 +338,40 @@ fn rows() {
 fn type_(pty: &mut Pty, keys: &str, want: &str) {
     pty.send(keys);
     pty.expect(want);
+}
+
+/// The kitty protocol: the shell asks, the terminal answers, the flags are pushed at the prompt
+/// and popped before the command runs. Ctrl-A, Ctrl-E, Alt-B and Esc come as `CSI code;mods u`.
+/// Ctrl-I has its own key, not the one of Tab.
+#[test]
+fn kitty_keys_decode_to_the_keys_of_the_tables() {
+    const ROWS: &[&[(&str, &str)]] = &[
+        &[
+            ("", "\x1b[?u"),
+            ("\x1b[?0u", "\x1b[>1u$ "),
+            ("rintf\x1b[97;5up\x1b[101;5u x\r", "\r\n\x1b[<u"),
+            ("", "x\x1b[>1u$ "),
+            ("echo a\x1b[105;5ub\r", "\r\n\x1b[<u"),
+            ("", "ab\r\n"),
+        ],
+        &[
+            ("", "\x1b[?u"),
+            ("\x1b[?1u", "$ "),
+            ("echo foo bar\x1b[98;3u\x1b[98;3uX\r", "\r\n\x1b[<u"),
+            ("", "Xfoo bar\r\n"),
+            ("set -o vi\recho k\x1b[27u0wiX\r", "\r\n\x1b[<u"),
+            ("", "Xk\r\n"),
+        ],
+    ];
+    for steps in ROWS {
+        eprintln!("row: {steps:?}");
+        let dir = TempDir::new();
+        let mut pty = Pty::start_as(&dir, PSH, &[("TERM", "xterm-kitty")]);
+        for &(keys, want) in *steps {
+            type_(&mut pty, keys, want);
+        }
+        assert_eq!(pty.finish(), 0);
+    }
 }
 
 /// The history file of the session in `dir`.
