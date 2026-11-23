@@ -118,8 +118,10 @@ fn edit(sh: &mut Shell, commands: &str, editor: Option<String>) -> Result<String
     let written = writeln!(file, "{commands}");
     // The editor is a command of the shell, so that `-e 'sed -i s/a/b/'` and functions work.
     let ran = written.map_err(|err| err.to_string()).and_then(|()| {
-        script::run_text(sh, format!("{editor} '{}'", path.display()))
-            .map_err(|_| "the editor failed".to_owned())
+        match script::run_text(sh, format!("{editor} '{}'", path.display())) {
+            Ok(0) => Ok(()),
+            _ => Err("the editor failed".to_owned()),
+        }
     });
     let text = std::fs::read_to_string(&path)
         .map(|text| text.trim_end().to_owned())

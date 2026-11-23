@@ -203,6 +203,17 @@ const ROWS: &[Row] = &[
         ],
         0,
     ),
+    // An editor that ends with a status other than 0 stops `fc`: the command does not run again.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("echo replayed\r", "replayed\r\n$ "),
+            ("fc -e false\r", "editor failed\r\n$ "),
+            ("echo done\r", "\r\ndone\r\n$ "),
+        ],
+        0,
+    ),
     // `!` in PS1 is the number of the line, `!!` a `!`.
     ("PS1='!:!!> '", &[("", "1:!> "), ("echo\r", "2:!> ")], 0),
 ];
