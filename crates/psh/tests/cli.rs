@@ -94,3 +94,68 @@ fn startup_variables() {
         assert_eq!(stdout(&out), format!("{want}\n"), "PWD={given}");
     }
 }
+
+/// `psh history import`: the format, the file text, and the (time in ms, command) entries that the
+/// history file then holds, in order. A line with no time takes the time before it.
+type Import = (&'static str, &'static [u8], &'static [(u64, &'static str)]);
+
+const IMPORTS: &[Import] = &[
+    (
+        "zsh",
+        b": 1700000100:0;echo b\n: 1700000000:2;echo a\\\nmore\nplain\n\n: 1700000200:0;echo \x83\xe3\x83\x89\n",
+        &[(1_700_000_000_000, "echo a\nmore"), (1_700_000_000_000, "plain"), (1_700_000_100_000, "echo b"),
+            (1_700_000_200_000, "echo \u{e9}"),
+        ],
+    ),
+    (
+        "bash",
+        b"#1700000000\necho one\n#1700000050\necho two\nls\n",
+        &[(1_700_000_000_000, "echo one"), (1_700_000_050_000, "echo two"), (1_700_000_050_000, "ls")],
+    ),
+    (
+        "fish",
+        b"- cmd: echo one\n  when: 1700000000\n  paths:\n    - /tmp\n- cmd: echo two\\nx\\\\y\n  when: 1700000050\nnoise\n",
+        &[(1_700_000_000_000, "echo one"), (1_700_000_050_000, "echo two\nx\\y")],
+    ),
+];
+
+#[test]
+fn history_import_reads_old_files_and_adds_nothing_twice() {
+    for &(format, text, want) in IMPORTS {
+        let dir = common::TempDir::new();
+        let file = dir.file("old", text, 0o600);
+        let run = || {
+            let mut cmd = Command::new(common::PSH);
+            cmd.args(["history", "import", format]).arg(&file);
+            common::run_with(cmd.env("HOME", &dir.0).env_remove("XDG_DATA_HOME"))
+        };
+        let history = dir.0.join(".local/share/pumice/history");
+        for count in [want.len(), 0] {
+            let out = run();
+            assert_eq!(stdout(&out), format!("imported {count}\n"), "{format}: {}", stderr(&out));
+            let text = std::fs::read_to_string(&history).expect("history file");
+            let got: Vec<(u64, String)> = text
+                .lines()
+                .map(|l| serde_json::from_str::<serde_json::Value>(l).expect("json line"))
+                .map(|e| {
+                    (e["t"].as_u64().expect("time"), e["cmd"].as_str().expect("cmd").to_owned())
+                })
+                .collect();
+            let want: Vec<_> = want.iter().map(|&(t, c)| (t, c.to_owned())).collect();
+            assert_eq!(got, want, "{format}");
+        }
+    }
+}
+
+#[test]
+fn history_import_rejects_a_bad_format_and_a_missing_file() {
+    for args in
+        [&["import", "nope", "/dev/null"][..], &["import", "bash", "/nonexistent/h"], &["import"]]
+    {
+        let out = common::run_with(
+            Command::new(common::PSH).arg("history").args(args).env("HOME", "/nonexistent"),
+        );
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        assert!(stderr(&out).contains("history import"), "{args:?}: {}", stderr(&out));
+    }
+}

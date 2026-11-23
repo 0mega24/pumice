@@ -78,6 +78,16 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     if sh.options.monitor {
         builtin::jobs::monitor(&mut sh);
     }
+    // `psh history import ...` is a command of psh, not a script that is named `history`.
+    if let (false, [name, sub, rest @ ..]) = (inv.command || inv.stdin, inv.operands)
+        && name == "history"
+        && sub == "import"
+    {
+        return match history::import(&sh, rest) {
+            Ok(count) => say(format_args!("imported {count}")),
+            Err(message) => usage(format_args!("history import: {message}")),
+        };
+    }
     let status = match (inv.command, inv.operands.split_first()) {
         (true, Some((text, rest))) => {
             if let Some((name, params)) = rest.split_first() {
