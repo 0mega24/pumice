@@ -35,11 +35,11 @@ pub(super) fn trap(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
             report(src, offset, format_args!("trap: {shown}: bad trap"));
             return 1;
         };
+        sys::forget_start(number);
         let disposition = match action {
             None => {
                 drop(sh.traps.remove(&number));
                 drop(sh.parent_traps.remove(&number));
-                sys::forget_start(number);
                 let interactive = INTERACTIVE.iter().find(|&&(n, _)| n == number);
                 interactive.filter(|_| sh.options.interactive).map_or(Disposition::Default, |i| i.1)
             }

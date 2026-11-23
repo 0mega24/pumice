@@ -178,9 +178,11 @@ fn note_start(number: i32) -> bool {
 /// The interactive shell reset the signal `number` with `trap`: a child gets the default action
 /// for it, not the disposition of the start.
 pub(crate) fn forget_start(number: i32) {
-    let fixed = usize::try_from(number).ok().and_then(|index| FIXED.get(index));
-    if let Some(fixed) = fixed.filter(|_| INTERACTIVE_SHELL.load(Ordering::Relaxed)) {
-        fixed.store(false, Ordering::Relaxed);
+    // Read the start state first: a later read would see this reset.
+    if ignored_at_start(number) && INTERACTIVE_SHELL.load(Ordering::Relaxed) {
+        if let Some(fixed) = usize::try_from(number).ok().and_then(|index| FIXED.get(index)) {
+            fixed.store(false, Ordering::Relaxed);
+        }
     }
 }
 
@@ -336,7 +338,7 @@ pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Resu
 pub(crate) fn job_signals(ignore: bool) {
     for sig in [Signal::SIGTSTP, Signal::SIGTTIN, Signal::SIGTTOU] {
         // Read first: `ignore` changes the disposition that this reads.
-        let kept = note_start(sig as i32);
+        let kept = ignored_at_start(sig as i32);
         let handler = if ignore || kept { SigHandler::SigIgn } else { SigHandler::SigDfl };
         set_signal(sig, handler);
     }
