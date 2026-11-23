@@ -390,10 +390,15 @@ pub(crate) enum Flow {
     /// in dash.
     Return(u8),
 
-    /// An error of XCU 2.8.1 that ends a non-interactive shell with this status: a syntax,
-    /// expansion or assignment error, or an error of a special built-in. `command` before the
-    /// built-in that meets it, and an interactive shell, go on after it.
+    /// An error of a special built-in, or a syntax error in the text of `eval` or `.`: the shell
+    /// exits with this status, unless `command` runs the built-in or the shell is interactive
+    /// (XCU 2.8.1).
     Error(u8),
+
+    /// An expansion, assignment or syntax error: a non-interactive shell exits with this status,
+    /// also under `command`, which removes only the special built-in properties (XCU 2.8.1). An
+    /// interactive shell reads the next command.
+    Fatal(u8),
 }
 
 /// The result of running a command: its exit status, or a change of control flow.
@@ -403,7 +408,10 @@ pub(crate) type Exec = Result<u8, Flow>;
 /// with the status of that built-in, 0, as in dash.
 pub(crate) const fn child_status(result: Exec) -> u8 {
     match result {
-        Ok(status) | Err(Flow::Exit(status) | Flow::Return(status) | Flow::Error(status)) => status,
+        Ok(status)
+        | Err(
+            Flow::Exit(status) | Flow::Return(status) | Flow::Error(status) | Flow::Fatal(status),
+        ) => status,
         Err(Flow::Break(_) | Flow::Continue(_)) => 0,
     }
 }
@@ -422,5 +430,5 @@ pub(crate) fn report_line(line: usize, message: impl Display) {
 /// Reports a feature that the shell does not have yet. A non-interactive shell exits with status 2.
 pub(crate) fn unsupported<T>(src: &str, offset: usize, feature: &str) -> Result<T, Flow> {
     report(src, offset, format_args!("{feature}: not supported yet"));
-    Err(Flow::Error(2))
+    Err(Flow::Fatal(2))
 }

@@ -269,6 +269,7 @@
 2.7/truncate-append
 2.8/bang
 2.8/empty-command
+2.8/expansion-error-command
 2.8/not-executable
 2.8/not-executable-path
 2.8/not-found

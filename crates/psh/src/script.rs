@@ -73,7 +73,7 @@ pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
     }
     loop {
         match result {
-            Err(Flow::Error(status)) if interactive => sh.status = status,
+            Err(Flow::Error(status) | Flow::Fatal(status)) if interactive => sh.status = status,
             Ok(_) => {}
             flow => return trap::exit(sh, flow),
         }

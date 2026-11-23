@@ -30,3 +30,4 @@ hash/stale-entry
 trap/subshell-lists-parent
 2.9.4/subshell-break
 hash/hashall-function
+2.8/expansion-error-command

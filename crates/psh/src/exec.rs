@@ -225,7 +225,7 @@ fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
             // dash rejects these names when it parses the definition.
             if Builtin::find(definition.name.as_bytes()).is_some_and(Builtin::is_special) {
                 report(src, definition.span.start, "syntax error: Bad function name");
-                return Err(Flow::Error(2));
+                return Err(Flow::Fatal(2));
             }
             if sh.options.hashall {
                 hash_commands(sh, &definition.body);
@@ -434,7 +434,7 @@ fn run_for(sh: &mut Shell, src: &str, clause: &ForClause) -> Exec {
     for word in words {
         if sh.set_var(clause.name.as_bytes(), word).is_err() {
             report(src, clause.name_span.start, format_args!("{}: is read only", clause.name));
-            return Err(Flow::Error(2));
+            return Err(Flow::Fatal(2));
         }
         match pass(run_list(sh, src, &clause.body))? {
             Pass::Done(body) => status = body,
@@ -730,7 +730,7 @@ fn assign(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> Exec {
 
 fn read_only<T>(src: &str, assignment: &Assignment) -> Result<T, Flow> {
     report(src, assignment.span.start, format_args!("{}: is read only", assignment.name));
-    Err(Flow::Error(2))
+    Err(Flow::Fatal(2))
 }
 
 /// An external command, made before the fork, so that the child allocates nothing for the exec.
