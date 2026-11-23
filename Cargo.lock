@@ -47,5 +47,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "psh-editor"
+version = "0.1.0"
+dependencies = [
+ "nix",
+]
+
+[[package]]
 name = "psh-syntax"
 version = "0.1.0"
