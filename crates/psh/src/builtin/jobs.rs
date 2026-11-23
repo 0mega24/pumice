@@ -319,7 +319,7 @@ pub(super) fn resume(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>],
                 *change = None;
             }
         }
-        let (number, pgid) = (job.number, job.pgid);
+        let (number, pgid, last) = (job.number, job.pgid, job.procs.last().map(|p| p.0));
         let line =
             if fg { format!("{}\n", job.text) } else { format!("[{number}] {}\n", job.text) };
         // The job gets the terminal before the line shows, so that a key typed after it goes to
@@ -333,6 +333,8 @@ pub(super) fn resume(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>],
             return foreground(sh, index, true).last().copied().unwrap_or(written);
         }
         drop(sys::kill(-pgid, sys::SIGCONT));
+        // `$!` names the last process of a job that `bg` starts again (XCU 2.5.2).
+        sh.last_bg = last;
     }
     0
 }
