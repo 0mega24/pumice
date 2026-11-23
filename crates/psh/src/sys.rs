@@ -157,7 +157,7 @@ pub(crate) fn set_interactive_shell(on: bool) {
 }
 
 /// Reads the disposition that the signal `number` had when the shell started, once. True when it
-/// was ignored.
+/// was ignored and the shell is not interactive.
 fn note_start(number: i32) -> bool {
     let index = usize::try_from(number).unwrap_or(0);
     let (Some(seen), Some(fixed)) = (SEEN.get(index), FIXED.get(index)) else {
@@ -166,7 +166,7 @@ fn note_start(number: i32) -> bool {
     if !seen.swap(true, Ordering::Relaxed) && is_ignored(number) {
         fixed.store(true, Ordering::Relaxed);
     }
-    fixed.load(Ordering::Relaxed)
+    fixed.load(Ordering::Relaxed) && !INTERACTIVE_SHELL.load(Ordering::Relaxed)
 }
 
 /// Sets what the process does when the signal `number` arrives. Nothing happens for a number that
@@ -177,7 +177,7 @@ pub(crate) fn set_disposition(number: i32, disposition: Disposition) {
     let Ok(sig) = Signal::try_from(number) else {
         return;
     };
-    if note_start(number) && !INTERACTIVE_SHELL.load(Ordering::Relaxed) {
+    if note_start(number) {
         return;
     }
     let handler = match disposition {
