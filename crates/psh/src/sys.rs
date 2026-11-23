@@ -148,8 +148,16 @@ static SEEN: [AtomicBool; SIGNALS] = [const { AtomicBool::new(false) }; SIGNALS]
 /// ignored (XCU 2.11).
 static FIXED: [AtomicBool; SIGNALS] = [const { AtomicBool::new(false) }; SIGNALS];
 
+/// True in an interactive shell: it can trap and reset a signal that was ignored when it started;
+/// only a non-interactive shell keeps it ignored (the rule of yash).
+static INTERACTIVE_SHELL: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn set_interactive_shell(on: bool) {
+    INTERACTIVE_SHELL.store(on, Ordering::Relaxed);
+}
+
 /// Reads the disposition that the signal `number` had when the shell started, once. True when it
-/// was ignored, so that it stays ignored.
+/// was ignored.
 fn note_start(number: i32) -> bool {
     let index = usize::try_from(number).unwrap_or(0);
     let (Some(seen), Some(fixed)) = (SEEN.get(index), FIXED.get(index)) else {
@@ -169,7 +177,7 @@ pub(crate) fn set_disposition(number: i32, disposition: Disposition) {
     let Ok(sig) = Signal::try_from(number) else {
         return;
     };
-    if note_start(number) {
+    if note_start(number) && !INTERACTIVE_SHELL.load(Ordering::Relaxed) {
         return;
     }
     let handler = match disposition {
@@ -300,11 +308,15 @@ pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Resu
     }
 }
 
-/// Ignores the job control stop signals, or gives them their default action, also when they were
-/// ignored at the start, as in dash.
+/// Ignores the job control stop signals, or gives them the disposition that the shell got at its
+/// start (XCU 2.11).
 pub(crate) fn job_signals(ignore: bool) {
-    let handler = if ignore { SigHandler::SigIgn } else { SigHandler::SigDfl };
     for sig in [Signal::SIGTSTP, Signal::SIGTTIN, Signal::SIGTTOU] {
+        let handler = if ignore || note_start(sig as i32) {
+            SigHandler::SigIgn
+        } else {
+            SigHandler::SigDfl
+        };
         set_signal(sig, handler);
     }
 }

@@ -72,6 +72,7 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     let reads_stdin = !inv.command && (inv.stdin || inv.operands.is_empty());
     sh.options.interactive =
         inv.interactive.unwrap_or_else(|| reads_stdin && sys::is_tty(0) && sys::is_tty(2));
+    sys::set_interactive_shell(sh.options.interactive);
     // A login shell is one whose name starts with `-` (XCU `sh`).
     sh.options.login = shell_name.as_bytes().first() == Some(&b'-');
     sh.options.monitor = inv.monitor.unwrap_or(sh.options.monitor || sh.options.interactive);
