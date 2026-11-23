@@ -277,6 +277,8 @@ const VI_ROWS: &[Row] = &[
     ("", &[("", "$ "), ("set -o vi\recho one two\x1bbbcwx\x1b\r", "\r\nx two\r\n")], 0),
     ("", &[("", "$ "), ("set -o vi\recho one two\x1bbbdwu\r", "\r\none two\r\n")], 0),
     ("", &[("", "$ "), ("set -o vi\recho yx\x1b0wxp\r", "\r\nxy\r\n")], 0),
+    // A count that does not fit in a number does not stop the shell.
+    ("", &[("", "$ "), ("set -o vi\recho a\x1b99999999999999999999wiX\r", "\r\nXa\r\n")], 0),
     // k and j walk the history, `/` searches it back; Enter in command mode runs the line.
     (
         "",

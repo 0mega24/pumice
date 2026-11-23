@@ -42,6 +42,9 @@ const COMMAND: &[(char, Action)] = &[
     ('u', ViUndo),
 ];
 
+/// The largest count: more repeats nothing useful, and a product of two counts stays in range.
+const MAX_COUNT: usize = 9999;
+
 /// The state of vi mode for one line. A new line starts in insert mode.
 #[derive(Debug, Default)]
 pub(crate) struct Vi {
@@ -82,7 +85,7 @@ impl Vi {
         // A 0 after a digit is part of the count; alone it moves to the start of the line.
         let digit = key.to_digit(10).and_then(|d| usize::try_from(d).ok());
         if let Some(digit) = digit.filter(|&d| d > 0 || self.count.is_some()) {
-            self.count = Some(self.count.unwrap_or(0) * 10 + digit);
+            self.count = Some((self.count.unwrap_or(0) * 10 + digit).min(MAX_COUNT));
             return None;
         }
         let count = self.count.take().unwrap_or(1);
@@ -93,7 +96,7 @@ impl Vi {
             return None;
         };
         if let Some((operator, first)) = self.operator.take() {
-            self.operate(operator, action, first * count, line, cursor, kill);
+            self.operate(operator, action, (first * count).min(MAX_COUNT), line, cursor, kill);
         } else {
             match action {
                 ViDelete | ViChange | ViYank => self.operator = Some((action, count)),
@@ -133,12 +136,11 @@ impl Vi {
             ViAppendEol => (self.command, *cursor) = (false, line_end(line, here)),
             ViInsertBeg => (self.command, *cursor) = (false, line_start(line, here)),
             DeleteChar => {
-                let end = (0..count).fold(here, |at, _| after(line, at).min(line_end(line, here)));
+                let end = repeat(count, here, |at| after(line, at).min(line_end(line, here)));
                 cut(line, cursor, kill, here, end);
             }
             BackwardDeleteChar => {
-                let start =
-                    (0..count).fold(here, |at, _| before(line, at).max(line_start(line, here)));
+                let start = repeat(count, here, |at| before(line, at).max(line_start(line, here)));
                 cut(line, cursor, kill, start, here);
             }
             KillLine => cut(line, cursor, kill, here, line_end(line, here)),
@@ -220,7 +222,21 @@ fn motion(action: Action, count: usize, line: &str, at: usize) -> Option<(usize,
         }
         _ => return None,
     };
-    Some(((0..count).fold(at, |place, _| step(line, place)), action == ViEndWord))
+    Some((repeat(count, at, |place| step(line, place)), action == ViEndWord))
+}
+
+/// Applies `step` to `at` up to `count` times; stops when it no longer moves, so a big count costs
+/// one pass over the line.
+fn repeat(count: usize, at: usize, step: impl Fn(usize) -> usize) -> usize {
+    let mut place = at;
+    for _ in 0..count {
+        let next = step(place);
+        if next == place {
+            break;
+        }
+        place = next;
+    }
+    place
 }
 
 /// Moves the cursor off the end of the line: in command mode it sits on a character.
