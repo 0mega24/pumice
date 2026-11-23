@@ -25,6 +25,11 @@ pub(crate) fn watch_resize() {
     RESIZED.store(false, Ordering::Relaxed);
 }
 
+/// Has the terminal changed its size since `take_resize`?
+pub(crate) fn resize_pending() -> bool {
+    RESIZED.load(Ordering::Relaxed)
+}
+
 /// Did the terminal change its size since the last call?
 pub(crate) fn take_resize() -> bool {
     RESIZED.swap(false, Ordering::Relaxed)

@@ -220,15 +220,22 @@ enum Key {
 /// How long a lone ESC waits for the rest of a sequence, in milliseconds.
 const ESC_WAIT: u8 = 50;
 
+/// How long the wait for a key lasts before it looks for a resize again, in milliseconds. A
+/// `SIGWINCH` that comes between the check and the wait gives no interruption; this bounds the delay.
+const RESIZE_POLL: u8 = 250;
+
 /// Reads a key. A resize of the terminal draws `prompt`, `line` and `cursor` again and waits for
 /// the key.
 fn next_key(screen: &mut Screen, prompt: &str, line: &str, cursor: usize) -> io::Result<Key> {
     loop {
-        match read_key() {
-            Err(err) if err.kind() == io::ErrorKind::Interrupted && screen::take_resize() => {
-                screen.resize(prompt, line, cursor)?;
-            }
-            result => return result,
+        if screen::take_resize() {
+            screen.resize(prompt, line, cursor)?;
+        }
+        match poll_stdin(RESIZE_POLL) {
+            Ok(true) => return read_key(),
+            Ok(false) => {}
+            Err(err) if err.kind() == io::ErrorKind::Interrupted && screen::resize_pending() => {}
+            Err(err) => return Err(err),
         }
     }
 }
