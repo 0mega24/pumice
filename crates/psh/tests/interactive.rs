@@ -276,7 +276,7 @@ const VI_ROWS: &[Row] = &[
     ("", &[("", "$ "), ("set -o vi\recho one two\x1bbbdw\r", "\r\ntwo\r\n")], 0),
     ("", &[("", "$ "), ("set -o vi\recho one two\x1bbbcwx\x1b\r", "\r\nx two\r\n")], 0),
     ("", &[("", "$ "), ("set -o vi\recho one two\x1bbbdwu\r", "\r\none two\r\n")], 0),
-    ("", &[("", "$ "), ("set -o vi\recho ba\x1b0wxp\r", "\r\nab\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho yx\x1b0wxp\r", "\r\nxy\r\n")], 0),
     // k and j walk the history, `/` searches it back; Enter in command mode runs the line.
     (
         "",
@@ -347,8 +347,8 @@ fn kitty_keys_decode_to_the_keys_of_the_tables() {
         &[
             ("", "\x1b[?u"),
             ("\x1b[?0u", "\x1b[>1u$ "),
-            ("cho\x1b[97;5ue\x1b[101;5u x\r", "\r\n\x1b[<u"),
-            ("", "x\r\n\x1b[>1u$ "),
+            ("rintf\x1b[97;5up\x1b[101;5u x\r", "\r\n\x1b[<u"),
+            ("", "x\x1b[>1u$ "),
             ("echo a\x1b[105;5ub\r", "\r\n\x1b[<u"),
             ("", "ab\r\n"),
         ],
