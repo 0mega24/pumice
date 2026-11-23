@@ -42,7 +42,7 @@ Each worktree builds in its own `target/`. Do not set `CARGO_TARGET_DIR`. The de
 | `Makefile` | Check targets. Lint config: `Cargo.toml [workspace.lints]`, `clippy.toml`, `rustfmt.toml`, `deny.toml`, `typos.toml`, `.cargo/mutants.toml`. |
 | `flake.nix` | Dev shell, packages (native and static musl), checks. |
 | `spec/decisions/` | Numbered decision records (NNNN-slug.md). |
-| `docs/` | `roadmap.md` (M1-M7), `v1-checklist.md` (feature and proof test), `progress.md`, `known-issues.md`, `briefs/`, `model-routing.md`. |
+| `docs/` | `roadmap.md` (M1-M7), `v1-checklist.md` (feature and proof test), `review.md` (PR flow and review), `progress.md`, `known-issues.md`, `briefs/`, `model-routing.md`. |
 
 ## Rules for this repo
 
@@ -84,8 +84,11 @@ A decision record is necessary before you:
 
 ## Orchestration (project part)
 
-- Merge check: `make check MUTANTS_JOBS=8 && nix build .#psh`, on dev-02 before each merge. GitHub CI runs the same on each push
-  to `main` (0025); a red run after a merge gets a fix commit.
+- Changes reach `main` only through a pull request; nobody pushes to `main`. The flow, the review and its
+  checklist are in docs/review.md.
+- Merge check: CI on the PR (`ci-passed`), which runs `make check` and `nix build .#psh` on the merge result
+  (0025). The worker runs `make check MUTANTS_JOBS=8 && nix build .#psh` on dev-02 before it reports. A red
+  run on `main` gets a fix PR.
 - Worktrees: one `tdm` space per topic and per worker (`tdm new <id> pumice`), branch `<id>`. Builds and
   workers run on dev-02.
 - Workers also run `make mutants` (zero missed in the critical modules) once, at the end.
