@@ -116,18 +116,34 @@ pub(crate) struct Pty {
 const PTY_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 
 impl Pty {
-    /// Starts `psh` with no operands in `dir`, with `HOME` set to it and `ENV` set to
-    /// `$HOME/env` (not expanded).
+    /// Starts `psh` with no operands in `dir`, with `HOME` set to it, `ENV` set to `$HOME/env`
+    /// (not expanded) and `PSH` set to its path. The terminal is the controlling terminal of a
+    /// new session, as for a login shell, so that job control works.
     pub(crate) fn start(dir: &TempDir) -> Self {
+        use std::os::unix::process::CommandExt;
+
         let pty = nix::pty::openpty(None, None).expect("open a pseudo-terminal");
         let slave = fs::File::from(pty.slave);
-        let child = Command::new(PSH)
+        let mut command = Command::new(PSH);
+        #[expect(unsafe_code, reason = "the child makes the terminal its controlling terminal")]
+        // SAFETY: setsid and ioctl are async-signal-safe and touch no memory of the parent.
+        unsafe {
+            command.pre_exec(|| {
+                nix::unistd::setsid()?;
+                if nix::libc::ioctl(0, nix::libc::TIOCSCTTY, 0) == -1 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+        let child = command
             .stdin(slave.try_clone().expect("copy the slave"))
             .stdout(slave.try_clone().expect("copy the slave"))
             .stderr(slave)
             .current_dir(&dir.0)
             .env("HOME", &dir.0)
             .env("ENV", "$HOME/env")
+            .env("PSH", PSH)
             .env_remove("PS1")
             .env_remove("PS2")
             .spawn()

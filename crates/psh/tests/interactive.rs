@@ -15,7 +15,7 @@ type Row = (&'static str, &'static [(&'static str, &'static str)], i32);
 const ROWS: &[Row] = &[
     // A non-root user gets the default prompt; a line runs and the next prompt follows.
     ("", &[("", "$ "), ("echo hi\r", "\r\nhi\r\n$ ")], 0),
-    ("", &[("", "$ "), ("echo $-\r", "\r\ni\r\n")], 0),
+    ("", &[("", "$ "), ("echo $-\r", "\r\nmi\r\n")], 0),
     // PS1 is expanded at each prompt; PS2 follows each line that does not end the command.
     ("", &[("", "$ "), ("x=1 PS1='<$x> ' PS2='$x> '\r", "<1> "), ("x=2\r", "<2> ")], 0),
     (
@@ -62,6 +62,89 @@ const ROWS: &[Row] = &[
     ),
     // A command runs with the terminal in its old mode (canonical, echo).
     ("", &[("", "$ "), ("stty -a\r", " icanon")], 0),
+    // Job control (XCU 2.11): Ctrl-Z stops the job in the foreground, `jobs` lists it, `bg` and
+    // `fg` continue it, Ctrl-C ends it and stops the command line. A stop does not stop the line.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("sh -c 'echo go; exec sleep 5'; echo next $?\r", "go\r\n"),
+            (
+                "\x1a",
+                "\r\n[1] + Stopped                    sh -c 'echo go; exec sleep 5'\r\nnext 148\r\n$ ",
+            ),
+            ("jobs %?go\r", "[1] + Stopped                    sh -c 'echo go; exec sleep 5'\r\n$ "),
+            ("bg %1\r", "[1] sh -c 'echo go; exec sleep 5'\r\n$ "),
+            ("jobs\r", "[1] + Running                    sh -c 'echo go; exec sleep 5'\r\n$ "),
+            ("fg\r", "\r\nsh -c 'echo go; exec sleep 5'\r\n"),
+            ("\x03", "$ "),
+            ("echo $?; jobs; fg\r", "130\r\npsh: line 1: fg: No current job\r\n"),
+        ],
+        2,
+    ),
+    // A job that ends is reported before the next prompt, and at once with `set -b`, also while a
+    // line is typed; the line stays.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("sleep 5 & kill -9 %1; wait\r", "[1] + Killed                     sleep 5\r\n$ "),
+        ],
+        0,
+    ),
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("set -b; sleep 0.3 &\r", "$ "),
+            ("echo ke", "[1] + Done                       sleep 0.3\r\n$ "),
+            ("pt\r", "kept"),
+        ],
+        0,
+    ),
+    // A trap of a signal at the prompt runs at once and keeps the line; during a command in the
+    // foreground it waits until the command ends (XCU 2.11).
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("trap 'echo got' USR1; (sleep 0.3; kill -USR1 $$) &\r", "$ "),
+            ("echo ke", "got\r\n"),
+            ("pt\r", "kept"),
+        ],
+        0,
+    ),
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("trap 'echo t' USR1; (sleep 0.2; kill -USR1 $$) & sleep 0.5; echo s$?\r", "t\r\ns0"),
+        ],
+        0,
+    ),
+    // `exit` with a stopped job only warns; the next one ends the shell.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("sh -c 'echo go; exec sleep 5'\r", "go\r\n"),
+            ("\x1a", "Stopped"),
+            ("exit\r", "You have stopped jobs.\r\n$ "),
+        ],
+        0,
+    ),
+    // The terminal gets the mode of the shell back when a job stops, and the terminal goes back
+    // to the group that had it when job control ends.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("sh -c 'stty -icanon; kill -TSTP $$'\r", "Stopped"),
+            ("stty -a\r", " icanon"),
+        ],
+        0,
+    ),
+    ("", &[("", "$ "), ("set +m; \"$PSH\" -c 'set -m'; echo back\r", "back\r\n$ ")], 0),
     // The file that ENV names, after expansion, runs before the first prompt.
     ("x=from-env PS1='env> '", &[("", "env> "), ("echo $x\r", "from-env")], 0),
 ];
