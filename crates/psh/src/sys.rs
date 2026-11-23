@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use nix::errno::Errno;
 use nix::fcntl::{FcntlArg, FdFlag, OFlag, fcntl, open};
+pub(crate) use nix::libc::{SIGINT, SIGQUIT, SIGTERM};
 pub(crate) use nix::sys::resource::Resource;
 use nix::sys::resource::{RLIM_INFINITY, UsageWho, getrlimit, getrusage, setrlimit};
 use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction, signal};
@@ -91,9 +92,7 @@ pub(crate) fn init() {
 /// Makes the process ignore SIGINT and SIGQUIT, as an asynchronous list does when job control is
 /// off (XCU 2.11).
 pub(crate) fn ignore_interrupts() {
-    for (number, sig) in
-        [(nix::libc::SIGINT, Signal::SIGINT), (nix::libc::SIGQUIT, Signal::SIGQUIT)]
-    {
+    for (number, sig) in [(SIGINT, Signal::SIGINT), (SIGQUIT, Signal::SIGQUIT)] {
         // Reads what the parent left before the shell changes it: only that stays fixed, so a
         // `trap` of the list can still reset the signal.
         note_start(number);
@@ -556,9 +555,9 @@ pub(crate) fn error_text(err: &io::Error) -> String {
         .map_or_else(|| err.to_string(), |code| Errno::from_raw(code).desc().to_owned())
 }
 
-/// True when standard input is a terminal.
-pub(crate) fn stdin_is_terminal() -> bool {
-    isatty(io::stdin()).unwrap_or(false)
+/// The value of `PS1` when it is not set: `# ` for the superuser, `$ ` for others (XCU 2.5.3).
+pub(crate) fn default_ps1() -> &'static [u8] {
+    if nix::unistd::geteuid().is_root() { b"# " } else { b"$ " }
 }
 
 /// Reads at most `buf.len()` bytes from standard input, with no buffer of the shell in between, so

@@ -6,7 +6,7 @@
 mod common;
 
 use common::{psh_stdin, stderr, stdout};
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 const VERSION: &str = concat!("psh (pumice) ", env!("CARGO_PKG_VERSION"), "\n");
 
@@ -32,7 +32,7 @@ fn invocation() {
         (&[], b"echo a\nif true\n", "a\n", 2, "syntax error"),
         (&[], b"echo a\necho \xff\n", "a\n", 2, "psh: line 2: "),
         (&[], b"echo a\necho \xff\n", "a\n", 2, "not valid UTF-8"),
-        (&["-i"], b"echo a\n", "", 2, "psh: interactive mode is not available yet\n"),
+        (&["-i"], b"fi\necho $?\n", "2\n", 0, "$ psh: line 1: syntax error"),
         (&["-"], b"echo x\n", "x\n", 0, ""),
         (&["--"], b"echo y\n", "y\n", 0, ""),
         (&["-c", "--", "echo hi"], b"", "hi\n", 0, ""),
@@ -62,19 +62,6 @@ fn invocation() {
         assert_eq!(out.status.code(), Some(want_status), "status of {what}");
         assert!(stderr(&out).contains(want_err), "stderr of {what}: {}", stderr(&out));
     }
-}
-
-#[test]
-fn terminal_on_stdin_is_an_error() {
-    let Ok(out) = Command::new("script")
-        .args(["-qec", common::PSH, "/dev/null"])
-        .stdin(Stdio::null())
-        .output()
-    else {
-        return; // `script` is not installed
-    };
-    assert!(stdout(&out).contains("interactive mode is not available yet"), "{}", stdout(&out));
-    assert_eq!(out.status.code(), Some(2), "status");
 }
 
 #[test]

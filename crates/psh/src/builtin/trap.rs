@@ -3,7 +3,7 @@
 use crate::builtin::vars::quote;
 use crate::builtin::write_out;
 use crate::script;
-use crate::shell::{Exec, Shell, child_status, report};
+use crate::shell::{Exec, Flow, Shell, child_status, report};
 use crate::sys::{self, Disposition};
 
 /// `trap [action condition...]`: with no operand, writes the traps as commands that set them
@@ -98,12 +98,16 @@ fn list(sh: &Shell, src: &str, offset: usize, print: bool, names: &[Vec<u8>]) ->
 /// Runs the actions of the signals that arrived. `$?` is the same after each action as before
 /// it. An `exit` or `return` in an action goes up to the caller. While an action runs, a new
 /// signal waits for the loop of the outer call: nested actions would overflow the stack in a storm.
-pub(crate) fn run_pending(sh: &mut Shell) -> Result<(), crate::shell::Flow> {
+pub(crate) fn run_pending(sh: &mut Shell) -> Result<(), Flow> {
     if sh.trap_status.is_some() {
         return Ok(());
     }
     while let Some(number) = sys::take_signal() {
         let Some(action) = sh.traps.get(&number).filter(|action| !action.is_empty()) else {
+            // An interactive shell gives up the rest of the command line, as dash does.
+            if number == sys::SIGINT && sh.options.interactive {
+                return Err(Flow::Error(130));
+            }
             continue;
         };
         let text = String::from_utf8_lossy(action).into_owned();
@@ -128,6 +132,7 @@ fn run_action(sh: &mut Shell, text: String, status: u8) -> Exec {
 /// parent (XCU 2.12). A `break` does not reach the loops of the parent. Gives the exit status of
 /// the child, after its `EXIT` trap.
 pub(crate) fn in_child(sh: &mut Shell, body: impl FnOnce(&mut Shell) -> Exec) -> u8 {
+    set_interactive(sh, false);
     sh.parent_traps.clone_from(&sh.traps);
     sh.loop_depth = 0;
     sh.traps.retain(|&number, action| {
@@ -156,5 +161,28 @@ pub(crate) fn exit(sh: &mut Shell, result: Exec) -> u8 {
     match run_action(sh, String::from_utf8_lossy(&action).into_owned(), status) {
         Ok(_) => status,
         flow => child_status(flow),
+    }
+}
+
+/// The dispositions of an interactive shell for the signals that have no trap: SIGINT is caught,
+/// so that it stops the command line, and SIGQUIT and SIGTERM are ignored (XCU 2.11).
+const INTERACTIVE: [(i32, Disposition); 3] = [
+    (sys::SIGINT, Disposition::Catch),
+    (sys::SIGQUIT, Disposition::Ignore),
+    (sys::SIGTERM, Disposition::Ignore),
+];
+
+/// In an interactive shell, sets the signals of `INTERACTIVE` that have no trap to their
+/// interactive disposition (`on`), or back to the default for a child (XCU 2.11).
+// shortcut: `trap - INT` (or QUIT, TERM) gives the default action, not the interactive one; I2
+// sets the signals again for job control.
+pub(crate) fn set_interactive(sh: &Shell, on: bool) {
+    if !sh.options.interactive {
+        return;
+    }
+    for (number, disposition) in INTERACTIVE {
+        if !sh.traps.contains_key(&number) {
+            sys::set_disposition(number, if on { disposition } else { Disposition::Default });
+        }
     }
 }

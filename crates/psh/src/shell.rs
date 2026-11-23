@@ -181,7 +181,8 @@ impl Shell {
     /// Takes the variables of the environment `entries` (`name=value`) as exported variables.
     /// An entry with no `=` or with a name that is not valid is not a variable. Then sets the
     /// variables that dash sets at startup: `IFS` gets its default value, also when the
-    /// environment has one (XCU 2.5.3), and `OPTIND`, `PPID` and `PWD`.
+    /// environment has one (XCU 2.5.3), `OPTIND`, `PPID` and `PWD`, and the prompts that are not
+    /// set.
     pub(crate) fn import_env<'a>(&mut self, entries: impl Iterator<Item = &'a [u8]>) {
         for entry in entries {
             let Some(at) = entry.iter().position(|&b| b == b'=') else {
@@ -208,8 +209,10 @@ impl Shell {
             // At startup no variable is read-only, so these assignments can not fail.
             let _ = self.set_var(name, value);
         }
-        if self.var(b"PS4").is_none() {
-            let _ = self.set_var(b"PS4", b"+ ".to_vec());
+        for (name, value) in [(&b"PS1"[..], sys::default_ps1()), (b"PS2", b"> "), (b"PS4", b"+ ")] {
+            if self.var(name).is_none() {
+                let _ = self.set_var(name, value.to_vec());
+            }
         }
     }
 
@@ -253,21 +256,22 @@ impl Shell {
 #[derive(Debug, Default, Clone, Copy)]
 #[expect(clippy::struct_excessive_bools, reason = "one flag per option of `set`")]
 pub(crate) struct Options {
-    pub(crate) allexport: bool, // -a: each assigned variable is exported
-    pub(crate) notify: bool,    // -b
-    pub(crate) noclobber: bool, // -C: `>` does not overwrite a file
-    pub(crate) errexit: bool,   // -e
-    pub(crate) noglob: bool,    // -f
-    pub(crate) hashall: bool,   // -h
-    pub(crate) monitor: bool,   // -m
-    pub(crate) noexec: bool,    // -n
-    pub(crate) nounset: bool,   // -u: the expansion of an unset parameter is an error
-    pub(crate) verbose: bool,   // -v
-    pub(crate) xtrace: bool,    // -x
-    pub(crate) pipefail: bool,  // -o pipefail: has no letter, as in dash
-    pub(crate) ignoreeof: bool, // -o ignoreeof: interactive only
-    pub(crate) nolog: bool,     // -o nolog: interactive only
-    pub(crate) vi: bool,        // -o vi: interactive only
+    pub(crate) allexport: bool,   // -a: each assigned variable is exported
+    pub(crate) notify: bool,      // -b
+    pub(crate) noclobber: bool,   // -C: `>` does not overwrite a file
+    pub(crate) errexit: bool,     // -e
+    pub(crate) noglob: bool,      // -f
+    pub(crate) hashall: bool,     // -h
+    pub(crate) interactive: bool, // -i
+    pub(crate) monitor: bool,     // -m
+    pub(crate) noexec: bool,      // -n
+    pub(crate) nounset: bool,     // -u: the expansion of an unset parameter is an error
+    pub(crate) verbose: bool,     // -v
+    pub(crate) xtrace: bool,      // -x
+    pub(crate) pipefail: bool,    // -o pipefail: has no letter, as in dash
+    pub(crate) ignoreeof: bool,   // -o ignoreeof: interactive only
+    pub(crate) nolog: bool,       // -o nolog: interactive only
+    pub(crate) vi: bool,          // -o vi: interactive only
 }
 
 /// One option of `set` (XCU 2.14).
@@ -298,7 +302,7 @@ const OPTS: &[Opt] = &[
     opt!("errexit", Some(b'e'), errexit),
     opt!("noglob", Some(b'f'), noglob),
     opt!("ignoreeof", None, ignoreeof),
-    opt!("interactive"),
+    opt!("interactive", Some(b'i'), interactive),
     opt!("monitor", Some(b'm'), monitor),
     opt!("noexec", Some(b'n'), noexec),
     opt!("stdin"),
@@ -386,8 +390,9 @@ pub(crate) enum Flow {
     /// in dash.
     Return(u8),
 
-    /// An error of a special built-in, or a syntax error in the text of `eval` or `.`: the shell
-    /// exits with this status, unless `command` runs the built-in (XCU 2.8.1).
+    /// An error of XCU 2.8.1 that ends a non-interactive shell with this status: a syntax,
+    /// expansion or assignment error, or an error of a special built-in. `command` before the
+    /// built-in that meets it, and an interactive shell, go on after it.
     Error(u8),
 }
 
@@ -414,8 +419,8 @@ pub(crate) fn report_line(line: usize, message: impl Display) {
     drop(writeln!(io::stderr(), "psh: line {line}: {message}"));
 }
 
-/// Reports a feature that the shell does not have yet. The shell exits with status 2.
+/// Reports a feature that the shell does not have yet. A non-interactive shell exits with status 2.
 pub(crate) fn unsupported<T>(src: &str, offset: usize, feature: &str) -> Result<T, Flow> {
     report(src, offset, format_args!("{feature}: not supported yet"));
-    Err(Flow::Exit(2))
+    Err(Flow::Error(2))
 }

@@ -1,39 +1,42 @@
 //! The run loop: reads and runs one complete command at a time (XCU 2.10).
 
 use std::borrow::Cow;
+use std::ffi::OsStr;
 use std::io::{self, Write};
+use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
+use psh_editor::{Editor, Input};
 use psh_syntax::{ErrorKind, Span, TokenKind};
 
 use crate::builtin::trap;
-use crate::exec::run_list;
+use crate::exec::{expand_var, run_list};
 use crate::shell::{Exec, Flow, Shell, report_line};
 use crate::sys;
 
 /// Runs the script `src`. Gives the exit status of the shell. A syntax error stops the script
 /// with status 2 after the commands before it have run (XCU 2.8.1).
 pub(crate) fn run(sh: &mut Shell, src: &str) -> u8 {
-    let result = run_loop(sh, &mut Cow::Borrowed(src), true, true);
+    let result = run_loop(sh, &mut Cow::Borrowed(src), true, true, None);
     trap::exit(sh, result)
 }
 
 /// Runs the text of `-c`, like [`run`]. `set -v` does not show it: dash shows only text that it
 /// reads from a file or from standard input.
 pub(crate) fn run_command_string(sh: &mut Shell, src: &str) -> u8 {
-    let result = run_loop(sh, &mut Cow::Borrowed(src), true, false);
+    let result = run_loop(sh, &mut Cow::Borrowed(src), true, false, None);
     trap::exit(sh, result)
 }
 
 /// Runs the text of `eval` in the shell `sh`. Gives the status of the last command, or 0
 /// when there is none. A syntax error is an error of the built-in (XCU 2.8.1).
 pub(crate) fn run_text(sh: &mut Shell, text: String) -> Exec {
-    run_loop(sh, &mut Cow::Owned(text), true, false)
+    run_loop(sh, &mut Cow::Owned(text), true, false, None)
 }
 
 /// Runs the text of the file of `.`, like [`run_text`], but `set -v` shows it.
 pub(crate) fn run_sourced(sh: &mut Shell, text: String) -> Exec {
-    run_loop(sh, &mut Cow::Owned(text), true, true)
+    run_loop(sh, &mut Cow::Owned(text), true, true, None)
 }
 
 /// Runs the script file `path` in the new shell `sh`. Gives 127 when the file is not found, 126 when it
@@ -57,10 +60,38 @@ pub(crate) fn run_file(sh: &mut Shell, path: &Path) -> u8 {
 
 /// Runs the script on standard input. Reads one line at a time and runs a command as soon as it is
 /// complete, so that a command that reads standard input gets the rest of the script (XCU 3 `sh`,
-/// INPUT FILES). Gives the exit status of the shell.
+/// INPUT FILES). An interactive shell first runs the file that `ENV` names, reads with the editor
+/// when standard input is a terminal, and goes on after an error (XCU 2.8.1). Gives the exit
+/// status of the shell: at the end of input, the status of the last command.
 pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
-    let result = run_loop(sh, &mut Cow::Owned(String::new()), false, true);
-    trap::exit(sh, result)
+    let interactive = sh.options.interactive;
+    let mut editor = (interactive && sys::is_tty(0)).then(Editor::default);
+    let mut result = Ok(0);
+    if interactive {
+        trap::set_interactive(sh, true);
+        result = source_env(sh);
+    }
+    loop {
+        match result {
+            Err(Flow::Error(status)) if interactive => sh.status = status,
+            Ok(_) => {}
+            flow => return trap::exit(sh, flow),
+        }
+        result = run_loop(sh, &mut Cow::Owned(String::new()), false, true, editor.as_mut());
+        if result.is_ok() {
+            return trap::exit(sh, Ok(sh.status));
+        }
+    }
+}
+
+/// Runs the file that `ENV` names, after expansion, as `.` does (XCU 2.5.3). A file that can not
+/// be read is passed over, as in dash.
+fn source_env(sh: &mut Shell) -> Exec {
+    let path = expand_var(sh, b"ENV");
+    match std::fs::read(Path::new(OsStr::from_bytes(&path))).map(String::from_utf8) {
+        Ok(Ok(text)) => run_sourced(sh, text),
+        _ => Ok(0),
+    }
 }
 
 /// The text of an alias value that replaced a word of the command that is read (0026).
@@ -116,9 +147,16 @@ fn substitute(sh: &Shell, src: &mut String, done: &mut Vec<Substituted>, span: S
 }
 
 /// Parses and runs the commands of `src` one at a time. `eof` is true when `src` is already the
-/// whole script; otherwise an incomplete command makes the loop read one more line. With `show`,
-/// `set -v` writes the lines before the command that ends in them runs.
-fn run_loop(sh: &mut Shell, src: &mut Cow<'_, str>, mut eof: bool, show: bool) -> Exec {
+/// whole script; otherwise an incomplete command makes the loop read one more line, from `editor`
+/// or from standard input. With `show`, `set -v` writes the lines before the command that ends in
+/// them runs.
+fn run_loop(
+    sh: &mut Shell,
+    src: &mut Cow<'_, str>,
+    mut eof: bool,
+    show: bool,
+    mut editor: Option<&mut Editor>,
+) -> Exec {
     let mut offset = 0;
     let mut shown = 0;
     let mut status = 0;
@@ -134,9 +172,10 @@ fn run_loop(sh: &mut Shell, src: &mut Cow<'_, str>, mut eof: bool, show: bool) -
         // The parser ends a word at a final `\<newline>`, but the next line may continue it.
         let continued =
             next.tokens.last().is_some_and(|token| token.kind == TokenKind::LineContinuation);
-        match (next.errors.first(), next.command) {
-            _ if continued && !eof => {}
-            (Some(err), _) if err.kind == ErrorKind::Incomplete && !eof => {}
+        // The next line continues the command (`PS2`) or starts one (`PS1`).
+        let more = match (next.errors.first(), next.command) {
+            _ if continued && !eof => true,
+            (Some(err), _) if err.kind == ErrorKind::Incomplete && !eof => true,
             (Some(err), _) => {
                 report_line(err.line, format_args!("syntax error: {}", err.message));
                 return Err(Flow::Error(2));
@@ -158,17 +197,55 @@ fn run_loop(sh: &mut Shell, src: &mut Cow<'_, str>, mut eof: bool, show: bool) -
                 }
                 return Ok(status);
             }
-            (None, None) => {}
-        }
-        match read_line(src.to_mut()) {
-            Ok(0) => eof = true,
-            Ok(_) => {}
-            Err(message) => {
-                report_line(src.matches('\n').count() + 1, message);
-                return Err(Flow::Exit(2));
-            }
+            (None, None) => false,
+        };
+        if read_next(sh, editor.as_deref_mut(), src.to_mut(), more)? == 0 {
+            eof = true;
         }
     }
+}
+
+/// Appends the next line of input, with its newline, to `src`: from `editor`, or from standard
+/// input after the prompt of an interactive shell. The prompt is `PS2` when `more`, else `PS1`
+/// (XCU 2.5.3). Ctrl-C discards the command. Gives the number of bytes added, 0 at the end.
+fn read_next(
+    sh: &mut Shell,
+    editor: Option<&mut Editor>,
+    src: &mut String,
+    more: bool,
+) -> Result<usize, Flow> {
+    // shortcut: no `!` (history number) in `PS1`; the history of I3 adds it.
+    let prompt = if sh.options.interactive {
+        expand_var(sh, if more { b"PS2" } else { b"PS1" })
+    } else {
+        Vec::new()
+    };
+    let read = match editor {
+        None => {
+            // A prompt that can not be written has nowhere else to go.
+            drop(io::stderr().write_all(&prompt));
+            read_line(src)
+        }
+        Some(editor) => match editor.read(&String::from_utf8_lossy(&prompt)) {
+            Ok(Input::Line(text)) => {
+                src.push_str(&text);
+                src.push('\n');
+                Ok(text.len() + 1)
+            }
+            Ok(Input::Eof) => Ok(0),
+            Ok(Input::Interrupt) => {
+                // shortcut: a trapped signal at the prompt also discards the line; I2 waits for
+                // signals with `poll` and runs the trap.
+                trap::run_pending(sh)?;
+                return Err(Flow::Error(130));
+            }
+            Err(err) => Err(format!("terminal: {}", sys::error_text(&err))),
+        },
+    };
+    read.map_err(|message| {
+        report_line(src.matches('\n').count() + 1, message);
+        Flow::Exit(2)
+    })
 }
 
 /// With `set -v`, writes the text of `src` from `shown` to `end` to standard error. Moves `shown`

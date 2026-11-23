@@ -43,6 +43,7 @@ name = "psh"
 version = "0.1.0"
 dependencies = [
  "nix",
+ "psh-editor",
  "psh-syntax",
 ]
 

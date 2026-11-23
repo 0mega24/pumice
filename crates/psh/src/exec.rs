@@ -225,7 +225,7 @@ fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
             // dash rejects these names when it parses the definition.
             if Builtin::find(definition.name.as_bytes()).is_some_and(Builtin::is_special) {
                 report(src, definition.span.start, "syntax error: Bad function name");
-                return Err(Flow::Exit(2));
+                return Err(Flow::Error(2));
             }
             if sh.options.hashall {
                 hash_commands(sh, &definition.body);
@@ -434,7 +434,7 @@ fn run_for(sh: &mut Shell, src: &str, clause: &ForClause) -> Exec {
     for word in words {
         if sh.set_var(clause.name.as_bytes(), word).is_err() {
             report(src, clause.name_span.start, format_args!("{}: is read only", clause.name));
-            return Err(Flow::Exit(2));
+            return Err(Flow::Error(2));
         }
         match pass(run_list(sh, src, &clause.body))? {
             Pass::Done(body) => status = body,
@@ -641,7 +641,7 @@ fn trace(sh: &mut Shell, assignments: &[&Assignment], argv: &[Vec<u8>]) {
     if !sh.options.xtrace {
         return;
     }
-    let mut line = ps4(sh);
+    let mut line = expand_var(sh, b"PS4");
     let assigned = assignments.iter().map(|a| {
         let name = a.name.as_bytes();
         [name, b"=", sh.var(name).unwrap_or_default()].concat()
@@ -653,17 +653,18 @@ fn trace(sh: &mut Shell, assignments: &[&Assignment], argv: &[Vec<u8>]) {
     drop(io::stderr().write_all(&line));
 }
 
-/// The value of `PS4`, expanded as in a here-document. Gives it as it is when it does not parse.
-/// The trace is off while it expands, so that a command in `PS4` does not trace itself.
-fn ps4(sh: &mut Shell) -> Vec<u8> {
-    let text = String::from_utf8_lossy(sh.var(b"PS4").unwrap_or_default()).into_owned();
+/// The value of the variable `name` (`PS1`, `PS2`, `PS4`, `ENV`), expanded as in a here-document.
+/// Gives it as it is when it does not parse. The trace is off while it expands, so that a command
+/// in `PS4` does not trace itself.
+pub(crate) fn expand_var(sh: &mut Shell, name: &[u8]) -> Vec<u8> {
+    let text = String::from_utf8_lossy(sh.var(name).unwrap_or_default()).into_owned();
     let Ok(word) = psh_syntax::parse_arithmetic(&text) else {
         return text.into_bytes();
     };
-    sh.options.xtrace = false;
-    let prefix = expand_body(sh, &text, &word.parts).unwrap_or_default();
-    sh.options.xtrace = true;
-    prefix
+    let trace = std::mem::replace(&mut sh.options.xtrace, false);
+    let value = expand_body(sh, &text, &word.parts).unwrap_or_default();
+    sh.options.xtrace = trace;
+    value
 }
 
 /// Runs `program` in a child with the redirections `redirects`, and waits for it. Gives its exit
@@ -678,6 +679,7 @@ pub(crate) fn run_program(
     replace: bool,
 ) -> u8 {
     let child = |shell: &mut Shell| {
+        trap::set_interactive(shell, false);
         if let Err(result) = redir::apply(shell, src, redirects, false) {
             return child_status(result);
         }
@@ -728,7 +730,7 @@ fn assign(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> Exec {
 
 fn read_only<T>(src: &str, assignment: &Assignment) -> Result<T, Flow> {
     report(src, assignment.span.start, format_args!("{}: is read only", assignment.name));
-    Err(Flow::Exit(2))
+    Err(Flow::Error(2))
 }
 
 /// An external command, made before the fork, so that the child allocates nothing for the exec.

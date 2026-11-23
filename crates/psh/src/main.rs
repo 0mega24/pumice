@@ -42,8 +42,8 @@ struct Invocation<'a> {
     /// `-s`: the script is standard input, whatever the operands are.
     stdin: bool,
 
-    /// `-i`: the shell is interactive.
-    interactive: bool,
+    /// `-i` or `+i`: the shell is interactive or not, whatever its input is.
+    interactive: Option<bool>,
 
     /// The operands, after the options.
     operands: &'a [OsString],
@@ -62,6 +62,11 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
         Ok(inv) => inv,
         Err(status) => return status,
     };
+    // With no `-i`, a shell that reads commands from a terminal and writes errors to a terminal
+    // is interactive (XCU 3 `sh`).
+    let reads_stdin = !inv.command && (inv.stdin || inv.operands.is_empty());
+    sh.options.interactive =
+        inv.interactive.unwrap_or_else(|| reads_stdin && sys::is_tty(0) && sys::is_tty(2));
     match (inv.command, inv.operands.split_first()) {
         (true, Some((text, rest))) => {
             if let Some((name, params)) = rest.split_first() {
@@ -80,9 +85,6 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
             script::run_file(&mut sh, Path::new(file))
         }
         (false, _) => {
-            if inv.interactive || sys::stdin_is_terminal() {
-                return usage(format_args!("interactive mode is not available yet"));
-            }
             set_positional(&mut sh, inv.operands);
             script::run_stdin(&mut sh)
         }
@@ -118,7 +120,7 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
             match (letter, set) {
                 ('c', true) => inv.command = true,
                 ('s', true) => inv.stdin = true,
-                ('i', _) => inv.interactive = set,
+                ('i', _) => inv.interactive = Some(set),
                 ('o', _) => {
                     index += 1;
                     let name = args.get(index).map(|name| name.as_bytes());

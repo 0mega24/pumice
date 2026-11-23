@@ -24,7 +24,7 @@ pub(crate) fn expand(
 
 fn fail<T>(src: &str, offset: usize, message: &str) -> Result<T, Flow> {
     report(src, offset, format_args!("arithmetic expression: {message}"));
-    Err(Flow::Exit(2))
+    Err(Flow::Error(2))
 }
 
 /// Operators of the binary levels, loosest first. All are left to right.
