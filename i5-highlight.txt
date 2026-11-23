@@ -1,0 +1,1337 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ zzqq
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ zzqq
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-inter
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive^C
+$
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive^C
+$
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive^C
+$ ls do
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive^C
+$ ls docs/
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive^C
+$ ls docs/
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive^C
+$ ls docs/rea
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive^C
+$ ls docs/readme.txt
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive^C
+$ ls docs/readme.txt
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive^C
+$ ls docs/readme.txt
+docs/readme.txt
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive^C
+$ ls docs/readme.txt
+docs/readme.txt
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive^C
+$ ls docs/readme.txt
+docs/readme.txt
+$ ls docs/readme.txt
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive^C
+$ ls docs/readme.txt
+docs/readme.txt
+$ ls docs/readme.txt
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive^C
+$ ls docs/readme.txt
+docs/readme.txt
+$ ls docs/readme.txt
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive^C
+$ ls docs/readme.txt
+docs/readme.txt
+$ ls docs/readme.txt
+docs/notes.txt  docs/readme.txt
+$ ls docs/readme.txt
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive^C
+$ ls docs/readme.txt
+docs/readme.txt
+$ ls docs/readme.txt
+docs/notes.txt  docs/readme.txt
+$ ls docs/readme.txt
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive^C
+$ ls docs/readme.txt
+docs/readme.txt
+$ ls docs/readme.txt
+docs/notes.txt  docs/readme.txt
+$ ls docs/^Cadme.txt
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive^C
+$ ls docs/readme.txt
+docs/readme.txt
+$ ls docs/readme.txt
+docs/notes.txt  docs/readme.txt
+$ ls docs/^Cadme.txt
+$
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive^C
+$ ls docs/readme.txt
+docs/readme.txt
+$ ls docs/readme.txt
+docs/notes.txt  docs/readme.txt
+$ ls docs/^Cadme.txt
+$
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ echo 'two words' $HOME
+two words /tmp/tmp.cAfBXWda7v
+$ if^C
+$ echo hello
+hello
+$ echo hello
+hello
+$ is-interactive^C
+$ ls docs/readme.txt
+docs/readme.txt
+$ ls docs/readme.txt
+docs/notes.txt  docs/readme.txt
+$ ls docs/^Cadme.txt
+$
+>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
