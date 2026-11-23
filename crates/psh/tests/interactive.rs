@@ -507,6 +507,14 @@ const ASSIST_ROWS: &[(&str, &str)] = &[
     // Many matches: the common prefix, then the list on a second Tab.
     ("\x15ls docs/x\t", "docs/xa"),
     ("\t", "docs/xa1  docs/xa2\r\n$ "),
+    // A completed name is quoted for its word: `;`, a blank and a quote are not syntax. The row that
+    // runs the line shows that `x;id` is one file name.
+    ("\x15ls odd/x\t", "odd/x\\;id"),
+    ("\r", "odd/x;id"),
+    ("ls odd/a\t", "odd/a\\ b"),
+    ("\x15ls 'odd/a\t", "'odd/a b"),
+    ("\x15ls 'odd/q\t", "'odd/q'\x1b[0m\\'\x1b[33m'r"),
+    ("\x15ls \"odd/d\t", "\x1b[0m\\$\x1b[33mx"),
 ];
 
 #[test]
@@ -515,6 +523,10 @@ fn highlight_suggestion_and_completion() {
     fs::create_dir_all(dir.0.join("docs")).expect("folder");
     for name in ["readme.txt", "xa1", "xa2"] {
         fs::write(dir.0.join("docs").join(name), "").expect("file");
+    }
+    fs::create_dir_all(dir.0.join("odd")).expect("folder");
+    for name in ["x;id", "a b", "q'r", "d$x"] {
+        fs::write(dir.0.join("odd").join(name), "").expect("file");
     }
     let mut pty = Pty::start_as(&dir, PSH, &[("TERM", "xterm"), ("PSHZVAR", "1")]);
     type_(&mut pty, "", "$ ");

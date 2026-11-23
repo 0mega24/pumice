@@ -164,11 +164,10 @@ impl Host for Assist<'_> {
             let command = probe.last().is_some_and(|(range, style)| {
                 range.end == head.len() + 1 && matches!(style, Style::Command | Style::Unknown)
             });
-            if command && !word.contains('/') {
-                found = self.commands(word);
-            } else {
-                found = files(word);
-            }
+            let (value, quote) = unquote(word);
+            found =
+                if command && !value.contains('/') { self.commands(&value) } else { files(&value) };
+            found.iter_mut().for_each(|name| *name = quote.apply(name));
         }
         found.sort_unstable();
         found.dedup();
@@ -202,9 +201,67 @@ const fn kind_style(kind: TokenKind) -> Option<Style> {
     }
 }
 
+/// How the end of a word is quoted.
+#[derive(Clone, Copy)]
+enum Quote {
+    None,
+    Single,
+    Double,
+}
+
+impl Quote {
+    /// `name` as text that goes back in the word, so that the shell reads it as the name: in a quote
+    /// that is still open it starts with that quote (the word is written again as one quote), and
+    /// each character that is special there is escaped. A newline outside a quote goes in single
+    /// quotes, because a backslash before it is a line continuation (XCU 2.2.1).
+    fn apply(self, name: &str) -> String {
+        let mut out = String::from(match self {
+            Self::None => "",
+            Self::Single => "'",
+            Self::Double => "\"",
+        });
+        for c in name.chars() {
+            match (self, c) {
+                (Self::None, '\n') => out.push_str("'\n'"),
+                (Self::None, c) if c.is_whitespace() || "\\'\"`$;&|()<>*?[]{}#~!".contains(c) => {
+                    out.extend(['\\', c]);
+                }
+                (Self::Single, '\'') => out.push_str("'\\''"),
+                (Self::Double, '$' | '`' | '"' | '\\') => out.extend(['\\', c]),
+                _ => out.push(c),
+            }
+        }
+        out
+    }
+}
+
+/// The text that the shell reads from `word` (the quotes and backslashes taken out), and the quote
+/// that is open at its end (XCU 2.2).
+fn unquote(word: &str) -> (String, Quote) {
+    let (mut value, mut quote) = (String::new(), Quote::None);
+    let mut chars = word.chars();
+    while let Some(c) = chars.next() {
+        match (quote, c) {
+            (Quote::None, '\\') => value.extend(chars.next()),
+            (Quote::None, '\'') | (Quote::Double, '"') | (Quote::Single, '\'') => {
+                quote = if matches!(quote, Quote::None) { Quote::Single } else { Quote::None };
+            }
+            (Quote::None, '"') => quote = Quote::Double,
+            (Quote::Double, '\\') => match chars.clone().next() {
+                Some(next @ ('$' | '`' | '"' | '\\')) => {
+                    value.push(next);
+                    drop(chars.next());
+                }
+                _ => value.push(c),
+            },
+            _ => value.push(c),
+        }
+    }
+    (value, quote)
+}
+
 /// The files that `word` starts: the folder part of it, then the names in that folder that start
-/// with the rest; a folder ends with `/`. A name with a blank or a quote is not quoted: shortcut,
-/// quote it when the editor can tell the quoting of the word.
+/// with the rest; a folder ends with `/`. `word` is the text after the shell reads it.
 fn files(word: &str) -> Vec<String> {
     let prefix = word.rsplit_once('/').map_or(word, |(_, rest)| rest);
     let folder = word.strip_suffix(prefix).unwrap_or_default();
