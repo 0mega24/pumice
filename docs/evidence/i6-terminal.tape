@@ -18,11 +18,11 @@ Type `printf '#1700000000\necho from bash\n#1700000060\nls -l /tmp\n' > .bash_hi
 Show
 
 # The import adds the two lines; a second run adds none.
-Type "psh history import bash" Sleep 300ms Enter Sleep 1s
-Type "psh history import bash" Sleep 300ms Enter Sleep 1s
+Type `psh -c "history import bash"` Sleep 300ms Enter Sleep 1s
+Type `psh -c "history import bash"` Sleep 300ms Enter Sleep 1s
 
 # The error case: a name that is not a shell.
-Type "psh history import nushell" Sleep 300ms Enter Sleep 1s
+Type `psh -c "history import nushell"` Sleep 300ms Enter Sleep 1s
 
 # A new psh recalls the imported lines, newest first.
 Type "env -u PS1 psh" Sleep 300ms Enter Sleep 800ms

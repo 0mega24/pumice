@@ -1,7 +1,7 @@
 //! The history file that the interactive shells share (0011).
 
 use std::collections::HashSet;
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsStr;
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::os::unix::ffi::OsStrExt;
@@ -186,12 +186,12 @@ type Parser = fn(&[u8]) -> Vec<(u64, String)>;
 /// `psh history import zsh|bash|fish [file]`: appends the entries of an old history file to the
 /// history, oldest first, with the session `import`. An entry that an earlier import wrote (same
 /// time and text) is skipped, so a second run adds nothing. Gives the number of entries added.
-pub(crate) fn import(sh: &Shell, args: &[OsString]) -> Result<usize, String> {
+pub(crate) fn import(sh: &Shell, args: &[Vec<u8>]) -> Result<usize, String> {
     let var = |name: &[u8]| sh.var(name).filter(|v| !v.is_empty());
     let home = var(b"HOME").map(|home| PathBuf::from(OsStr::from_bytes(home)));
     let data = var(b"XDG_DATA_HOME").map(|dir| PathBuf::from(OsStr::from_bytes(dir)));
     let (kind, given) = args.split_first().ok_or("usage: history import zsh|bash|fish [file]")?;
-    let (parse, default): (Parser, _) = match kind.to_str() {
+    let (parse, default): (Parser, _) = match std::str::from_utf8(kind).ok() {
         Some("zsh") => (zsh, home.map(|h| h.join(".zsh_history"))),
         Some("bash") => (bash, home.map(|h| h.join(".bash_history"))),
         Some("fish") => (
@@ -201,7 +201,11 @@ pub(crate) fn import(sh: &Shell, args: &[OsString]) -> Result<usize, String> {
         ),
         _ => return Err("usage: history import zsh|bash|fish [file]".into()),
     };
-    let path = given.first().map(PathBuf::from).or(default).ok_or("no history file to read")?;
+    let path = given
+        .first()
+        .map(|f| PathBuf::from(OsStr::from_bytes(f)))
+        .or(default)
+        .ok_or("no history file to read")?;
     let bytes = fs::read(&path)
         .map_err(|e| format!("{}: {}", path.display(), crate::sys::error_text(&e)))?;
     let mut entries = parse(&bytes);

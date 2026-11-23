@@ -126,7 +126,7 @@ fn history_import_reads_old_files_and_adds_nothing_twice() {
         let file = dir.file("old", text, 0o600);
         let run = || {
             let mut cmd = Command::new(common::PSH);
-            cmd.args(["history", "import", format]).arg(&file);
+            cmd.args(["-c", &format!("history import {format} '{}'", file.display())]);
             common::run_with(cmd.env("HOME", &dir.0).env_remove("XDG_DATA_HOME"))
         };
         let history = dir.0.join(".local/share/pumice/history");
@@ -149,13 +149,33 @@ fn history_import_reads_old_files_and_adds_nothing_twice() {
 
 #[test]
 fn history_import_rejects_a_bad_format_and_a_missing_file() {
-    for args in
-        [&["import", "nope", "/dev/null"][..], &["import", "bash", "/nonexistent/h"], &["import"]]
-    {
+    for args in ["import nope /dev/null", "import bash /nonexistent/h", "import", "", "list"] {
         let out = common::run_with(
-            Command::new(common::PSH).arg("history").args(args).env("HOME", "/nonexistent"),
+            Command::new(common::PSH)
+                .args(["-c", &format!("history {args}")])
+                .env("HOME", "/nonexistent"),
         );
         assert_eq!(out.status.code(), Some(2), "{args:?}");
         assert!(stderr(&out).contains("history import"), "{args:?}: {}", stderr(&out));
     }
+}
+
+/// `history` is a built-in, not an operand: a script file of that name runs with `import` as its
+/// first argument (XCU `sh`, OPERANDS).
+#[test]
+fn a_script_named_history_gets_its_operands() {
+    let dir = common::TempDir::new();
+    let _script = dir.file("history", b"printf '%s\\n' \"$1\"\n", 0o644);
+    let out = common::run_with(
+        Command::new(common::PSH)
+            .args(["--", "history", "import"])
+            .current_dir(&dir.0)
+            .env("HOME", &dir.0),
+    );
+    assert_eq!(
+        (stdout(&out).as_str(), out.status.code()),
+        ("import\n", Some(0)),
+        "{}",
+        stderr(&out)
+    );
 }

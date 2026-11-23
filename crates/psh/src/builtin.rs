@@ -4,6 +4,7 @@ mod alias;
 mod cd;
 mod fc;
 mod getopts;
+mod history;
 pub(crate) mod jobs;
 mod limits;
 mod printf;
@@ -66,12 +67,13 @@ pub(crate) enum Builtin {
     Fg,
     Bg,
     Fc,
+    History,
     IsInteractive,
 }
 
 impl Builtin {
     /// Each built-in with its name.
-    pub(crate) const ALL: [(&[u8], Self); 39] = [
+    pub(crate) const ALL: [(&[u8], Self); 40] = [
         (b"break", Self::Break),
         (b":", Self::Colon),
         (b"continue", Self::Continue),
@@ -110,6 +112,7 @@ impl Builtin {
         (b"fg", Self::Fg),
         (b"bg", Self::Bg),
         (b"fc", Self::Fc),
+        (b"history", Self::History),
         (b"is-interactive", Self::IsInteractive),
     ];
 
@@ -198,6 +201,7 @@ impl Builtin {
             Self::Fg => Ok(jobs::resume(sh, src, offset, operands, true)),
             Self::Bg => Ok(jobs::resume(sh, src, offset, operands, false)),
             Self::Fc => fc::fc(sh, src, offset, operands),
+            Self::History => Ok(history::history(sh, src, offset, operands)),
             Self::IsInteractive => Ok(u8::from(!sh.options.interactive)),
             Self::Echo => Ok(printf::echo(src, offset, operands)),
             Self::Getopts => Ok(getopts::getopts(sh, src, offset, operands)),
