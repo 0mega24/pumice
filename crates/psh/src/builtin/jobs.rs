@@ -442,6 +442,9 @@ pub(super) fn kill(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Ex
     if let Some(signal) = args.first().and_then(|arg| arg.strip_prefix(b"-")).and_then(decode) {
         number = signal;
         rest = args.get(1..).unwrap_or_default();
+        if rest.first().is_some_and(|arg| arg == b"--") {
+            rest = rest.get(1..).unwrap_or_default();
+        }
     } else {
         // The same letters as `nextopt("ls:")` in dash, over each argument that starts with `-`.
         while let Some((arg, tail)) = rest.split_first() {
@@ -500,7 +503,11 @@ pub(super) fn kill(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Ex
         let pid = match job {
             Some(Some(index)) => sh.jobs.get(index).map(|found| -found.pgid),
             Some(None) => return Ok(2),
-            None => parse_number(operand),
+            // A negative number is a process group (XCU `kill`).
+            None => match operand.strip_prefix(b"-") {
+                Some(group) => parse_number(group).map(|group| -group),
+                None => parse_number(operand),
+            },
         };
         let Some(pid) = pid else {
             report(src, offset, format_args!("kill: Illegal number: {}", lossy(operand)));
