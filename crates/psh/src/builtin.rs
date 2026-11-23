@@ -379,6 +379,7 @@ fn exec(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
         return Ok(0);
     }
     let program = program(sh, args);
+    trap::set_interactive(sh, false);
     Err(Flow::Exit(exec_external(src, offset, &program)))
 }
 

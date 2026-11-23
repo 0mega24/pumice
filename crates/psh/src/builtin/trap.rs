@@ -181,6 +181,13 @@ const INTERACTIVE: [(i32, Disposition); 3] = [
 /// In an interactive shell, sets the signals of `INTERACTIVE` that have no trap to their
 /// interactive disposition (`on`), or back to the one of the start for a child (XCU 2.11).
 pub(crate) fn set_interactive(sh: &Shell, on: bool) {
+    // A child of a shell with job control got the job signals of the start; an `ignore` trap
+    // still holds for it.
+    for number in [sys::SIGTSTP, sys::SIGTTIN, sys::SIGTTOU] {
+        if !on && sh.traps.get(&number).is_some_and(Vec::is_empty) {
+            sys::set_disposition(number, Disposition::Ignore);
+        }
+    }
     if !sh.options.interactive {
         return;
     }
