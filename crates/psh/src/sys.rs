@@ -157,8 +157,8 @@ pub(crate) fn set_interactive_shell(on: bool) {
 }
 
 /// Reads the disposition that the signal `number` had when the shell started, once. True when it
-/// was ignored and the shell is not interactive.
-fn note_start(number: i32) -> bool {
+/// was ignored.
+fn ignored_at_start(number: i32) -> bool {
     let index = usize::try_from(number).unwrap_or(0);
     let (Some(seen), Some(fixed)) = (SEEN.get(index), FIXED.get(index)) else {
         return false;
@@ -166,7 +166,30 @@ fn note_start(number: i32) -> bool {
     if !seen.swap(true, Ordering::Relaxed) && is_ignored(number) {
         fixed.store(true, Ordering::Relaxed);
     }
-    fixed.load(Ordering::Relaxed) && !INTERACTIVE_SHELL.load(Ordering::Relaxed)
+    fixed.load(Ordering::Relaxed)
+}
+
+/// True when the signal `number` was ignored at the start and stays ignored: only a shell that is
+/// not interactive keeps it.
+fn note_start(number: i32) -> bool {
+    ignored_at_start(number) && !INTERACTIVE_SHELL.load(Ordering::Relaxed)
+}
+
+/// The interactive shell reset the signal `number` with `trap`: a child gets the default action
+/// for it, not the disposition of the start.
+pub(crate) fn forget_start(number: i32) {
+    let fixed = usize::try_from(number).ok().and_then(|index| FIXED.get(index));
+    if let Some(fixed) = fixed.filter(|_| INTERACTIVE_SHELL.load(Ordering::Relaxed)) {
+        fixed.store(false, Ordering::Relaxed);
+    }
+}
+
+/// Gives the signal `number` the disposition that the shell got at its start, as a child of an
+/// interactive shell has it (XCU 2.11).
+pub(crate) fn set_start_disposition(number: i32) {
+    let disposition =
+        if ignored_at_start(number) { Disposition::Ignore } else { Disposition::Default };
+    set_disposition(number, disposition);
 }
 
 /// Sets what the process does when the signal `number` arrives. Nothing happens for a number that
@@ -312,8 +335,9 @@ pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Resu
 /// start (XCU 2.11).
 pub(crate) fn job_signals(ignore: bool) {
     for sig in [Signal::SIGTSTP, Signal::SIGTTIN, Signal::SIGTTOU] {
-        let handler =
-            if ignore || note_start(sig as i32) { SigHandler::SigIgn } else { SigHandler::SigDfl };
+        // Read first: `ignore` changes the disposition that this reads.
+        let kept = note_start(sig as i32);
+        let handler = if ignore || kept { SigHandler::SigIgn } else { SigHandler::SigDfl };
         set_signal(sig, handler);
     }
 }
