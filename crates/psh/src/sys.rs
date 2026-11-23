@@ -312,11 +312,8 @@ pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Resu
 /// start (XCU 2.11).
 pub(crate) fn job_signals(ignore: bool) {
     for sig in [Signal::SIGTSTP, Signal::SIGTTIN, Signal::SIGTTOU] {
-        let handler = if ignore || note_start(sig as i32) {
-            SigHandler::SigIgn
-        } else {
-            SigHandler::SigDfl
-        };
+        let handler =
+            if ignore || note_start(sig as i32) { SigHandler::SigIgn } else { SigHandler::SigDfl };
         set_signal(sig, handler);
     }
 }

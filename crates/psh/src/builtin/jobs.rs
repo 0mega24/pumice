@@ -63,8 +63,8 @@ pub(crate) fn add(sh: &mut Shell, pids: &[i32], text: String, background: bool) 
 
 /// Waits for the job at `index` in the foreground, after SIGCONT with `resume` (XCU 2.11). Then
 /// the shell takes the terminal back, with its own mode when a signal stopped or ended the job,
-/// so that a stopped editor leaves no raw mode. SIGINT that ended the job stops the shell too, as
-/// in dash. Gives the status of each process.
+/// so that a stopped editor leaves no raw mode. SIGINT that ended the job stops an interactive
+/// shell that has no trap for it too, as in dash. Gives the status of each process.
 pub(crate) fn foreground(sh: &mut Shell, index: usize, resume: bool) -> Vec<u8> {
     let Some(job) = sh.jobs.get_mut(index) else {
         return Vec::new();
@@ -103,7 +103,9 @@ pub(crate) fn foreground(sh: &mut Shell, index: usize, resume: bool) -> Vec<u8> 
             // A report that can not be written has nowhere else to go.
             drop(std::io::stderr().write_all(&[b"\n", text.as_slice()].concat()));
         }
-        Some(Change::Killed(sys::SIGINT)) => {
+        Some(Change::Killed(sys::SIGINT))
+            if sh.options.interactive && !sh.traps.contains_key(&sys::SIGINT) =>
+        {
             remove(sh, index);
             drop(std::io::stderr().write_all(b"\n"));
             drop(sys::kill(sys::pid(), sys::SIGINT));
