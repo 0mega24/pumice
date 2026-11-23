@@ -225,7 +225,7 @@ fn motion(action: Action, count: usize, line: &str, at: usize) -> Option<(usize,
     Some((repeat(count, at, |place| step(line, place)), action == ViEndWord))
 }
 
-/// Applies `step` to `at` up to `count` times; stops when it no longer moves, so a big count costs
+/// Applies `step` to `at` up to `count` times; stops when it stays in place, so a big count costs
 /// one pass over the line.
 fn repeat(count: usize, at: usize, step: impl Fn(usize) -> usize) -> usize {
     let mut place = at;
