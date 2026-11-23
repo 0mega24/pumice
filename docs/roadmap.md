@@ -6,7 +6,7 @@ Each milestone ends with its exit check, run by the orchestrator.
 | Milestone | Scope | Decisions | Exit check |
 |---|---|---|---|
 | M1 POSIX core | `psh-syntax`: lossless lexer, parser, syntax tree. `psh`: expansions, executor, redirections, pipelines, POSIX builtins, `set` options, traps. | 0008, 0020, 0021, 0022, 0023 | 100% on own tests and on the yash cases without `-i` or `-m`; 100% of the smoosh target list (0020). |
-| M2 Interactive base | First a basic prompt (see below). Then job control and signals. `psh-editor`: raw mode, rendering, keymaps, history file, highlighting, autosuggestions, terminal protocols, transient prompt, async segments. | 0009, 0011 | Checklist lines for M2 pass; 100% of the yash cases with `-i` or `-m` (0020); start and redraw budgets met (0017). |
+| M2 Interactive base | First a basic prompt, job control and history (U2); then the full editor (M2 slices below). `psh-editor`: raw mode, rendering, keymaps, history file, highlighting, autosuggestions, terminal protocols, transient prompt, async segments. | 0009, 0011 | Checklist lines for M2 pass; 100% of the yash cases with `-i` or `-m` (0020); start and redraw budgets met (0017). |
 | M3 Config and extension | Startup files and the guard, the Lua API, completion specs, abbreviations, plugin manager and lock file, built-in integrations. | 0003, 0010, 0015, 0016 | Checklist lines for M3 pass; the user's `.zshrc` ports with no missing feature. |
 | M4 Extensions | L2 bash and L3 zsh features, compat corpus. | 0008, 0019 | L2 suite pass, L3 tests pass, compat corpus works. |
 | M5 Agent and restricted | `--agent` with JSON errors, trace and limits. Restricted profiles with all layers. Footgun guard: refuse deterministic destructive patterns (fork bomb, `rm -rf /`), with an override. | 0002, 0012, 0013 | Checklist lines for M5 pass, including a refusal test for each rule. |
@@ -38,3 +38,18 @@ expected `make posix` gain, and the report gives the measured gain.
 | S5a Builtins | The other XCU chapter 3 builtins for scripts: `.`, `eval`, `cd`, `read`, `printf`, `test`, `getopts`, `command` and the rest; special and regular builtin rules. | psh-2h0.5, brief 0011 |
 | S5b Signals and options | `trap`, `wait`, `kill`, `set` option effects, aliases (parser hook), exit status rules. | psh-2h0.19 |
 | T smoosh triage | `smoosh-ref.txt`, triage of the tests that dash and yash both fail. | psh-2h0.10 |
+
+## M2 slices
+
+I1 to I3 give U2. Each slice tests through a pseudo-terminal (`crates/psh/tests/common/`), as the yash
+`-i` and `-m` cases do.
+
+| Slice | Scope | Proof |
+|---|---|---|
+| I1 Prompt | Interactive mode: a terminal on stdin or `-i`, `$-` has `i`, the signal and error rules of an interactive shell (XCU 2.8.1, 2.11). `psh-editor` crate: raw mode, restored on exit, on suspend and before each command; one-line edit (insert, delete, left, right, home, end), Ctrl-C, Ctrl-D; `PS1` and `PS2`; a command that is not complete (`psh-syntax`) continues on the next line. The pty test helper. | yash `-i` cases; own pty tests |
+| I2 Job control | `-m`, process groups, the terminal foreground group, `jobs`, `fg`, `bg`, `%` job IDs, Ctrl-Z, `wait` and `kill` with jobs, job status messages. | yash `-m` cases, smoosh target-m2 |
+| I3 History and startup | History file (0011): JSON lines, `flock`, shared between sessions, `ignore_dups`, `ignore_space`; up and down, Ctrl-R. `fc`. Startup files of 0003 without Lua: `~/.profile` for a login shell, `~/.pshrc` with its guard, `is-interactive`. | yash `fc` cases; own pty tests |
+| I4 Editor | emacs and vi keymaps with named actions, kill and yank, word moves, multi-line edit, wide characters, resize (`SIGWINCH`), kitty keyboard protocol with fallback. | pty tests per keymap |
+| I5 Highlight and suggest | Highlighting from the `psh-syntax` tokens, unknown commands marked; autosuggestions from history; file and command completion. | pty tests; redraw budget (0017) |
+| I6 Terminal integration | OSC 133 and OSC 7, transient prompt, async prompt segments (worker threads, `eventfd`), `psh history import`. `make bench` for the 0017 budgets. | pty tests; `make bench-check` |
+

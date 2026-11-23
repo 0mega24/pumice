@@ -2,7 +2,9 @@
 
 ## Project overrides
 
-None. Use the global routing table in the `herdr` skill.
+- Review of a code PR (docs/review.md): Codex sol medium, read-only (`codex-reviewer`). The user's
+  standing choice (2026-11-22); no question each time.
+- Other jobs: the global routing table in the `herdr` skill.
 
 ## Log
 
