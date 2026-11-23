@@ -1,9 +1,17 @@
 //! The line editor of the interactive shell (0009). It reads keys from standard input, which must
 //! be a terminal, and draws on standard error, where the prompt goes (XCU 2.5.3).
 
-use std::io::{self, Write};
+mod keymap;
+mod screen;
 
+use std::io;
+use std::os::fd::AsFd;
+
+use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use nix::sys::termios::{OutputFlags, SetArg, Termios, cfmakeraw, tcgetattr, tcsetattr};
+
+use keymap::{Action, apply, lookup, vertical};
+use screen::{Screen, watch_resize};
 
 /// What the user gave at the prompt.
 #[derive(Debug, PartialEq, Eq)]
@@ -20,7 +28,10 @@ pub enum Input {
 
 /// Reads one line at a time from the terminal.
 #[derive(Debug, Default)]
-pub struct Editor;
+pub struct Editor {
+    /// The text that the last kill took out, which Ctrl-Y puts back.
+    kill: String,
+}
 
 impl Editor {
     /// Writes `prompt` and reads one line. The terminal is in raw mode only while this waits for a
@@ -37,21 +48,17 @@ impl Editor {
         history: &[String],
         on_signal: &mut dyn FnMut() -> bool,
     ) -> io::Result<Input> {
+        watch_resize();
         let (mut line, mut cursor) = (String::new(), 0);
         loop {
             // The prompt goes out in raw mode: a key typed after it is never echoed or taken by
             // the old mode.
             let raw = Raw::enter()?;
-            write_err(prompt.as_bytes())?;
-            // shortcut: a redraw goes back to the start of the line only, so a prompt with a
-            // newline shows its last line again; the multi-line buffer of I4 redraws all of it.
-            let last = prompt.rsplit('\n').next().unwrap_or_default();
-            if !line.is_empty() {
-                draw(last, &line, cursor)?;
-            }
-            match edit(last, history, &mut line, &mut cursor) {
+            let mut screen = Screen::default();
+            screen.draw(prompt, &line, cursor)?;
+            match edit(&mut screen, prompt, history, (&mut line, &mut cursor), &mut self.kill) {
                 Err(err) if err.kind() == io::ErrorKind::Interrupted => {
-                    write_err(b"\n")?;
+                    screen.finish(b"\n")?;
                     drop(raw);
                     if !on_signal() {
                         return Ok(Input::Interrupt);
@@ -66,113 +73,112 @@ impl Editor {
 
 /// Edits `line` after `prompt` until Enter, Ctrl-C or Ctrl-D on an empty line.
 fn edit(
+    screen: &mut Screen,
     prompt: &str,
     history: &[String],
-    line: &mut String,
-    cursor: &mut usize,
+    (line, cursor): (&mut String, &mut usize),
+    kill: &mut String,
 ) -> io::Result<Input> {
     // The place in `history` (its length: none) and the line being typed, which Down gives back.
     let (mut at, mut draft) = (history.len(), String::new());
     loop {
-        match read_byte()? {
-            b'\r' | b'\n' => {
-                write_err(b"\n")?;
-                return Ok(Input::Line(std::mem::take(line)));
+        match next_key(screen, prompt, line, *cursor)? {
+            Key::Text(text) => {
+                line.insert_str(*cursor, &text);
+                *cursor += text.len();
             }
-            0x03 => {
-                write_err(b"^C\n")?;
-                return Ok(Input::Interrupt);
-            }
-            0x04 if line.is_empty() => {
-                write_err(b"\n")?;
-                return Ok(Input::Eof);
-            }
-            0x04 => delete(line, *cursor),
-            0x12 => {
-                if let Some(text) = search(history, line, cursor)? {
-                    write_err(b"\n")?;
-                    return Ok(Input::Line(text));
+            Key::Seq(bytes) => match lookup(&bytes) {
+                Some(Action::AcceptLine) => {
+                    screen.finish(b"\n")?;
+                    return Ok(Input::Line(std::mem::take(line)));
                 }
-            }
-            0x01 => *cursor = 0,
-            0x05 => *cursor = line.len(),
-            0x08 | 0x7f => {
-                if *cursor > 0 {
-                    *cursor = before(line, *cursor);
-                    delete(line, *cursor);
+                Some(Action::Interrupt) => {
+                    screen.finish(b"^C\n")?;
+                    return Ok(Input::Interrupt);
                 }
-            }
-            0x1b => match escape()?.as_slice() {
-                b"[C" | b"OC" => *cursor = after(line, *cursor),
-                b"[D" | b"OD" => *cursor = before(line, *cursor),
-                b"[H" | b"OH" | b"[1~" | b"[7~" => *cursor = 0,
-                b"[F" | b"OF" | b"[4~" | b"[8~" => *cursor = line.len(),
-                b"[3~" => delete(line, *cursor),
-                b"[A" | b"OA" if at > 0 => {
-                    if at == history.len() {
-                        draft.clone_from(line);
+                Some(Action::EndOfFile) if line.is_empty() => {
+                    screen.finish(b"\n")?;
+                    return Ok(Input::Eof);
+                }
+                Some(Action::ReverseSearch) => {
+                    if let Some(text) = search(screen, history, line, cursor)? {
+                        screen.finish(b"\n")?;
+                        return Ok(Input::Line(text));
                     }
-                    at -= 1;
-                    recall(history.get(at), line, cursor);
                 }
-                b"[B" | b"OB" if at < history.len() => {
-                    at += 1;
-                    recall(history.get(at).or(Some(&draft)), line, cursor);
+                Some(Action::ClearScreen) => {
+                    screen::write_err(b"\x1b[H\x1b[2J")?;
+                    *screen = Screen::default();
                 }
-                _ => {}
+                Some(Action::UpLineOrHistory) => match vertical(line, *cursor, true) {
+                    Some(to) => *cursor = to,
+                    None if at > 0 => {
+                        if at == history.len() {
+                            draft.clone_from(line);
+                        }
+                        at -= 1;
+                        recall(history.get(at), line, cursor);
+                    }
+                    None => {}
+                },
+                Some(Action::DownLineOrHistory) => match vertical(line, *cursor, false) {
+                    Some(to) => *cursor = to,
+                    None if at < history.len() => {
+                        at += 1;
+                        recall(history.get(at).or(Some(&draft)), line, cursor);
+                    }
+                    None => {}
+                },
+                Some(action) => apply(action, line, cursor, kill),
+                None => {}
             },
-            lead @ 0x20.. => {
-                if let Some(text) = utf8(lead)? {
-                    line.insert_str(*cursor, &text);
-                    *cursor += text.len();
-                }
-            }
-            _ => {}
         }
-        draw(prompt, line, *cursor)?;
+        screen.draw(prompt, line, *cursor)?;
     }
 }
 
 /// Puts `text` in the line, with the cursor at its end.
 fn recall(text: Option<&String>, line: &mut String, cursor: &mut usize) {
-    // shortcut: a command of many lines draws as one line; the multi-line buffer of I4 shows it.
     line.clone_from(text.unwrap_or(&String::new()));
     *cursor = line.len();
 }
 
 /// Ctrl-R: searches `history` back for the text typed. Enter gives the line to run; Ctrl-G and
 /// Ctrl-C leave the search and keep `line`; another control key keeps the match in `line`.
-fn search(history: &[String], line: &mut String, cursor: &mut usize) -> io::Result<Option<String>> {
+fn search(
+    screen: &mut Screen,
+    history: &[String],
+    line: &mut String,
+    cursor: &mut usize,
+) -> io::Result<Option<String>> {
     let (saved, mut query, mut found) = ((line.clone(), *cursor), String::new(), history.len());
     loop {
         let shown = history.get(found).map_or("", String::as_str);
-        draw(&format!("(reverse-i-search)`{query}': "), shown, shown.len())?;
+        let prompt = format!("(reverse-i-search)`{query}': ");
+        screen.draw(&prompt, shown, shown.len())?;
         // The search goes back from here: after the match for a typed key, before it for Ctrl-R.
         let mut from = history.len();
-        match read_byte()? {
-            0x12 if found < history.len() => from = found,
-            0x07 | 0x03 => {
-                (*line, *cursor) = saved;
-                return Ok(None);
+        match next_key(screen, &prompt, shown, shown.len())? {
+            Key::Text(text) => {
+                query.push_str(&text);
+                from = if found < history.len() { found + 1 } else { from };
             }
-            0x08 | 0x7f => drop(query.pop()),
-            lead @ 0x20.. => {
-                if let Some(text) = utf8(lead)? {
-                    query.push_str(&text);
-                    from = if found < history.len() { found + 1 } else { from };
+            Key::Seq(key) => match key.as_slice() {
+                [0x12] if found < history.len() => from = found,
+                [0x07 | 0x03] => {
+                    (*line, *cursor) = saved;
+                    return Ok(None);
                 }
-            }
-            0x12 => {}
-            key => {
-                if key == 0x1b {
-                    drop(escape()?);
+                [0x08 | 0x7f] => drop(query.pop()),
+                [0x12] => {}
+                other => {
+                    if found < history.len() {
+                        recall(history.get(found), line, cursor);
+                    }
+                    // Enter runs the match, as in bash.
+                    return Ok((other == b"\r" || other == b"\n").then(|| line.clone()));
                 }
-                if found < history.len() {
-                    recall(history.get(found), line, cursor);
-                }
-                // Enter runs the match, as in bash.
-                return Ok((key == b'\r' || key == b'\n').then(|| line.clone()));
-            }
+            },
         }
         let hit = history.get(..from).and_then(|old| old.iter().rposition(|c| c.contains(&query)));
         found = if query.is_empty() { history.len() } else { hit.unwrap_or(history.len()) };
@@ -202,6 +208,66 @@ impl Drop for Raw {
     }
 }
 
+/// A key as the terminal sends it.
+enum Key {
+    /// Characters to insert.
+    Text(String),
+
+    /// The bytes of a control key, an Alt key or a sequence of keys such as an arrow.
+    Seq(Vec<u8>),
+}
+
+/// How long a lone ESC waits for the rest of a sequence, in milliseconds.
+const ESC_WAIT: u8 = 50;
+
+/// Reads a key. A resize of the terminal draws `prompt`, `line` and `cursor` again and waits for
+/// the key.
+fn next_key(screen: &mut Screen, prompt: &str, line: &str, cursor: usize) -> io::Result<Key> {
+    loop {
+        match read_key() {
+            Err(err) if err.kind() == io::ErrorKind::Interrupted && screen::take_resize() => {
+                screen.resize(prompt, line, cursor)?;
+            }
+            result => return result,
+        }
+    }
+}
+
+/// Reads the bytes of one key.
+fn read_key() -> io::Result<Key> {
+    let lead = read_byte()?;
+    if lead != 0x1b {
+        return Ok(match lead {
+            0x20..=0x7e | 0x80.. => Key::Text(utf8(lead)?.unwrap_or_default()),
+            control => Key::Seq(vec![control]),
+        });
+    }
+    let mut key = vec![lead];
+    // ESC alone is the key; Alt and the sequences of arrows send the next byte at once.
+    if !poll_stdin(ESC_WAIT)? {
+        return Ok(Key::Seq(key));
+    }
+    key.push(read_byte()?);
+    if matches!(key.last(), Some(b'[' | b'O')) {
+        // The parameters, then the final byte.
+        loop {
+            let byte = read_byte()?;
+            key.push(byte);
+            if (0x40..=0x7e).contains(&byte) {
+                break;
+            }
+        }
+    }
+    Ok(Key::Seq(key))
+}
+
+/// Waits up to `ms` milliseconds for a byte on the terminal. Gives true when one can be read.
+fn poll_stdin(ms: u8) -> io::Result<bool> {
+    let stdin = io::stdin();
+    let mut fds = [PollFd::new(stdin.as_fd(), PollFlags::POLLIN)];
+    Ok(poll(&mut fds, PollTimeout::from(ms))? > 0)
+}
+
 /// Reads one byte with no buffer, so that a command that runs next gets the keys after its line.
 /// A caught signal gives `Interrupted`, the end of input `UnexpectedEof`.
 fn read_byte() -> io::Result<u8> {
@@ -211,22 +277,6 @@ fn read_byte() -> io::Result<u8> {
         Ok(_) => Ok(byte[0]),
         Err(err) => Err(err.into()),
     }
-}
-
-/// Reads the rest of an escape sequence after ESC: `[` or `O`, the parameters and the final byte.
-fn escape() -> io::Result<Vec<u8>> {
-    // shortcut: ESC alone takes the next key as part of a sequence; the keymaps of I4 add a time
-    // limit.
-    let mut sequence = Vec::new();
-    loop {
-        let byte = read_byte()?;
-        sequence.push(byte);
-        let introducer = sequence.len() == 1 && matches!(byte, b'[' | b'O');
-        if !introducer && (0x40..=0x7e).contains(&byte) {
-            break;
-        }
-    }
-    Ok(sequence)
 }
 
 /// Reads the rest of the UTF-8 character that starts with `lead`. `None` when it is not valid.
@@ -242,37 +292,4 @@ fn utf8(lead: u8) -> io::Result<Option<String>> {
         bytes.push(read_byte()?);
     }
     Ok(String::from_utf8(bytes).ok())
-}
-
-/// The byte index of the character before `cursor`.
-fn before(line: &str, cursor: usize) -> usize {
-    line.get(..cursor).and_then(|head| head.char_indices().next_back()).map_or(0, |(at, _)| at)
-}
-
-/// The byte index after the character at `cursor`.
-fn after(line: &str, cursor: usize) -> usize {
-    cursor + line.get(cursor..).and_then(|tail| tail.chars().next()).map_or(0, char::len_utf8)
-}
-
-/// Deletes the character at `cursor`.
-fn delete(line: &mut String, cursor: usize) {
-    line.replace_range(cursor..after(line, cursor), "");
-}
-
-/// Draws the prompt and the line again, and puts the terminal cursor at `cursor`.
-fn draw(prompt: &str, line: &str, cursor: usize) -> io::Result<()> {
-    // shortcut: one column for each character; I4 adds wide characters.
-    let back = line.get(cursor..).map_or(0, |tail| tail.chars().count());
-    let mut out = Vec::with_capacity(prompt.len() + line.len() + 16);
-    write!(out, "\r{prompt}{line}\x1b[K")?;
-    if back > 0 {
-        write!(out, "\x1b[{back}D")?;
-    }
-    write_err(&out)
-}
-
-fn write_err(bytes: &[u8]) -> io::Result<()> {
-    let mut err = io::stderr().lock();
-    err.write_all(bytes)?;
-    err.flush()
 }

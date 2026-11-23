@@ -34,6 +34,45 @@ const ROWS: &[Row] = &[
     ("", &[("", "$ "), ("cho b\x1b[He\x1b[Fc\x1bOH:;\x1bOFd\r", "\r\nbcd\r\n")], 0),
     ("", &[("", "$ "), ("echo aXYb\x1b[D\x1b[D\x1b[D\x1b[3~\x04\r", "\r\nab\r\n")], 0),
     ("", &[("", "$ "), ("\x7fecho \u{e9}t\u{e9}\x7f\x7fa\r", "\r\n\u{e9}a\r\n")], 0),
+    // Move: Ctrl-B, Ctrl-F, Alt-B, Alt-F. Kill and yank: Ctrl-K, Ctrl-U, Ctrl-W, Alt-D, Alt-Backspace,
+    // Ctrl-Y. Ctrl-H deletes, Ctrl-T swaps the last two characters.
+    ("", &[("", "$ "), ("echo bc\x02\x02a\x06\x06X\r", "\r\nabcX\r\n")], 0),
+    ("", &[("", "$ "), ("echo foo bar\x1bb\x1bbX\x1bfY\r", "\r\nXfooY bar\r\n")], 0),
+    ("", &[("", "$ "), ("echo one two\x01\x1bf\x0b\x19\x19\r", "\r\none two one two\r\n")], 0),
+    ("", &[("", "$ "), ("zzz\x15echo u\r", "\r\nu\r\n")], 0),
+    ("", &[("", "$ "), ("echo aa bb\x17\r", "\r\naa\r\n")], 0),
+    ("", &[("", "$ "), ("echo aa bb\x01\x1bf\x1bd\r", "\r\nbb\r\n")], 0),
+    ("", &[("", "$ "), ("echo aa bb\x1b\x7f\r", "\r\naa\r\n")], 0),
+    ("", &[("", "$ "), ("echo ba\x14\r", "\r\nab\r\n")], 0),
+    ("", &[("", "$ "), ("echo xy\x08z\r", "\r\nxz\r\n")], 0),
+    // Ctrl-L clears the screen and draws the prompt and the line at the top.
+    ("", &[("", "$ "), ("echo k\x0c", "\x1b[H\x1b[2J$ echo k"), ("\x15", "\x1b[K")], 0),
+    // A command of many lines recalled from history shows as many lines; Up and Down move between
+    // them, and go to history only at the first or last line.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("echo first\r", "first\r\n$ "),
+            ("if true\r", "\r\n> "),
+            ("then echo y\r", "\r\n> "),
+            ("fi\r", "y\r\n$ "),
+            ("\x1b[A", "$ if true\r\nthen echo y\r\nfi"),
+            ("\x1b[A\x1b[A\x05 ; echo hi\r", "\r\nhi\r\ny\r\n"),
+        ],
+        0,
+    ),
+    // A wide character takes two columns, so the cursor goes to column 9 (0-based) before the
+    // second one.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("echo \u{65e5}\u{672c}\x02", "\r\x1b[9C"),
+            ("X\r", "\r\n\u{65e5}X\u{672c}\r\n"),
+        ],
+        0,
+    ),
     // Ctrl-C discards the line, also a line after PS2, and gives a new prompt.
     (
         "",
@@ -324,4 +363,31 @@ fn pshrc_stops_at_the_guard_in_a_script_and_loads_whole_when_interactive() {
     type_(&mut login, "", "$ ");
     type_(&mut login, "echo $A$B$P\r", "\r\n121\r\n");
     login.finish();
+}
+
+#[test]
+fn a_lone_escape_does_not_take_the_next_key() {
+    let dir = TempDir::new();
+    let mut pty = Pty::start(&dir);
+    type_(&mut pty, "", "$ ");
+    type_(&mut pty, "echo k\x1b", "echo k");
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    type_(&mut pty, "\x01\x0becho ok\r", "\r\nok\r\n");
+    pty.finish();
+}
+
+#[test]
+fn a_long_line_wraps_and_a_resize_draws_it_again() {
+    let dir = TempDir::new();
+    let mut pty = Pty::start(&dir);
+    type_(&mut pty, "", "$ ");
+    pty.resize(10);
+    // The prompt and 8 characters fill the first row.
+    pty.send("echo abcdefghijkl");
+    pty.expect("abc\r\n");
+    pty.expect("defghijkl");
+    pty.resize(20);
+    pty.expect("\r\x1b[J$ echo abcdefghijkl");
+    type_(&mut pty, "\r", "\r\nabcdefghijkl\r\n");
+    pty.finish();
 }
