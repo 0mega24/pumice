@@ -179,10 +179,11 @@ fn note_start(number: i32) -> bool {
 /// for it, not the disposition of the start.
 pub(crate) fn forget_start(number: i32) {
     // Read the start state first: a later read would see this reset.
-    if ignored_at_start(number) && INTERACTIVE_SHELL.load(Ordering::Relaxed) {
-        if let Some(fixed) = usize::try_from(number).ok().and_then(|index| FIXED.get(index)) {
-            fixed.store(false, Ordering::Relaxed);
-        }
+    if ignored_at_start(number)
+        && INTERACTIVE_SHELL.load(Ordering::Relaxed)
+        && let Some(fixed) = usize::try_from(number).ok().and_then(|index| FIXED.get(index))
+    {
+        fixed.store(false, Ordering::Relaxed);
     }
 }
 
@@ -336,9 +337,11 @@ pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Resu
 /// Ignores the job control stop signals, or gives them the disposition that the shell got at its
 /// start (XCU 2.11).
 pub(crate) fn job_signals(ignore: bool) {
-    for sig in [Signal::SIGTSTP, Signal::SIGTTIN, Signal::SIGTTOU] {
+    for (number, sig) in
+        [(SIGTSTP, Signal::SIGTSTP), (SIGTTIN, Signal::SIGTTIN), (SIGTTOU, Signal::SIGTTOU)]
+    {
         // Read first: `ignore` changes the disposition that this reads.
-        let kept = ignored_at_start(sig as i32);
+        let kept = ignored_at_start(number);
         let handler = if ignore || kept { SigHandler::SigIgn } else { SigHandler::SigDfl };
         set_signal(sig, handler);
     }

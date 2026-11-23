@@ -139,6 +139,18 @@ fn sigpipe_ignored_at_entry_stays_ignored() {
     assert_eq!(default.status.code(), None, "with the default action SIGPIPE ends psh");
 }
 
+/// An interactive shell can reset a signal that was ignored at its start, and its children get
+/// the default action then; a shell that is not interactive keeps it ignored (XCU `trap`).
+#[test]
+fn an_interactive_shell_resets_a_signal_ignored_at_start() {
+    let script = "trap - TERM; \"$0\" -c 'kill -s TERM $$'; echo $?";
+    for (flag, want) in [("-i", "143\n"), ("+i", "0\n")] {
+        let start = format!("trap '' TERM; exec \"$0\" {flag} -c \"$1\" \"$0\"");
+        let out = run_with(Command::new("dash").args(["-c", &start, PSH, script]));
+        assert_eq!(stdout(&out), want, "psh {flag}");
+    }
+}
+
 #[test]
 fn a_background_list_reads_dev_null() {
     let mut child = Command::new(PSH)
