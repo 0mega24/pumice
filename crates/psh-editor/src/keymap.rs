@@ -103,7 +103,7 @@ pub(crate) fn apply(action: Action, line: &mut String, cursor: &mut usize, kill:
         EndOfLine => *cursor = line_end(line, here),
         KillLine => cut(line, cursor, kill, here, line_end(line, here)),
         DeleteChar | EndOfFile => delete(line, here),
-        BackwardDeleteChar => {
+        BackwardDeleteChar if here > 0 => {
             *cursor = before(line, here);
             delete(line, *cursor);
         }
@@ -116,8 +116,8 @@ pub(crate) fn apply(action: Action, line: &mut String, cursor: &mut usize, kill:
             *cursor += kill.len();
         }
         TransposeChars => transpose(line, cursor),
-        AcceptLine | Interrupt | ReverseSearch | ClearScreen | UpLineOrHistory
-        | DownLineOrHistory => {}
+        BackwardDeleteChar | AcceptLine | Interrupt | ReverseSearch | ClearScreen
+        | UpLineOrHistory | DownLineOrHistory => {}
     }
 }
 

@@ -45,6 +45,8 @@ const ROWS: &[Row] = &[
     ("", &[("", "$ "), ("echo aa bb\x1b\x7f\r", "\r\naa\r\n")], 0),
     ("", &[("", "$ "), ("echo yx\x14\r", "\r\nxy\r\n")], 0),
     ("", &[("", "$ "), ("echo xy\x08z\r", "\r\nxz\r\n")], 0),
+    // Backward keys at the start of the line change nothing: Backspace, Ctrl-H, Ctrl-W, Alt-Backspace, Ctrl-T.
+    ("", &[("", "$ "), ("echo x\x01\x7f\x08\x17\x1b\x7f\x14\r", "\r\nx\r\n")], 0),
     // Ctrl-L clears the screen and draws the prompt and the line at the top.
     ("", &[("", "$ "), ("echo k\x0c", "\x1b[H\x1b[2J$ echo k"), ("\x15", "\x1b[K")], 0),
     // A command of many lines recalled from history shows as many lines; Up and Down move between
