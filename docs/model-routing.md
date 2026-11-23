@@ -64,3 +64,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-22 | PR 7 review | Codex sol medium | 1 critical (wait returned on stop without job control), confirmed with dash and yash | - |
 | 2026-11-22 | 0024 I3 history and startup, dev-02 | Claude Sonnet medium | accepted after review fix; +467 src (budget 600) | 1 (review: critical) |
 | 2026-11-22 | PR 8 review | Codex sol medium | 1 critical (fc ran the command after a failed editor), confirmed in code | - |
+| 2026-11-22 | 0025 I4a editor, dev-02 | Claude Sonnet medium | accepted after review fix; +447 src (budget 600) | 1 (review: critical) |
+| 2026-11-22 | PR 9 review | Codex sol medium | 1 critical (Backspace at column 0 deleted the first char), confirmed in code | - |

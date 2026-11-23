@@ -173,6 +173,18 @@ impl Pty {
         Self { master, child, output, seen: Vec::new() }
     }
 
+    /// Gives the terminal `cols` columns; the shell gets SIGWINCH.
+    pub(crate) fn resize(&self, cols: u16) {
+        use std::os::fd::AsRawFd;
+
+        let size = nix::libc::winsize { ws_row: 24, ws_col: cols, ws_xpixel: 0, ws_ypixel: 0 };
+        #[expect(unsafe_code, reason = "ioctl has no safe wrapper")]
+        // SAFETY: TIOCSWINSZ reads one `winsize` from a valid pointer.
+        let status =
+            unsafe { nix::libc::ioctl(self.master.as_raw_fd(), nix::libc::TIOCSWINSZ, &size) };
+        assert_eq!(status, 0, "set the terminal size");
+    }
+
     pub(crate) fn send(&mut self, keys: &str) {
         self.master.write_all(keys.as_bytes()).expect("type the keys");
     }

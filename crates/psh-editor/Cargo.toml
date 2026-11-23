@@ -11,7 +11,8 @@ categories.workspace = true
 publish.workspace = true
 
 [dependencies]
-nix = { version = "0.32", default-features = false, features = ["term"] }
+nix = { version = "0.32", default-features = false, features = ["term", "poll", "signal"] }
+unicode-width = "0.2"
 
 [lints]
 workspace = true
