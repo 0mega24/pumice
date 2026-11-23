@@ -167,7 +167,9 @@ impl Host for Assist<'_> {
             let (value, quote) = unquote(word);
             found =
                 if command && !value.contains('/') { self.commands(&value) } else { files(&value) };
-            found.iter_mut().for_each(|name| *name = quote.apply(name));
+            for name in &mut found {
+                *name = quote.apply(name);
+            }
         }
         found.sort_unstable();
         found.dedup();
@@ -243,14 +245,14 @@ fn unquote(word: &str) -> (String, Quote) {
     while let Some(c) = chars.next() {
         match (quote, c) {
             (Quote::None, '\\') => value.extend(chars.next()),
-            (Quote::None, '\'') | (Quote::Double, '"') | (Quote::Single, '\'') => {
+            (Quote::None | Quote::Single, '\'') | (Quote::Double, '"') => {
                 quote = if matches!(quote, Quote::None) { Quote::Single } else { Quote::None };
             }
             (Quote::None, '"') => quote = Quote::Double,
             (Quote::Double, '\\') => match chars.clone().next() {
                 Some(next @ ('$' | '`' | '"' | '\\')) => {
                     value.push(next);
-                    drop(chars.next());
+                    let _ = chars.next();
                 }
                 _ => value.push(c),
             },
