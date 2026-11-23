@@ -1,5 +1,5 @@
 //! What the shell gives the line editor: signals, the colors of the line from the tokens of
-//! `psh-syntax`, and the completions of the word before the cursor.
+//! the syntax crate, and the completions of the word before the cursor.
 
 use std::collections::HashMap;
 use std::ffi::OsStr;
