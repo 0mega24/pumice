@@ -20,6 +20,11 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/psh-posix.XXXXXX") || exit 2
 trap 'chmod -R u+rwx "$work" 2>/dev/null; rm -rf "$work"' EXIT
 trap 'exit 130' INT TERM
 
+# Script mode reads ~/.pshrc (0003): the cases must not read the real one.
+mkdir "$work/home"
+HOME=$work/home
+export HOME
+
 limit=10
 # Tests that start "sh" get dash, so the result does not depend on what the host calls sh.
 mkdir "$work/bin"
