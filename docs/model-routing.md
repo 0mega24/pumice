@@ -62,3 +62,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-22 | PR 5 review | Codex sol medium | 1 critical (expansion error under command), confirmed with yash and bash | - |
 | 2026-11-22 | 0023 I2 job control, dev-02 | Claude Opus high | accepted after review fix; +577 src (budget 500, accepted) | 1 (review: critical) |
 | 2026-11-22 | PR 7 review | Codex sol medium | 1 critical (wait returned on stop without job control), confirmed with dash and yash | - |
+| 2026-11-22 | 0024 I3 history and startup, dev-02 | Claude Sonnet medium | accepted after review fix; +467 src (budget 600) | 1 (review: critical) |
+| 2026-11-22 | PR 8 review | Codex sol medium | 1 critical (fc ran the command after a failed editor), confirmed in code | - |
