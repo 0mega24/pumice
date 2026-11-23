@@ -1,0 +1,1613 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+[1] + 4169981 Running            sleep 20
+$
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+[1] + 4169981 Running            sleep 20
+$
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+[1] + 4169981 Running            sleep 20
+$ kill %1
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+[1] + 4169981 Running            sleep 20
+$ kill %1
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+[1] + 4169981 Running            sleep 20
+$ kill %1
+$
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+[1] + 4169981 Running            sleep 20
+$ kill %1
+$
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+[1] + 4169981 Running            sleep 20
+$ kill %1
+$ jobs
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+[1] + 4169981 Running            sleep 20
+$ kill %1
+$ jobs
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+[1] + 4169981 Running            sleep 20
+$ kill %1
+$ jobs
+[1] + Terminated                 sleep 20
+$
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+[1] + 4169981 Running            sleep 20
+$ kill %1
+$ jobs
+[1] + Terminated                 sleep 20
+$
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+[1] + 4169981 Running            sleep 20
+$ kill %1
+$ jobs
+[1] + Terminated                 sleep 20
+$ fg
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+[1] + 4169981 Running            sleep 20
+$ kill %1
+$ jobs
+[1] + Terminated                 sleep 20
+$ fg
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+[1] + 4169981 Running            sleep 20
+$ kill %1
+$ jobs
+[1] + Terminated                 sleep 20
+$ fg
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+[1] + 4169981 Running            sleep 20
+$ kill %1
+$ jobs
+[1] + Terminated                 sleep 20
+$ fg
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+[1] + 4169981 Running            sleep 20
+$ kill %1
+$ jobs
+[1] + Terminated                 sleep 20
+$ fg
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+[1] + 4169981 Running            sleep 20
+$ kill %1
+$ jobs
+[1] + Terminated                 sleep 20
+$ fg
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+[1] + 4169981 Running            sleep 20
+$ kill %1
+$ jobs
+[1] + Terminated                 sleep 20
+$ fg
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+[1] + 4169981 Running            sleep 20
+$ kill %1
+$ jobs
+[1] + Terminated                 sleep 20
+$ fg
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+[1] + 4169981 Running            sleep 20
+$ kill %1
+$ jobs
+[1] + Terminated                 sleep 20
+$ fg
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ sleep 30
+^Z
+[1] + Stopped                    sleep 30
+$ jobs
+[1] + Stopped                    sleep 30
+$ bg
+[1] sleep 30
+$ jobs
+[1] + Running                    sleep 30
+$ fg
+sleep 30
+^C
+$ echo $?
+130
+$ sleep 20 &
+$ jobs -l
+[1] + 4169981 Running            sleep 20
+$ kill %1
+$ jobs
+[1] + Terminated                 sleep 20
+$ fg
+────────────────────────────────────────────────────────────────────────────────
