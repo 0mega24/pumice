@@ -68,3 +68,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-22 | PR 9 review | Codex sol medium | 1 critical (Backspace at column 0 deleted the first char), confirmed in code | - |
 | 2026-11-22 | 0026 I4b vi and kitty, dev-02 | Claude Sonnet medium | accepted after review fix; +450 src (budget 500) | 1 (review: critical) |
 | 2026-11-22 | PR 10 review | Codex sol medium | 1 critical (vi count overflow on user input), confirmed in code | - |
+| 2026-11-23 | 0027 I5 highlight and suggest, dev-02 | Claude Sonnet medium | accepted after review fix; +415 src (budget 550) | 1 (review: critical) |
+| 2026-11-23 | PR 11 review | Codex sol medium | 1 critical (unquoted completion runs commands from file names), confirmed | - |

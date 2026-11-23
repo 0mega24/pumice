@@ -10,6 +10,7 @@ use std::time::Instant;
 use psh_editor::{Editor, Input, Keymap};
 use psh_syntax::{ErrorKind, Span, TokenKind};
 
+use crate::assist::Assist;
 use crate::builtin::{jobs, trap};
 use crate::exec::{expand_var, run_list};
 use crate::history::History;
@@ -277,17 +278,12 @@ fn read_next(
             if notify {
                 sys::set_disposition(sys::SIGCHLD, Disposition::Catch);
             }
-            // The editor reads the commands while `on_signal` holds the shell.
+            // The editor reads the commands while `assist` holds the shell.
             let cmds = std::mem::take(&mut sh.history.cmds);
             let keymap = if sh.options.vi { Keymap::Vi } else { Keymap::Emacs };
-            let mut flow = Ok(());
-            let mut on_signal = || {
-                flow = trap::run_pending(sh);
-                jobs::notify(sh);
-                flow.is_ok()
-            };
-            let input =
-                editor.read(&String::from_utf8_lossy(&prompt), &cmds, keymap, &mut on_signal);
+            let mut assist = Assist::new(sh);
+            let input = editor.read(&String::from_utf8_lossy(&prompt), &cmds, keymap, &mut assist);
+            let flow = assist.flow;
             sh.history.cmds = cmds;
             if notify {
                 sys::set_disposition(sys::SIGCHLD, Disposition::Default);

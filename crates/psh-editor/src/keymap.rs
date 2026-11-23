@@ -11,6 +11,7 @@ pub(crate) enum Action {
     Interrupt,
     EndOfFile,
     ReverseSearch,
+    Complete,
     ClearScreen,
     UpLineOrHistory,
     DownLineOrHistory,
@@ -61,6 +62,7 @@ const EMACS: &[(&[u8], Action)] = &[
     (b"\x03", Interrupt),
     (b"\x04", EndOfFile),
     (b"\x12", ReverseSearch),
+    (b"\t", Action::Complete),
     (b"\x0c", ClearScreen),
     (b"\x10", UpLineOrHistory),
     (b"\x1b[A", UpLineOrHistory),
@@ -136,6 +138,7 @@ pub(crate) fn apply(action: Action, line: &mut String, cursor: &mut usize, kill:
         | AcceptLine
         | Interrupt
         | ReverseSearch
+        | Action::Complete
         | ClearScreen
         | UpLineOrHistory
         | DownLineOrHistory
@@ -201,7 +204,7 @@ pub(crate) fn line_end(line: &str, cursor: usize) -> usize {
 }
 
 /// The end of the next word after `cursor`; a word is a run of characters for which `in_word` is true.
-fn word_end(line: &str, cursor: usize, in_word: fn(char) -> bool) -> usize {
+pub(crate) fn word_end(line: &str, cursor: usize, in_word: fn(char) -> bool) -> usize {
     let tail = line.get(cursor..).unwrap_or_default();
     line.len() - tail.trim_start_matches(|c| !in_word(c)).trim_start_matches(in_word).len()
 }

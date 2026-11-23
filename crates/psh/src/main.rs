@@ -1,6 +1,7 @@
 //! psh, the pumice shell.
 
 mod arith;
+mod assist;
 mod builtin;
 mod dollar;
 mod exec;

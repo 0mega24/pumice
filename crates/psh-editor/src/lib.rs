@@ -6,14 +6,39 @@ mod screen;
 mod vi;
 
 use std::io;
+use std::ops::Range;
 use std::os::fd::AsFd;
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use nix::sys::termios::{OutputFlags, SetArg, Termios, cfmakeraw, tcgetattr, tcsetattr};
 
-use keymap::{Action, apply, lookup, vertical};
+use keymap::{Action, apply, lookup, vertical, word_end};
+pub use screen::Style;
 use screen::{Screen, watch_resize};
 use vi::Vi;
+
+/// What the editor asks of the shell while a line is typed.
+pub trait Host {
+    /// A signal that the shell catches came in, with the terminal in its old mode and after a
+    /// newline. True: the prompt and the line come back. False: the line is discarded.
+    fn signal(&mut self) -> bool;
+
+    /// The colors of `line`: byte ranges in order, with no overlap. A part with no range has no color.
+    fn highlight(&mut self, line: &str) -> Vec<(Range<usize>, Style)>;
+
+    /// The words that can replace `line[start..cursor]`, as the start and the sorted list.
+    fn complete(&mut self, line: &str, cursor: usize) -> (usize, Vec<String>);
+}
+
+/// What one call of `read` holds: the prompt, the older commands, the keys, the shell, and whether
+/// the terminal takes colors (not `dumb`).
+struct Session<'a> {
+    prompt: &'a str,
+    history: &'a [String],
+    keymap: Keymap,
+    host: &'a mut dyn Host,
+    styled: bool,
+}
 
 /// What the user gave at the prompt.
 #[derive(Debug, PartialEq, Eq)]
@@ -47,10 +72,9 @@ pub struct Editor {
 
 impl Editor {
     /// Writes `prompt` and reads one line. The terminal is in raw mode only while this waits for a
-    /// key. A signal that the shell catches calls `on_signal` with the terminal in its old mode,
-    /// after a newline; when it gives true, the prompt and the line come back, else the line is
-    /// discarded. `history` is the older commands, oldest first, for Up, Down and Ctrl-R. `keymap`
-    /// gives the keys for this line.
+    /// key. `host` gets the signals, and gives the colors and the completions. `history` is the
+    /// older commands, oldest first, for Up, Down, Ctrl-R and the suggestion. `keymap` gives the
+    /// keys for this line.
     ///
     /// # Errors
     ///
@@ -60,36 +84,29 @@ impl Editor {
         prompt: &str,
         history: &[String],
         keymap: Keymap,
-        on_signal: &mut dyn FnMut() -> bool,
+        host: &mut dyn Host,
     ) -> io::Result<Input> {
         watch_resize();
+        // `dumb` is a terminal that has no escape sequences.
+        let styled = std::env::var_os("TERM").is_some_and(|term| term != "dumb");
         let kitty = if let Some(kitty) = self.kitty {
             kitty
         } else {
-            // `dumb` is a terminal that has no escape sequences.
-            let smart = std::env::var_os("TERM").is_some_and(|term| term != "dumb");
             let _raw = Raw::enter(false)?;
-            *self.kitty.insert(smart && query_kitty()?)
+            *self.kitty.insert(styled && query_kitty()?)
         };
+        let mut session = Session { prompt, history, keymap, host, styled };
         let (mut line, mut cursor) = (String::new(), 0);
         loop {
             // The prompt goes out in raw mode: a key typed after it is never echoed or taken by
             // the old mode.
             let raw = Raw::enter(kitty)?;
             let mut screen = Screen::default();
-            screen.draw(prompt, &line, cursor)?;
-            match edit(
-                &mut screen,
-                prompt,
-                history,
-                keymap,
-                (&mut line, &mut cursor),
-                &mut self.kill,
-            ) {
+            match edit(&mut screen, &mut session, (&mut line, &mut cursor), &mut self.kill) {
                 Err(err) if err.kind() == io::ErrorKind::Interrupted => {
                     screen.finish(b"\n")?;
                     drop(raw);
-                    if !on_signal() {
+                    if !session.host.signal() {
                         return Ok(Input::Interrupt);
                     }
                 }
@@ -100,16 +117,115 @@ impl Editor {
     }
 }
 
-/// Edits `line` after `prompt` until Enter, Ctrl-C or Ctrl-D on an empty line.
+/// The newest older command that starts with `line`, less `line`; nothing unless the cursor is at
+/// the end of a one-line buffer.
+fn hint<'a>(history: &'a [String], line: &str, cursor: usize) -> &'a str {
+    if line.is_empty() || cursor != line.len() || line.contains('\n') {
+        return "";
+    }
+    let rest = history.iter().rev().filter_map(|old| old.strip_prefix(line));
+    rest.filter(|rest| !rest.contains('\n')).find(|rest| !rest.is_empty()).unwrap_or_default()
+}
+
+/// Right and End take all of the suggestion `hint`, Alt-F one word of it.
+fn accept(action: Action, hint: &str, line: &mut String, cursor: &mut usize) {
+    let end = if action == Action::ForwardWord {
+        word_end(hint, 0, char::is_alphanumeric)
+    } else {
+        hint.len()
+    };
+    line.push_str(hint.get(..end).unwrap_or(hint));
+    *cursor = line.len();
+}
+
+/// Draws the line with its colors and its suggestion.
+fn show(
+    screen: &mut Screen,
+    session: &mut Session<'_>,
+    line: &str,
+    cursor: usize,
+) -> io::Result<()> {
+    if session.styled {
+        let hint = hint(session.history, line, cursor);
+        screen.look(session.host.highlight(line), hint);
+    }
+    screen.draw(session.prompt, line, cursor)
+}
+
+/// Tab: replaces the word before the cursor by the longest text that all completions share. When
+/// that adds nothing and `listing` (the key before was a Tab with many completions), it lists them.
+/// Gives true when there are many completions.
+fn complete(
+    screen: &mut Screen,
+    session: &mut Session<'_>,
+    (line, cursor): (&mut String, &mut usize),
+    listing: bool,
+) -> io::Result<bool> {
+    let (start, found) = session.host.complete(line, *cursor);
+    let Some(first) = found.first() else { return Ok(false) };
+    let shared = found.iter().fold(first.as_str(), |a, b| {
+        let same = a.chars().zip(b.chars()).take_while(|(x, y)| x == y).map(|(x, _)| x.len_utf8());
+        a.get(..same.sum()).unwrap_or_default()
+    });
+    if shared.len() > *cursor - start {
+        line.replace_range(start..*cursor, shared);
+        *cursor = start + shared.len();
+    } else if listing {
+        screen.finish(format!("\n{}\n", found.join("  ")).as_bytes())?;
+    }
+    Ok(found.len() > 1)
+}
+
+/// The action of `key`; text and vi commands change `line` here. In vi mode, ESC and the key typed at
+/// once are two keys: the second waits in `pending`.
+fn decode(
+    key: Key,
+    vi: Option<&mut Vi>,
+    pending: &mut Option<Key>,
+    (line, cursor): (&mut String, &mut usize),
+    kill: &mut String,
+) -> Option<Action> {
+    match (key, vi) {
+        (Key::Text(text), Some(vi)) if vi.in_command_mode() => {
+            text.chars().next().and_then(|c| vi.command(c, line, cursor, kill))
+        }
+        (Key::Text(text), _) => {
+            line.insert_str(*cursor, &text);
+            *cursor += text.len();
+            None
+        }
+        // In vi mode, ESC and the key typed at once are two keys; an arrow key is not.
+        (Key::Seq(bytes), Some(vi))
+            if let [0x1b, byte] = *bytes.as_slice()
+                && !b"[O".contains(&byte) =>
+        {
+            vi.escape(line, cursor);
+            *pending = Some(match byte {
+                byte @ 0x20..=0x7e => Key::Text(char::from(byte).to_string()),
+                byte => Key::Seq(vec![byte]),
+            });
+            None
+        }
+        (Key::Seq(bytes), Some(vi)) if bytes == [0x1b] => {
+            vi.escape(line, cursor);
+            None
+        }
+        (Key::Seq(bytes), _) => lookup(&bytes),
+    }
+}
+
+/// Edits `line` after the prompt until Enter, Ctrl-C or Ctrl-D on an empty line.
 fn edit(
     screen: &mut Screen,
-    prompt: &str,
-    history: &[String],
-    keymap: Keymap,
+    session: &mut Session<'_>,
     (line, cursor): (&mut String, &mut usize),
     kill: &mut String,
 ) -> io::Result<Input> {
-    let mut vi = (keymap == Keymap::Vi).then(Vi::default);
+    let history = session.history;
+    let mut vi = (session.keymap == Keymap::Vi).then(Vi::default);
+    // Whether the last key was a Tab that found many completions.
+    let mut listing = false;
+    show(screen, session, line, *cursor)?;
     // The key after an ESC that vi mode took apart.
     let mut pending = None;
     // The place in `history` (its length: none) and the line being typed, which Down gives back.
@@ -117,35 +233,11 @@ fn edit(
     loop {
         let key = match pending.take() {
             Some(key) => key,
-            None => next_key(screen, prompt, line, *cursor)?,
+            None => next_key(screen, session.prompt, line, *cursor)?,
         };
-        let action = match (key, vi.as_mut()) {
-            (Key::Text(text), Some(vi)) if vi.in_command_mode() => {
-                text.chars().next().and_then(|c| vi.command(c, line, cursor, kill))
-            }
-            (Key::Text(text), _) => {
-                line.insert_str(*cursor, &text);
-                *cursor += text.len();
-                None
-            }
-            // In vi mode, ESC and the key typed at once are two keys; an arrow key is not.
-            (Key::Seq(bytes), Some(vi))
-                if let [0x1b, byte] = *bytes.as_slice()
-                    && !b"[O".contains(&byte) =>
-            {
-                vi.escape(line, cursor);
-                pending = Some(match byte {
-                    byte @ 0x20..=0x7e => Key::Text(char::from(byte).to_string()),
-                    byte => Key::Seq(vec![byte]),
-                });
-                None
-            }
-            (Key::Seq(bytes), Some(vi)) if bytes == [0x1b] => {
-                vi.escape(line, cursor);
-                None
-            }
-            (Key::Seq(bytes), _) => lookup(&bytes),
-        };
+        let action = decode(key, vi.as_mut(), &mut pending, (line, cursor), kill);
+        let hint = if session.styled { hint(history, line, *cursor) } else { "" };
+        let tabbed = std::mem::take(&mut listing);
         match action {
             Some(Action::AcceptLine) => {
                 screen.finish(b"\n")?;
@@ -158,6 +250,12 @@ fn edit(
             Some(Action::EndOfFile) if line.is_empty() => {
                 screen.finish(b"\n")?;
                 return Ok(Input::Eof);
+            }
+            Some(Action::Complete) => listing = complete(screen, session, (line, cursor), tabbed)?,
+            Some(action @ (Action::ForwardChar | Action::EndOfLine | Action::ForwardWord))
+                if !hint.is_empty() =>
+            {
+                accept(action, hint, line, cursor);
             }
             Some(Action::ReverseSearch) => {
                 if let Some(text) = search(screen, history, line, cursor)? {
@@ -203,7 +301,7 @@ fn edit(
         if vi.as_ref().is_some_and(Vi::in_command_mode) {
             vi::clamp(line, cursor);
         }
-        screen.draw(prompt, line, *cursor)?;
+        show(screen, session, line, *cursor)?;
     }
 }
 
@@ -211,6 +309,7 @@ fn edit(
 /// ends the text; any other control key gives `None`.
 fn vi_search(screen: &mut Screen, old: &[String]) -> io::Result<Option<usize>> {
     let mut query = String::new();
+    screen.look(Vec::new(), "");
     loop {
         screen.draw("/", &query, query.len())?;
         match next_key(screen, "/", &query, query.len())? {
@@ -240,6 +339,7 @@ fn search(
     cursor: &mut usize,
 ) -> io::Result<Option<String>> {
     let (saved, mut query, mut found) = ((line.clone(), *cursor), String::new(), history.len());
+    screen.look(Vec::new(), "");
     loop {
         let shown = history.get(found).map_or("", String::as_str);
         let prompt = format!("(reverse-i-search)`{query}': ");
