@@ -70,3 +70,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-22 | PR 10 review | Codex sol medium | 1 critical (vi count overflow on user input), confirmed in code | - |
 | 2026-11-23 | 0027 I5 highlight and suggest, dev-02 | Claude Sonnet medium | accepted after review fix; +415 src (budget 550) | 1 (review: critical) |
 | 2026-11-23 | PR 11 review | Codex sol medium | 1 critical (unquoted completion runs commands from file names), confirmed | - |
+| 2026-11-23 | 0028 I6 terminal, dev-02 | Claude Sonnet medium | accepted after review fix; +236 src (budget 450) | 1 (review: critical) |
+| 2026-11-23 | PR 12 review | Codex sol medium | 1 critical (operand dispatch broke sh operands), fixed as a builtin | - |
