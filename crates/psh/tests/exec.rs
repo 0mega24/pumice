@@ -151,6 +151,23 @@ fn an_interactive_shell_resets_a_signal_ignored_at_start() {
     }
 }
 
+/// An `exec` that runs a script without `#!` replaces the shell, also an interactive one.
+#[test]
+fn exec_of_a_script_without_shebang_ends_an_interactive_shell() {
+    let dir = TempDir::new();
+    let script = dir.file("tool", b"exit 7\n", 0o755);
+    let path = script.to_str().expect("path");
+    let out = run_with(Command::new(PSH).args([
+        "-i",
+        "+m",
+        "-c",
+        "exec \"$1\"; echo RESUMED",
+        "psh",
+        path,
+    ]));
+    assert_eq!((out.status.code(), stdout(&out).as_str()), (Some(7), ""));
+}
+
 #[test]
 fn a_background_list_reads_dev_null() {
     let mut child = Command::new(PSH)
