@@ -114,7 +114,7 @@ fn check_nounset(sh: &Shell, src: &str, param: &Parameter) -> Result<(), Flow> {
 /// Writes `name: message` and gives the exit of a non-interactive shell (XCU 2.8.1).
 fn fail<T>(src: &str, param: &Parameter, message: impl Display) -> Result<T, Flow> {
     report(src, param.span.start, format_args!("{}: {message}", param.name));
-    Err(Flow::Exit(2))
+    Err(Flow::Fatal(2))
 }
 
 /// `${v=word}` for a missing `v`: assigns the expanded word and appends it.

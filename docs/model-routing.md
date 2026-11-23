@@ -58,3 +58,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-22 | 0019 thin-tests, dev-02 | Claude Sonnet medium | accepted: -372 test lines, make posix 6 min -> 31 s; restored 2 tests after mutants-all | 0 |
 | 2026-11-22 | 0020 thin-parser, dev-02 | Claude Sonnet medium | accepted after one fix: mutant cover dropped 38 error messages, one row each restored; own step skipped | 1 |
 | 2026-11-22 | 0021 m1-close, dev-02 | Claude Sonnet medium | accepted: cause confirmed, +4 src | 0 |
+| 2026-11-22 | 0022 I1 prompt, dev-02 | Claude Opus high | accepted after review fix (Flow::Fatal); +322 src (budget 600) | 1 (review: critical) |
+| 2026-11-22 | PR 5 review | Codex sol medium | 1 critical (expansion error under command), confirmed with yash and bash | - |

@@ -53,5 +53,5 @@ pub(crate) fn output(
 
 fn fail<T>(src: &str, offset: usize, what: &str, err: &std::io::Error) -> Result<T, Flow> {
     report(src, offset, format_args!("{what}: {}", sys::error_text(err)));
-    Err(Flow::Exit(2))
+    Err(Flow::Fatal(2))
 }

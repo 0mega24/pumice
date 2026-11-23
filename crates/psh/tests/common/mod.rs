@@ -99,3 +99,98 @@ pub(crate) fn run_limited(ulimit: &str, script: &str) -> Output {
             .current_dir(&dir.0),
     )
 }
+
+/// A psh on the slave side of a pseudo-terminal: the test types keys on the master side and reads
+/// what the terminal shows.
+pub(crate) struct Pty {
+    master: fs::File,
+    child: std::process::Child,
+    output: std::sync::mpsc::Receiver<Vec<u8>>,
+
+    /// The output that the last `expect` did not consume.
+    seen: Vec<u8>,
+}
+
+/// How long `Pty` waits for a text or for psh to end. Less than the nextest limit, so that the
+/// panic message shows the output.
+const PTY_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
+
+impl Pty {
+    /// Starts `psh` with no operands in `dir`, with `HOME` set to it and `ENV` set to
+    /// `$HOME/env` (not expanded).
+    pub(crate) fn start(dir: &TempDir) -> Self {
+        let pty = nix::pty::openpty(None, None).expect("open a pseudo-terminal");
+        let slave = fs::File::from(pty.slave);
+        let child = Command::new(PSH)
+            .stdin(slave.try_clone().expect("copy the slave"))
+            .stdout(slave.try_clone().expect("copy the slave"))
+            .stderr(slave)
+            .current_dir(&dir.0)
+            .env("HOME", &dir.0)
+            .env("ENV", "$HOME/env")
+            .env_remove("PS1")
+            .env_remove("PS2")
+            .spawn()
+            .expect("psh must start");
+        let master = fs::File::from(pty.master);
+        let mut reader = master.try_clone().expect("copy the master");
+        let (send, output) = std::sync::mpsc::channel();
+        drop(std::thread::spawn(move || {
+            let mut buf = [0_u8; 4096];
+            // EIO when the last slave descriptor closes.
+            while let Ok(n @ 1..) = std::io::Read::read(&mut reader, &mut buf) {
+                if send.send(buf[..n].to_vec()).is_err() {
+                    break;
+                }
+            }
+        }));
+        Self { master, child, output, seen: Vec::new() }
+    }
+
+    pub(crate) fn send(&mut self, keys: &str) {
+        self.master.write_all(keys.as_bytes()).expect("type the keys");
+    }
+
+    /// Reads the output until it holds `text`, and consumes it with what is before it.
+    pub(crate) fn expect(&mut self, text: &str) {
+        let deadline = std::time::Instant::now() + PTY_WAIT;
+        loop {
+            if let Some(at) = self.seen.windows(text.len()).position(|w| w == text.as_bytes()) {
+                drop(self.seen.drain(..at + text.len()));
+                return;
+            }
+            let left = deadline.saturating_duration_since(std::time::Instant::now());
+            match self.output.recv_timeout(left) {
+                Ok(bytes) => self.seen.extend(bytes),
+                Err(err) => {
+                    panic!("{err}: no {text:?} in {:?}", String::from_utf8_lossy(&self.seen))
+                }
+            }
+        }
+    }
+
+    /// Types Ctrl-D until psh ends. Gives its exit status. Checks that psh put the terminal back
+    /// in its old mode.
+    pub(crate) fn finish(mut self) -> i32 {
+        use nix::sys::termios::{LocalFlags, tcgetattr};
+
+        let deadline = std::time::Instant::now() + PTY_WAIT;
+        let status = loop {
+            // A Ctrl-D that comes while a command runs is taken by the old mode, not by psh; one
+            // that comes after psh ends has no reader.
+            drop(self.master.write_all(b"\x04"));
+            if let Some(status) = self.child.try_wait().expect("wait for psh") {
+                break status;
+            }
+            if std::time::Instant::now() > deadline {
+                drop(self.child.kill());
+                panic!("psh did not end; output {:?}", String::from_utf8_lossy(&self.seen));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        };
+        let mode = tcgetattr(&self.master).expect("read the terminal mode");
+        let cooked = LocalFlags::ICANON | LocalFlags::ECHO | LocalFlags::ISIG;
+        assert!(mode.local_flags.contains(cooked), "terminal mode after exit {mode:?}");
+        status.code().expect("psh ends with a status")
+    }
+}
