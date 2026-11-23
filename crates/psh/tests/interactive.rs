@@ -350,7 +350,8 @@ fn kitty_keys_decode_to_the_keys_of_the_tables() {
             ("", "\x1b[?u"),
             ("\x1b[?0u", "\x1b[>1u$ "),
             ("rintf\x1b[97;5up\x1b[101;5u x\r", "\r\n\x1b[<u"),
-            ("", "x\x1b[>1u$ "),
+            ("", "x\x1b]133;D;0\x07"),
+            ("", "\x1b[>1u$ "),
             ("echo a\x1b[105;5ub\r", "\r\n\x1b[<u"),
             ("", "ab\r\n"),
         ],
@@ -495,10 +496,10 @@ const ASSIST_ROWS: &[(&str, &str)] = &[
     // The suggestion is the newest line that starts with the buffer; Right takes it.
     ("\x15echo suggested\r", "suggested\r\n"),
     ("echo sug", "\x1b[2mgested"),
-    ("\x1b[C\r", "\r\nsuggested\r\n"),
+    ("\x1b[C\r", "\x1b]133;C\x07suggested\r\n"),
     // Alt-F takes one word of the suggestion.
     ("echo suggested\r", "suggested\r\n"),
-    ("echo s\x1bf\r", "\r\nsuggested\r\n"),
+    ("echo s\x1bf\r", "\x1b]133;C\x07suggested\r\n"),
     // Tab: a command, a folder, a file in a folder, a variable.
     ("is-inter\t", "is-interactive"),
     ("\x15ls do\t", "\x1b[0m docs/"),
@@ -536,4 +537,54 @@ fn highlight_suggestion_and_completion() {
     }
     type_(&mut pty, "\x15", "$ ");
     assert_eq!(pty.finish(), 0);
+}
+
+/// How many times the kernel put psh to sleep and woke it for a reason of its own (a timer, a
+/// signal, a key): a shell that polls with a time limit counts up while it waits.
+fn wakeups(pty: &Pty) -> u64 {
+    let status = fs::read_to_string(format!("/proc/{}/status", pty.pid())).expect("process status");
+    let line = status.lines().find_map(|l| l.strip_prefix("voluntary_ctxt_switches:"));
+    line.expect("a switches line").trim().parse().expect("a number")
+}
+
+/// 0009: the editor waits on one `poll` for keys and signals, so an idle prompt never wakes up.
+#[test]
+fn an_idle_prompt_does_not_wake_up() {
+    let dir = TempDir::new();
+    let mut pty = Pty::start(&dir);
+    type_(&mut pty, "", "$ ");
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    let before = wakeups(&pty);
+    std::thread::sleep(std::time::Duration::from_millis(900));
+    assert_eq!(wakeups(&pty), before);
+    pty.finish();
+}
+
+/// 0009: OSC 133 marks the prompt (A), where the input starts (B), the output (C) and its end with
+/// the status (D); OSC 7 gives the folder, percent-encoded, at each prompt. A `dumb` terminal gets
+/// none of them.
+#[test]
+fn the_terminal_gets_semantic_marks_and_the_folder() {
+    let dir = TempDir::new();
+    fs::create_dir_all(dir.0.join("a b")).expect("folder");
+    let host = nix::unistd::gethostname().expect("host name");
+    let here = format!(
+        "file://{}{}",
+        host.to_string_lossy(),
+        dir.0.canonicalize().expect("path").display()
+    );
+    let mut pty = Pty::start_as(&dir, PSH, &[("TERM", "xterm")]);
+    type_(&mut pty, "", &format!("\x1b]7;{here}\x07\x1b]133;A\x07"));
+    type_(&mut pty, "", "$ \x1b]133;B\x07");
+    let prompt = format!("\x1b]7;{here}\x07\x1b]133;A\x07$ \x1b]133;B\x07");
+    type_(&mut pty, "echo hi\r", &format!("\r\n\x1b]133;C\x07hi\r\n\x1b]133;D;0\x07{prompt}"));
+    let moved = format!("\x1b]133;D;1\x07\x1b]7;{here}/a%20b\x07\x1b]133;A\x07$ ");
+    type_(&mut pty, "cd 'a b'; false\r", &format!("\x1b]133;C\x07{moved}"));
+    assert_eq!(pty.finish(), 1);
+
+    let mut dumb = Pty::start(&dir);
+    dumb.expect("$ ");
+    dumb.send("echo hi\r");
+    assert!(!dumb.expect("hi\r\n$ ").contains("\x1b]"));
+    dumb.finish();
 }

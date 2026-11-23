@@ -186,17 +186,23 @@ impl Pty {
         assert_eq!(status, 0, "set the terminal size");
     }
 
+    /// The process id of psh.
+    pub(crate) fn pid(&self) -> u32 {
+        self.child.id()
+    }
+
     pub(crate) fn send(&mut self, keys: &str) {
         self.master.write_all(keys.as_bytes()).expect("type the keys");
     }
 
-    /// Reads the output until it holds `text`, and consumes it with what is before it.
-    pub(crate) fn expect(&mut self, text: &str) {
+    /// Reads the output until it holds `text`, and consumes it with what is before it. Gives what
+    /// was before it.
+    pub(crate) fn expect(&mut self, text: &str) -> String {
         let deadline = std::time::Instant::now() + PTY_WAIT;
         loop {
             if let Some(at) = self.seen.windows(text.len()).position(|w| w == text.as_bytes()) {
-                drop(self.seen.drain(..at + text.len()));
-                return;
+                let before = self.seen.drain(..at + text.len()).take(at).collect::<Vec<u8>>();
+                return String::from_utf8_lossy(&before).into_owned();
             }
             let left = deadline.saturating_duration_since(std::time::Instant::now());
             match self.output.recv_timeout(left) {

@@ -13,8 +13,8 @@ use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use nix::sys::termios::{OutputFlags, SetArg, Termios, cfmakeraw, tcgetattr, tcsetattr};
 
 use keymap::{Action, apply, lookup, vertical, word_end};
-pub use screen::Style;
 use screen::{Screen, watch_resize};
+pub use screen::{Style, wake};
 use vi::Vi;
 
 /// What the editor asks of the shell while a line is typed.
@@ -86,7 +86,7 @@ impl Editor {
         keymap: Keymap,
         host: &mut dyn Host,
     ) -> io::Result<Input> {
-        watch_resize();
+        watch_resize()?;
         // `dumb` is a terminal that has no escape sequences.
         let styled = std::env::var_os("TERM").is_some_and(|term| term != "dumb");
         let kitty = if let Some(kitty) = self.kitty {
@@ -416,22 +416,31 @@ enum Key {
 /// How long a lone ESC waits for the rest of a sequence, in milliseconds.
 const ESC_WAIT: u8 = 50;
 
-/// How long the wait for a key lasts before it looks for a resize again, in milliseconds. A
-/// `SIGWINCH` that comes between the check and the wait gives no interruption; this bounds the delay.
-const RESIZE_POLL: u8 = 250;
-
 /// Reads a key. A resize of the terminal draws `prompt`, `line` and `cursor` again and waits for
-/// the key.
+/// the key. A signal that the shell catches gives `Interrupted`.
 fn next_key(screen: &mut Screen, prompt: &str, line: &str, cursor: usize) -> io::Result<Key> {
+    let wake = screen::wake_fd().ok_or_else(|| io::Error::other("the wake-up pipe is not set"))?;
     loop {
         if screen::take_resize() {
             screen.resize(prompt, line, cursor)?;
         }
-        match poll_stdin(RESIZE_POLL) {
-            Ok(true) => return read_key(),
-            Ok(false) => {}
-            Err(err) if err.kind() == io::ErrorKind::Interrupted && screen::resize_pending() => {}
-            Err(err) => return Err(err),
+        let stdin = io::stdin();
+        let mut fds =
+            [PollFd::new(stdin.as_fd(), PollFlags::POLLIN), PollFd::new(wake, PollFlags::POLLIN)];
+        // A signal during the wait leaves a byte in the pipe, which the next round sees.
+        match poll(&mut fds, PollTimeout::NONE) {
+            Ok(_) | Err(nix::errno::Errno::EINTR) => {}
+            Err(err) => return Err(err.into()),
+        }
+        let [key, woke] = &fds;
+        let ready = |fd: &PollFd<'_>| fd.revents().is_some_and(|r| !r.is_empty());
+        if ready(woke) {
+            screen::drain();
+            if screen::take_signal() {
+                return Err(io::ErrorKind::Interrupted.into());
+            }
+        } else if ready(key) {
+            return read_key();
         }
     }
 }
