@@ -7,7 +7,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use psh_editor::{Editor, Input};
+use psh_editor::{Editor, Input, Keymap};
 use psh_syntax::{ErrorKind, Span, TokenKind};
 
 use crate::builtin::{jobs, trap};
@@ -279,13 +279,15 @@ fn read_next(
             }
             // The editor reads the commands while `on_signal` holds the shell.
             let cmds = std::mem::take(&mut sh.history.cmds);
+            let keymap = if sh.options.vi { Keymap::Vi } else { Keymap::Emacs };
             let mut flow = Ok(());
             let mut on_signal = || {
                 flow = trap::run_pending(sh);
                 jobs::notify(sh);
                 flow.is_ok()
             };
-            let input = editor.read(&String::from_utf8_lossy(&prompt), &cmds, &mut on_signal);
+            let input =
+                editor.read(&String::from_utf8_lossy(&prompt), &cmds, keymap, &mut on_signal);
             sh.history.cmds = cmds;
             if notify {
                 sys::set_disposition(sys::SIGCHLD, Disposition::Default);

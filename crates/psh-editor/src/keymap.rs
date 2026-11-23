@@ -29,6 +29,22 @@ pub(crate) enum Action {
     BackwardKillWord,
     Yank,
     TransposeChars,
+    ViNextWord,
+    ViPrevWord,
+    ViEndWord,
+    ViFirstNonBlank,
+    ViInsertionMode,
+    ViAppendMode,
+    ViAppendEol,
+    ViInsertBeg,
+    ViDelete,
+    ViChange,
+    ViChangeEol,
+    ViYank,
+    ViPut,
+    ViPutBefore,
+    ViUndo,
+    ViSearch,
 }
 
 use Action::{
@@ -116,8 +132,29 @@ pub(crate) fn apply(action: Action, line: &mut String, cursor: &mut usize, kill:
             *cursor += kill.len();
         }
         TransposeChars => transpose(line, cursor),
-        BackwardDeleteChar | AcceptLine | Interrupt | ReverseSearch | ClearScreen
-        | UpLineOrHistory | DownLineOrHistory => {}
+        BackwardDeleteChar
+        | AcceptLine
+        | Interrupt
+        | ReverseSearch
+        | ClearScreen
+        | UpLineOrHistory
+        | DownLineOrHistory
+        | Action::ViNextWord
+        | Action::ViPrevWord
+        | Action::ViEndWord
+        | Action::ViFirstNonBlank
+        | Action::ViInsertionMode
+        | Action::ViAppendMode
+        | Action::ViAppendEol
+        | Action::ViInsertBeg
+        | Action::ViDelete
+        | Action::ViChange
+        | Action::ViChangeEol
+        | Action::ViYank
+        | Action::ViPut
+        | Action::ViPutBefore
+        | Action::ViUndo
+        | Action::ViSearch => {}
     }
 }
 
@@ -154,12 +191,12 @@ pub(crate) fn after(line: &str, cursor: usize) -> usize {
 }
 
 /// The start of the line of the buffer that holds `cursor`.
-fn line_start(line: &str, cursor: usize) -> usize {
+pub(crate) fn line_start(line: &str, cursor: usize) -> usize {
     line.get(..cursor).and_then(|head| head.rfind('\n')).map_or(0, |at| at + 1)
 }
 
 /// The end (before the newline) of the line of the buffer that holds `cursor`.
-fn line_end(line: &str, cursor: usize) -> usize {
+pub(crate) fn line_end(line: &str, cursor: usize) -> usize {
     line.get(cursor..).map_or(cursor, |tail| cursor + tail.find('\n').unwrap_or(tail.len()))
 }
 
@@ -186,7 +223,13 @@ fn delete(line: &mut String, cursor: usize) {
 }
 
 /// Moves `from..to` of the line to the kill text, and puts the cursor at `from`.
-fn cut(line: &mut String, cursor: &mut usize, kill: &mut String, from: usize, to: usize) {
+pub(crate) fn cut(
+    line: &mut String,
+    cursor: &mut usize,
+    kill: &mut String,
+    from: usize,
+    to: usize,
+) {
     if from < to {
         *kill = line.drain(from..to).collect();
     }

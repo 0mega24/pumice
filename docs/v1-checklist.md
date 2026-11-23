@@ -21,14 +21,14 @@ exists and passes. Workers replace `-` with the test path.
 | M1 | Exit status rules of XCU 2.8.2 | `tests/posix/2.8/` (`not-found*`, `not-executable*`, `signal-status`, `pipeline-last`); `return-above-255` is in `skip.txt` |
 | M2 | Job control: process groups, `fg`, `bg`, `jobs`, `wait`, Ctrl-Z, Ctrl-C | `crates/psh/tests/interactive.rs` `rows`: the job control rows (Ctrl-Z, `jobs`, `bg`, `fg`, Ctrl-C, reports, `set -b`, `exit` warning); smoosh `sh.monitor.bg`, `sh.monitor.fg`, `builtin.jobs`, `builtin.kill.jobs` |
 | M2 | Raw mode is restored on exit, on suspend and before each command | `crates/psh/tests/interactive.rs` `rows`: on exit `Pty::finish` checks the mode, before each command the `stty -a` row, on suspend the `stty -icanon; kill -TSTP` row |
-| M2 | emacs and vi keymaps with named actions | emacs part: `crates/psh/tests/interactive.rs` `rows` (Ctrl-B/F, Alt-B/F, Ctrl-K/U/W/Y/T/H, Alt-D, Alt-Backspace, Ctrl-L), `a_lone_escape_does_not_take_the_next_key`; vi: I4b |
+| M2 | emacs and vi keymaps with named actions | emacs part: `crates/psh/tests/interactive.rs` `rows` (Ctrl-B/F, Alt-B/F, Ctrl-K/U/W/Y/T/H, Alt-D, Alt-Backspace, Ctrl-L), `a_lone_escape_does_not_take_the_next_key`; vi: `interactive.rs` `vi_rows` (ESC, h l w b 0 $, x, counts, dw, cw, i a A I, u, p, k j, `/`, `set -o emacs`) |
 | M2 | Multi-line edit, wide characters, resize | `crates/psh/tests/interactive.rs` `rows` (a two-line command recalled, Up and Down inside it, a wide character), `a_long_line_wraps_and_a_resize_draws_it_again`; `crates/psh-editor/src/screen.rs` `a_key_press_on_a_long_buffer_redraws_within_the_budget` (0017) |
 | M2 | Syntax highlighting from `psh-syntax`; unknown commands marked | - |
 | M2 | Autosuggestions from history and completions | - |
 | M2 | History file with metadata, shared between sessions, `ignore_dups`, `ignore_space` | `crates/psh/tests/interactive.rs`: `history_is_shared_and_private`, `history_skips_bad_lines_and_keeps_the_newest`, `history_does_not_follow_a_symlink`, `rows` (Up, Down, Ctrl-R, `fc`, `!` in `PS1`, ignored lines) |
 | M2 | `~/.profile` (login), `ENV`, `~/.pshrc` with its guard, `--pure`, `is-interactive` | `crates/psh/tests/interactive.rs`: `pshrc_stops_at_the_guard_in_a_script_and_loads_whole_when_interactive` |
 | M2 | `psh history import zsh\|bash\|fish` | - |
-| M2 | kitty keyboard protocol, with fallback | - |
+| M2 | kitty keyboard protocol, with fallback | `interactive.rs` `kitty_keys_decode_to_the_keys_of_the_tables` (query, push, pop, Ctrl and Alt keys, Esc); `rows` run with `TERM=dumb`: no query, legacy keys |
 | M2 | OSC 133 and OSC 7 | - |
 | M2 | Transient prompt | - |
 | M2 | Async prompt segments | - |

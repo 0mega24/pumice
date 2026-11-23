@@ -375,6 +375,11 @@ impl Options {
 
     /// Turns the option called `name` on or off (`set -o name`). False when there is no such option.
     pub(crate) fn set_named(&mut self, name: &[u8], on: bool) -> bool {
+        // emacs is the keymap when vi is off; `set -o` lists it off, as dash does.
+        if name == b"emacs" && on {
+            self.vi = false;
+            return true;
+        }
         self.set_where(|opt| opt.name.as_bytes() == name, on)
     }
 
