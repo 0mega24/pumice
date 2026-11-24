@@ -100,7 +100,7 @@ impl Helper {
     fn exchange(
         &mut self,
         method: &str,
-        params: serde_json::Value,
+        params: &serde_json::Value,
     ) -> std::result::Result<serde_json::Value, String> {
         let ended = || "helper ended".to_owned();
         self.id += 1;
@@ -165,7 +165,7 @@ impl UserData for Helper {
                 }
                 let params = to_json(&params, 0)?;
                 // A helper that failed or was interrupted has no more replies to give.
-                let reply = this.exchange(&method, params).inspect_err(|_| this.close())?;
+                let reply = this.exchange(&method, &params).inspect_err(|_| this.close())?;
                 if let Some(error) = reply.get("error").filter(|error| !error.is_null()) {
                     return Err(error.as_str().map_or_else(|| error.to_string(), str::to_owned));
                 }
@@ -213,7 +213,12 @@ fn to_json(value: &Value, depth: usize) -> std::result::Result<serde_json::Value
             }
         }
         Value::Table(_) => return Err(bad("a table that nests so deep")),
-        other => return Err(bad(&format!("a {}", other.type_name()))),
+        other @ (Value::LightUserData(_)
+        | Value::Function(_)
+        | Value::Thread(_)
+        | Value::UserData(_)
+        | Value::Error(_)
+        | Value::Other(_)) => return Err(bad(&format!("a {}", other.type_name()))),
     })
 }
 
