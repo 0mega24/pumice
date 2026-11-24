@@ -15,6 +15,7 @@ mod lua;
 mod param;
 mod pattern;
 mod prompt;
+mod promptfmt;
 mod redir;
 mod script;
 mod shell;

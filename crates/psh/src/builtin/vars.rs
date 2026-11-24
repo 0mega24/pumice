@@ -34,7 +34,7 @@ fn illegal_option(src: &str, offset: usize, command: &str, option: &[u8]) -> Exe
 }
 
 /// `value` in single quotes, so that the shell reads it back as the same text (XCU 2.2.2).
-pub(super) fn quote(value: &[u8], out: &mut Vec<u8>) {
+pub(crate) fn quote(value: &[u8], out: &mut Vec<u8>) {
     out.push(b'\'');
     for &b in value {
         if b == b'\'' {

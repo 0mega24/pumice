@@ -651,9 +651,7 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
                         argv.push([name, b"=", &only.value].concat());
                     }
                     _ if argv.first().is_some_and(|command| command == b"let") => {
-                        let values: Vec<_> = items.iter().map(|i| i.value.as_slice()).collect();
-                        let op: &[u8] = if assignment.append { b"+=(" } else { b"=(" };
-                        argv.push([name, op, &values.join(&b' '), b")"].concat());
+                        argv.push(array::let_operand(assignment, &items));
                     }
                     _ => {
                         arrays.push((argv.len(), assignment, items));
@@ -681,7 +679,7 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         return Ok(0);
     };
     let offset = simple.span.start;
-    let builtin = Builtin::find(name);
+    let builtin = Builtin::find_in(sh, name);
     if let Some(builtin) = builtin.filter(|builtin| builtin.is_special()) {
         // The assignments before a special built-in stay in the shell (XCU 2.9.1.1), and a
         // redirection error ends the shell. With `exec` the redirections stay in the shell, and
@@ -722,9 +720,24 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     let saved = assign_temporary(sh, src, &assignments)?;
     trace(sh, src, &assignments, &argv);
     let program = program(sh, &argv);
-    let result = Ok(run_program(sh, src, offset, &program, &redirects, last));
+    let result = if auto_cd(sh, &argv, &program) {
+        let cd = [b"cd".to_vec(), b"--".to_vec(), name.clone()];
+        redir::with_saved(sh, src, &redirects, false, |sh| Builtin::Cd.run(sh, src, offset, &cd))
+    } else {
+        Ok(run_program(sh, src, offset, &program, &redirects, last))
+    };
     restore(sh, saved);
     result
+}
+
+/// `AUTO_CD`: a line of one word that names no command and is a folder (before `not_found`).
+fn auto_cd(sh: &Shell, argv: &[Vec<u8>], program: &Program) -> bool {
+    let [name] = argv else { return false };
+    sh.options.autocd
+        && !sh.options.posix
+        && sh.options.interactive
+        && (program.path.is_none() || name.contains(&b'/'))
+        && Path::new(OsStr::from_bytes(name)).is_dir()
 }
 
 /// Runs `builtin`. The operands `arrays`, at their index in `argv`, are assigned first and it gets

@@ -13,10 +13,11 @@ mod printf;
 mod read;
 mod search;
 mod shopt;
+mod zsh;
 pub(crate) use search::is_command;
 pub(crate) mod test;
 pub(crate) mod trap;
-mod vars;
+pub(crate) mod vars;
 
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
@@ -80,12 +81,15 @@ pub(crate) enum Builtin {
     Typeset,
     Source,
     Let,
+    Setopt,
+    Unsetopt,
+    Print,
     Shopt,
 }
 
 impl Builtin {
     /// Each built-in with its name.
-    pub(crate) const ALL: [(&[u8], Self); 49] = [
+    pub(crate) const ALL: [(&[u8], Self); 52] = [
         (b"break", Self::Break),
         (b":", Self::Colon),
         (b"continue", Self::Continue),
@@ -134,11 +138,26 @@ impl Builtin {
         (b"typeset", Self::Typeset),
         (b"source", Self::Source),
         (b"let", Self::Let),
+        (b"setopt", Self::Setopt),
+        (b"unsetopt", Self::Unsetopt),
+        (b"print", Self::Print),
         (b"shopt", Self::Shopt),
     ];
 
+    /// The built-in for `name` in the shell `sh`. The ones from zsh are off in posix mode, and a
+    /// command that a Lua config gave the same name keeps its place.
+    pub(crate) fn find_in(sh: &Shell, name: &[u8]) -> Option<Self> {
+        Self::find(name)
+            .filter(|b| !b.is_zsh() || !(sh.options.posix || sh.commands.contains(name)))
+    }
+
     pub(crate) fn find(name: &[u8]) -> Option<Self> {
         Self::ALL.iter().find(|(known, _)| *known == name).map(|&(_, builtin)| builtin)
+    }
+
+    /// True for a built-in that zsh has and POSIX does not: posix mode does not find it.
+    pub(crate) const fn is_zsh(self) -> bool {
+        matches!(self, Self::Setopt | Self::Unsetopt | Self::Print)
     }
 
     /// True for a special built-in (XCU 2.15).
@@ -241,6 +260,10 @@ impl Builtin {
             Self::Lua => lua(sh, src, offset, operands),
             Self::Doc => Ok(doc(sh, src, offset, operands)),
             Self::Plugin => Ok(plugin::plugin(sh, src, offset, operands)),
+            Self::Setopt | Self::Unsetopt => {
+                Ok(zsh::setopt(sh, src, offset, operands, self == Self::Setopt))
+            }
+            Self::Print => Ok(zsh::print(sh, src, offset, operands)),
             Self::Echo => Ok(printf::echo(src, offset, operands)),
             Self::Getopts => Ok(getopts::getopts(sh, src, offset, operands)),
             Self::Printf => Ok(printf::printf(src, offset, operands)),
@@ -416,7 +439,7 @@ fn command(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
             search::describe(sh, std::slice::from_ref(name), verbose, default_path);
         return Ok(status.max(write_out(src, offset, "command", &text)));
     }
-    if let Some(builtin) = Builtin::find(name) {
+    if let Some(builtin) = Builtin::find_in(sh, name) {
         return match builtin.run(sh, src, offset, args) {
             Err(Flow::Error(status)) => Ok(status),
             result => result,

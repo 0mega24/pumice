@@ -120,6 +120,13 @@ fn subscript_text(sh: &mut Shell, src: &str, word: &Word) -> Result<Vec<u8>, Flo
     Ok(field.unwrap_or_default().into_bytes())
 }
 
+/// The operand `name=(items)` of `let`: an expression in parentheses (bash).
+pub(crate) fn let_operand(assignment: &Assignment, items: &[Item]) -> Vec<u8> {
+    let values: Vec<_> = items.iter().map(|item| item.value.as_slice()).collect();
+    let op: &[u8] = if assignment.append { b"+=(" } else { b"=(" };
+    [assignment.name.as_bytes(), op, &values.join(&b' '), b")"].concat()
+}
+
 /// The subscript at the start of `text`, which is data: expanded and with its quotes removed, and
 /// its length with the `]`. Data is never run as code, so only `$name` and `${name}` expand in it, and
 /// only with `live`; another expansion is an error.
@@ -128,9 +135,7 @@ pub(crate) fn data_subscript(sh: &mut Shell, text: &[u8], live: bool) -> Num<(Ve
     let (word, len) = psh_syntax::parse_subscript(text).ok_or(BAD_SUBSCRIPT)?;
     let source = text.get(..len).unwrap_or_default();
     let name = |rest: &str| rest.split_once('}').is_some_and(|(name, _)| is_name(name.as_bytes()));
-    let code =
-        source.contains("$(") || source.contains('`') || !source.split("${").skip(1).all(name);
-    if code {
+    if source.contains("$(") || source.contains('`') || !source.split("${").skip(1).all(name) {
         return Err(BAD_SUBSCRIPT);
     }
     let key = if live { subscript_text(sh, text, &word).map_err(|_| NOT_SET)? } else { Vec::new() };
