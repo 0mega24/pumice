@@ -14,7 +14,7 @@ Set TypingSpeed 35ms
 
 Hide
 Type `export PATH="$PWD/target/debug:$PATH" HOME="$(mktemp -d)" && export XDG_CONFIG_HOME="$HOME/config" && cd "$HOME" && mkdir -p config/pumice bin && PATH="$HOME/bin:$PATH"` Enter
-Type `printf '#!/bin/sh\ncase "$3" in htop) echo extra/htop;; esac\n' > bin/pkgfile` Enter
+Type `printf '#!/bin/sh\ncase "$3" in pkgdemo) echo extra/pkgdemo;; esac\n' > bin/pkgfile` Enter
 Type `printf '#!/bin/sh\necho "{\\"values\\":[{\\"value\\":\\"alpha\\",\\"description\\":\\"First\\"},{\\"value\\":\\"ally\\",\\"description\\":\\"Second\\"}]}"\n' > bin/carapace` Enter
 Type `chmod +x bin/pkgfile bin/carapace` Enter
 Type `printf "psh.use('command-not-found')\npsh.use('carapace')\npsh.hook('not_found', function(name, args) print('not_found', name, #args) end)\n" > config/pumice/config.lua` Enter
@@ -24,7 +24,7 @@ Show
 Type "env -u PS1 psh" Sleep 300ms Enter Sleep 800ms
 
 # A command that is not there: the message, the hook with its arguments, the hint of pkgfile.
-Type "htop -d 5" Sleep 300ms Enter Sleep 1500ms
+Type "pkgdemo -d 5" Sleep 300ms Enter Sleep 1500ms
 
 # Up on typed text visits only the lines that hold it.
 Type "echo one" Sleep 300ms Enter Sleep 400ms
