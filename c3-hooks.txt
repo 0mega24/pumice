@@ -324,7 +324,7 @@
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
-psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
+psh: /tmp/tmp.IYkLcxC6e7/config/pumice/config.lua:6: ctrl-zz: no such
  key
 
 
@@ -347,7 +347,7 @@ psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
-psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
+psh: /tmp/tmp.IYkLcxC6e7/config/pumice/config.lua:6: ctrl-zz: no such
  key
 $
 
@@ -370,7 +370,7 @@ $
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
-psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
+psh: /tmp/tmp.IYkLcxC6e7/config/pumice/config.lua:6: ctrl-zz: no such
  key
 $ echo typed Ctrl-G now
 
@@ -393,7 +393,7 @@ $ echo typed Ctrl-G now
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
-psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
+psh: /tmp/tmp.IYkLcxC6e7/config/pumice/config.lua:6: ctrl-zz: no such
  key
 $ echo typed Ctrl-G now
 
@@ -416,11 +416,11 @@ $ echo typed Ctrl-G now
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
-psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
+psh: /tmp/tmp.IYkLcxC6e7/config/pumice/config.lua:6: ctrl-zz: no such
  key
 $ echo typed Ctrl-G now
-
-
+2026
+from a program
 
 
 
@@ -439,7 +439,7 @@ $ echo typed Ctrl-G now
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
-psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
+psh: /tmp/tmp.IYkLcxC6e7/config/pumice/config.lua:6: ctrl-zz: no such
  key
 $ echo typed Ctrl-G now
 2026
@@ -462,12 +462,12 @@ $ echo typed Ctrl-G now
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
-psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
+psh: /tmp/tmp.IYkLcxC6e7/config/pumice/config.lua:6: ctrl-zz: no such
  key
 $ echo typed Ctrl-G now
 2026
 from a program
-$ echo typed Ctrl-G now and Alt-U
+$ echo typed Ctrl-G now and alt-u
 
 
 
@@ -485,12 +485,12 @@ $ echo typed Ctrl-G now and Alt-U
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
-psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
+psh: /tmp/tmp.IYkLcxC6e7/config/pumice/config.lua:6: ctrl-zz: no such
  key
 $ echo typed Ctrl-G now
 2026
 from a program
-$ echo typed Ctrl-G now and Alt-U
+$ echo typed Ctrl-G now and alt-u
 
 
 
@@ -508,12 +508,12 @@ $ echo typed Ctrl-G now and Alt-U
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
-psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
+psh: /tmp/tmp.IYkLcxC6e7/config/pumice/config.lua:6: ctrl-zz: no such
  key
 $ echo typed Ctrl-G now
 2026
 from a program
-$ echo typed Ctrl-G now and Alt-U
+$ echo typed Ctrl-G now and alt-u
 
 
 
@@ -531,13 +531,13 @@ $ echo typed Ctrl-G now and Alt-U
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
-psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
+psh: /tmp/tmp.IYkLcxC6e7/config/pumice/config.lua:6: ctrl-zz: no such
  key
 $ echo typed Ctrl-G now
 2026
 from a program
-$ echo typed Ctrl-G now and Alt-U
-$ ECHO TYPED CTRL-G NOW AND ALT-U
+$ echo typed Ctrl-G now and alt-u
+$ echo typed Ctrl-G now and alt-U
 
 
 
@@ -554,15 +554,15 @@ $ ECHO TYPED CTRL-G NOW AND ALT-U
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
-psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
+psh: /tmp/tmp.IYkLcxC6e7/config/pumice/config.lua:6: ctrl-zz: no such
  key
 $ echo typed Ctrl-G now
 2026
 from a program
-$ echo typed Ctrl-G now and Alt-U
-$ ECHO TYPED CTRL-G NOW AND ALT-U
-psh: line 1: ECHO: not found
-ECHO TYPED CTRL-G NOW AND ALT-U failed: 127\n$
+$ echo typed Ctrl-G now and alt-u
+$ echo typed Ctrl-G now and alt-U
+typed Ctrl-G now and alt-U
+$
 
 
 
@@ -577,15 +577,15 @@ ECHO TYPED CTRL-G NOW AND ALT-U failed: 127\n$
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
-psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
+psh: /tmp/tmp.IYkLcxC6e7/config/pumice/config.lua:6: ctrl-zz: no such
  key
 $ echo typed Ctrl-G now
 2026
 from a program
-$ echo typed Ctrl-G now and Alt-U
-$ ECHO TYPED CTRL-G NOW AND ALT-U
-psh: line 1: ECHO: not found
-ECHO TYPED CTRL-G NOW AND ALT-U failed: 127\n$
+$ echo typed Ctrl-G now and alt-u
+$ echo typed Ctrl-G now and alt-U
+typed Ctrl-G now and alt-U
+$
 
 
 
@@ -600,14 +600,14 @@ ECHO TYPED CTRL-G NOW AND ALT-U failed: 127\n$
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
-psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
+psh: /tmp/tmp.IYkLcxC6e7/config/pumice/config.lua:6: ctrl-zz: no such
  key
 $ echo typed Ctrl-G now
 2026
 from a program
-$ echo typed Ctrl-G now and Alt-U
-$ ECHO TYPED CTRL-G NOW AND ALT-U
-psh: line 1: ECHO: not found
+$ echo typed Ctrl-G now and alt-u
+$ echo typed Ctrl-G now and alt-U
+typed Ctrl-G now and alt-U
 $ cd /tmp
 
 
@@ -623,14 +623,14 @@ $ cd /tmp
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
-psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
+psh: /tmp/tmp.IYkLcxC6e7/config/pumice/config.lua:6: ctrl-zz: no such
  key
 $ echo typed Ctrl-G now
 2026
 from a program
-$ echo typed Ctrl-G now and Alt-U
-$ ECHO TYPED CTRL-G NOW AND ALT-U
-psh: line 1: ECHO: not found
+$ echo typed Ctrl-G now and alt-u
+$ echo typed Ctrl-G now and alt-U
+typed Ctrl-G now and alt-U
 $ cd /tmp
 
 
@@ -646,17 +646,17 @@ $ cd /tmp
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
-psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
+psh: /tmp/tmp.IYkLcxC6e7/config/pumice/config.lua:6: ctrl-zz: no such
  key
 $ echo typed Ctrl-G now
 2026
 from a program
-$ echo typed Ctrl-G now and Alt-U
-$ ECHO TYPED CTRL-G NOW AND ALT-U
-psh: line 1: ECHO: not found
+$ echo typed Ctrl-G now and alt-u
+$ echo typed Ctrl-G now and alt-U
+typed Ctrl-G now and alt-U
 $ cd /tmp
-cd hook: /tmp\n$
-
+cd hook: /tmp
+$
 
 
 
@@ -669,17 +669,17 @@ cd hook: /tmp\n$
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
-psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
+psh: /tmp/tmp.IYkLcxC6e7/config/pumice/config.lua:6: ctrl-zz: no such
  key
 $ echo typed Ctrl-G now
 2026
 from a program
-$ echo typed Ctrl-G now and Alt-U
-$ ECHO TYPED CTRL-G NOW AND ALT-U
-psh: line 1: ECHO: not found
+$ echo typed Ctrl-G now and alt-u
+$ echo typed Ctrl-G now and alt-U
+typed Ctrl-G now and alt-U
 $ cd /tmp
-cd hook: /tmp\n$
-
+cd hook: /tmp
+$
 
 
 
@@ -692,15 +692,16 @@ cd hook: /tmp\n$
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
-psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
+psh: /tmp/tmp.IYkLcxC6e7/config/pumice/config.lua:6: ctrl-zz: no such
  key
 $ echo typed Ctrl-G now
 2026
 from a program
-$ echo typed Ctrl-G now and Alt-U
-$ ECHO TYPED CTRL-G NOW AND ALT-U
-psh: line 1: ECHO: not found
+$ echo typed Ctrl-G now and alt-u
+$ echo typed Ctrl-G now and alt-U
+typed Ctrl-G now and alt-U
 $ cd /tmp
+cd hook: /tmp
 $ false
 
 
@@ -712,43 +713,19 @@ $ false
 
 
 
-
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
-psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
+psh: /tmp/tmp.IYkLcxC6e7/config/pumice/config.lua:6: ctrl-zz: no such
  key
 $ echo typed Ctrl-G now
 2026
 from a program
-$ echo typed Ctrl-G now and Alt-U
-$ ECHO TYPED CTRL-G NOW AND ALT-U
-psh: line 1: ECHO: not found
+$ echo typed Ctrl-G now and alt-u
+$ echo typed Ctrl-G now and alt-U
+typed Ctrl-G now and alt-U
 $ cd /tmp
+cd hook: /tmp
 $ false
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-> env -u PS1 psh
-psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
- key
-$ echo typed Ctrl-G now
-2026
-from a program
-$ echo typed Ctrl-G now and Alt-U
-$ ECHO TYPED CTRL-G NOW AND ALT-U
-psh: line 1: ECHO: not found
-$ cd /tmp
-$ false
-false failed: 1\n$
 
 
 
@@ -761,19 +738,42 @@ false failed: 1\n$
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
-psh: /tmp/tmp.DQHVhgY3ac/config/pumice/config.lua:6: ctrl-zz: no such
+psh: /tmp/tmp.IYkLcxC6e7/config/pumice/config.lua:6: ctrl-zz: no such
  key
 $ echo typed Ctrl-G now
 2026
 from a program
-$ echo typed Ctrl-G now and Alt-U
-$ ECHO TYPED CTRL-G NOW AND ALT-U
-psh: line 1: ECHO: not found
+$ echo typed Ctrl-G now and alt-u
+$ echo typed Ctrl-G now and alt-U
+typed Ctrl-G now and alt-U
 $ cd /tmp
+cd hook: /tmp
 $ false
-false failed: 1\n$
+false failed: 1
+$
 
 
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+psh: /tmp/tmp.IYkLcxC6e7/config/pumice/config.lua:6: ctrl-zz: no such
+ key
+$ echo typed Ctrl-G now
+2026
+from a program
+$ echo typed Ctrl-G now and alt-u
+$ echo typed Ctrl-G now and alt-U
+typed Ctrl-G now and alt-U
+$ cd /tmp
+cd hook: /tmp
+$ false
+false failed: 1
+$
 
 
 
