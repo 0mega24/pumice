@@ -330,7 +330,11 @@ fn doc(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
         [name] => match sh.docs.get_key_value(name) {
             Some(entry) => write_out(src, offset, "doc", &line(entry)),
             None => {
-                report(src, offset, format_args!("doc: {}: no text", String::from_utf8_lossy(name)));
+                report(
+                    src,
+                    offset,
+                    format_args!("doc: {}: no text", String::from_utf8_lossy(name)),
+                );
                 1
             }
         },

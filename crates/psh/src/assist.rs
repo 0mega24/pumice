@@ -49,7 +49,8 @@ impl<'a> Assist<'a> {
     /// programs of `PATH`. Reserved words are not listed.
     fn commands(&self, prefix: &str) -> Vec<String> {
         let names = Builtin::ALL.iter().map(|(name, _)| *name);
-        let others = self.sh.functions.keys().chain(self.sh.aliases.keys()).chain(&self.sh.commands);
+        let others =
+            self.sh.functions.keys().chain(self.sh.aliases.keys()).chain(&self.sh.commands);
         let names = names.chain(others.map(|n| &n[..]));
         let mut found: Vec<String> = names
             .filter(|name| name.starts_with(prefix.as_bytes()))

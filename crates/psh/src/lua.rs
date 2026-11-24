@@ -101,7 +101,9 @@ pub(crate) fn command(sh: &mut Shell, name: &[u8], args: &[Vec<u8>]) -> Exec {
     finish(sh, &String::from_utf8_lossy(name), |lua| {
         let host: Table = lua.named_registry_value(HOST)?;
         let invoke: mlua::Function = host.raw_get("invoke")?;
-        let args = lua.create_sequence_from(args.iter().map(|arg| lua.create_string(arg)).collect::<Result<Vec<_>>>()?)?;
+        let args = lua.create_sequence_from(
+            args.iter().map(|arg| lua.create_string(arg)).collect::<Result<Vec<_>>>()?,
+        )?;
         let status: Option<i64> = invoke.call((lua.create_string(name)?, args))?;
         Ok(status.unwrap_or(0).to_le_bytes()[0])
     })
