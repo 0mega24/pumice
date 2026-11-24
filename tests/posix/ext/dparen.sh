@@ -41,3 +41,6 @@ a() { echo EXEC; }; (( a = ")" )) 2>&-; echo $?; (( a = ')' )) 2>&-; echo $?; ((
 (( a = $(echo ")" | tr -d ")"; echo 4) )); echo $? $a; (( a = `echo ')' | tr -d ')'`3 )); echo $? $a
 ((a = "$(echo ")" >/dev/null; echo 5)")); echo $a; ((a = ${a:+$(echo "(" >/dev/null; echo 6)})); echo $a
 echo $(( $(echo ')' | tr -d ')') + 1 )); a=1; echo $(( ${a#(} + ${a:-)} ))
+# A `;` in quotes or a substitution does not end a part of `for ((`.
+for ((i=$(echo 0; :); i<1; i++)); do echo ok; done; for ((i=`echo 0; :`; i<1; i++)); do echo ok; done
+for ((i=0; i<$(echo "1;" | tr -d ";"); i++, ${x:+;} 1)); do echo ok; done; echo $i
