@@ -659,9 +659,233 @@ const LUA_ROWS: &[Row] = &[
     ),
 ];
 
+/// The rows of `psh.prompt` and the errors of `psh.theme`, as in `LUA_ROWS`.
+const PROMPT_ROWS: &[Row] = &[
+    // The prompt: a string, a function (it sees `$?` also after another one ran code), a list.
+    ("psh.prompt { left = 'L> ' }", &[("", "L> "), ("echo hi\r", "\r\nhi\r\nL> ")], 0),
+    (
+        "local function status() return (select(2, psh.run('printf %s $?'))) end\n\
+         psh.prompt { left = { function() psh.run('true') end, status, { '> ' } } }",
+        &[("", "0> "), ("(exit 3)\r", "\r\n3> "), ("echo s$?\r", "\r\ns3\r\n0> ")],
+        0,
+    ),
+    // The right prompt ends at the edge of the 80 columns, with a blank before it or not at all.
+    (
+        "psh.prompt { left = 'L> ', right = { ('R'):rep(70), '\\27[0m' } }",
+        &[("", "L>        RRR"), ("abcdefg", "L> abcdefg\r\x1b[10C"), ("\x15", "L>        RRR")],
+        0,
+    ),
+    ("psh.prompt { left = 'L> ', right = ('R'):rep(77) }", &[("", "L> \r\x1b[3C")], 0),
+    // After Enter the transient prompt takes the place of the left and the right one.
+    (
+        "psh.prompt { left = 'dir\\nL> ', right = 'R', transient = 'T> ' }",
+        &[("", "L> "), ("echo hi\r", "\x1b[KT> echo hi\x1b[J"), ("", "\r\nhi\r\ndir")],
+        0,
+    ),
+    // An async segment: the placeholder, then the text when the command ends, with no key typed,
+    // and the line typed stays. The next prompt starts with the last text.
+    (
+        "psh.prompt { left = { {\n\
+         async = { 'sh', '-c', 'sleep 0.2; echo X; read x || echo $x-; echo no >&2; exit 4' },\n\
+         placeholder = 'P',\n\
+         render = function(out, status) return out:gsub('\\n', '') .. status end,\n\
+         }, '> ' } }",
+        &[("", "P> "), ("echo a", "X-4> echo a"), ("\r", "\r\na\r\nX-4> ")],
+        0,
+    ),
+    // A segment that fails prints its error once, and the prompt is `PS1`: at the prompt, when the
+    // command of an async segment ends (the line comes back), and after Ctrl-C.
+    (
+        "psh.prompt { left = function()\nerror('boom') end }",
+        &[("", "config.lua:2: boom\r\n$ "), ("echo hi\r", "\r\nhi\r\n$ ")],
+        0,
+    ),
+    (
+        "psh.prompt { left = { { async = { 'sleep', '0.2' }, \n\
+         render = function() error('boom') end }, '> ' } }",
+        &[("", "> "), ("echo a", "config.lua:2: boom\r\n$ echo a"), ("\r", "\r\na\r\n$ ")],
+        0,
+    ),
+    // Output with no end is a failure too.
+    (
+        "psh.prompt { left = { { async = { 'yes' }, render = tostring }, '> ' } }",
+        &[
+            ("", "> "),
+            ("echo a", "psh: prompt: yes: more than 64 KiB of output\r\n$ echo a"),
+            ("\r", "\r\na\r\n$ "),
+        ],
+        0,
+    ),
+    (
+        "psh.prompt { left = function() print(1 + 1) while true do end end }",
+        &[("", "2\r\n"), ("\x03", "config.lua:1: interrupted\r\n"), ("", "$ ")],
+        130,
+    ),
+    // `os.exit` in a segment ends the shell.
+    ("psh.prompt { left = function() os.exit(3) end }", &[], 3),
+    (
+        "psh.prompt { left = { { async = { 'true' }, render = function() os.exit(4) end } } }",
+        &[],
+        4,
+    ),
+    // The prompt that was set last is in effect; an assignment for one command does not set it.
+    (
+        "psh.prompt { left = 'L> ' }; local rc = io.open(psh.var.HOME .. '/.pshrc', 'w')\n\
+         rc:write(\"PS1='$ '\"); rc:close()",
+        &[("", "$ "), ("lua 'psh.prompt { left = \"L> \" }'\r", "L> "), ("PS1=x true\r", "\nL> ")],
+        0,
+    ),
+    // A wrong prompt or theme is an error at its line.
+    (
+        "\npsh.prompt { lft = '' }",
+        &[("", "config.lua:2: lft: no such part of the prompt\r\n$ ")],
+        0,
+    ),
+    ("\npsh.prompt { left = { 1 } }", &[("", "config.lua:2: a segment can not be a number")], 0),
+    ("psh.prompt { left = { async = {} } }", &[("", "config.lua:1: async: a list of strings")], 0),
+    (
+        "psh.prompt { left = { async = { 'a' } } }",
+        &[("", "config.lua:1: render: a function expected")],
+        0,
+    ),
+    ("\npsh.theme { nope = '' }", &[("", "config.lua:2: nope: no such color\r\n$ ")], 0),
+    ("psh.theme { error = 'red' }", &[("", "config.lua:1: error: not a color sequence")], 0),
+];
+
+/// The rows of the processes of async segments, as in `LUA_ROWS`.
+const PROMPT_COMMAND_ROWS: &[Row] = &[
+    // A new prompt ends the group of the old command, with SIGTERM also when the shell started with
+    // it blocked.
+    (
+        "if psh.env.IN then psh.prompt { left = { '> ', { render = tostring, async = { 'sh', '-c',\n\
+         'trap \"echo T >>t; exit\" TERM; echo $$ >>p; while :; do sleep 0.05; done' } } } } end",
+        &[
+            ("", "$ "),
+            ("exec env --block-signal=TERM IN=1 \"$PSH\"\r", "> "),
+            ("until test -s p; do :; done; read x <p\r", "\r\n> "),
+            ("until test -s t; do :; done; echo go''ne\r", "\r\ngone\r\n"),
+        ],
+        0,
+    ),
+    // One that ignores SIGTERM is killed and reaped while the prompt waits for a key.
+    (
+        "psh.prompt { left = { '> ', { render = tostring, async = { 'sh', '-c',\n\
+         'trap \"\" TERM; echo $$ >>p; while :; do sleep 0.05; done' } } } }",
+        &[
+            ("", "> "),
+            ("until test -s p; do :; done; read x <p\r", "\r\n> "),
+            (
+                "(while kill -0 $x; do sleep 0.05; done 2>/dev/null; echo de''ad >/dev/tty) &\r",
+                "dead\r\n",
+            ),
+        ],
+        0,
+    ),
+    // The group ends also when its leader ended before, with and without the text shown.
+    (
+        "psh.prompt { left = { '> ',\n\
+         { render = tostring, async = { 'sh', '-c', 'sleep 9 & echo $! >>p' } },\n\
+         { render = function() return 'q' end, async = { 'sh', '-c', 'sleep 9 >&- & echo $! >>q' } },\n\
+         } }",
+        &[
+            ("", "> q"),
+            ("read x <p; read y <q; echo $((x > 0 && y > 0))\r", "\r\n1\r\n> q"),
+            (
+                "until ! kill -0 $x && ! kill -0 $y; do :; done 2>/dev/null; echo go''ne\r",
+                "gone\r\n",
+            ),
+        ],
+        0,
+    ),
+    // The end of the shell ends the commands: `exit`, Ctrl-D and `os.exit`.
+    (
+        "if psh.env.IN then psh.prompt { left = { '> ', { render = tostring, async = { 'sh', '-c',\n\
+         'trap \"\" TERM; echo $$ >p; while :; do sleep 0.05; done' } } } } end",
+        &[
+            ("", "$ "),
+            ("IN=1 \"$PSH\"\r", "> "),
+            ("until test -s p; do :; done; exit\r", "\r\n$ "),
+            (
+                "read x <p; until ! kill -0 $x; do :; done 2>/dev/null; rm p; echo a''1\r",
+                "a1\r\n$ ",
+            ),
+            ("IN=1 \"$PSH\"\r", "> "),
+            ("until test -s p; do :; done\r", "\r\n> "),
+            ("\x04", "\r\n$ "),
+            (
+                "read x <p; until ! kill -0 $x; do :; done 2>/dev/null; rm p; echo a''2\r",
+                "a2\r\n$ ",
+            ),
+            ("IN=1 \"$PSH\"\r", "> "),
+            ("until test -s p; do :; done; lua 'os.exit()'\r", "\r\n$ "),
+            (
+                "read x <p; until ! kill -0 $x; do :; done 2>/dev/null; rm p; echo a''3\r",
+                "a3\r\n$ ",
+            ),
+        ],
+        0,
+    ),
+    // A command that closes its output and runs on does not hold the keys; its status comes at its end.
+    (
+        "psh.prompt { left = { { async = { 'sh', '-c', 'exec >&-; sleep 0.4; exit 3' }, \n\
+         render = function(out, status) return 'S' .. status end }, '> ' } }",
+        &[("", "> "), ("echo a", "\r\x1b[K> echo a"), ("", "S3> echo a"), ("\r", "\r\na\r\n")],
+        0,
+    ),
+    // A script with no `#!` gets the pipe only as its output.
+    (
+        "local f = io.open('s', 'w'); f:write('o=$(readlink /proc/$$/fd/1)\\n\\\n\
+         ls -l /proc/$$/fd | grep -cF \"$o\"\\n'); f:close(); psh.run('chmod +x s')\n\
+         psh.prompt { left = { { async = { './s' }, render = function(out) return out:sub(1, 1) end\n\
+         }, '> ' } }",
+        &[("", "> "), ("", "1> ")],
+        0,
+    ),
+    // The output is the one of the command also when the shell has no descriptor 1.
+    (
+        "local n = 0\n\
+         psh.prompt { left = { { async = { 'sh', '-c', 'echo X; echo E >&2' }, render = function(out)\n\
+         n = n + 1; return n .. out:gsub('\\n', '') end }, '> ' } }",
+        &[("", "1X> "), ("exec >&-\r", "\r\n1X> "), ("", "2X> ")],
+        0,
+    ),
+    // A segment that sets `PS1` gives the prompt back, at a new prompt and when its command ends.
+    (
+        "psh.prompt { left = function() psh.var.PS1 = 'new> ' return 'L> ' end }",
+        &[("", "new> "), ("echo hi\r", "\r\nhi\r\nnew> ")],
+        0,
+    ),
+    (
+        "psh.prompt { left = { 'L> ', { async = { 'sleep', '0.1' }, render = function()\n\
+         psh.var.PS1 = 'new> ' end } } }",
+        &[("", "L> "), ("echo a", "new> echo a"), ("\r", "\r\na\r\nnew> ")],
+        0,
+    ),
+    // A script can not name the pipe.
+    (
+        "psh.prompt { left = { '> ', { async = { 'sleep', '9' }, render = tostring } } }",
+        &[("", "> "), (": <&100\r", "100: bad fd number\r\n")],
+        2,
+    ),
+];
+
 #[test]
 fn lua_rows() {
-    for &(config, steps, want_status) in LUA_ROWS {
+    run_lua_rows(LUA_ROWS);
+}
+
+#[test]
+fn prompt_rows() {
+    run_lua_rows(PROMPT_ROWS);
+}
+
+#[test]
+fn prompt_command_rows() {
+    run_lua_rows(PROMPT_COMMAND_ROWS);
+}
+
+fn run_lua_rows(rows: &[Row]) {
+    for &(config, steps, want_status) in rows {
         eprintln!("row: {config:?} {steps:?}");
         let dir = TempDir::new();
         if !config.is_empty() {
@@ -890,6 +1114,11 @@ const ASSIST_ROWS: &[(&str, &str)] = &[
     ("\x15ls 'odd/a\t", "'odd/a b"),
     ("\x15ls 'odd/q\t", "'odd/q'\x1b[0m\\'\x1b[33m'r"),
     ("\x15ls \"odd/d\t", "\x1b[0m\\$\x1b[33mx"),
+    // A theme: of `config.lua`, and one set later.
+    ("\x15: | :", "\x1b[1m\x1b[45m|\x1b[0m"),
+    ("\x15lua 'psh.theme { command = \"\", suggestion = \"\\27[7m\" }'\r", "$ "),
+    ("echo sug", "\x1b[7mgested"),
+    ("\x15: x", "\x1b]133;B\x07: x"),
 ];
 
 #[test]
@@ -903,6 +1132,7 @@ fn highlight_suggestion_and_completion() {
     for name in ["x;id", "a b", "q'r", "d$x"] {
         fs::write(dir.0.join("odd").join(name), "").expect("file");
     }
+    config_lua(&dir, "config", "psh.theme { operator = '\\27[1m\\27[45m' }");
     let mut pty = Pty::start_as(&dir, PSH, &[("TERM", "xterm"), ("PSHZVAR", "1")]);
     type_(&mut pty, "", "$ ");
     for &(keys, want) in ASSIST_ROWS {

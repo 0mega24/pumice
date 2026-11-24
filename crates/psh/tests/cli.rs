@@ -62,6 +62,9 @@ fn invocation() {
         assert_eq!(out.status.code(), Some(want_status), "status of {what}");
         assert!(stderr(&out).contains(want_err), "stderr of {what}: {}", stderr(&out));
     }
+    // Without the editor, an expansion in a prompt keeps bytes that are not valid UTF-8.
+    let out = psh_stdin(&["-i"], b"PS1='$(printf \"\\377> \")'\n:\n");
+    assert!(out.stderr.windows(3).any(|w| w == b"\xff> "), "{:?}", out.stderr);
 }
 
 #[test]

@@ -3,14 +3,18 @@
 
 use std::collections::HashMap;
 use std::ffi::OsStr;
+use std::io::{self, Write};
 use std::ops::Range;
+use std::os::fd::BorrowedFd;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
+use std::time::Duration;
 
-use psh_editor::{Host, Style};
+use psh_editor::{Host, Prompt, Style, Theme, Woke};
 use psh_syntax::{ErrorKind, TokenKind};
 
 use crate::builtin::{Builtin, is_command, jobs, trap};
+use crate::prompt;
 use crate::shell::{Flow, Shell};
 use crate::sys;
 
@@ -23,11 +27,19 @@ pub(crate) struct Assist<'a> {
     pub(crate) flow: Result<(), Flow>,
 
     known: HashMap<Vec<u8>, bool>,
+
+    prompt: Prompt,
+
+    /// Whether the line continues a command: its `PS2` stays.
+    more: bool,
+
+    /// The message of a segment that failed, which `signal` writes.
+    message: Option<String>,
 }
 
 impl<'a> Assist<'a> {
-    pub(crate) fn new(sh: &'a mut Shell) -> Self {
-        Self { sh, flow: Ok(()), known: HashMap::new() }
+    pub(crate) fn new(sh: &'a mut Shell, prompt: Prompt, more: bool) -> Self {
+        Self { sh, flow: Ok(()), known: HashMap::new(), prompt, more, message: None }
     }
 
     /// True when a word after `head` is a command name: `x` there is colored as one.
@@ -69,7 +81,45 @@ impl<'a> Assist<'a> {
 }
 
 impl Host for Assist<'_> {
+    fn prompt(&self) -> &Prompt {
+        &self.prompt
+    }
+
+    fn theme(&self) -> Theme {
+        self.sh.theme.clone()
+    }
+
+    fn sources(&self) -> Vec<BorrowedFd<'_>> {
+        if self.more {
+            return Vec::new();
+        }
+        self.sh.prompt.sources()
+    }
+
+    fn pause(&self) -> Option<Duration> {
+        self.sh.prompt.pause()
+    }
+
+    fn woke(&mut self, source: Option<usize>) -> Woke {
+        match prompt::woke(self.sh, source, self.more) {
+            Ok(None) => return Woke::Same,
+            Ok(Some((text, message))) => {
+                self.prompt = prompt::shown(text, self.more);
+                self.message = message;
+            }
+            Err(flow) => self.flow = Err(flow),
+        }
+        if self.message.is_some() || self.flow.is_err() { Woke::Stop } else { Woke::Prompt }
+    }
+
     fn signal(&mut self) -> bool {
+        if let Some(message) = self.message.take() {
+            // A diagnostic that can not be written has nowhere else to go.
+            drop(writeln!(io::stderr(), "{message}"));
+        }
+        if self.flow.is_err() {
+            return false;
+        }
         self.flow = trap::run_pending(self.sh);
         jobs::notify(self.sh);
         self.flow.is_ok()
@@ -338,12 +388,12 @@ mod tests {
         let mut sh = Shell::default();
         let line = "echo 'a b' $HOME | zzqq # note\n".repeat(32);
         let start = std::time::Instant::now();
-        let mut assist = Assist::new(&mut sh);
+        let mut assist = Assist::new(&mut sh, Prompt::default(), false);
         for _ in 0..100 {
             assert!(assist.highlight(&line).len() > 100);
         }
         let each = start.elapsed() / 100;
         eprintln!("highlight of a key press, {} characters: {each:?}", line.len());
-        assert!(each < std::time::Duration::from_millis(8), "{each:?}");
+        assert!(each < Duration::from_millis(8), "{each:?}");
     }
 }

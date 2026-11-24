@@ -1,6 +1,7 @@
 //! What the editor draws: the prompt and the buffer as rows of the terminal, the cursor by display
 //! columns, and a redraw that writes only the rows from the first one that changed.
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io::{self, Write};
 use std::ops::Range;
@@ -12,9 +13,8 @@ use nix::fcntl::OFlag;
 use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction};
 use unicode_width::UnicodeWidthChar;
 
-/// The look of a part of the line, one for each kind of token. The colors are one table of SGR codes;
-/// themes come with Lua (M3).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The look of a part of the line: one for each kind of token, and one for the suggestion.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Style {
     Command,
     Unknown,
@@ -24,25 +24,47 @@ pub enum Style {
     Operator,
     Comment,
     Error,
+    Suggestion,
 }
 
+/// The SGR sequences that take the place of the default ones.
+pub type Theme = BTreeMap<Style, String>;
+
+/// Each style with its name in a theme and its default SGR sequence.
+const STYLES: [(Style, &str, &str); 9] = [
+    (Style::Command, "command", "\x1b[32m"),
+    (Style::Unknown, "unknown", "\x1b[31m"),
+    (Style::Keyword, "keyword", "\x1b[34m"),
+    (Style::String, "string", "\x1b[33m"),
+    (Style::Variable, "variable", "\x1b[36m"),
+    (Style::Operator, "operator", "\x1b[35m"),
+    (Style::Comment, "comment", "\x1b[90m"),
+    (Style::Error, "error", "\x1b[31;4m"),
+    (Style::Suggestion, "suggestion", "\x1b[2m"),
+];
+
 impl Style {
-    const fn sgr(self) -> &'static str {
-        match self {
-            Self::Command => "\x1b[32m",
-            Self::Unknown => "\x1b[31m",
-            Self::Keyword => "\x1b[34m",
-            Self::String => "\x1b[33m",
-            Self::Variable => "\x1b[36m",
-            Self::Operator => "\x1b[35m",
-            Self::Comment => "\x1b[90m",
-            Self::Error => "\x1b[31;4m",
-        }
+    /// The style called `name` in a theme.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        STYLES.iter().find(|style| style.1 == name).map(|style| style.0)
+    }
+
+    /// The SGR sequence of the style in `theme`.
+    fn sgr(self, theme: &Theme) -> &str {
+        let default = || STYLES.iter().find(|style| style.0 == self).map_or("", |style| style.2);
+        theme.get(&self).map_or_else(default, String::as_str)
     }
 }
 
-/// The look of the suggestion.
-const DIM: &str = "\x1b[2m";
+/// Is `text` only SGR sequences, which take no column? An empty one is no color.
+#[must_use]
+pub fn is_sgr(text: &str) -> bool {
+    text.split_inclusive('m').all(|part| {
+        let params = part.strip_prefix("\x1b[").and_then(|part| part.strip_suffix('m'));
+        params.is_some_and(|p| p.bytes().all(|b| b.is_ascii_digit() || b";:".contains(&b)))
+    })
+}
 
 /// Ends the colors of a row.
 const RESET: &str = "\x1b[0m";
@@ -137,6 +159,9 @@ pub(crate) fn char_width(c: char) -> usize {
     c.width().unwrap_or(0)
 }
 
+/// The left and the right prompt.
+pub(crate) type Pair<'a> = (&'a str, &'a str);
+
 /// The text of each row of the terminal, and the row and column of the cursor.
 struct Frame {
     rows: Vec<String>,
@@ -161,6 +186,11 @@ fn escapes(prompt: &str) -> impl Iterator<Item = (char, bool)> + '_ {
     })
 }
 
+/// The columns of `text`, which is one row with no tab.
+fn text_width(text: &str) -> usize {
+    escapes(text).map(|(c, hidden)| if hidden { 0 } else { char_width(c) }).sum()
+}
+
 /// Ends the colors of the last row and starts a new row.
 fn next_row(rows: &mut Vec<String>, paint: &mut &str) {
     if let Some(row) = rows.last_mut().filter(|_| !paint.is_empty()) {
@@ -171,14 +201,15 @@ fn next_row(rows: &mut Vec<String>, paint: &mut &str) {
 }
 
 /// Puts the prompt, the line and the suggestion `hint` after it in rows of `width` columns. `spans`
-/// are the colors of the line. A newline starts a row, a character that does not fit goes to the
+/// are the colors of the line in `theme`. The right prompt goes to the end of the first row, when
+/// there is room for a blank before it. A newline starts a row, a character that does not fit goes to the
 /// next row, and a row that is full is followed by a row, which holds the cursor when it is at the
 /// end of the full row. A row that has a color ends with a reset.
 fn layout(
-    (prompt, line, hint): (&str, &str, &str),
+    ((prompt, right), line, hint): (Pair<'_>, &str, &str),
     cursor: usize,
     width: usize,
-    spans: &[(Range<usize>, Style)],
+    (spans, theme): (&[(Range<usize>, Style)], &Theme),
 ) -> Frame {
     let mut rows = vec![String::new()];
     let (mut col, mut at, mut span) = (0, (0, 0), 0);
@@ -202,12 +233,12 @@ fn layout(
             at = (rows.len() - 1, col);
         }
         let want = match i {
-            Some(i) if i >= line.len() => DIM,
+            Some(i) if i >= line.len() => Style::Suggestion.sgr(theme),
             Some(i) => {
                 while spans.get(span).is_some_and(|(range, _)| range.end <= i) {
                     span += 1;
                 }
-                spans.get(span).filter(|(range, _)| range.start <= i).map_or("", |s| s.1.sgr())
+                spans.get(span).filter(|(range, _)| range.start <= i).map_or("", |s| s.1.sgr(theme))
             }
             None => "",
         };
@@ -244,6 +275,13 @@ fn layout(
     if let Some(row) = rows.last_mut().filter(|_| !paint.is_empty()) {
         row.push_str(RESET);
     }
+    if let Some(row) = rows.first_mut().filter(|_| !right.is_empty()) {
+        let used = text_width(row) + text_width(right);
+        if used < width {
+            row.extend(std::iter::repeat_n(' ', width - used));
+            row.push_str(right);
+        }
+    }
     Frame { rows, cursor: at }
 }
 
@@ -271,25 +309,34 @@ pub(crate) struct Screen {
     /// The colors of the line and the suggestion after it, for the next draw.
     spans: Vec<(Range<usize>, Style)>,
     hint: String,
+
+    /// The colors that are not the default ones.
+    theme: Theme,
 }
 
 impl Screen {
+    pub(crate) fn new(theme: Theme) -> Self {
+        Self { theme, ..Self::default() }
+    }
+
     /// Sets the colors and the suggestion that the next draws show.
     pub(crate) fn look(&mut self, spans: Vec<(Range<usize>, Style)>, hint: &str) {
         self.spans = spans;
         hint.clone_into(&mut self.hint);
     }
 
-    /// Draws the prompt and the line again, and puts the terminal cursor at the byte `cursor`.
-    pub(crate) fn draw(&mut self, prompt: &str, line: &str, cursor: usize) -> io::Result<()> {
+    /// Draws the prompt (the left and the right one) and the line again, and puts the terminal
+    /// cursor at the byte `cursor`.
+    pub(crate) fn draw(&mut self, prompt: Pair<'_>, line: &str, cursor: usize) -> io::Result<()> {
         write_err(self.render(prompt, line, cursor, columns()).as_bytes())
     }
 
     /// The terminal has another width and wraps the old text again: goes to the top of it, where
     /// the new width puts it, clears down, and draws.
-    pub(crate) fn resize(&mut self, prompt: &str, line: &str, cursor: usize) -> io::Result<()> {
+    pub(crate) fn resize(&mut self, prompt: Pair<'_>, line: &str, cursor: usize) -> io::Result<()> {
         let mut out = String::new();
-        let frame = layout((prompt, line, &self.hint), cursor, columns(), &self.spans);
+        let look = (&*self.spans, &self.theme);
+        let frame = layout((prompt, line, &self.hint), cursor, columns(), look);
         move_rows(&mut out, frame.cursor.0, 0);
         out.push_str("\r\x1b[J");
         write_err(out.as_bytes())?;
@@ -312,8 +359,9 @@ impl Screen {
     /// The bytes that change the terminal from `self.rows` to the new rows: they start at the first
     /// row that differs and end with the cursor in place. The work is the size of the buffer for the
     /// layout and the size of the changed rows for the output.
-    fn render(&mut self, prompt: &str, line: &str, cursor: usize, width: usize) -> String {
-        let new = layout((prompt, line, &self.hint), cursor, width, &self.spans);
+    fn render(&mut self, prompt: Pair<'_>, line: &str, cursor: usize, width: usize) -> String {
+        let look = (&*self.spans, &self.theme);
+        let new = layout((prompt, line, &self.hint), cursor, width, look);
         let old = &self.rows;
         let first = old.iter().zip(&new.rows).take_while(|(a, b)| a == b).count();
         let start = first.min(old.len().saturating_sub(1));
@@ -366,11 +414,11 @@ mod tests {
         // A color on every fifth character, and a suggestion after the line.
         let spans = (0..line.len()).step_by(5).map(|at| (at..at + 1, Style::Command)).collect();
         screen.look(spans, "suggestion");
-        drop(screen.render("$ ", &line, 500, 80));
+        drop(screen.render(("$ ", "right"), &line, 500, 80));
         let start = std::time::Instant::now();
         for _ in 0..100 {
             line.insert(500, 'k');
-            drop(screen.render("$ ", &line, 501, 80));
+            drop(screen.render(("$ ", "right"), &line, 501, 80));
         }
         let each = start.elapsed() / 100;
         eprintln!("redraw of a key press, 1,100 characters: {each:?}");

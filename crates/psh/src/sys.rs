@@ -10,7 +10,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use nix::errno::Errno;
 use nix::fcntl::{FcntlArg, FdFlag, OFlag, fcntl, open};
-pub(crate) use nix::libc::{SIGCHLD, SIGCONT, SIGINT, SIGQUIT, SIGTERM, SIGTSTP, SIGTTIN, SIGTTOU};
+pub(crate) use nix::libc::{
+    SIGCHLD, SIGCONT, SIGINT, SIGKILL, SIGQUIT, SIGTERM, SIGTSTP, SIGTTIN, SIGTTOU,
+};
 pub(crate) use nix::sys::resource::Resource;
 use nix::sys::resource::{RLIM_INFINITY, UsageWho, getrlimit, getrusage, setrlimit};
 use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction, signal};
@@ -488,6 +490,12 @@ pub(crate) fn wait_pid(pid: i32, block: bool, stops: bool) -> Waited {
         Err(Errno::EINTR) => Waited::Interrupted,
         Err(_) => Waited::NotChild,
     }
+}
+
+/// Lets all signals through: a parent can start the shell with some blocked.
+pub(crate) fn unblock_signals() {
+    // The only error is for a bad argument.
+    let _ = SigSet::empty().thread_set_mask();
 }
 
 /// Sends the signal `number` to the process `pid`; 0 only tests that it exists.
