@@ -5,7 +5,7 @@ bd: psh-cvo.5
 ## Goal
 
 The five integrations of decision 0016, turned on with `psh.use(name)` in `config.lua`. Checklist
-lines: the M3 lines for starship, zoxide, fzf, direnv and atuin (fill their Proof cells). The M3 exit
+line: "Integrations: starship, zoxide, fzf, direnv, atuin" (fill its Proof cell). The M3 exit
 port of the user's `.zshrc` is a later slice (C7b), not this one.
 
 ## Design
