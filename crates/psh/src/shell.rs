@@ -447,8 +447,12 @@ impl Options {
     /// The lines of `set -o` (`commands` false) or of `set +o` (`commands` true).
     pub(crate) fn table(mut self, commands: bool) -> String {
         let mut out = if commands { String::new() } else { "Current option settings\n".to_owned() };
-        for opt in OPTS.iter().filter(|opt| opt.listed) {
+        for opt in OPTS {
             let on = opt.flag.is_some_and(|flag| *flag(&mut self));
+            // posix is listed only when on: the table of a default shell stays dash's (own cases).
+            if !opt.listed || (opt.name == "posix" && !on) {
+                continue;
+            }
             let name = opt.name;
             let line = if commands {
                 format!("set {}o {name}\n", if on { '-' } else { '+' })

@@ -52,10 +52,10 @@ fn invocation() {
         (&["-o", "errexit", "-o", "pipefail", "-c", "echo $-"], b"", "e\n", 0, ""),
         (&["+o", "monitor", "+m", "+i", "-c", "echo $-"], b"", "\n", 0, ""),
         (&["-m", "-o", "ignoreeof", "-c", "echo $-"], b"", "m\n", 0, ""),
-        (&["-s", "+o", "vi"], b"set -o | grep -c ' off'\n", "19\n", 0, ""),
+        (&["-s", "+o", "vi"], b"set -o | grep -c ' off'\n", "18\n", 0, ""),
         (&["--posix", "-s"], b"set -o | grep posix\n", "posix           on\n", 0, ""),
         (&["-s"], b"set -o posix; set -o | grep posix\n", "posix           on\n", 0, ""),
-        (&["-o", "posix", "-s"], b"set +o posix; set +o | grep posix\n", "set +o posix\n", 0, ""),
+        (&["-o", "posix", "-s"], b"set +o posix; set -o | grep -c posix\n", "0\n", 0, ""),
         (&["-c"], b"", "", 2, "psh: -c: option requires an argument\n"),
         (&["/nonexistent/psh-script"], b"", "", 127, ""),
     ];
@@ -74,11 +74,9 @@ fn invocation() {
 /// Run as `sh`, psh is in POSIX mode (0034); with any other name it is not.
 #[test]
 fn argv0_sh_turns_posix_on() {
-    for (name, want) in [
-        ("sh", "posix           on\n"),
-        ("/bin/sh", "posix           on\n"),
-        ("psh", "posix           off\n"),
-    ] {
+    for (name, want) in
+        [("sh", "posix           on\n"), ("/bin/sh", "posix           on\n"), ("psh", "")]
+    {
         let out = common::run_with(
             Command::new(common::PSH).arg0(name).args(["-c", "set -o | grep posix"]),
         );
