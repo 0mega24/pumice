@@ -1,6 +1,7 @@
 use crate::common::{check, check_spans, show};
 
 const TREES: &[(&str, &str)] = &[
+    ("echo 12 2<(a) 3>x", "[echo 12 (w 2 (ps< [a])) (3> x)]"),
     ("cmd >> target", "[cmd (>> target)]"),
     ("cmd >| target", "[cmd (>| target)]"),
     ("cmd <> target", "[cmd (<> target)]"),
