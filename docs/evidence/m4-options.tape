@@ -29,7 +29,7 @@ Type "clear" Sleep 300ms Enter Sleep 600ms
 Type "a=('a b' c 'd e')" Sleep 300ms Enter Sleep 600ms
 Type "print -l ${(U)a}" Sleep 300ms Enter Sleep 1s
 Type "print ${(j:,:)a}" Sleep 300ms Enter Sleep 1s
-Type "print -l ${(s:,:)${(j:,:)a}}" Sleep 300ms Enter Sleep 1s
+Type "x='p,q,r'; print -l ${(s:,:)x}" Sleep 300ms Enter Sleep 1s
 Type "print ${(q)a}" Sleep 300ms Enter Sleep 1s
 Type "q=${(q)a}; print ${(Q)q}" Sleep 300ms Enter Sleep 1s
 Type "print -P '%F{red}red%f %B%n%b %U%~%u'" Sleep 300ms Enter Sleep 1500ms
