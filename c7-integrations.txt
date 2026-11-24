@@ -698,102 +698,10 @@ psh.use('starship')
 $ cd /tmp
 $ z pumice
 $ pwd; cat ~/log
-/tmp/tmp.bpehLQbqH9/projects/pumice
-cat: /tmp/tmp.bpehLQbqH9/log: No such file or directory
-$
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-> cat config/pumice/config.lua
-psh.use('zoxide')
-psh.use('starship')
-> env -u PS1 psh
-$ cd /tmp
-$ z pumice
-$ pwd; cat ~/log
-/tmp/tmp.bpehLQbqH9/projects/pumice
-cat: /tmp/tmp.bpehLQbqH9/log: No such file or directory
-$
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-> cat config/pumice/config.lua
-psh.use('zoxide')
-psh.use('starship')
-> env -u PS1 psh
-$ cd /tmp
-$ z pumice
-$ pwd; cat ~/log
-/tmp/tmp.bpehLQbqH9/projects/pumice
-cat: /tmp/tmp.bpehLQbqH9/log: No such file or directory
-$ lua "psh.use('nope')"
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-> cat config/pumice/config.lua
-psh.use('zoxide')
-psh.use('starship')
-> env -u PS1 psh
-$ cd /tmp
-$ z pumice
-$ pwd; cat ~/log
-/tmp/tmp.bpehLQbqH9/projects/pumice
-cat: /tmp/tmp.bpehLQbqH9/log: No such file or directory
-$ lua "psh.use('nope')"
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-> cat config/pumice/config.lua
-psh.use('zoxide')
-psh.use('starship')
-> env -u PS1 psh
-$ cd /tmp
-$ z pumice
-$ pwd; cat ~/log
-/tmp/tmp.bpehLQbqH9/projects/pumice
-cat: /tmp/tmp.bpehLQbqH9/log: No such file or directory
-$ lua "psh.use('nope')"
-psh: lua:1: nope: no such integration
+/tmp/tmp.EcSoXXBVyi/projects/pumice
+zoxide add -- /tmp
+zoxide query -- pumice
+zoxide add -- /tmp/tmp.EcSoXXBVyi/projects/pumice
 $
 
 
@@ -813,13 +721,105 @@ psh.use('starship')
 $ cd /tmp
 $ z pumice
 $ pwd; cat ~/log
-/tmp/tmp.bpehLQbqH9/projects/pumice
-cat: /tmp/tmp.bpehLQbqH9/log: No such file or directory
+/tmp/tmp.EcSoXXBVyi/projects/pumice
+zoxide add -- /tmp
+zoxide query -- pumice
+zoxide add -- /tmp/tmp.EcSoXXBVyi/projects/pumice
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$ cd /tmp
+$ z pumice
+$ pwd; cat ~/log
+/tmp/tmp.EcSoXXBVyi/projects/pumice
+zoxide add -- /tmp
+zoxide query -- pumice
+zoxide add -- /tmp/tmp.EcSoXXBVyi/projects/pumice
+$ lua "psh.use('nope')"
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$ cd /tmp
+$ z pumice
+$ pwd; cat ~/log
+/tmp/tmp.EcSoXXBVyi/projects/pumice
+zoxide add -- /tmp
+zoxide query -- pumice
+zoxide add -- /tmp/tmp.EcSoXXBVyi/projects/pumice
+$ lua "psh.use('nope')"
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$ cd /tmp
+$ z pumice
+$ pwd; cat ~/log
+/tmp/tmp.EcSoXXBVyi/projects/pumice
+zoxide add -- /tmp
+zoxide query -- pumice
+zoxide add -- /tmp/tmp.EcSoXXBVyi/projects/pumice
 $ lua "psh.use('nope')"
 psh: lua:1: nope: no such integration
 $
 
 
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$ cd /tmp
+$ z pumice
+$ pwd; cat ~/log
+/tmp/tmp.EcSoXXBVyi/projects/pumice
+zoxide add -- /tmp
+zoxide query -- pumice
+zoxide add -- /tmp/tmp.EcSoXXBVyi/projects/pumice
+$ lua "psh.use('nope')"
+psh: lua:1: nope: no such integration
+$
 
 
 
