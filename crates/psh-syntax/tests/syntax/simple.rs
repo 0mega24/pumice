@@ -56,6 +56,8 @@ fn errors() {
 
 const TOKENS_OF_NAMES_AND_RESERVED_WORDS: &[(&str, &str)] = &[
     ("a_1=x", "AssignmentName:a_1= Word:x"),
+    ("function f", "Reserved:function _ Word:f"),
+    ("<(a) <<<b", "CommandSubstitution:<( Word:a CommandSubstitution:) _ Operator:<<< Word:b"),
     (
         "a[1]+=x b=([k]=x)",
         "AssignmentName:a[ Word:1 AssignmentName:]+= Word:x _ AssignmentName:b= AssignmentName:( AssignmentName:[ Word:k AssignmentName:]= Word:x AssignmentName:)",

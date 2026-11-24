@@ -7,6 +7,14 @@ const TREES: &[(&str, &str)] = &[
     ("echo $((1 + (2 * 3)))", r#"[echo (ar "1 + (2 * 3)")]"#),
     ("echo $((a); (b))", "[echo (cs (; (sub [a]) (sub [b])))]"),
     ("echo $(( (b)) )", "[echo (cs (sub (sub [b])))]"),
+    ("cat <(a) >(b; c) x<(d)y", "[cat (ps< [a]) (ps> (; [b] [c])) (w x (ps< [d]) y)]"),
+    ("<(a) b <\\\n(c)", "[(ps< [a]) b (ps< [c])]"),
+    (
+        "a=<(b) c=(<(d)) < <(e) 2> >(f)",
+        "[(= a (ps< [b])) (= c (array (ps< [d]))) (< (ps< [e])) (2> (ps> [f]))]",
+    ),
+    ("cat < (a", "! 1:7 Unexpected expected a file name, found `(`"),
+    ("echo \"<(a)\" ${x-<(a)}", r#"[echo (dq "<(a)") ($ x - "<(a)")]"#),
 ];
 
 #[test]
@@ -19,6 +27,8 @@ const ERRORS: &[(&str, &str)] = &[
     ("echo $(case x in x) a;;", "! 1:24 Incomplete expected a pattern, found end of input"),
     ("echo $(a ;; b)", "! 1:10 Unexpected expected a newline or `;`, found `;;`"),
     ("echo `a", "! 1:6 Incomplete unterminated backquote"),
+    ("cat <(a", "! 1:8 Incomplete expected `)`, found end of input"),
+    ("cat > >(a ;; b)", "! 1:11 Unexpected expected a newline or `;`, found `;;`"),
     ("echo `a 'b`", "! 1:9 Unexpected unterminated single quote"),
     ("echo `a $(b`", "! 1:12 Unexpected expected `)`, found end of input"),
     ("echo `a \"b`", "! 1:9 Unexpected unterminated double quote"),
@@ -35,6 +45,7 @@ fn errors() {
 const SPANS: &[(&str, &str, &[&str])] = &[
     ("echo $((1 + (2 * 3)))", "ar", &["$((1 + (2 * 3)))"]),
     ("echo $( a; b)", "program", &["echo $( a; b)", "a; b"]),
+    ("cat x<( a)", "ps", &["<( a)"]),
 ];
 
 #[test]
