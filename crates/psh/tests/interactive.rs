@@ -667,13 +667,20 @@ const LUA_ROWS: &[Row] = &[
     ),
     // Ctrl-C stops a hook that loops, and the hook runs again later.
     (
-        "psh.hook('pre_exec', function(c) if c == 'loop' then while true do end end io.write('H') end)",
-        &[("", "$ "), ("loop\r", "$"), ("\x03", "interrupted"), ("", "$ "), ("echo 1\r", "H")],
+        "psh.hook('pre_exec', function(c) if c == 'loop' then io.write('L') while true do end end io.write('H') end)",
+        &[("", "$ "), ("loop\r", "L"), ("\x03", "interrupted"), ("", "$ "), ("echo 1\r", "H")],
         0,
     ),
     // A hook that gives `false` keeps the line out of the history.
     (
         "psh.hook('history_add', function(l) return not l:find('secret') end)",
+        &[("", "$ "), ("echo secret\r", "$ "), ("echo ok\r", "$ "), ("fc -l\r", "1\techo ok\r\n")],
+        0,
+    ),
+    // A command that a hook runs does not save the line of the user before `history_add` ran.
+    (
+        "psh.hook('pre_exec', function() psh.run('true') end)\n\
+         psh.hook('history_add', function(l) return not l:find('secret') end)",
         &[("", "$ "), ("echo secret\r", "$ "), ("echo ok\r", "$ "), ("fc -l\r", "1\techo ok\r\n")],
         0,
     ),

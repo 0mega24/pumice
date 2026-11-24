@@ -257,7 +257,9 @@ fn run_loop(
                             sh.history.pending.clear();
                         }
                     }
-                    sh.history.add(code, took);
+                    if top {
+                        sh.history.add(code, took);
+                    }
                     mark(marks, &format!("\x1b]133;D;{code}\x07"));
                     let go_on = script && sh.options.interactive;
                     status = match result {
