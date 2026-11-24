@@ -122,7 +122,7 @@ mutants-all: ## Mutants of the whole workspace
 	$(DEV) sh -c 'ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --output target/mutants-all'
 
 ##@ Nix and POSIX suites
-.PHONY: flake-check static posix posix-record prune
+.PHONY: flake-check static posix posix-record l2 l3 prune
 flake-check: ## nix flake check
 	nix flake check
 
@@ -133,8 +133,14 @@ PSH ?= $(or $(CARGO_TARGET_DIR),target)/debug/psh
 posix: ## POSIX suites against PSH
 	$(DEV) dash tests/posix/run.sh $(PSH)
 
-posix-record: ## Record own expected output from dash
+posix-record: ## Record own expected output from dash, and L3 from zsh
 	$(DEV) dash tests/posix/record.sh
+
+l2: ## L2 suite (Oils, bash): a pass rate per slice; PSH_POSIX_PASSLIST=file writes the passing cases
+	PSH_POSIX_SUITES=l2 $(MAKE) posix
+
+l3: ## L3 suite (own zsh cases)
+	PSH_POSIX_SUITES=l3 $(MAKE) posix
 
 ##@ Benchmarks
 .PHONY: bench bench-check

@@ -1,0 +1,2 @@
+# SUITE CASE: a case that is left out of the count, with a comment line above it that gives the reason.
+# Same format as tests/posix/skip.txt; the suite is "l2" and the case is FILE/NNN.
