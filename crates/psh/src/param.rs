@@ -113,7 +113,11 @@ pub(crate) fn expand_param(
     };
     // A value that is joined in the end is joined before the flags quote it.
     let implicit = (mode == Mode::Single || (quoted && !at)).then(|| join_separator(sh));
-    let values = apply_flags(flags, values, implicit);
+    let mut values = apply_flags(flags, values, implicit);
+    // An empty result of an unquoted expansion is no field.
+    if !quoted && !flags.is_empty() {
+        values.retain(|value| !value.is_empty());
+    }
     push_list(sh, &values, at, (quoted || !flags.is_empty(), mode), words);
     Ok(())
 }
