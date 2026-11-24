@@ -63,6 +63,9 @@ pub(crate) struct Shell {
     /// give it more than once, as dash does.
     pub(crate) jobs: Vec<Job>,
 
+    /// The processes of the jobs that a prompt reported as ended, for `wait` (XCU 2.11).
+    pub(crate) reported: HashMap<i32, sys::Change>,
+
     /// The job number of `%+` (XCU `jobs`).
     pub(crate) current: Option<usize>,
 

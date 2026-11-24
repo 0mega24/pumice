@@ -131,6 +131,8 @@ pub(crate) fn notify(sh: &mut Shell) {
     update(sh);
     let changed: Vec<usize> =
         sh.jobs.iter().enumerate().filter(|(_, job)| job.changed).map(|(i, _)| i).collect();
+    let done = changed.iter().filter_map(|&index| sh.jobs.get(index)).filter(|job| ended(job));
+    sh.reported.extend(done.flat_map(|job| &job.procs).filter_map(|&(pid, c)| Some((pid, c?))));
     let text = show(sh, &changed, None);
     drop(std::io::stderr().write_all(&text));
 }
@@ -173,6 +175,10 @@ fn state(job: &Job) -> Option<Change> {
     stopped.or_else(|| job.procs.last().and_then(|&(_, change)| change))
 }
 
+fn ended(job: &Job) -> bool {
+    matches!(state(job), Some(Change::Exited(_) | Change::Killed(_)))
+}
+
 /// The lines of `jobs` for the jobs at `indexes`, in increasing order; `format` is `l` or `p`.
 /// The jobs that ended leave the table (dash).
 fn show(sh: &mut Shell, indexes: &[usize], format: Option<u8>) -> Vec<u8> {
@@ -201,7 +207,7 @@ fn show(sh: &mut Shell, indexes: &[usize], format: Option<u8>) -> Vec<u8> {
     for &index in indexes.iter().rev() {
         let Some(job) = sh.jobs.get_mut(index) else { continue };
         job.changed = false;
-        if matches!(state(job), Some(Change::Exited(_) | Change::Killed(_))) {
+        if ended(job) {
             remove(sh, index);
         }
     }
@@ -377,7 +383,7 @@ pub(super) fn wait(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
             // An unknown pid counts as a process that exited with 127 (XCU `wait`).
             let found = sh.jobs.iter().position(|job| job.procs.iter().any(|&(p, _)| p == pid));
             let Some(index) = found else {
-                status = 127;
+                status = sh.reported.get(&pid).map_or(127, |&change| change.status());
                 continue;
             };
             (index, Some(pid))

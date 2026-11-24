@@ -151,6 +151,7 @@ pub(crate) fn in_child(sh: &mut Shell, body: impl FnOnce(&mut Shell) -> Exec) ->
         false
     });
     sh.jobs.clear();
+    sh.reported.clear();
     (sh.current, sh.previous) = (None, None);
     sh.job_control = false;
     sh.terminal = None;
