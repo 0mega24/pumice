@@ -83,3 +83,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-23 | PR 17 review | Codex sol medium | 2 findings marked high and critical (v quoting, . after u), medium in fact, fixed | - |
 | 2026-11-24 | 0034 C1 Lua core, dev-02 | Claude Opus high | accepted after review fixes; +404 src (budget 450); 2 bench limits changed by the user | 1 (review: 3 medium) |
 | 2026-11-24 | PR 20 review | Codex sol medium | 3 passes (stop at first critical): 1 withdrawn (--pure lua), 3 medium, fixed | - |
+| 2026-11-24 | 0038 C4 commands, dev-02 | Claude Sonnet medium | accepted after review fixes; +170 src (budget 250); no red run for abbr | 1 (review: 1 high, 5 medium) |
+| 2026-11-24 | PR 22 review | Codex sol medium | 6 findings in one pass (4 marked high; 1 high, 5 medium in fact), fixed | - |
