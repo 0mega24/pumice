@@ -42,8 +42,15 @@ pub(crate) fn run_text(sh: &mut Shell, text: String) -> Exec {
     run_loop(sh, &mut Cow::Owned(text), true, false, false, None)
 }
 
-/// Runs the text of the file of `.`, like [`run_text`], but `set -v` shows it.
-pub(crate) fn run_sourced(sh: &mut Shell, text: String) -> Exec {
+/// Runs the text of the file `path` of `.`, like [`run_text`], but `set -v` shows it.
+pub(crate) fn run_sourced(sh: &mut Shell, path: &Path, text: String) -> Exec {
+    let outer = sh.file.replace(path.display().to_string());
+    let result = run_file_text(sh, text);
+    sh.file = outer;
+    result
+}
+
+fn run_file_text(sh: &mut Shell, text: String) -> Exec {
     // A `## name: text` line documents `name` for `doc`.
     // Only a comment that starts its line counts, not text of a here-document or a string.
     for token in psh_syntax::parse(&text).tokens.iter().filter(|t| t.kind == TokenKind::Comment) {
@@ -139,10 +146,11 @@ fn startup(sh: &mut Shell) -> Exec {
         let env = expand_var(sh, b"ENV");
         source(sh, Path::new(OsStr::from_bytes(&env)))?;
     }
-    match home_file(sh, ".pshrc") {
+    let rc = match home_file(sh, ".pshrc") {
         Some(rc) => source(sh, &rc),
         None => Ok(0),
-    }
+    };
+    if sh.options.interactive { rc.and_then(|_| lua::integrations(sh)) } else { rc }
 }
 
 fn home_file(sh: &Shell, name: &str) -> Option<PathBuf> {
@@ -155,7 +163,7 @@ fn source(sh: &mut Shell, path: &Path) -> Exec {
     let Ok(Ok(text)) = std::fs::read(path).map(String::from_utf8) else {
         return Ok(0);
     };
-    match run_sourced(sh, text) {
+    match run_sourced(sh, path, text) {
         Err(Flow::Return(status)) => Ok(status),
         Err(Flow::Error(status) | Flow::Fatal(status)) if sh.options.interactive => Ok(status),
         result => result,
@@ -248,7 +256,13 @@ fn run_loop(
             _ if continued && !eof => true,
             (Some(err), _) if err.kind == ErrorKind::Incomplete && !eof => true,
             (Some(err), _) => {
-                report_line(err.line, format_args!("syntax error: {}", err.message));
+                let message = format_args!("syntax error: {}", err.message);
+                match &sh.file {
+                    Some(file) => {
+                        drop(writeln!(io::stderr(), "psh: {file}: line {}: {message}", err.line));
+                    }
+                    None => report_line(err.line, message),
+                }
                 return Err(Flow::Fatal(2));
             }
             (None, Some(list)) => {
@@ -258,7 +272,11 @@ fn run_loop(
                 if !sh.options.noexec {
                     let marks = marks(editor.is_some());
                     mark(marks, "\x1b]133;C\x07");
-                    let command = src.get(offset..next.end).unwrap_or_default().trim();
+                    // The hooks get the line as typed, not after the expansion of its aliases.
+                    let typed = top.then(|| sh.history.pending.trim().to_owned());
+                    let command = typed
+                        .as_deref()
+                        .unwrap_or_else(|| src.get(offset..next.end).unwrap_or_default().trim());
                     if top {
                         lua::fire(sh, "pre_exec", command)?;
                     }

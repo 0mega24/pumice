@@ -128,13 +128,33 @@ function psh.plugin(source, opts)
     table.insert(host.plugins, { source = source, tag = tag })
 end
 
--- `psh.use(name)` turns on a built-in integration now, when its program is on `PATH`.
+-- The integrations of `psh.use` calls in `config.lua`, which load after the last startup file: `.pshrc` sets
+-- `PATH` after `config.lua` (0003).
+local queue = {}
+
+local function enable(name, code)
+    if name == "command-not-found" or select(2, host.call("program", name)) then
+        report(start({ name = name, code = code, requires = {} }))
+    end
+end
+
+-- `psh.use(name)` turns on a built-in integration when its program is on `PATH`.
 function psh.use(name)
     local ok, code = host.call("integration", name)
     if not (ok and code) then
         error(tostring(name) .. ": no such integration", 2)
-    elseif name == "command-not-found" or select(2, host.call("program", name)) then
-        report(start({ name = name, code = code, requires = {} }))
+    elseif queue then
+        table.insert(queue, { name, code })
+    else
+        enable(name, code)
+    end
+end
+
+function host.use()
+    local waiting = queue
+    queue = nil
+    for _, one in ipairs(waiting) do
+        enable(one[1], one[2])
     end
 end
 

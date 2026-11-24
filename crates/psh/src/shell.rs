@@ -123,6 +123,9 @@ pub(crate) struct Shell {
     /// command name.
     pub(crate) abbrs: HashMap<Vec<u8>, (Vec<u8>, bool)>,
 
+    /// The file that `.` is reading, for the messages of its syntax errors.
+    pub(crate) file: Option<String>,
+
     /// The text of `## name: text` lines of the files that were read, and the `desc` of the commands.
     pub(crate) docs: BTreeMap<Vec<u8>, Vec<u8>>,
 

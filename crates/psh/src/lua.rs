@@ -311,6 +311,14 @@ pub(crate) fn config(sh: &mut Shell) -> Exec {
     finish(sh, "psh.plugin", |_, host| host.get::<Function>("load")?.call::<()>(()).map(|()| 0))
 }
 
+/// Turns on the integrations that `config.lua` asked for with `psh.use`, after the last startup file.
+pub(crate) fn integrations(sh: &mut Shell) -> Exec {
+    if sh.lua.is_none() {
+        return Ok(0);
+    }
+    finish(sh, "psh.use", |_, host| host.get::<Function>("use")?.call::<()>(()).map(|()| 0))
+}
+
 /// The source, the tag and, when its folder was found, the name of each plugin of `psh.plugin`. None in
 /// a shell that is not interactive.
 pub(crate) fn plugins(sh: &Shell) -> Vec<(String, Option<String>, Option<String>)> {

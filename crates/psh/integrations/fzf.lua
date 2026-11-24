@@ -6,7 +6,7 @@ end
 
 -- The choice of `fzf` on the lines that `source` writes, or nil.
 local function choose(source, options)
-    local status, out = psh.run((source and source .. " | " or "") .. "fzf " .. (options or ""))
+    local status, out = psh.run((source and source .. " | " or "") .. "command fzf " .. (options or ""))
     return status == 0 and out ~= "" and out:gsub("\n$", "") or nil
 end
 
@@ -32,6 +32,6 @@ end)
 psh.bind("alt-c", function()
     local picked = choose(psh.env.FZF_ALT_C_COMMAND, psh.env.FZF_ALT_C_COMMAND and "" or "--walker=dir,follow,hidden")
     if picked then
-        io.stderr:write(select(3, psh.run("cd -- " .. quote(picked))))
+        io.stderr:write(select(3, psh.run("command cd -- " .. quote(picked))))
     end
 end)
