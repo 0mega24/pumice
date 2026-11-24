@@ -263,6 +263,12 @@ pub(crate) fn pending_signal() -> Option<i32> {
     i32::try_from(found).ok()
 }
 
+/// True when the signal `number` is pending.
+pub(crate) fn is_pending(number: i32) -> bool {
+    let flag = usize::try_from(number).ok().and_then(|index| PENDING.get(index));
+    flag.is_some_and(|flag| flag.load(Ordering::SeqCst))
+}
+
 const fn libc_signal(sig: Signal) -> i32 {
     #[expect(clippy::as_conversions, reason = "Signal is a repr(i32) enum of the signal numbers")]
     let number = sig as i32;

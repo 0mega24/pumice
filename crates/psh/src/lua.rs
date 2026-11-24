@@ -87,8 +87,13 @@ pub(crate) fn run(sh: &mut Shell, name: &str, chunk: &[u8]) -> Exec {
     let Err(err) = result else {
         return Ok(0);
     };
+    let mut text = message(&err);
+    if !has_place(&text) {
+        // The `@` or `=` of a chunk name is not part of the file.
+        text = format!("{}: {text}", name.trim_start_matches(['@', '=']));
+    }
     // A diagnostic that can not be written has nowhere else to go.
-    drop(writeln!(io::stderr(), "psh: {}", message(&err)));
+    drop(writeln!(io::stderr(), "psh: {text}"));
     Ok(1)
 }
 
@@ -102,6 +107,10 @@ fn enter(sh: &mut Shell, leave: &Cell<Option<Flow>>, name: &str, chunk: &[u8]) -
     let shell = RefCell::new(sh);
     lua.scope(|scope| {
         let entry = scope.create_function(|_, (op, key, value): (String, Value, Value)| {
+            // A coroutine that ended with `os.exit` gives its caller a few more instructions.
+            if leave.get().is_some() {
+                return Err(Error::runtime("exit"));
+            }
             // A finalizer can run while a call is under way.
             let mut shell = shell.try_borrow_mut().map_err(|_| Error::runtime("psh is busy"))?;
             match call(&mut shell, &lua, leave, &op, (key, value)) {
@@ -110,7 +119,10 @@ fn enter(sh: &mut Shell, leave: &Cell<Option<Flow>>, name: &str, chunk: &[u8]) -
                     Ok(values)
                 }
                 Err(err) if leave.get().is_none() => (false, message(&err)).into_lua_multi(&lua),
-                Err(err) => Err(err),
+                Err(err) => {
+                    unwind(&lua)?;
+                    Err(err)
+                }
             }
         })?;
         host.raw_set("call", entry)?;
@@ -136,7 +148,7 @@ fn state(sh: &mut Shell) -> Result<Lua> {
 /// Makes Ctrl-C stop the chunk. Looks for the signal after each `every` instructions.
 fn watch(lua: &Lua, every: u32) -> Result<()> {
     lua.set_global_hook(HookTriggers::new().every_nth_instruction(every), |lua, debug| {
-        if sys::pending_signal() != Some(sys::SIGINT) {
+        if !sys::is_pending(sys::SIGINT) {
             return Ok(VmState::Continue);
         }
         // The signal stays pending, so from here each instruction fails, also after a `pcall`.
@@ -145,6 +157,21 @@ fn watch(lua: &Lua, every: u32) -> Result<()> {
         let line = debug.current_line().unwrap_or(0);
         Err(Error::runtime(format_args!("{file}:{line}: interrupted")))
     })
+}
+
+/// Makes each instruction fail, so that a `pcall` does not keep the chunk when the shell ends. A
+/// hook belongs to one coroutine: each one that still runs sets its own when it fails.
+fn unwind(lua: &Lua) -> Result<()> {
+    lua.set_global_hook(HookTriggers::new().every_nth_instruction(1), |lua, _| {
+        unwind(lua)?;
+        Err(Error::runtime("exit"))
+    })
+}
+
+/// True when `text` starts with a place, as in `file:line: message`.
+fn has_place(text: &str) -> bool {
+    let place = text.split_once(": ").and_then(|(head, _)| head.rsplit_once(':'));
+    place.is_some_and(|(_, line)| line.parse::<u32>().is_ok())
 }
 
 /// The text of `err`, with no stack trace.

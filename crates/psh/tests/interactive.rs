@@ -544,6 +544,20 @@ const LUA_ROWS: &[Row] = &[
     ("", &[("", "$ "), ("trap 'echo b''ye' EXIT; lua 'os.exit(3)'\r", "\r\nbye\r\n")], 3),
     ("psh.run(\"trap 'echo bye' EXIT\"); os.exit(5)", &[("", "bye\r\n")], 5),
     ("pcall(os.exit, false)", &[], 1),
+    (
+        "coroutine.wrap(pcall)(os.exit, 6); pcall(psh.run, 'exit 7')\n\
+         while true do pcall(function() while true do end end) end",
+        &[],
+        6,
+    ),
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("trap 'echo b''ye' EXIT; lua 'pcall(os.exit, 3); while true do end'\r", "\r\nbye\r\n"),
+        ],
+        3,
+    ),
     ("psh.run('exit 4')", &[], 4),
     // Ctrl-C stops a chunk that loops, in a coroutine too, and one that waits for a command.
     (
@@ -566,6 +580,34 @@ const LUA_ROWS: &[Row] = &[
             ("\x03", "interrupted\r\n$ "),
         ],
         130,
+    ),
+    // Ctrl-C counts also when another signal is pending. A long chunk with no Ctrl-C runs to its end.
+    (
+        "for _ = 1, 100000 do end; psh.var.R = 'end'",
+        &[
+            ("", "$ "),
+            ("echo $R; trap 'echo h''up' HUP\r", "\r\nend\r\n$ "),
+            ("lua 'os.execute(\"kill -HUP $PPID\") print(1 + 1) while true do end'\r", "\r\n2\r\n"),
+            ("\x03", "psh: lua:1: interrupted\r\n"),
+            ("", "hup\r\n"),
+            ("", "$ "),
+        ],
+        130,
+    ),
+    // An error with no place in Lua names the file or the built-in.
+    (
+        "return psh.run({})",
+        &[("", "/pumice/config.lua: error converting Lua table"), ("", "$ ")],
+        0,
+    ),
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("lua 'return psh.run({})'\r", "\r\npsh: lua: error converting Lua table"),
+            ("lua 'error(\"a: b\", 0)'\r", "\r\npsh: lua: a: b\r\n"),
+        ],
+        1,
     ),
     // The history options.
     (
