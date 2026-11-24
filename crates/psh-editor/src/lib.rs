@@ -286,7 +286,7 @@ fn complete(
         *cursor = start + shared.len();
     }
     if words.len() > 1 {
-        let typed = line[start..*cursor].to_owned();
+        let typed = line.get(start..*cursor).unwrap_or_default().to_owned();
         screen.menu = Some(Menu { place: start..*cursor, typed, found: words, chosen: None });
     }
     Ok(())
