@@ -41,7 +41,10 @@
         src = pkgs.lib.cleanSourceWith {
           src = ./.;
           filter =
-            path: type: (craneLib.filterCargoSources path type) || (pkgs.lib.hasInfix "/tests/posix/" path);
+            path: type:
+            (craneLib.filterCargoSources path type)
+            || (pkgs.lib.hasInfix "/tests/posix/" path)
+            || (pkgs.lib.hasSuffix ".lua" path);
           name = "source";
         };
         strictDeps = true;
