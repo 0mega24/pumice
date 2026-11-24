@@ -1,0 +1,22 @@
+dotglob             	off
+globstar            	off
+nocaseglob          	off
+nullglob            	off
+shopt -u dotglob
+shopt -u globstar
+shopt -u nocaseglob
+shopt -u nullglob
+nullglob            	off
+status 1
+q 0
+shopt -s nullglob
+dotglob             	on
+globstar            	on
+nocaseglob          	on
+nullglob            	on
+q 1
+d/.hid d/Vis d/vis2 d/Vis d/vis2
+d/Vis d/vis2 d/vis2
+end
+status 1
+d d/Vis d/vis2

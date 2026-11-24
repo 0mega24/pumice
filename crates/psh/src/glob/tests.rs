@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use super::expand;
 use crate::field::{Field, Origin};
+use crate::shell::Options;
 
 /// A scratch folder that is removed at the end of the test.
 struct Scratch(PathBuf);
@@ -23,7 +24,37 @@ impl Scratch {
         field.push(b"/", Origin::Literal);
         field.push(pattern, Origin::Literal);
         let skip = self.0.as_os_str().len() + 1;
-        expand(&field).iter().map(|f| f.parts().0[skip..].to_vec()).collect()
+        let found = expand(&field, &Options::default()).unwrap_or_default().unwrap_or_default();
+        found.iter().map(|f| f.parts().0[skip..].to_vec()).collect()
+    }
+
+    /// The result of `pattern` as one line: names with a space between, `-` when the pattern
+    /// stays as it is, `!` for an error. `flags`: n nullglob, d dotglob, c nocaseglob,
+    /// g globstar, p posix.
+    fn show(&self, pattern: &str, flags: &str) -> String {
+        let mut field = Field::default();
+        field.push(self.0.as_os_str().as_bytes(), Origin::Quoted);
+        field.push(b"/", Origin::Literal);
+        field.push(pattern.as_bytes(), Origin::Literal);
+        let on = |c| flags.contains(c);
+        let options = Options {
+            nullglob: on('n'),
+            dotglob: on('d'),
+            nocaseglob: on('c'),
+            globstar: on('g'),
+            posix: on('p'),
+            ..Options::default()
+        };
+        let skip = self.0.as_os_str().len() + 1;
+        match expand(&field, &options) {
+            Err(_) => "!".to_owned(),
+            Ok(None) => "-".to_owned(),
+            Ok(Some(found)) => found
+                .iter()
+                .map(|f| String::from_utf8_lossy(&f.parts().0[skip..]).into_owned())
+                .collect::<Vec<_>>()
+                .join(" "),
+        }
     }
 }
 
@@ -65,4 +96,73 @@ fn a_folder_that_can_not_be_read_gives_no_match() {
         return; // root reads any folder
     }
     assert_eq!(dir.glob(b"d/*").len(), 0);
+}
+
+/// Pattern, flags (see `Scratch::show`), result. The files: a b c d e t.md with sizes 3 1 2 4 0 5
+/// and times 2 4 1 3 6 5; `e` runs; `l` links to `a`; `s/x.md`; `.h/y.md`.
+const ROWS: &[(&str, &str, &str)] = &[
+    ("*(.)", "", "a b c d e t.md"),
+    ("*(/)", "", "s"),
+    ("*(@)", "", "l"),
+    ("*(*)", "", "e"),
+    ("*(.on)", "", "a b c d e t.md"),
+    ("*(.On)", "", "t.md e d c b a"),
+    ("*(.om)", "", "e t.md b d a c"),
+    ("*(.Om)", "", "c a d b t.md e"),
+    ("*(.oL)", "", "e b c a d t.md"),
+    ("*(.OL)", "", "t.md d a c b e"),
+    ("*(.oL[1])", "", "e"),
+    ("*(.oL[2,3])", "", "b c"),
+    ("*(.oL[-1])", "", "t.md"),
+    ("*(.oL[-2,-1])", "", "d t.md"),
+    ("*(.oL[9])", "", "-"),
+    ("*(.oL[3,2])", "", "-"),
+    ("*(.N)", "", "a b c d e t.md"),
+    ("zz*(N)", "", ""),
+    ("zz*(.)", "", "-"),
+    ("zz*", "", "-"),
+    ("zz*", "n", ""),
+    ("*(^.)", "", "!"),
+    ("*(-.)", "", "!"),
+    ("*(y)", "", "!"),
+    ("*(.o)", "", "!"),
+    ("*(.oq)", "", "!"),
+    ("*(.[1)", "", "!"),
+    ("*(.[1,x])", "", "!"),
+    ("*(.)", "p", "-"),
+    ("**/x.md", "", "s/x.md"),
+    ("**/t.md", "", "t.md"),
+    ("**/y.md", "", "-"),
+    ("**/y.md", "d", ".h/y.md"),
+    ("**/t.md", "p", "-"),
+    ("**/", "", "s/"),
+    ("**", "", "a b c d e l s t.md"),
+    ("**", "g", "a b c d e l s s/x.md t.md"),
+    ("**", "gd", ".h .h/y.md a b c d e l s s/x.md t.md"),
+    ("*", "d", ".h a b c d e l s t.md"),
+    ("A*", "", "-"),
+    ("A*", "c", "a"),
+    ("[A-B]", "c", "a b"),
+];
+
+#[test]
+fn qualifiers_recursion_and_options() {
+    let dir = Scratch::new("rows");
+    let times = [("a", 3, 2), ("b", 1, 4), ("c", 2, 1), ("d", 4, 3), ("e", 0, 6), ("t.md", 5, 5)];
+    for (name, size, time) in times {
+        let file = std::fs::File::create(dir.0.join(name)).expect("create file");
+        file.set_len(size).expect("set size");
+        let when = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000 + time);
+        file.set_modified(when).expect("set time");
+    }
+    std::fs::set_permissions(dir.0.join("e"), std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    std::os::unix::fs::symlink("a", dir.0.join("l")).expect("link");
+    for folder in ["s", ".h"] {
+        std::fs::create_dir(dir.0.join(folder)).expect("create folder");
+    }
+    std::fs::write(dir.0.join("s/x.md"), "").expect("create file");
+    std::fs::write(dir.0.join(".h/y.md"), "").expect("create file");
+    for &(pattern, flags, want) in ROWS {
+        assert_eq!(dir.show(pattern, flags), want, "{pattern} with {flags:?}");
+    }
 }
