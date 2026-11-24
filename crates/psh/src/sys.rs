@@ -774,6 +774,18 @@ pub(crate) fn default_ps1() -> &'static [u8] {
     if nix::unistd::geteuid().is_root() { b"# " } else { b"$ " }
 }
 
+/// The name of the user of the shell, and whether it is the superuser.
+pub(crate) fn user() -> (String, bool) {
+    let euid = nix::unistd::geteuid();
+    let name = User::from_uid(euid).ok().flatten().map(|user| user.name);
+    (name.unwrap_or_default(), euid.is_root())
+}
+
+/// The name of the host.
+pub(crate) fn host_name() -> String {
+    nix::unistd::gethostname().unwrap_or_default().to_string_lossy().into_owned()
+}
+
 /// Reads at most `buf.len()` bytes from standard input, with no buffer of the shell in between, so
 /// that a command that runs next gets the bytes that were not read. Gives 0 at the end of input.
 pub(crate) fn read_stdin(buf: &mut [u8]) -> io::Result<usize> {

@@ -255,11 +255,7 @@ pub(crate) fn push_list(
 ) {
     let origin = origin(quoted);
     if mode == Mode::Single || (quoted && !at) {
-        let separator = match sh.var(b"IFS") {
-            None => b" ",
-            Some(ifs) => ifs.get(..1).unwrap_or_default(),
-        };
-        words.field.push(&values.join(separator), origin);
+        words.field.push(&values.join(join_separator(sh)), origin);
         return;
     }
     for (index, value) in values.iter().enumerate() {
@@ -267,6 +263,14 @@ pub(crate) fn push_list(
             words.done.push(std::mem::take(&mut words.field));
         }
         words.field.push(value, origin);
+    }
+}
+
+/// The bytes between the values that are joined into one field: the first byte of `IFS`.
+pub(crate) fn join_separator(sh: &Shell) -> &[u8] {
+    match sh.var(b"IFS") {
+        None => b" ",
+        Some(ifs) => ifs.get(..1).unwrap_or_default(),
     }
 }
 

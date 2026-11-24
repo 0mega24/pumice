@@ -191,6 +191,33 @@ const ROWS: &[Row] = &[
     ),
     ("", &[("", "$ "), ("set +m; \"$PSH\" -c 'set -m'; echo back\r", "back\r\n$ ")], 0),
     // The file that ENV names, after expansion, runs before the first prompt.
+    // AUTO_CD: a lone word that is a folder runs `cd` and the `not_found` hook does not run; a word
+    // that is not a folder still gives the message.
+    (
+        "setopt AUTO_CD",
+        &[("", "$ "), ("/\r", "\r\n$ "), ("pwd\r", "\r\n/\r\n"), ("/nosuch\r", "No such")],
+        127,
+    ),
+    // AUTO_CD runs the redirections of the line: a failed one is reported and the folder stays.
+    // A folder named `-P` is a folder, not an option of `cd`.
+    (
+        "setopt AUTO_CD",
+        &[
+            ("", "$ "),
+            ("/ < /nonexistent\r", "No such file"),
+            ("pwd\r", "/psh-test"),
+            ("mkdir -- -P\r", "$ "),
+            ("-P\r", "$ "),
+            ("pwd\r", "/-P\r\n"),
+        ],
+        0,
+    ),
+    // `set -o posix` turns AUTO_CD off: the folder is a command that can not run.
+    (
+        "setopt AUTO_CD; set -o posix",
+        &[("", "$ "), ("/\r", "Permission denied"), ("pwd\r", "\r\n/")],
+        0,
+    ),
     ("x=from-env PS1='env> '", &[("", "env> "), ("echo $x\r", "from-env")], 0),
     // Up and Down walk the history; Down past the newest line gives the line being typed back.
     (
@@ -771,6 +798,12 @@ const LUA_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // A Lua command named like a zsh built-in (`print`, `setopt`) keeps its place.
+    (
+        "psh.command('print', function(a) io.write('lua ', table.concat(a, ','), '\\n') end)",
+        &[("", "$ "), ("print a b\r", "\r\nlua a,b\r\n")],
+        0,
+    ),
     // `psh.command`: operands, stdin, the status, a pipeline, a redirection, an error, and a function
     // of the same name wins.
     (
@@ -906,7 +939,7 @@ const PROMPT_COMMAND_ROWS: &[Row] = &[
     // it blocked.
     (
         "if psh.env.IN then psh.prompt { left = { '> ', { render = tostring, async = { 'sh', '-c',\n\
-         'trap \"echo T >>t; exit\" TERM; echo $$ >>p; while :; do sleep 0.05; done' } } } } end",
+         'trap \"echo T >>t; exit\" TERM; echo $$ >>p; for i in $(seq 600); do sleep 0.05; done' } } } } end",
         &[
             ("", "$ "),
             ("exec env --block-signal=TERM IN=1 \"$PSH\"\r", "> "),
@@ -918,7 +951,7 @@ const PROMPT_COMMAND_ROWS: &[Row] = &[
     // One that ignores SIGTERM is killed and reaped while the prompt waits for a key.
     (
         "psh.prompt { left = { '> ', { render = tostring, async = { 'sh', '-c',\n\
-         'trap \"\" TERM; echo $$ >>p; while :; do sleep 0.05; done' } } } }",
+         'trap \"\" TERM; echo $$ >>p; for i in $(seq 600); do sleep 0.05; done' } } } }",
         &[
             ("", "> "),
             ("until test -s p; do :; done; read x <p\r", "\r\n> "),
@@ -948,7 +981,7 @@ const PROMPT_COMMAND_ROWS: &[Row] = &[
     // The end of the shell ends the commands: `exit`, Ctrl-D and `os.exit`.
     (
         "if psh.env.IN then psh.prompt { left = { '> ', { render = tostring, async = { 'sh', '-c',\n\
-         'trap \"\" TERM; echo $$ >p; while :; do sleep 0.05; done' } } } } end",
+         'trap \"\" TERM; echo $$ >p; for i in $(seq 600); do sleep 0.05; done' } } } } end",
         &[
             ("", "$ "),
             ("IN=1 \"$PSH\"\r", "> "),
@@ -1789,7 +1822,7 @@ fn spawn_dir(config: &str) -> TempDir {
         ("bin/deaf", "echo >>d; exec sleep 30"),
         ("bin/quiet", "echo >>q; cat >/dev/null"),
         ("bin/gone", "exit 0"),
-        ("bin/stubborn", "trap '' TERM; echo $$ >>p; while :; do sleep 0.05; done"),
+        ("bin/stubborn", "trap '' TERM; echo $$ >>p; for i in $(seq 600); do sleep 0.05; done"),
         ("data/pumice/plugins/plug", "cat >/dev/null"),
     ];
     for (name, body) in scripts {

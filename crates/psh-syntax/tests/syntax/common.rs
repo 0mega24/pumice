@@ -344,6 +344,7 @@ impl Printer {
                     Some(Subscript::Star) => format!("{name}*"),
                     Some(Subscript::Word(word)) => format!("{name}[{}]", self.word(word)),
                 };
+                let name = if p.flags.is_none() { name } else { format!("{:?}{name}", p.flags()) };
                 match &p.modifier {
                     Modifier::Plain => format!("${name}"),
                     Modifier::Length => format!("($# {name})"),

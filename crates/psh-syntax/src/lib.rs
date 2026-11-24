@@ -10,9 +10,9 @@ pub use token::{Span, Token, TokenKind};
 pub use tree::{
     AndOr, AndOrOp, ArrayItem, Assignment, AssignmentValue, Backquoted, CaseClause, CaseItem,
     CaseTerminator, Command, CompoundCommand, CompoundKind, ForClause, FunctionDefinition, HereDoc,
-    IfClause, List, ListItem, LoopClause, Modifier, ParamOp, Parameter, Pipeline, Program,
-    Redirect, RedirectKind, RedirectOp, ReplacePlace, SimpleCommand, SimpleItem, Subscript, Word,
-    WordPart,
+    IfClause, List, ListItem, LoopClause, Modifier, ParamFlag, ParamOp, Parameter, Pipeline,
+    Program, Redirect, RedirectKind, RedirectOp, ReplacePlace, SimpleCommand, SimpleItem,
+    Subscript, Word, WordPart,
 };
 
 use parse::{Parser, Step, word_from_parts};
