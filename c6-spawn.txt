@@ -1,0 +1,739 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local h = psh.spawn { "upper" }
+     2  local r = h:call("shout", { word = "hello", list = { 1, 2 } }
+)
+     3  psh.var.OUT = r.WORD .. " " .. r.LIST[2]
+     4  h:close()
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local h = psh.spawn { "upper" }
+     2  local r = h:call("shout", { word = "hello", list = { 1, 2 } }
+)
+     3  psh.var.OUT = r.WORD .. " " .. r.LIST[2]
+     4  h:close()
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local h = psh.spawn { "upper" }
+     2  local r = h:call("shout", { word = "hello", list = { 1, 2 } }
+)
+     3  psh.var.OUT = r.WORD .. " " .. r.LIST[2]
+     4  h:close()
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local h = psh.spawn { "upper" }
+     2  local r = h:call("shout", { word = "hello", list = { 1, 2 } }
+)
+     3  psh.var.OUT = r.WORD .. " " .. r.LIST[2]
+     4  h:close()
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local h = psh.spawn { "upper" }
+     2  local r = h:call("shout", { word = "hello", list = { 1, 2 } }
+)
+     3  psh.var.OUT = r.WORD .. " " .. r.LIST[2]
+     4  h:close()
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local h = psh.spawn { "upper" }
+     2  local r = h:call("shout", { word = "hello", list = { 1, 2 } }
+)
+     3  psh.var.OUT = r.WORD .. " " .. r.LIST[2]
+     4  h:close()
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local h = psh.spawn { "upper" }
+     2  local r = h:call("shout", { word = "hello", list = { 1, 2 } }
+)
+     3  psh.var.OUT = r.WORD .. " " .. r.LIST[2]
+     4  h:close()
+> env -u PS1 psh
+$ echo $OUT
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local h = psh.spawn { "upper" }
+     2  local r = h:call("shout", { word = "hello", list = { 1, 2 } }
+)
+     3  psh.var.OUT = r.WORD .. " " .. r.LIST[2]
+     4  h:close()
+> env -u PS1 psh
+$ echo $OUT
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local h = psh.spawn { "upper" }
+     2  local r = h:call("shout", { word = "hello", list = { 1, 2 } }
+)
+     3  psh.var.OUT = r.WORD .. " " .. r.LIST[2]
+     4  h:close()
+> env -u PS1 psh
+$ echo $OUT
+HELLO 2
+$
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local h = psh.spawn { "upper" }
+     2  local r = h:call("shout", { word = "hello", list = { 1, 2 } }
+)
+     3  psh.var.OUT = r.WORD .. " " .. r.LIST[2]
+     4  h:close()
+> env -u PS1 psh
+$ echo $OUT
+HELLO 2
+$
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local h = psh.spawn { "upper" }
+     2  local r = h:call("shout", { word = "hello", list = { 1, 2 } }
+)
+     3  psh.var.OUT = r.WORD .. " " .. r.LIST[2]
+     4  h:close()
+> env -u PS1 psh
+$ echo $OUT
+HELLO 2
+$ lua 'psh.spawn { "bin/upper" }'
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local h = psh.spawn { "upper" }
+     2  local r = h:call("shout", { word = "hello", list = { 1, 2 } }
+)
+     3  psh.var.OUT = r.WORD .. " " .. r.LIST[2]
+     4  h:close()
+> env -u PS1 psh
+$ echo $OUT
+HELLO 2
+$ lua 'psh.spawn { "bin/upper" }'
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local h = psh.spawn { "upper" }
+     2  local r = h:call("shout", { word = "hello", list = { 1, 2 } }
+)
+     3  psh.var.OUT = r.WORD .. " " .. r.LIST[2]
+     4  h:close()
+> env -u PS1 psh
+$ echo $OUT
+HELLO 2
+$ lua 'psh.spawn { "bin/upper" }'
+psh: psh:47: no / in the name of the program
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local h = psh.spawn { "upper" }
+     2  local r = h:call("shout", { word = "hello", list = { 1, 2 } }
+)
+     3  psh.var.OUT = r.WORD .. " " .. r.LIST[2]
+     4  h:close()
+> env -u PS1 psh
+$ echo $OUT
+HELLO 2
+$ lua 'psh.spawn { "bin/upper" }'
+psh: psh:47: no / in the name of the program
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local h = psh.spawn { "upper" }
+     2  local r = h:call("shout", { word = "hello", list = { 1, 2 } }
+)
+     3  psh.var.OUT = r.WORD .. " " .. r.LIST[2]
+     4  h:close()
+> env -u PS1 psh
+$ echo $OUT
+HELLO 2
+$ lua 'psh.spawn { "bin/upper" }'
+psh: psh:47: no / in the name of the program
+$ lua 'local h = psh.spawn { "upper" }; h:close(); h:call("x")'
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local h = psh.spawn { "upper" }
+     2  local r = h:call("shout", { word = "hello", list = { 1, 2 } }
+)
+     3  psh.var.OUT = r.WORD .. " " .. r.LIST[2]
+     4  h:close()
+> env -u PS1 psh
+$ echo $OUT
+HELLO 2
+$ lua 'psh.spawn { "bin/upper" }'
+psh: psh:47: no / in the name of the program
+$ lua 'local h = psh.spawn { "upper" }; h:close(); h:call("x")'
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local h = psh.spawn { "upper" }
+     2  local r = h:call("shout", { word = "hello", list = { 1, 2 } }
+)
+     3  psh.var.OUT = r.WORD .. " " .. r.LIST[2]
+     4  h:close()
+> env -u PS1 psh
+$ echo $OUT
+HELLO 2
+$ lua 'psh.spawn { "bin/upper" }'
+psh: psh:47: no / in the name of the program
+$ lua 'local h = psh.spawn { "upper" }; h:close(); h:call("x")'
+psh: lua:1: helper closed
+$
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local h = psh.spawn { "upper" }
+     2  local r = h:call("shout", { word = "hello", list = { 1, 2 } }
+)
+     3  psh.var.OUT = r.WORD .. " " .. r.LIST[2]
+     4  h:close()
+> env -u PS1 psh
+$ echo $OUT
+HELLO 2
+$ lua 'psh.spawn { "bin/upper" }'
+psh: psh:47: no / in the name of the program
+$ lua 'local h = psh.spawn { "upper" }; h:close(); h:call("x")'
+psh: lua:1: helper closed
+$
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
