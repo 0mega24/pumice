@@ -153,7 +153,7 @@ fn lookup(sh: &mut Shell, name: &[u8], default_path: bool) -> Option<Found> {
     let path = if default_path { default_search(sh, name) } else { search(sh, name) }
         .filter(|path| sys::is_executable(path))
         .map(|path| if name.contains(&b'/') { absolute(path) } else { path });
-    if builtin.is_some() {
+    if builtin.is_some() || sh.commands.contains(name) {
         return Some(Found::Builtin(path));
     }
     Some(Found::Program { path: path?, tracked })

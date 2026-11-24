@@ -69,6 +69,9 @@ psh = {
     bind = call("bind"),
     editor = call("editor"),
     history = { search = call("history_search"), add = call("history_add") },
+    abbr = function(name, text, opts)
+        return check(host.call(opts and opts.anywhere and "abbr anywhere" or "abbr", name, text))
+    end,
 }
 
 function psh.hook(event, fn)
@@ -107,6 +110,16 @@ function host.fire(event, ...)
     busy[event] = nil
     return keep
 end
+
+-- The functions stay here; the shell knows the names.
+local commands = {}
+function psh.command(name, fn, opts)
+    check(host.call("command", name, opts and opts.desc))
+    commands[name] = fn
+end
+function host.invoke(name, args)
+    return commands[name](args)
+end
 os.exit = call("exit")
 
 -- The descriptors are the shell's: a buffer would hold bytes past a redirection or a fork, and
@@ -130,18 +143,35 @@ pub(crate) fn config(sh: &mut Shell) -> Exec {
 /// Runs `chunk`, called `name` in messages, with the table `psh` on the shell `sh`. Gives 1 after it
 /// reports an error, or the flow that ends the shell.
 pub(crate) fn run(sh: &mut Shell, name: &str, chunk: &[u8]) -> Exec {
+    finish(sh, name, |lua| lua.load(chunk).set_name(name).exec().map(|()| 0))
+}
+
+/// Runs the function of the command `name` of `psh.command` with the operands `args`. Gives its
+/// status, or 1 after it reports an error.
+pub(crate) fn command(sh: &mut Shell, name: &[u8], args: &[Vec<u8>]) -> Exec {
+    finish(sh, &String::from_utf8_lossy(name), |lua| {
+        let host: Table = lua.named_registry_value(HOST)?;
+        let invoke: Function = host.raw_get("invoke")?;
+        let args = lua.create_sequence_from(
+            args.iter().map(|arg| lua.create_string(arg)).collect::<Result<Vec<_>>>()?,
+        )?;
+        let status: Option<i64> = invoke.call((lua.create_string(name)?, args))?;
+        Ok(status.unwrap_or(0).to_le_bytes()[0])
+    })
+}
+
+/// Makes an entry that runs `body`. Gives its status, 1 after it reports an error, or the flow that
+/// ends the shell.
+fn finish(sh: &mut Shell, name: &str, body: impl FnOnce(&Lua) -> Result<u8>) -> Exec {
     let leave = Cell::new(None);
-    let result = enter(sh, &leave, |lua| lua.load(chunk).set_name(name).exec());
+    let result = enter(sh, &leave, body);
     if let Some(flow) = leave.get() {
         return Err(flow);
     }
-    Ok(result.map_or_else(
-        |err| {
-            report(name, &err);
-            1
-        },
-        |()| 0,
-    ))
+    Ok(result.unwrap_or_else(|err| {
+        report(name, &err);
+        1
+    }))
 }
 
 /// Writes the message of `err`, with the place of it, or `name` when it has none.
@@ -370,6 +400,18 @@ fn call(
             );
             sh.history.add(0, Duration::ZERO);
             sh.history.pending = kept;
+            Ok(MultiValue::new())
+        }
+        "command" => {
+            let name = text(lua, key)?;
+            if !value.is_nil() {
+                drop(sh.docs.insert(name.clone(), text(lua, value)?));
+            }
+            sh.commands.insert(name);
+            Ok(MultiValue::new())
+        }
+        "abbr" | "abbr anywhere" => {
+            drop(sh.abbrs.insert(text(lua, key)?, (text(lua, value)?, op == "abbr anywhere")));
             Ok(MultiValue::new())
         }
         "var" | "env" => {

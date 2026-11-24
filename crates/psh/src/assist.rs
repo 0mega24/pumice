@@ -34,6 +34,14 @@ impl<'a> Assist<'a> {
         Self { sh, flow: Ok(()), added: Vec::new(), known: HashMap::new() }
     }
 
+    /// True when a word after `head` is a command name: `x` there is colored as one.
+    fn in_command_position(&mut self, head: &str) -> bool {
+        let probe = self.highlight(&format!("{head}x"));
+        probe.last().is_some_and(|(range, style)| {
+            range.end == head.len() + 1 && matches!(style, Style::Command | Style::Unknown)
+        })
+    }
+
     fn is_command(&mut self, name: &str) -> bool {
         *self
             .known
@@ -45,8 +53,9 @@ impl<'a> Assist<'a> {
     /// programs of `PATH`. Reserved words are not listed.
     fn commands(&self, prefix: &str) -> Vec<String> {
         let names = Builtin::ALL.iter().map(|(name, _)| *name);
-        let names =
-            names.chain(self.sh.functions.keys().chain(self.sh.aliases.keys()).map(|n| &n[..]));
+        let others =
+            self.sh.functions.keys().chain(self.sh.aliases.keys()).chain(&self.sh.commands);
+        let names = names.chain(others.map(|n| &n[..]));
         let mut found: Vec<String> = names
             .filter(|name| name.starts_with(prefix.as_bytes()))
             .map(|name| String::from_utf8_lossy(name).into_owned())
@@ -97,7 +106,19 @@ impl Host for Assist<'_> {
         let mut out = Vec::with_capacity(parse.tokens.len());
         // Whether a command name can come next, and whether the token is the value of an assignment.
         let (mut expect, mut assign) = (true, false);
+        // After a redirection operator: whether a command name could come before it. It comes
+        // again after the target.
+        let mut redirect = None;
         for (n, token) in parse.tokens.iter().enumerate() {
+            let target = redirect.take_if(|_| {
+                !matches!(
+                    token.kind,
+                    TokenKind::Blank
+                        | TokenKind::LineContinuation
+                        | TokenKind::Newline
+                        | TokenKind::Operator
+                )
+            });
             let range = token.span.start..token.span.end;
             let text = line.get(range.clone()).unwrap_or_default();
             let style =
@@ -112,6 +133,9 @@ impl Host for Assist<'_> {
                     }
                     TokenKind::Operator => {
                         // The word after a redirection is a file.
+                        if text.contains(['<', '>']) {
+                            redirect = Some(expect);
+                        }
                         (expect, assign) = (!text.contains(['<', '>']), false);
                         Some(Style::Operator)
                     }
@@ -155,6 +179,9 @@ impl Host for Assist<'_> {
                         kind_style(kind)
                     }
                 };
+            if let Some(before) = target {
+                expect = before;
+            }
             let bad = parse
                 .errors
                 .iter()
@@ -166,11 +193,28 @@ impl Host for Assist<'_> {
         out
     }
 
+    fn abbreviate(&mut self, line: &str, cursor: usize) -> Option<(usize, String)> {
+        let head = line.get(..cursor)?;
+        let start = word_start(head);
+        let (text, anywhere) = self.sh.abbrs.get(head.get(start..)?.as_bytes())?.clone();
+        // The syntax of the whole command decides: the word must be a plain word, not text of a
+        // quote or a here-document, which an earlier line can open.
+        let all = format!("{}{head}", self.sh.history.pending);
+        let from = all.len() - (head.len() - start);
+        let plain = psh_syntax::parse(&all)
+            .tokens
+            .last()
+            .is_some_and(|t| t.kind == TokenKind::Word && t.span.start == from);
+        let command = self.highlight(&all).last().is_some_and(|(range, style)| {
+            range.start == from && matches!(style, Style::Command | Style::Unknown)
+        });
+        (plain && (command || anywhere))
+            .then(|| (start, String::from_utf8_lossy(&text).into_owned()))
+    }
+
     fn complete(&mut self, line: &str, cursor: usize) -> (usize, Vec<String>) {
         let head = line.get(..cursor).unwrap_or_default();
-        let separator = |c: char| c.is_whitespace() || ";&|()<>".contains(c);
-        let start = head.char_indices().rev().find(|&(_, c)| separator(c));
-        let start = start.map_or(0, |(i, c)| i + c.len_utf8());
+        let start = word_start(head);
         let word = head.get(start..).unwrap_or_default();
         let mut found = Vec::new();
         let mut start = start;
@@ -181,11 +225,7 @@ impl Host for Assist<'_> {
             let names = self.sh.vars.keys().filter(|name| name.starts_with(prefix.as_bytes()));
             found.extend(names.map(|name| format!("${}", String::from_utf8_lossy(name))));
         } else {
-            // A word of the same place as a command name when `x` after it would be one.
-            let probe = self.highlight(&format!("{head}x"));
-            let command = probe.last().is_some_and(|(range, style)| {
-                range.end == head.len() + 1 && matches!(style, Style::Command | Style::Unknown)
-            });
+            let command = self.in_command_position(head);
             let (value, quote) = unquote(word);
             found =
                 if command && !value.contains('/') { self.commands(&value) } else { files(&value) };
@@ -197,6 +237,12 @@ impl Host for Assist<'_> {
         found.dedup();
         (start, found)
     }
+}
+
+/// The start of the word that ends `head`.
+fn word_start(head: &str) -> usize {
+    let separator = |c: char| c.is_whitespace() || ";&|()<>".contains(c);
+    head.char_indices().rev().find(|&(_, c)| separator(c)).map_or(0, |(i, c)| i + c.len_utf8())
 }
 
 /// The color of a token that is not a name, an operator or a keyword.

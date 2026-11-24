@@ -70,11 +70,12 @@ pub(crate) enum Builtin {
     History,
     IsInteractive,
     Lua,
+    Doc,
 }
 
 impl Builtin {
     /// Each built-in with its name.
-    pub(crate) const ALL: [(&[u8], Self); 41] = [
+    pub(crate) const ALL: [(&[u8], Self); 42] = [
         (b"break", Self::Break),
         (b":", Self::Colon),
         (b"continue", Self::Continue),
@@ -116,6 +117,7 @@ impl Builtin {
         (b"history", Self::History),
         (b"is-interactive", Self::IsInteractive),
         (b"lua", Self::Lua),
+        (b"doc", Self::Doc),
     ];
 
     pub(crate) fn find(name: &[u8]) -> Option<Self> {
@@ -206,6 +208,7 @@ impl Builtin {
             Self::History => Ok(history::history(sh, src, offset, operands)),
             Self::IsInteractive => Ok(u8::from(!sh.options.interactive)),
             Self::Lua => lua(sh, src, offset, operands),
+            Self::Doc => Ok(doc(sh, src, offset, operands)),
             Self::Echo => Ok(printf::echo(src, offset, operands)),
             Self::Getopts => Ok(getopts::getopts(sh, src, offset, operands)),
             Self::Printf => Ok(printf::printf(src, offset, operands)),
@@ -318,6 +321,27 @@ fn lua(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     Ok(2)
 }
 
+/// `doc [name]`: the `## name: text` lines of the files that were read and the `desc` of the Lua
+/// commands, as `name  text`, sorted; with a name, that one.
+fn doc(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
+    let line = |(name, text): (&Vec<u8>, &Vec<u8>)| [name, b"  ".as_slice(), text, b"\n"].concat();
+    match args {
+        [] => write_out(src, offset, "doc", &sh.docs.iter().flat_map(line).collect::<Vec<_>>()),
+        [name] => {
+            if let Some(entry) = sh.docs.get_key_value(name) {
+                return write_out(src, offset, "doc", &line(entry));
+            }
+            let name = String::from_utf8_lossy(name);
+            report(src, offset, format_args!("doc: {name}: no text"));
+            1
+        }
+        _ => {
+            report(src, offset, "doc: usage: doc [name]");
+            2
+        }
+    }
+}
+
 /// `command [-p] [-v|-V] name [argument...]`: runs the built-in or the program `name` with no
 /// search for a function, or with `-v` or `-V` says how `name` is read. A special built-in loses
 /// its special properties, so its errors do not end the shell. `-p` searches the default path.
@@ -340,6 +364,9 @@ fn command(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
             Err(Flow::Error(status)) => Ok(status),
             result => result,
         };
+    }
+    if sh.commands.contains(name) {
+        return crate::lua::command(sh, name, args.get(1..).unwrap_or_default());
     }
     let program = if default_path {
         let path = search::default_search(sh, name);
