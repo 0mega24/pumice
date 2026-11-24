@@ -1613,7 +1613,7 @@ const PLUGIN_GIT_ROWS: &[Row] = &[
         repository!("psh.run('plugin add $U || :'); psh.plugin(psh.var.U, { tag = 'v1' })"),
         &[
             ("", "v2\r\n$ "),
-            ("$PSH -c 'plugin list; echo e''nd' | wc -l\r", "\r\n2\r\n$ "),
+            ("$PSH -c 'plugin list; echo do''ne' | wc -l\r", "\r\n2\r\n$ "),
             ("plugin update; same v1^0; $PSH -i\r", "same v1^0\r\n"),
             ("", "v1\r\n"),
         ],
