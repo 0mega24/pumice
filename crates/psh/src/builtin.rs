@@ -183,7 +183,9 @@ impl Builtin {
             Self::Colon | Self::True => Ok(0),
             Self::Continue => leave(sh, src, offset, "continue", operands, Flow::Continue),
             Self::Dot => dot(sh, src, offset, operands),
-            Self::Declare | Self::Local | Self::Typeset => declare::declare(sh, src, offset, argv),
+            Self::Declare | Self::Local | Self::Typeset => {
+                Ok(declare::declare(sh, src, offset, argv))
+            }
             Self::Source if operands.is_empty() => {
                 report(src, offset, "source: usage: source file [argument...]");
                 Ok(2)

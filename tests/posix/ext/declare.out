@@ -50,3 +50,5 @@ declare -ar or=([0]="1" [1]="2")
 declare -r os="3"
 declare -r ot="4"
 12 1 3
+1 1 2
+11

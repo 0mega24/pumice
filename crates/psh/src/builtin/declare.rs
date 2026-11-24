@@ -4,26 +4,27 @@ use std::collections::BTreeMap;
 
 use super::vars::{double_quote, show_value, split_operand};
 use super::{options, write_out};
-use crate::shell::{Exec, Shell, Value, Var, is_name, report};
+use crate::shell::{Shell, Value, Var, is_name, report};
 
 /// `declare [-aAfgiprx] [name[=value]...]`: gives the variables a type, attributes and values, or
 /// lists them (with `-f` the functions). In a function the variables are local, unless `-g` is
 /// there. `local` is the same, but only in a function.
-pub(super) fn declare(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]) -> Exec {
+pub(super) fn declare(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]) -> u8 {
     let command = String::from_utf8_lossy(argv.first().map_or(&[][..], Vec::as_slice));
     if command == "local" && sh.frames.is_empty() {
         report(src, offset, "local: only in a function");
-        return Ok(1);
+        return 1;
     }
     let rest = argv.get(1..).unwrap_or_default();
     let Some((letters, operands)) = options(src, offset, &command, rest, b"aAfgiprx") else {
-        return Ok(2);
+        return 2;
     };
     let functions = letters.contains(&b'f');
     let mut names = operands.to_vec();
     if operands.is_empty() {
         let frame = sh.frames.last().filter(|_| command == "local");
-        let here = |name: &Vec<u8>| frame.is_none_or(|f| f.iter().any(|(local, _)| local == name));
+        let here =
+            |name: &Vec<u8>| frame.is_none_or(|f| f.vars.iter().any(|(local, _)| local == name));
         let vars = sh.vars.iter().filter(|(_, var)| letters.iter().all(|&l| has(var, l)));
         let vars = vars.map(|(name, _)| name).filter(|name| here(name));
         names = if functions {
@@ -36,7 +37,11 @@ pub(super) fn declare(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
     let (mut text, mut status) = (Vec::new(), 0);
     for name in &names {
         if !operands.is_empty() && !functions && !letters.contains(&b'p') {
-            status = status.max(one(sh, src, (offset, &command), &letters, name)?);
+            let (variable, value) = split_operand(name);
+            let global = letters.contains(&b'g');
+            sh.swap_global(variable, global);
+            status = status.max(one(sh, src, (offset, &command), &letters, (variable, value)));
+            sh.swap_global(variable, global);
         } else if functions && let Some(function) = sh.functions.get(name) {
             let span = function.body.span;
             let body = function.src.get(span.start..span.end).unwrap_or_default();
@@ -49,7 +54,7 @@ pub(super) fn declare(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
             status = 1;
         }
     }
-    Ok(status.max(write_out(src, offset, &command, &text)))
+    status.max(write_out(src, offset, &command, &text))
 }
 
 /// Declares the operand `name[=value]`.
@@ -58,19 +63,17 @@ fn one(
     src: &str,
     (offset, command): (usize, &str),
     letters: &[u8],
-    operand: &[u8],
-) -> Exec {
-    let (name, value) = split_operand(operand);
+    (name, value): (&[u8], Option<&[u8]>),
+) -> u8 {
     let text = String::from_utf8_lossy(name);
     let fail = |message: &str| {
         report(src, offset, format_args!("{command}: {text}: {message}"));
-        Ok(1)
+        1
     };
     let on = |letter| letters.contains(&letter);
     if !is_name(name) {
         return fail("bad variable name");
     }
-    // shortcut: `-g` sets a local variable of the same name; reach the global one when a case needs it.
     if !on(b'g') && sh.make_local(name).is_err() {
         return fail("is read only");
     }
@@ -97,7 +100,7 @@ fn one(
         return fail(&err.to_string());
     }
     sh.vars.entry(name.to_vec()).or_default().readonly |= on(b'r');
-    Ok(0)
+    0
 }
 
 /// True when `var` has the attribute of the option `letter`, and for the other options.

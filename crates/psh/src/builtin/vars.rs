@@ -3,7 +3,7 @@
 
 use super::{fail, write_out};
 use crate::array;
-use crate::shell::{Exec, Flow, Shell, Value, Var, is_name};
+use crate::shell::{Exec, Flow, Shell, Value, Var, is_name, report};
 
 /// The attribute that `export` and `readonly` give.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -199,6 +199,16 @@ pub(super) fn unset(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
             && is_name(base.as_bytes())
             && let Some(word) = psh_syntax::parse_subscript(subscript)
         {
+            let value = sh.vars.get(base.as_bytes()).and_then(|var| var.value.as_ref());
+            if matches!(subscript, "@]" | "*]") && !matches!(value, Some(Value::Assoc(_))) {
+                if let Some(Value::Scalar(_)) = value {
+                    report(src, offset, format_args!("unset: {base}: not an array"));
+                    status = 1;
+                } else if value.is_some() && sh.make_array(base.as_bytes(), false).is_err() {
+                    return fail(src, offset, format_args!("unset: {base}: is read only"));
+                }
+                continue;
+            }
             match array::key(sh, subscript, base, &word)? {
                 Some(key) if sh.unset_element(base.as_bytes(), &key).is_err() => {
                     return fail(src, offset, format_args!("unset: {base}: is read only"));

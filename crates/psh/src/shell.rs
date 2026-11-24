@@ -43,8 +43,8 @@ pub(crate) struct Shell {
     /// The positional parameters, `$1` first (XCU 2.5.1).
     pub(crate) positional: Vec<Vec<u8>>,
 
-    /// For each function call that runs, the variables that `local` hides.
-    pub(crate) frames: Vec<Saved>,
+    /// The function calls that run.
+    pub(crate) frames: Vec<Frame>,
 
     /// The name of the shell or of the script (`$0`).
     pub(crate) name: Vec<u8>,
@@ -206,6 +206,15 @@ pub(crate) struct Var {
 /// Variables by name, as they were before a change that ends.
 pub(crate) type Saved = Vec<(Vec<u8>, Option<Var>)>;
 
+/// What `local` hides in a function call.
+#[derive(Debug, Default)]
+pub(crate) struct Frame {
+    pub(crate) vars: Saved,
+
+    /// `Shell::getopts` as it was before `OPTIND` became local.
+    pub(crate) getopts: Option<(usize, usize)>,
+}
+
 /// The value of a variable.
 #[derive(Debug, Clone)]
 pub(crate) enum Value {
@@ -351,9 +360,28 @@ impl Shell {
         self.change(name, |var| var.set(key, value))
     }
 
-    /// Makes the variable `name` the array `value`.
-    pub(crate) fn set_array(&mut self, name: &[u8], value: Value) -> Result<(), Refused> {
-        self.change(name, |var| var.value = Some(value))
+    /// Makes the variable `name` an array: an associative one stays one. It keeps its items only
+    /// with `keep`.
+    pub(crate) fn make_array(&mut self, name: &[u8], keep: bool) -> Result<(), Refused> {
+        self.change(name, |var| {
+            let assoc = matches!(var.value, Some(Value::Assoc(_)));
+            var.value = Some(match var.value.take().filter(|_| keep) {
+                Some(Value::Assoc(items)) => Value::Assoc(items),
+                None if assoc => Value::Assoc(BTreeMap::new()),
+                old => Value::Indexed(old.map_or_else(BTreeMap::new, Value::into_indexed)),
+            });
+        })
+    }
+
+    /// With `on` (`-g`), exchanges the variable `name` with the global one that a local hides.
+    pub(crate) fn swap_global(&mut self, name: &[u8], on: bool) {
+        let mut hidden = self.frames.iter_mut().take_while(|_| on).flat_map(|f| &mut f.vars);
+        if let Some((_, global)) = hidden.find(|(local, _)| local == name) {
+            let current = self.vars.remove(name);
+            if let Some(var) = std::mem::replace(global, current) {
+                drop(self.vars.insert(name.to_vec(), var));
+            }
+        }
     }
 
     /// Removes the element `key` of the variable `name`.
@@ -406,7 +434,7 @@ impl Shell {
     /// when the hidden one is.
     pub(crate) fn make_local(&mut self, name: &[u8]) -> Result<(), Refused> {
         let Some(frame) = self.frames.last_mut() else { return Ok(()) };
-        if frame.iter().any(|(local, _)| local == name) {
+        if frame.vars.iter().any(|(local, _)| local == name) {
             return Ok(());
         }
         let old = self.vars.get(name);
@@ -414,7 +442,10 @@ impl Shell {
             return Err(Refused::read_only());
         }
         let new = Var { exported: old.is_some_and(|var| var.exported), ..Var::default() };
-        frame.push((name.to_vec(), self.vars.insert(name.to_vec(), new)));
+        frame.vars.push((name.to_vec(), self.vars.insert(name.to_vec(), new)));
+        if name == b"OPTIND" {
+            frame.getopts = Some(std::mem::replace(&mut self.getopts, (1, 0)));
+        }
         self.path_changed(name);
         Ok(())
     }

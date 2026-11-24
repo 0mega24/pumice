@@ -1,7 +1,5 @@
 //! Assignments and the subscripts of arrays (0008 L2).
 
-use std::collections::BTreeMap;
-
 use psh_syntax::{ArrayItem, Assignment, AssignmentValue, Word};
 
 use crate::arith;
@@ -54,12 +52,14 @@ pub(crate) fn expand_value(
 }
 
 /// Assigns `items`, the expanded value of `assignment`. False when a subscript or an item is not
-/// valid: it is reported, and the status is 1.
+/// valid: it is reported, and the status is 1. An empty key ends the shell, unless the assignment
+/// is an `operand`.
 pub(crate) fn store(
     sh: &mut Shell,
     src: &str,
     assignment: &Assignment,
     mut items: Vec<Item>,
+    operand: bool,
 ) -> Result<bool, Flow> {
     let Assignment { span, name, subscript, .. } = assignment;
     let bytes = name.as_bytes();
@@ -70,24 +70,27 @@ pub(crate) fn store(
             item.key = Some(key);
         }
     }
-    if literal && !(assignment.append && sh.vars.get(bytes).is_some_and(|var| var.value.is_some()))
-    {
-        let empty = match length(sh, name) {
-            None => Value::Assoc(BTreeMap::new()),
-            Some(_) => Value::Indexed(BTreeMap::new()),
-        };
-        sh.set_array(bytes, empty).map_err(|err| refused(src, assignment, &err))?;
+    if literal {
+        sh.make_array(bytes, assignment.append).map_err(|err| refused(src, assignment, &err))?;
     }
     let mut next = length(sh, name).unwrap_or(0);
     for Item { key, append, value } in items {
         let key = match key {
-            Some(text) => match resolve(sh, src, span.start, name, text)? {
-                None => return Ok(false),
-                found => found,
-            },
+            Some(text) => {
+                let empty = text.is_empty();
+                match resolve(sh, src, span.start, name, text)? {
+                    None if empty && !operand => return Err(Flow::Fatal(2)),
+                    None => return Ok(false),
+                    found => found,
+                }
+            }
             None if !literal => None,
             None if length(sh, name).is_none() => {
                 report(src, span.start, format_args!("{name}: an item has no key"));
+                return Ok(false);
+            }
+            None if i64::try_from(next).is_err() => {
+                report(src, span.start, format_args!("{name}: bad array subscript"));
                 return Ok(false);
             }
             None => Some(Key::Index(next)),
@@ -135,18 +138,20 @@ fn resolve(
     name: &str,
     text: Vec<u8>,
 ) -> Result<Option<Key>, Flow> {
-    if length(sh, name).is_none() {
-        return Ok(Some(Key::Name(text)));
-    }
-    let index = arith::integer(sh, &text).map_err(|message| {
-        report(src, offset, message);
-        Flow::Fatal(2)
-    })?;
-    // The expression can change the array.
-    let from_end = || length(sh, name)?.checked_sub(usize::try_from(index.unsigned_abs()).ok()?);
-    let key = usize::try_from(index).ok().or_else(from_end);
+    let key = if length(sh, name).is_none() {
+        (!text.is_empty()).then_some(Key::Name(text))
+    } else {
+        let index = arith::integer(sh, &text).map_err(|message| {
+            report(src, offset, message);
+            Flow::Fatal(2)
+        })?;
+        // The expression can change the array.
+        let from_end =
+            || length(sh, name)?.checked_sub(usize::try_from(index.unsigned_abs()).ok()?);
+        usize::try_from(index).ok().or_else(from_end).map(Key::Index)
+    };
     if key.is_none() {
         report(src, offset, format_args!("{name}: bad array subscript"));
     }
-    Ok(key.map(Key::Index))
+    Ok(key)
 }

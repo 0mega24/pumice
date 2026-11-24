@@ -40,3 +40,4 @@ declare ox=1 oy=(1) oy+=(2) ox+=2 1x oz+=3; echo "$? $ox ${oy[@]} $oz"
 export oe=1 oe+=2 oe+=3; echo "$oe"
 declare -r or=(1 2) os=3 ot+=4; declare -p or os ot
 ol() { local x=1 x+=2 y=(1) y+=(3); echo "$x ${y[@]}"; }; ol
+declare ov=1 -x ow+=2 2>/dev/null; echo "$? $ov $ow"; declare -- ov+=1; echo "$ov"

@@ -1,3 +1,5 @@
+use std::iter::Peekable;
+
 use crate::error::{ErrorKind, RawError};
 use crate::parse::heredoc::HereDocs;
 use crate::token::{Span, Token, TokenKind};
@@ -84,22 +86,27 @@ pub(crate) fn is_assignment_end(ahead: impl Iterator<Item = char>) -> bool {
     ahead.next() == Some('=')
 }
 
-/// Skips a subscript and its `]`. False when it is empty or does not end on the line. It reads no
-/// expansions, so that the look ahead stays linear: where `]` in one misleads it, the word is not an
-/// assignment.
-fn skip_subscript(ahead: &mut impl Iterator<Item = char>) -> bool {
-    let (mut depth, mut quote, mut empty) = (0_usize, None, true);
-    while let Some(c) = ahead.next() {
+/// Skips a subscript and its `]`. False when it is empty or does not end on the line. It pairs the
+/// quotes and brackets of expansions but does not parse them, so that the look ahead stays linear.
+fn skip_subscript(ahead: &mut Peekable<impl Iterator<Item = char>>) -> bool {
+    // The closers of what is open, the innermost one last.
+    let (mut open, mut empty) = (vec![']'], true);
+    while let (Some(c), Some(&inner)) = (ahead.next(), open.last()) {
         match c {
-            _ if quote == Some(c) => quote = None,
-            '\\' if quote != Some('\'') => drop(ahead.next()),
-            _ if quote.is_some() => {}
-            '\'' | '"' => quote = Some(c),
-            '[' => depth += 1,
-            ']' if depth == 0 => return !empty,
-            ']' => depth -= 1,
-            '\n' => return false,
+            _ if c == inner => drop(open.pop()),
+            _ if inner == '\'' => {}
+            '\\' => drop(ahead.next()),
+            '$' if ahead.next_if_eq(&'(').is_some() => open.push(')'),
+            '$' if ahead.next_if_eq(&'{').is_some() => open.push('}'),
+            '"' | '`' => open.push(c),
+            '\'' if inner != '"' => open.push(c),
+            '(' if inner == ')' => open.push(')'),
+            '[' if inner == ']' => open.push(']'),
+            '\n' if inner == ']' => return false,
             _ => {}
+        }
+        if open.is_empty() {
+            return !empty;
         }
         empty = false;
     }

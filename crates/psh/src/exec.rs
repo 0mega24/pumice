@@ -19,7 +19,9 @@ use crate::builtin::{Builtin, jobs, trap};
 use crate::expand::{Mode, expand, expand_assignment, expand_body, expand_single};
 use crate::field::Field;
 use crate::pattern::Pattern;
-use crate::shell::{Exec, Flow, Function, Saved, Shell, Value, child_status, is_name, report};
+use crate::shell::{
+    Exec, Flow, Frame, Function, Saved, Shell, Value, child_status, is_name, report,
+};
 use crate::{array, lua, redir, script, sys};
 
 /// Runs the and-or lists of `list` in order (XCU 2.9.3).
@@ -301,10 +303,14 @@ fn call(sh: &mut Shell, function: &Function, args: &[Vec<u8>]) -> Exec {
     // (XCU `return`). shortcut: `exit` in a function that a trap calls uses `$?` too; give it the
     // trap status when a test needs it.
     let trap_status = sh.trap_status.take();
-    sh.frames.push(Saved::new());
+    sh.frames.push(Frame::default());
     let result = run_compound(sh, &function.src, &function.body);
-    let locals = sh.frames.pop().unwrap_or_default();
-    restore(sh, locals);
+    // The EXIT trap sees the locals of the functions that `exit` ends.
+    if !matches!(result, Err(Flow::Exit(_))) {
+        let Frame { vars, getopts } = sh.frames.pop().unwrap_or_default();
+        restore(sh, vars);
+        sh.getopts = getopts.unwrap_or(sh.getopts);
+    }
     sh.trap_status = trap_status;
     sh.positional = positional;
     sh.loop_depth = loop_depth;
@@ -585,8 +591,8 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
                         argv.push([name, b"=", &only.value].concat());
                     }
                     _ => {
+                        arrays.push((argv.len(), assignment, items));
                         argv.push(name.to_vec());
-                        arrays.push((assignment, items));
                     }
                 }
             }
@@ -656,32 +662,51 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     result
 }
 
-/// Runs `builtin` after the operands `arrays`, which it gets as names, are assigned. As in bash, the
-/// options that choose the scope and the type of the variables apply before that.
+/// Runs `builtin`. The operands `arrays`, at their index in `argv`, are assigned first and it gets
+/// their names. As in bash, the options that choose the scope and the type of the variables apply
+/// before that. Each operand is then a call, so that they apply in order.
 fn declare(
     sh: &mut Shell,
     src: &str,
     (builtin, offset): (Builtin, usize),
     argv: &[Vec<u8>],
-    arrays: Vec<(&Assignment, Vec<Item>)>,
+    arrays: Vec<(usize, &Assignment, Vec<Item>)>,
 ) -> Exec {
-    for (assignment, items) in arrays {
-        if !builtin.is_special() {
-            let options = argv.iter().skip(1).take_while(|arg| arg.starts_with(b"-"));
-            let letters = options.flatten().filter(|letter| b"aAgi".contains(letter));
-            let mut call: Vec<Vec<u8>> = argv.iter().take(1).cloned().collect();
-            call.extend(letters.map(|&letter| vec![b'-', letter]));
-            call.push(assignment.name.clone().into_bytes());
-            let status = builtin.run(sh, src, offset, &call)?;
-            if status != 0 {
-                return Ok(status);
+    if arrays.is_empty() {
+        return builtin.run(sh, src, offset, argv);
+    }
+    let options = argv.iter().skip(1).take_while(|arg| arg.starts_with(b"-") && *arg != b"--");
+    let letters: Vec<u8> = options.clone().flatten().copied().collect();
+    let first = 1 + options.count();
+    let (head, operands) = argv.split_at(first);
+    let mut arrays = arrays.into_iter().peekable();
+    let mut status = 0;
+    for (index, operand) in (first..).zip(operands).filter(|(_, operand)| *operand != b"--") {
+        if let Some((_, assignment, items)) = arrays.next_if(|(at, ..)| *at == index) {
+            if !builtin.is_special() {
+                let mut call: Vec<Vec<u8>> = argv.iter().take(1).cloned().collect();
+                let kind = letters.iter().filter(|letter| b"aAgi".contains(letter));
+                call.extend(kind.map(|&letter| vec![b'-', letter]));
+                call.push(operand.clone());
+                let declared = builtin.run(sh, src, offset, &call)?;
+                if declared != 0 {
+                    status = declared;
+                    continue;
+                }
+            }
+            let global = letters.contains(&b'g');
+            sh.swap_global(operand, global);
+            let stored = array::store(sh, src, assignment, items, true);
+            sh.swap_global(operand, global);
+            if !stored? {
+                status = 1;
+                continue;
             }
         }
-        if !array::store(sh, src, assignment, items)? {
-            return Ok(1);
-        }
+        let call = [head, &[b"--".to_vec(), operand.clone()]].concat();
+        status = status.max(builtin.run(sh, src, offset, &call)?);
     }
-    builtin.run(sh, src, offset, argv)
+    Ok(status)
 }
 
 /// Puts the variables of `saved` back, last first.
@@ -806,7 +831,7 @@ fn assign_temporary(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> R
 fn assign(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> Exec {
     for assignment in assignments {
         let items = array::expand_value(sh, src, assignment)?;
-        if !array::store(sh, src, assignment, items)? {
+        if !array::store(sh, src, assignment, items, false)? {
             return Ok(1);
         }
     }
