@@ -420,8 +420,19 @@ fn bind_form(key: &[u8]) -> Vec<u8> {
     }
 }
 
+/// Does the command `at` count for the search of `draft`: it holds the text, is not the text itself, and
+/// no newer command is equal to it. Every command counts for an empty draft.
+fn holds(history: &[String], at: usize, draft: &str) -> bool {
+    let Some(command) = history.get(at) else { return false };
+    draft.is_empty()
+        || command.contains(draft)
+            && command != draft
+            && history.get(at + 1..).is_some_and(|newer| !newer.contains(command))
+}
+
 /// Up or Down: the line above or below in the buffer, else the older or newer command of `history`.
-/// `at` is the place in it (its length: none) and `draft` the line that was being typed.
+/// `at` is the place in it (its length: none) and `draft` the line that was being typed. With a draft,
+/// only the commands that hold it count, as fish does.
 fn step(
     up: bool,
     history: &[String],
@@ -434,10 +445,13 @@ fn step(
         if *at == history.len() {
             draft.clone_from(line);
         }
-        *at -= 1;
-        recall(history.get(*at), line, cursor);
+        if let Some(to) = (0..*at).rev().find(|&to| holds(history, to, draft)) {
+            *at = to;
+            recall(history.get(*at), line, cursor);
+        }
     } else if !up && *at < history.len() {
-        *at += 1;
+        *at =
+            (*at + 1..history.len()).find(|&to| holds(history, to, draft)).unwrap_or(history.len());
         recall(history.get(*at).or(Some(&*draft)), line, cursor);
     }
 }

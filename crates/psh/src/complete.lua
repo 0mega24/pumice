@@ -98,7 +98,11 @@ return function(words, current)
         end
     end
 
-    local parts = chain(lookup(words[1]))
+    local spec = lookup(words[1])
+    if not spec and host.specs["*"] then
+        spec = host.specs["*"](words, current)
+    end
+    local parts = chain(spec)
     local flags = flags_of(parts)
     -- The flag whose argument comes next, whether `--` came, and whether a subcommand can come.
     local waiting, plain, first = nil, false, true

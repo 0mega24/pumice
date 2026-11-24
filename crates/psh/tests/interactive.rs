@@ -203,9 +203,24 @@ const ROWS: &[Row] = &[
         &[
             ("", "$ "),
             ("echo a\recho b\r", "b\r\n$ "),
-            ("echo c\x1b[A\x1b[A", "$ echo a"),
-            ("\x1b[B\x1b[B", "$ echo c"),
-            ("\r", "\r\nc\r\n"),
+            ("\x1b[A\x1b[A", "$ echo a"),
+            ("\x1b[B", "$ echo b"),
+            ("\x1b[B\r", "\r\n$ "),
+        ],
+        0,
+    ),
+    // With text typed, Up and Down visit only the lines that hold it: newest first, no repeats, not
+    // the text itself; Down past the newest gives the text back.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("echo gi1\recho zz\recho gi2\recho gi1\r", "gi1\r\n$ "),
+            ("gi\x1b[A", "$ echo gi1"),
+            ("\x1b[A", "$ echo gi2"),
+            ("\x1b[B", "$ echo gi1"),
+            ("\x1b[B", "$ gi"),
+            ("\x15", "$ "),
         ],
         0,
     ),
@@ -481,6 +496,13 @@ const LUA_ROWS: &[Row] = &[
          psh.env.A = nil; psh.var.B = nil; psh.var.API = psh.api",
         &[("", "$ "), ("echo $R.$A.$B.$API\r", "\r\n12nilnil.1..0.1.0\r\n")],
         0,
+    ),
+    // `not_found` runs after the message, with the name and the arguments.
+    (
+        "psh.hook('not_found', function(name, args)\n\
+         io.stderr:write('NF[', name, ']', table.concat(args, ','), '\\n') end)",
+        &[("", "$ "), ("nosuch a 'b c'\r", "not found\r\nNF[nosuch]a,b c\r\n$ ")],
+        127,
     ),
     // An error names the file and the line; what was set before it stays.
     (
@@ -838,11 +860,7 @@ const PROMPT_ROWS: &[Row] = &[
     // Output with no end is a failure too.
     (
         "psh.prompt { left = { { async = { 'yes' }, render = tostring }, '> ' } }",
-        &[
-            ("", "> "),
-            ("echo a", "psh: prompt: yes: more than 64 KiB of output\r\n$ echo a"),
-            ("\r", "\r\na\r\n$ "),
-        ],
+        &[("", "psh: prompt: yes: more than 64 KiB of output\r\n$ "), ("echo a\r", "\r\na\r\n$ ")],
         0,
     ),
     (
@@ -968,7 +986,7 @@ const PROMPT_COMMAND_ROWS: &[Row] = &[
          ls -l /proc/$$/fd | grep -cF \"$o\"\\n'); f:close(); psh.run('chmod +x s')\n\
          psh.prompt { left = { { async = { './s' }, render = function(out) return out:sub(1, 1) end\n\
          }, '> ' } }",
-        &[("", "> "), ("", "1> ")],
+        &[("", "1> ")],
         0,
     ),
     // The output is the one of the command also when the shell has no descriptor 1.
@@ -976,7 +994,7 @@ const PROMPT_COMMAND_ROWS: &[Row] = &[
         "local n = 0\n\
          psh.prompt { left = { { async = { 'sh', '-c', 'echo X; echo E >&2' }, render = function(out)\n\
          n = n + 1; return n .. out:gsub('\\n', '') end }, '> ' } }",
-        &[("", "1X> "), ("exec >&-\r", "\r\n1X> "), ("", "2X> ")],
+        &[("", "1X> "), ("exec >&-\r", "\r\n2X> ")],
         0,
     ),
     // A segment that sets `PS1` gives the prompt back, at a new prompt and when its command ends.
@@ -1887,6 +1905,16 @@ fn integration_dir(config: &str) -> TempDir {
             r#"echo "$*" >>"$HOME/atuin.log"
                case "$1" in history) test "$2" = start && echo ID7;; search) echo "echo from-atuin" >&2;; esac; exit 0"#,
         ),
+        (
+            "bin/mise",
+            r#"echo "$*" >>"$HOME/mise.log"; test "$1 $2" = "env --json" && test -f "$HOME/mise.json" && cat "$HOME/mise.json"; exit 0"#,
+        ),
+        (
+            "bin/carapace",
+            r#"echo "$*" >>"$HOME/carapace.log"; test -f "$HOME/carapace.json" && cat "$HOME/carapace.json"; exit 0"#,
+        ),
+        ("bin/pkgfile", r#"case "$3" in pkgthing) echo extra/foo-pkg;; esac; exit 0"#),
+        ("bin/nix-locate", r#"case "$*" in *nixy*) echo hello.out;; esac; exit 0"#),
     ];
     for (name, body) in scripts {
         fs::create_dir_all(dir.0.join("bin")).expect("folder");
@@ -1985,6 +2013,59 @@ const INTEGRATION_ROWS: &[(&str, &[(&str, &str)])] = &[
         "psh.use('atuin'); psh.use('fzf')",
         &[("echo one\r", "\r\none\r\n$ "), ("\x12", "$ echo one"), ("\r", "\r\none\r\n")],
     ),
+    // mise: its variables are set at load, after `cd` and after a `mise` command, not at each prompt:
+    // a variable that a later result drops gets its old value back, or is unset.
+    (
+        r#"psh.env.OLD = 'before'
+           io.open('mise.json', 'w'):write('{"FOO":"1","OLD":"mise"}'):close()
+           psh.use('mise')"#,
+        &[
+            ("", "$ "),
+            ("echo \"[$FOO $OLD]\"\r", "\r\n[1 mise]\r\n"),
+            ("echo '{\"FOO\":\"2\"}' >$HOME/mise.json; cd zdir\r", "$ "),
+            ("echo \"[$FOO $OLD]\"\r", "\r\n[2 before]\r\n"),
+            ("echo '{\"FOO\":\"3\"}' >$HOME/mise.json\r", "$ "),
+            ("echo $FOO\r", "\r\n2\r\n"),
+            ("mise x\r", "$ "),
+            ("echo $FOO\r", "\r\n3\r\n"),
+            ("echo '{}' >$HOME/mise.json\r", "$ "),
+            ("mise x\r", "$ "),
+            ("echo \"[$FOO]\"; env | grep -c ^FOO=; :\r", "\r\n[]\r\n0\r\n"),
+        ],
+    ),
+    // carapace: a command with no spec gets its matches and their descriptions from it, one run for
+    // each Tab; a command with a spec does not ask it; with no match the file fallback stays.
+    (
+        r#"io.open('carapace.json', 'w'):write('{"values":[{"value":"alpha","display":"alpha",'
+               .. '"description":"First"},{"value":"ally","display":"ally","description":""}]}'):close()
+           psh.run('foo() { echo "$@"; }; bar() { echo "$@"; }; >tfile')
+           psh.complete('bar', { files = false })
+           psh.use('carapace')"#,
+        &[
+            ("", "$ "),
+            ("foo a\t", "foo al"),
+            (
+                "",
+                "\r\n\x1b[1;4mal\x1b[22;24mly            \x1b[1;4mal\x1b[22;24mpha  \x1b[33m(First)\x1b[0m",
+            ),
+            ("p\t\r", "\r\nalpha\r\n"),
+            ("cat $HOME/carapace.log\r", "foo export foo a\r\nfoo export foo alp\r\n"),
+            ("bar a\t\r", "\r\na\r\n"),
+            ("foo tf\t\r", "\r\ntfile\r\n"),
+            ("grep -c bar $HOME/carapace.log; :\r", "\r\n0\r\n"),
+        ],
+    ),
+    // command-not-found: the packages of `pkgfile`, else the attribute of `nix-locate`, else nothing.
+    (
+        "psh.use('command-not-found')",
+        &[
+            ("", "$ "),
+            ("pkgthing\r", "not found\r\npkgthing is in extra/foo-pkg\r\n$ "),
+            ("nixy\r", "not found\r\nnixy: nix shell nixpkgs#hello\r\n$ "),
+            ("zzzz\r", "zzzz: not found\r\n$ "),
+            ("true\r", "\r\n$ "),
+        ],
+    ),
     ("psh.use('nope')", &[("", "config.lua:1: nope: no such integration\r\n$ ")]),
 ];
 
@@ -2004,13 +2085,37 @@ fn integration_rows() {
 /// With none of the programs on `PATH`, `psh.use` gives no message and the prompt stays.
 #[test]
 fn integrations_do_nothing_without_their_program() {
-    let names = ["starship", "zoxide", "fzf", "direnv", "atuin"];
+    let names = ["starship", "zoxide", "fzf", "direnv", "atuin", "mise", "carapace"];
     let dir = TempDir::new();
     config_lua(&dir, "config", &names.map(|name| format!("psh.use('{name}')\n")).concat());
     let mut pty = Pty::start_as(&dir, PSH, &[("PATH", "/nonexistent")]);
     assert_eq!(pty.expect("$ "), "");
     type_(&mut pty, "echo ok\r", "\r\nok\r\n$ ");
     assert_eq!(pty.finish(), 0);
+}
+
+/// An async segment that answers within 30 ms never shows its placeholder; a slower one shows it first.
+#[test]
+fn a_fast_async_segment_skips_the_placeholder() {
+    for (delay, placeholder) in [("0.005", false), ("0.3", true)] {
+        let dir = TempDir::new();
+        config_lua(
+            &dir,
+            "config",
+            &format!(
+                "psh.prompt {{ left = {{ {{ async = {{ 'sh', '-c', 'sleep {delay}; echo X' }},\n\
+                 placeholder = 'PH', render = function(out) return (out:gsub('\\n', '')) end }}, '> ' }} }}"
+            ),
+        );
+        let mut pty = Pty::start(&dir);
+        if placeholder {
+            assert_eq!(pty.expect("PH> "), "");
+        }
+        let before = pty.expect("X> ");
+        assert!(!before.contains("PH"), "{delay}: {before:?}");
+        type_(&mut pty, "echo ok\r", "\r\nok\r\n");
+        assert_eq!(pty.finish(), 0);
+    }
 }
 
 /// Waits until the helper has made the file `name`: then its call waits, and Ctrl-C ends the call.

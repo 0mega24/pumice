@@ -6,6 +6,7 @@ use std::io::{self, Read, Write};
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, RawFd};
 use std::time::{Duration, Instant};
 
+use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use psh_editor::Prompt;
 
 use crate::builtin::trap;
@@ -18,6 +19,10 @@ use crate::sys::{self, Group, Open, Waited};
 
 /// The most output that a command of an async segment can have.
 const LIMIT: usize = 64 * 1024;
+
+/// How long a new prompt waits for its async segments before it shows their placeholders, so that a
+/// fast command never shows one.
+const FIRST: Duration = Duration::from_millis(30);
 
 /// How long after SIGTERM a command gets SIGKILL.
 const GRACE: Duration = Duration::from_millis(500);
@@ -149,7 +154,8 @@ pub(crate) fn next(sh: &mut Shell, more: bool) -> Result<Text, Flow> {
     if !is_lua(sh) {
         return Ok(Err(ps1(sh)));
     }
-    let (text, message) = draw(sh, None)?;
+    let drawn = draw(sh, None)?;
+    let (text, message) = first(sh, drawn)?;
     if let Some(message) = message {
         // A diagnostic that can not be written has nowhere else to go.
         drop(writeln!(io::stderr(), "{message}"));
@@ -157,6 +163,38 @@ pub(crate) fn next(sh: &mut Shell, more: bool) -> Result<Text, Flow> {
     // A Ctrl-C that stopped a segment.
     trap::run_pending(sh)?;
     Ok(text)
+}
+
+/// Waits up to `FIRST` for the async commands to end, and gives the prompt with their texts. The keys
+/// that come meanwhile stay in the terminal. Gives `drawn` when a command is slower.
+fn first(
+    sh: &mut Shell,
+    mut drawn: (Text, Option<String>),
+) -> Result<(Text, Option<String>), Flow> {
+    let end = Instant::now() + FIRST;
+    while drawn.1.is_none()
+        && sh
+            .prompt
+            .list
+            .iter()
+            .any(|command| command.pipe().is_some() || matches!(command.stage, Stage::Waits(_)))
+    {
+        let left = end.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            break;
+        }
+        let pause = sh.prompt.pause().map_or(left, |pause| pause.min(left));
+        let mut fds: Vec<_> =
+            sh.prompt.sources().into_iter().map(|fd| PollFd::new(fd, PollFlags::POLLIN)).collect();
+        // A signal ends the wait early; the loop looks again until the time is out.
+        let _ = poll(&mut fds, PollTimeout::try_from(pause).unwrap_or(PollTimeout::MAX));
+        let source = fds.iter().position(|fd| fd.revents().is_some_and(|ready| !ready.is_empty()));
+        drop(fds);
+        if let Some(next) = woke(sh, source, false)? {
+            drawn = next;
+        }
+    }
+    Ok(drawn)
 }
 
 /// What the editor draws for `text`. A prompt that is not a `PS2` has the mark of the place where the
