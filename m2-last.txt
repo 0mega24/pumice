@@ -1,0 +1,1015 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$ fg
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$ fg
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$ fg
+sh -c 'kill -s STOP $$; echo resumed'
+resumed
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$ fg
+sh -c 'kill -s STOP $$; echo resumed'
+resumed
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$ fg
+sh -c 'kill -s STOP $$; echo resumed'
+resumed
+$ sh -c 'exit 17' & p=$!
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$ fg
+sh -c 'kill -s STOP $$; echo resumed'
+resumed
+$ sh -c 'exit 17' & p=$!
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$ fg
+sh -c 'kill -s STOP $$; echo resumed'
+resumed
+$ sh -c 'exit 17' & p=$!
+$
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$ fg
+sh -c 'kill -s STOP $$; echo resumed'
+resumed
+$ sh -c 'exit 17' & p=$!
+$
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$ fg
+sh -c 'kill -s STOP $$; echo resumed'
+resumed
+$ sh -c 'exit 17' & p=$!
+$
+[1] + Done(17)                   sh -c 'exit 17'
+$
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$ fg
+sh -c 'kill -s STOP $$; echo resumed'
+resumed
+$ sh -c 'exit 17' & p=$!
+$
+[1] + Done(17)                   sh -c 'exit 17'
+$
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$ fg
+sh -c 'kill -s STOP $$; echo resumed'
+resumed
+$ sh -c 'exit 17' & p=$!
+$
+[1] + Done(17)                   sh -c 'exit 17'
+$ wait $p; echo "first wait: $?"
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$ fg
+sh -c 'kill -s STOP $$; echo resumed'
+resumed
+$ sh -c 'exit 17' & p=$!
+$
+[1] + Done(17)                   sh -c 'exit 17'
+$ wait $p; echo "first wait: $?"
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$ fg
+sh -c 'kill -s STOP $$; echo resumed'
+resumed
+$ sh -c 'exit 17' & p=$!
+$
+[1] + Done(17)                   sh -c 'exit 17'
+$ wait $p; echo "first wait: $?"
+first wait: 17
+$
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$ fg
+sh -c 'kill -s STOP $$; echo resumed'
+resumed
+$ sh -c 'exit 17' & p=$!
+$
+[1] + Done(17)                   sh -c 'exit 17'
+$ wait $p; echo "first wait: $?"
+first wait: 17
+$
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$ fg
+sh -c 'kill -s STOP $$; echo resumed'
+resumed
+$ sh -c 'exit 17' & p=$!
+$
+[1] + Done(17)                   sh -c 'exit 17'
+$ wait $p; echo "first wait: $?"
+first wait: 17
+$ wait $p; echo "second wait: $?"
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$ fg
+sh -c 'kill -s STOP $$; echo resumed'
+resumed
+$ sh -c 'exit 17' & p=$!
+$
+[1] + Done(17)                   sh -c 'exit 17'
+$ wait $p; echo "first wait: $?"
+first wait: 17
+$ wait $p; echo "second wait: $?"
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$ fg
+sh -c 'kill -s STOP $$; echo resumed'
+resumed
+$ sh -c 'exit 17' & p=$!
+$
+[1] + Done(17)                   sh -c 'exit 17'
+$ wait $p; echo "first wait: $?"
+first wait: 17
+$ wait $p; echo "second wait: $?"
+second wait: 127
+$
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$ fg
+sh -c 'kill -s STOP $$; echo resumed'
+resumed
+$ sh -c 'exit 17' & p=$!
+$
+[1] + Done(17)                   sh -c 'exit 17'
+$ wait $p; echo "first wait: $?"
+first wait: 17
+$ wait $p; echo "second wait: $?"
+second wait: 127
+$
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$ fg
+sh -c 'kill -s STOP $$; echo resumed'
+resumed
+$ sh -c 'exit 17' & p=$!
+$
+[1] + Done(17)                   sh -c 'exit 17'
+$ wait $p; echo "first wait: $?"
+first wait: 17
+$ wait $p; echo "second wait: $?"
+second wait: 127
+$
+>
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -i script
+psh: line 2: x: is read only
+the script goes on
+> env -u PS1 psh
+$ sh -c 'kill -s STOP $$; echo resumed'
+
+[1] + Stopped (signal)           sh -c 'kill -s STOP $$; echo resumed
+'
+$ fg
+sh -c 'kill -s STOP $$; echo resumed'
+resumed
+$ sh -c 'exit 17' & p=$!
+$
+[1] + Done(17)                   sh -c 'exit 17'
+$ wait $p; echo "first wait: $?"
+first wait: 17
+$ wait $p; echo "second wait: $?"
+second wait: 127
+$
+>
+
+
+────────────────────────────────────────────────────────────────────────────────
