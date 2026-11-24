@@ -99,7 +99,9 @@ pub(crate) fn expand_param(
             }
         }
     };
-    if values.is_empty() {
+    // An array that has no element is set.
+    if values.is_empty() && !(param.flags.is_some() && sh.vars.contains_key(param.name.as_bytes()))
+    {
         return check_nounset(sh, src, param);
     }
     let flags = param.flags();
