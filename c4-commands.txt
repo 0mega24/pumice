@@ -1,0 +1,877 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+$ echo hello | shout a b; echo status $?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+$ echo hello | shout a b; echo status $?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+$ echo hello | shout a b; echo status $?
+HELLO
+a,b
+status 3
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+$ echo hello | shout a b; echo status $?
+HELLO
+a,b
+status 3
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+$ echo hello | shout a b; echo status $?
+HELLO
+a,b
+status 3
+$ echo status now
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+$ echo hello | shout a b; echo status $?
+HELLO
+a,b
+status 3
+$ echo status now
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+$ echo hello | shout a b; echo status $?
+HELLO
+a,b
+status 3
+$ echo status now
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+$ echo hello | shout a b; echo status $?
+HELLO
+a,b
+status 3
+$ echo status now
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+$ echo hello | shout a b; echo status $?
+HELLO
+a,b
+status 3
+$ echo status now
+status now
+$
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+$ echo hello | shout a b; echo status $?
+HELLO
+a,b
+status 3
+$ echo status now
+status now
+$
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+$ echo hello | shout a b; echo status $?
+HELLO
+a,b
+status 3
+$ echo status now
+status now
+$ doc
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+$ echo hello | shout a b; echo status $?
+HELLO
+a,b
+status 3
+$ echo status now
+status now
+$ doc
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+$ echo hello | shout a b; echo status $?
+HELLO
+a,b
+status 3
+$ echo status now
+status now
+$ doc
+shout  upper-case stdin
+$
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+$ echo hello | shout a b; echo status $?
+HELLO
+a,b
+status 3
+$ echo status now
+status now
+$ doc
+shout  upper-case stdin
+$
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+$ echo hello | shout a b; echo status $?
+HELLO
+a,b
+status 3
+$ echo status now
+status now
+$ doc
+shout  upper-case stdin
+$ bad; echo status $?
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+$ echo hello | shout a b; echo status $?
+HELLO
+a,b
+status 3
+$ echo status now
+status now
+$ doc
+shout  upper-case stdin
+$ bad; echo status $?
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+$ echo hello | shout a b; echo status $?
+HELLO
+a,b
+status 3
+$ echo status now
+status now
+$ doc
+shout  upper-case stdin
+$ bad; echo status $?
+psh: /tmp/tmp.pqwmYJP0Km/config/pumice/config.lua:2: it broke
+status 1
+$
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.command("shout", function(args) io.write(io.read("a"):upp
+er(), table.concat(args, ","), "\n") return 3 end, { desc = "upper-ca
+se stdin" })
+     2  psh.command("bad", function() error("it broke") end)
+     3  psh.abbr("gs", "echo status")
+> env -u PS1 psh
+$ echo hello | shout a b; echo status $?
+HELLO
+a,b
+status 3
+$ echo status now
+status now
+$ doc
+shout  upper-case stdin
+$ bad; echo status $?
+psh: /tmp/tmp.pqwmYJP0Km/config/pumice/config.lua:2: it broke
+status 1
+$
+
+
+
+────────────────────────────────────────────────────────────────────────────────
