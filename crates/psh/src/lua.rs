@@ -53,7 +53,7 @@ end
 -- The functions that the shell calls live here: a key of `binds` is the bytes of a key, a list of
 -- `hooks` is in the order of the calls of `psh.hook`.
 local binds, hooks, busy = {}, {}, {}
-host.binds, host.hooks = binds, hooks
+host.binds, host.hooks, host.busy = binds, hooks, busy
 local events = {
     startup = true, prompt = true, pre_exec = true, post_exec = true, cd = true,
     history_add = true, exit = true,
@@ -180,6 +180,13 @@ pub(crate) fn fire(
         host.get::<Function>("fire")?.call::<bool>(args)
     });
     sh.status = status;
+    if result.is_err() {
+        // An interrupt ends the hook where it stands, so the Lua code can not clear its own mark.
+        let busy = sh.lua.as_ref().and_then(|lua| lua.named_registry_value::<Table>(HOST).ok());
+        if let Some(Ok(busy)) = busy.map(|host| host.get::<Table>("busy")) {
+            drop(busy.raw_set(event, Value::Nil));
+        }
+    }
     if let Some(flow) = leave.get() {
         return Err(flow);
     }
