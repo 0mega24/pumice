@@ -12,6 +12,7 @@ mod history;
 mod lua;
 mod param;
 mod pattern;
+mod prompt;
 mod redir;
 mod script;
 mod shell;
@@ -102,6 +103,7 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
             script::run_stdin(&mut sh)
         }
     };
+    sh.prompt.exit();
     builtin::jobs::release(&mut sh);
     status
 }

@@ -8,9 +8,10 @@ use mlua::{
     Error, FromLua, Function, HookTriggers, IntoLua, IntoLuaMulti, Lua, LuaString, MultiValue,
     Result, Table, Value, VmState,
 };
-use psh_editor::{Action, Bound};
+use psh_editor::{Action, Bound, Prompt, Style, is_sgr};
 
 use crate::history;
+use crate::prompt;
 use crate::redir::capture;
 use crate::script::run_text;
 use crate::shell::{Exec, Flow, Shell, is_name};
@@ -69,6 +70,7 @@ psh = {
     bind = call("bind"),
     editor = call("editor"),
     history = { search = call("history_search"), add = call("history_add") },
+    theme = call("theme"),
     abbr = function(name, text, opts)
         return check(host.call(opts and opts.anywhere and "abbr anywhere" or "abbr", name, text))
     end,
@@ -120,6 +122,87 @@ end
 function host.invoke(name, args)
     return commands[name](args)
 end
+
+-- The parts of the prompt, each a list of segments with their text, and the async segments of all.
+local parts, async = {}, {}
+
+-- A segment has no text when its function gives none.
+local function shown(value)
+    return tostring(value or "")
+end
+
+-- Adds the segments of `value` to `part`, and the async ones to `commands` too.
+local function add(part, commands, value)
+    local kind = type(value)
+    if kind == "string" then
+        part[#part + 1] = { text = value }
+    elseif kind == "function" then
+        part[#part + 1] = { draw = value }
+    elseif kind ~= "table" then
+        error("a segment can not be a " .. kind, 0)
+    elseif value.async == nil then
+        for _, one in ipairs(value) do
+            add(part, commands, one)
+        end
+    else
+        local argv, render = value.async, value.render
+        local good = type(argv) == "table" and #argv > 0
+        for _, arg in ipairs(good and argv or {}) do
+            good = good and type(arg) == "string" and not arg:find("\0")
+        end
+        if not good then
+            error("async: a list of strings expected", 0)
+        elseif type(render) ~= "function" then
+            error("render: a function expected", 0)
+        end
+        local segment = { text = shown(value.placeholder), argv = argv, render = render }
+        part[#part + 1], commands[#commands + 1] = segment, segment
+    end
+end
+
+function psh.prompt(spec)
+    return check(pcall(function()
+        local new, commands = { left = {}, right = {} }, {}
+        for name, value in pairs(spec) do
+            if name ~= "left" and name ~= "right" and name ~= "transient" then
+                error(tostring(name) .. ": no such part of the prompt", 0)
+            end
+            new[name] = {}
+            add(new[name], commands, value)
+        end
+        parts, async = new, commands
+        assert(host.call("prompt"))
+    end))
+end
+
+local function text(part)
+    local texts = {}
+    for n, segment in ipairs(part or {}) do
+        texts[n] = segment.text
+    end
+    return part and table.concat(texts)
+end
+
+-- Gives the texts of a new prompt (`ended` is 0), or of the same one after the command of the async
+-- segment `ended` wrote `out`. Each function sees `status` as `$?`.
+function host.prompt(status, ended, out, code)
+    if ended > 0 then
+        async[ended].text = shown(async[ended].render(out, code))
+    else
+        for _, part in pairs(parts) do
+            for _, segment in ipairs(part) do
+                if segment.draw then
+                    segment.text = shown(segment.draw())
+                    host.call("status", status)
+                end
+            end
+        end
+        for n, segment in ipairs(async) do
+            assert(host.call("start", n, segment.argv))
+        end
+    end
+    return text(parts.left), text(parts.right), text(parts.transient)
+end
 os.exit = call("exit")
 
 -- The descriptors are the shell's: a buffer would hold bytes past a redirection or a fork, and
@@ -140,17 +223,19 @@ pub(crate) fn config(sh: &mut Shell) -> Exec {
     }
 }
 
+/// A value or the message of an error, or the flow that ends the shell.
+pub(crate) type Outcome<T> = std::result::Result<std::result::Result<T, String>, Flow>;
+
 /// Runs `chunk`, called `name` in messages, with the table `psh` on the shell `sh`. Gives 1 after it
 /// reports an error, or the flow that ends the shell.
 pub(crate) fn run(sh: &mut Shell, name: &str, chunk: &[u8]) -> Exec {
-    finish(sh, name, |lua| lua.load(chunk).set_name(name).exec().map(|()| 0))
+    finish(sh, name, |lua, _| lua.load(chunk).set_name(name).exec().map(|()| 0))
 }
 
 /// Runs the function of the command `name` of `psh.command` with the operands `args`. Gives its
 /// status, or 1 after it reports an error.
 pub(crate) fn command(sh: &mut Shell, name: &[u8], args: &[Vec<u8>]) -> Exec {
-    finish(sh, &String::from_utf8_lossy(name), |lua| {
-        let host: Table = lua.named_registry_value(HOST)?;
+    finish(sh, &String::from_utf8_lossy(name), |lua, host| {
         let invoke: Function = host.raw_get("invoke")?;
         let args = lua.create_sequence_from(
             args.iter().map(|arg| lua.create_string(arg)).collect::<Result<Vec<_>>>()?,
@@ -162,27 +247,56 @@ pub(crate) fn command(sh: &mut Shell, name: &[u8], args: &[Vec<u8>]) -> Exec {
 
 /// Makes an entry that runs `body`. Gives its status, 1 after it reports an error, or the flow that
 /// ends the shell.
-fn finish(sh: &mut Shell, name: &str, body: impl FnOnce(&Lua) -> Result<u8>) -> Exec {
+fn finish(sh: &mut Shell, name: &str, body: impl FnOnce(&Lua, &Table) -> Result<u8>) -> Exec {
+    attempt(sh, name, body).map(|result| {
+        result.unwrap_or_else(|text| {
+            warn(&text);
+            1
+        })
+    })
+}
+
+/// An async segment whose command ended, with the output and the status of the command.
+pub(crate) type Ended<'a> = (usize, &'a [u8], u8);
+
+/// The prompt of `psh.prompt` for a new line, or for the same one after `ended`; or the message of an
+/// error in it.
+pub(crate) fn prompt(sh: &mut Shell, ended: Option<Ended<'_>>) -> Outcome<Prompt> {
+    let status = sh.status;
+    let (segment, out, code) = ended.unwrap_or_default();
+    attempt(sh, "prompt", |lua, host| {
+        let draw: Function = host.get("prompt")?;
+        let (left, right, transient): (LuaString, LuaString, Option<LuaString>) =
+            draw.call((status, segment, lua.create_string(out)?, code))?;
+        let text = |part: LuaString| part.to_string_lossy();
+        Ok(Prompt { left: text(left), right: text(right), transient: transient.map(text) })
+    })
+}
+
+/// Runs `body` with the table `psh` on the shell `sh`. An error with no place in a file gets `name`.
+fn attempt<T>(
+    sh: &mut Shell,
+    name: &str,
+    body: impl FnOnce(&Lua, &Table) -> Result<T>,
+) -> Outcome<T> {
     let leave = Cell::new(None);
     let result = enter(sh, &leave, body);
     if let Some(flow) = leave.get() {
         return Err(flow);
     }
-    Ok(result.unwrap_or_else(|err| {
-        report(name, &err);
-        1
+    Ok(result.map_err(|err| {
+        let text = message(&err);
+        if has_place(&text) {
+            return format!("psh: {text}");
+        }
+        // The `@` or `=` of a chunk name is not part of the file.
+        format!("psh: {}: {text}", name.trim_start_matches(['@', '=']))
     }))
 }
 
-/// Writes the message of `err`, with the place of it, or `name` when it has none.
-fn report(name: &str, err: &Error) {
-    let mut text = message(err);
-    if !has_place(&text) {
-        // The `@` or `=` of a chunk name is not part of the file.
-        text = format!("{}: {text}", name.trim_start_matches(['@', '=']));
-    }
-    // A diagnostic that can not be written has nowhere else to go.
-    drop(writeln!(io::stderr(), "psh: {text}"));
+/// Writes the message of an error. It has nowhere else to go when it can not be written.
+fn warn(text: &str) {
+    drop(writeln!(io::stderr(), "{text}"));
 }
 
 /// Runs the functions that `psh.hook` gave for `event`, with `args`. False when one answered
@@ -200,30 +314,25 @@ pub(crate) fn fire(
     if !hooked {
         return Ok(true);
     }
-    let leave = Cell::new(None);
     // A command that the hook runs does not change `$?` of the one of the user.
     let status = sh.status;
-    let result = enter(sh, &leave, |lua| {
-        let host: Table = lua.named_registry_value(HOST)?;
+    let result = attempt(sh, event, |lua, host| {
         let mut args = args.into_lua_multi(lua)?;
         args.push_front(event.into_lua(lua)?);
         host.get::<Function>("fire")?.call::<bool>(args)
     });
     sh.status = status;
-    if result.is_err() {
-        // An interrupt ends the hook where it stands, so the Lua code can not clear its own mark.
-        let busy = sh.lua.as_ref().and_then(|lua| lua.named_registry_value::<Table>(HOST).ok());
-        if let Some(Ok(busy)) = busy.map(|host| host.get::<Table>("busy")) {
-            drop(busy.raw_set(event, Value::Nil));
-        }
-    }
-    if let Some(flow) = leave.get() {
-        return Err(flow);
-    }
-    Ok(result.unwrap_or_else(|err| {
-        report(event, &err);
-        true
-    }))
+    result.map(|result| {
+        result.unwrap_or_else(|text| {
+            // An interrupt ends the hook where it stands, so the Lua code can not clear its own mark.
+            let host = sh.lua.as_ref().and_then(|lua| lua.named_registry_value::<Table>(HOST).ok());
+            if let Some(Ok(busy)) = host.map(|host| host.get::<Table>("busy")) {
+                drop(busy.raw_set(event, Value::Nil));
+            }
+            warn(&text);
+            true
+        })
+    })
 }
 
 /// What the key with these bytes does, when `psh.bind` gave it a meaning.
@@ -249,9 +358,7 @@ pub(crate) fn edit(
     line: &mut String,
     cursor: &mut usize,
 ) -> std::result::Result<(), Flow> {
-    let leave = Cell::new(None);
-    let result = enter(sh, &leave, |lua| {
-        let host: Table = lua.named_registry_value(HOST)?;
+    let result = attempt(sh, "bind", |lua, host| {
         let function: Function = host.get::<Table>("binds")?.raw_get(lua.create_string(key)?)?;
         let (new, at): (Option<String>, Option<usize>) = function.call((line.as_str(), *cursor))?;
         if let Some(new) = new {
@@ -261,13 +368,7 @@ pub(crate) fn edit(
         *cursor = (0..=at).rev().find(|&i| line.is_char_boundary(i)).unwrap_or(0);
         Ok(())
     });
-    if let Some(flow) = leave.take() {
-        return Err(flow);
-    }
-    if let Err(err) = result {
-        report("bind", &err);
-    }
-    Ok(())
+    result.map(|result| result.unwrap_or_else(|text| warn(&text)))
 }
 
 /// Lua reaches the shell only through `call`, which lives as long as the scope. An entry inside an
@@ -275,7 +376,7 @@ pub(crate) fn edit(
 fn enter<T>(
     sh: &mut Shell,
     leave: &Cell<Option<Flow>>,
-    body: impl FnOnce(&Lua) -> Result<T>,
+    body: impl FnOnce(&Lua, &Table) -> Result<T>,
 ) -> Result<T> {
     let lua = state(sh)?;
     let host: Table = lua.named_registry_value(HOST)?;
@@ -303,7 +404,7 @@ fn enter<T>(
             }
         })?;
         host.raw_set("call", entry)?;
-        let result = body(&lua);
+        let result = body(&lua, &host);
         host.raw_set("call", outer)?;
         result
     })
@@ -388,6 +489,23 @@ fn call(
             drop(sh.aliases.insert(name, value));
             Ok(MultiValue::new())
         }
+        // `PS1` is marked, so that setting it later takes the prompt back (0003).
+        "prompt" => {
+            sh.vars.entry(b"PS1".to_vec()).or_default().lua = true;
+            Ok(MultiValue::new())
+        }
+        "status" => {
+            sh.status = u8::from_lua(key, lua)?;
+            Ok(MultiValue::new())
+        }
+        "start" => {
+            let argv: Vec<LuaString> = Vec::from_lua(value, lua)?;
+            let argv: Vec<_> = argv.iter().map(|arg| arg.as_bytes().to_vec()).collect();
+            prompt::start(sh, usize::from_lua(key, lua)?, &argv)
+                .map_err(|err| Error::runtime(sys::error_text(&err)))?;
+            Ok(MultiValue::new())
+        }
+        "theme" => set_theme(sh, &Table::from_lua(key, lua)?),
         "run" => run_code(sh, lua, leave, key),
         "bind" => bind(lua, key, value),
         "editor" => set_editor(sh, lua, key),
@@ -582,6 +700,20 @@ fn set_option(sh: &mut Shell, lua: &Lua, name: &[u8], value: Value) -> Result<Mu
         return Err(Error::runtime(format_args!("{name}: true or false expected")));
     };
     *keep = !ignore;
+    Ok(MultiValue::new())
+}
+
+/// `psh.theme`: changes the colors that it names.
+fn set_theme(sh: &mut Shell, theme: &Table) -> Result<MultiValue> {
+    for pair in theme.pairs::<String, String>() {
+        let (name, sgr) = pair?;
+        let style = Style::named(&name)
+            .ok_or_else(|| Error::runtime(format_args!("{name}: no such color")))?;
+        if !is_sgr(&sgr) {
+            return Err(Error::runtime(format_args!("{name}: not a color sequence")));
+        }
+        drop(sh.theme.insert(style, sgr));
+    }
     Ok(MultiValue::new())
 }
 

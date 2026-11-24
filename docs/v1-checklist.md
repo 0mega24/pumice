@@ -30,11 +30,11 @@ exists and passes. Workers replace `-` with the test path.
 | M2 | `history import zsh\|bash\|fish` | `crates/psh/tests/cli.rs` `history_import_reads_old_files_and_adds_nothing_twice`, `history_import_rejects_a_bad_format_and_a_missing_file`, `a_script_named_history_gets_its_operands` |
 | M2 | kitty keyboard protocol, with fallback | `interactive.rs` `kitty_keys_decode_to_the_keys_of_the_tables` (query, push, pop, Ctrl and Alt keys, Esc); `rows` run with `TERM=dumb`: no query, legacy keys |
 | M2 | OSC 133 and OSC 7 | `crates/psh/tests/interactive.rs` `the_terminal_gets_semantic_marks_and_the_folder`; the wait on one `poll`: `an_idle_prompt_does_not_wake_up`, `a_long_line_wraps_and_a_resize_draws_it_again` |
-| M3 | Transient prompt | - |
-| M3 | Async prompt segments | - |
+| M3 | Transient prompt | `crates/psh/tests/interactive.rs` `prompt_rows` (a two-line left and a right prompt become the transient one after Enter) |
+| M3 | Async prompt segments | `crates/psh/tests/interactive.rs` `prompt_rows` (placeholder, then the text with no key typed; the typed line stays; a new prompt ends the old command; a command that closes its output; a `render` that fails or exits) |
 | M3 | Startup files and modes as in the 0003 table; `--pure` | `crates/psh/tests/interactive.rs`: `config_lua_loads_only_in_an_interactive_shell` |
 | M3 | `.pshrc` guard: top-level `return`, `is-interactive` | `crates/psh/tests/interactive.rs`: `pshrc_stops_at_the_guard_in_a_script_and_loads_whole_when_interactive` |
-| M3 | Lua: prompt and theme | - |
+| M3 | Lua: prompt and theme | `crates/psh/tests/interactive.rs` `prompt_rows` (string, function with `$?`, list, right prompt and its drop, errors, `PS1` set later), `highlight_suggestion_and_completion` (`psh.theme`) |
 | M3 | Lua: keybinds and editor options | `crates/psh/tests/interactive.rs` `LUA_ROWS`: the `psh.bind` rows (action name, function, program, F5, bad key and action), `psh.editor` rows |
 | M3 | Lua: hooks (`startup`, `prompt`, `pre_exec`, `post_exec`, `cd`, `history_add`, `exit`) | `crates/psh/tests/interactive.rs` `LUA_ROWS`: the rows of each event, `history_add` giving `false`, a hook turned off after 3 failures, `psh.history` |
 | M3 | Lua: commands, aliases, abbreviations, options, variables, `psh.run`, `psh.spawn` | `crates/psh/tests/interactive.rs`: `lua_rows` (`psh.spawn` is open) |
