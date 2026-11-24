@@ -21,6 +21,10 @@ pub(crate) enum WordMode {
 
     /// A subscript: the `]` that closes it ends it.
     Subscript,
+
+    /// The right side of `=~`: as [`Self::Unquoted`], but `|` and what is in parentheses, also
+    /// blanks and operators, belong to it.
+    Regex,
 }
 
 impl WordMode {
@@ -117,7 +121,7 @@ impl Parser<'_> {
     pub(crate) fn word_parts(&mut self, mode: WordMode) -> PResult<Vec<WordPart>> {
         let mut parts = Vec::new();
         let mut literal = Literal::default();
-        let mut depth = 0_usize; // the open brackets of a subscript
+        let mut depth = 0_usize; // the open brackets of a subscript, or parentheses of a regex
         let literal_kind =
             if mode.in_double_quotes() { TokenKind::QuotedText } else { TokenKind::Word };
         loop {
@@ -144,14 +148,15 @@ impl Parser<'_> {
             let ends = match mode {
                 WordMode::Unquoted => is_delimiter(c),
                 WordMode::Subscript => c == ']' && depth == 0,
+                WordMode::Regex => is_delimiter(c) && !matches!(c, '(' | '|') && depth == 0,
                 WordMode::Brace | WordMode::QuotedBrace | WordMode::QuotedPatternBrace => c == '}',
             };
             if ends {
                 break;
             }
-            match c {
-                '[' => depth += 1,
-                ']' => depth = depth.saturating_sub(1),
+            match (mode, c) {
+                (WordMode::Subscript, '[') | (WordMode::Regex, '(') => depth += 1,
+                (WordMode::Subscript, ']') | (WordMode::Regex, ')') => depth -= 1,
                 _ => {}
             }
             let special = match c {

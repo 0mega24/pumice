@@ -200,6 +200,7 @@ impl Host for Assist<'_> {
         let mut out = Vec::with_capacity(parse.tokens.len());
         // Whether a command name can come next, and whether the token is the value of an assignment.
         let (mut expect, mut assign) = (true, false);
+        let mut inside = false; // in `[[ ]]`
         // After a redirection operator: whether a command name could come before it. It comes
         // again after the target.
         let mut redirect = None;
@@ -236,6 +237,7 @@ impl Host for Assist<'_> {
                     TokenKind::IoNumber => Some(Style::Operator),
                     TokenKind::Comment => Some(Style::Comment),
                     TokenKind::Reserved => {
+                        inside = text == "[[" || inside && text != "]]";
                         expect = matches!(
                             text,
                             "if" | "then" | "elif" | "else" | "while" | "until" | "do" | "{" | "!"
@@ -252,7 +254,7 @@ impl Host for Assist<'_> {
                     }
                     kind if assign => kind_style(kind),
                     // A word that is joined to a quote or an expansion is not a plain name.
-                    TokenKind::Word if expect => {
+                    TokenKind::Word if expect && !inside => {
                         expect = false;
                         let alone = parse.tokens.get(n + 1).is_none_or(|next| {
                             next.span.start != range.end

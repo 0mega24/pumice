@@ -8,11 +8,11 @@ mod tree;
 pub use error::{ErrorKind, SyntaxError};
 pub use token::{Span, Token, TokenKind};
 pub use tree::{
-    AndOr, AndOrOp, ArrayItem, Assignment, AssignmentValue, Backquoted, CaseClause, CaseItem,
-    CaseTerminator, Command, CompoundCommand, CompoundKind, ForClause, FunctionDefinition, HereDoc,
-    IfClause, List, ListItem, LoopClause, Modifier, ParamFlag, ParamOp, Parameter, Pipeline,
-    Program, Redirect, RedirectKind, RedirectOp, SimpleCommand, SimpleItem, Subscript, Word,
-    WordPart,
+    AndOr, AndOrOp, ArithmeticFor, ArrayItem, Assignment, AssignmentValue, Backquoted, CaseClause,
+    CaseItem, CaseTerminator, Command, CompoundCommand, CompoundKind, ForClause,
+    FunctionDefinition, HereDoc, IfClause, List, ListItem, LoopClause, Modifier, ParamFlag,
+    ParamOp, Parameter, Pipeline, Program, Redirect, RedirectKind, RedirectOp, SimpleCommand,
+    SimpleItem, Subscript, Test, Word, WordPart,
 };
 
 use parse::{Parser, Step, word_from_parts};
@@ -95,11 +95,11 @@ pub fn parse_arithmetic(text: &str) -> Result<Word, SyntaxError> {
     Ok(word_from_parts(0, parts.unwrap_or_default()))
 }
 
-/// Parses `subscript]`, the end of an operand such as `name[subscript]`. `None` when that is not
-/// all of `text`. Spans are offsets into `text`.
+/// Parses `subscript]` at the start of `text`, after the `[` of an operand such as `name[subscript]`.
+/// Gives the word and the length with the `]`. Spans are offsets into `text`.
 #[must_use]
-pub fn parse_subscript(text: &str) -> Option<Word> {
+pub fn parse_subscript(text: &str) -> Option<(Word, usize)> {
     let mut parser = Parser::new(text, 0);
     let word = parser.subscript().ok()?;
-    (parser.pos + 1 == text.len()).then_some(word)
+    text.get(parser.pos..)?.starts_with(']').then_some((word, parser.pos + 1))
 }

@@ -2,9 +2,9 @@
 
 use psh_syntax::{ArrayItem, Assignment, AssignmentValue, Word};
 
-use crate::arith;
+use crate::arith::{self, BAD_SUBSCRIPT, NOT_SET, Num};
 use crate::expand::{Mode, expand, expand_assignment, expand_operand};
-use crate::shell::{Flow, Key, Refused, Shell, Value, report};
+use crate::shell::{Flow, Key, Refused, Shell, Value, is_name, report};
 
 /// An expanded item of an array literal, or the value of another assignment.
 pub(crate) struct Item {
@@ -73,7 +73,7 @@ pub(crate) fn store(
     if literal {
         sh.make_array(bytes, assignment.append).map_err(|err| refused(src, assignment, &err))?;
     }
-    let mut next = length(sh, name).unwrap_or(0);
+    let mut next = length(sh, bytes).unwrap_or(0);
     for Item { key, append, value } in items {
         let key = match key {
             Some(text) => {
@@ -85,7 +85,7 @@ pub(crate) fn store(
                 }
             }
             None if !literal => None,
-            None if length(sh, name).is_none() => {
+            None if length(sh, bytes).is_none() => {
                 report(src, span.start, format_args!("{name}: an item has no key"));
                 return Ok(false);
             }
@@ -120,14 +120,43 @@ fn subscript_text(sh: &mut Shell, src: &str, word: &Word) -> Result<Vec<u8>, Flo
     Ok(field.unwrap_or_default().into_bytes())
 }
 
+/// The operand `name=(items)` of `let`: an expression in parentheses (bash).
+pub(crate) fn let_operand(assignment: &Assignment, items: &[Item]) -> Vec<u8> {
+    let values: Vec<_> = items.iter().map(|item| item.value.as_slice()).collect();
+    let op: &[u8] = if assignment.append { b"+=(" } else { b"=(" };
+    [assignment.name.as_bytes(), op, &values.join(&b' '), b")"].concat()
+}
+
+/// The subscript at the start of `text`, which is data: expanded and with its quotes removed, and
+/// its length with the `]`. Data is never run as code, so only `$name` and `${name}` expand in it, and
+/// only with `live`; another expansion is an error.
+pub(crate) fn data_subscript(sh: &mut Shell, text: &[u8], live: bool) -> Num<(Vec<u8>, usize)> {
+    let text = std::str::from_utf8(text).map_err(|_| BAD_SUBSCRIPT)?;
+    let (word, len) = psh_syntax::parse_subscript(text).ok_or(BAD_SUBSCRIPT)?;
+    let source = text.get(..len).unwrap_or_default();
+    let name = |rest: &str| rest.split_once('}').is_some_and(|(name, _)| is_name(name.as_bytes()));
+    if source.contains("$(") || source.contains('`') || !source.split("${").skip(1).all(name) {
+        return Err(BAD_SUBSCRIPT);
+    }
+    let key = if live { subscript_text(sh, text, &word).map_err(|_| NOT_SET)? } else { Vec::new() };
+    Ok((key, len))
+}
+
 /// The index after the last element of `name`, or `None` for an associative array.
-fn length(sh: &Shell, name: &str) -> Option<usize> {
-    match sh.vars.get(name.as_bytes()).and_then(|var| var.value.as_ref()) {
+fn length(sh: &Shell, name: &[u8]) -> Option<usize> {
+    match sh.vars.get(name).and_then(|var| var.value.as_ref()) {
         Some(Value::Assoc(_)) => None,
         Some(Value::Indexed(items)) => Some(items.last_key_value().map_or(0, |(last, _)| last + 1)),
         Some(Value::Scalar(_)) => Some(1),
         None => Some(0),
     }
+}
+
+/// The element `index` of the array `name`; a negative one counts from the end. The expression of
+/// the index can change the array, so it is evaluated before.
+pub(crate) fn index_key(sh: &Shell, name: &[u8], index: i64) -> Option<Key> {
+    let from_end = || length(sh, name)?.checked_sub(usize::try_from(index.unsigned_abs()).ok()?);
+    usize::try_from(index).ok().or_else(from_end).map(Key::Index)
 }
 
 /// The key for the expanded subscript `text`: an expression, or text for an associative array.
@@ -138,17 +167,14 @@ fn resolve(
     name: &str,
     text: Vec<u8>,
 ) -> Result<Option<Key>, Flow> {
-    let key = if length(sh, name).is_none() {
+    let key = if length(sh, name.as_bytes()).is_none() {
         (!text.is_empty()).then_some(Key::Name(text))
     } else {
-        let index = arith::integer(sh, &text).map_err(|message| {
+        let index = arith::integer(sh, &text, false).map_err(|message| {
             report(src, offset, message);
             Flow::Fatal(2)
         })?;
-        // The expression can change the array.
-        let from_end =
-            || length(sh, name)?.checked_sub(usize::try_from(index.unsigned_abs()).ok()?);
-        usize::try_from(index).ok().or_else(from_end).map(Key::Index)
+        index_key(sh, name.as_bytes(), index)
     };
     if key.is_none() {
         report(src, offset, format_args!("{name}: bad array subscript"));

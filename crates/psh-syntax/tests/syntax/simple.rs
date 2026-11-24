@@ -26,6 +26,7 @@ const TREES: &[(&str, &str)] = &[
     (r"a['\']=x", r#"[(= a[(sq "\\")] x)]"#),
     (r#"echo *""(.) *(!)"#, r#"[echo (w * (dq) "(.)") "*(!)"]"#),
     ("echo a=b export c=d", "[echo a=b export c=d]"),
+    ("let a=1 b+=2 c=(1) d+=(2) e=3", "[let a=1 b+=2 (= c (array 1)) (+= d (array 2)) e=3]"),
     ("'local' a=b", r#"[(sq "local") a=b]"#),
     (
         "echo *(.) a?(/) [a]*(N) x*(.om[1,3]) *(^.)",
@@ -70,6 +71,10 @@ const TOKENS_OF_NAMES_AND_RESERVED_WORDS: &[(&str, &str)] = &[
     (
         "a[1]+=x b=([k]=x)",
         "AssignmentName:a[ Word:1 AssignmentName:]+= Word:x _ AssignmentName:b= AssignmentName:( AssignmentName:[ Word:k AssignmentName:]= Word:x AssignmentName:)",
+    ),
+    (
+        "[[ a == b || c<d ]];((1))",
+        "Reserved:[[ _ Word:a _ Word:== _ Word:b _ Operator:|| _ Word:c Operator:< Word:d _ Reserved:]] Operator:; Arithmetic:((1))",
     ),
 ];
 

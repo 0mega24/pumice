@@ -17,6 +17,7 @@ impl Parser<'_> {
         let mut items = Vec::new();
         let mut command_name = false;
         let mut assignments = true;
+        let mut literal = false;
         loop {
             self.skip_space();
             let before = self.pos;
@@ -25,7 +26,7 @@ impl Parser<'_> {
                 self.progress(before)?;
                 continue;
             }
-            if assignments && let Some(assignment) = self.assignment()? {
+            if assignments && let Some(assignment) = self.assignment(literal)? {
                 items.push(SimpleItem::Assignment(assignment));
                 self.progress(before)?;
                 continue;
@@ -38,7 +39,12 @@ impl Parser<'_> {
                     return self.function_definition(word).map(Command::Function);
                 }
             }
-            assignments &= command_name || is_declaration(&word);
+            let text = match word.parts.as_slice() {
+                [WordPart::Literal(_, text)] => text.as_str(),
+                _ => "",
+            };
+            literal |= !command_name && text == "let";
+            assignments &= command_name || literal || DECLARE.contains(&text);
             command_name = true;
             items.push(SimpleItem::Word(word));
             self.progress(before)?;
@@ -50,10 +56,15 @@ impl Parser<'_> {
         Ok(Command::Simple(SimpleCommand { span: span_of(start, end), items }))
     }
 
-    fn assignment(&mut self) -> PResult<Option<Assignment>> {
+    /// An assignment at the position; with `literal` only `name=(items)`, as after `let`.
+    fn assignment(&mut self, literal: bool) -> PResult<Option<Assignment>> {
         let Some(name) = self.peek_assignment_name() else {
             return Ok(None);
         };
+        let mut ahead = self.cooked().skip(name.len()).skip_while(|&c| c == '+');
+        if literal && !(ahead.next() == Some('=') && ahead.next() == Some('(')) {
+            return Ok(None);
+        }
         self.skip_continuations();
         let start = self.pos;
         let (subscript, append) = self.assignment_target(name.len())?;
@@ -155,10 +166,6 @@ impl Parser<'_> {
         };
         Ok(Some(Redirect { span, fd, kind }))
     }
-}
-
-fn is_declaration(word: &Word) -> bool {
-    matches!(word.parts.as_slice(), [WordPart::Literal(_, t)] if DECLARE.contains(&t.as_str()))
 }
 
 const fn simple_item_span(item: &SimpleItem) -> Span {
