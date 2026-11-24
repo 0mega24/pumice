@@ -658,7 +658,8 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     trace(sh, src, &assignments, &argv);
     let program = program(sh, &argv);
     let result = if auto_cd(sh, &argv, &program) {
-        Builtin::Cd.run(sh, src, offset, &[b"cd".to_vec(), name.clone()])
+        let cd = [b"cd".to_vec(), b"--".to_vec(), name.clone()];
+        redir::with_saved(sh, src, &redirects, false, |sh| Builtin::Cd.run(sh, src, offset, &cd))
     } else {
         Ok(run_program(sh, src, offset, &program, &redirects, last))
     };
