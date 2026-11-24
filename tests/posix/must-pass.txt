@@ -512,3 +512,10 @@ alias/continuation
 hash/stale-entry
 hash/hashall-function
 ext/plugin
+ext/brace
+ext/brace-limit
+ext/expand-posix
+ext/function
+ext/here-string
+ext/param-ops
+ext/process-sub
