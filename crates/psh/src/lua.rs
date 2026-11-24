@@ -29,6 +29,9 @@ const HOST: &str = "psh";
 const PRELUDE: &str = r#"
 local host = ...
 
+-- `require` reads the folders of loaded plugins only, never the current folder or a C module.
+package.path, package.cpath = "", ""
+
 -- The caller is the level 2, because each call of `check` is a tail call.
 local function check(ok, ...)
     if ok then
