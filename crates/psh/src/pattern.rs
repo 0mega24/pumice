@@ -21,15 +21,20 @@ enum Item {
 }
 
 impl Item {
-    /// True when the single byte `c` matches. `Star` is handled by the caller.
-    fn accepts(&self, c: u8) -> bool {
-        match self {
+    /// True when the single byte `c` matches, also as the other case of its letter when `fold`.
+    /// `Star` is handled by the caller.
+    fn accepts(&self, c: u8, fold: bool) -> bool {
+        let is = |c: u8| match self {
             Self::Byte(b) => *b == c,
             Self::Any => true,
             Self::Star => false,
-            Self::Set { negate, ranges } => {
-                ranges.iter().any(|&(low, high)| low <= c && c <= high) != *negate
-            }
+            Self::Set { ranges, .. } => ranges.iter().any(|&(low, high)| low <= c && c <= high),
+        };
+        // The set folds before it is negated.
+        let found = is(c) || fold && is(swap_case(c));
+        match self {
+            Self::Set { negate, .. } => found != *negate,
+            _ => found,
         }
     }
 }
@@ -96,9 +101,7 @@ impl Pattern {
                     star = Some((p, t));
                     continue;
                 }
-                (Some(item), Some(&c))
-                    if item.accepts(c) || self.fold && item.accepts(swap_case(c)) =>
-                {
+                (Some(item), Some(&c)) if item.accepts(c, self.fold) => {
                     p += 1;
                     t += 1;
                     continue;
