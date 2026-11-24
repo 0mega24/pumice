@@ -7,8 +7,8 @@ Each milestone ends with its exit check, run by the orchestrator.
 |---|---|---|---|
 | M1 POSIX core | `psh-syntax`: lossless lexer, parser, syntax tree. `psh`: expansions, executor, redirections, pipelines, POSIX builtins, `set` options, traps. | 0008, 0020, 0021, 0022, 0023 | 100% on own tests and on the yash cases without `-i` or `-m`; 100% of the smoosh target list (0020). |
 | M2 Interactive base | First a basic prompt, job control and history (U2); then the full editor (M2 slices below). `psh-editor`: raw mode, rendering, keymaps, history file, highlighting, autosuggestions, terminal protocols. | 0009, 0011 | Checklist lines for M2 pass; 100% of the yash cases with `-i` or `-m` (0020); start and redraw budgets met (0017). |
-| M3 Config and extension | Startup files and the guard, the Lua API, the transient prompt and async prompt segments (they need the Lua prompt API), completion specs, abbreviations, plugin manager and lock file, built-in integrations. | 0003, 0010, 0015, 0016 | Checklist lines for M3 pass; the user's `.zshrc` ports with no missing feature. |
-| M4 Extensions | L2 bash and L3 zsh features, compat corpus. | 0008, 0019 | L2 suite pass, L3 tests pass, compat corpus works. |
+| M3 Config and extension | Startup files and the guard, the Lua API, the transient prompt and async prompt segments (they need the Lua prompt API), completion specs, abbreviations, plugin manager and lock file, built-in integrations. | 0003, 0010, 0015, 0016 | Checklist lines for M3 pass; the interactive part of the user's `.zshrc` (prompt, title hooks, history options, integrations, completions, aliases, `## name:` function docs) ports to `config.lua` and `.pshrc`. |
+| M4 Extensions | L2 bash and L3 zsh features, compat corpus. | 0008, 0019 | L2 suite pass, L3 tests pass, compat corpus works; the whole `.zshrc` ports, with its arrays, `[[ ]]`, `(( ))` and dir stack. |
 | M5 Agent and restricted | `--agent` with JSON errors, trace and limits. Restricted profiles with all layers. Footgun guard: refuse deterministic destructive patterns (fork bomb, `rm -rf /`), with an override. | 0002, 0012, 0013 | Checklist lines for M5 pass, including a refusal test for each rule. |
 | M6 IPC and data | Control socket and `psh ctl`. `\|>` pipeline and SQL (feature `data`). | 0004, 0014 | Checklist lines for M6 pass; minimal build has no SQL crates. |
 | M7 Packaging | `psh-full`, tarballs, AUR, deb, rpm, home-manager and NixOS modules, man page. Then the one-week login shell trial. | 0005, 0018, 0019 | All four checks in 0019 pass. |
@@ -25,7 +25,7 @@ expected `make posix` gain, and the report gives the measured gain.
 |---|---|---|
 | U1 Runs scripts | `psh script.sh`, `psh -c`, scripts from a pipe, with POSIX results. | End of M1. |
 | U2 Basic interactive shell | A prompt with emacs keys, history file, job control, `~/.pshrc`. No Lua, no highlighting yet. | First part of M2. |
-| U3 Daily shell | Everything that the user's `.zshrc` needs. | End of M3. |
+| U3 Daily shell | Everything that the user's `.zshrc` needs. | End of M4; its interactive part at the end of M3. |
 
 ## M1 slices
 
@@ -53,3 +53,20 @@ I1 to I3 give U2. Each slice tests through a pseudo-terminal (`crates/psh/tests/
 | I5 Highlight and suggest | Highlighting from the `psh-syntax` tokens, unknown commands marked; autosuggestions from history; file and command completion. | pty tests; redraw budget (0017) |
 | I6 Terminal integration | OSC 133 and OSC 7, `psh history import zsh\|bash\|fish`, the event loop of 0009 (`poll` on the terminal and a signal pipe), `make bench` and `make bench-check` for the 0017 budgets. | pty tests; `make bench-check` |
 
+## M3 slices
+
+C1 comes first: every other slice uses its Lua state. Then C2 to C5 can run at the same time (four
+workers), C6 after C3 to C5 (lazy load needs commands, completions and hooks), and C7 after C2 and C6.
+The Lua API exists only in interactive mode (0003, 0010). The first prompt with a full `config.lua`
+stays under the budget of 0017. Each slice tests through the pty helper, with a `config.lua` in a
+scratch `XDG_CONFIG_HOME`.
+
+| Slice | Scope | Proof | Needs |
+|---|---|---|---|
+| C1 Lua core | `mlua` (lua54, vendored; 0001). `config.lua` in the order of the 0003 table; script mode and `--pure` never load it. The `psh` table with `psh.api`; `psh.var`, `psh.env`, `psh.opt` (the history options of 0011), `psh.alias`, `psh.run`; the `lua '...'` builtin. Errors give file and line, and the shell goes on with defaults; `os.exit` ends the shell through the normal exit path. Static musl builds for x86_64 and aarch64. | pty tests; checklist lines for startup and Lua errors; `make bench-check` | - |
+| C2 Prompt | `psh.prompt { left, right, transient }` with sync segments; `psh.theme` for the highlight colors; the transient prompt; `psh.spawn` (JSON lines, 0015) and async segments that redraw when the helper replies (0009). | pty tests; redraw budget | C1 |
+| C3 Binds and hooks | `psh.bind` to a named action or a Lua function; `psh.editor { mode }`; `psh.hook` for `startup`, `prompt`, `pre_exec`, `post_exec`, `cd`, `history_add`, `exit`; a hook that fails 3 times in a row is turned off; `psh.history.search` and `add`. | pty tests | C1 |
+| C4 Commands | `psh.command` (a builtin in Lua: argv, stdin, stdout, status); `psh.abbr` (expands at Space or Enter); self-documenting functions: `## name: text` lines are listed by one builtin. | pty tests; own suite cases for the listing | C1 |
+| C5 Completion | `psh.complete` with the fish `complete` features (short, long and old-style flags, flag arguments, static, command and function argument lists, conditions, descriptions, no-files, `wraps`); the file fallback; a menu with descriptions; specs for common commands shipped as Lua files and loaded at first use. | pty tests; redraw budget | C1 |
+| C6 Plugins | `psh plugin add\|update\|remove\|list` through `git`; `plugin.lua` manifest; `plugins.lock` (TOML); `psh.plugin` in `config.lua`; lazy load at the first use of a command, a completion or an event; no binary from a download ever runs (0015). | pty tests with local git repos | C3, C4, C5 |
+| C7 Integrations | starship, zoxide, fzf, direnv, atuin as Lua plugins in the binary, turned on with `psh.use`; no error when the program is missing (0016). Then the M3 exit check: the interactive part of the user's `.zshrc` as a `config.lua` and `.pshrc` (its array and dir stack functions wait for M4). | pty tests with fake programs on `PATH` | C2, C3, C6 |
