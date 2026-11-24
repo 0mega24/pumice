@@ -41,24 +41,6 @@ l2 array/066
 l2 array/068
 # B2: `(( ))` and `for (( ; ; ))`.
 l2 assign-extended/019
-# B3: `${a[@]:offset:length}`.
-l2 array-sparse/020
-l2 array-sparse/021
-l2 array/034
-l2 array/035
-l2 array/036
-l2 array/037
-l2 array/060
-l2 array/075
-l2 array/076
-# B3: `${a/pattern/text}`.
-l2 array-assoc/009
-l2 array-sparse/025
-# B3: `${!name}`.
-l2 array-assoc/033
-l2 array-sparse/029
-l2 array/019
-l2 array/020
 # B3: the `function` keyword.
 l2 assign-extended/020
 # K1: `compgen`.

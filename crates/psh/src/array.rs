@@ -120,6 +120,25 @@ fn subscript_text(sh: &mut Shell, src: &str, word: &Word) -> Result<Vec<u8>, Flo
     Ok(field.unwrap_or_default().into_bytes())
 }
 
+/// The value of the arithmetic text `word`.
+pub(crate) fn number(sh: &mut Shell, src: &str, word: &Word) -> Result<i64, Flow> {
+    let text = subscript_text(sh, src, word)?;
+    integer(sh, src, word.span.start, &text)
+}
+
+fn integer(sh: &mut Shell, src: &str, offset: usize, text: &[u8]) -> Result<i64, Flow> {
+    arith::integer(sh, text).map_err(|message| {
+        report(src, offset, message);
+        Flow::Fatal(2)
+    })
+}
+
+/// The place `index`, where a negative one counts back from `end`.
+pub(crate) fn position(index: i64, end: usize) -> Option<usize> {
+    let from_end = || end.checked_sub(usize::try_from(index.unsigned_abs()).ok()?);
+    usize::try_from(index).ok().or_else(from_end)
+}
+
 /// The index after the last element of `name`, or `None` for an associative array.
 fn length(sh: &Shell, name: &str) -> Option<usize> {
     match sh.vars.get(name.as_bytes()).and_then(|var| var.value.as_ref()) {
@@ -141,14 +160,9 @@ fn resolve(
     let key = if length(sh, name).is_none() {
         (!text.is_empty()).then_some(Key::Name(text))
     } else {
-        let index = arith::integer(sh, &text).map_err(|message| {
-            report(src, offset, message);
-            Flow::Fatal(2)
-        })?;
+        let index = integer(sh, src, offset, &text)?;
         // The expression can change the array.
-        let from_end =
-            || length(sh, name)?.checked_sub(usize::try_from(index.unsigned_abs()).ok()?);
-        usize::try_from(index).ok().or_else(from_end).map(Key::Index)
+        position(index, length(sh, name).unwrap_or(0)).map(Key::Index)
     };
     if key.is_none() {
         report(src, offset, format_args!("{name}: bad array subscript"));

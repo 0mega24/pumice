@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use psh_syntax::{Modifier, Parameter, Subscript, Word, WordPart};
+use psh_syntax::{Word, WordPart};
 
 use crate::field::{Field, Origin};
 use crate::shell::{DEFAULT_IFS, Flow, Shell};
@@ -195,7 +195,7 @@ fn expand_part(
         }
         WordPart::DoubleQuoted(_, parts) => {
             // `"$@"` or `"${a[@]}"` alone gives no field when there is no value.
-            if !matches!(parts.as_slice(), [WordPart::Parameter(p)] if is_at(p)) {
+            if !matches!(parts.as_slice(), [WordPart::Parameter(p)] if param::is_at(p)) {
                 field.mark_quoted();
             }
             for inner in parts {
@@ -205,10 +205,6 @@ fn expand_part(
         WordPart::DollarSingleQuoted(_, text) => {
             field.mark_quoted();
             field.push(&dollar::decode(text), Origin::Quoted);
-        }
-        WordPart::Parameter(p) if is_positional_list(p) => {
-            let values: Vec<_> = sh.positional.iter().map(|v| Cow::from(v.as_slice())).collect();
-            push_list(sh, &values, is_at(p), (quoted, mode), words);
         }
         WordPart::Parameter(p) => param::expand_param(sh, src, p, (quoted, mode), words)?,
         WordPart::CommandSubstitution(span, program) => {
@@ -232,23 +228,6 @@ fn expand_part(
 /// The origin of the bytes of an expansion, inside double quotes or not.
 const fn origin(quoted: bool) -> Origin {
     if quoted { Origin::Quoted } else { Origin::Expanded }
-}
-
-/// True for `$@` (also `${@}`), and for `${a[@]}` in the forms that give each element.
-fn is_at(param: &Parameter) -> bool {
-    let elements = param.subscript == Some(Subscript::At);
-    match param.modifier {
-        Modifier::Plain => elements || param.name == "@",
-        Modifier::Op { op, .. } => elements && op.is_pattern(),
-        Modifier::Keys => elements,
-        Modifier::Length => false,
-    }
-}
-
-/// True for `$@` and `$*` without a modifier. The other forms use the joined value of
-/// `Shell::param`.
-fn is_positional_list(param: &Parameter) -> bool {
-    matches!(param.modifier, Modifier::Plain) && matches!(param.name.as_str(), "@" | "*")
 }
 
 /// Appends the values of `$@` (`at`) or `$*` (XCU 2.5.2), or of an array. Where a word is one

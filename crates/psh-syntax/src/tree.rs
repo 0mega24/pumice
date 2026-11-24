@@ -337,6 +337,9 @@ pub struct Parameter {
     /// The text in `[..]` after a variable name.
     pub subscript: Option<Subscript>,
 
+    /// True for `${!name}`: the value names the parameter that expands, with the modifier.
+    pub indirect: bool,
+
     /// What the expansion does with the value.
     pub modifier: Modifier,
 }
@@ -376,6 +379,32 @@ pub enum Modifier {
         /// The word after the operator. It can have no parts.
         word: Word,
     },
+
+    /// `${name^pattern}` (`upper`) or `${name,pattern}`; with `all`, `^^` or `,,`. The word can have
+    /// no parts.
+    Case { upper: bool, all: bool, pattern: Word },
+
+    /// `${name/pattern/text}`. The words can have no parts.
+    Replace { place: ReplacePlace, pattern: Word, text: Word },
+
+    /// `${name:offset:length}`. The words are arithmetic and can have no parts.
+    Slice { offset: Word, length: Option<Word> },
+}
+
+/// The matches that a [`Modifier::Replace`] replaces.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReplacePlace {
+    /// `/`: the first one.
+    First,
+
+    /// `//`
+    All,
+
+    /// `/#`: one at the start.
+    Start,
+
+    /// `/%`: one at the end.
+    End,
 }
 
 /// A parameter expansion operator, without its `:`.

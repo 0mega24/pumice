@@ -18,6 +18,12 @@ pub(crate) enum WordMode {
     /// quotes quote (XCU 2.6.2).
     QuotedPatternBrace,
 
+    /// The pattern of `/`: `}` ends it, and a `/` that is not its first character.
+    ReplacePattern,
+
+    /// An operand of a slice: `}` ends it, and a `:` that is not in parentheses or after a `?`.
+    Slice,
+
     /// A subscript: the `]` that closes it ends it.
     Subscript,
 }
@@ -87,7 +93,8 @@ impl Parser<'_> {
     pub(crate) fn word_parts(&mut self, mode: WordMode) -> PResult<Vec<WordPart>> {
         let mut parts = Vec::new();
         let mut literal = Literal::default();
-        let mut depth = 0_usize; // the open brackets of a subscript
+        let mut depth = 0_usize; // what is open in a subscript or an operand of a slice
+        let start = self.pos;
         let literal_kind =
             if mode.in_double_quotes() { TokenKind::QuotedText } else { TokenKind::Word };
         loop {
@@ -97,14 +104,18 @@ impl Parser<'_> {
             let ends = match mode {
                 WordMode::Unquoted => is_delimiter(c),
                 WordMode::Subscript => c == ']' && depth == 0,
+                WordMode::ReplacePattern => c == '}' || (c == '/' && before > start),
+                WordMode::Slice => c == '}' || (c == ':' && depth == 0),
                 WordMode::Brace | WordMode::QuotedBrace | WordMode::QuotedPatternBrace => c == '}',
             };
             if ends {
                 break;
             }
-            match c {
-                '[' => depth += 1,
-                ']' => depth = depth.saturating_sub(1),
+            match (mode, c) {
+                (WordMode::Subscript, '[') | (WordMode::Slice, '(' | '?') => depth += 1,
+                (WordMode::Subscript, ']') | (WordMode::Slice, ')' | ':') => {
+                    depth = depth.saturating_sub(1);
+                }
                 _ => {}
             }
             let special = match c {

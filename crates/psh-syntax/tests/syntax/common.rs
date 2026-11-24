@@ -1,8 +1,8 @@
 use psh_syntax::{
     AndOr, AndOrOp, ArrayItem, AssignmentValue, CaseItem, CaseTerminator, Command, CompoundCommand,
     CompoundKind, List, ListItem, Modifier, ParamOp, Pipeline, Program, Redirect, RedirectKind,
-    RedirectOp, SimpleCommand, SimpleItem, Span, Subscript, SyntaxError, Token, TokenKind, Word,
-    WordPart, parse, parse_arithmetic,
+    RedirectOp, ReplacePlace, SimpleCommand, SimpleItem, Span, Subscript, SyntaxError, Token,
+    TokenKind, Word, WordPart, parse, parse_arithmetic,
 };
 
 /// The text of `span` in `src`.
@@ -335,11 +335,12 @@ impl Printer {
             }
             WordPart::Parameter(p) => {
                 self.mark("param", p.span);
+                let name = format!("{}{}", if p.indirect { "!" } else { "" }, p.name);
                 let name = match &p.subscript {
-                    None => p.name.clone(),
-                    Some(Subscript::At) => format!("{}@", p.name),
-                    Some(Subscript::Star) => format!("{}*", p.name),
-                    Some(Subscript::Word(word)) => format!("{}[{}]", p.name, self.word(word)),
+                    None => name,
+                    Some(Subscript::At) => format!("{name}@"),
+                    Some(Subscript::Star) => format!("{name}*"),
+                    Some(Subscript::Word(word)) => format!("{name}[{}]", self.word(word)),
                 };
                 match &p.modifier {
                     Modifier::Plain => format!("${name}"),
@@ -358,6 +359,23 @@ impl Printer {
                             ParamOp::LargestPrefix => "##",
                         };
                         group("$", [name, format!("{colon}{op}"), self.word(word)])
+                    }
+                    Modifier::Case { upper, all, pattern } => {
+                        let op = if *upper { "^" } else { "," }.repeat(1 + usize::from(*all));
+                        group("$", [name, op, self.word(pattern)])
+                    }
+                    Modifier::Replace { place, pattern, text } => {
+                        let place = match place {
+                            ReplacePlace::First => "$/",
+                            ReplacePlace::All => "$//",
+                            ReplacePlace::Start => "$/#",
+                            ReplacePlace::End => "$/%",
+                        };
+                        group(place, [name, self.word(pattern), self.word(text)])
+                    }
+                    Modifier::Slice { offset, length } => {
+                        let words = std::iter::once(offset).chain(length).map(|w| self.word(w));
+                        group("$:", std::iter::once(name).chain(words.collect::<Vec<_>>()))
                     }
                 }
             }

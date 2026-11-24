@@ -401,8 +401,16 @@ fn fill_word_parts(parts: &mut [WordPart], bodies: &mut Bodies) {
                 if let Some(Subscript::Word(word)) = &mut parameter.subscript {
                     fill_word(word, bodies);
                 }
-                if let Modifier::Op { word, .. } = &mut parameter.modifier {
-                    fill_word(word, bodies);
+                match &mut parameter.modifier {
+                    Modifier::Op { word, .. }
+                    | Modifier::Case { pattern: word, .. }
+                    | Modifier::Slice { offset: word, length: None } => fill_word(word, bodies),
+                    Modifier::Replace { pattern: first, text: second, .. }
+                    | Modifier::Slice { offset: first, length: Some(second) } => {
+                        fill_word(first, bodies);
+                        fill_word(second, bodies);
+                    }
+                    Modifier::Plain | Modifier::Length | Modifier::Keys => {}
                 }
             }
             WordPart::Literal(..)
