@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use nix::errno::Errno;
 use nix::fcntl::{FcntlArg, FdFlag, OFlag, fcntl, open};
-pub(crate) use nix::libc::{SIGCHLD, SIGCONT, SIGINT, SIGQUIT, SIGTERM};
+pub(crate) use nix::libc::{SIGCHLD, SIGCONT, SIGINT, SIGQUIT, SIGTERM, SIGTSTP, SIGTTIN, SIGTTOU};
 pub(crate) use nix::sys::resource::Resource;
 use nix::sys::resource::{RLIM_INFINITY, UsageWho, getrlimit, getrusage, setrlimit};
 use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction, signal};
@@ -148,9 +148,17 @@ static SEEN: [AtomicBool; SIGNALS] = [const { AtomicBool::new(false) }; SIGNALS]
 /// ignored (XCU 2.11).
 static FIXED: [AtomicBool; SIGNALS] = [const { AtomicBool::new(false) }; SIGNALS];
 
+/// True in an interactive shell: it can trap and reset a signal that was ignored when it started;
+/// only a non-interactive shell keeps it ignored (the rule of yash).
+static INTERACTIVE_SHELL: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn set_interactive_shell(on: bool) {
+    INTERACTIVE_SHELL.store(on, Ordering::Relaxed);
+}
+
 /// Reads the disposition that the signal `number` had when the shell started, once. True when it
-/// was ignored, so that it stays ignored.
-fn note_start(number: i32) -> bool {
+/// was ignored.
+fn ignored_at_start(number: i32) -> bool {
     let index = usize::try_from(number).unwrap_or(0);
     let (Some(seen), Some(fixed)) = (SEEN.get(index), FIXED.get(index)) else {
         return false;
@@ -159,6 +167,32 @@ fn note_start(number: i32) -> bool {
         fixed.store(true, Ordering::Relaxed);
     }
     fixed.load(Ordering::Relaxed)
+}
+
+/// True when the signal `number` was ignored at the start and stays ignored: only a shell that is
+/// not interactive keeps it.
+fn note_start(number: i32) -> bool {
+    ignored_at_start(number) && !INTERACTIVE_SHELL.load(Ordering::Relaxed)
+}
+
+/// The interactive shell reset the signal `number` with `trap`: a child gets the default action
+/// for it, not the disposition of the start.
+pub(crate) fn forget_start(number: i32) {
+    // Read the start state first: a later read would see this reset.
+    if ignored_at_start(number)
+        && INTERACTIVE_SHELL.load(Ordering::Relaxed)
+        && let Some(fixed) = usize::try_from(number).ok().and_then(|index| FIXED.get(index))
+    {
+        fixed.store(false, Ordering::Relaxed);
+    }
+}
+
+/// Gives the signal `number` the disposition that the shell got at its start, as a child of an
+/// interactive shell has it (XCU 2.11).
+pub(crate) fn set_start_disposition(number: i32) {
+    let disposition =
+        if ignored_at_start(number) { Disposition::Ignore } else { Disposition::Default };
+    set_disposition(number, disposition);
 }
 
 /// Sets what the process does when the signal `number` arrives. Nothing happens for a number that
@@ -300,11 +334,15 @@ pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Resu
     }
 }
 
-/// Ignores the job control stop signals, or gives them their default action, also when they were
-/// ignored at the start, as in dash.
+/// Ignores the job control stop signals, or gives them the disposition that the shell got at its
+/// start (XCU 2.11).
 pub(crate) fn job_signals(ignore: bool) {
-    let handler = if ignore { SigHandler::SigIgn } else { SigHandler::SigDfl };
-    for sig in [Signal::SIGTSTP, Signal::SIGTTIN, Signal::SIGTTOU] {
+    for (number, sig) in
+        [(SIGTSTP, Signal::SIGTSTP), (SIGTTIN, Signal::SIGTTIN), (SIGTTOU, Signal::SIGTTOU)]
+    {
+        // Read first: `ignore` changes the disposition that this reads.
+        let kept = ignored_at_start(number);
+        let handler = if ignore || kept { SigHandler::SigIgn } else { SigHandler::SigDfl };
         set_signal(sig, handler);
     }
 }

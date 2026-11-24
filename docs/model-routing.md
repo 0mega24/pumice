@@ -72,3 +72,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-23 | PR 11 review | Codex sol medium | 1 critical (unquoted completion runs commands from file names), confirmed | - |
 | 2026-11-23 | 0028 I6 terminal, dev-02 | Claude Sonnet medium | accepted after review fix; +236 src (budget 450) | 1 (review: critical) |
 | 2026-11-23 | PR 12 review | Codex sol medium | 1 critical (operand dispatch broke sh operands), fixed as a builtin | - |
+| 2026-11-23 | 0029 M2 signals, dev-02 | Claude Sonnet medium | accepted after review fix; +72 src (budget 80); 2 yash cases and 1 smoosh case left | 1 (review: critical) |
+| 2026-11-23 | PR 13 review | Codex sol medium | 1 critical (interactive exec of a script without shebang resumed the shell), confirmed | - |

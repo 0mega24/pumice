@@ -63,8 +63,8 @@ pub(crate) fn add(sh: &mut Shell, pids: &[i32], text: String, background: bool) 
 
 /// Waits for the job at `index` in the foreground, after SIGCONT with `resume` (XCU 2.11). Then
 /// the shell takes the terminal back, with its own mode when a signal stopped or ended the job,
-/// so that a stopped editor leaves no raw mode. SIGINT that ended the job stops the shell too, as
-/// in dash. Gives the status of each process.
+/// so that a stopped editor leaves no raw mode. SIGINT that ended the job stops an interactive
+/// shell that has no trap for it too, as in dash. Gives the status of each process.
 pub(crate) fn foreground(sh: &mut Shell, index: usize, resume: bool) -> Vec<u8> {
     let Some(job) = sh.jobs.get_mut(index) else {
         return Vec::new();
@@ -103,7 +103,9 @@ pub(crate) fn foreground(sh: &mut Shell, index: usize, resume: bool) -> Vec<u8> 
             // A report that can not be written has nowhere else to go.
             drop(std::io::stderr().write_all(&[b"\n", text.as_slice()].concat()));
         }
-        Some(Change::Killed(sys::SIGINT)) => {
+        Some(Change::Killed(sys::SIGINT))
+            if sh.options.interactive && !sh.traps.contains_key(&sys::SIGINT) =>
+        {
             remove(sh, index);
             drop(std::io::stderr().write_all(b"\n"));
             drop(sys::kill(sys::pid(), sys::SIGINT));
@@ -317,7 +319,7 @@ pub(super) fn resume(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>],
                 *change = None;
             }
         }
-        let (number, pgid) = (job.number, job.pgid);
+        let (number, pgid, last) = (job.number, job.pgid, job.procs.last().map(|p| p.0));
         let line =
             if fg { format!("{}\n", job.text) } else { format!("[{number}] {}\n", job.text) };
         // The job gets the terminal before the line shows, so that a key typed after it goes to
@@ -331,6 +333,8 @@ pub(super) fn resume(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>],
             return foreground(sh, index, true).last().copied().unwrap_or(written);
         }
         drop(sys::kill(-pgid, sys::SIGCONT));
+        // `$!` names the last process of a job that `bg` starts again (XCU 2.5.2).
+        sh.last_bg = last;
     }
     0
 }
@@ -438,6 +442,9 @@ pub(super) fn kill(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Ex
     if let Some(signal) = args.first().and_then(|arg| arg.strip_prefix(b"-")).and_then(decode) {
         number = signal;
         rest = args.get(1..).unwrap_or_default();
+        if rest.first().is_some_and(|arg| arg == b"--") {
+            rest = rest.get(1..).unwrap_or_default();
+        }
     } else {
         // The same letters as `nextopt("ls:")` in dash, over each argument that starts with `-`.
         while let Some((arg, tail)) = rest.split_first() {
@@ -496,7 +503,11 @@ pub(super) fn kill(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Ex
         let pid = match job {
             Some(Some(index)) => sh.jobs.get(index).map(|found| -found.pgid),
             Some(None) => return Ok(2),
-            None => parse_number(operand),
+            // A negative number is a process group (XCU `kill`).
+            None => match operand.strip_prefix(b"-") {
+                Some(group) => parse_number(group).map(|group| -group),
+                None => parse_number(operand),
+            },
         };
         let Some(pid) = pid else {
             report(src, offset, format_args!("kill: Illegal number: {}", lossy(operand)));

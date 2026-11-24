@@ -373,13 +373,19 @@ fn parse_level(arg: &[u8]) -> Option<u32> {
 }
 
 /// `exec [command [argument...]]`: replaces the shell with `command`. When that fails, the shell
-/// exits with 127 or 126.
+/// exits with 127 or 126, unless it is interactive (XCU 2.8.1).
 fn exec(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     if args.is_empty() {
         return Ok(0);
     }
     let program = program(sh, args);
-    Err(Flow::Exit(exec_external(src, offset, &program)))
+    trap::set_interactive(sh, false);
+    let status = exec_external(src, offset, &program);
+    if sh.options.interactive {
+        trap::set_interactive(sh, true);
+        return Ok(status);
+    }
+    Err(Flow::Exit(status))
 }
 
 /// `exit [n]`: the shell exits with `n` modulo 256, or with the last status. With stopped jobs

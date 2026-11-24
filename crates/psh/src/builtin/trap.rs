@@ -35,6 +35,7 @@ pub(super) fn trap(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
             report(src, offset, format_args!("trap: {shown}: bad trap"));
             return 1;
         };
+        sys::forget_start(number);
         let disposition = match action {
             None => {
                 drop(sh.traps.remove(&number));
@@ -134,6 +135,7 @@ fn run_action(sh: &mut Shell, text: String, status: u8) -> Exec {
 /// the child, after its `EXIT` trap.
 pub(crate) fn in_child(sh: &mut Shell, body: impl FnOnce(&mut Shell) -> Exec) -> u8 {
     set_interactive(sh, false);
+    sh.options.interactive = false;
     sh.parent_traps.clone_from(&sh.traps);
     sh.loop_depth = 0;
     sh.traps.retain(|&number, action| {
@@ -177,14 +179,26 @@ const INTERACTIVE: [(i32, Disposition); 3] = [
 ];
 
 /// In an interactive shell, sets the signals of `INTERACTIVE` that have no trap to their
-/// interactive disposition (`on`), or back to the default for a child (XCU 2.11).
+/// interactive disposition (`on`), or back to the one of the start for a child (XCU 2.11).
 pub(crate) fn set_interactive(sh: &Shell, on: bool) {
+    // A child of a shell with job control got the job signals of the start; an `ignore` trap
+    // still holds for it.
+    for number in [sys::SIGTSTP, sys::SIGTTIN, sys::SIGTTOU] {
+        if !on && sh.traps.get(&number).is_some_and(Vec::is_empty) {
+            sys::set_disposition(number, Disposition::Ignore);
+        }
+    }
     if !sh.options.interactive {
         return;
     }
     for (number, disposition) in INTERACTIVE {
-        if !sh.traps.contains_key(&number) {
-            sys::set_disposition(number, if on { disposition } else { Disposition::Default });
+        if sh.traps.contains_key(&number) {
+            continue;
+        }
+        if on {
+            sys::set_disposition(number, disposition);
+        } else {
+            sys::set_start_disposition(number);
         }
     }
 }
