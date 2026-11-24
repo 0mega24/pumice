@@ -21,15 +21,22 @@ enum Item {
 }
 
 impl Item {
-    /// True when the single byte `c` matches. `Star` is handled by the caller.
-    fn accepts(&self, c: u8) -> bool {
-        match self {
-            Self::Byte(b) => *b == c,
+    /// True when the single byte `c` matches, also as the other case of its letter when `fold`.
+    /// `Star` is handled by the caller.
+    fn accepts(&self, c: u8, fold: bool) -> bool {
+        let is = |byte: u8| match self {
+            Self::Byte(b) => *b == byte,
             Self::Any => true,
             Self::Star => false,
-            Self::Set { negate, ranges } => {
-                ranges.iter().any(|&(low, high)| low <= c && c <= high) != *negate
+            Self::Set { ranges, .. } => {
+                ranges.iter().any(|&(low, high)| low <= byte && byte <= high)
             }
+        };
+        // The set folds before it is negated.
+        let found = is(c) || fold && is(swap_case(c));
+        match self {
+            Self::Set { negate, .. } => found != *negate,
+            Self::Byte(_) | Self::Any | Self::Star => found,
         }
     }
 }
@@ -39,6 +46,9 @@ impl Item {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Pattern {
     items: Vec<Item>,
+
+    /// True when a byte also matches the same letter in the other case.
+    fold: bool,
 }
 
 impl Pattern {
@@ -72,7 +82,13 @@ impl Pattern {
                 _ => Item::Byte(b),
             });
         }
-        Self { items }
+        Self { items, fold: false }
+    }
+
+    /// The same pattern, matching without case when `fold` is true.
+    pub(crate) const fn folded(mut self, fold: bool) -> Self {
+        self.fold = fold;
+        self
     }
 
     /// True when the whole of `text` matches.
@@ -87,7 +103,7 @@ impl Pattern {
                     star = Some((p, t));
                     continue;
                 }
-                (Some(item), Some(&c)) if item.accepts(c) => {
+                (Some(item), Some(&c)) if item.accepts(c, self.fold) => {
                     p += 1;
                     t += 1;
                     continue;
@@ -111,7 +127,9 @@ impl Pattern {
     pub(crate) fn longest(&self, text: &[u8]) -> Option<usize> {
         let fits = |part: &[Item], at: usize| {
             let bytes = text.get(at..at + part.len());
-            bytes.is_some_and(|bytes| part.iter().zip(bytes).all(|(item, &c)| item.accepts(c)))
+            bytes.is_some_and(|bytes| {
+                part.iter().zip(bytes).all(|(item, &c)| item.accepts(c, self.fold))
+            })
         };
         let mut parts = self.items.split(|item| *item == Item::Star);
         let first = parts.next().filter(|first| fits(first, 0))?;
@@ -122,6 +140,11 @@ impl Pattern {
         }
         (at..=text.len()).rev().find(|&start| fits(last, start)).map(|start| start + last.len())
     }
+}
+
+/// `c` with its letter case changed.
+const fn swap_case(c: u8) -> u8 {
+    if c.is_ascii_uppercase() { c.to_ascii_lowercase() } else { c.to_ascii_uppercase() }
 }
 
 /// Parses a bracket expression. `chars` starts after the `[`. Returns the set and the number of

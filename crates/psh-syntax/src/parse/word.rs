@@ -1,3 +1,4 @@
+use crate::error::ErrorKind;
 use crate::parse::lexer::{PResult, Parser, is_delimiter};
 use crate::token::{Span, TokenKind};
 use crate::tree::{Word, WordPart};
@@ -81,6 +82,35 @@ impl Literal {
     }
 }
 
+/// What `(` starts in a word: a qualifier with its length, or one that the input ends in.
+enum Qualifier {
+    Closed(usize),
+    Open,
+}
+
+/// True when the unquoted text before a `(` has a pattern character: in the `text` that is still
+/// open, or in a literal of an earlier `parts` (`*""(.)`).
+fn has_pattern(text: &str, parts: &[WordPart]) -> bool {
+    let pattern = |t: &str| t.contains(['*', '?', ']']);
+    pattern(text) || parts.iter().any(|p| matches!(p, WordPart::Literal(_, t) if pattern(t)))
+}
+
+/// The length in characters of the glob qualifier `(..)` that starts `rest`, when the unquoted
+/// word has an unquoted pattern character before it (`pattern`) and the text in the
+/// parentheses is not empty and has no blank, quote or operator (zsh `*(.)`; in POSIX the `(` is a syntax error there).
+fn qualifier_len(rest: &str, pattern: bool) -> Option<Qualifier> {
+    if !pattern {
+        return None;
+    }
+    let plain = |c: char| c.is_ascii_alphanumeric() || ".@*/^-[],!".contains(c);
+    let Some((inner, _)) = rest.get(1..)?.split_once(')') else {
+        // Unfinished at the end of the input: more text can still close it.
+        return rest.get(1..)?.chars().all(plain).then_some(Qualifier::Open);
+    };
+    (!inner.is_empty() && inner.chars().all(plain))
+        .then(|| Qualifier::Closed(inner.chars().count() + 2))
+}
+
 impl Parser<'_> {
     /// Parses an unquoted word at the position, or gives `None` when no word starts there.
     pub(crate) fn word(&mut self) -> PResult<Option<Word>> {
@@ -102,6 +132,23 @@ impl Parser<'_> {
             self.skip_continuations();
             let before = self.pos;
             let Some(c) = self.peek_raw() else { break };
+            if mode == WordMode::Unquoted
+                && c == '('
+                && let Some(len) = qualifier_len(self.rest(), has_pattern(&literal.text, &parts))
+            {
+                let Qualifier::Closed(len) = len else {
+                    return Err(self.error(
+                        ErrorKind::Incomplete,
+                        self.pos,
+                        "unterminated glob qualifier".to_owned(),
+                    ));
+                };
+                for _ in 0..len {
+                    literal.push(self, literal_kind);
+                }
+                self.progress(before)?;
+                continue;
+            }
             let ends = match mode {
                 WordMode::Unquoted => is_delimiter(c) && !self.at_process_substitution(),
                 WordMode::Subscript => c == ']' && depth == 0,

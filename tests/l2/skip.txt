@@ -44,6 +44,13 @@ l2 array/066
 l2 array/068
 # B2: `(( ))` and `for (( ; ; ))`.
 l2 assign-extended/019
+# Not in Z1: `failglob`.
+l2 glob-bash/002
+l2 glob-bash/003
+l2 glob-bash/004
+l2 glob-bash/007
+# 0034: `**/` recurses with `globstar` off too, as in zsh.
+l2 globstar/001
 # K1: `compgen`.
 l2 array-sparse/032
 # Not in B1: `declare -n`.
