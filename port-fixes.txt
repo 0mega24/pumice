@@ -1,0 +1,1107 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$ z pumice
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$ z pumice
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$ z pumice
+pre: z pumice
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$ z pumice
+pre: z pumice
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$ z pumice
+pre: z pumice
+$ pwd
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$ z pumice
+pre: z pumice
+$ pwd
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$ z pumice
+pre: z pumice
+$ pwd
+pre: pwd
+/tmp/tmp.EVfcj0f6IA/projects/pumice
+$
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$ z pumice
+pre: z pumice
+$ pwd
+pre: pwd
+/tmp/tmp.EVfcj0f6IA/projects/pumice
+$
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$ z pumice
+pre: z pumice
+$ pwd
+pre: pwd
+/tmp/tmp.EVfcj0f6IA/projects/pumice
+$ z -
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$ z pumice
+pre: z pumice
+$ pwd
+pre: pwd
+/tmp/tmp.EVfcj0f6IA/projects/pumice
+$ z -
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$ z pumice
+pre: z pumice
+$ pwd
+pre: pwd
+/tmp/tmp.EVfcj0f6IA/projects/pumice
+$ z -
+pre: z -
+$
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$ z pumice
+pre: z pumice
+$ pwd
+pre: pwd
+/tmp/tmp.EVfcj0f6IA/projects/pumice
+$ z -
+pre: z -
+$
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$ z pumice
+pre: z pumice
+$ pwd
+pre: pwd
+/tmp/tmp.EVfcj0f6IA/projects/pumice
+$ z -
+pre: z -
+$ pwd
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$ z pumice
+pre: z pumice
+$ pwd
+pre: pwd
+/tmp/tmp.EVfcj0f6IA/projects/pumice
+$ z -
+pre: z -
+$ pwd
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$ z pumice
+pre: z pumice
+$ pwd
+pre: pwd
+/tmp/tmp.EVfcj0f6IA/projects/pumice
+$ z -
+pre: z -
+$ pwd
+pre: pwd
+/tmp/tmp.EVfcj0f6IA
+$
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$ z pumice
+pre: z pumice
+$ pwd
+pre: pwd
+/tmp/tmp.EVfcj0f6IA/projects/pumice
+$ z -
+pre: z -
+$ pwd
+pre: pwd
+/tmp/tmp.EVfcj0f6IA
+$
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$ z pumice
+pre: z pumice
+$ pwd
+pre: pwd
+/tmp/tmp.EVfcj0f6IA/projects/pumice
+$ z -
+pre: z -
+$ pwd
+pre: pwd
+/tmp/tmp.EVfcj0f6IA
+$ . ./bad.sh
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$ z pumice
+pre: z pumice
+$ pwd
+pre: pwd
+/tmp/tmp.EVfcj0f6IA/projects/pumice
+$ z -
+pre: z -
+$ pwd
+pre: pwd
+/tmp/tmp.EVfcj0f6IA
+$ . ./bad.sh
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$ z pumice
+pre: z pumice
+$ pwd
+pre: pwd
+/tmp/tmp.EVfcj0f6IA/projects/pumice
+$ z -
+pre: z -
+$ pwd
+pre: pwd
+/tmp/tmp.EVfcj0f6IA
+$ . ./bad.sh
+pre: . ./bad.sh
+psh: ./bad.sh: line 1: syntax error: expected a newline or `;`, found
+ `(`
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ alias cd=z
+pre: alias cd=z
+$ alias ll='echo hi'
+pre: alias ll='echo hi'
+$ ll a
+pre: ll a
+hi a
+$ z pumice
+pre: z pumice
+$ pwd
+pre: pwd
+/tmp/tmp.EVfcj0f6IA/projects/pumice
+$ z -
+pre: z -
+$ pwd
+pre: pwd
+/tmp/tmp.EVfcj0f6IA
+$ . ./bad.sh
+pre: . ./bad.sh
+psh: ./bad.sh: line 1: syntax error: expected a newline or `;`, found
+ `(`
+────────────────────────────────────────────────────────────────────────────────
