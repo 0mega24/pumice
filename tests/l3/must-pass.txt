@@ -22,6 +22,7 @@ print/echo
 print/escapes
 print/flags
 print/medium
+print/names
 print/prompt
 print/prompt-escape
 setopt/basic
