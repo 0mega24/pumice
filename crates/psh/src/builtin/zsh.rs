@@ -64,10 +64,15 @@ pub(super) fn print(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u
         return 1;
     };
     let has = |letter| letters.contains(&letter);
+    // A lone `-` ends the options too.
+    let strings = match strings.split_first() {
+        Some((first, rest)) if first == b"-" => rest,
+        _ => strings,
+    };
     let mut out = Vec::new();
     for (index, string) in strings.iter().enumerate() {
-        if index > 0 && !has(b'l') {
-            out.push(b' ');
+        if index > 0 {
+            out.push(if has(b'l') { b'\n' } else { b' ' });
         }
         // The escapes are made before the prompt escapes, so that `\045n` is `%n`.
         let mut text = Vec::new();
@@ -81,11 +86,8 @@ pub(super) fn print(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u
         if stop {
             return write_out(src, offset, "print", &out);
         }
-        if has(b'l') {
-            out.push(b'\n');
-        }
     }
-    if !has(b'l') && !has(b'n') {
+    if !has(b'n') {
         out.push(b'\n');
     }
     write_out(src, offset, "print", &out)

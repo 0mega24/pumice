@@ -10,7 +10,7 @@ use crate::builtin::vars::quote;
 use crate::expand::{Mode, Words, expand_operand, expand_single, join_separator, push_list};
 use crate::field::{Field, Origin};
 use crate::pattern::Pattern;
-use crate::shell::{Flow, Key, Shell, report};
+use crate::shell::{Flow, Key, Shell, Value, report};
 
 /// Appends the expansion of `param` to `words`. `quoted` is true inside double quotes or a
 /// here-document: the bytes are then not split and not pattern characters.
@@ -57,7 +57,13 @@ pub(crate) fn expand_param(
                 check_nounset(sh, src, param)?;
             }
             let one = values.first().map_or(0, |value| value.len());
-            let length = if is_list(param) { values.len() } else { one };
+            let name = param.name.as_bytes();
+            let array = param.flags.is_some()
+                && matches!(
+                    sh.vars.get(name).and_then(|var| var.value.as_ref()),
+                    Some(Value::Indexed(_) | Value::Assoc(_))
+                );
+            let length = if is_list(param) || array { values.len() } else { one };
             words.field.push(length.to_string().as_bytes(), origin);
             return Ok(());
         }
@@ -148,7 +154,9 @@ fn values<'a>(sh: &'a Shell, param: &Parameter, key: Option<&Key>) -> Vec<Cow<'a
         return Vec::new();
     };
     let has = |flag| param.flags().contains(&flag);
-    let (keys, all) = (has(ParamFlag::Keys), has(ParamFlag::Values));
+    // Only an associative array has keys; for the others `k` gives the values.
+    let keys = has(ParamFlag::Keys) && matches!(value, Value::Assoc(_));
+    let all = has(ParamFlag::Values);
     let keys_only = matches!(param.modifier, Modifier::Keys) || (keys && !all);
     if keys_only {
         return value.keys().into_iter().map(Cow::from).collect();
@@ -191,22 +199,18 @@ fn apply_flags<'a>(
     if let Some(sep) = implicit.filter(|_| values.len() > 1) {
         values = vec![Cow::Owned(values.join(sep))];
     }
-    for flag in flags {
-        let change: fn(&[u8]) -> Vec<u8> = match flag {
-            // shortcut: ASCII letters only, when a user needs more.
-            ParamFlag::Upper => <[u8]>::to_ascii_uppercase,
-            ParamFlag::Lower => <[u8]>::to_ascii_lowercase,
-            ParamFlag::Quote => quote_for_input,
-            ParamFlag::Unquote => unquote,
-            ParamFlag::Join(_)
-            | ParamFlag::Split(_)
-            | ParamFlag::Keys
-            | ParamFlag::Values
-            | ParamFlag::Each => {
-                continue;
-            }
-        };
-        values = values.iter().map(|value| Cow::Owned(change(value))).collect();
+    // The case and the quotes in a fixed order: `Qq` and `qQ` are the same, as in zsh.
+    let passes: [(ParamFlag, fn(&[u8]) -> Vec<u8>); 4] = [
+        // shortcut: ASCII letters only, when a user needs more.
+        (ParamFlag::Upper, <[u8]>::to_ascii_uppercase),
+        (ParamFlag::Lower, <[u8]>::to_ascii_lowercase),
+        (ParamFlag::Quote, quote_for_input),
+        (ParamFlag::Unquote, unquote),
+    ];
+    for (flag, change) in passes {
+        if flags.contains(&flag) {
+            values = values.iter().map(|value| Cow::Owned(change(value))).collect();
+        }
     }
     values
 }
@@ -214,7 +218,13 @@ fn apply_flags<'a>(
 /// The parts of `text` between the separators `sep`.
 fn split_on<'a>(text: &'a [u8], sep: &[u8]) -> Vec<&'a [u8]> {
     let (mut parts, mut start, mut at) = (Vec::new(), 0, 0);
-    while !sep.is_empty() && at + sep.len() <= text.len() {
+    if sep.is_empty() {
+        // Characters, or bytes when the text is not UTF-8.
+        let chars = std::str::from_utf8(text)
+            .map(|s| s.char_indices().filter_map(|(i, c)| text.get(i..i + c.len_utf8())).collect());
+        return chars.unwrap_or_else(|_| text.chunks(1).collect());
+    }
+    while at + sep.len() <= text.len() {
         if text.get(at..at + sep.len()) == Some(sep) {
             parts.extend(text.get(start..at));
             (at, start) = (at + sep.len(), at + sep.len());
@@ -249,7 +259,13 @@ fn unquote(value: &[u8]) -> Vec<u8> {
     let (mut out, mut open, mut bytes) = (Vec::new(), None, value.iter().copied());
     while let Some(b) = bytes.next() {
         match (b, open) {
-            (b'\\', None | Some(b'"')) => out.extend(bytes.next()),
+            (b'\\', None) => out.extend(bytes.next()),
+            // In double quotes a backslash only quotes these four.
+            (b'\\', Some(b'"')) => match bytes.next() {
+                Some(next) if b"\\\"$`".contains(&next) => out.push(next),
+                Some(next) => out.extend([b'\\', next]),
+                None => out.push(b'\\'),
+            },
             (b, Some(q)) if b == q => open = None,
             (b'\'' | b'"', None) => open = Some(b),
             _ => out.push(b),

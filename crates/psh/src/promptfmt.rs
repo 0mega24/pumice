@@ -20,7 +20,7 @@ pub(crate) fn expand(sh: &Shell, text: &[u8]) -> Vec<u8> {
     let pwd = sh.var(b"PWD").map(<[u8]>::to_vec).or_else(sys::cwd).unwrap_or_default();
     let home = sh.var(b"HOME").unwrap_or_default();
     let tilde = match pwd.strip_prefix(home) {
-        Some(rest) if !home.is_empty() && (rest.is_empty() || rest.starts_with(b"/")) => {
+        Some(rest) if home.len() > 1 && (rest.is_empty() || rest.starts_with(b"/")) => {
             [b"~", rest].concat()
         }
         _ => pwd.clone(),
