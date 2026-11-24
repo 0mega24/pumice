@@ -449,6 +449,29 @@
      7    right = "right side", transient = "> " }
      8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
 > env -u PS1 psh
+[0] ... >                                                  right side
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
 [0] main >                                                 right side
 
 
