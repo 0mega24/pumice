@@ -1,0 +1,1889 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh>
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh>
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh>
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh>
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh>
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh>
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh>
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh>
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh>
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh>
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> ls -R
+.:
+a.txt  b.txt  d
+
+./d:
+c.txt  sub
+
+./d/sub:
+e.txt
+psh> echo **/*.txt
+a.txt b.txt d/c.txt d/sub/e.txt
+psh> echo *(/)
+d
+psh> echo *(.)
+a.txt b.txt
+psh> echo *(.om[1,2])
+a.txt b.txt
+psh> echo **/*(.oL)
+d/sub/e.txt b.txt d/c.txt a.txt
+psh> echo none* end
+────────────────────────────────────────────────────────────────────────────────
