@@ -35,8 +35,8 @@ impl Parser<'_> {
             if items.is_empty() {
                 self.skip_space();
                 if self.peek_operator() == Some(Op::LParen) {
-                    let start = word.span.start;
-                    let function = self.function_definition(start, Some(word), false);
+                    let from = word.span.start;
+                    let function = self.function_definition(from, Some(word), false);
                     return function.map(Command::Function);
                 }
             }

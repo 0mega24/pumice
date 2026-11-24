@@ -582,12 +582,12 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     for item in &simple.items {
         match item {
             SimpleItem::Word(word) => {
-                for word in brace::words(sh, src, word)?.iter() {
-                    if let Some(operand) = declaration_operand(sh, src, word, &argv)? {
+                for one in brace::words(sh, src, word)?.iter() {
+                    if let Some(operand) = declaration_operand(sh, src, one, &argv)? {
                         argv.push(operand);
                         continue;
                     }
-                    let fields = expand(sh, src, word, Mode::Fields)?;
+                    let fields = expand(sh, src, one, Mode::Fields)?;
                     argv.extend(fields.into_iter().map(Field::into_bytes));
                 }
             }

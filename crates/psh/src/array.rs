@@ -45,7 +45,7 @@ pub(crate) fn expand_value(
             out.push(Item { key, append: *append, value });
         } else {
             let fields = brace::fields(sh, src, value)?.into_iter();
-            out.extend(fields.map(|value| Item { key: None, append: false, value }));
+            out.extend(fields.map(|field| Item { key: None, append: false, value: field }));
         }
     }
     Ok(out)

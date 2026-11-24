@@ -37,13 +37,13 @@ pub(crate) fn expand_param(
         return fail(src, param, "invalid indirect expansion");
     };
     // The spans of `target` are offsets into `text`.
-    let key = subscript_key(sh, &text, target)?;
+    let target_key = subscript_key(sh, &text, target)?;
     let modifier = param.modifier.clone();
     let target = Parameter { span: param.span, modifier, ..target.clone() };
     if quoted && !is_at(&target) {
         words.field.mark_quoted();
     }
-    expand_target(sh, src, (&target, key), (quoted, mode), words)
+    expand_target(sh, src, (&target, target_key), (quoted, mode), words)
 }
 
 /// True for a form that is off in posix mode (0034).
@@ -111,9 +111,9 @@ fn expand_target(
         Modifier::Case { upper, all, pattern } => {
             let field = expand_single(sh, src, pattern)?;
             let any = field.parts().0.is_empty();
-            let pattern = Pattern::new(&field);
+            let matcher = Pattern::new(&field);
             let convert = |(index, byte): (usize, u8)| match byte {
-                _ if (index > 0 && !all) || !(any || pattern.matches(&[byte])) => byte,
+                _ if (index > 0 && !all) || !(any || matcher.matches(&[byte])) => byte,
                 _ if *upper => byte.to_ascii_uppercase(),
                 _ => byte.to_ascii_lowercase(),
             };
@@ -121,10 +121,10 @@ fn expand_target(
             values.map(|v| v.iter().copied().enumerate().map(convert).collect()).collect()
         }
         Modifier::Replace { place, pattern, text } => {
-            let pattern = Pattern::new(&expand_single(sh, src, pattern)?);
-            let text = expand_single(sh, src, text)?;
+            let matcher = Pattern::new(&expand_single(sh, src, pattern)?);
+            let by = expand_single(sh, src, text)?;
             let values = values(sh, param, key.as_ref()).into_iter();
-            values.map(|value| Cow::Owned(replace(&pattern, &value, *place, &text))).collect()
+            values.map(|value| Cow::Owned(replace(&matcher, &value, *place, &by))).collect()
         }
         Modifier::Slice { offset, length } => {
             let offset = array::number(sh, src, offset)?;
@@ -173,11 +173,8 @@ fn is_list(param: &Parameter) -> bool {
 
 /// True for a form of `${a[@]}` that gives the result for each element.
 const fn is_each(modifier: &Modifier) -> bool {
-    match modifier {
-        Modifier::Length => false,
-        Modifier::Op { op, .. } => op.is_pattern(),
-        _ => true,
-    }
+    !matches!(modifier, Modifier::Length)
+        && !matches!(modifier, Modifier::Op { op, .. } if !op.is_pattern())
 }
 
 /// True for `$@` (also `${@}`) and `${a[@]}` in these forms, and for an indirect expansion, which
@@ -301,7 +298,9 @@ fn replace(pattern: &Pattern, value: &[u8], place: ReplacePlace, text: &Field) -
             ReplacePlace::End => pattern.matches(rest).then_some(rest.len()),
             ReplacePlace::Start => pattern.longest(rest),
             // An empty pattern matches only at the start or the end.
-            _ => pattern.longest(rest).filter(|length| *length > 0 || value.is_empty()),
+            ReplacePlace::First | ReplacePlace::All => {
+                pattern.longest(rest).filter(|length| *length > 0 || value.is_empty())
+            }
         };
         if let Some(length) = found {
             push_replacement(&mut out, text, rest.get(..length).unwrap_or_default());
@@ -324,8 +323,8 @@ fn replace(pattern: &Pattern, value: &[u8], place: ReplacePlace, text: &Field) -
 /// Appends the replacement `text`. An unquoted `&` is the matched text; a backslash from an
 /// expansion quotes a `&` or a backslash.
 fn push_replacement(out: &mut Vec<u8>, text: &Field, matched: &[u8]) {
-    let (bytes, origin) = text.parts();
-    let mut bytes = bytes.iter().zip(origin).peekable();
+    let (bytes, origins) = text.parts();
+    let mut bytes = bytes.iter().zip(origins).peekable();
     while let Some((&byte, &origin)) = bytes.next() {
         match byte {
             b'&' if origin != Origin::Quoted => out.extend_from_slice(matched),
