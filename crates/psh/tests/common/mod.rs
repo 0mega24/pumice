@@ -131,6 +131,10 @@ impl Pty {
         use std::os::unix::process::CommandExt;
 
         let pty = nix::pty::openpty(None, None).expect("open a pseudo-terminal");
+        // psh must not get the master: after a test that panics, it would keep its own terminal open
+        // and never get the hangup, so it would run on after the test.
+        let cloexec = nix::fcntl::FcntlArg::F_SETFD(nix::fcntl::FdFlag::FD_CLOEXEC);
+        let _flags = nix::fcntl::fcntl(&pty.master, cloexec).expect("close the master on exec");
         let slave = fs::File::from(pty.slave);
         let mut command = Command::new(PSH);
         // A terminal that is not `dumb` gets the kitty query, so a test asks for it with `TERM`.
