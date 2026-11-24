@@ -178,7 +178,8 @@ impl Printer {
             Command::Function(f) => {
                 self.mark("fn", f.span);
                 self.mark("name", f.name_span);
-                group("fn", [f.name.clone(), self.compound(&f.body)])
+                let label = if f.keyword { "function" } else { "fn" };
+                group(label, [f.name.clone(), self.compound(&f.body)])
             }
         }
     }
@@ -232,6 +233,7 @@ impl Printer {
                 };
                 group(&format!("{fd}{op}"), [self.word(target)])
             }
+            RedirectKind::HereString(word) => group(&format!("{fd}<<<"), [self.word(word)]),
             RedirectKind::HereDoc(doc) => {
                 self.mark("delim", doc.delimiter_span);
                 self.mark("body", doc.body_span);

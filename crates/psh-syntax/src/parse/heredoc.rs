@@ -356,7 +356,9 @@ fn fill_compound(compound: &mut CompoundCommand, bodies: &mut Bodies) {
 
 fn fill_redirect(redirect: &mut Redirect, bodies: &mut Bodies) {
     match &mut redirect.kind {
-        RedirectKind::File(_, target) => fill_word(target, bodies),
+        RedirectKind::File(_, target) | RedirectKind::HereString(target) => {
+            fill_word(target, bodies)
+        }
         RedirectKind::HereDoc(here_doc) => {
             if let Some((_, span, parts)) = bodies.next() {
                 here_doc.body_span = span;

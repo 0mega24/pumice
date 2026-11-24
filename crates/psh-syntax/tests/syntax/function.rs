@@ -17,7 +17,7 @@ fn trees() {
 
 const ERRORS: &[(&str, &str)] = &[
     ("a-b() { :; }", "! 1:1 Unexpected invalid function name"),
-    ("function", "! 1:9 Incomplete expected a function name, found end of input"),
+    ("function", "! 1:9 Incomplete expected function name, found end of input"),
     ("function $x { :; }", "! 1:10 Unexpected invalid function name"),
     ("function 'f' { :; }", "! 1:10 Unexpected invalid function name"),
     ("function f", "! 1:11 Incomplete expected a compound command, found end of input"),

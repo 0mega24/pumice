@@ -228,6 +228,10 @@ fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
         Command::Simple(simple) => run_simple(sh, src, simple),
         Command::Compound(compound) => run_compound(sh, src, compound),
         Command::Function(definition) => {
+            if definition.keyword && sh.options.posix {
+                report(src, definition.span.start, "`function` is off in posix mode");
+                return Err(Flow::Fatal(2));
+            }
             // dash rejects these names when it parses the definition.
             if Builtin::find(definition.name.as_bytes()).is_some_and(Builtin::is_special) {
                 report(src, definition.span.start, "syntax error: Bad function name");
@@ -558,9 +562,9 @@ fn run_nameless(
 fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     let last = std::mem::take(&mut sh.exec_last);
     sh.subst_status = 0;
-    // Counting lines only for a command that names LINENO keeps the run loop linear.
+    // Counting lines only for a command that names LINENO, or can do it indirectly, keeps the run loop linear.
     if let Some(text) = src.get(simple.span.start..simple.span.end)
-        && text.contains("LINENO")
+        && (text.contains("LINENO") || text.contains("${!"))
     {
         let line = src.get(..simple.span.start).unwrap_or_default().matches('\n').count() + 1;
         // Not read-only: the assignment can not fail.

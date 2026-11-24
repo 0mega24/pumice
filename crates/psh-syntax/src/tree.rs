@@ -233,10 +233,12 @@ pub struct LoopClause {
     pub body: List,
 }
 
-/// A function definition (XCU 2.9.5). `span` runs from the name to the end of the body.
+/// A function definition (XCU 2.9.5). `span` runs from the name, or from the `keyword` `function`,
+/// to the end of the body.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FunctionDefinition {
     pub span: Span,
+    pub keyword: bool,
     pub name: String,
     pub name_span: Span,
     pub body: Box<CompoundCommand>,
@@ -255,10 +257,11 @@ pub struct Redirect {
     pub kind: RedirectKind,
 }
 
-/// The operator and target of a [`Redirect`]. `HereDoc` is `<<` or `<<-` with its body.
+/// The operator and target of a [`Redirect`]. `HereDoc` is `<<` or `<<-` with its body, `HereString` is `<<<`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RedirectKind {
     File(RedirectOp, Word),
+    HereString(Word),
     HereDoc(HereDoc),
 }
 

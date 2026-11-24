@@ -35,7 +35,9 @@ impl Parser<'_> {
             if items.is_empty() {
                 self.skip_space();
                 if self.peek_operator() == Some(Op::LParen) {
-                    return self.function_definition(word).map(Command::Function);
+                    let start = word.span.start;
+                    let function = self.function_definition(start, Some(word), false);
+                    return function.map(Command::Function);
                 }
             }
             assignments &= command_name || is_declaration(&word);
@@ -136,21 +138,27 @@ impl Parser<'_> {
             Some(Op::LessGreat) => Some(RedirectOp::ReadWrite),
             Some(Op::LessAnd) => Some(RedirectOp::DupInput),
             Some(Op::GreatAnd) => Some(RedirectOp::DupOutput),
-            Some(Op::DLess | Op::DLessDash) => None,
+            Some(Op::DLess | Op::DLessDash | Op::TLess) => None,
             _ => return Ok(None),
         };
         let strip_tabs = self.peek_operator() == Some(Op::DLessDash);
+        let here_string = self.peek_operator() == Some(Op::TLess);
         if let Some(operator) = self.peek_operator() {
             self.eat_operator(operator);
         }
         self.alias_word(false, &[])?;
         let Some(target) = self.word()? else {
-            let what = if op.is_some() { "a file name" } else { "a here-document delimiter" };
+            let what = match op {
+                Some(_) => "a file name",
+                None if here_string => "a here-string",
+                None => "a here-document delimiter",
+            };
             return Err(self.expected(what));
         };
         let span = span_of(start, target.span.end);
         let kind = match op {
             Some(op) => RedirectKind::File(op, target),
+            None if here_string => RedirectKind::HereString(target),
             None => RedirectKind::HereDoc(self.here_doc(&target, strip_tabs)),
         };
         Ok(Some(Redirect { span, fd, kind }))

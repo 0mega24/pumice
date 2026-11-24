@@ -29,7 +29,8 @@ const fn failed(special: bool) -> Exec {
     if special { Err(Flow::Error(2)) } else { Ok(2) }
 }
 
-/// A redirection with its word expanded: the file name, or the body of a here-document.
+/// A redirection with its word expanded: the file name, or the body of a here-document or
+/// here-string.
 pub(crate) struct Expanded<'a> {
     redirect: &'a Redirect,
     bytes: Vec<u8>,
@@ -49,6 +50,13 @@ pub(crate) fn expand<'a>(
             let bytes = match &redirect.kind {
                 RedirectKind::HereDoc(doc) => expand_body(sh, src, &doc.body)?,
                 RedirectKind::File(_, word) => expand_single(sh, src, word)?.into_bytes(),
+                RedirectKind::HereString(_) if sh.options.posix => {
+                    report(src, redirect.span.start, "`<<<` is off in posix mode");
+                    return Err(Flow::Fatal(2));
+                }
+                RedirectKind::HereString(word) => {
+                    [expand_single(sh, src, word)?.into_bytes(), b"\n".to_vec()].concat()
+                }
             };
             Ok(Expanded { redirect, bytes })
         })
@@ -203,7 +211,7 @@ fn target(redirect: &Redirect) -> Result<RawFd, ()> {
                 | RedirectOp::DupOutput,
                 _,
             ) => 1,
-            RedirectKind::File(..) | RedirectKind::HereDoc(_) => 0,
+            RedirectKind::File(..) | RedirectKind::HereDoc(_) | RedirectKind::HereString(_) => 0,
         }),
     }
 }
@@ -227,7 +235,7 @@ fn perform(
         }
     };
     match &redirect.kind {
-        RedirectKind::HereDoc(_) => {
+        RedirectKind::HereDoc(_) | RedirectKind::HereString(_) => {
             save(saver, src, offset, fd)?;
             let file = here_file(&expanded.bytes);
             place(src, offset, "here-document", file.and_then(|file| sys::move_fd(file, fd)))
