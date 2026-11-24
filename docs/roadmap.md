@@ -70,3 +70,28 @@ scratch `XDG_CONFIG_HOME`.
 | C5 Completion | `psh.complete` with the fish `complete` features (short, long and old-style flags, flag arguments, static, command and function argument lists, conditions, descriptions, no-files, `wraps`); the file fallback; a menu with descriptions; specs for common commands shipped as Lua files and loaded at first use. | pty tests; redraw budget | C1 |
 | C6 Plugins | the `plugin add\|update\|remove\|list` built-in through `git`; `plugin.lua` manifest; `plugins.lock` (JSON, 0033); `psh.plugin` in `config.lua`; lazy load at the first use of a command, a completion or an event; no binary from a download ever runs (0015). | pty tests with local git repos | C3, C4, C5 |
 | C7 Integrations | starship, zoxide, fzf, direnv, atuin as Lua plugins in the binary, turned on with `psh.use`; no error when the program is missing (0016). Then the M3 exit check: the interactive part of the user's `.zshrc` as a `config.lua` and `.pshrc` (its array and dir stack functions wait for M4). | pty tests with fake programs on `PATH` | C2, C3, C6 |
+
+## M4 slices
+
+B0 comes first: it gives every other slice its suite and the `--posix` switch. B1 is next: arrays and
+`local` change the variable store, and most other slices use them. Then B2, B3, Z1 and Z2 can run at
+the same time (four workers). B2 and B3 both change `psh-syntax`: the second one merges `main` before
+its parser work. Z3 comes after Z2 (it adds options to the `setopt` table), K1 after B2, K2 after all
+others. L2 and L3 must not change the result of a valid POSIX script (0008). Brace expansion and `**`
+do: they are on by default, and off with `--posix` or when psh runs as `sh` (0034, written in B0).
+`--posix` turns off L2, L3 and `|>`. Each feature that `--posix`
+turns off has a suite case for the off state.
+
+| Slice | Scope | Proof | Needs |
+|---|---|---|---|
+| B0 Suites | The bash parts of the Oils spec tests as a pinned flake input (0008); a runner like `tests/posix/run.sh` with a target list (each file assigned to one slice) and a skip list; `tests/l3/` with own zsh cases, expected output recorded from zsh; `--posix`; 0034. | `make l2` and `make l3` print a pass rate per slice | |
+| B1 Arrays and scope | Indexed and associative arrays (0-based): `a=(...)`, `a[i]=v`, `a+=(...)`, `${a[@]}`, `${a[*]}`, `${a[i]}`, `${#a[@]}`, `${!a[@]}`, `unset 'a[i]'`; `local`; the `declare` and `typeset` subset (`-a -A -i -r -x -g -p -f`); `source`. | B1 files of the L2 list | B0 |
+| B2 Tests and arithmetic | `[[ ]]` (patterns, `=~` and `BASH_REMATCH`, `-v`, `<` and `>`, `&&`, `\|\|`, `!`); `(( ))`; `let`; `for (( ; ; ))`; `declare -i` assignment. | B2 files of the L2 list | B1 |
+| B3 Expansions | Brace expansion; `${v//a/b}`, `${v/#a/b}`, `${v/%a/b}`; `${v:o:l}`; `${v^}`, `${v^^}`, `${v,,}`; `${!name}`; `<<<`; `<( )` and `>( )`; the `function` keyword; the `shopt` subset (`nullglob`, `dotglob`, `globstar`, `nocaseglob`). | B3 files of the L2 list | B1 |
+| Z1 Globs | `**/`; glob qualifiers: file type (`.` `/` `@` `*`), `N`, sort (`on` `om` `oL`, `O...`), range (`[n]`, `[n,m]`). | L3 glob cases | B1 |
+| Z2 Parameters and options | `setopt` and `unsetopt` on one option table with `set -o` and `shopt`; parameter flags (`j` `s` `f` `F` `U` `L` `k` `v` `@` `q` `Q`); `print` with `-r -n -l -P` (`-P` uses the prompt escapes of C2); AUTO_CD. | L3 cases | B1 |
+| Z3 Dir stack | `pushd`, `popd`, `dirs` (`-v -c -l -p`); `cd -N` and `cd +N`; AUTO_PUSHD, PUSHD_IGNORE_DUPS, PUSHD_SILENT, PUSHD_MINUS, PUSHD_TO_HOME; `hash -d` and `~name`. | L3 cases; the dir stack file of the L2 list | Z2 |
+| K1 Bash completion | `complete` and `compgen` (`-F -W -C -A`, the `-o` subset that bash-completion uses); `COMP_WORDS`, `COMP_CWORD`, `COMP_LINE`, `COMP_POINT`, `COMPREPLY`; the menu calls a bash completion function for a command that has no Lua spec. | pty tests with nvm's completion | B2 |
+| K2 Compat corpus | nvm.sh, bash-completion, asdf, sdkman and the conda hook as a pinned flake input (0019); each one loads, and its main commands run offline. Then the M4 exit check: the whole `.zshrc` (arrays, `[[ ]]`, `(( ))`, the dir stack functions) runs in psh with no workaround; the first prompt stays in the 0017 budget. | `make compat`; the bench | all others |
+
+Not in M4: `extglob`, `coproc`, `mapfile`, `select`, zsh modules, `zle` widgets.
