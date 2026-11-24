@@ -365,6 +365,9 @@ fn command(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
             result => result,
         };
     }
+    if sh.commands.contains(name) {
+        return crate::lua::command(sh, name, args.get(1..).unwrap_or_default());
+    }
     let program = if default_path {
         let path = search::default_search(sh, name);
         program_at(sh, args, path)

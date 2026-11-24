@@ -631,6 +631,7 @@ const LUA_ROWS: &[Row] = &[
             ("", "$ "),
             ("echo in | hi a b; echo s$?\r", "\r\nhi a,b in\r\ns3\r\n"),
             ("echo abc | up | cat; up </dev/null >o; echo s$?\r", "\r\nABC\r\ns0\r\n"),
+            ("echo in | command hi a; echo s$?\r", "\r\nhi a in\r\ns3\r\n"),
             ("bad; echo s$?\r", "config.lua:3: oops\r\ns1\r\n"),
             ("f() { echo func; }; f\r", "\r\nfunc\r\n"),
         ],
