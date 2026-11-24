@@ -658,6 +658,13 @@ const LUA_ROWS: &[Row] = &[
         &[("", "$ "), ("echo \"$(printf x)\"\r", "\r\nx\r\n$ ")],
         0,
     ),
+    // A command that a hook runs does not change `$?` of the command of the user.
+    (
+        "for _, e in ipairs { 'prompt', 'pre_exec', 'post_exec' } do\n\
+         psh.hook(e, function() psh.run('true') end) end",
+        &[("", "$ "), ("false\r", "$ "), ("echo s$?\r", "\r\ns1\r\n")],
+        0,
+    ),
     // A hook that gives `false` keeps the line out of the history.
     (
         "psh.hook('history_add', function(l) return not l:find('secret') end)",

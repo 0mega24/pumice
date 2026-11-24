@@ -171,12 +171,15 @@ pub(crate) fn fire(
         return Ok(true);
     }
     let leave = Cell::new(None);
+    // A command that the hook runs does not change `$?` of the one of the user.
+    let status = sh.status;
     let result = enter(sh, &leave, |lua| {
         let host: Table = lua.named_registry_value(HOST)?;
         let mut args = args.into_lua_multi(lua)?;
         args.push_front(event.into_lua(lua)?);
         host.get::<Function>("fire")?.call::<bool>(args)
     });
+    sh.status = status;
     if let Some(flow) = leave.get() {
         return Err(flow);
     }
