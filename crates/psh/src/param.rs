@@ -168,6 +168,9 @@ fn values<'a>(sh: &'a Shell, param: &Parameter, key: Option<&Key>) -> Vec<Cow<'a
     value.values().into_iter().map(Cow::from).collect()
 }
 
+/// A change of one value by a flag.
+type Change = fn(&[u8]) -> Vec<u8>;
+
 /// The flags of `${(flags)name}` on `values`: join, then split, then case, then quotes.
 fn apply_flags<'a>(
     flags: &[ParamFlag],
@@ -200,7 +203,7 @@ fn apply_flags<'a>(
         values = vec![Cow::Owned(values.join(sep))];
     }
     // The case and the quotes in a fixed order: `Qq` and `qQ` are the same, as in zsh.
-    let passes: [(ParamFlag, fn(&[u8]) -> Vec<u8>); 4] = [
+    let passes: [(ParamFlag, Change); 4] = [
         // shortcut: ASCII letters only, when a user needs more.
         (ParamFlag::Upper, <[u8]>::to_ascii_uppercase),
         (ParamFlag::Lower, <[u8]>::to_ascii_lowercase),
