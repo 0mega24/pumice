@@ -248,7 +248,9 @@ fn is_at(param: &Parameter) -> bool {
 /// True for `$@` and `$*` without a modifier. The other forms use the joined value of
 /// `Shell::param`.
 fn is_positional_list(param: &Parameter) -> bool {
-    matches!(param.modifier, Modifier::Plain) && matches!(param.name.as_str(), "@" | "*")
+    matches!(param.modifier, Modifier::Plain)
+        && param.flags.is_empty()
+        && matches!(param.name.as_str(), "@" | "*")
 }
 
 /// Appends the values of `$@` (`at`) or `$*` (XCU 2.5.2), or of an array. Where a word is one

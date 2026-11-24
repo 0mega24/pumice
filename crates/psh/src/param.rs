@@ -127,6 +127,9 @@ const fn is_list(param: &Parameter) -> bool {
 /// the list of its elements.
 fn values<'a>(sh: &'a Shell, param: &Parameter, key: Option<&Key>) -> Vec<Cow<'a, [u8]>> {
     let name = param.name.as_bytes();
+    if !param.flags.is_empty() && matches!(name, b"@" | b"*") {
+        return sh.positional.iter().map(|arg| Cow::Borrowed(arg.as_slice())).collect();
+    }
     let array = param.subscript.is_none() && !param.flags.is_empty() && sh.vars.contains_key(name);
     if param.subscript.is_none() && !array {
         return sh.param(&param.name).into_iter().collect();
