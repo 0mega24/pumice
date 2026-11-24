@@ -168,3 +168,18 @@ fn qualifiers_recursion_and_options() {
         assert_eq!(dir.show(pattern, flags), want, "{pattern} with {flags:?}");
     }
 }
+
+#[test]
+fn repeated_recursion_is_fast() {
+    let dir = Scratch::new("deep");
+    let mut folder = dir.0.clone();
+    for _ in 0..12 {
+        folder.push("d");
+        std::fs::create_dir_all(&folder).expect("create folder");
+        std::fs::write(folder.join("x"), "").expect("create file");
+    }
+    let start = std::time::Instant::now();
+    let found = dir.show(&format!("{}x", "**/".repeat(12)), "");
+    assert!(start.elapsed() < std::time::Duration::from_secs(1), "took {:?}", start.elapsed());
+    assert_eq!(found.split(' ').count(), 12);
+}
