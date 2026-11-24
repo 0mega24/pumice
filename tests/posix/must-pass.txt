@@ -530,3 +530,4 @@ ext/process-sub
 ext/regex
 ext/indirect-data
 ext/expand-order
+ext/process-sub-fd
