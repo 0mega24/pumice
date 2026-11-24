@@ -1,4 +1,4 @@
-use super::{OVERFLOW, eval};
+use super::{OVERFLOW, nested};
 use crate::shell::Shell;
 
 #[test]
@@ -155,16 +155,16 @@ fn table() {
             sh.set_var(name.as_bytes(), value.as_bytes().to_vec()).expect("set");
         }
         sh.vars.get_mut(&b"ro"[..]).expect("ro").readonly = true;
-        assert_eq!(eval(&mut sh, expr.as_bytes()), want, "{expr:?}");
+        assert_eq!(nested(&mut sh, expr.as_bytes(), 0, false), want, "{expr:?}");
     }
 }
 
 #[test]
 fn a_side_that_is_not_taken_does_not_assign() {
     let mut sh = Shell::default();
-    assert_eq!(eval(&mut sh, b"0 && (x = 5)"), Ok(0));
+    assert_eq!(nested(&mut sh, b"0 && (x = 5)", 0, false), Ok(0));
     assert_eq!(sh.var(b"x"), None);
-    assert_eq!(eval(&mut sh, b"1 ? (y = 6) : (z = 7)"), Ok(6));
+    assert_eq!(nested(&mut sh, b"1 ? (y = 6) : (z = 7)", 0, false), Ok(6));
     assert_eq!((sh.var(b"y"), sh.var(b"z")), (Some(&b"6"[..]), None));
 }
 
@@ -175,7 +175,7 @@ fn the_l2_forms_are_off_in_posix_mode() {
     sh.set_var(b"n", b"5".to_vec()).expect("set");
     sh.set_var(b"e", b"1+2".to_vec()).expect("set");
     for expr in ["n++", "1, 2", "(1, 2)", "2 ** 3", "16#f", "e", "n[0]", "\"1\""] {
-        assert!(eval(&mut sh, expr.as_bytes()).is_err(), "{expr}");
+        assert!(nested(&mut sh, expr.as_bytes(), 0, false).is_err(), "{expr}");
     }
-    assert_eq!(eval(&mut sh, b"--n + n--1"), Ok(11), "a sign and an operator");
+    assert_eq!(nested(&mut sh, b"--n + n--1", 0, false), Ok(11), "a sign and an operator");
 }

@@ -641,6 +641,11 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
                     [only] if assignment.is_scalar() && !assignment.append => {
                         argv.push([name, b"=", &only.value].concat());
                     }
+                    _ if argv.first().is_some_and(|command| command == b"let") => {
+                        let values: Vec<_> = items.iter().map(|i| i.value.as_slice()).collect();
+                        let op: &[u8] = if assignment.append { b"+=(" } else { b"=(" };
+                        argv.push([name, op, &values.join(&b' '), b")"].concat());
+                    }
                     _ => {
                         arrays.push((argv.len(), assignment, items));
                         argv.push(name.to_vec());

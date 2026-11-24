@@ -365,7 +365,8 @@ fn let_(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     }
     let mut value = Some(0);
     for arg in args {
-        value = arith::checked(sh, src, offset, arg)?;
+        let result = arith::integer(sh, arg, true);
+        value = arith::checked(src, offset, result)?;
         if value.is_none() {
             break;
         }

@@ -127,7 +127,7 @@ fn append_pieces(
     (quoted, mode): (bool, Mode),
     words: &mut Words,
 ) -> Result<(), Flow> {
-    let inner = if mode == Mode::Single { Mode::Single } else { Mode::Pieces };
+    let inner = if mode == Mode::Fields { Mode::Pieces } else { mode };
     for (index, piece) in expand_operand(sh, src, word, (inner, quoted))?.iter().enumerate() {
         if index > 0 {
             words.done.push(std::mem::take(&mut words.field));

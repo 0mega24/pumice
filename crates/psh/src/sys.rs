@@ -751,20 +751,26 @@ pub(crate) fn file_cmp(op: &[u8], left: &[u8], right: &[u8]) -> bool {
 }
 
 /// The first match of the POSIX extended regular expression `pattern` in `text`: the whole match and
-/// then its `groups`, which are empty when they match nothing. Empty when there is no match, and
-/// `None` when `pattern` is bad.
-pub(crate) fn regex_match(pattern: &[u8], groups: usize, text: &[u8]) -> Option<Vec<Vec<u8>>> {
-    let (pattern, subject) = (CString::new(pattern).ok()?, CString::new(text).ok()?);
-    let mut regex = std::mem::MaybeUninit::uninit();
-    let mut matches = vec![nix::libc::regmatch_t { rm_so: -1, rm_eo: -1 }; groups + 1];
+/// then its groups, which are empty when they match nothing. Empty when there is no match, and
+/// `None` when `pattern` is bad. A NUL ends both.
+pub(crate) fn regex_match(pattern: &[u8], text: &[u8]) -> Option<Vec<Vec<u8>>> {
+    let until_nul = |bytes: &[u8]| CString::new(bytes.split(|b| *b == 0).next()?).ok();
+    let (pattern, subject) = (until_nul(pattern)?, until_nul(text)?);
+    let mut regex = std::mem::MaybeUninit::<nix::libc::regex_t>::uninit();
+    let none = nix::libc::regmatch_t { rm_so: -1, rm_eo: -1 };
+    let mut matches = Vec::new();
     #[expect(unsafe_code, reason = "nix has no regular expressions")]
     // SAFETY: both strings end with a NUL. `regex` is read only after regcomp has set it, and freed
-    // one time. regexec writes at most `matches.len()` items.
+    // one time. The libc crate hides `re_nsub`, the number of groups: it is the first word of the
+    // `regex_t` of musl and the seventh of that of glibc, which both are part of the ABI. regexec
+    // writes at most `matches.len()` items.
     let status = unsafe {
         let flags = nix::libc::REG_EXTENDED;
         if nix::libc::regcomp(regex.as_mut_ptr(), pattern.as_ptr(), flags) != 0 {
             return None;
         }
+        let word = if cfg!(target_env = "musl") { 0 } else { 6 };
+        matches.resize(regex.as_ptr().cast::<usize>().add(word).read() + 1, none);
         let (len, out) = (matches.len(), matches.as_mut_ptr());
         let status = nix::libc::regexec(regex.as_ptr(), subject.as_ptr(), len, out, 0);
         nix::libc::regfree(regex.as_mut_ptr());

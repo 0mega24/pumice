@@ -44,6 +44,15 @@ pub(crate) struct Pattern {
 impl Pattern {
     /// Compiles `field`. A byte with the origin `Quoted` is a plain byte.
     pub(crate) fn new(field: &Field) -> Self {
+        Self::compile(field, false)
+    }
+
+    /// As [`Self::new`], for `[[ ]]`.
+    pub(crate) fn test(field: &Field) -> Self {
+        Self::compile(field, true)
+    }
+
+    fn compile(field: &Field, test: bool) -> Self {
         let (bytes, origin) = field.parts();
         let chars: Vec<(u8, bool)> =
             bytes.iter().zip(origin).map(|(&b, &o)| (b, o != Origin::Quoted)).collect();
@@ -52,13 +61,16 @@ impl Pattern {
         while let Some(&(b, special)) = chars.get(i) {
             i += 1;
             items.push(match (b, special) {
-                // A backslash that came from an expansion escapes the next byte (XCU 2.13.1).
+                // A backslash that came from an expansion escapes the next byte (XCU 2.13.1), in
+                // `[[ ]]` not a quoted special one (bash).
                 (b'\\', true) => match chars.get(i) {
-                    Some(&(next, _)) => {
+                    Some(&(next, unquoted))
+                        if unquoted || !test || !b"-.:=()*?[]|!^#%\\".contains(&next) =>
+                    {
                         i += 1;
                         Item::Byte(next)
                     }
-                    None => Item::Byte(b),
+                    _ => Item::Byte(b),
                 },
                 (b'*', true) => Item::Star,
                 (b'?', true) => Item::Any,
@@ -107,30 +119,31 @@ impl Pattern {
     }
 }
 
-/// The POSIX extended regular expression of `field`, the right side of `=~`, and the number of its
-/// groups. A quoted byte is literal; in a bracket expression it needs no backslash (bash).
-pub(crate) fn regex(field: &Field) -> (Vec<u8>, usize) {
+/// The POSIX extended regular expression of `field`, the right side of `=~`. A quoted byte is
+/// literal; in a bracket expression it needs no backslash (bash).
+pub(crate) fn regex(field: &Field) -> Vec<u8> {
     let (bytes, origin) = field.parts();
+    // A `!` does not reverse a set here.
     let chars: Vec<(u8, bool)> =
-        bytes.iter().zip(origin).map(|(&b, &o)| (b, o != Origin::Quoted)).collect();
-    let (mut out, mut groups) = (Vec::new(), 0);
+        bytes.iter().zip(origin).map(|(&b, &o)| (b, o != Origin::Quoted && b != b'!')).collect();
+    let quoted = |c: &(u8, bool)| !c.1 && b".[]()*+?{}|^$\\".contains(&c.0);
+    let mut out = Vec::new();
     let mut i = 0;
     while let Some(&(b, special)) = chars.get(i) {
         let set = chars.get(i + 1..).filter(|_| special && b == b'[').and_then(parse_set);
         // A set, or a backslash from an expansion and its byte, stay as they are.
         let len = match set {
             Some((_, used)) => 1 + used,
-            None if special && b == b'\\' => 2,
+            None if special && b == b'\\' && !chars.get(i + 1).is_some_and(quoted) => 2,
             None => 1,
         };
-        if !special && b".[]()*+?{}|^$\\".contains(&b) {
+        if quoted(&(b, special)) {
             out.push(b'\\');
         }
-        groups += usize::from(special && b == b'(');
         out.extend(bytes.iter().skip(i).take(len));
         i += len;
     }
-    (out, groups)
+    out
 }
 
 /// Parses a bracket expression. `chars` starts after the `[`. Returns the set and the number of

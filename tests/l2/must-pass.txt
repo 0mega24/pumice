@@ -330,6 +330,7 @@ here-doc/032
 here-doc/035
 here-doc/036
 let/001
+let/002
 regex/001
 regex/002
 regex/003

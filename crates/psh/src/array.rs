@@ -2,9 +2,9 @@
 
 use psh_syntax::{ArrayItem, Assignment, AssignmentValue, Word};
 
-use crate::arith;
+use crate::arith::{self, BAD_SUBSCRIPT, NOT_SET, Num};
 use crate::expand::{Mode, expand, expand_assignment, expand_operand};
-use crate::shell::{Flow, Key, Refused, Shell, Value, report};
+use crate::shell::{Flow, Key, Refused, Shell, Value, is_name, report};
 
 /// An expanded item of an array literal, or the value of another assignment.
 pub(crate) struct Item {
@@ -120,6 +120,23 @@ fn subscript_text(sh: &mut Shell, src: &str, word: &Word) -> Result<Vec<u8>, Flo
     Ok(field.unwrap_or_default().into_bytes())
 }
 
+/// The subscript at the start of `text`, which is data: expanded and with its quotes removed, and
+/// its length with the `]`. Data is never run as code, so only `$name` and `${name}` expand in it, and
+/// only with `live`; another expansion is an error.
+pub(crate) fn data_subscript(sh: &mut Shell, text: &[u8], live: bool) -> Num<(Vec<u8>, usize)> {
+    let text = std::str::from_utf8(text).map_err(|_| BAD_SUBSCRIPT)?;
+    let (word, len) = psh_syntax::parse_subscript(text).ok_or(BAD_SUBSCRIPT)?;
+    let source = text.get(..len).unwrap_or_default();
+    let name = |rest: &str| rest.split_once('}').is_some_and(|(name, _)| is_name(name.as_bytes()));
+    let code =
+        source.contains("$(") || source.contains('`') || !source.split("${").skip(1).all(name);
+    if code {
+        return Err(BAD_SUBSCRIPT);
+    }
+    let key = if live { subscript_text(sh, text, &word).map_err(|_| NOT_SET)? } else { Vec::new() };
+    Ok((key, len))
+}
+
 /// The index after the last element of `name`, or `None` for an associative array.
 fn length(sh: &Shell, name: &[u8]) -> Option<usize> {
     match sh.vars.get(name).and_then(|var| var.value.as_ref()) {
@@ -148,7 +165,7 @@ fn resolve(
     let key = if length(sh, name.as_bytes()).is_none() {
         (!text.is_empty()).then_some(Key::Name(text))
     } else {
-        let index = arith::integer(sh, &text).map_err(|message| {
+        let index = arith::integer(sh, &text, false).map_err(|message| {
             report(src, offset, message);
             Flow::Fatal(2)
         })?;

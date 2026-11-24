@@ -12,7 +12,7 @@ pub(super) struct Nesting {
 }
 
 impl Nesting {
-    /// Takes the next character. True when it is outside all of them.
+    /// Takes the next character. True when it is outside all of them, or opens one.
     // shortcut: the `)` of a `case` pattern in `$(..)` closes it; upgrade when a script needs it.
     pub(super) fn outside(&mut self, c: char) -> bool {
         let last = std::mem::replace(&mut self.last, c);
@@ -35,7 +35,7 @@ impl Nesting {
             (None | Some(')'), '#') if last.is_whitespace() => Some('\n'),
             _ => None,
         });
-        top.is_none() && self.closers.is_empty()
+        top.is_none()
     }
 }
 

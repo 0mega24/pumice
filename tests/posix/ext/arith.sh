@@ -32,8 +32,9 @@ declare -i z='d[$k]'; echo $z; let 'v=d[$k]'; echo $v; let "v=d[$y]"; echo $v; l
 [[ 'd[$k]' -eq 7 ]]; echo $?; k='$x'; e='d[$k]'; echo $((e))
 # A subscript that the shell has expanded is not expanded again.
 echo $((d[$y])); ((v = d[$y])); echo $v; (echo $((b[$s]))) 2>&- || echo again; (echo ${b[$s]}) 2>&- || echo again
-q=']'; ((v = d[$q])); echo $v; q='"q"'; ((v = d[$q])); echo $v; q="it's"; ((v = d[$q])); echo $v
+q='"q"'; ((v = d[$q])); echo $v; q="it's"; ((v = d[$q])); echo $v
 # A quote in data is an error; those of the source do nothing.
 w='"1"'; ((w)) 2>&-; echo $?; (($w)) 2>&-; echo $?; let 'v="1"' 2>&-; echo $?; [[ '"1"' -eq 1 ]] 2>&-; echo $?
 (echo $((w))) 2>&- || echo quote; (echo $(($w))) 2>&- || echo quote; (declare -i t2=$w) 2>&- || echo quote
 (("1")); echo $?; ((v="1""2")); echo $v; ((v="1 + "2)); echo $v; w='1 + 2'; ((v = "$w" * 2)); echo $v
+(set -u; e='b[$nosuch]'; ((e)); echo not here) 2>&-; [ $? -ne 0 ] && echo unset

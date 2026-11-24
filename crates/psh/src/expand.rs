@@ -18,6 +18,9 @@ pub(crate) enum Mode {
     /// and pattern words: one field. Its origins stay for the pattern matcher.
     Single,
 
+    /// As [`Self::Single`], for `[[ ]]`: `$@` is joined with spaces (bash).
+    Test,
+
     /// For the word of `${v-word}` and `${v+word}`: the fields of `Fields` before field splitting,
     /// so that `"$@"` in the word keeps its field breaks.
     Pieces,
@@ -262,8 +265,8 @@ pub(crate) fn push_list(
     words: &mut Words,
 ) {
     let origin = origin(quoted);
-    if mode == Mode::Single || (quoted && !at) {
-        let separator = match sh.var(b"IFS") {
+    if matches!(mode, Mode::Single | Mode::Test) || (quoted && !at) {
+        let separator = match sh.var(b"IFS").filter(|_| !at || mode != Mode::Test) {
             None => b" ",
             Some(ifs) => ifs.get(..1).unwrap_or_default(),
         };

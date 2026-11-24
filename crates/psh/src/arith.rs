@@ -1,5 +1,7 @@
 //! Arithmetic expansion (XCU 2.6.4), `(( ))` and `let`.
 
+use psh_syntax::WordPart;
+
 use crate::array;
 use crate::expand::expand_body;
 use crate::shell::{Flow, Key, Shell, Value, report};
@@ -13,17 +15,23 @@ pub(crate) fn expand(
     text: &str,
 ) -> Result<Vec<u8>, Flow> {
     let expr = expand_text(sh, src, offset, text)?;
-    let value = integer(sh, &expr).or_else(|message| fail(src, offset, &message))?;
+    let value = integer(sh, &expr, false).or_else(|message| fail(src, offset, &message))?;
     Ok(value.to_string().into_bytes())
 }
 
-/// The expression `text` after its expansions.
+/// The expression `text` after its expansions. Its double quotes do nothing outside posix mode (bash).
 fn expand_text(sh: &mut Shell, src: &str, offset: usize, text: &str) -> Result<Vec<u8>, Flow> {
-    if !text.contains(['$', '`', '\\']) {
+    let quotes = !sh.options.posix && text.contains('"');
+    if !quotes && !text.contains(['$', '`', '\\']) {
         return Ok(text.into());
     }
-    let word = psh_syntax::parse_arithmetic(text)
+    let mut word = psh_syntax::parse_arithmetic(text)
         .or_else(|err| fail(src, offset, &format!("arithmetic expression: {}", err.message)))?;
+    for part in &mut word.parts {
+        if let WordPart::Literal(_, literal) = part {
+            literal.retain(|c| !quotes || c != '"');
+        }
+    }
     // The spans of `word` are offsets into `text`. As in double quotes: no tilde expansion.
     expand_body(sh, text, &word.parts)
 }
@@ -38,12 +46,13 @@ pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, text: &str) -> C
         return fail(src, offset, "`((` is off in posix mode");
     }
     let expr = expand_text(sh, src, offset, text)?;
-    checked(sh, src, offset, &expr)
+    let value = integer(sh, &expr, false);
+    checked(src, offset, value)
 }
 
-/// As [`integer`], for a command. The error of `set -u` ends the shell (XCU 2.14 `set`).
-pub(crate) fn checked(sh: &mut Shell, src: &str, offset: usize, expr: &[u8]) -> Checked {
-    match integer(sh, expr) {
+/// The result of [`integer`] for a command. The error of `set -u` ends the shell (XCU 2.14 `set`).
+pub(crate) fn checked(src: &str, offset: usize, value: Result<i64, String>) -> Checked {
+    match value {
         Ok(value) => Ok(Some(value)),
         Err(message) if message.split(": ").nth(1) == Some(NOT_SET) => fail(src, offset, &message),
         Err(message) => {
@@ -53,10 +62,12 @@ pub(crate) fn checked(sh: &mut Shell, src: &str, offset: usize, expr: &[u8]) -> 
     }
 }
 
-/// The value of the expression `expr`, which is expanded already, or a message.
-pub(crate) fn integer(sh: &mut Shell, expr: &[u8]) -> Result<i64, String> {
+/// The value of the expression `expr`, or a message. It is `data`, or expanded already: in data the
+/// subscripts are expanded.
+pub(crate) fn integer(sh: &mut Shell, expr: &[u8], data: bool) -> Result<i64, String> {
     let shown = String::from_utf8_lossy(expr);
-    eval(sh, expr).map_err(|message| format!("arithmetic expression: {message}: \"{shown}\""))
+    nested(sh, expr, 0, data)
+        .map_err(|message| format!("arithmetic expression: {message}: \"{shown}\""))
 }
 
 fn fail<T>(src: &str, offset: usize, message: &str) -> Result<T, Flow> {
@@ -90,20 +101,17 @@ const SINGLE: &[u8] = b"*/%+-<>&^|=?:!~(),";
 /// The limit for the nesting of an expression, so that data can not use up the stack.
 const MAX_DEPTH: usize = 256;
 
-const NOT_SET: &str = "parameter not set";
+pub(crate) const BAD_SUBSCRIPT: &str = "bad array subscript";
+pub(crate) const NOT_SET: &str = "parameter not set";
 const OVERFLOW: &str = "arithmetic overflow";
 const NO_OPERAND: &str = "syntax error: operand expected";
 
-type Num = Result<i64, &'static str>;
+pub(crate) type Num<T = i64> = Result<T, &'static str>;
 
-/// Evaluates the expression `expr`. Assignments in it change the variables of `sh`.
-fn eval(sh: &mut Shell, expr: &[u8]) -> Num {
-    nested(sh, expr, 0)
-}
-
-/// [`eval`], `depth` levels deep in another expression.
-fn nested(sh: &mut Shell, expr: &[u8], depth: usize) -> Num {
-    let mut p = Parser { sh, src: expr, pos: 0, start: 0, live: true, depth };
+/// Evaluates the expression `expr`, `depth` levels deep in another one. Assignments in it change the
+/// variables of `sh`. For `data` see [`integer`].
+fn nested(sh: &mut Shell, expr: &[u8], depth: usize, data: bool) -> Num {
+    let mut p = Parser { sh, src: expr, pos: 0, start: 0, live: true, depth, data };
     p.skip_blanks();
     if p.pos == expr.len() {
         return Ok(0);
@@ -126,6 +134,9 @@ struct Parser<'a> {
 
     /// The nesting, also of the expressions around this one.
     depth: usize,
+
+    /// The expression is data, see [`integer`].
+    data: bool,
 }
 
 /// A variable, or with a key an element. An empty name as the key is a bad subscript.
@@ -135,11 +146,8 @@ struct Place<'a> {
 }
 
 impl<'a> Parser<'a> {
-    /// Skips blanks, and the double quotes of `"$x"`, which do nothing here (bash).
     fn skip_blanks(&mut self) {
-        let quote = !self.sh.options.posix;
-        let blank = |b: &&u8| matches!(b, b' ' | b'\t' | b'\n') || quote && **b == b'"';
-        self.pos += self.rest().iter().take_while(blank).count();
+        self.pos += self.rest().iter().take_while(|b| matches!(b, b' ' | b'\t' | b'\n')).count();
     }
 
     /// The operator at the cursor after blanks, not consumed. Empty when there is none.
@@ -338,26 +346,33 @@ impl<'a> Parser<'a> {
         if self.sh.options.posix || !self.rest().starts_with(b"[") {
             return Ok(Place { name, key: None });
         }
-        let mut open = 0_usize;
-        let close = self.rest().iter().position(|b| {
-            open += usize::from(*b == b'[');
-            open -= usize::from(*b == b']');
-            open == 0
-        });
-        let close = close.ok_or("syntax error: missing \"]\"")?;
-        let text = self.rest().get(1..close).unwrap_or_default();
-        self.pos += close + 1;
+        self.pos += 1;
+        let expanded;
+        let (text, len) = if self.data {
+            expanded = array::data_subscript(self.sh, self.rest(), self.live)?;
+            (expanded.0.as_slice(), expanded.1)
+        } else {
+            let mut open = 1_usize;
+            let close = self.rest().iter().position(|b| {
+                open += usize::from(*b == b'[');
+                open -= usize::from(*b == b']');
+                open == 0
+            });
+            let close = close.ok_or("syntax error: missing \"]\"")?;
+            (self.rest().get(..close).unwrap_or_default(), close + 1)
+        };
+        self.pos += len;
         let value = self.sh.vars.get(name).and_then(|var| var.value.as_ref());
         let key = if matches!(value, Some(Value::Assoc(_))) {
-            // shortcut: a key with an odd `]`, or in quotes that are data, is misread; upgrade when
-            // an expression has the origin of its bytes, as a field has.
-            let inner = |quote: &[u8]| text.strip_prefix(quote)?.strip_suffix(quote);
-            let key = inner(b"\"").or_else(|| inner(b"'")).unwrap_or(text);
+            // shortcut: a key with an odd `]`, or in single quotes that are data, is misread; upgrade
+            // when an expression has the origin of its bytes, as a field has.
+            let inner = text.strip_prefix(b"'").and_then(|key| key.strip_suffix(b"'"));
+            let key = inner.filter(|_| !self.data).unwrap_or(text);
             Some(Key::Name(key.to_vec()))
-        } else if text.is_empty() {
+        } else if len == 1 {
             return Err(NO_OPERAND);
         } else if self.live {
-            let index = nested(self.sh, text, self.depth)?;
+            let index = nested(self.sh, text, self.depth, false)?;
             array::index_key(self.sh, name, index).or(Some(Key::Name(Vec::new())))
         } else {
             None
@@ -388,7 +403,7 @@ impl<'a> Parser<'a> {
             Err(message) if self.sh.options.posix => Err(message),
             Err(_) => {
                 let text = text.to_vec();
-                nested(self.sh, &text, self.depth)
+                nested(self.sh, &text, self.depth, true)
             }
         }
     }
@@ -399,7 +414,7 @@ impl<'a> Parser<'a> {
             return Ok(0);
         }
         if matches!(&place.key, Some(Key::Name(name)) if name.is_empty()) {
-            return Err("bad array subscript");
+            return Err(BAD_SUBSCRIPT);
         }
         self.sh
             .set_element(place.name, place.key.clone(), false, value.to_string().into_bytes())

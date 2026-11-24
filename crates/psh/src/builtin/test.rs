@@ -3,10 +3,10 @@
 
 use std::os::fd::RawFd;
 
-use psh_syntax::{Test, parse_subscript};
+use psh_syntax::{Test, Word};
 
-use crate::expand::{Mode, expand_operand, expand_single};
-use crate::field::Field;
+use crate::expand::{Mode, expand};
+use crate::field::{Field, Origin};
 use crate::pattern::{Pattern, regex};
 use crate::shell::{Flow, Key, Shell, Value, is_name, report};
 use crate::{arith, array, sys};
@@ -162,9 +162,8 @@ fn unary(sh: &mut Shell, letter: u8, arg: &[u8], quoted: bool) -> Truth {
     })
 }
 
-/// `-v`: true for a set variable, positional parameter or element. With `quoted` (`test`), the
-/// subscript still has its quotes and its `$name`. The operand can be data, which is never run as
-/// code, so a substitution in it is an error.
+/// `-v`: true for a set variable, positional parameter or element. With `quoted` (`test`, and `[[ ]]`
+/// when the `[` is not from the source) the subscript is data, see [`array::data_subscript`].
 fn is_set(sh: &mut Shell, operand: &[u8], quoted: bool) -> Truth {
     let text = String::from_utf8_lossy(operand);
     let Some((name, rest)) = text.split_once('[') else {
@@ -182,16 +181,17 @@ fn is_set(sh: &mut Shell, operand: &[u8], quoted: bool) -> Truth {
     }
     let mut key = subscript.as_bytes().to_vec();
     if quoted {
-        let bad = || format!("{text}: bad array subscript");
-        let code = ["$(", "${", "`"].iter().any(|code| subscript.contains(code));
-        let word = parse_subscript(rest).filter(|_| !code).ok_or_else(bad)?;
-        let field = expand_operand(sh, rest, &word, (Mode::Single, true)).map_err(|_| bad())?;
-        key = field.into_iter().flat_map(Field::into_bytes).collect();
+        let found = array::data_subscript(sh, rest.as_bytes(), true);
+        let (expanded, len) = found.map_err(|message| format!("{text}: {message}"))?;
+        if len < rest.len() {
+            return Ok(false);
+        }
+        key = expanded;
     }
     let key = if assoc {
         Some(Key::Name(key))
     } else {
-        let index = arith::integer(sh, &key)?;
+        let index = arith::integer(sh, &key, false)?;
         array::index_key(sh, name, index)
     };
     Ok(key.is_some_and(|key| sh.element(name, &key).is_some()))
@@ -219,6 +219,11 @@ fn compare(op: &[u8], lhs: i64, rhs: i64) -> bool {
     }
 }
 
+/// The field of a word in `[[ ]]`.
+fn operand(sh: &mut Shell, src: &str, word: &Word) -> Result<Field, Flow> {
+    Ok(expand(sh, src, word, Mode::Test)?.pop().unwrap_or_default())
+}
+
 /// The result of `[[ test ]]`. An error in it is reported, and is [`Flow::Error`]: it fails the
 /// command only.
 pub(crate) fn conditional(
@@ -244,21 +249,23 @@ pub(crate) fn conditional(
             return Ok(false);
         }
         Test::Not(inner) => return Ok(!conditional(sh, src, offset, inner)?),
-        Test::Word(word) => return Ok(!expand_single(sh, src, word)?.parts().0.is_empty()),
+        Test::Word(word) => return Ok(!operand(sh, src, word)?.parts().0.is_empty()),
         Test::Unary(letter, word) => {
-            let arg = expand_single(sh, src, word)?.into_bytes();
+            let arg = operand(sh, src, word)?;
+            let (bytes, origin) = arg.parts();
+            let open = bytes.iter().zip(origin).find(|(b, _)| **b == b'[');
+            let quoted = open.is_some_and(|(_, from)| *from != Origin::Literal);
             let letter = u8::try_from(*letter).unwrap_or_default();
-            return unary(sh, letter, &arg, false).map_err(|message| fail(&message));
+            return unary(sh, letter, bytes, quoted).map_err(|message| fail(&message));
         }
         Test::Binary(left, op, right) => (left, *op, right),
     };
-    let left = expand_single(sh, src, left)?.into_bytes();
-    let right = expand_single(sh, src, right)?;
+    let left = operand(sh, src, left)?.into_bytes();
+    let right = operand(sh, src, right)?;
     match op {
-        "==" | "=" | "!=" => Ok(Pattern::new(&right).matches(&left) == (op != "!=")),
+        "==" | "=" | "!=" => Ok(Pattern::test(&right).matches(&left) == (op != "!=")),
         "=~" => {
-            let (pattern, groups) = regex(&right);
-            let found = sys::regex_match(&pattern, groups, &left);
+            let found = sys::regex_match(&regex(&right), &left);
             let found = found.ok_or_else(|| fail("bad regular expression"))?;
             let matched = !found.is_empty();
             let name = b"BASH_REMATCH";
@@ -272,8 +279,11 @@ pub(crate) fn conditional(
             binary(op.as_bytes(), &left, right.parts().0).map_err(|message| fail(&message))
         }
         _ => {
-            let left = arith::checked(sh, src, offset, &left)?.ok_or(Flow::Error(1))?;
-            let right = arith::checked(sh, src, offset, right.parts().0)?.ok_or(Flow::Error(1))?;
+            let mut value = |expr: &[u8]| {
+                let result = arith::integer(sh, expr, true);
+                arith::checked(src, offset, result)?.ok_or(Flow::Error(1))
+            };
+            let (left, right) = (value(&left)?, value(right.parts().0)?);
             Ok(compare(op.as_bytes(), left, right))
         }
     }

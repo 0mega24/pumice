@@ -48,3 +48,5 @@ for ((i=0; i<$(echo "1;" | tr -d ";"); i++, ${x:+;} 1)); do echo ok; done; echo 
 let x=( 1 ); echo "$? $x"; let x=( 1 + 2 ) y=x*2; echo $x $y; let x+=( 4 ); echo $x; k=3; let x=( $k ); echo $x
 let x=( "2 * 3" ) z=1; echo $x $z; let x=() 2>&-; echo $? $x; let x=(1 2) 2>&-; echo $? $x; let x=( 0 ); echo $?
 y='1 + 2'; let x=$y 2>&-; echo $? $x
+((a = $(printf '\' > /dev/null; printf '(' > /dev/null; echo "it's" '"' > /dev/null; echo 7))); echo $a
+((a = ${a:+"$(echo ")" > /dev/null; echo 8)"})); echo $a; ((echo { ; echo \( ) | cat); ((a = ${#a} + 2#1 + $#)); echo $a
