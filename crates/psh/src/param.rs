@@ -70,10 +70,10 @@ pub(crate) fn expand_param(
             values(sh, param, key.as_ref()).into_iter().map(cut).collect()
         }
         Modifier::Op { op, colon, word } => {
-            let values = values(sh, param, key.as_ref());
+            let found = values(sh, param, key.as_ref());
             // Missing is unset, or with `colon` null. Like dash, `$@` and `$*` count as set when
             // there are no positional parameters.
-            let missing = match values.as_slice() {
+            let missing = match found.as_slice() {
                 [] => true,
                 [value] => *colon && value.is_empty(),
                 _ => false,
@@ -81,13 +81,21 @@ pub(crate) fn expand_param(
             match (op, missing) {
                 (ParamOp::Alternative, true) => return Ok(()),
                 (ParamOp::Alternative, false) | (ParamOp::Default, true) => {
-                    return append_pieces(sh, src, word, (quoted, mode), words);
+                    if param.flags.is_empty() {
+                        return append_pieces(sh, src, word, (quoted, mode), words);
+                    }
+                    // The flags apply to the word, as to a value.
+                    vec![Cow::Owned(expand_single(sh, src, word)?.into_bytes())]
                 }
-                (ParamOp::Assign, true) => {
+                (ParamOp::Assign, true) if param.flags.is_empty() => {
                     return assign(sh, src, (param, key), word, quoted, &mut words.field);
                 }
+                (ParamOp::Assign, true) => {
+                    assign(sh, src, (param, key.clone()), word, quoted, &mut Field::default())?;
+                    values(sh, param, key.as_ref())
+                }
                 (ParamOp::Error, true) => return fail_unset(sh, src, param, word),
-                _ => values,
+                _ => found,
             }
         }
     };
