@@ -375,7 +375,7 @@
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
+Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3725086'...
 remote: Enumerating objects: 6, done.
 remote: Counting objects: 100% (6/6), done.
 remote: Compressing objects: 100% (4/4), done.
@@ -408,13 +408,13 @@ Receiving objects: 100% (6/6), done.
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
+Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3725086'...
 remote: Enumerating objects: 6, done.
 remote: Counting objects: 100% (6/6), done.
 remote: Compressing objects: 100% (4/4), done.
 remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
 Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
+hello 62dad9e file:///tmp/psh-c6-plugins/up
 >
 
 
@@ -441,13 +441,13 @@ hello bc659d6 file:///tmp/psh-c6-plugins/up
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
+Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3725086'...
 remote: Enumerating objects: 6, done.
 remote: Counting objects: 100% (6/6), done.
 remote: Compressing objects: 100% (4/4), done.
 remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
 Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
+hello 62dad9e file:///tmp/psh-c6-plugins/up
 > cat config/pumice/plugins.lock
 
 
@@ -474,18 +474,18 @@ hello bc659d6 file:///tmp/psh-c6-plugins/up
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
+Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3725086'...
 remote: Enumerating objects: 6, done.
 remote: Counting objects: 100% (6/6), done.
 remote: Compressing objects: 100% (4/4), done.
 remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
 Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
+hello 62dad9e file:///tmp/psh-c6-plugins/up
 > cat config/pumice/plugins.lock
 {
   "plugins": {
     "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
+      "commit": "62dad9efa30d40deeae23d4f222d8b93133ec276",
       "url": "file:///tmp/psh-c6-plugins/up"
     }
   },
@@ -507,18 +507,18 @@ hello bc659d6 file:///tmp/psh-c6-plugins/up
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
+Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3725086'...
 remote: Enumerating objects: 6, done.
 remote: Counting objects: 100% (6/6), done.
 remote: Compressing objects: 100% (4/4), done.
 remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
 Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
+hello 62dad9e file:///tmp/psh-c6-plugins/up
 > cat config/pumice/plugins.lock
 {
   "plugins": {
     "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
+      "commit": "62dad9efa30d40deeae23d4f222d8b93133ec276",
       "url": "file:///tmp/psh-c6-plugins/up"
     }
   },
@@ -540,18 +540,18 @@ hello bc659d6 file:///tmp/psh-c6-plugins/up
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
+Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3725086'...
 remote: Enumerating objects: 6, done.
 remote: Counting objects: 100% (6/6), done.
 remote: Compressing objects: 100% (4/4), done.
 remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
 Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
+hello 62dad9e file:///tmp/psh-c6-plugins/up
 > cat config/pumice/plugins.lock
 {
   "plugins": {
     "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
+      "commit": "62dad9efa30d40deeae23d4f222d8b93133ec276",
       "url": "file:///tmp/psh-c6-plugins/up"
     }
   },
@@ -573,18 +573,18 @@ hello bc659d6 file:///tmp/psh-c6-plugins/up
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
+Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3725086'...
 remote: Enumerating objects: 6, done.
 remote: Counting objects: 100% (6/6), done.
 remote: Compressing objects: 100% (4/4), done.
 remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
 Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
+hello 62dad9e file:///tmp/psh-c6-plugins/up
 > cat config/pumice/plugins.lock
 {
   "plugins": {
     "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
+      "commit": "62dad9efa30d40deeae23d4f222d8b93133ec276",
       "url": "file:///tmp/psh-c6-plugins/up"
     }
   },
@@ -606,51 +606,18 @@ hello bc659d6 file:///tmp/psh-c6-plugins/up
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
+Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3725086'...
 remote: Enumerating objects: 6, done.
 remote: Counting objects: 100% (6/6), done.
 remote: Compressing objects: 100% (4/4), done.
 remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
 Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
+hello 62dad9e file:///tmp/psh-c6-plugins/up
 > cat config/pumice/plugins.lock
 {
   "plugins": {
     "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
-      "url": "file:///tmp/psh-c6-plugins/up"
-    }
-  },
-  "version": 1
-}
-> cat > config/pumice/config.lua <<'EOF'
-> psh.plugin("file:///tmp/psh-c6-plugins/up")
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-> psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
-remote: Enumerating objects: 6, done.
-remote: Counting objects: 100% (6/6), done.
-remote: Compressing objects: 100% (4/4), done.
-remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
-Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
-> cat config/pumice/plugins.lock
-{
-  "plugins": {
-    "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
+      "commit": "62dad9efa30d40deeae23d4f222d8b93133ec276",
       "url": "file:///tmp/psh-c6-plugins/up"
     }
   },
@@ -658,6 +625,39 @@ hello bc659d6 file:///tmp/psh-c6-plugins/up
 }
 > cat > config/pumice/config.lua <<'EOF'
 > psh.plugin("file:///tmp/psh-c6-plugins/up")
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -c 'plugin add $U; plugin list'
+Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3725086'...
+remote: Enumerating objects: 6, done.
+remote: Counting objects: 100% (6/6), done.
+remote: Compressing objects: 100% (4/4), done.
+remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
+Receiving objects: 100% (6/6), done.
+hello 62dad9e file:///tmp/psh-c6-plugins/up
+> cat config/pumice/plugins.lock
+{
+  "plugins": {
+    "hello": {
+      "commit": "62dad9efa30d40deeae23d4f222d8b93133ec276",
+      "url": "file:///tmp/psh-c6-plugins/up"
+    }
+  },
+  "version": 1
+}
+> cat > config/pumice/config.lua <<'EOF'
+> psh.plugin("file:///tmp/psh-c6-plugins/up")
 >
 
 
@@ -672,51 +672,18 @@ hello bc659d6 file:///tmp/psh-c6-plugins/up
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
+Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3725086'...
 remote: Enumerating objects: 6, done.
 remote: Counting objects: 100% (6/6), done.
 remote: Compressing objects: 100% (4/4), done.
 remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
 Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
+hello 62dad9e file:///tmp/psh-c6-plugins/up
 > cat config/pumice/plugins.lock
 {
   "plugins": {
     "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
-      "url": "file:///tmp/psh-c6-plugins/up"
-    }
-  },
-  "version": 1
-}
-> cat > config/pumice/config.lua <<'EOF'
-> psh.plugin("file:///tmp/psh-c6-plugins/up")
-> psh.plugin("~/bad")
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-> psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
-remote: Enumerating objects: 6, done.
-remote: Counting objects: 100% (6/6), done.
-remote: Compressing objects: 100% (4/4), done.
-remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
-Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
-> cat config/pumice/plugins.lock
-{
-  "plugins": {
-    "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
+      "commit": "62dad9efa30d40deeae23d4f222d8b93133ec276",
       "url": "file:///tmp/psh-c6-plugins/up"
     }
   },
@@ -725,6 +692,39 @@ hello bc659d6 file:///tmp/psh-c6-plugins/up
 > cat > config/pumice/config.lua <<'EOF'
 > psh.plugin("file:///tmp/psh-c6-plugins/up")
 > psh.plugin("~/bad")
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -c 'plugin add $U; plugin list'
+Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3725086'...
+remote: Enumerating objects: 6, done.
+remote: Counting objects: 100% (6/6), done.
+remote: Compressing objects: 100% (4/4), done.
+remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
+Receiving objects: 100% (6/6), done.
+hello 62dad9e file:///tmp/psh-c6-plugins/up
+> cat config/pumice/plugins.lock
+{
+  "plugins": {
+    "hello": {
+      "commit": "62dad9efa30d40deeae23d4f222d8b93133ec276",
+      "url": "file:///tmp/psh-c6-plugins/up"
+    }
+  },
+  "version": 1
+}
+> cat > config/pumice/config.lua <<'EOF'
+> psh.plugin("file:///tmp/psh-c6-plugins/up")
+> psh.plugin("~/bad")
 >
 
 
@@ -738,51 +738,18 @@ hello bc659d6 file:///tmp/psh-c6-plugins/up
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
+Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3725086'...
 remote: Enumerating objects: 6, done.
 remote: Counting objects: 100% (6/6), done.
 remote: Compressing objects: 100% (4/4), done.
 remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
 Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
+hello 62dad9e file:///tmp/psh-c6-plugins/up
 > cat config/pumice/plugins.lock
 {
   "plugins": {
     "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
-      "url": "file:///tmp/psh-c6-plugins/up"
-    }
-  },
-  "version": 1
-}
-> cat > config/pumice/config.lua <<'EOF'
-> psh.plugin("file:///tmp/psh-c6-plugins/up")
-> psh.plugin("~/bad")
-> psh.plugin("github.com/owner/other", { tag = "v1.2" })
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-> psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
-remote: Enumerating objects: 6, done.
-remote: Counting objects: 100% (6/6), done.
-remote: Compressing objects: 100% (4/4), done.
-remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
-Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
-> cat config/pumice/plugins.lock
-{
-  "plugins": {
-    "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
+      "commit": "62dad9efa30d40deeae23d4f222d8b93133ec276",
       "url": "file:///tmp/psh-c6-plugins/up"
     }
   },
@@ -792,6 +759,39 @@ hello bc659d6 file:///tmp/psh-c6-plugins/up
 > psh.plugin("file:///tmp/psh-c6-plugins/up")
 > psh.plugin("~/bad")
 > psh.plugin("github.com/owner/other", { tag = "v1.2" })
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh -c 'plugin add $U; plugin list'
+Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3725086'...
+remote: Enumerating objects: 6, done.
+remote: Counting objects: 100% (6/6), done.
+remote: Compressing objects: 100% (4/4), done.
+remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
+Receiving objects: 100% (6/6), done.
+hello 62dad9e file:///tmp/psh-c6-plugins/up
+> cat config/pumice/plugins.lock
+{
+  "plugins": {
+    "hello": {
+      "commit": "62dad9efa30d40deeae23d4f222d8b93133ec276",
+      "url": "file:///tmp/psh-c6-plugins/up"
+    }
+  },
+  "version": 1
+}
+> cat > config/pumice/config.lua <<'EOF'
+> psh.plugin("file:///tmp/psh-c6-plugins/up")
+> psh.plugin("~/bad")
+> psh.plugin("github.com/owner/other", { tag = "v1.2" })
 >
 
 
@@ -804,51 +804,18 @@ hello bc659d6 file:///tmp/psh-c6-plugins/up
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
+Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3725086'...
 remote: Enumerating objects: 6, done.
 remote: Counting objects: 100% (6/6), done.
 remote: Compressing objects: 100% (4/4), done.
 remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
 Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
+hello 62dad9e file:///tmp/psh-c6-plugins/up
 > cat config/pumice/plugins.lock
 {
   "plugins": {
     "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
-      "url": "file:///tmp/psh-c6-plugins/up"
-    }
-  },
-  "version": 1
-}
-> cat > config/pumice/config.lua <<'EOF'
-> psh.plugin("file:///tmp/psh-c6-plugins/up")
-> psh.plugin("~/bad")
-> psh.plugin("github.com/owner/other", { tag = "v1.2" })
-> EOF
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-> psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
-remote: Enumerating objects: 6, done.
-remote: Counting objects: 100% (6/6), done.
-remote: Compressing objects: 100% (4/4), done.
-remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
-Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
-> cat config/pumice/plugins.lock
-{
-  "plugins": {
-    "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
+      "commit": "62dad9efa30d40deeae23d4f222d8b93133ec276",
       "url": "file:///tmp/psh-c6-plugins/up"
     }
   },
@@ -859,7 +826,7 @@ hello bc659d6 file:///tmp/psh-c6-plugins/up
 > psh.plugin("~/bad")
 > psh.plugin("github.com/owner/other", { tag = "v1.2" })
 > EOF
->
+
 
 
 
@@ -870,18 +837,18 @@ hello bc659d6 file:///tmp/psh-c6-plugins/up
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
+Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3725086'...
 remote: Enumerating objects: 6, done.
 remote: Counting objects: 100% (6/6), done.
 remote: Compressing objects: 100% (4/4), done.
 remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
 Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
+hello 62dad9e file:///tmp/psh-c6-plugins/up
 > cat config/pumice/plugins.lock
 {
   "plugins": {
     "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
+      "commit": "62dad9efa30d40deeae23d4f222d8b93133ec276",
       "url": "file:///tmp/psh-c6-plugins/up"
     }
   },
@@ -903,18 +870,18 @@ hello bc659d6 file:///tmp/psh-c6-plugins/up
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
+Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3725086'...
 remote: Enumerating objects: 6, done.
 remote: Counting objects: 100% (6/6), done.
 remote: Compressing objects: 100% (4/4), done.
 remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
 Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
+hello 62dad9e file:///tmp/psh-c6-plugins/up
 > cat config/pumice/plugins.lock
 {
   "plugins": {
     "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
+      "commit": "62dad9efa30d40deeae23d4f222d8b93133ec276",
       "url": "file:///tmp/psh-c6-plugins/up"
     }
   },
@@ -925,7 +892,7 @@ hello bc659d6 file:///tmp/psh-c6-plugins/up
 > psh.plugin("~/bad")
 > psh.plugin("github.com/owner/other", { tag = "v1.2" })
 > EOF
-> env -u PS1 psh
+>
 
 
 
@@ -936,18 +903,18 @@ hello bc659d6 file:///tmp/psh-c6-plugins/up
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
+Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3725086'...
 remote: Enumerating objects: 6, done.
 remote: Counting objects: 100% (6/6), done.
 remote: Compressing objects: 100% (4/4), done.
 remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
 Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
+hello 62dad9e file:///tmp/psh-c6-plugins/up
 > cat config/pumice/plugins.lock
 {
   "plugins": {
     "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
+      "commit": "62dad9efa30d40deeae23d4f222d8b93133ec276",
       "url": "file:///tmp/psh-c6-plugins/up"
     }
   },
@@ -958,7 +925,7 @@ hello bc659d6 file:///tmp/psh-c6-plugins/up
 > psh.plugin("~/bad")
 > psh.plugin("github.com/owner/other", { tag = "v1.2" })
 > EOF
-> env -u PS1 psh
+> clear; cat config/pumice/config.lua; env -u PS1 psh
 
 
 
@@ -969,18 +936,18 @@ hello bc659d6 file:///tmp/psh-c6-plugins/up
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
+Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3725086'...
 remote: Enumerating objects: 6, done.
 remote: Counting objects: 100% (6/6), done.
 remote: Compressing objects: 100% (4/4), done.
 remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
 Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
+hello 62dad9e file:///tmp/psh-c6-plugins/up
 > cat config/pumice/plugins.lock
 {
   "plugins": {
     "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
+      "commit": "62dad9efa30d40deeae23d4f222d8b93133ec276",
       "url": "file:///tmp/psh-c6-plugins/up"
     }
   },
@@ -991,7 +958,19 @@ hello bc659d6 file:///tmp/psh-c6-plugins/up
 > psh.plugin("~/bad")
 > psh.plugin("github.com/owner/other", { tag = "v1.2" })
 > EOF
-> env -u PS1 psh
+> clear; cat config/pumice/config.lua; env -u PS1 psh
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh.plugin("file:///tmp/psh-c6-plugins/up")
+psh.plugin("~/bad")
+psh.plugin("github.com/owner/other", { tag = "v1.2" })
 psh: plugin bad: /tmp/psh-c6-plugins/bad/lua/bad/init.lua:1: boom
 psh: plugin other is not installed: plugin add github.com/owner/other v1.2
 
@@ -1000,31 +979,31 @@ psh: plugin other is not installed: plugin add github.com/owner/other v1.2
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
-remote: Enumerating objects: 6, done.
-remote: Counting objects: 100% (6/6), done.
-remote: Compressing objects: 100% (4/4), done.
-remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
-Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
-> cat config/pumice/plugins.lock
-{
-  "plugins": {
-    "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
-      "url": "file:///tmp/psh-c6-plugins/up"
-    }
-  },
-  "version": 1
-}
-> cat > config/pumice/config.lua <<'EOF'
-> psh.plugin("file:///tmp/psh-c6-plugins/up")
-> psh.plugin("~/bad")
-> psh.plugin("github.com/owner/other", { tag = "v1.2" })
-> EOF
-> env -u PS1 psh
+psh.plugin("file:///tmp/psh-c6-plugins/up")
+psh.plugin("~/bad")
+psh.plugin("github.com/owner/other", { tag = "v1.2" })
 psh: plugin bad: /tmp/psh-c6-plugins/bad/lua/bad/init.lua:1: boom
 psh: plugin other is not installed: plugin add github.com/owner/other v1.2
 $
@@ -1033,31 +1012,31 @@ $
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
-remote: Enumerating objects: 6, done.
-remote: Counting objects: 100% (6/6), done.
-remote: Compressing objects: 100% (4/4), done.
-remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
-Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
-> cat config/pumice/plugins.lock
-{
-  "plugins": {
-    "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
-      "url": "file:///tmp/psh-c6-plugins/up"
-    }
-  },
-  "version": 1
-}
-> cat > config/pumice/config.lua <<'EOF'
-> psh.plugin("file:///tmp/psh-c6-plugins/up")
-> psh.plugin("~/bad")
-> psh.plugin("github.com/owner/other", { tag = "v1.2" })
-> EOF
-> env -u PS1 psh
+psh.plugin("file:///tmp/psh-c6-plugins/up")
+psh.plugin("~/bad")
+psh.plugin("github.com/owner/other", { tag = "v1.2" })
 psh: plugin bad: /tmp/psh-c6-plugins/bad/lua/bad/init.lua:1: boom
 psh: plugin other is not installed: plugin add github.com/owner/other v1.2
 $ hello one
@@ -1066,64 +1045,31 @@ $ hello one
 
 
 
-────────────────────────────────────────────────────────────────────────────────
-> psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
-remote: Enumerating objects: 6, done.
-remote: Counting objects: 100% (6/6), done.
-remote: Compressing objects: 100% (4/4), done.
-remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
-Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
-> cat config/pumice/plugins.lock
-{
-  "plugins": {
-    "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
-      "url": "file:///tmp/psh-c6-plugins/up"
-    }
-  },
-  "version": 1
-}
-> cat > config/pumice/config.lua <<'EOF'
-> psh.plugin("file:///tmp/psh-c6-plugins/up")
-> psh.plugin("~/bad")
-> psh.plugin("github.com/owner/other", { tag = "v1.2" })
-> EOF
-> env -u PS1 psh
-psh: plugin bad: /tmp/psh-c6-plugins/bad/lua/bad/init.lua:1: boom
-psh: plugin other is not installed: plugin add github.com/owner/other v1.2
-$ hello one
-(loads) hello   one
-$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
-remote: Enumerating objects: 6, done.
-remote: Counting objects: 100% (6/6), done.
-remote: Compressing objects: 100% (4/4), done.
-remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
-Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
-> cat config/pumice/plugins.lock
-{
-  "plugins": {
-    "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
-      "url": "file:///tmp/psh-c6-plugins/up"
-    }
-  },
-  "version": 1
-}
-> cat > config/pumice/config.lua <<'EOF'
-> psh.plugin("file:///tmp/psh-c6-plugins/up")
-> psh.plugin("~/bad")
-> psh.plugin("github.com/owner/other", { tag = "v1.2" })
-> EOF
-> env -u PS1 psh
+psh.plugin("file:///tmp/psh-c6-plugins/up")
+psh.plugin("~/bad")
+psh.plugin("github.com/owner/other", { tag = "v1.2" })
 psh: plugin bad: /tmp/psh-c6-plugins/bad/lua/bad/init.lua:1: boom
 psh: plugin other is not installed: plugin add github.com/owner/other v1.2
 $ hello one
@@ -1132,31 +1078,64 @@ $
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
-remote: Enumerating objects: 6, done.
-remote: Counting objects: 100% (6/6), done.
-remote: Compressing objects: 100% (4/4), done.
-remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
-Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
-> cat config/pumice/plugins.lock
-{
-  "plugins": {
-    "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
-      "url": "file:///tmp/psh-c6-plugins/up"
-    }
-  },
-  "version": 1
-}
-> cat > config/pumice/config.lua <<'EOF'
-> psh.plugin("file:///tmp/psh-c6-plugins/up")
-> psh.plugin("~/bad")
-> psh.plugin("github.com/owner/other", { tag = "v1.2" })
-> EOF
-> env -u PS1 psh
+psh.plugin("file:///tmp/psh-c6-plugins/up")
+psh.plugin("~/bad")
+psh.plugin("github.com/owner/other", { tag = "v1.2" })
+psh: plugin bad: /tmp/psh-c6-plugins/bad/lua/bad/init.lua:1: boom
+psh: plugin other is not installed: plugin add github.com/owner/other v1.2
+$ hello one
+(loads) hello   one
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh.plugin("file:///tmp/psh-c6-plugins/up")
+psh.plugin("~/bad")
+psh.plugin("github.com/owner/other", { tag = "v1.2" })
 psh: plugin bad: /tmp/psh-c6-plugins/bad/lua/bad/init.lua:1: boom
 psh: plugin other is not installed: plugin add github.com/owner/other v1.2
 $ hello one
@@ -1165,31 +1144,31 @@ $ hello two
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
-remote: Enumerating objects: 6, done.
-remote: Counting objects: 100% (6/6), done.
-remote: Compressing objects: 100% (4/4), done.
-remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
-Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
-> cat config/pumice/plugins.lock
-{
-  "plugins": {
-    "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
-      "url": "file:///tmp/psh-c6-plugins/up"
-    }
-  },
-  "version": 1
-}
-> cat > config/pumice/config.lua <<'EOF'
-> psh.plugin("file:///tmp/psh-c6-plugins/up")
-> psh.plugin("~/bad")
-> psh.plugin("github.com/owner/other", { tag = "v1.2" })
-> EOF
-> env -u PS1 psh
+psh.plugin("file:///tmp/psh-c6-plugins/up")
+psh.plugin("~/bad")
+psh.plugin("github.com/owner/other", { tag = "v1.2" })
 psh: plugin bad: /tmp/psh-c6-plugins/bad/lua/bad/init.lua:1: boom
 psh: plugin other is not installed: plugin add github.com/owner/other v1.2
 $ hello one
@@ -1198,31 +1177,31 @@ $ hello two
 hello   two
 $
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
-remote: Enumerating objects: 6, done.
-remote: Counting objects: 100% (6/6), done.
-remote: Compressing objects: 100% (4/4), done.
-remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
-Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
-> cat config/pumice/plugins.lock
-{
-  "plugins": {
-    "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
-      "url": "file:///tmp/psh-c6-plugins/up"
-    }
-  },
-  "version": 1
-}
-> cat > config/pumice/config.lua <<'EOF'
-> psh.plugin("file:///tmp/psh-c6-plugins/up")
-> psh.plugin("~/bad")
-> psh.plugin("github.com/owner/other", { tag = "v1.2" })
-> EOF
-> env -u PS1 psh
+psh.plugin("file:///tmp/psh-c6-plugins/up")
+psh.plugin("~/bad")
+psh.plugin("github.com/owner/other", { tag = "v1.2" })
 psh: plugin bad: /tmp/psh-c6-plugins/bad/lua/bad/init.lua:1: boom
 psh: plugin other is not installed: plugin add github.com/owner/other v1.2
 $ hello one
@@ -1231,31 +1210,31 @@ $ hello two
 hello   two
 $
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
-remote: Enumerating objects: 6, done.
-remote: Counting objects: 100% (6/6), done.
-remote: Compressing objects: 100% (4/4), done.
-remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
-Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
-> cat config/pumice/plugins.lock
-{
-  "plugins": {
-    "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
-      "url": "file:///tmp/psh-c6-plugins/up"
-    }
-  },
-  "version": 1
-}
-> cat > config/pumice/config.lua <<'EOF'
-> psh.plugin("file:///tmp/psh-c6-plugins/up")
-> psh.plugin("~/bad")
-> psh.plugin("github.com/owner/other", { tag = "v1.2" })
-> EOF
-> env -u PS1 psh
+psh.plugin("file:///tmp/psh-c6-plugins/up")
+psh.plugin("~/bad")
+psh.plugin("github.com/owner/other", { tag = "v1.2" })
 psh: plugin bad: /tmp/psh-c6-plugins/bad/lua/bad/init.lua:1: boom
 psh: plugin other is not installed: plugin add github.com/owner/other v1.2
 $ hello one
@@ -1264,31 +1243,31 @@ $ hello two
 hello   two
 $ git -C up commit -q --allow-empty -m two; plugin update; plugin list
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
-remote: Enumerating objects: 6, done.
-remote: Counting objects: 100% (6/6), done.
-remote: Compressing objects: 100% (4/4), done.
-remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
-Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
-> cat config/pumice/plugins.lock
-{
-  "plugins": {
-    "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
-      "url": "file:///tmp/psh-c6-plugins/up"
-    }
-  },
-  "version": 1
-}
-> cat > config/pumice/config.lua <<'EOF'
-> psh.plugin("file:///tmp/psh-c6-plugins/up")
-> psh.plugin("~/bad")
-> psh.plugin("github.com/owner/other", { tag = "v1.2" })
-> EOF
-> env -u PS1 psh
+psh.plugin("file:///tmp/psh-c6-plugins/up")
+psh.plugin("~/bad")
+psh.plugin("github.com/owner/other", { tag = "v1.2" })
 psh: plugin bad: /tmp/psh-c6-plugins/bad/lua/bad/init.lua:1: boom
 psh: plugin other is not installed: plugin add github.com/owner/other v1.2
 $ hello one
@@ -1297,31 +1276,31 @@ $ hello two
 hello   two
 $ git -C up commit -q --allow-empty -m two; plugin update; plugin list
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
-remote: Enumerating objects: 6, done.
-remote: Counting objects: 100% (6/6), done.
-remote: Compressing objects: 100% (4/4), done.
-remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
-Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
-> cat config/pumice/plugins.lock
-{
-  "plugins": {
-    "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
-      "url": "file:///tmp/psh-c6-plugins/up"
-    }
-  },
-  "version": 1
-}
-> cat > config/pumice/config.lua <<'EOF'
-> psh.plugin("file:///tmp/psh-c6-plugins/up")
-> psh.plugin("~/bad")
-> psh.plugin("github.com/owner/other", { tag = "v1.2" })
-> EOF
-> env -u PS1 psh
+psh.plugin("file:///tmp/psh-c6-plugins/up")
+psh.plugin("~/bad")
+psh.plugin("github.com/owner/other", { tag = "v1.2" })
 psh: plugin bad: /tmp/psh-c6-plugins/bad/lua/bad/init.lua:1: boom
 psh: plugin other is not installed: plugin add github.com/owner/other v1.2
 $ hello one
@@ -1329,32 +1308,32 @@ $ hello one
 $ hello two
 hello   two
 $ git -C up commit -q --allow-empty -m two; plugin update; plugin list
-hello 4d9226c file:///tmp/psh-c6-plugins/up
+hello 0fb98ab file:///tmp/psh-c6-plugins/up
+bad local ~/bad
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
-remote: Enumerating objects: 6, done.
-remote: Counting objects: 100% (6/6), done.
-remote: Compressing objects: 100% (4/4), done.
-remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
-Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
-> cat config/pumice/plugins.lock
-{
-  "plugins": {
-    "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
-      "url": "file:///tmp/psh-c6-plugins/up"
-    }
-  },
-  "version": 1
-}
-> cat > config/pumice/config.lua <<'EOF'
-> psh.plugin("file:///tmp/psh-c6-plugins/up")
-> psh.plugin("~/bad")
-> psh.plugin("github.com/owner/other", { tag = "v1.2" })
-> EOF
-> env -u PS1 psh
+psh.plugin("file:///tmp/psh-c6-plugins/up")
+psh.plugin("~/bad")
+psh.plugin("github.com/owner/other", { tag = "v1.2" })
 psh: plugin bad: /tmp/psh-c6-plugins/bad/lua/bad/init.lua:1: boom
 psh: plugin other is not installed: plugin add github.com/owner/other v1.2
 $ hello one
@@ -1362,32 +1341,32 @@ $ hello one
 $ hello two
 hello   two
 $ git -C up commit -q --allow-empty -m two; plugin update; plugin list
-hello 4d9226c file:///tmp/psh-c6-plugins/up
+hello 0fb98ab file:///tmp/psh-c6-plugins/up
+bad local ~/bad
+$ plugin remove hello; plugin list; plugin remove hello
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
-remote: Enumerating objects: 6, done.
-remote: Counting objects: 100% (6/6), done.
-remote: Compressing objects: 100% (4/4), done.
-remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
-Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
-> cat config/pumice/plugins.lock
-{
-  "plugins": {
-    "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
-      "url": "file:///tmp/psh-c6-plugins/up"
-    }
-  },
-  "version": 1
-}
-> cat > config/pumice/config.lua <<'EOF'
-> psh.plugin("file:///tmp/psh-c6-plugins/up")
-> psh.plugin("~/bad")
-> psh.plugin("github.com/owner/other", { tag = "v1.2" })
-> EOF
-> env -u PS1 psh
+psh.plugin("file:///tmp/psh-c6-plugins/up")
+psh.plugin("~/bad")
+psh.plugin("github.com/owner/other", { tag = "v1.2" })
 psh: plugin bad: /tmp/psh-c6-plugins/bad/lua/bad/init.lua:1: boom
 psh: plugin other is not installed: plugin add github.com/owner/other v1.2
 $ hello one
@@ -1395,32 +1374,32 @@ $ hello one
 $ hello two
 hello   two
 $ git -C up commit -q --allow-empty -m two; plugin update; plugin list
-hello 4d9226c file:///tmp/psh-c6-plugins/up
+hello 0fb98ab file:///tmp/psh-c6-plugins/up
+bad local ~/bad
+$ plugin remove hello; plugin list; plugin remove hello
+bad local ~/bad
+psh: line 4: plugin remove: hello: not installed
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> psh -c 'plugin add $U; plugin list'
-Cloning into '/tmp/psh-c6-plugins/data/pumice/plugins/.new-3724470'...
-remote: Enumerating objects: 6, done.
-remote: Counting objects: 100% (6/6), done.
-remote: Compressing objects: 100% (4/4), done.
-remote: Total 6 (delta 0), reused 0 (delta 0), pack-reused 0 (from 0)
-Receiving objects: 100% (6/6), done.
-hello bc659d6 file:///tmp/psh-c6-plugins/up
-> cat config/pumice/plugins.lock
-{
-  "plugins": {
-    "hello": {
-      "commit": "bc659d6daba35630c3eb06fc63eeb4db67455d8f",
-      "url": "file:///tmp/psh-c6-plugins/up"
-    }
-  },
-  "version": 1
-}
-> cat > config/pumice/config.lua <<'EOF'
-> psh.plugin("file:///tmp/psh-c6-plugins/up")
-> psh.plugin("~/bad")
-> psh.plugin("github.com/owner/other", { tag = "v1.2" })
-> EOF
-> env -u PS1 psh
+psh.plugin("file:///tmp/psh-c6-plugins/up")
+psh.plugin("~/bad")
+psh.plugin("github.com/owner/other", { tag = "v1.2" })
 psh: plugin bad: /tmp/psh-c6-plugins/bad/lua/bad/init.lua:1: boom
 psh: plugin other is not installed: plugin add github.com/owner/other v1.2
 $ hello one
@@ -1428,5 +1407,26 @@ $ hello one
 $ hello two
 hello   two
 $ git -C up commit -q --allow-empty -m two; plugin update; plugin list
-hello 4d9226c file:///tmp/psh-c6-plugins/up
+hello 0fb98ab file:///tmp/psh-c6-plugins/up
+bad local ~/bad
+$ plugin remove hello; plugin list; plugin remove hello
+bad local ~/bad
+psh: line 4: plugin remove: hello: not installed
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
