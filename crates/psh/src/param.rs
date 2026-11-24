@@ -9,7 +9,7 @@ use crate::array;
 use crate::expand::{Mode, Words, expand_operand, expand_single, push_list};
 use crate::field::{Field, Origin};
 use crate::pattern::Pattern;
-use crate::shell::{Flow, Key, ReadOnly, Shell, report};
+use crate::shell::{Flow, Key, Shell, report};
 
 /// Appends the expansion of `param` to `words`. `quoted` is true inside double quotes or a
 /// here-document: the bytes are then not split and not pattern characters.
@@ -157,12 +157,14 @@ fn assign(
     }
     let value = expand_operand(sh, src, word, (Mode::Single, quoted))?.pop().unwrap_or_default();
     let (name, text) = (param.name.as_bytes(), value.parts().0.to_vec());
-    if let Err(ReadOnly) = sh.set_element(name, key, text) {
-        return fail(src, param, "is read only");
+    let place = key.clone().unwrap_or(Key::Index(0));
+    if let Err(err) = sh.set_element(name, key, false, text) {
+        return fail(src, param, err);
     }
     // The assigned text is the result of an expansion: quote removal is done, and the text is
     // split in the same way as the value of a variable.
-    out.push(value.parts().0, if quoted { Origin::Quoted } else { Origin::Expanded });
+    let stored = sh.element(name, &place).unwrap_or_default();
+    out.push(stored, if quoted { Origin::Quoted } else { Origin::Expanded });
     Ok(())
 }
 

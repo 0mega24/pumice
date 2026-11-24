@@ -4,8 +4,7 @@ use std::collections::BTreeMap;
 
 use super::vars::{double_quote, show_value, split_operand};
 use super::{options, write_out};
-use crate::array::evaluate;
-use crate::shell::{Exec, ReadOnly, Shell, Value, Var, is_name, report};
+use crate::shell::{Exec, Shell, Value, Var, is_name, report};
 
 /// `declare [-aAfgiprx] [name[=value]...]`: gives the variables a type, attributes and values, or
 /// lists them (with `-f` the functions). In a function the variables are local, unless `-g` is
@@ -63,7 +62,7 @@ fn one(
 ) -> Exec {
     let (name, value) = split_operand(operand);
     let text = String::from_utf8_lossy(name);
-    let fail = |message| {
+    let fail = |message: &str| {
         report(src, offset, format_args!("{command}: {text}: {message}"));
         Ok(1)
     };
@@ -92,11 +91,10 @@ fn one(
     }
     var.integer |= on(b'i');
     var.exported |= on(b'x');
-    if let Some(value) = value {
-        let value = evaluate(sh, src, (offset, &text), (None, false), value.to_vec())?;
-        if let Err(ReadOnly) = sh.set_var(name, value) {
-            return fail("is read only");
-        }
+    if let Some(value) = value
+        && let Err(err) = sh.set_var(name, value.to_vec())
+    {
+        return fail(&err.to_string());
     }
     sh.vars.entry(name.to_vec()).or_default().readonly |= on(b'r');
     Ok(0)

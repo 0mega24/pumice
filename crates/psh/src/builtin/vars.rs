@@ -152,10 +152,10 @@ pub(super) fn declare(
             return fail(src, offset, format_args!("{}: {name}: bad variable name", attr.name()));
         }
         if let Some(value) = value
-            && sh.set_var(name, value.to_vec()).is_err()
+            && let Err(err) = sh.set_var(name, value.to_vec())
         {
             let name = String::from_utf8_lossy(name);
-            return fail(src, offset, format_args!("{}: {name}: is read only", attr.name()));
+            return fail(src, offset, format_args!("{}: {name}: {err}", attr.name()));
         }
         let var = sh.vars.entry(name.to_vec()).or_default();
         match attr {

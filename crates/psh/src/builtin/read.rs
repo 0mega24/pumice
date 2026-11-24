@@ -66,9 +66,9 @@ pub(super) fn read(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
     let (bytes, origin) = line.parts();
     let ifs = sh.var(b"IFS").unwrap_or(DEFAULT_IFS).to_vec();
     for (name, value) in names.iter().zip(split(bytes, origin, &ifs, names.len())) {
-        if sh.set_var(name, value).is_err() {
+        if let Err(err) = sh.set_var(name, value) {
             let name = String::from_utf8_lossy(name);
-            report(src, offset, format_args!("read: {name}: is read only"));
+            report(src, offset, format_args!("read: {name}: {err}"));
             return 2;
         }
     }

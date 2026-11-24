@@ -6,7 +6,7 @@ use psh_syntax::{ArrayItem, Assignment, AssignmentValue, Word};
 
 use crate::arith;
 use crate::expand::{Mode, expand, expand_assignment, expand_operand};
-use crate::shell::{Flow, Key, Shell, Value, report};
+use crate::shell::{Flow, Key, Refused, Shell, Value, report};
 
 /// An expanded item of an array literal, or the value of another assignment.
 pub(crate) struct Item {
@@ -76,7 +76,7 @@ pub(crate) fn store(
             None => Value::Assoc(BTreeMap::new()),
             Some(_) => Value::Indexed(BTreeMap::new()),
         };
-        sh.set_array(bytes, empty).map_err(|_| read_only(src, assignment))?;
+        sh.set_array(bytes, empty).map_err(|err| refused(src, assignment, &err))?;
     }
     let mut next = length(sh, name).unwrap_or(0);
     for Item { key, append, value } in items {
@@ -95,39 +95,14 @@ pub(crate) fn store(
         if let Some(Key::Index(index)) = key {
             next = index + 1;
         }
-        let value = evaluate(sh, src, (span.start, name), (key.as_ref(), append), value)?;
-        sh.set_element(bytes, key, value).map_err(|_| read_only(src, assignment))?;
+        sh.set_element(bytes, key, append, value).map_err(|err| refused(src, assignment, &err))?;
     }
     Ok(true)
 }
 
-pub(crate) fn read_only(src: &str, assignment: &Assignment) -> Flow {
-    report(src, assignment.span.start, format_args!("{}: is read only", assignment.name));
+pub(crate) fn refused(src: &str, assignment: &Assignment, err: &Refused) -> Flow {
+    report(src, assignment.span.start, format_args!("{}: {err}", assignment.name));
     Flow::Fatal(2)
-}
-
-/// What an assignment of `value` to the variable `name`, or to the element `key`, stores: for an
-/// integer variable the result of the expression; with `append` after (or added to) the old value.
-pub(crate) fn evaluate(
-    sh: &mut Shell,
-    src: &str,
-    (offset, name): (usize, &str),
-    (key, append): (Option<&Key>, bool),
-    value: Vec<u8>,
-) -> Result<Vec<u8>, Flow> {
-    let Some(var) = sh.vars.get(name.as_bytes()) else { return Ok(value) };
-    let key = key.unwrap_or(&Key::Index(0));
-    let old = var.value.as_ref().filter(|_| append).and_then(|old| old.get(key));
-    if !var.integer {
-        return Ok(match old {
-            Some(old) => [old, &value].concat(),
-            None => value,
-        });
-    }
-    let old = old.unwrap_or_default().to_vec();
-    let old = arith::integer(sh, src, offset, &old)?;
-    let sum = old.wrapping_add(arith::integer(sh, src, offset, &value)?);
-    Ok(sum.to_string().into_bytes())
 }
 
 /// The element of `name` that the subscript `word` gives. `None` after it reports one that is
@@ -163,7 +138,10 @@ fn resolve(
     if length(sh, name).is_none() {
         return Ok(Some(Key::Name(text)));
     }
-    let index = arith::integer(sh, src, offset, &text)?;
+    let index = arith::integer(sh, &text).map_err(|message| {
+        report(src, offset, message);
+        Flow::Fatal(2)
+    })?;
     // The expression can change the array.
     let from_end = || length(sh, name)?.checked_sub(usize::try_from(index.unsigned_abs()).ok()?);
     let key = usize::try_from(index).ok().or_else(from_end);

@@ -860,7 +860,7 @@ fn set_variable(
     } else {
         sh.unset_var(name)
     };
-    done.map_err(|_| Error::runtime(format_args!("{shown}: is read only")))?;
+    done.map_err(|err| Error::runtime(format_args!("{shown}: {err}")))?;
     if let Some(var) = sh.vars.get_mut(name) {
         var.exported |= export;
     }

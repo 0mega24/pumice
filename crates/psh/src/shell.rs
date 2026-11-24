@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ffi::{CString, OsStr};
-use std::fmt::Display;
+use std::fmt::{self, Display, Formatter};
 use std::io::{self, Write};
 use std::os::fd::{OwnedFd, RawFd};
 use std::os::unix::ffi::OsStrExt;
@@ -13,6 +13,7 @@ use std::rc::Rc;
 use psh_editor::Theme;
 use psh_syntax::CompoundCommand;
 
+use crate::arith;
 use crate::helper::Live;
 use crate::history::History;
 use crate::prompt::Commands;
@@ -251,7 +252,7 @@ impl Value {
 }
 
 /// The place of an element: the kind of the array gives the variant.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) enum Key {
     Index(usize),
     Name(Vec<u8>),
@@ -285,9 +286,21 @@ pub(crate) fn is_name(name: &[u8]) -> bool {
     name.first().is_some_and(|b| !b.is_ascii_digit()) && name.iter().all(valid)
 }
 
-/// The error of an assignment to a read-only variable.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct ReadOnly;
+/// Why a variable keeps its value: it is read-only, or an integer and the expression is bad.
+#[derive(Debug)]
+pub(crate) struct Refused(String);
+
+impl Refused {
+    fn read_only() -> Self {
+        Self("is read only".to_owned())
+    }
+}
+
+impl Display for Refused {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
 
 impl Shell {
     /// The value of the variable `name` (the element 0 of an array), or `None` when it is not set.
@@ -302,17 +315,35 @@ impl Shell {
     }
 
     /// Sets the variable `name` to `value`. With `set -a` the variable is exported.
-    pub(crate) fn set_var(&mut self, name: &[u8], value: Vec<u8>) -> Result<(), ReadOnly> {
-        self.set_element(name, None, value)
+    pub(crate) fn set_var(&mut self, name: &[u8], value: Vec<u8>) -> Result<(), Refused> {
+        self.set_element(name, None, false, value)
     }
 
-    /// Sets the element `key` of the variable `name`; with no key, as [`Self::set_var`].
+    /// Sets the element `key` of the variable `name`; with no key, as [`Self::set_var`]. Each value
+    /// comes through here: an integer variable gets the result of the expression, and `append` adds
+    /// to the old value.
     pub(crate) fn set_element(
         &mut self,
         name: &[u8],
         key: Option<Key>,
-        value: Vec<u8>,
-    ) -> Result<(), ReadOnly> {
+        append: bool,
+        mut value: Vec<u8>,
+    ) -> Result<(), Refused> {
+        if let Some(var) = self.vars.get(name)
+            && !var.readonly
+            && (append || var.integer)
+        {
+            let place = key.as_ref().unwrap_or(&Key::Index(0));
+            let old = var.value.as_ref().filter(|_| append).and_then(|old| old.get(place));
+            let old = old.unwrap_or_default().to_vec();
+            value = if var.integer {
+                let old = arith::integer(self, &old).map_err(Refused)?;
+                let new = arith::integer(self, &value).map_err(Refused)?;
+                old.wrapping_add(new).to_string().into_bytes()
+            } else {
+                [old, value].concat()
+            };
+        }
         if name == b"OPTIND" {
             let word = std::str::from_utf8(&value).ok().and_then(|text| text.parse().ok());
             self.getopts = (word.unwrap_or(1), 0);
@@ -321,12 +352,12 @@ impl Shell {
     }
 
     /// Makes the variable `name` the array `value`.
-    pub(crate) fn set_array(&mut self, name: &[u8], value: Value) -> Result<(), ReadOnly> {
+    pub(crate) fn set_array(&mut self, name: &[u8], value: Value) -> Result<(), Refused> {
         self.change(name, |var| var.value = Some(value))
     }
 
     /// Removes the element `key` of the variable `name`.
-    pub(crate) fn unset_element(&mut self, name: &[u8], key: &Key) -> Result<(), ReadOnly> {
+    pub(crate) fn unset_element(&mut self, name: &[u8], key: &Key) -> Result<(), Refused> {
         if !self.vars.contains_key(name) {
             return Ok(());
         }
@@ -338,11 +369,11 @@ impl Shell {
         })
     }
 
-    fn change(&mut self, name: &[u8], set: impl FnOnce(&mut Var)) -> Result<(), ReadOnly> {
+    fn change(&mut self, name: &[u8], set: impl FnOnce(&mut Var)) -> Result<(), Refused> {
         let exported = self.options.allexport;
         if let Some(var) = self.vars.get_mut(name) {
             if var.readonly {
-                return Err(ReadOnly);
+                return Err(Refused::read_only());
             }
             set(var);
             var.lua = false;
@@ -362,9 +393,9 @@ impl Shell {
     }
 
     /// Removes the variable `name`. An error when it is read-only.
-    pub(crate) fn unset_var(&mut self, name: &[u8]) -> Result<(), ReadOnly> {
+    pub(crate) fn unset_var(&mut self, name: &[u8]) -> Result<(), Refused> {
         if self.vars.get(name).is_some_and(|var| var.readonly) {
-            return Err(ReadOnly);
+            return Err(Refused::read_only());
         }
         drop(self.vars.remove(name));
         self.path_changed(name);
@@ -373,14 +404,14 @@ impl Shell {
 
     /// Makes the variable `name` local to the function that runs, if one does: not set, and exported
     /// when the hidden one is.
-    pub(crate) fn make_local(&mut self, name: &[u8]) -> Result<(), ReadOnly> {
+    pub(crate) fn make_local(&mut self, name: &[u8]) -> Result<(), Refused> {
         let Some(frame) = self.frames.last_mut() else { return Ok(()) };
         if frame.iter().any(|(local, _)| local == name) {
             return Ok(());
         }
         let old = self.vars.get(name);
         if old.is_some_and(|var| var.readonly) {
-            return Err(ReadOnly);
+            return Err(Refused::read_only());
         }
         let new = Var { exported: old.is_some_and(|var| var.exported), ..Var::default() };
         frame.push((name.to_vec(), self.vars.insert(name.to_vec(), new)));
@@ -433,11 +464,11 @@ impl Shell {
             (b"PWD", pwd),
         ] {
             // At startup no variable is read-only, so these assignments can not fail.
-            let _ = self.set_var(name, value);
+            drop(self.set_var(name, value));
         }
         for (name, value) in [(&b"PS1"[..], sys::default_ps1()), (b"PS2", b"> "), (b"PS4", b"+ ")] {
             if self.var(name).is_none() {
-                let _ = self.set_var(name, value.to_vec());
+                drop(self.set_var(name, value.to_vec()));
             }
         }
     }

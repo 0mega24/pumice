@@ -19,7 +19,7 @@ use crate::builtin::{Builtin, jobs, trap};
 use crate::expand::{Mode, expand, expand_assignment, expand_body, expand_single};
 use crate::field::Field;
 use crate::pattern::Pattern;
-use crate::shell::{Exec, Flow, Function, Saved, Shell, child_status, is_name, report};
+use crate::shell::{Exec, Flow, Function, Saved, Shell, Value, child_status, is_name, report};
 use crate::{array, lua, redir, script, sys};
 
 /// Runs the and-or lists of `list` in order (XCU 2.9.3).
@@ -441,8 +441,8 @@ fn run_for(sh: &mut Shell, src: &str, clause: &ForClause) -> Exec {
     };
     let mut status = 0;
     for word in words {
-        if sh.set_var(clause.name.as_bytes(), word).is_err() {
-            report(src, clause.name_span.start, format_args!("{}: is read only", clause.name));
+        if let Err(err) = sh.set_var(clause.name.as_bytes(), word) {
+            report(src, clause.name_span.start, format_args!("{}: {err}", clause.name));
             return Err(Flow::Fatal(2));
         }
         match pass(run_list(sh, src, &clause.body))? {
@@ -560,7 +560,7 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     {
         let line = src.get(..simple.span.start).unwrap_or_default().matches('\n').count() + 1;
         // Not read-only: the assignment can not fail.
-        let _ = sh.set_var(b"LINENO", line.to_string().into_bytes());
+        drop(sh.set_var(b"LINENO", line.to_string().into_bytes()));
     }
     let mut argv = Vec::new();
     let mut assignments = Vec::new();
@@ -783,14 +783,16 @@ fn assign_temporary(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> R
         }
         let name = assignment.name.as_bytes();
         let value = expand_assignment(sh, src, word)?.into_bytes();
-        let place = (assignment.span.start, assignment.name.as_str());
-        let value = array::evaluate(sh, src, place, (None, assignment.append), value)?;
         let old = sh.vars.get(name).cloned();
         // An array is hidden, not changed.
+        let first = sh.var(name).map(<[u8]>::to_vec);
         if let Some(var) = sh.vars.get_mut(name).filter(|var| !var.readonly) {
-            var.value = None;
+            var.value = first.map(Value::Scalar);
         }
-        sh.set_var(name, value).map_err(|_| array::read_only(src, assignment))?;
+        if let Err(err) = sh.set_element(name, None, assignment.append, value) {
+            sh.restore_var(name.to_vec(), old);
+            return Err(array::refused(src, assignment, &err));
+        }
         if let Some(var) = sh.vars.get_mut(name) {
             var.exported = true;
         }
