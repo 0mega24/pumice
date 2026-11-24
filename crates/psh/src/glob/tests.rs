@@ -141,6 +141,7 @@ const ROWS: &[(&str, &str, &str)] = &[
     ("**", "g", "a b c d e l s s/x.md t.md"),
     ("**", "gd", ".h .h/y.md a b c d e l s s/x.md t.md"),
     ("*", "d", ".h a b c d e l s t.md"),
+    ("[!A]", "c", "b c d e l s"),
     ("A*", "", "-"),
     ("A*", "c", "a"),
     ("[A-B]", "c", "a b"),
