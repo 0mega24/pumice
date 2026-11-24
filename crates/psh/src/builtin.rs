@@ -327,17 +327,14 @@ fn doc(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
     let line = |(name, text): (&Vec<u8>, &Vec<u8>)| [name, b"  ".as_slice(), text, b"\n"].concat();
     match args {
         [] => write_out(src, offset, "doc", &sh.docs.iter().flat_map(line).collect::<Vec<_>>()),
-        [name] => match sh.docs.get_key_value(name) {
-            Some(entry) => write_out(src, offset, "doc", &line(entry)),
-            None => {
-                report(
-                    src,
-                    offset,
-                    format_args!("doc: {}: no text", String::from_utf8_lossy(name)),
-                );
-                1
+        [name] => {
+            if let Some(entry) = sh.docs.get_key_value(name) {
+                return write_out(src, offset, "doc", &line(entry));
             }
-        },
+            let name = String::from_utf8_lossy(name);
+            report(src, offset, format_args!("doc: {name}: no text"));
+            1
+        }
         _ => {
             report(src, offset, "doc: usage: doc [name]");
             2
