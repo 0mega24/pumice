@@ -4,7 +4,7 @@ pumice is a POSIX shell in Rust, with bash and zsh extensions, made to be a dail
 `psh`. Modes: interactive (own line editor, Lua config, plugins), script, agent (`--agent`) and restricted
 (profiles with sandbox layers). An optional `|>` pipeline gives structured data and SQL.
 
-Status: M2 (interactive base) done; `psh` runs POSIX scripts and is an interactive shell (U2). Next: M3 (config and extension).
+Status: M3 (config and extension) done; `psh` runs POSIX scripts and is a configured interactive shell (Lua config, completions, plugins, integrations). Next: M4 (bash and zsh features, U3).
 Plan: docs/roadmap.md. Feature list: docs/v1-checklist.md. Tasks: `bd ready`.
 
 ## Build and test
