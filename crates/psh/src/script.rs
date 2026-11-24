@@ -366,7 +366,10 @@ fn read_next(
 /// When the editor fails, the command that is read is discarded.
 fn edit_line(sh: &mut Shell, src: &str, old: &str) -> Result<String, Flow> {
     let status = sh.status;
-    let edited = fc::edit(sh, old, Some("${VISUAL:-${EDITOR:-vi}}".to_owned()));
+    let var = |name: &[u8]| sh.var(name).filter(|value| !value.is_empty());
+    let editor = var(b"VISUAL").or_else(|| var(b"EDITOR")).unwrap_or(b"vi");
+    let editor = String::from_utf8_lossy(editor).into_owned();
+    let edited = fc::edit(sh, old, Some(editor));
     sh.status = status;
     let text = edited.map_err(|message| {
         report(src, src.len(), format_args!("v: {message}"));

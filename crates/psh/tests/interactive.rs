@@ -416,6 +416,18 @@ const VI_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // The text of VISUAL is a command: its quotes count, as in `fc -e`.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("set -o vi; VISUAL=\"sed -i 's/one/two/'\"\r", "$ "),
+            ("echo one\x1bv", "\r\necho two\r\ntwo\r\n$ "),
+        ],
+        0,
+    ),
+    // `.` repeats u too.
+    ("", &[("", "$ "), ("set -o vi\recho abc\x1bxu..\r", "\r\nabc\r\n")], 0),
     // `set -o emacs` gives the emacs keys back: ESC b is Alt-B.
     ("", &[("", "$ "), ("set -o vi\rset -o emacs\recho a\x1bbX\r", "\r\nXa\r\n")], 0),
 ];

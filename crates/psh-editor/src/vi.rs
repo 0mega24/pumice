@@ -145,6 +145,7 @@ impl Vi {
             (None, ViUndo) => {
                 let (old, at) = std::mem::replace(&mut self.undo, before_change.clone());
                 (*line, *cursor) = (old, at);
+                self.last = (count, key.to_string(), String::new());
             }
             (None, ViEditCommand) => {
                 self.count = given;
