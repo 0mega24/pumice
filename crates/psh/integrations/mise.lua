@@ -4,7 +4,7 @@
 local before = {}
 
 local function apply()
-    local status, out, err = psh.run("mise env --json")
+    local status, out, err = psh.run("command mise env --json")
     io.stderr:write(err)
     if status ~= 0 then
         return

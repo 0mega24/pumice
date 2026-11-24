@@ -11,7 +11,7 @@ local function run(code)
 end
 
 psh.hook("cd", function()
-    psh.run('zoxide add -- "$PWD"')
+    psh.run('command zoxide add -- "$PWD"')
 end)
 
 local function go(interactive)
@@ -20,14 +20,18 @@ local function go(interactive)
         for n, arg in ipairs(args) do
             words[n] = quote(arg)
         end
-        if #args == 0 and not interactive then
-            return (run("cd ~"))
-        elseif #args == 1 and not interactive and psh.run("test -d " .. words[1]) == 0 then
-            return (run("cd -- " .. words[1]))
+        local query = "command zoxide query " .. (interactive and "-i " or '--exclude "$PWD" ') .. "-- "
+        if not interactive then
+            if #args == 0 then
+                return (run("command cd ~"))
+            elseif #args == 1 and args[1] == "-" then
+                return (run("command cd -"))
+            elseif #args == 1 and psh.run("command test -d " .. words[1]) == 0 then
+                return (run("command cd -- " .. words[1]))
+            end
         end
-        local query = "zoxide query " .. (interactive and "-i " or "") .. "-- "
         local status, out = run(query .. table.concat(words, " "))
-        return status == 0 and (run("cd -- " .. quote((out:gsub("\n$", ""))))) or status
+        return status == 0 and (run("command cd -- " .. quote((out:gsub("\n$", ""))))) or status
     end
 end
 

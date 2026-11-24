@@ -1,6 +1,6 @@
 -- At each prompt, the variables that `direnv export json` gives are set; a null one is unset.
 psh.hook("prompt", function()
-    local _, out, err = psh.run("direnv export json")
+    local _, out, err = psh.run("command direnv export json")
     io.stderr:write(err)
     if out ~= "" then
         local set, unset = psh.json(out)
