@@ -448,14 +448,13 @@ pub(crate) enum Flow {
     /// in dash.
     Return(u8),
 
-    /// An error of a special built-in, or a syntax error in the text of `eval` or `.`: the shell
-    /// exits with this status, unless `command` runs the built-in or the shell is interactive
-    /// (XCU 2.8.1).
+    /// An error of a special built-in: the shell exits with this status, unless `command` runs the
+    /// built-in or the shell is interactive (XCU 2.8.1).
     Error(u8),
 
-    /// An expansion, assignment or syntax error: a non-interactive shell exits with this status,
-    /// also under `command`, which removes only the special built-in properties (XCU 2.8.1). An
-    /// interactive shell reads the next command.
+    /// An expansion, assignment or syntax error, also in the text of `eval` or `.` (0031): a
+    /// non-interactive shell exits with this status, also under `command`, which removes only the
+    /// special built-in properties (XCU 2.8.1). An interactive shell reads the next command.
     Fatal(u8),
 }
 
