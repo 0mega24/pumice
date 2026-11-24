@@ -4,15 +4,17 @@
 # not passed). Needs odir, psh, limit_bin, limit from the environment.
 base=$1/$2
 src=$base.sh
+. "${0%/*}/reap.sh"
 want_ec=$(cat "$base.status" 2>/dev/null) || { echo "skip $2"; exit 0; }
 run=$odir/run.$(echo "$2" | tr / _)
 rm -rf "$run"
 mkdir "$run"
 (
     cd "$run" || exit 1
-    "$limit_bin" "$limit" "$psh" "$src" >"$run.out" 2>"$run.err" </dev/null
+    env PSH_POSIX_CASE="own/$2" "$limit_bin" "$limit" "$psh" "$src" >"$run.out" 2>"$run.err" </dev/null
     echo $? >"$run.ec"
 )
+reap "own/$2"
 good=1
 [ "$(cat "$run.ec")" = "$want_ec" ] || good=0
 cmp -s "$base.out" "$run.out" || good=0
