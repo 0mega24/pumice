@@ -7,10 +7,11 @@ use std::ops::Range;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
-use psh_editor::{Host, Style};
+use psh_editor::{Bound, Host, Style};
 use psh_syntax::{ErrorKind, TokenKind};
 
 use crate::builtin::{Builtin, is_command, jobs, trap};
+use crate::lua;
 use crate::shell::{Flow, Shell};
 use crate::sys;
 
@@ -60,6 +61,15 @@ impl<'a> Assist<'a> {
 }
 
 impl Host for Assist<'_> {
+    fn bound(&mut self, key: &[u8]) -> Option<Bound> {
+        lua::bound(self.sh, key)
+    }
+
+    fn call(&mut self, key: &[u8], line: &mut String, cursor: &mut usize) -> bool {
+        self.flow = lua::edit(self.sh, key, line, cursor);
+        self.flow.is_ok()
+    }
+
     fn signal(&mut self) -> bool {
         self.flow = trap::run_pending(self.sh);
         jobs::notify(self.sh);

@@ -2,11 +2,13 @@
 
 use std::cell::{Cell, RefCell};
 use std::io::{self, Write};
+use std::time::Duration;
 
 use mlua::{
-    Error, FromLua, HookTriggers, IntoLua, IntoLuaMulti, Lua, LuaString, MultiValue, Result, Table,
-    Value, VmState,
+    Error, FromLua, Function, HookTriggers, IntoLua, IntoLuaMulti, Lua, LuaString, MultiValue,
+    Result, Table, Value, VmState,
 };
+use psh_editor::{Action, Bound};
 
 use crate::history;
 use crate::redir::capture;
@@ -48,6 +50,15 @@ local function view(op)
     })
 end
 
+-- The functions that the shell calls live here: a key of `binds` is the bytes of a key, a list of
+-- `hooks` is in the order of the calls of `psh.hook`.
+local binds, hooks, busy = {}, {}, {}
+host.binds, host.hooks = binds, hooks
+local events = {
+    startup = true, prompt = true, pre_exec = true, post_exec = true, cd = true,
+    history_add = true, exit = true,
+}
+
 psh = {
     api = "0.1.0",
     var = view("var"),
@@ -55,7 +66,47 @@ psh = {
     opt = view("opt"),
     alias = call("alias"),
     run = call("run"),
+    bind = call("bind"),
+    editor = call("editor"),
+    history = { search = call("history_search"), add = call("history_add") },
 }
+
+function psh.hook(event, fn)
+    if not events[event] then
+        error(tostring(event) .. ": no such event", 2)
+    elseif type(fn) ~= "function" then
+        error("a function expected", 2)
+    end
+    hooks[event] = hooks[event] or {}
+    table.insert(hooks[event], { fn = fn, fails = 0 })
+end
+
+-- Runs the functions of `event`. False when one gave `false`. A hook that fails 3 times in a row is
+-- turned off, and one that fires itself (a `cd` in a `cd` hook) does not run again.
+function host.fire(event, ...)
+    if busy[event] then
+        return true
+    end
+    busy[event] = true
+    local keep = true
+    for _, hook in ipairs(hooks[event]) do
+        if hook.fails < 3 then
+            local ok, result = pcall(hook.fn, ...)
+            if ok then
+                hook.fails = 0
+                keep = keep and result ~= false
+            else
+                hook.fails = hook.fails + 1
+                io.stderr:write("psh: ", tostring(result), "\n")
+                if hook.fails == 3 then
+                    io.stderr:write("psh: the ", event, " hook failed 3 times: turned off\n")
+                end
+            end
+        end
+    end
+    busy[event] = nil
+    return keep
+end
 os.exit = call("exit")
 
 -- The descriptors are the shell's: a buffer would hold bytes past a redirection or a fork, and
@@ -80,26 +131,110 @@ pub(crate) fn config(sh: &mut Shell) -> Exec {
 /// reports an error, or the flow that ends the shell.
 pub(crate) fn run(sh: &mut Shell, name: &str, chunk: &[u8]) -> Exec {
     let leave = Cell::new(None);
-    let result = enter(sh, &leave, name, chunk);
+    let result = enter(sh, &leave, |lua| lua.load(chunk).set_name(name).exec());
     if let Some(flow) = leave.get() {
         return Err(flow);
     }
-    let Err(err) = result else {
-        return Ok(0);
-    };
-    let mut text = message(&err);
+    Ok(result.map_or_else(
+        |err| {
+            report(name, &err);
+            1
+        },
+        |()| 0,
+    ))
+}
+
+/// Writes the message of `err`, with the place of it, or `name` when it has none.
+fn report(name: &str, err: &Error) {
+    let mut text = message(err);
     if !has_place(&text) {
         // The `@` or `=` of a chunk name is not part of the file.
         text = format!("{}: {text}", name.trim_start_matches(['@', '=']));
     }
     // A diagnostic that can not be written has nowhere else to go.
     drop(writeln!(io::stderr(), "psh: {text}"));
-    Ok(1)
+}
+
+/// Runs the functions that `psh.hook` gave for `event`, with `args`. False when one answered
+/// `false`. A shell with no such function does nothing. The flow that `os.exit` asks for is the error.
+pub(crate) fn fire(
+    sh: &mut Shell,
+    event: &str,
+    args: impl IntoLuaMulti,
+) -> std::result::Result<bool, Flow> {
+    let Some(lua) = sh.lua.clone() else {
+        return Ok(true);
+    };
+    let has = lua.named_registry_value::<Table>(HOST).and_then(|host| host.get::<Table>("hooks"));
+    if !has.and_then(|hooks| hooks.contains_key(event)).unwrap_or(false) {
+        return Ok(true);
+    }
+    let leave = Cell::new(None);
+    let result = enter(sh, &leave, |lua| {
+        let host: Table = lua.named_registry_value(HOST)?;
+        let mut args = args.into_lua_multi(lua)?;
+        args.push_front(event.into_lua(lua)?);
+        host.get::<Function>("fire")?.call::<bool>(args)
+    });
+    if let Some(flow) = leave.get() {
+        return Err(flow);
+    }
+    Ok(result.unwrap_or_else(|err| {
+        report(event, &err);
+        true
+    }))
+}
+
+/// What the key with these bytes does, when `psh.bind` gave it a meaning.
+pub(crate) fn bound(sh: &Shell, key: &[u8]) -> Option<Bound> {
+    let lua = sh.lua.as_ref()?;
+    let host: Table = lua.named_registry_value(HOST).ok()?;
+    let binds: Table = host.get("binds").ok()?;
+    match binds.raw_get::<Value>(lua.create_string(key).ok()?).ok()? {
+        Value::Function(_) => Some(Bound::Function),
+        Value::String(name) => Action::named(&name.to_str().ok()?).map(Bound::Action),
+        _ => None,
+    }
+}
+
+/// Runs the function of the key `key` with the line and the byte index of the cursor. It gives the
+/// new line and cursor, each one `nil` to keep it.
+pub(crate) fn edit(
+    sh: &mut Shell,
+    key: &[u8],
+    line: &mut String,
+    cursor: &mut usize,
+) -> std::result::Result<(), Flow> {
+    let leave = Cell::new(None);
+    let result = enter(sh, &leave, |lua| {
+        let host: Table = lua.named_registry_value(HOST)?;
+        let function: Function = host.get::<Table>("binds")?.raw_get(lua.create_string(key)?)?;
+        let (new, at): (Option<String>, Option<usize>) = function.call((line.as_str(), *cursor))?;
+        if let Some(new) = new {
+            *line = new;
+        }
+        let at = at.unwrap_or(*cursor).min(line.len());
+        *cursor = (0..=at).rev().find(|&i| line.is_char_boundary(i)).unwrap_or(0);
+        Ok(())
+    });
+    match leave.take() {
+        Some(flow) => Err(flow),
+        None => {
+            if let Err(err) = result {
+                report("bind", &err);
+            }
+            Ok(())
+        }
+    }
 }
 
 /// Lua reaches the shell only through `call`, which lives as long as the scope. An entry inside an
 /// entry (`psh.run` of the `lua` built-in) has its own.
-fn enter(sh: &mut Shell, leave: &Cell<Option<Flow>>, name: &str, chunk: &[u8]) -> Result<()> {
+fn enter<T>(
+    sh: &mut Shell,
+    leave: &Cell<Option<Flow>>,
+    body: impl FnOnce(&Lua) -> Result<T>,
+) -> Result<T> {
     let lua = state(sh)?;
     let host: Table = lua.named_registry_value(HOST)?;
     let outer: Value = host.raw_get("call")?;
@@ -126,7 +261,7 @@ fn enter(sh: &mut Shell, leave: &Cell<Option<Flow>>, name: &str, chunk: &[u8]) -
             }
         })?;
         host.raw_set("call", entry)?;
-        let result = lua.load(chunk).set_name(name).exec();
+        let result = body(&lua);
         host.raw_set("call", outer)?;
         result
     })
@@ -212,6 +347,19 @@ fn call(
             Ok(MultiValue::new())
         }
         "run" => run_code(sh, lua, leave, key),
+        "bind" => bind(lua, key, value),
+        "editor" => set_editor(sh, lua, key),
+        "history_search" => search_history(sh, lua, key, value),
+        "history_add" => {
+            // The line of the command that is read stays.
+            let kept = std::mem::replace(
+                &mut sh.history.pending,
+                String::from_utf8_lossy(&text(lua, key)?).into_owned(),
+            );
+            sh.history.add(0, Duration::ZERO);
+            sh.history.pending = kept;
+            Ok(MultiValue::new())
+        }
         "var" | "env" => {
             let var = sh.vars.get(&text(lua, key)?).filter(|var| op == "var" || var.exported);
             let found = var.and_then(|var| var.value.as_deref());
@@ -261,6 +409,81 @@ fn run_code(
         }
     };
     (status, lua.create_string(out)?, lua.create_string(err)?).into_lua_multi(lua)
+}
+
+/// `psh.bind(key, action)`: puts the bytes of `key` in `binds`, with an action name or a function.
+fn bind(lua: &Lua, key: Value, action: Value) -> Result<MultiValue> {
+    let name = String::from_utf8_lossy(&text(lua, key)?).into_owned();
+    let bytes =
+        key_bytes(&name).ok_or_else(|| Error::runtime(format_args!("{name}: no such key")))?;
+    let known = match &action {
+        Value::Function(_) => true,
+        Value::String(name) => name.to_str().is_ok_and(|name| Action::named(&name).is_some()),
+        _ => false,
+    };
+    if !known {
+        let shown = if let Value::String(name) = &action {
+            name.to_string_lossy()
+        } else {
+            "a value".into()
+        };
+        return Err(Error::runtime(format_args!("{shown}: no such action")));
+    }
+    let host: Table = lua.named_registry_value(HOST)?;
+    host.get::<Table>("binds")?.raw_set(lua.create_string(bytes)?, action)?;
+    Ok(MultiValue::new())
+}
+
+/// The bytes that a terminal sends for a key as `psh.bind` names it: `ctrl-g`, `alt-x`, `f5`, an
+/// arrow, `home`, `end` or `delete`, the arrows also with `ctrl-`. `None` for any other name.
+fn key_bytes(name: &str) -> Option<Vec<u8>> {
+    let letter = |rest: &str| rest.chars().next().filter(|_| rest.chars().count() == 1);
+    if let Some(rest) = name.strip_prefix("alt-").and_then(letter) {
+        return Some(format!("\x1b{rest}").into_bytes());
+    }
+    if let Some(rest) =
+        name.strip_prefix("ctrl-").and_then(letter).filter(char::is_ascii_alphabetic)
+    {
+        return Some(vec![rest.to_ascii_lowercase() as u8 & 0x1f]);
+    }
+    let (ctrl, key) = name.strip_prefix("ctrl-").map_or((false, name), |key| (true, key));
+    let code = match key {
+        "up" => 'A',
+        "down" => 'B',
+        "right" => 'C',
+        "left" => 'D',
+        "home" if !ctrl => 'H',
+        "end" if !ctrl => 'F',
+        _ => {
+            let n: usize = key.strip_prefix('f')?.parse().ok().filter(|_| !ctrl)?;
+            let tilde = *[15, 17, 18, 19, 20, 21, 23, 24].get(n.checked_sub(5)?)?;
+            return Some(format!("\x1b[{tilde}~").into_bytes());
+        }
+    };
+    Some(if ctrl { format!("\x1b[1;5{code}") } else { format!("\x1b[{code}") }.into_bytes())
+}
+
+/// `psh.editor { mode = "vi" }`: the same as `set -o vi` or `set -o emacs`.
+fn set_editor(sh: &mut Shell, lua: &Lua, options: Value) -> Result<MultiValue> {
+    for pair in Table::from_lua(options, lua)?.pairs::<String, String>() {
+        let (name, mode) = pair?;
+        if name != "mode" {
+            return Err(no_option(name.as_bytes()));
+        }
+        match mode.as_str() {
+            "vi" | "emacs" => sh.options.vi = mode == "vi",
+            _ => return Err(Error::runtime("mode: vi or emacs expected")),
+        }
+    }
+    Ok(MultiValue::new())
+}
+
+/// `psh.history.search(text, limit)`: the newest commands that contain `text`, newest first.
+fn search_history(sh: &Shell, lua: &Lua, needle: Value, limit: Value) -> Result<MultiValue> {
+    let needle = String::from_utf8_lossy(&text(lua, needle)?).into_owned();
+    let limit = Option::<usize>::from_lua(limit, lua)?.unwrap_or(usize::MAX);
+    let found = sh.history.cmds.iter().rev().filter(|cmd| cmd.contains(&needle)).take(limit);
+    lua.create_sequence_from(found.map(String::as_str))?.into_lua_multi(lua)
 }
 
 fn set_variable(

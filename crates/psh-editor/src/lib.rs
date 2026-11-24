@@ -12,7 +12,8 @@ use std::os::fd::AsFd;
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use nix::sys::termios::{OutputFlags, SetArg, Termios, cfmakeraw, tcgetattr, tcsetattr};
 
-use keymap::{Action, apply, lookup, vertical, word_end};
+pub use keymap::Action;
+use keymap::{apply, lookup, vertical, word_end};
 use screen::{Screen, watch_resize};
 pub use screen::{Style, wake};
 use vi::Vi;
@@ -28,6 +29,23 @@ pub trait Host {
 
     /// The words that can replace `line[start..cursor]`, as the start and the sorted list.
     fn complete(&mut self, line: &str, cursor: usize) -> (usize, Vec<String>);
+
+    /// What the user bound to the key with these bytes, `None` when nothing.
+    fn bound(&mut self, key: &[u8]) -> Option<Bound>;
+
+    /// Runs the function of a key bound to `Bound::Function`, with the terminal in its old mode.
+    /// It may change `line` and the byte index `cursor`. False: the shell ends or discards the line.
+    fn call(&mut self, key: &[u8], line: &mut String, cursor: &mut usize) -> bool;
+}
+
+/// What a key that the user bound does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bound {
+    /// The action runs as if its own key was typed.
+    Action(Action),
+
+    /// The shell runs a function of the user.
+    Function,
 }
 
 /// What one call of `read` holds: the prompt, the older commands, the keys, the shell, and whether
@@ -109,7 +127,7 @@ impl Editor {
             // the old mode.
             let raw = Raw::enter(kitty)?;
             let mut screen = Screen::default();
-            match edit(&mut screen, &mut session, (&mut line, &mut cursor), kill, vi) {
+            match edit(&mut screen, &mut session, (&mut line, &mut cursor), kill, vi, &raw) {
                 Err(err) if err.kind() == io::ErrorKind::Interrupted => {
                     screen.finish(b"\n")?;
                     drop(raw);
@@ -232,6 +250,7 @@ fn edit(
     (line, cursor): (&mut String, &mut usize),
     kill: &mut String,
     vi: &mut Vi,
+    raw: &Raw,
 ) -> io::Result<Input> {
     let history = session.history;
     vi.start();
@@ -248,7 +267,22 @@ fn edit(
             Some(key) => key,
             None => next_key(screen, session.prompt, line, *cursor)?,
         };
-        let action = decode(key, vi.as_deref_mut(), &mut pending, (line, cursor), kill);
+        let action = match key {
+            Key::Seq(ref bytes) if let Some(bound) = session.host.bound(bytes) => match bound {
+                Bound::Action(action) => Some(action),
+                Bound::Function => {
+                    screen.finish(b"\n")?;
+                    if !raw.suspend(|| session.host.call(bytes, line, cursor))? {
+                        return Ok(Input::Interrupt);
+                    }
+                    // The function may have drawn on the screen.
+                    *screen = Screen::default();
+                    show(screen, session, line, *cursor)?;
+                    continue;
+                }
+            },
+            key => decode(key, vi.as_deref_mut(), &mut pending, (line, cursor), kill),
+        };
         let hint = if session.styled { hint(history, line, *cursor) } else { "" };
         let tabbed = std::mem::take(&mut listing);
         match action {
@@ -433,6 +467,23 @@ impl Raw {
             screen::write_err(b"\x1b[>1u")?;
         }
         Ok(Self(old, kitty))
+    }
+}
+
+impl Raw {
+    /// Runs `f` with the old mode of the terminal, then puts the raw mode back.
+    fn suspend<T>(&self, f: impl FnOnce() -> T) -> io::Result<T> {
+        let raw = tcgetattr(io::stdin())?;
+        if self.1 {
+            screen::write_err(b"\x1b[<u")?;
+        }
+        tcsetattr(io::stdin(), SetArg::TCSADRAIN, &self.0)?;
+        let out = f();
+        tcsetattr(io::stdin(), SetArg::TCSADRAIN, &raw)?;
+        if self.1 {
+            screen::write_err(b"\x1b[>1u")?;
+        }
+        Ok(out)
     }
 }
 

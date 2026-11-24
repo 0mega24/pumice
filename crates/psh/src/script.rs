@@ -82,6 +82,9 @@ pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
         // After the startup files, so that they can set `HISTSIZE`.
         sh.history = History::open(sh);
     }
+    if interactive && result.is_ok() {
+        result = lua::fire(sh, "startup", ()).map(|_| 0);
+    }
     loop {
         match result {
             Err(Flow::Error(status) | Flow::Fatal(status)) if interactive => sh.status = status,
@@ -199,6 +202,8 @@ fn run_loop(
     script: bool,
     mut editor: Option<&mut Editor>,
 ) -> Exec {
+    // The loop of the prompt, not the one of a script, of `eval` or of a sourced file.
+    let top = !eof && sh.options.interactive;
     let mut offset = 0;
     let mut shown = 0;
     let mut status = 0;
@@ -229,10 +234,22 @@ fn run_loop(
                 if !sh.options.noexec {
                     let marks = marks(editor.is_some());
                     mark(marks, "\x1b]133;C\x07");
+                    let command = src.get(offset..next.end).unwrap_or_default().trim();
+                    if top {
+                        lua::fire(sh, "pre_exec", command)?;
+                    }
                     let started = Instant::now();
                     let result = run_list(sh, src, &list);
                     let code = *result.as_ref().unwrap_or(&sh.status);
-                    sh.history.add(code, started.elapsed());
+                    let took = started.elapsed();
+                    if top {
+                        lua::fire(sh, "post_exec", (command, code, took.as_secs_f64()))?;
+                        let line = sh.history.pending.trim_end().to_owned();
+                        if !line.is_empty() && !lua::fire(sh, "history_add", line)? {
+                            sh.history.pending.clear();
+                        }
+                    }
+                    sh.history.add(code, took);
                     mark(marks, &format!("\x1b]133;D;{code}\x07"));
                     let go_on = script && sh.options.interactive;
                     status = match result {
@@ -307,6 +324,8 @@ fn read_next(
         sh.exit_warning = sh.exit_warning.saturating_sub(1);
         sh.history.pending.clear();
         sh.history.sync();
+        let status = sh.status;
+        lua::fire(sh, "prompt", status)?;
     }
     let marks = !more && marks(editor.is_some());
     if marks {

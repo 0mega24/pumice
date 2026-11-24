@@ -609,6 +609,82 @@ const LUA_ROWS: &[Row] = &[
         ],
         1,
     ),
+    // `psh.bind`: an action name, a function that changes the line, one that runs a program (the
+    // prompt comes back), a function key; a bad key, action or event is an error with its place.
+    (
+        "psh.bind('ctrl-o', 'UnixLineDiscard')\n\
+         psh.bind('alt-u', function(l, c) return (l:gsub('ab', 'AB')), c end)\n\
+         psh.bind('ctrl-g', function() os.execute('printf X') end)\n\
+         psh.bind('f5', function(l) return l .. ' ok' end)",
+        &[
+            ("", "$ "),
+            ("echo no\x0fecho yes\r", "\r\nyes\r\n"),
+            ("echo ab\x1bu\r", "\r\nAB\r\n"),
+            ("echo\x1b[15~\r", "\r\nok\r\n"),
+            ("\x07", "X"),
+            ("echo g\r", "\r\ng\r\n"),
+        ],
+        0,
+    ),
+    ("psh.bind('ctrl-zz', 'KillLine')", &[("", "config.lua:1: ctrl-zz: no such key\r\n$ ")], 0),
+    ("\npsh.bind('ctrl-g', 'Nope')", &[("", "config.lua:2: Nope: no such action\r\n$ ")], 0),
+    ("psh.hook('nope', print)", &[("", "config.lua:1: nope: no such event\r\n$ ")], 0),
+    ("psh.editor { mode = 'vi' }", &[("", "$ "), ("echo ab\x1bx\r", "\r\na\r\n")], 0),
+    ("psh.editor { mode = 'x' }", &[("", "config.lua:1: mode: vi or emacs expected\r\n$ ")], 0),
+    // Each hook event once, in order, with its arguments.
+    (
+        "L = ''\n\
+         local function log(...) L = L .. table.concat({...}, ',') .. ';' end\n\
+         psh.hook('startup', function() log('s') end)\n\
+         psh.hook('prompt', function(st) log('p', st) end)\n\
+         psh.hook('pre_exec', function(c) log('e', c) end)\n\
+         psh.hook('post_exec', function(c, st, d) log('x', c, st, type(d)) end)\n\
+         psh.hook('cd', function(a, b) log('c', b) end)\n\
+         psh.hook('history_add', function(l) log('h', l) end)\n\
+         psh.hook('exit', function(st) io.stderr:write('bye', st, '\\n') end)\n\
+         psh.hook('exit', function() psh.run('echo second') end)\n\
+         psh.bind('ctrl-g', function() io.stderr:write(L, '\\n') end)",
+        &[
+            ("", "$ "),
+            ("cd /\r", "\r\n$ "),
+            ("\x07", "s;p,0;e,cd /;c,/;x,cd /,0,number;h,cd /;p,0;\r\n"),
+            ("trap 'echo T' EXIT; exit 3\r", "\r\nbye3\r\nT\r\n"),
+        ],
+        3,
+    ),
+    // A hook that gives `false` keeps the line out of the history.
+    (
+        "psh.hook('history_add', function(l) return not l:find('secret') end)",
+        &[("", "$ "), ("echo secret\r", "$ "), ("echo ok\r", "$ "), ("fc -l\r", "1\techo ok\r\n")],
+        0,
+    ),
+    // A hook that fails 3 times in a row is turned off, with one message.
+    (
+        "psh.hook('pre_exec', function() error('bad') end)",
+        &[
+            ("", "$ "),
+            ("echo 1\r", "config.lua:1: bad"),
+            ("echo 2\r", "config.lua:1: bad"),
+            ("echo 3\r", "pre_exec hook failed 3 times: turned off\r\n"),
+            ("echo 4\r", "\x1b[8C\r\n4\r\n$ "),
+        ],
+        0,
+    ),
+    // `psh.history`.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("echo aa\recho ab\recho c\r", "$ "),
+            (
+                "lua 'psh.history.add(\"zz\") psh.var.R = table.concat(psh.history.search(\"ec\", 2), \"|\")'\r",
+                "$ ",
+            ),
+            ("echo $R\r", "\r\necho c|echo ab\r\n"),
+            ("fc -l\r", "\tzz\r\n"),
+        ],
+        0,
+    ),
     // The history options.
     (
         "psh.opt.ignore_dups = false; psh.opt.ignore_space = false; psh.opt.history_size = 7\n\

@@ -5,6 +5,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
 use super::{options, write_out};
+use crate::lua;
 use crate::shell::{Shell, report};
 use crate::sys;
 
@@ -76,6 +77,13 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
             status = 1;
         }
     }
+    let (old, new) = (sh.var(b"OLDPWD"), sh.var(b"PWD"));
+    let dirs = (
+        String::from_utf8_lossy(old.unwrap_or_default()).into_owned(),
+        String::from_utf8_lossy(new.unwrap_or_default()).into_owned(),
+    );
+    // An `os.exit` of the hook has no way to reach the caller of a built-in.
+    let _ = lua::fire(sh, "cd", dirs);
     status
 }
 
