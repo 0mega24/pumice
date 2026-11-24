@@ -19,6 +19,7 @@ const ERRORS: &[(&str, &str)] = &[
     ("f() { :;", "! 1:9 Incomplete expected `}`, found end of input"),
     ("f() (", "! 1:6 Incomplete expected a command, found end of input"),
     (">x f() { :; }", "! 1:5 Unexpected expected a newline or `;`, found `(`"),
+    ("f?() { :; }", "! 1:1 Unexpected invalid function name"),
     ("if() { :; }", "! 1:4 Unexpected expected a command, found `)`"),
 ];
 
