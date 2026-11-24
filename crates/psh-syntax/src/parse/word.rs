@@ -1,3 +1,4 @@
+use crate::error::ErrorKind;
 use crate::parse::lexer::{PResult, Parser, is_delimiter};
 use crate::token::{Span, TokenKind};
 use crate::tree::{Word, WordPart};
@@ -77,13 +78,16 @@ impl Literal {
 /// The length in characters of the glob qualifier `(..)` that starts `rest`, when the unquoted
 /// `before` of the word has a pattern character and the text in the parentheses is not empty and
 /// has no blank, quote or operator (zsh `*(.)`; in POSIX the `(` is a syntax error there).
-fn qualifier_len(rest: &str, before: &str) -> Option<usize> {
+fn qualifier_len(rest: &str, before: &str) -> Option<Option<usize>> {
     if !before.contains(['*', '?', ']']) {
         return None;
     }
-    let inner = rest.get(1..)?.split_once(')')?.0;
     let plain = |c: char| c.is_ascii_alphanumeric() || ".@*/^-[],".contains(c);
-    (!inner.is_empty() && inner.chars().all(plain)).then(|| inner.chars().count() + 2)
+    let Some((inner, _)) = rest.get(1..)?.split_once(')') else {
+        // Unfinished at the end of the input: more text can still close it.
+        return rest.get(1..)?.chars().all(plain).then_some(None);
+    };
+    (!inner.is_empty() && inner.chars().all(plain)).then(|| Some(inner.chars().count() + 2))
 }
 
 impl Parser<'_> {
@@ -110,6 +114,13 @@ impl Parser<'_> {
                 && c == '('
                 && let Some(len) = qualifier_len(self.rest(), &literal.text)
             {
+                let Some(len) = len else {
+                    return Err(self.error(
+                        ErrorKind::Incomplete,
+                        self.pos,
+                        "unterminated glob qualifier".to_owned(),
+                    ));
+                };
                 for _ in 0..len {
                     literal.push(self, literal_kind);
                 }
