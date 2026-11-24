@@ -76,6 +76,9 @@ fn one(
         return fail("is read only");
     }
     let var = sh.vars.entry(name.to_vec()).or_default();
+    if var.readonly && b"aAi".iter().any(|&letter| on(letter)) {
+        return fail("is read only");
+    }
     if on(b'A') && has(var, b'a') || on(b'a') && has(var, b'A') {
         return fail("cannot change the kind of the array");
     }
