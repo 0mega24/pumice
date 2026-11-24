@@ -13,6 +13,7 @@ use std::rc::Rc;
 use psh_editor::Theme;
 use psh_syntax::CompoundCommand;
 
+use crate::helper::Live;
 use crate::history::History;
 use crate::prompt::Commands;
 use crate::sys;
@@ -130,6 +131,9 @@ pub(crate) struct Shell {
 
     /// The commands of the async segments of `psh.prompt`.
     pub(crate) prompt: Commands,
+
+    /// The helpers of `psh.spawn` that are open.
+    pub(crate) helpers: Live,
 }
 
 /// A job: the processes of one pipeline or asynchronous list (XBD 3.204).
