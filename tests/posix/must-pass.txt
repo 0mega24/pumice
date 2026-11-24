@@ -529,3 +529,4 @@ ext/param-ops
 ext/process-sub
 ext/regex
 ext/indirect-data
+ext/expand-order
