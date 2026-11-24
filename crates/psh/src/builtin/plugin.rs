@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
@@ -13,20 +13,20 @@ use mlua::{Lua, LuaOptions, StdLib, Table};
 use serde_json::{Value, json};
 
 use super::vars::quote;
-use super::write_out;
+use super::{Builtin, write_out};
 use crate::lua;
 use crate::shell::{Shell, report};
 use crate::{subst, sys};
 
 const USAGE: &str = "usage: plugin add source [tag] | update [name...] | remove name... | list";
 
-/// `git` with no question on the terminal, no hooks and no submodules. The variables that give it
+/// `git` with no question on the terminal, no hooks, no submodules and no protocol that runs a command. The variables that give it
 /// another repository than the clone are not for it.
 const GIT: &[u8] = b"\\unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY \
-GIT_NAMESPACE; GIT_TERMINAL_PROMPT=0 \\exec git -c core.hooksPath=/dev/null -c submodule.recurse=false";
+GIT_NAMESPACE; GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=file:git:http:https:ssh \\exec git -c core.hooksPath=/dev/null -c submodule.recurse=false";
 
-/// The plugins of the lock file by name: the URL and the commit.
-type Lock = BTreeMap<String, (String, String)>;
+/// The plugins of the lock file by name: the URL, the commit and the tag of `add`.
+type Lock = BTreeMap<String, (String, String, Option<String>)>;
 
 /// What the shell takes from `plugin.lua`: the name, and the lists by key.
 pub(crate) type Manifest = (String, Vec<(&'static str, Vec<String>)>);
@@ -117,7 +117,7 @@ fn read(dir: &Path) -> Result<Manifest, String> {
 
 /// Reads the text of a `plugin.lua`, which runs in a Lua state of its own with nothing in it.
 fn manifest(text: &[u8]) -> Result<Manifest, String> {
-    let run = || -> mlua::Result<_> {
+    let run = || -> mlua::Result<(Manifest, Option<String>)> {
         let lua = Lua::new_with(StdLib::NONE, LuaOptions::default())?;
         lua::watch(&lua, 10_000)?;
         let chunk = lua.load(text).set_name("=plugin.lua").set_mode(ChunkMode::Text);
@@ -130,7 +130,7 @@ fn manifest(text: &[u8]) -> Result<Manifest, String> {
         let keys = ["requires", "commands", "completions", "events"];
         let lists = keys.into_iter().map(list).collect::<mlua::Result<_>>()?;
         let name: Option<String> = table.get("name")?;
-        Ok(((name.unwrap_or_default(), lists), table.get::<Option<String>>("psh")?))
+        Ok(((name.unwrap_or_default(), lists), table.get("psh")?))
     };
     let (manifest, psh) = run().map_err(|err| match lua::message(&err) {
         message if message.starts_with("plugin.lua:") => message,
@@ -138,6 +138,12 @@ fn manifest(text: &[u8]) -> Result<Manifest, String> {
     })?;
     if !is_name(&manifest.0) {
         return Err("plugin.lua: name: a-z, 0-9, _ and - expected".to_owned());
+    }
+    let commands = manifest.1.iter().filter(|(key, _)| *key == "commands");
+    if let Some(name) =
+        commands.flat_map(|(_, names)| names).find(|name| Builtin::find(name.as_bytes()).is_some())
+    {
+        return Err(format!("plugin.lua: {name} is a built-in"));
     }
     let parts = |version: &str| version.split('.').map(|n| n.parse().ok()).collect();
     let ours: Option<Vec<u64>> = parts(crate::VERSION);
@@ -179,7 +185,9 @@ fn lock(sh: &Shell) -> Result<Lock, String> {
         value.get("version").filter(|version| **version == json!(1))?;
         let entry = |(name, entry): (&String, &Value)| {
             let field = |key| entry.get(key)?.as_str().map(str::to_owned);
-            is_name(name).then_some((name.clone(), (field("url")?, field("commit")?)))
+            let tag = field("tag");
+            let good = is_name(name) && entry.get("tag").is_none() == tag.is_none();
+            good.then_some((name.clone(), (field("url")?, field("commit")?, tag)))
         };
         value.get("plugins")?.as_object()?.iter().map(entry).collect()
     };
@@ -191,7 +199,13 @@ fn lock(sh: &Shell) -> Result<Lock, String> {
 fn change_lock(sh: &Shell, change: impl FnOnce(&mut Lock)) -> Result<(), String> {
     let mut lock = lock(sh)?;
     change(&mut lock);
-    let entry = |(name, (url, commit))| (name, json!({ "url": url, "commit": commit }));
+    let entry = |(name, (url, commit, tag))| {
+        let mut entry = json!({ "url": url, "commit": commit });
+        if let (Some(tag), Some(fields)) = (tag, entry.as_object_mut()) {
+            drop(fields.insert("tag".to_owned(), Value::String(tag)));
+        }
+        (name, entry)
+    };
     let plugins: serde_json::Map<_, _> = lock.into_iter().map(entry).collect();
     let text = format!("{:#}\n", json!({ "version": 1, "plugins": plugins }));
     let dir = config(sh)?;
@@ -199,8 +213,13 @@ fn change_lock(sh: &Shell, change: impl FnOnce(&mut Lock)) -> Result<(), String>
     // A lock file that is a link into another folder stays one.
     let path = dir.join("plugins.lock");
     let path = fs::canonicalize(&path).unwrap_or(path);
-    let tmp = path.with_extension("lock.tmp");
-    fs::write(&tmp, text).and_then(|()| fs::rename(&tmp, &path)).map_err(|err| at(&path, &err))
+    // A new file, so that a link at this name is not followed.
+    let tmp = path.with_extension(format!("lock.{}", sys::pid()));
+    let mut file = fs::File::create_new(&tmp).map_err(|err| at(&tmp, &err))?;
+    file.write_all(text.as_bytes()).and_then(|()| fs::rename(&tmp, &path)).map_err(|err| {
+        drop(fs::remove_file(&tmp));
+        at(&path, &err)
+    })
 }
 
 fn at(path: &Path, err: &std::io::Error) -> String {
@@ -231,12 +250,29 @@ fn git(sh: &mut Shell, dir: Option<&Path>, args: &[&str]) -> Result<String, Stri
     }
 }
 
+/// Checks out `commit` in the clone `dir`, with each filter driver of the user off: it would run on the
+/// files of the clone.
+fn checkout(sh: &mut Shell, dir: &Path, commit: &str) -> Result<(), String> {
+    // git gives 1 when there is none. The includes of the configuration can depend on the folder.
+    let find = ["config", "--name-only", "--get-regexp", r"^filter\."];
+    let keys = git(sh, Some(dir), &find).unwrap_or_default();
+    let mut off = Vec::new();
+    for driver in keys.lines().filter_map(|key| Some(key.rsplit_once('.')?.0)) {
+        for value in ["smudge=", "process=", "required=false"] {
+            off.extend(["-c".to_owned(), format!("{driver}.{value}")]);
+        }
+    }
+    let mut args: Vec<&str> = off.iter().map(String::as_str).collect();
+    args.extend(["checkout", "-q", "--detach", commit]);
+    git(sh, Some(dir), &args).map(drop).map_err(|_| "git checkout failed".to_owned())
+}
+
 fn add(sh: &mut Shell, source: &str, tag: Option<&str>) -> Result<(), String> {
     let _valid = lock(sh)?;
     let folder = folder(sh)?;
     fs::create_dir_all(&folder).map_err(|err| at(&folder, &err))?;
     let new = folder.join(format!(".new-{}", sys::pid()));
-    let result = install(sh, &new, source, tag);
+    let result = install(sh, &new, source, tag.map(str::to_owned));
     if result.is_err() {
         // It is not there when the clone itself failed.
         drop(fs::remove_dir_all(&new));
@@ -245,13 +281,10 @@ fn add(sh: &mut Shell, source: &str, tag: Option<&str>) -> Result<(), String> {
 }
 
 /// Clones `source` to `new`, and then gives the folder its name.
-fn install(sh: &mut Shell, new: &Path, source: &str, tag: Option<&str>) -> Result<(), String> {
+fn install(sh: &mut Shell, new: &Path, source: &str, tag: Option<String>) -> Result<(), String> {
     let path = new.to_str().ok_or("a path is not valid UTF-8")?;
-    drop(git(sh, None, &["clone", "-o", "origin", "--", &url(source), path])?);
-    if let Some(tag) = tag {
-        let tag = format!("refs/tags/{tag}");
-        drop(git(sh, Some(new), &["checkout", "-q", "--detach", &tag])?);
-    }
+    drop(git(sh, None, &["clone", "-n", "-o", "origin", "--", &url(source), path])?);
+    checkout(sh, new, &target(tag.as_deref()))?;
     let name = read(new)?.0;
     let dir = new.with_file_name(&name);
     if dir.symlink_metadata().is_ok() {
@@ -262,27 +295,33 @@ fn install(sh: &mut Shell, new: &Path, source: &str, tag: Option<&str>) -> Resul
     let url = git(sh, Some(new), &["config", "remote.origin.url"])?;
     fs::rename(new, &dir).map_err(|err| at(&dir, &err))?;
     // With no lock entry the clone does not stay; the message is the one of the lock file.
-    change_lock(sh, |lock| drop(lock.insert(name, (url, commit))))
+    change_lock(sh, |lock| drop(lock.insert(name, (url, commit, tag))))
         .inspect_err(|_| drop(fs::remove_dir_all(&dir)))
 }
 
-/// Moves the clone to the tag of `psh.plugin`, or else to the default branch of the remote.
+fn target(tag: Option<&str>) -> String {
+    tag.map_or_else(|| "HEAD".to_owned(), |tag| format!("refs/tags/{tag}"))
+}
+
+/// Moves the clone to the tag of `psh.plugin` or of the lock file, or else to the default branch of the
+/// remote.
 fn update(sh: &mut Shell, name: &str) -> Result<(), String> {
-    let (url_locked, _) = lock(sh)?.remove(name).ok_or("not installed")?;
+    let (url_locked, _, tag_locked) = lock(sh)?.remove(name).ok_or("not installed")?;
     let dir = folder(sh)?.join(name);
     let declared = lua::plugins(sh).into_iter().find(|row| url(&row.0) == url_locked);
-    let tag = declared.and_then(|row| row.1);
-    let target = tag.map_or_else(|| "HEAD".to_owned(), |tag| format!("refs/tags/{tag}"));
-    drop(git(sh, Some(&dir), &["fetch", "-q", "origin", &target])?);
+    let tag = declared.and_then(|row| row.1).or(tag_locked);
+    drop(git(sh, Some(&dir), &["fetch", "-q", "origin", &target(tag.as_deref())])?);
     // The manifest comes first, so that a version that psh can not load is not taken.
     let text = git(sh, Some(&dir), &["cat-file", "blob", "FETCH_HEAD:plugin.lua"])?;
     let new = manifest(text.as_bytes())?.0;
     if new != name {
         return Err(format!("the name is now {new}"));
     }
-    drop(git(sh, Some(&dir), &["checkout", "-q", "--detach", "FETCH_HEAD"])?);
+    let old = git(sh, Some(&dir), &["rev-parse", "HEAD"])?;
+    checkout(sh, &dir, "FETCH_HEAD")?;
     let commit = git(sh, Some(&dir), &["rev-parse", "HEAD"])?;
-    change_lock(sh, |lock| drop(lock.insert(new, (url_locked, commit))))
+    change_lock(sh, |lock| drop(lock.insert(new, (url_locked, commit, tag))))
+        .or_else(|message| checkout(sh, &dir, &old).and(Err(message)))
 }
 
 fn remove(sh: &mut Shell, name: &str) -> Result<(), String> {
@@ -291,16 +330,17 @@ fn remove(sh: &mut Shell, name: &str) -> Result<(), String> {
     if !there && !lock(sh)?.contains_key(name) {
         return Err("not installed".to_owned());
     }
+    change_lock(sh, |lock| drop(lock.remove(name)))?;
     if there {
         fs::remove_dir_all(&dir).map_err(|err| at(&dir, &err))?;
     }
-    change_lock(sh, |lock| drop(lock.remove(name)))
+    Ok(())
 }
 
 fn list(sh: &Shell) -> Result<String, String> {
     let mut lines: Vec<_> = lock(sh)?
         .into_iter()
-        .map(|(name, (url, commit))| {
+        .map(|(name, (url, commit, _))| {
             format!("{name} {} {url}\n", commit.get(..7).unwrap_or(&commit))
         })
         .collect();

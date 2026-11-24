@@ -28,6 +28,9 @@ local function start(plugin)
     -- Its commands wait for the end of its code, so that a plugin that fails has none.
     local outer, staged = host.staged, {}
     host.staged = staged
+    -- A `require` of its name in its own code does not run it again.
+    local before = package.loaded[plugin.name]
+    package.loaded[plugin.name] = true
     local file = base .. plugin.name .. "/init.lua"
     local ok, result = pcall(function()
         return assert(loadfile(file, "t"))()
@@ -43,6 +46,7 @@ local function start(plugin)
             host.command(table.unpack(command, 1, 3))
         end
     else
+        package.loaded[plugin.name] = before
         local from, to = package.path:find(paths, 1, true)
         package.path = package.path:sub(1, (from or 1) - 1) .. package.path:sub((to or 0) + 1)
         local err = tostring(result)

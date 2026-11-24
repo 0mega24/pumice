@@ -16,11 +16,27 @@ psh: line 10: plugin update: demo: not installed
 a 0123456 https://x.invalid/a
 demo 0123456 https://x.invalid/demo
 0
+1
+demo
 0
+{
+  "plugins": {
+    "a": {
+      "commit": "0123456789012345678901234567890123456789",
+      "tag": "v1",
+      "url": "https://x.invalid/a"
+    }
+  },
+  "version": 1
+}
+0
+no victim
 {
   "plugins": {},
   "version": 1
 }
+1
+kept
 1
 kept
 1

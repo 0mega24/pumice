@@ -1535,6 +1535,29 @@ const PLUGIN_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // Its code runs once, also with a `require` of its own name in it.
+    (
+        plugin!(
+            "return { name = 'd' }",
+            "N = (N or 0) + 1; if N < 9 then require('d') end; psh.var.R = N; return { y = 7 }",
+            "psh.plugin('~/d')"
+        ),
+        &[("", "$ "), ("echo r$R; lua 'print(require(\"d\").y)'\r", "\r\nr1\r\n7\r\n")],
+        0,
+    ),
+    // A lazy command can not be a built-in, which comes first.
+    (
+        plugin!(
+            "return { name = 'd', lazy = { commands = { 'ok', 'cd' } } }",
+            "",
+            "psh.plugin('~/d')"
+        ),
+        &[
+            ("", "psh: plugin ~/d: plugin.lua: cd is a built-in\r\n$ "),
+            ("ok 2>f; echo s$?\r", "\r\ns127\r\n"),
+        ],
+        0,
+    ),
     // `require` never reads the current folder, `LUA_PATH` or a C module.
     (
         "psh.run([[echo 'return 1' >evil.lua]])\n\
@@ -1617,7 +1640,46 @@ const PLUGIN_GIT_ROWS: &[Row] = &[
             ("plugin update d nope; echo s$?\r", "plugin update: nope: not installed\r\ns1\r\n$ "),
             ("plugin remove d; echo s$?; ls -A $P; plugin list\r", "\r\ns0\r\n$ "),
             ("grep -c commit config/pumice/plugins.lock\r", "\r\n0\r\n$ "),
-            ("plugin add $U v1; same v1^0\r", "\r\nsame v1^0\r\n"),
+            // The lock keeps the tag, so an update keeps it too.
+            ("plugin add $U v1; same v1^0\r", "\r\nsame v1^0\r\n$ "),
+            (
+                "plugin update; same v1^0; grep tag config/pumice/plugins.lock\r",
+                "same v1^0\r\n      \"tag\": \"v1\",\r\n$ ",
+            ),
+        ],
+        0,
+    ),
+    // A filter of the user's git does not run on the files of a clone, nor a helper of `ext::`.
+    (
+        repository!(
+            "psh.run([[git config --global filter.f.smudge 'touch $HOME/ran; cat'\n\
+             git config --global filter.f.clean cat; git config --global filter.f.required true; echo '* filter=f' >up/.gitattributes\n\
+             commit 'return { name = \"d\" }' 3; rm -f ran; git config --global protocol.ext.allow always]])"
+        ),
+        &[
+            ("", "$ "),
+            (
+                "plugin add $U; test -e ran; echo r$?; commit 'return { name = \"d\" }' 4; rm -f ran; plugin update; test -e ran; echo r$?; same main\r",
+                "r1\r\n",
+            ),
+            ("", "r1\r\nsame main\r\n$ "),
+            ("plugin add 'ext::touch ext'; echo s$?; test -e ext; echo e$?\r", "s1\r\ne1\r\n$ "),
+        ],
+        0,
+    ),
+    // With a lock file that can not be written, an update goes back to the old commit.
+    (
+        repository!(""),
+        &[
+            ("", "$ "),
+            (
+                "plugin add $U; commit 'return { name = \"d\" }' 3; ln -s /nope config/pumice/plugins.lock.$$\r",
+                "$ ",
+            ),
+            (
+                "plugin update; echo s$?; cat $P/d/lua/d/init.lua; same main~1\r",
+                "s1\r\nprint('v2')\r\nsame main~1\r\n$ ",
+            ),
         ],
         0,
     ),

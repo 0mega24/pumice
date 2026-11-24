@@ -13,7 +13,7 @@ Set Theme {"name":"ghostty","background":"#141126","foreground":"#e4dfe9","curso
 Set TypingSpeed 30ms
 
 Hide
-Type `export PATH="$PWD/target/debug:$PATH" HOME=/tmp/psh-c6-plugins && export XDG_CONFIG_HOME="$HOME/config" XDG_DATA_HOME="$HOME/data" U=file:///tmp/psh-c6-plugins/up && mkdir -p "$HOME/config/pumice" "$HOME/up/lua/hello" "$HOME/bad/lua/bad" && cd "$HOME"` Enter
+Type `export PATH="$PWD/target/debug:$PATH" HOME="$(mktemp -d /tmp/psh-c6.XXXXXX)" && export XDG_CONFIG_HOME="$HOME/config" XDG_DATA_HOME="$HOME/data" U="file://$HOME/up" && mkdir -p "$HOME/config/pumice" "$HOME/up/lua/hello" "$HOME/bad/lua/bad" && cd "$HOME"` Enter
 Type `git config --global user.name t; git config --global user.email t@example.invalid; git config --global init.defaultBranch main; git config --global advice.detachedHead false` Enter
 Type `echo 'return { name = "hello", lazy = { commands = { "hello" } } }' > up/plugin.lua` Enter
 Type `echo 'io.write("(loads) ") psh.command("hello", function(a) print("hello", a[1]) end)' > up/lua/hello/init.lua` Enter
@@ -27,8 +27,8 @@ Type `psh -c 'plugin add $U; plugin list'` Sleep 300ms Enter Sleep 1500ms
 Type "cat config/pumice/plugins.lock" Enter Sleep 1200ms
 
 # A folder with an error, a plugin that is not installed, and the lazy one.
-Type `cat > config/pumice/config.lua <<'EOF'` Enter
-Type `psh.plugin("file:///tmp/psh-c6-plugins/up")` Enter
+Type `cat > config/pumice/config.lua <<EOF` Enter
+Type `psh.plugin("$U")` Enter
 Type `psh.plugin("~/bad")` Enter
 Type `psh.plugin("github.com/owner/other", { tag = "v1.2" })` Enter
 Type `EOF` Enter Sleep 500ms
@@ -44,4 +44,4 @@ Type "plugin remove hello; plugin list; plugin remove hello" Enter Sleep 1500ms
 
 Hide
 Ctrl+D Sleep 500ms
-Type `cd / && rm -rf /tmp/psh-c6-plugins` Enter Sleep 500ms
+Type `cd / && rm -rf "${HOME:?}"` Enter Sleep 500ms
