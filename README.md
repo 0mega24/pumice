@@ -15,9 +15,9 @@
 </p>
 
 > [!NOTE]
-> **pumice is pre-alpha.** `psh` runs POSIX scripts today: variables and every `${...}` form, `$(...)`,
-> arithmetic, `if`, `for`, `case`, functions, traps, redirections and the POSIX builtins for scripts. There is no
-> interactive prompt yet; that is the next milestone.
+> **pumice is pre-alpha.** `psh` runs POSIX scripts, and it is an interactive shell: a line editor with
+> highlighting, autosuggestions, Tab completion, emacs and vi keys, a shared history and job control. Lua config
+> and plugins are the next milestone.
 
 ## Why pumice
 
@@ -45,13 +45,20 @@ The real `psh` from `main`, recorded in a terminal ([tape](docs/demo/works-today
   <img alt="psh running a loop with arithmetic, parameter expansions, a function, an EXIT trap, a script from a pipe and a set -u error" src="docs/demo/works-today.gif" width="100%">
 </p>
 
+And as your shell ([tape](docs/demo/interactive.tape)): an unknown command is marked as you type, history
+suggests the rest, Tab completes, Ctrl-Z and `fg` move jobs, Ctrl-R searches.
+
+<p align="center">
+  <img alt="Interactive psh: a marked typo, a history suggestion taken with Right, Tab completion of a folder, Ctrl-Z, jobs, fg, Ctrl-C and a Ctrl-R search" src="docs/demo/interactive.gif" width="100%">
+</p>
+
 ## Where it's going
 
 Mockups of the v1 output, rendered from [docs/demo/mockups.py](docs/demo/mockups.py). psh does not print
 these yet.
 
-**Set up like fish.** Highlighting, autosuggestions from your history, and completions with descriptions
-are built in. Nothing to install.
+**Set up like fish.** Highlighting and autosuggestions work today (above). Completions with descriptions
+come next, built in. Nothing to install.
 
 <p align="center">
   <img alt="Mockup: a highlighted command line with a dim autosuggestion and a completion menu for git" src="docs/demo/mockup-interactive.png" width="100%">
@@ -79,8 +86,8 @@ and seccomp underneath.
 | Milestone | What it brings | State |
 |---|---|---|
 | M1 POSIX core | Runs scripts | done |
-| M2 Interactive base | A prompt, line editor, history, job control | next |
-| M3 Config and extension | Lua config, completions, plugins | planned |
+| M2 Interactive base | A prompt, line editor, history, job control | done |
+| M3 Config and extension | Lua config, completions, plugins | next |
 | M4 Extensions | bash and zsh features | planned |
 | M5 Agent and restricted | `--agent`, sandboxed profiles | planned |
 | M6 IPC and data | `psh ctl`, `\|>` and SQL | planned |
@@ -93,10 +100,11 @@ Measured with `make posix` on every change, not claimed:
 | Suite | psh |
 |---|---|
 | [yash](https://github.com/magicant/yash) POSIX tests, no job control or `-i` | 4009/4009 (dash: about 96%) |
-| [smoosh](https://github.com/mgree/smoosh) tests that dash or yash pass | 153/153 |
-| Own tests, by XCU section, recorded from dash | 516/516 |
+| yash POSIX tests with job control or `-i` | 7041/7041 |
+| [smoosh](https://github.com/mgree/smoosh) tests that dash or yash pass | 158/158 |
+| Own tests, by XCU section, recorded from dash | 520/520 |
 
-Job control and interactive cases count for M2. The [roadmap](docs/roadmap.md) has the plan, and the
+The [roadmap](docs/roadmap.md) has the plan, and the
 [v1 checklist](docs/v1-checklist.md) lists every feature with the test that proves it.
 
 ## Install
