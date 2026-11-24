@@ -750,6 +750,7 @@ const PROMPT_ROWS: &[Row] = &[
     ),
     ("\npsh.theme { nope = '' }", &[("", "config.lua:2: nope: no such color\r\n$ ")], 0),
     ("psh.theme { error = 'red' }", &[("", "config.lua:1: error: not a color sequence")], 0),
+    ("psh.theme { chosen = 'x' }", &[("", "config.lua:1: chosen: not a color sequence")], 0),
 ];
 
 /// The rows of the processes of async segments, as in `LUA_ROWS`.
@@ -879,13 +880,44 @@ const COMPLETION_ROWS: &[Row] = &[
             ("", "$ "),
             (
                 "echo -\t",
-                "\r\n--verbose  \x1b[2mBe verbose\x1b[0m  -name      \x1b[2mOld\x1b[0m         \
-                 -v         \x1b[2mBe verbose\x1b[0m",
+                "\r\n\x1b[1;4m-\x1b[22;24mname          \x1b[33m(Old)\x1b[0m         \
+                 \x1b[1;4m-\x1b[22;24mv  \x1b[1;4m-\x1b[22;24m-verbose  \x1b[33m(Be verbose)\x1b[0m",
             ),
             ("v\r", "\r\n-v\r\n$ "),
             ("echo --ver\t -n\t\r", "\r\n--verbose -name\r\n"),
             // After `--` a word is not a flag.
             ("echo -- --ver\t\r", "\r\n-- --ver\r\n"),
+        ],
+        0,
+    ),
+    // One entry for a flag with two forms, the typed part marked, the description in parentheses; the
+    // first form that matches goes in the line.
+    (
+        "psh.complete('echo', { files = false, flags = {\n\
+           { short = 'n', long = 'dry-run', desc = 'Show what would run' }, { short = 'x', long = 'exec' } } })",
+        &[
+            ("", "$ "),
+            (
+                "echo -\t",
+                "\r\n\x1b[1;4m-\x1b[22;24mn  \x1b[1;4m-\x1b[22;24m-dry-run  \x1b[33m(Show what would run)\x1b[0m  \x1b[1;4m-\x1b[22;24mx  \x1b[1;4m-\x1b[22;24m-exec",
+            ),
+            ("\t\r", "echo -n"),
+            ("\x15", "$ "),
+            ("echo --\t", "\r\n\x1b[1;4m--\x1b[22;24mdry-run"),
+            ("\x15echo --d\t\r", "\r\n--dry-run\r\n$ "),
+        ],
+        0,
+    ),
+    // A theme sets the colors of the description and of the chosen match.
+    (
+        "psh.complete('echo', { files = false, flags = {\n\
+           { short = 'n', long = 'dry-run', desc = 'Show what would run' }, { short = 'x', long = 'exec' } } })\n\
+         psh.theme { description = '\\27[35m', chosen = '\\27[4m' }",
+        &[
+            ("", "$ "),
+            ("echo -\t", "\x1b[35m(Show what would run)"),
+            ("\t", "\x1b[4m\x1b[1;4m-\x1b[22;24mn"),
+            ("\x15", "\x1b[J"),
         ],
         0,
     ),
@@ -923,7 +955,10 @@ const COMPLETION_ROWS: &[Row] = &[
         &[
             ("", "$ "),
             ("echo a\t", "echo al"),
-            ("", "\r\nally          alpha  \x1b[2mFirst\x1b[0m"),
+            (
+                "",
+                "\r\n\x1b[1;4mal\x1b[22;24mly            \x1b[1;4mal\x1b[22;24mpha  \x1b[33m(First)\x1b[0m",
+            ),
             ("p\t $X.\r", "\r\nalpha .\r\n"),
         ],
         0,
@@ -998,7 +1033,10 @@ const COMPLETION_ROWS: &[Row] = &[
         &[
             ("", "$ "),
             ("echo a\t c\t\r", "\r\na b c;d\r\n$ "),
-            ("echo e\t", "\r\ne1  \x1b[2m[31m\x1b[0m  e2"),
+            (
+                "echo e\t",
+                "\r\n\x1b[1;4me\x1b[22;24m1  \x1b[33m([31m)\x1b[0m  \x1b[1;4me\x1b[22;24m2",
+            ),
             ("\x15", "\x1b[J"),
         ],
         0,
@@ -1046,7 +1084,11 @@ const COMPLETION_ROWS: &[Row] = &[
     // The common prefix does not end in the middle of an escape.
     (
         "psh.complete('echo', { files = false, args = { 'a b', 'a;c' } })",
-        &[("", "$ "), ("echo a\t", "a\\ b  a\\;c"), ("\r", "\r\na\r\n$ ")],
+        &[
+            ("", "$ "),
+            ("echo a\t", "\x1b[1;4ma\x1b[22;24m\\ b  \x1b[1;4ma\x1b[22;24m\\;c"),
+            ("\r", "\r\na\r\n$ "),
+        ],
         0,
     ),
     // A line continuation does not split the word at the cursor.
@@ -1066,10 +1108,10 @@ const COMPLETION_ROWS: &[Row] = &[
          psh.complete('echo', { files = false, args = all })",
         &[
             ("", "$ "),
-            ("echo \t", "100x"),
-            ("", "\r\n\x1b[2mrows 1-22 of 61\x1b[0m"),
-            ("\x1b[Z", "\x1b[7m160x"),
-            ("", "\x1b[2mrows 45-61 of 61\x1b[0m"),
+            ("echo \t", "\x1b[1;4m1\x1b[22;24m00x"),
+            ("", "\r\n\x1b[33mrows 1-22 of 61\x1b[0m"),
+            ("\x1b[Z", "\x1b[7m\x1b[1;4m1\x1b[22;24m60x"),
+            ("", "\x1b[33mrows 45-61 of 61\x1b[0m"),
             ("\x15", "\x1b[J"),
         ],
         0,
@@ -1124,7 +1166,7 @@ const COMPLETION_ROWS: &[Row] = &[
         &[
             ("", "$ "),
             ("make \t", "\r\nall    "),
-            ("", "clean  \x1b[2mRemove output\x1b[0m"),
+            ("", "clean  \x1b[33m(Remove output)\x1b[0m"),
             ("\x15ssh \t", "\r\nbox   qbox\x1b"),
             ("\x15cargo clip\t", "cargo clippy"),
             ("\x15git sta\tg", "git stag"),
@@ -1252,8 +1294,8 @@ fn kitty_keys_decode_to_the_keys_of_the_tables() {
             ("PSHQA=1; PSHQB=2\r", "\x1b[>1u$ "),
             // While a completion runs, the keys have no encoding, so Ctrl-C is a signal.
             ("echo $PSHQ\t", "\x1b[>0u\x1b[<u"),
-            ("", "$PSHQA  $PSHQB"),
-            ("\x1b[9;2u", "\x1b[7m$PSHQB"),
+            ("", "\x1b[1;4m$PSHQ\x1b[22;24mA  \x1b[1;4m$PSHQ\x1b[22;24mB"),
+            ("\x1b[9;2u", "\x1b[7m\x1b[1;4m$PSHQ\x1b[22;24mB"),
             ("\r\r", "\r\n\x1b[<u"),
             ("", "2\r\n"),
         ],
@@ -1403,7 +1445,7 @@ fn a_menu_fits_a_narrow_terminal() {
     pty.send("e \t\t\r\r");
     pty.expect("run ab\r\n");
     pty.resize(10);
-    type_(&mut pty, "\x15f \t", "\x1b[2mrows 1-22\x1b[0m");
+    type_(&mut pty, "\x15f \t", "\x1b[33mrows 1-22\x1b[0m");
     type_(&mut pty, "\x15", "\x1b[J");
     assert_eq!(pty.finish(), 0);
 }
@@ -1431,7 +1473,7 @@ const ASSIST_ROWS: &[(&str, &str)] = &[
     ("\x15echo $PSHZ\t", "$PSHZVAR"),
     // Many matches: the common prefix, and the menu.
     ("\x15ls docs/x\t", "docs/xa"),
-    ("", "\r\ndocs/xa1  docs/xa2"),
+    ("", "\r\n\x1b[1;4mdocs/xa\x1b[22;24m1  \x1b[1;4mdocs/xa\x1b[22;24m2"),
     // A completed name is quoted for its word: `;`, a blank and a quote are not syntax. The row that
     // runs the line shows that `x;id` is one file name.
     ("\x15ls odd/x\t", "odd/x\\;id"),

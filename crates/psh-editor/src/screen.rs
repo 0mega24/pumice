@@ -15,7 +15,7 @@ use unicode_width::UnicodeWidthChar;
 
 use crate::menu::Menu;
 
-/// The look of a part of the line: one for each kind of token, and one for the suggestion.
+/// The look of a part of the line: one for each kind of token, one for the suggestion and two for the menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Style {
     Command,
@@ -27,13 +27,15 @@ pub enum Style {
     Comment,
     Error,
     Suggestion,
+    Description,
+    Chosen,
 }
 
 /// The SGR sequences that take the place of the default ones.
 pub type Theme = BTreeMap<Style, String>;
 
 /// Each style with its name in a theme and its default SGR sequence.
-const STYLES: [(Style, &str, &str); 9] = [
+const STYLES: [(Style, &str, &str); 11] = [
     (Style::Command, "command", "\x1b[32m"),
     (Style::Unknown, "unknown", "\x1b[31m"),
     (Style::Keyword, "keyword", "\x1b[34m"),
@@ -43,6 +45,8 @@ const STYLES: [(Style, &str, &str); 9] = [
     (Style::Comment, "comment", "\x1b[90m"),
     (Style::Error, "error", "\x1b[31;4m"),
     (Style::Suggestion, "suggestion", "\x1b[2m"),
+    (Style::Description, "description", "\x1b[33m"),
+    (Style::Chosen, "chosen", "\x1b[7m"),
 ];
 
 impl Style {
@@ -53,7 +57,7 @@ impl Style {
     }
 
     /// The SGR sequence of the style in `theme`.
-    fn sgr(self, theme: &Theme) -> &str {
+    pub(crate) fn sgr(self, theme: &Theme) -> &str {
         let default = || STYLES.iter().find(|style| style.0 == self).map_or("", |style| style.2);
         theme.get(&self).map_or_else(default, String::as_str)
     }
@@ -372,7 +376,8 @@ impl Screen {
         let mut new = layout((prompt, line, &self.hint), cursor, width, look);
         if let Some(menu) = &self.menu {
             let room = height.saturating_sub(new.rows.len());
-            new.rows.extend(menu.rows(width, room));
+            let colors = (Style::Description.sgr(&self.theme), Style::Chosen.sgr(&self.theme));
+            new.rows.extend(menu.rows(width, room, colors));
         }
         let old = &self.rows;
         let first = old.iter().zip(&new.rows).take_while(|(a, b)| a == b).count();

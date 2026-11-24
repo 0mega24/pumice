@@ -16,9 +16,9 @@ end
 -- The texts that stand for a flag.
 local function forms(flag)
     local texts = {}
-    for key, dash in pairs({ short = "-", old = "-", long = "--" }) do
+    for _, key in ipairs({ "short", "old", "long" }) do
         if flag[key] then
-            texts[#texts + 1] = dash .. flag[key]
+            texts[#texts + 1] = (key == "long" and "--" or "-") .. flag[key]
         end
     end
     return texts
@@ -115,10 +115,11 @@ return function(words, current)
     end
 
     local found = {}
-    local function add(word, desc)
+    -- `shown` is the text for the menu, when it is not the word.
+    local function add(word, desc, shown)
         desc = tostring(desc or "")
         if word:sub(1, #current) == current and utf8.len(word) then
-            found[#found + 1] = { word, utf8.len(desc) and desc or "" }
+            found[#found + 1] = { word, utf8.len(desc) and desc or "", shown or "" }
         end
     end
 
@@ -160,9 +161,14 @@ return function(words, current)
     end
     if not plain and current:find("^%-") then
         for _, flag in ipairs(flags) do
+            -- One entry for the flag, with the forms that match; it inserts the first.
+            local matching = {}
             for _, form in ipairs(forms(flag)) do
-                add(form, flag.desc)
+                if form:sub(1, #current) == current then
+                    matching[#matching + 1] = form
+                end
             end
+            add(matching[1] or "", flag.desc, table.concat(matching, "  "))
         end
     end
     return found, files and 0 or nil
