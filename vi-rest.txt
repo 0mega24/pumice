@@ -1,0 +1,1613 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo xne two three
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo xne two three
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo xne two three
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo xne two three
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo xne two three
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo xne two three
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one two three
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one two three
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one two three
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one two three
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo a b c
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo a b c
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo a b c
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo a b c
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD b c
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD b c
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD b c
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD b c
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD c
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD c
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+/echo
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+/echo
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo WORD WORD WORD
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo WORD WORD WORD
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo one TWO three
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo one TWO three
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo WORD WORD WORD
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo WORD WORD WORD
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo WORD WORD WORD
+WORD WORD WORD
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo WORD WORD WORD
+WORD WORD WORD
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo EDIT
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo EDIT
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo EDIT
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo EDIT
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo EDIT
+echo edited
+edited
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo EDIT
+echo edited
+edited
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo EDIT
+echo edited
+edited
+$ fc -ln
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo EDIT
+echo edited
+edited
+$ fc -ln
+        set -o vi; VISUAL='sed -i s/EDIT/edited/'
+        echo one TWO three
+        echo WORD WORD WORD
+        echo edited
+$
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo EDIT
+echo edited
+edited
+$ fc -ln
+        set -o vi; VISUAL='sed -i s/EDIT/edited/'
+        echo one TWO three
+        echo WORD WORD WORD
+        echo edited
+$
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo EDIT
+echo edited
+edited
+$ fc -ln
+        set -o vi; VISUAL='sed -i s/EDIT/edited/'
+        echo one TWO three
+        echo WORD WORD WORD
+        echo edited
+$
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ set -o vi; VISUAL='sed -i s/EDIT/edited/'
+$ echo one TWO three
+one TWO three
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo WORD WORD WORD
+WORD WORD WORD
+$ echo EDIT
+echo edited
+edited
+$ fc -ln
+        set -o vi; VISUAL='sed -i s/EDIT/edited/'
+        echo one TWO three
+        echo WORD WORD WORD
+        echo edited
+$
+>
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
