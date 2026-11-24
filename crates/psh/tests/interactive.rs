@@ -257,6 +257,16 @@ const ROWS: &[Row] = &[
     ),
     // `!` in PS1 is the number of the line, `!!` a `!`.
     ("PS1='!:!!> '", &[("", "1:!> "), ("echo\r", "2:!> ")], 0),
+    // A shell with job control takes the terminal without a stop, and ignores SIGTSTP. The shell in
+    // the shell is in a group that can stop.
+    (
+        "",
+        &[
+            ("PS1='in''> ' \"$PSH\"\r", "in> "),
+            ("kill -s TSTP $$; echo al''ive\r", "alive\r\nin> "),
+        ],
+        0,
+    ),
 ];
 
 /// The rows of the vi keymap, in their own test so that each stays inside the time limit.

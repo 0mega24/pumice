@@ -353,13 +353,15 @@ fn job_signals(ignore: bool) {
 pub(crate) fn take_terminal(tty: BorrowedFd<'_>, stop: bool) -> Option<i32> {
     let before = getpgrp();
     // SIGTTIN does not stop a shell that ignores it, or one in an orphaned group, so this ends.
-    let mut tries = if stop { 10 } else { 0 };
-    while tcgetpgrp(tty).ok()? != before {
-        if tries == 0 {
-            return None;
+    let tries = if stop { 10 } else { 0 };
+    for _ in 0..tries {
+        if tcgetpgrp(tty).ok()? == before {
+            break;
         }
-        tries -= 1;
         let _ = nix::sys::signal::killpg(before, Signal::SIGTTIN);
+    }
+    if tcgetpgrp(tty).ok()? != before {
+        return None;
     }
     job_signals(true);
     // EPERM for a session leader, which leads its group already.
