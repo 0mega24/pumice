@@ -335,6 +335,99 @@ const VI_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // r, with a count (the cursor ends on the last character changed) and past the end; a digit and
+    // a command letter after it are text, and Backspace ends it.
+    ("", &[("", "$ "), ("set -o vi\recho abc\x1bhrX\r", "\r\naXc\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho abcd\x1b0w2r5iY\r", "\r\n5Y5cd\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho abc\x1bh9ru\r", "\r\nauu\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho abc\x1br\x7fhiX\r", "\r\naXbc\r\n")], 0),
+    // Backspace moves left as h, alone and after an operator.
+    ("", &[("", "$ "), ("set -o vi\recho abc\x1b\x7f\x08iX\r", "\r\nXabc\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho abc\x1bd\x7f\r", "\r\nac\r\n")], 0),
+    // ~ toggles the case and moves right, with a count and past the end.
+    ("", &[("", "$ "), ("set -o vi\recho aBc\x1b0w~~iX\r", "\r\nAbXc\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho aB-\u{e9}\x1b0w9~iX\r", "\r\nAb-X\u{c9}\r\n")], 0),
+    // `.` repeats the last change with its count, or a new one that it keeps; with the text that it
+    // put in; on a later line too. u takes it back as one change. With nothing to repeat it does nothing.
+    ("", &[("", "$ "), ("set -o vi\recho abcdefghi\x1b0w2x.3.iX\r", "\r\nXhi\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho abcdefgh\x1b0wx3..\r", "\r\nh\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho abc\x1b0wrXl.l\x7f\x7f\r", "\r\nXXc\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho a b c\x1b0wcwXY\x1bw.\r", "\r\nXY XY c\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho a b c\x1b0wcwXY\x1bw.u\r", "\r\nXY b c\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\raa bb echo k\x1b0wd0w.\r", "\r\nk\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho a\x1b.3.iX\r", "\r\nXa\r\n")], 0),
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("set -o vi\recho a\x1bcwXY\r", "\r\nXY\r\n$ "),
+            ("echo b\x1b.\r", "\r\nXY\r\n"),
+        ],
+        0,
+    ),
+    // cw with a count stops at the end of the last word; `.` takes the count too.
+    ("", &[("", "$ "), ("set -o vi\recho a b c\x1b0w2cwX\r", "\r\nX c\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho a b c d e\x1b0wc2wX\x1bw.\r", "\r\nX X e\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho a b\x1b0w9cwX\r", "\r\nX\r\n")], 0),
+    // n and N repeat the search back and forward, on a later line too; an empty `/` takes the old text,
+    // and a search with no match or no text changes nothing.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("set -o vi\recho alpha\recho beta\recho alto\r", "alto\r\n$ "),
+            ("\x1bnN/al\r", "$ echo alto"),
+            ("n", "$ echo alpha"),
+            ("nN", "$ echo alto"),
+            ("N\r", "\r\nalto\r\n"),
+            ("\x1bnn", "$ echo alpha"),
+            ("N/\r\r", "\r\nalpha\r\n"),
+        ],
+        0,
+    ),
+    // v runs the line after VISUAL, else EDITOR, changed it; the history gets only the result, and $?
+    // is the status before. A number edits that command, if there is one. When the editor fails,
+    // nothing runs.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("set -o vi; unset VISUAL; EDITOR='sed -i s/one/two/'; false\r", "$ "),
+            ("echo one $?\x1bv", "\r\necho two $?\r\ntwo 1\r\n$ "),
+            ("fc -ln\r", "false\r\n\techo two $?\r\n$ "),
+            ("VISUAL='sed -i s/two/six/'\r", "$ "),
+            ("echo no\x1b2v", "\r\necho six $?\r\nsix 0\r\n$ "),
+            ("echo stay\x1b99v\r", "\r\nstay\r\n$ "),
+            ("VISUAL=false\r", "$ "),
+            ("echo lost\x1bv", "editor failed\r\n$ "),
+            ("echo $?\r", "\r\n1\r\n$ "),
+        ],
+        0,
+    ),
+    // The lines before it stay when the editor takes a line after PS2.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("set -o vi; unset VISUAL; EDITOR='sed -i s/one/two/'\r", "$ "),
+            ("echo a \\\r", "> "),
+            ("one\x1bv", "a two\r\n$ "),
+            ("fc -ln\r", "\techo a \\\r\ntwo\r\n$ "),
+        ],
+        0,
+    ),
+    // The text of VISUAL is a command: its quotes count, as in `fc -e`.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("set -o vi; VISUAL=\"sed -i 's/one/two/'\"\r", "$ "),
+            ("echo one\x1bv", "\r\necho two\r\ntwo\r\n$ "),
+        ],
+        0,
+    ),
+    // `.` repeats u too.
+    ("", &[("", "$ "), ("set -o vi\recho abc\x1bxu..\r", "\r\nabc\r\n")], 0),
     // `set -o emacs` gives the emacs keys back: ESC b is Alt-B.
     ("", &[("", "$ "), ("set -o vi\rset -o emacs\recho a\x1bbX\r", "\r\nXa\r\n")], 0),
 ];

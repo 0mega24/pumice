@@ -2,7 +2,7 @@
 
 mod alias;
 mod cd;
-mod fc;
+pub(crate) mod fc;
 mod getopts;
 mod history;
 pub(crate) mod jobs;

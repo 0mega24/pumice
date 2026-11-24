@@ -46,6 +46,9 @@ pub enum Input {
     /// The line, without its newline.
     Line(String),
 
+    /// `v` of vi mode: the line that runs is this one after an editor changed it.
+    Edit(String),
+
     /// Ctrl-C, or a signal that the shell catches: the line is discarded.
     Interrupt,
 
@@ -68,6 +71,9 @@ pub struct Editor {
 
     /// Whether the terminal has the kitty keyboard protocol; `None` until the first prompt asks.
     kitty: Option<bool>,
+
+    /// What the vi commands repeat on a later line.
+    vi: Vi,
 }
 
 impl Editor {
@@ -96,13 +102,14 @@ impl Editor {
             *self.kitty.insert(styled && query_kitty()?)
         };
         let mut session = Session { prompt, history, keymap, host, styled };
+        let Self { kill, vi, .. } = self;
         let (mut line, mut cursor) = (String::new(), 0);
         loop {
             // The prompt goes out in raw mode: a key typed after it is never echoed or taken by
             // the old mode.
             let raw = Raw::enter(kitty)?;
             let mut screen = Screen::default();
-            match edit(&mut screen, &mut session, (&mut line, &mut cursor), &mut self.kill) {
+            match edit(&mut screen, &mut session, (&mut line, &mut cursor), kill, vi) {
                 Err(err) if err.kind() == io::ErrorKind::Interrupted => {
                     screen.finish(b"\n")?;
                     drop(raw);
@@ -189,6 +196,10 @@ fn decode(
         (Key::Text(text), Some(vi)) if vi.in_command_mode() => {
             text.chars().next().and_then(|c| vi.command(c, line, cursor, kill))
         }
+        // Backspace is a command, not the key of the emacs table that deletes.
+        (Key::Seq(bytes), Some(vi)) if vi.in_command_mode() && (bytes == [8] || bytes == [127]) => {
+            vi.command('\x08', line, cursor, kill)
+        }
         (Key::Text(text), _) => {
             line.insert_str(*cursor, &text);
             *cursor += text.len();
@@ -220,9 +231,11 @@ fn edit(
     session: &mut Session<'_>,
     (line, cursor): (&mut String, &mut usize),
     kill: &mut String,
+    vi: &mut Vi,
 ) -> io::Result<Input> {
     let history = session.history;
-    let mut vi = (session.keymap == Keymap::Vi).then(Vi::default);
+    vi.start();
+    let mut vi = (session.keymap == Keymap::Vi).then_some(vi);
     // Whether the last key was a Tab that found many completions.
     let mut listing = false;
     show(screen, session, line, *cursor)?;
@@ -235,11 +248,15 @@ fn edit(
             Some(key) => key,
             None => next_key(screen, session.prompt, line, *cursor)?,
         };
-        let action = decode(key, vi.as_mut(), &mut pending, (line, cursor), kill);
+        let action = decode(key, vi.as_deref_mut(), &mut pending, (line, cursor), kill);
         let hint = if session.styled { hint(history, line, *cursor) } else { "" };
         let tabbed = std::mem::take(&mut listing);
         match action {
             Some(Action::AcceptLine) => {
+                // The text of an insert command ends here too.
+                if let Some(vi) = vi {
+                    vi.escape(line, cursor);
+                }
                 screen.finish(b"\n")?;
                 return Ok(Input::Line(std::mem::take(line)));
             }
@@ -286,8 +303,14 @@ fn edit(
                 }
                 None => {}
             },
-            Some(Action::ViSearch) => {
-                if let Some(found) = vi_search(screen, history.get(..at).unwrap_or_default())? {
+            Some(
+                action @ (Action::ViSearch | Action::ViSearchAgain | Action::ViRevSearchAgain),
+            ) => {
+                if let Some(vi) = vi.as_deref_mut()
+                    && (action != Action::ViSearch || vi_search(screen, &mut vi.query)?)
+                    && let Some(found) =
+                        find(history, at, &vi.query, action == Action::ViRevSearchAgain)
+                {
                     if at == history.len() {
                         draft.clone_from(line);
                     }
@@ -295,33 +318,52 @@ fn edit(
                     recall(history.get(at), line, cursor);
                 }
             }
+            Some(Action::ViEditCommand) => {
+                if let Some(text) = vi.as_deref_mut().and_then(|vi| vi.edited(line, history)) {
+                    screen.finish(b"\n")?;
+                    return Ok(Input::Edit(text));
+                }
+            }
             Some(action) => apply(action, line, cursor, kill),
             None => {}
         }
-        if vi.as_ref().is_some_and(Vi::in_command_mode) {
+        if vi.as_ref().is_some_and(|vi| vi.in_command_mode()) {
             vi::clamp(line, cursor);
         }
         show(screen, session, line, *cursor)?;
     }
 }
 
-/// `/` of vi mode: reads a text and gives the index of the newest of `old` that holds it. Enter
-/// ends the text; any other control key gives `None`.
-fn vi_search(screen: &mut Screen, old: &[String]) -> io::Result<Option<usize>> {
-    let mut query = String::new();
+/// `/` of vi mode: reads a text into `query`; an empty one leaves the old. Enter ends the text and
+/// gives true; any other control key gives false.
+fn vi_search(screen: &mut Screen, query: &mut String) -> io::Result<bool> {
+    let mut typed = String::new();
     screen.look(Vec::new(), "");
     loop {
-        screen.draw("/", &query, query.len())?;
-        match next_key(screen, "/", &query, query.len())? {
-            Key::Text(text) => query.push_str(&text),
+        screen.draw("/", &typed, typed.len())?;
+        match next_key(screen, "/", &typed, typed.len())? {
+            Key::Text(text) => typed.push_str(&text),
             Key::Seq(key) => match key.as_slice() {
-                [0x08 | 0x7f] => drop(query.pop()),
+                [0x08 | 0x7f] => drop(typed.pop()),
                 [b'\r' | b'\n'] => break,
-                _ => return Ok(None),
+                _ => return Ok(false),
             },
         }
     }
-    Ok(old.iter().rposition(|command| !query.is_empty() && command.contains(&query)))
+    if !typed.is_empty() {
+        *query = typed;
+    }
+    Ok(true)
+}
+
+/// The command of `history` nearest to `at` that holds `query`, before it or (`forward`) after it.
+fn find(history: &[String], at: usize, query: &str, forward: bool) -> Option<usize> {
+    let hit = |command: &String| !query.is_empty() && command.contains(query);
+    if forward {
+        Some(at + 1 + history.get(at + 1..)?.iter().position(hit)?)
+    } else {
+        history.get(..at)?.iter().rposition(hit)
+    }
 }
 
 /// Puts `text` in the line, with the cursor at its end.

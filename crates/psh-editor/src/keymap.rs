@@ -46,6 +46,12 @@ pub(crate) enum Action {
     ViPutBefore,
     ViUndo,
     ViSearch,
+    ViSearchAgain,
+    ViRevSearchAgain,
+    ViChangeChar,
+    ViChangeCase,
+    ViRedo,
+    ViEditCommand,
 }
 
 use Action::{
@@ -157,7 +163,13 @@ pub(crate) fn apply(action: Action, line: &mut String, cursor: &mut usize, kill:
         | Action::ViPut
         | Action::ViPutBefore
         | Action::ViUndo
-        | Action::ViSearch => {}
+        | Action::ViSearch
+        | Action::ViSearchAgain
+        | Action::ViRevSearchAgain
+        | Action::ViChangeChar
+        | Action::ViChangeCase
+        | Action::ViRedo
+        | Action::ViEditCommand => {}
     }
 }
 

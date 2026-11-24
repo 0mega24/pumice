@@ -12,10 +12,10 @@ use psh_editor::{Editor, Input, Keymap};
 use psh_syntax::{ErrorKind, Span, TokenKind};
 
 use crate::assist::Assist;
-use crate::builtin::{jobs, trap};
+use crate::builtin::{fc, jobs, trap};
 use crate::exec::{expand_var, run_list};
 use crate::history::History;
-use crate::shell::{Exec, Flow, Shell, report_line};
+use crate::shell::{Exec, Flow, Shell, report, report_line};
 use crate::sys::{self, Disposition};
 
 /// Runs the script `src`. Gives the exit status of the shell. A syntax error stops the script
@@ -342,24 +342,42 @@ fn read_next(
             if notify {
                 sys::set_disposition(sys::SIGCHLD, Disposition::Default);
             }
-            match input {
-                Ok(Input::Line(text)) => {
-                    sh.history.pending.push_str(&text);
-                    sh.history.pending.push('\n');
-                    src.push_str(&text);
-                    src.push('\n');
-                    Ok(text.len() + 1)
-                }
-                Ok(Input::Eof) => Ok(0),
+            let line = match input {
+                Ok(Input::Line(text)) => Ok(text + "\n"),
+                Ok(Input::Edit(text)) => Ok(edit_line(sh, src, &text)? + "\n"),
+                Ok(Input::Eof) => Ok(String::new()),
                 Ok(Input::Interrupt) => return Err(flow.err().unwrap_or(Flow::Error(130))),
                 Err(err) => Err(format!("terminal: {}", sys::error_text(&err))),
-            }
+            };
+            line.map(|line| {
+                sh.history.pending.push_str(&line);
+                src.push_str(&line);
+                line.len()
+            })
         }
     };
     read.map_err(|message| {
         report_line(src.matches('\n').count() + 1, message);
         Flow::Exit(2)
     })
+}
+
+/// `v` of vi mode: gives `old` after the editor changed it, and shows it as `fc` does. `$?` stays.
+/// When the editor fails, the command that is read is discarded.
+fn edit_line(sh: &mut Shell, src: &str, old: &str) -> Result<String, Flow> {
+    let status = sh.status;
+    let var = |name: &[u8]| sh.var(name).filter(|value| !value.is_empty());
+    let editor = var(b"VISUAL").or_else(|| var(b"EDITOR")).unwrap_or(b"vi");
+    let editor = String::from_utf8_lossy(editor).into_owned();
+    let edited = fc::edit(sh, old, Some(editor));
+    sh.status = status;
+    let text = edited.map_err(|message| {
+        report(src, src.len(), format_args!("v: {message}"));
+        Flow::Error(1)
+    })?;
+    // A line that can not be written has nowhere else to go.
+    drop(writeln!(io::stderr(), "{text}"));
+    Ok(text)
 }
 
 /// Replaces `!` in the expanded `PS1` with `number`, the history number of the command, and `!!`
