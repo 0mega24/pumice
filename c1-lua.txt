@@ -1,0 +1,1015 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$ echo "$RESULT x=$x"
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$ echo "$RESULT x=$x"
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$ echo "$RESULT x=$x"
+0 shell code
+ x=1
+$
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$ echo "$RESULT x=$x"
+0 shell code
+ x=1
+$
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$ echo "$RESULT x=$x"
+0 shell code
+ x=1
+$ lua 'print(psh.var.GREETING, psh.api)'
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$ echo "$RESULT x=$x"
+0 shell code
+ x=1
+$ lua 'print(psh.var.GREETING, psh.api)'
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$ echo "$RESULT x=$x"
+0 shell code
+ x=1
+$ lua 'print(psh.var.GREETING, psh.api)'
+hello from Lua  0.1.0
+$
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$ echo "$RESULT x=$x"
+0 shell code
+ x=1
+$ lua 'print(psh.var.GREETING, psh.api)'
+hello from Lua  0.1.0
+$
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$ echo "$RESULT x=$x"
+0 shell code
+ x=1
+$ lua 'print(psh.var.GREETING, psh.api)'
+hello from Lua  0.1.0
+$ lua 'psh.var.PPID2 = {}'; echo "still here, status $?"
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$ echo "$RESULT x=$x"
+0 shell code
+ x=1
+$ lua 'print(psh.var.GREETING, psh.api)'
+hello from Lua  0.1.0
+$ lua 'psh.var.PPID2 = {}'; echo "still here, status $?"
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$ echo "$RESULT x=$x"
+0 shell code
+ x=1
+$ lua 'print(psh.var.GREETING, psh.api)'
+hello from Lua  0.1.0
+$ lua 'psh.var.PPID2 = {}'; echo "still here, status $?"
+psh: lua:1: error converting Lua table to string (expected string or
+number)
+still here, status 1
+$
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$ echo "$RESULT x=$x"
+0 shell code
+ x=1
+$ lua 'print(psh.var.GREETING, psh.api)'
+hello from Lua  0.1.0
+$ lua 'psh.var.PPID2 = {}'; echo "still here, status $?"
+psh: lua:1: error converting Lua table to string (expected string or
+number)
+still here, status 1
+$
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$ echo "$RESULT x=$x"
+0 shell code
+ x=1
+$ lua 'print(psh.var.GREETING, psh.api)'
+hello from Lua  0.1.0
+$ lua 'psh.var.PPID2 = {}'; echo "still here, status $?"
+psh: lua:1: error converting Lua table to string (expected string or
+number)
+still here, status 1
+$ trap 'echo EXIT trap ran' EXIT; lua 'os.exit(3)'
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$ echo "$RESULT x=$x"
+0 shell code
+ x=1
+$ lua 'print(psh.var.GREETING, psh.api)'
+hello from Lua  0.1.0
+$ lua 'psh.var.PPID2 = {}'; echo "still here, status $?"
+psh: lua:1: error converting Lua table to string (expected string or
+number)
+still here, status 1
+$ trap 'echo EXIT trap ran' EXIT; lua 'os.exit(3)'
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$ echo "$RESULT x=$x"
+0 shell code
+ x=1
+$ lua 'print(psh.var.GREETING, psh.api)'
+hello from Lua  0.1.0
+$ lua 'psh.var.PPID2 = {}'; echo "still here, status $?"
+psh: lua:1: error converting Lua table to string (expected string or
+number)
+still here, status 1
+$ trap 'echo EXIT trap ran' EXIT; lua 'os.exit(3)'
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$ echo "$RESULT x=$x"
+0 shell code
+ x=1
+$ lua 'print(psh.var.GREETING, psh.api)'
+hello from Lua  0.1.0
+$ lua 'psh.var.PPID2 = {}'; echo "still here, status $?"
+psh: lua:1: error converting Lua table to string (expected string or
+number)
+still here, status 1
+$ trap 'echo EXIT trap ran' EXIT; lua 'os.exit(3)'
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$ echo "$RESULT x=$x"
+0 shell code
+ x=1
+$ lua 'print(psh.var.GREETING, psh.api)'
+hello from Lua  0.1.0
+$ lua 'psh.var.PPID2 = {}'; echo "still here, status $?"
+psh: lua:1: error converting Lua table to string (expected string or
+number)
+still here, status 1
+$ trap 'echo EXIT trap ran' EXIT; lua 'os.exit(3)'
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$ echo "$RESULT x=$x"
+0 shell code
+ x=1
+$ lua 'print(psh.var.GREETING, psh.api)'
+hello from Lua  0.1.0
+$ lua 'psh.var.PPID2 = {}'; echo "still here, status $?"
+psh: lua:1: error converting Lua table to string (expected string or
+number)
+still here, status 1
+$ trap 'echo EXIT trap ran' EXIT; lua 'os.exit(3)'
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$ echo "$RESULT x=$x"
+0 shell code
+ x=1
+$ lua 'print(psh.var.GREETING, psh.api)'
+hello from Lua  0.1.0
+$ lua 'psh.var.PPID2 = {}'; echo "still here, status $?"
+psh: lua:1: error converting Lua table to string (expected string or
+number)
+still here, status 1
+$ trap 'echo EXIT trap ran' EXIT; lua 'os.exit(3)'
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.var.GREETING = "hello from Lua"
+     2  psh.alias("hi", "echo $GREETING")
+     3  local status, out = psh.run("echo shell code; x=1")
+     4  psh.env.RESULT = status .. " " .. out
+     5  error("an error on line 5")
+     6  psh.var.GREETING = "not reached"
+> env -u PS1 psh
+psh: /tmp/tmp.iYDKvMcEV7/config/pumice/config.lua:5: an error on line
+ 5
+$ hi
+hello from Lua
+$ echo "$RESULT x=$x"
+0 shell code
+ x=1
+$ lua 'print(psh.var.GREETING, psh.api)'
+hello from Lua  0.1.0
+$ lua 'psh.var.PPID2 = {}'; echo "still here, status $?"
+psh: lua:1: error converting Lua table to string (expected string or
+number)
+still here, status 1
+$ trap 'echo EXIT trap ran' EXIT; lua 'os.exit(3)'
+────────────────────────────────────────────────────────────────────────────────
