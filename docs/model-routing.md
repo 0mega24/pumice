@@ -98,3 +98,4 @@ The orchestrator adds a row after each worker job.
 | 2026-11-24 | 0041 C6a plugins, dev-02 | Claude Opus high | accepted after review fixes; +562 src (budget 450, +490 approved) | 1 (review: 2 high, 6 medium) |
 | 2026-11-24 | PR 29 review | Codex sol medium | 12 findings in one pass (6 marked critical: 1 high, 2 medium, 1 low, 2 withdrawn) | - |
 | 2026-11-24 | 0043 C7a integrations, dev-02 | Claude Sonnet medium | accepted; +41 Rust, 134 Lua (budgets 250, 300); commit and push denied in auto mode, done by the orchestrator | 0 |
+| 2026-11-24 | 0044 C7c compat, dev-02 | Claude Sonnet medium | accepted; +71 Rust, 74 Lua (budgets 120, 150); red commit first | 0 |
