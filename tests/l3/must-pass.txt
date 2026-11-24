@@ -21,6 +21,7 @@ param/split-join
 print/echo
 print/escapes
 print/flags
+print/names
 print/medium
 print/prompt
 print/prompt-escape
