@@ -257,6 +257,40 @@ const ROWS: &[Row] = &[
     ),
     // `!` in PS1 is the number of the line, `!!` a `!`.
     ("PS1='!:!!> '", &[("", "1:!> "), ("echo\r", "2:!> ")], 0),
+    // `wait` gives the status of a reported job once; a pid that was waited for is not known
+    // after the report either (XCU `wait`).
+    (
+        "",
+        &[
+            ("(exit 7) & p=$!\rsleep .2\r", "Done(7)"),
+            ("wait $p; echo a$?; wait $p; echo b$?\r", "a7\r\nb127\r\n"),
+            ("(exit 8) & p=$!; wait $p; echo c$?\r", "c8\r\n"),
+            ("", "Done(8)"),
+            ("wait $p; echo d$?\r", "d127\r\n"),
+        ],
+        0,
+    ),
+    // `wait` with no operand: the pids are not known after it, reported before it or after it.
+    (
+        "",
+        &[
+            ("(exit 7) & p=$!\rsleep .2\r", "Done(7)"),
+            ("wait; wait $p; echo a$?\r", "a127\r\n"),
+            ("(exit 8) & p=$!; wait\r", "Done(8)"),
+            ("wait $p; echo b$?\r", "b127\r\n"),
+        ],
+        0,
+    ),
+    // A shell with job control takes the terminal without a stop, and ignores SIGTSTP. The shell in
+    // the shell is in a group that can stop.
+    (
+        "",
+        &[
+            ("PS1='in''> ' \"$PSH\"\r", "in> "),
+            ("kill -s TSTP $$; echo al''ive\r", "alive\r\nin> "),
+        ],
+        0,
+    ),
 ];
 
 /// The rows of the vi keymap, in their own test so that each stays inside the time limit.

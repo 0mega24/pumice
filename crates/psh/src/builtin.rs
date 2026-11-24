@@ -379,9 +379,11 @@ fn exec(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
         return Ok(0);
     }
     let program = program(sh, args);
+    jobs::release(sh);
     trap::set_interactive(sh, false);
     let status = exec_external(src, offset, &program);
     if sh.options.interactive {
+        jobs::monitor(sh);
         trap::set_interactive(sh, true);
         return Ok(status);
     }

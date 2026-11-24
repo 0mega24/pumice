@@ -41,7 +41,10 @@ pub(super) fn trap(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
                 drop(sh.traps.remove(&number));
                 drop(sh.parent_traps.remove(&number));
                 let interactive = INTERACTIVE.iter().find(|&&(n, _)| n == number);
-                interactive.filter(|_| sh.options.interactive).map_or(Disposition::Default, |i| i.1)
+                // A shell that holds the terminal ignores the stop signals (XCU 2.11).
+                let stop = sh.terminal.is_some() && JOB_SIGNALS.contains(&number);
+                let other = if stop { Disposition::Ignore } else { Disposition::Default };
+                interactive.filter(|_| sh.options.interactive).map_or(other, |i| i.1)
             }
             Some(action) => {
                 drop(sh.parent_traps.remove(&number));
@@ -148,6 +151,7 @@ pub(crate) fn in_child(sh: &mut Shell, body: impl FnOnce(&mut Shell) -> Exec) ->
         false
     });
     sh.jobs.clear();
+    sh.reported.clear();
     (sh.current, sh.previous) = (None, None);
     sh.job_control = false;
     sh.terminal = None;
@@ -178,12 +182,15 @@ const INTERACTIVE: [(i32, Disposition); 3] = [
     (sys::SIGTERM, Disposition::Ignore),
 ];
 
+/// The stop signals of job control.
+const JOB_SIGNALS: [i32; 3] = [sys::SIGTSTP, sys::SIGTTIN, sys::SIGTTOU];
+
 /// In an interactive shell, sets the signals of `INTERACTIVE` that have no trap to their
 /// interactive disposition (`on`), or back to the one of the start for a child (XCU 2.11).
 pub(crate) fn set_interactive(sh: &Shell, on: bool) {
     // A child of a shell with job control got the job signals of the start; an `ignore` trap
     // still holds for it.
-    for number in [sys::SIGTSTP, sys::SIGTTIN, sys::SIGTTOU] {
+    for number in JOB_SIGNALS {
         if !on && sh.traps.get(&number).is_some_and(Vec::is_empty) {
             sys::set_disposition(number, Disposition::Ignore);
         }

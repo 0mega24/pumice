@@ -6,7 +6,7 @@ use std::ops::ControlFlow;
 use std::os::fd::{AsFd, AsRawFd};
 
 use super::{options, trap, write_out};
-use crate::shell::{Exec, Flow, Job, Shell, Terminal, report};
+use crate::shell::{Exec, Flow, Job, Shell, Terminal, report, report_line};
 use crate::sys::{self, Change, Waited};
 
 /// The highest signal number plus one, as dash counts it on Linux.
@@ -15,28 +15,35 @@ const NSIG: i32 = 65;
 const KILL_USAGE: &str = "kill: Usage: kill [-s sigspec | -signum | -sigspec] [pid | job]... or\n\
                           kill -l [exitstatus]";
 
-/// Turns job control on or off after `-m` changed (XCU 2.11). The shell takes the terminal on
-/// standard error or input, when there is one.
+/// Turns job control on or off after `-m` changed (XCU 2.11). The shell takes its controlling
+/// terminal, also when its standard streams are files. An interactive shell that can not take it
+/// gives up job control; a script and a subshell have job control without a terminal (dash).
 pub(crate) fn monitor(sh: &mut Shell) {
     sh.job_control = sh.options.monitor;
     if !sh.job_control {
         release(sh);
         return;
     }
-    let tty =
-        [2, 0].into_iter().find(|&fd| sys::is_tty(fd)).and_then(|fd| sys::dup_above(fd, 10).ok());
-    sh.terminal = tty.and_then(|fd| {
-        let group = sys::take_terminal(fd.as_fd())?;
+    let tty = match sys::open_file(b"/dev/tty", sys::Open::Read) {
+        Ok(fd) => sys::dup_above(fd.as_raw_fd(), 10).ok(),
+        Err(_) => sys::is_tty(2).then(|| sys::dup_above(2, 10).ok()).flatten(),
+    };
+    let found = tty.is_some();
+    sh.terminal = tty.filter(|_| sh.pid == sys::pid()).and_then(|fd| {
+        let group = sys::take_terminal(fd.as_fd(), sh.options.interactive)?;
         let mode = sys::tty_mode(fd.as_fd());
         Some(Terminal { fd, group, mode })
     });
+    if found && sh.terminal.is_none() && sh.options.interactive {
+        report_line(0, "can't access tty; job control turned off");
+        (sh.options.monitor, sh.job_control) = (false, false);
+    }
 }
 
-/// Gives the terminal back to the group that had it before job control.
+/// Gives the terminal back to the group that had it before job control, and joins that group.
 pub(crate) fn release(sh: &mut Shell) {
     if let Some(terminal) = sh.terminal.take() {
-        sys::set_foreground(terminal.fd.as_fd(), terminal.group);
-        sys::job_signals(false);
+        sys::release_terminal(terminal.fd.as_fd(), terminal.group);
     }
 }
 
@@ -49,12 +56,16 @@ pub(crate) fn group(sh: &Shell, first: i32, foreground: bool) -> Option<sys::Gro
 
 /// Adds a job and gives its index. A job in the `background` becomes the current job.
 pub(crate) fn add(sh: &mut Shell, pids: &[i32], text: String, background: bool) -> usize {
+    // The kernel gave these pids to new processes.
+    for pid in pids {
+        sh.reported.remove(pid);
+    }
     // One of the first `len + 1` numbers is free.
     let number = (1..=sh.jobs.len() + 1).find(|&n| sh.jobs.iter().all(|job| job.number != n));
     let number = number.unwrap_or(0);
     let pgid = pids.first().copied().unwrap_or(0);
     let procs = pids.iter().map(|&pid| (pid, None)).collect();
-    sh.jobs.push(Job { number, pgid, procs, changed: false, text });
+    sh.jobs.push(Job { number, pgid, procs, changed: false, waited: false, text });
     if background {
         make_current(sh, number);
     }
@@ -124,6 +135,11 @@ pub(crate) fn notify(sh: &mut Shell) {
     update(sh);
     let changed: Vec<usize> =
         sh.jobs.iter().enumerate().filter(|(_, job)| job.changed).map(|(i, _)| i).collect();
+    let done = changed
+        .iter()
+        .filter_map(|&index| sh.jobs.get(index))
+        .filter(|job| ended(job) && !job.waited);
+    sh.reported.extend(done.flat_map(|job| &job.procs).filter_map(|&(pid, c)| Some((pid, c?))));
     let text = show(sh, &changed, None);
     drop(std::io::stderr().write_all(&text));
 }
@@ -166,6 +182,10 @@ fn state(job: &Job) -> Option<Change> {
     stopped.or_else(|| job.procs.last().and_then(|&(_, change)| change))
 }
 
+fn ended(job: &Job) -> bool {
+    matches!(state(job), Some(Change::Exited(_) | Change::Killed(_)))
+}
+
 /// The lines of `jobs` for the jobs at `indexes`, in increasing order; `format` is `l` or `p`.
 /// The jobs that ended leave the table (dash).
 fn show(sh: &mut Shell, indexes: &[usize], format: Option<u8>) -> Vec<u8> {
@@ -194,7 +214,7 @@ fn show(sh: &mut Shell, indexes: &[usize], format: Option<u8>) -> Vec<u8> {
     for &index in indexes.iter().rev() {
         let Some(job) = sh.jobs.get_mut(index) else { continue };
         job.changed = false;
-        if matches!(state(job), Some(Change::Exited(_) | Change::Killed(_))) {
+        if ended(job) {
             remove(sh, index);
         }
     }
@@ -353,6 +373,7 @@ pub(super) fn wait(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
                 return Ok(signal);
             }
         }
+        sh.reported.clear();
         return Ok(0);
     }
     let mut status = 127;
@@ -370,7 +391,7 @@ pub(super) fn wait(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
             // An unknown pid counts as a process that exited with 127 (XCU `wait`).
             let found = sh.jobs.iter().position(|job| job.procs.iter().any(|&(p, _)| p == pid));
             let Some(index) = found else {
-                status = 127;
+                status = sh.reported.remove(&pid).map_or(127, Change::status);
                 continue;
             };
             (index, Some(pid))
@@ -423,6 +444,9 @@ fn wait_job(sh: &mut Shell, index: usize) -> Result<ControlFlow<u8>, Flow> {
                 entry.1 = Some(change);
             }
         }
+    }
+    if let Some(job) = sh.jobs.get_mut(index) {
+        job.waited = ended(job);
     }
     Ok(ControlFlow::Continue(()))
 }

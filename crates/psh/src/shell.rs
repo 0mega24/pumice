@@ -63,6 +63,9 @@ pub(crate) struct Shell {
     /// give it more than once, as dash does.
     pub(crate) jobs: Vec<Job>,
 
+    /// The processes of the jobs that a prompt reported as ended, for `wait` (XCU 2.11).
+    pub(crate) reported: HashMap<i32, sys::Change>,
+
     /// The job number of `%+` (XCU `jobs`).
     pub(crate) current: Option<usize>,
 
@@ -120,6 +123,9 @@ pub(crate) struct Job {
 
     /// The state changed, and the shell has not reported it yet.
     pub(crate) changed: bool,
+
+    /// `wait` gave the status: the report then forgets the processes (XCU `wait`).
+    pub(crate) waited: bool,
 
     /// The command text, as `jobs` shows it.
     pub(crate) text: String,

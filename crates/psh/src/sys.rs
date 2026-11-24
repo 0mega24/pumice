@@ -325,7 +325,7 @@ pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Resu
                     #[expect(unsafe_code, reason = "borrows a descriptor by number")]
                     // SAFETY: the shell keeps the terminal descriptor open while it has children.
                     let tty = unsafe { BorrowedFd::borrow_raw(fd) };
-                    let _ = tcsetpgrp(tty, getpgrp());
+                    set_foreground(tty, getpgrp().as_raw());
                 }
                 job_signals(false);
             }
@@ -336,7 +336,7 @@ pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Resu
 
 /// Ignores the job control stop signals, or gives them the disposition that the shell got at its
 /// start (XCU 2.11).
-pub(crate) fn job_signals(ignore: bool) {
+fn job_signals(ignore: bool) {
     for (number, sig) in
         [(SIGTSTP, Signal::SIGTSTP), (SIGTTIN, Signal::SIGTTIN), (SIGTTOU, Signal::SIGTTOU)]
     {
@@ -347,29 +347,46 @@ pub(crate) fn job_signals(ignore: bool) {
     }
 }
 
-/// Puts the shell in the foreground of `tty` in a group of its own (XCU 2.11); a shell in the
-/// background stops until it is moved there. Gives the group that had the terminal, or `None`
-/// when `tty` is not the controlling terminal.
-pub(crate) fn take_terminal(tty: BorrowedFd<'_>) -> Option<i32> {
-    loop {
-        let own = getpgrp();
-        if tcgetpgrp(tty).ok()? == own {
+/// Puts the shell in the foreground of `tty` in a group of its own (XCU 2.11). A shell in the
+/// background that may `stop` does so until it is moved there. Gives the group that had the
+/// terminal, or `None` when the shell can not have it.
+pub(crate) fn take_terminal(tty: BorrowedFd<'_>, stop: bool) -> Option<i32> {
+    let before = getpgrp();
+    // SIGTTIN does not stop a shell that ignores it, or one in an orphaned group, so this ends.
+    let tries = if stop { 10 } else { 0 };
+    for _ in 0..tries {
+        if tcgetpgrp(tty).ok()? == before {
             break;
         }
-        let _ = nix::sys::signal::killpg(own, Signal::SIGTTIN);
+        let _ = nix::sys::signal::killpg(before, Signal::SIGTTIN);
     }
-    let before = getpgrp();
-    // Before the group changes: a group in the background that sets the terminal gets SIGTTOU.
+    if tcgetpgrp(tty).ok()? != before {
+        return None;
+    }
     job_signals(true);
     // EPERM for a session leader, which leads its group already.
     let _ = setpgid(Pid::from_raw(0), Pid::from_raw(0));
-    tcsetpgrp(tty, getpgrp()).ok()?;
+    set_foreground(tty, getpgrp().as_raw());
     Some(before.as_raw())
 }
 
+/// Undoes [`take_terminal`].
+pub(crate) fn release_terminal(tty: BorrowedFd<'_>, group: i32) {
+    // The group can be gone: then the shell stays in its own.
+    let _ = setpgid(Pid::from_raw(0), Pid::from_raw(group));
+    set_foreground(tty, group);
+    job_signals(false);
+}
+
+/// SIGTTOU is blocked: a trap can give it its default action, which would stop a shell in the
+/// background here.
 pub(crate) fn set_foreground(tty: BorrowedFd<'_>, group: i32) {
+    let mut stop = SigSet::empty();
+    stop.add(Signal::SIGTTOU);
+    let _ = stop.thread_block();
     // A group that is gone leaves the terminal where it is; nothing else can be done.
     let _ = tcsetpgrp(tty, Pid::from_raw(group));
+    let _ = stop.thread_unblock();
 }
 
 pub(crate) fn tty_mode(tty: BorrowedFd<'_>) -> Option<Termios> {
