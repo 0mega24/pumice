@@ -100,10 +100,10 @@ impl Qualifiers {
             return found;
         };
         let len = i64::try_from(found.len()).unwrap_or(i64::MAX);
-        let at = |n: i64| if n < 0 { len + n + 1 } else { n };
+        let at = |n: i64| if n < 0 { len.saturating_add(n).saturating_add(1) } else { n };
         let (from, to) = (at(first).max(1), at(last).min(len));
-        let skip = usize::try_from(from - 1).unwrap_or(0);
-        let take = usize::try_from(to - from + 1).unwrap_or(0);
+        let skip = usize::try_from(from.saturating_sub(1)).unwrap_or(0);
+        let take = usize::try_from(to.saturating_sub(from).saturating_add(1)).unwrap_or(0);
         found.into_iter().skip(skip).take(take).collect()
     }
 }
