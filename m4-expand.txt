@@ -1,0 +1,1452 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh> greet-me you
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh> greet-me you
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh> greet-me you
+hi you
+psh>
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh> greet-me you
+hi you
+psh>
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh> greet-me you
+hi you
+psh> echo ${v:0:-9}
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh> greet-me you
+hi you
+psh> echo ${v:0:-9}
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh> greet-me you
+hi you
+psh> echo ${v:0:-9}
+psh: line 9: v: substring expression < 0
+psh>
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh> greet-me you
+hi you
+psh> echo ${v:0:-9}
+psh: line 9: v: substring expression < 0
+psh>
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh> greet-me you
+hi you
+psh> echo ${v:0:-9}
+psh: line 9: v: substring expression < 0
+psh> bad='a b'; echo ${!bad}
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh> greet-me you
+hi you
+psh> echo ${v:0:-9}
+psh: line 9: v: substring expression < 0
+psh> bad='a b'; echo ${!bad}
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh> greet-me you
+hi you
+psh> echo ${v:0:-9}
+psh: line 9: v: substring expression < 0
+psh> bad='a b'; echo ${!bad}
+psh: line 1: bad: invalid indirect expansion
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh> greet-me you
+hi you
+psh> echo ${v:0:-9}
+psh: line 9: v: substring expression < 0
+psh> bad='a b'; echo ${!bad}
+psh: line 1: bad: invalid indirect expansion
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh> greet-me you
+hi you
+psh> echo ${v:0:-9}
+psh: line 9: v: substring expression < 0
+psh> bad='a b'; echo ${!bad}
+psh: line 1: bad: invalid indirect expansion
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh> greet-me you
+hi you
+psh> echo ${v:0:-9}
+psh: line 9: v: substring expression < 0
+psh> bad='a b'; echo ${!bad}
+psh: line 1: bad: invalid indirect expansion
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh> greet-me you
+hi you
+psh> echo ${v:0:-9}
+psh: line 9: v: substring expression < 0
+psh> bad='a b'; echo ${!bad}
+psh: line 1: bad: invalid indirect expansion
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh> greet-me you
+hi you
+psh> echo ${v:0:-9}
+psh: line 9: v: substring expression < 0
+psh> bad='a b'; echo ${!bad}
+psh: line 1: bad: invalid indirect expansion
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh> greet-me you
+hi you
+psh> echo ${v:0:-9}
+psh: line 9: v: substring expression < 0
+psh> bad='a b'; echo ${!bad}
+psh: line 1: bad: invalid indirect expansion
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh> greet-me you
+hi you
+psh> echo ${v:0:-9}
+psh: line 9: v: substring expression < 0
+psh> bad='a b'; echo ${!bad}
+psh: line 1: bad: invalid indirect expansion
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> echo {a,b}{1..3} {01..10..3}
+a1 a2 a3 b1 b2 b3 01 04 07 10
+psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
+bbnbnb banan! an BANANA
+psh> name=v; echo ${!name}
+banana
+psh> cat <<<$v
+banana
+psh> diff <(echo one; echo two) <(echo one; echo 2)
+2c2
+< two
+---
+> 2
+psh> function greet-me { echo hi $1; }
+psh> greet-me you
+hi you
+psh> echo ${v:0:-9}
+psh: line 9: v: substring expression < 0
+psh> bad='a b'; echo ${!bad}
+psh: line 1: bad: invalid indirect expansion
+────────────────────────────────────────────────────────────────────────────────
