@@ -89,7 +89,7 @@ fn must_pass(dir: &Path) {
     let host_path = std::env::var("PATH").expect("PATH is set");
     let dash = host_path
         .split(':')
-        .map(|dir| Path::new(dir).join("dash"))
+        .map(|bin_dir| Path::new(bin_dir).join("dash"))
         .find(|dash| dash.exists())
         .expect("dash is in PATH");
     let bin = TempDir::new();
