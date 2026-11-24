@@ -55,7 +55,20 @@ psh = {
     opt = view("opt"),
     alias = call("alias"),
     run = call("run"),
+    abbr = function(name, text, opts)
+        return check(host.call(opts and opts.anywhere and "abbr anywhere" or "abbr", name, text))
+    end,
 }
+
+-- The functions stay here; the shell knows the names.
+local commands = {}
+function psh.command(name, fn, opts)
+    check(host.call("command", name, opts and opts.desc))
+    commands[name] = fn
+end
+function host.invoke(name, args)
+    return commands[name](args)
+end
 os.exit = call("exit")
 
 -- The descriptors are the shell's: a buffer would hold bytes past a redirection or a fork, and
@@ -79,13 +92,34 @@ pub(crate) fn config(sh: &mut Shell) -> Exec {
 /// Runs `chunk`, called `name` in messages, with the table `psh` on the shell `sh`. Gives 1 after it
 /// reports an error, or the flow that ends the shell.
 pub(crate) fn run(sh: &mut Shell, name: &str, chunk: &[u8]) -> Exec {
+    finish(sh, name, |lua| lua.load(chunk).set_name(name).exec().map(|()| 0))
+}
+
+/// Runs the function of the command `name` of `psh.command` with the operands `args`. Gives its
+/// status, or 1 after it reports an error.
+pub(crate) fn command(sh: &mut Shell, name: &[u8], args: &[Vec<u8>]) -> Exec {
+    finish(sh, &String::from_utf8_lossy(name), |lua| {
+        let host: Table = lua.named_registry_value(HOST)?;
+        let invoke: mlua::Function = host.raw_get("invoke")?;
+        let args = lua.create_sequence_from(
+            args.iter().map(|arg| lua.create_string(arg)).collect::<Result<Vec<_>>>()?,
+        )?;
+        let status: Option<i64> = invoke.call((lua.create_string(name)?, args))?;
+        Ok(status.unwrap_or(0).to_le_bytes()[0])
+    })
+}
+
+/// Makes an entry that runs `body`. Gives its status, 1 after it reports an error, or the flow that
+/// ends the shell.
+fn finish(sh: &mut Shell, name: &str, body: impl FnOnce(&Lua) -> Result<u8>) -> Exec {
     let leave = Cell::new(None);
-    let result = enter(sh, &leave, name, chunk);
+    let result = enter(sh, &leave, body);
     if let Some(flow) = leave.get() {
         return Err(flow);
     }
-    let Err(err) = result else {
-        return Ok(0);
+    let err = match result {
+        Ok(status) => return Ok(status),
+        Err(err) => err,
     };
     let mut text = message(&err);
     if !has_place(&text) {
@@ -99,7 +133,11 @@ pub(crate) fn run(sh: &mut Shell, name: &str, chunk: &[u8]) -> Exec {
 
 /// Lua reaches the shell only through `call`, which lives as long as the scope. An entry inside an
 /// entry (`psh.run` of the `lua` built-in) has its own.
-fn enter(sh: &mut Shell, leave: &Cell<Option<Flow>>, name: &str, chunk: &[u8]) -> Result<()> {
+fn enter<T>(
+    sh: &mut Shell,
+    leave: &Cell<Option<Flow>>,
+    body: impl FnOnce(&Lua) -> Result<T>,
+) -> Result<T> {
     let lua = state(sh)?;
     let host: Table = lua.named_registry_value(HOST)?;
     let outer: Value = host.raw_get("call")?;
@@ -126,7 +164,7 @@ fn enter(sh: &mut Shell, leave: &Cell<Option<Flow>>, name: &str, chunk: &[u8]) -
             }
         })?;
         host.raw_set("call", entry)?;
-        let result = lua.load(chunk).set_name(name).exec();
+        let result = body(&lua);
         host.raw_set("call", outer)?;
         result
     })
@@ -212,6 +250,18 @@ fn call(
             Ok(MultiValue::new())
         }
         "run" => run_code(sh, lua, leave, key),
+        "command" => {
+            let name = text(lua, key)?;
+            if !value.is_nil() {
+                drop(sh.docs.insert(name.clone(), text(lua, value)?));
+            }
+            sh.commands.insert(name);
+            Ok(MultiValue::new())
+        }
+        "abbr" | "abbr anywhere" => {
+            drop(sh.abbrs.insert(text(lua, key)?, (text(lua, value)?, op == "abbr anywhere")));
+            Ok(MultiValue::new())
+        }
         "var" | "env" => {
             let var = sh.vars.get(&text(lua, key)?).filter(|var| op == "var" || var.exported);
             let found = var.and_then(|var| var.value.as_deref());
