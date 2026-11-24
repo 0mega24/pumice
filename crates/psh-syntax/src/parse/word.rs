@@ -19,6 +19,12 @@ pub(crate) enum WordMode {
     /// quotes quote (XCU 2.6.2).
     QuotedPatternBrace,
 
+    /// The pattern of `/`: `}` ends it, and a `/` that is not its first character.
+    ReplacePattern,
+
+    /// An operand of a slice: `}` ends it, and a `:` that is not in parentheses or after a `?`.
+    Slice,
+
     /// A subscript: the `]` that closes it ends it.
     Subscript,
 
@@ -42,6 +48,7 @@ impl WordPart {
             | Self::DollarSingleQuoted(span, _)
             | Self::DoubleQuoted(span, _)
             | Self::CommandSubstitution(span, _)
+            | Self::ProcessSubstitution(span, ..)
             | Self::Arithmetic(span, _) => *span,
             Self::Parameter(p) => p.span,
             Self::Backquoted(b) => b.span,
@@ -121,7 +128,9 @@ impl Parser<'_> {
     pub(crate) fn word_parts(&mut self, mode: WordMode) -> PResult<Vec<WordPart>> {
         let mut parts = Vec::new();
         let mut literal = Literal::default();
-        let mut depth = 0_usize; // the open brackets of a subscript, or parentheses of a regex
+        // What is open in a subscript, an operand of a slice or a regex.
+        let mut depth = 0_usize;
+        let start = self.pos;
         let literal_kind =
             if mode.in_double_quotes() { TokenKind::QuotedText } else { TokenKind::Word };
         loop {
@@ -146,8 +155,10 @@ impl Parser<'_> {
                 continue;
             }
             let ends = match mode {
-                WordMode::Unquoted => is_delimiter(c),
+                WordMode::Unquoted => is_delimiter(c) && !self.at_process_substitution(),
                 WordMode::Subscript => c == ']' && depth == 0,
+                WordMode::ReplacePattern => c == '}' || (c == '/' && before > start),
+                WordMode::Slice => c == '}' || (c == ':' && depth == 0),
                 WordMode::Regex => is_delimiter(c) && !matches!(c, '(' | '|') && depth == 0,
                 WordMode::Brace | WordMode::QuotedBrace | WordMode::QuotedPatternBrace => c == '}',
             };
@@ -155,8 +166,12 @@ impl Parser<'_> {
                 break;
             }
             match (mode, c) {
-                (WordMode::Subscript, '[') | (WordMode::Regex, '(') => depth += 1,
-                (WordMode::Subscript, ']') | (WordMode::Regex, ')') => depth -= 1,
+                (WordMode::Subscript, '[')
+                | (WordMode::Regex, '(')
+                | (WordMode::Slice, '(' | '?') => depth += 1,
+                (WordMode::Subscript, ']')
+                | (WordMode::Regex, ')')
+                | (WordMode::Slice, ')' | ':') => depth = depth.saturating_sub(1),
                 _ => {}
             }
             let special = match c {
@@ -169,6 +184,7 @@ impl Parser<'_> {
                 '\'' => mode != WordMode::QuotedBrace,
                 '$' => self.peek_dollar(mode.in_double_quotes()).is_some(),
                 '"' | '`' => true,
+                '<' | '>' => mode == WordMode::Unquoted,
                 _ => false,
             };
             if !special {
@@ -182,6 +198,7 @@ impl Parser<'_> {
                 '\'' => self.single_quoted()?,
                 '"' => self.double_quoted()?,
                 '`' => self.backquoted(mode.in_double_quotes())?,
+                '<' | '>' => self.command_substitution()?,
                 _ => self.dollar(mode.in_double_quotes())?,
             };
             parts.push(part);

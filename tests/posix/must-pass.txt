@@ -520,4 +520,14 @@ ext/dbracket-test
 ext/dparen
 ext/paren-posix
 ext/plugin
+ext/brace
+ext/brace-limit
+ext/expand-posix
+ext/function
+ext/here-string
+ext/param-ops
+ext/process-sub
 ext/regex
+ext/indirect-data
+ext/expand-order
+ext/process-sub-fd

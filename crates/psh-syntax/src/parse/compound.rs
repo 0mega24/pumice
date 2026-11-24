@@ -108,13 +108,14 @@ impl Parser<'_> {
         Ok(body)
     }
 
-    /// A name for `for` or a function definition (XCU 2.10.2 rules 5 and 8).
-    fn name(&mut self, word: Option<Word>, what: &str) -> PResult<(String, Span)> {
+    /// A name for `for` or a function definition (XCU 2.10.2 rules 5 and 8), or with `any` another
+    /// text that is not quoted.
+    fn name(&mut self, word: Option<Word>, what: &str, any: bool) -> PResult<(String, Span)> {
         let Some(word) = word else {
             return Err(self.expected(what));
         };
         match literal_text(&word) {
-            Some(text) if is_name(text) => Ok((text.to_owned(), word.span)),
+            Some(text) if any || is_name(text) => Ok((text.to_owned(), word.span)),
             _ => Err(self.error(ErrorKind::Unexpected, word.span.start, format!("invalid {what}"))),
         }
     }
@@ -122,7 +123,7 @@ impl Parser<'_> {
     fn for_clause(&mut self) -> PResult<ForClause> {
         self.alias_word(false, &[])?;
         let word = self.word()?;
-        let (name, name_span) = self.name(word, "loop variable name")?;
+        let (name, name_span) = self.name(word, "loop variable name", false)?;
         let words = if self.eat_operator(Op::Semi) {
             None
         } else {
@@ -307,11 +308,21 @@ impl Parser<'_> {
         Ok(CaseItem { span: span_of(start, end), patterns, body, terminator })
     }
 
-    pub(super) fn function_definition(&mut self, word: Word) -> PResult<FunctionDefinition> {
-        let (name, name_span) = self.name(Some(word), "function name")?;
-        self.expect_operator(Op::LParen, "`(`")?;
-        self.alias_word(false, &[])?;
-        self.expect_operator(Op::RParen, "`)`")?;
+    /// The definition of the function `word`, after the `function` that starts at `keyword` (0008) or
+    /// with no keyword. With it the `()` is optional, and a `(` before other text starts the body.
+    pub(super) fn function_definition(
+        &mut self,
+        word: Option<Word>,
+        keyword: Option<usize>,
+    ) -> PResult<FunctionDefinition> {
+        let (name, name_span) = self.name(word, "function name", true)?;
+        self.skip_space();
+        let mut ahead = self.cooked().filter(|c| !matches!(c, ' ' | '\t'));
+        if keyword.is_none() || (ahead.next(), ahead.next()) == (Some('('), Some(')')) {
+            self.expect_operator(Op::LParen, "`(`")?;
+            self.alias_word(false, &[])?;
+            self.expect_operator(Op::RParen, "`)`")?;
+        }
         self.alias_word(false, &[])?;
         self.linebreak()?;
         let compound = self.peek_reserved().is_some_and(|w| COMPOUND_STARTS.contains(&w))
@@ -323,7 +334,8 @@ impl Parser<'_> {
         let body = self.compound_command()?;
         self.leave();
         Ok(FunctionDefinition {
-            span: span_of(name_span.start, body.span.end),
+            span: span_of(keyword.unwrap_or(name_span.start), body.span.end),
+            keyword: keyword.is_some(),
             name,
             name_span,
             body: Box::new(body),

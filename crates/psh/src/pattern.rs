@@ -133,6 +133,25 @@ impl Pattern {
             }
         }
     }
+
+    /// The length of the longest start of `text` that matches. The parts between the stars match at
+    /// the first place, and the last one at the last place.
+    pub(crate) fn longest(&self, text: &[u8]) -> Option<usize> {
+        let fits = |part: &[Item], at: usize| {
+            let bytes = text.get(at..at + part.len());
+            bytes.is_some_and(|bytes| {
+                part.iter().zip(bytes).all(|(item, &c)| item.accepts(c, self.fold))
+            })
+        };
+        let mut parts = self.items.split(|item| *item == Item::Star);
+        let first = parts.next().filter(|first| fits(first, 0))?;
+        let mut at = first.len();
+        let Some(last) = parts.next_back() else { return Some(at) };
+        for part in parts {
+            at = (at..=text.len()).find(|&start| fits(part, start))? + part.len();
+        }
+        (at..=text.len()).rev().find(|&start| fits(last, start)).map(|start| start + last.len())
+    }
 }
 
 /// The POSIX extended regular expression of `field`, the right side of `=~`. A quoted byte is

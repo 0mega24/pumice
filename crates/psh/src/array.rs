@@ -1,10 +1,12 @@
 //! Assignments and the subscripts of arrays (0008 L2).
 
-use psh_syntax::{ArrayItem, Assignment, AssignmentValue, Word};
+use psh_syntax::{ArrayItem, Assignment, AssignmentValue, Word, WordPart};
 
 use crate::arith::{self, BAD_SUBSCRIPT, NOT_SET, Num};
-use crate::expand::{Mode, expand, expand_assignment, expand_operand};
-use crate::shell::{Flow, Key, Refused, Shell, Value, is_name, report};
+use crate::brace;
+use crate::expand::{Mode, expand_assignment, expand_operand};
+use crate::param::is_plain;
+use crate::shell::{Flow, Key, Refused, Shell, Value, report};
 
 /// An expanded item of an array literal, or the value of another assignment.
 pub(crate) struct Item {
@@ -44,8 +46,8 @@ pub(crate) fn expand_value(
             let value = expand_assignment(sh, src, value)?.into_bytes();
             out.push(Item { key, append: *append, value });
         } else {
-            let fields = expand(sh, src, value, Mode::Fields)?.into_iter();
-            out.extend(fields.map(|f| Item { key: None, append: false, value: f.into_bytes() }));
+            let fields = brace::fields(sh, src, value)?.into_iter();
+            out.extend(fields.map(|field| Item { key: None, append: false, value: field }));
         }
     }
     Ok(out)
@@ -120,11 +122,39 @@ fn subscript_text(sh: &mut Shell, src: &str, word: &Word) -> Result<Vec<u8>, Flo
     Ok(field.unwrap_or_default().into_bytes())
 }
 
+/// The value of the arithmetic text `word`.
+pub(crate) fn number(sh: &mut Shell, src: &str, word: &Word) -> Result<i64, Flow> {
+    let text = subscript_text(sh, src, word)?;
+    integer(sh, src, word.span.start, &text)
+}
+
+fn integer(sh: &mut Shell, src: &str, offset: usize, text: &[u8]) -> Result<i64, Flow> {
+    arith::integer(sh, text, false).map_err(|message| {
+        report(src, offset, message);
+        Flow::Fatal(2)
+    })
+}
+
+/// The place `index`, where a negative one counts back from `end`.
+pub(crate) fn position(index: i64, end: usize) -> Option<usize> {
+    let from_end = || end.checked_sub(usize::try_from(index.unsigned_abs()).ok()?);
+    usize::try_from(index).ok().or_else(from_end)
+}
+
 /// The operand `name=(items)` of `let`: an expression in parentheses (bash).
 pub(crate) fn let_operand(assignment: &Assignment, items: &[Item]) -> Vec<u8> {
     let values: Vec<_> = items.iter().map(|item| item.value.as_slice()).collect();
     let op: &[u8] = if assignment.append { b"+=(" } else { b"=(" };
     [assignment.name.as_bytes(), op, &values.join(&b' '), b")"].concat()
+}
+
+/// True when the expansion of `part` runs no command and changes nothing.
+fn is_inert(part: &WordPart) -> bool {
+    let inner = if let WordPart::DoubleQuoted(_, parts) = part { parts.as_slice() } else { &[] };
+    inner.iter().all(is_inert)
+        && !matches!(part, WordPart::Parameter(p) if !is_plain(p) || p.subscript.is_some())
+        && !matches!(part, WordPart::CommandSubstitution(..) | WordPart::ProcessSubstitution(..))
+        && !matches!(part, WordPart::Backquoted(_) | WordPart::Arithmetic(..))
 }
 
 /// The subscript at the start of `text`, which is data: expanded and with its quotes removed, and
@@ -133,13 +163,26 @@ pub(crate) fn let_operand(assignment: &Assignment, items: &[Item]) -> Vec<u8> {
 pub(crate) fn data_subscript(sh: &mut Shell, text: &[u8], live: bool) -> Num<(Vec<u8>, usize)> {
     let text = std::str::from_utf8(text).map_err(|_| BAD_SUBSCRIPT)?;
     let (word, len) = psh_syntax::parse_subscript(text).ok_or(BAD_SUBSCRIPT)?;
-    let source = text.get(..len).unwrap_or_default();
-    let name = |rest: &str| rest.split_once('}').is_some_and(|(name, _)| is_name(name.as_bytes()));
-    if source.contains("$(") || source.contains('`') || !source.split("${").skip(1).all(name) {
+    if !word.parts.iter().all(is_inert) {
         return Err(BAD_SUBSCRIPT);
     }
     let key = if live { subscript_text(sh, text, &word).map_err(|_| NOT_SET)? } else { Vec::new() };
     Ok((key, len))
+}
+
+/// The element that `text`, data of the form `name[subscript]`, gives; `None` as for [`key`].
+pub(crate) fn data_key(
+    sh: &mut Shell,
+    src: &str,
+    (offset, name): (usize, &str),
+    text: &[u8],
+) -> Result<Option<Key>, Flow> {
+    let subscript = text.get(name.len() + 1..).unwrap_or_default();
+    let (inner, _) = data_subscript(sh, subscript, true).map_err(|message| {
+        report(src, offset, format_args!("{name}: {message}"));
+        Flow::Fatal(2)
+    })?;
+    resolve(sh, src, offset, name, inner)
 }
 
 /// The index after the last element of `name`, or `None` for an associative array.
@@ -155,8 +198,7 @@ fn length(sh: &Shell, name: &[u8]) -> Option<usize> {
 /// The element `index` of the array `name`; a negative one counts from the end. The expression of
 /// the index can change the array, so it is evaluated before.
 pub(crate) fn index_key(sh: &Shell, name: &[u8], index: i64) -> Option<Key> {
-    let from_end = || length(sh, name)?.checked_sub(usize::try_from(index.unsigned_abs()).ok()?);
-    usize::try_from(index).ok().or_else(from_end).map(Key::Index)
+    position(index, length(sh, name).unwrap_or(0)).map(Key::Index)
 }
 
 /// The key for the expanded subscript `text`: an expression, or text for an associative array.
@@ -170,10 +212,7 @@ fn resolve(
     let key = if length(sh, name.as_bytes()).is_none() {
         (!text.is_empty()).then_some(Key::Name(text))
     } else {
-        let index = arith::integer(sh, &text, false).map_err(|message| {
-            report(src, offset, message);
-            Flow::Fatal(2)
-        })?;
+        let index = integer(sh, src, offset, &text)?;
         index_key(sh, name.as_bytes(), index)
     };
     if key.is_none() {

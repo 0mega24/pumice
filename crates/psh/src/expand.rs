@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use psh_syntax::{Modifier, ParamFlag, Parameter, Subscript, Word, WordPart};
+use psh_syntax::{Word, WordPart};
 
 use crate::field::{Field, Origin};
 use crate::shell::{DEFAULT_IFS, Flow, Shell, report};
@@ -204,7 +204,7 @@ fn expand_part(
         }
         WordPart::DoubleQuoted(_, parts) => {
             // `"$@"` or `"${a[@]}"` alone gives no field when there is no value.
-            if !matches!(parts.as_slice(), [WordPart::Parameter(p)] if is_at(p)) {
+            if !matches!(parts.as_slice(), [WordPart::Parameter(p)] if param::is_at(p)) {
                 field.mark_quoted();
             }
             for inner in parts {
@@ -215,17 +215,19 @@ fn expand_part(
             field.mark_quoted();
             field.push(&dollar::decode(text), Origin::Quoted);
         }
-        WordPart::Parameter(p) if is_positional_list(p) => {
-            let values: Vec<_> = sh.positional.iter().map(|v| Cow::from(v.as_slice())).collect();
-            push_list(sh, &values, is_at(p), (quoted, mode), words);
-        }
         WordPart::Parameter(p) => param::expand_param(sh, src, p, (quoted, mode), words)?,
-        WordPart::CommandSubstitution(span, program) => {
+        WordPart::CommandSubstitution(span, program)
+        | WordPart::ProcessSubstitution(span, _, program) => {
             // shortcut: a text that defines an alias without the word "alias" (through eval or a
             // variable) is not read again line by line; upgrade when a case needs it.
             let inner = src.get(span.start + 2..span.end - 1);
             let again = inner.filter(|text| !sh.aliases.is_empty() || text.contains("alias"));
-            field.push(&subst::output(sh, src, span.start, (program, again))?, origin(quoted));
+            let program = (program, again);
+            if let WordPart::ProcessSubstitution(_, op, _) = part {
+                field.push(&subst::process(sh, src, span.start, *op, program)?, Origin::Quoted);
+            } else {
+                field.push(&subst::output(sh, src, span.start, program)?, origin(quoted));
+            }
         }
         // The spans of a backquoted program are offsets into its own text.
         WordPart::Backquoted(b) => {
@@ -241,26 +243,6 @@ fn expand_part(
 /// The origin of the bytes of an expansion, inside double quotes or not.
 const fn origin(quoted: bool) -> Origin {
     if quoted { Origin::Quoted } else { Origin::Expanded }
-}
-
-/// True for `$@` (also `${@}`), and for `${a[@]}` in the forms that give each element.
-fn is_at(param: &Parameter) -> bool {
-    let elements =
-        param.subscript == Some(Subscript::At) || param.flags().contains(&ParamFlag::Each);
-    match param.modifier {
-        Modifier::Plain => elements || param.name == "@",
-        Modifier::Op { op, .. } => elements && op.is_pattern(),
-        Modifier::Keys => elements,
-        Modifier::Length => false,
-    }
-}
-
-/// True for `$@` and `$*` without a modifier. The other forms use the joined value of
-/// `Shell::param`.
-fn is_positional_list(param: &Parameter) -> bool {
-    matches!(param.modifier, Modifier::Plain)
-        && param.flags().is_empty()
-        && matches!(param.name.as_str(), "@" | "*")
 }
 
 /// Appends the values of `$@` (`at`) or `$*` (XCU 2.5.2), or of an array. Where a word is one

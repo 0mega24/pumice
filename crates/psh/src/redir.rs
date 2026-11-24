@@ -7,8 +7,9 @@ use std::os::fd::{AsRawFd, OwnedFd, RawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
-use psh_syntax::{Redirect, RedirectKind, RedirectOp};
+use psh_syntax::{Redirect, RedirectKind, RedirectOp, SimpleItem};
 
+use crate::builtin::test::operand;
 use crate::expand::{expand_body, expand_single};
 use crate::shell::{Exec, Flow, Shell, report};
 use crate::sys::{self, Open};
@@ -29,7 +30,8 @@ const fn failed(special: bool) -> Exec {
     if special { Err(Flow::Error(2)) } else { Ok(2) }
 }
 
-/// A redirection with its word expanded: the file name, or the body of a here-document.
+/// A redirection with its word expanded: the file name, or the body of a here-document or
+/// here-string.
 pub(crate) struct Expanded<'a> {
     redirect: &'a Redirect,
     bytes: Vec<u8>,
@@ -43,12 +45,20 @@ pub(crate) fn expand<'a>(
     src: &str,
     redirects: &[&'a Redirect],
 ) -> Result<Vec<Expanded<'a>>, Flow> {
+    sh.redirect_fds = redirects.iter().filter_map(|redirect| target(redirect).ok()).collect();
     redirects
         .iter()
         .map(|&redirect| {
             let bytes = match &redirect.kind {
                 RedirectKind::HereDoc(doc) => expand_body(sh, src, &doc.body)?,
                 RedirectKind::File(_, word) => expand_single(sh, src, word)?.into_bytes(),
+                RedirectKind::HereString(_) if sh.options.posix => {
+                    report(src, redirect.span.start, "`<<<` is off in posix mode");
+                    return Err(Flow::Fatal(2));
+                }
+                RedirectKind::HereString(word) => {
+                    [operand(sh, src, word)?.into_bytes(), b"\n".to_vec()].concat()
+                }
             };
             Ok(Expanded { redirect, bytes })
         })
@@ -68,20 +78,12 @@ impl Saver {
         if self.saved.iter().any(|(saved, _)| *saved == target) {
             return Ok(());
         }
-        let mut min = SAVE_BASE;
-        let copy = loop {
-            match sys::dup_above(target, min) {
-                // A copy on a number that a later redirection uses would be overwritten.
-                Ok(copy) if self.targets.contains(&copy.as_raw_fd()) => {
-                    min = copy.as_raw_fd().saturating_add(1);
-                }
-                Ok(copy) => break Some(copy),
-                Err(err) if sys::is_bad_fd(&err) => break None,
-                Err(err) if min > SAVE_LOW && sys::is_invalid(&err) => min = SAVE_LOW,
-                Err(err) => {
-                    report(src, offset, format_args!("{}", sys::error_text(&err)));
-                    return Err(Failure);
-                }
+        let copy = match copy_above(target, &self.targets) {
+            Ok(copy) => Some(copy),
+            Err(err) if sys::is_bad_fd(&err) => None,
+            Err(err) => {
+                report(src, offset, format_args!("{}", sys::error_text(&err)));
+                return Err(Failure);
             }
         };
         self.saved.push((target, copy));
@@ -183,12 +185,35 @@ fn high_file() -> io::Result<File> {
     Ok(high(sys::tmpfile()?.into())?.into())
 }
 
+/// Copies `fd` to a descriptor number that scripts do not use, and not to one of `targets`: a later
+/// redirection would overwrite it.
+pub(crate) fn copy_above(fd: RawFd, targets: &[RawFd]) -> io::Result<OwnedFd> {
+    let mut min = SAVE_BASE;
+    loop {
+        match sys::dup_above(fd, min) {
+            Ok(copy) if targets.contains(&copy.as_raw_fd()) => {
+                min = copy.as_raw_fd().saturating_add(1);
+            }
+            Err(err) if min > SAVE_LOW && sys::is_invalid(&err) => min = SAVE_LOW,
+            result => return result,
+        }
+    }
+}
+
 /// Moves `fd` to a descriptor number that scripts do not use.
 pub(crate) fn high(fd: OwnedFd) -> io::Result<OwnedFd> {
-    let raw = fd.as_raw_fd();
-    let copy = sys::dup_above(raw, SAVE_BASE).or_else(|_| sys::dup_above(raw, SAVE_LOW));
+    let copy = copy_above(fd.as_raw_fd(), &[]);
     drop(fd);
     copy
+}
+
+/// Records the numbers that the redirections change, for the process substitutions of a command.
+pub(crate) fn avoid(sh: &mut Shell, items: &[SimpleItem]) {
+    let number = |item: &SimpleItem| match item {
+        SimpleItem::Redirect(redirect) => target(redirect).ok(),
+        SimpleItem::Word(_) | SimpleItem::Assignment(_) => None,
+    };
+    sh.redirect_fds = items.iter().filter_map(number).collect();
 }
 
 /// The descriptor that `redirect` changes.
@@ -203,7 +228,7 @@ fn target(redirect: &Redirect) -> Result<RawFd, ()> {
                 | RedirectOp::DupOutput,
                 _,
             ) => 1,
-            RedirectKind::File(..) | RedirectKind::HereDoc(_) => 0,
+            RedirectKind::File(..) | RedirectKind::HereDoc(_) | RedirectKind::HereString(_) => 0,
         }),
     }
 }
@@ -226,8 +251,12 @@ fn perform(
             return Err(Failure);
         }
     };
+    if saver.is_none() {
+        // The number is now the script's, also after the command of a process substitution.
+        sh.process_fds.iter_mut().filter(|held| **held == fd).for_each(|held| *held = -1);
+    }
     match &redirect.kind {
-        RedirectKind::HereDoc(_) => {
+        RedirectKind::HereDoc(_) | RedirectKind::HereString(_) => {
             save(saver, src, offset, fd)?;
             let file = here_file(&expanded.bytes);
             place(src, offset, "here-document", file.and_then(|file| sys::move_fd(file, fd)))

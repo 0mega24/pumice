@@ -37,6 +37,15 @@ pub(crate) struct Shell {
     /// The descriptors that hold saved copies while a command with redirections runs.
     pub(crate) saved_fds: Vec<RawFd>,
 
+    /// The pipe ends of the process substitutions of the commands that run.
+    pub(crate) process_fds: Vec<RawFd>,
+
+    /// The numbers that the redirections of the command that expands now change.
+    pub(crate) redirect_fds: Vec<RawFd>,
+
+    /// The processes of process substitutions that are not reaped.
+    pub(crate) process_pids: Vec<i32>,
+
     /// The variables by name (XCU 2.5.3).
     pub(crate) vars: HashMap<Vec<u8>, Var>,
 

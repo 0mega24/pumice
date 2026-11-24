@@ -2,7 +2,9 @@ use crate::error::ErrorKind;
 use crate::parse::lexer::{PResult, Parser, is_name};
 use crate::parse::word::{WordMode, word_from_parts};
 use crate::token::{Span, TokenKind};
-use crate::tree::{Modifier, ParamFlag, ParamOp, Parameter, Subscript, Word, WordPart};
+use crate::tree::{
+    Modifier, ParamFlag, ParamOp, Parameter, ReplacePlace, Subscript, Word, WordPart,
+};
 
 impl Parser<'_> {
     /// `$name`, `$1` or a special parameter such as `$@` (XCU 2.6.2). A digit after `$` is one
@@ -32,6 +34,7 @@ impl Parser<'_> {
             span: Span::new(start, self.pos),
             name,
             subscript: None,
+            indirect: false,
             modifier: Modifier::Plain,
             flags: None,
         })
@@ -46,7 +49,8 @@ impl Parser<'_> {
         let flags = self.param_flags()?;
         let length = self.is_length_form();
         let keys = self.is_keys_form();
-        if length || keys {
+        let indirect = !keys && self.is_indirect_form();
+        if length || keys || indirect {
             self.consume(TokenKind::Parameter, 1);
         }
         let name = self.parameter_name();
@@ -65,7 +69,7 @@ impl Parser<'_> {
         self.consume(TokenKind::Parameter, 1);
         self.leave();
         let span = Span::new(start, self.pos);
-        Ok(WordPart::Parameter(Parameter { span, name, subscript, modifier, flags }))
+        Ok(WordPart::Parameter(Parameter { span, name, subscript, indirect, modifier, flags }))
     }
 
     /// The `(flags)` after `${` (zsh); none when there is no `(`.
@@ -157,7 +161,14 @@ impl Parser<'_> {
             return false;
         }
         let rest = ahead.skip_while(|c| c.is_ascii_alphanumeric() || *c == '_');
-        matches!(rest.take(3).collect::<String>().as_str(), "[@]" | "[*]")
+        matches!(rest.take(4).collect::<String>().as_str(), "[@]}" | "[*]}")
+    }
+
+    /// True for `${!name..}`. Before another character the `!` is the parameter (XCU 2.5.2).
+    fn is_indirect_form(&self) -> bool {
+        let mut ahead = self.cooked();
+        ahead.next() == Some('!')
+            && ahead.next().is_some_and(|c| c.is_ascii_alphanumeric() || c == '_')
     }
 
     /// True when the `#` after `${` asks for a length. `${#}` is the parameter `#`. A `#` and a
@@ -206,6 +217,13 @@ impl Parser<'_> {
             ":+" => (ParamOp::Alternative, true, 2),
             "%%" => (ParamOp::LargestSuffix, false, 2),
             "##" => (ParamOp::LargestPrefix, false, 2),
+            s if s.starts_with(['^', ',']) => {
+                let (upper, all) = (s.starts_with('^'), matches!(s, "^^" | ",,"));
+                self.consume(TokenKind::Parameter, 1 + usize::from(all));
+                let pattern = self.modifier_word(WordMode::Brace)?;
+                return Ok(Modifier::Case { upper, all, pattern });
+            }
+            s if s.starts_with('/') => return self.replacement(),
             s if s.starts_with('-') => (ParamOp::Default, false, 1),
             s if s.starts_with('=') => (ParamOp::Assign, false, 1),
             s if s.starts_with('?') => (ParamOp::Error, false, 1),
@@ -214,7 +232,10 @@ impl Parser<'_> {
             s if s.starts_with('#') => (ParamOp::SmallestPrefix, false, 1),
             s if s.starts_with(':') => {
                 self.consume(TokenKind::Parameter, 1);
-                let message = "expected `-`, `=`, `?` or `+` after `:`".to_owned();
+                if !matches!(self.cooked().next(), None | Some('}')) {
+                    return self.slice();
+                }
+                let message = "expected an offset, `-`, `=`, `?` or `+` after `:`".to_owned();
                 // Not `expected`: it skips a `#` as the start of a comment.
                 return Err(if self.peek_raw().is_none() {
                     self.unclosed(self.pos, &message)
@@ -225,15 +246,50 @@ impl Parser<'_> {
             _ => return Err(self.expected("`}` or a parameter operator")),
         };
         self.consume(TokenKind::Parameter, count);
-        self.skip_continuations();
-        let start = self.pos;
         let mode = match (in_double_quotes, op.is_pattern()) {
             (false, _) => WordMode::Brace,
             (true, false) => WordMode::QuotedBrace,
             (true, true) => WordMode::QuotedPatternBrace,
         };
+        Ok(Modifier::Op { op, colon, word: self.modifier_word(mode)? })
+    }
+
+    fn modifier_word(&mut self, mode: WordMode) -> PResult<Word> {
+        self.skip_continuations();
+        let start = self.pos;
         let parts = self.word_parts(mode)?;
-        let word: Word = word_from_parts(start, parts);
-        Ok(Modifier::Op { op, colon, word })
+        Ok(word_from_parts(start, parts))
+    }
+
+    /// The operator `/` and its words. They are read as outside double quotes, as in bash.
+    fn replacement(&mut self) -> PResult<Modifier> {
+        let (place, count) = match self.cooked().nth(1) {
+            Some('/') => (ReplacePlace::All, 2),
+            Some('#') => (ReplacePlace::Start, 2),
+            Some('%') => (ReplacePlace::End, 2),
+            _ => (ReplacePlace::First, 1),
+        };
+        self.consume(TokenKind::Parameter, count);
+        // A `/` that starts the pattern of `//` is part of it.
+        let empty = place != ReplacePlace::All && self.cooked().next() == Some('/');
+        let pattern =
+            if empty { Word::default() } else { self.modifier_word(WordMode::ReplacePattern)? };
+        let mut text = Word::default();
+        if self.cooked().next() == Some('/') {
+            self.consume(TokenKind::Parameter, 1);
+            text = self.modifier_word(WordMode::Brace)?;
+        }
+        Ok(Modifier::Replace { place, pattern, text })
+    }
+
+    /// The offset and the length of a slice, after its `:`.
+    fn slice(&mut self) -> PResult<Modifier> {
+        let offset = self.modifier_word(WordMode::Slice)?;
+        let mut length = None;
+        if self.cooked().next() == Some(':') {
+            self.consume(TokenKind::Parameter, 1);
+            length = Some(self.modifier_word(WordMode::Slice)?);
+        }
+        Ok(Modifier::Slice { offset, length })
     }
 }

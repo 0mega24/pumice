@@ -1,7 +1,7 @@
 use crate::error::RawError;
 use crate::parse::lexer::{Op, PResult, Parser, Stop};
 use crate::token::{Span, TokenKind};
-use crate::tree::{Backquoted, Program, WordPart};
+use crate::tree::{Backquoted, Program, RedirectOp, WordPart};
 
 /// The parentheses, quotes, substitutions and comments that are open in a text.
 #[derive(Debug, Default)]
@@ -40,10 +40,17 @@ impl Nesting {
 }
 
 impl Parser<'_> {
-    /// `$(..)`, parsed into a nested program (XCU 2.6.3).
+    /// True at `<(` or `>(`.
+    pub(crate) fn at_process_substitution(&self) -> bool {
+        let mut ahead = self.cooked();
+        matches!((ahead.next(), ahead.next()), (Some('<' | '>'), Some('(')))
+    }
+
+    /// `$(..)` (XCU 2.6.3), `<(..)` or `>(..)`, parsed into a nested program.
     pub(crate) fn command_substitution(&mut self) -> PResult<WordPart> {
         self.skip_continuations();
         let start = self.pos;
+        let first = self.peek_raw();
         self.consume(TokenKind::CommandSubstitution, 2);
         self.enter()?;
         let outer = self.enter_substitution();
@@ -56,7 +63,12 @@ impl Parser<'_> {
         let program = program?;
         self.consume(TokenKind::CommandSubstitution, 1);
         self.leave();
-        Ok(WordPart::CommandSubstitution(Span::new(start, self.pos), program))
+        let span = Span::new(start, self.pos);
+        Ok(match first {
+            Some('<') => WordPart::ProcessSubstitution(span, RedirectOp::Input, program),
+            Some('>') => WordPart::ProcessSubstitution(span, RedirectOp::Output, program),
+            _ => WordPart::CommandSubstitution(span, program),
+        })
     }
 
     /// Complete commands up to a `)`, which is left unconsumed.

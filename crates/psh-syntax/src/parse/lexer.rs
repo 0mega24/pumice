@@ -22,6 +22,7 @@ pub(crate) enum Op {
     DSemi,
     SemiAnd,
     DLessDash,
+    TLess,
     DLess,
     DGreat,
     LessAnd,
@@ -38,8 +39,9 @@ pub(crate) enum Op {
 }
 
 /// Longest operators first, so that the first match is the longest one (XCU 2.3 rule 2).
-const OPERATORS: [(&str, Op); 18] = [
+const OPERATORS: [(&str, Op); 19] = [
     ("<<-", Op::DLessDash),
+    ("<<<", Op::TLess),
     ("&&", Op::AndIf),
     ("||", Op::OrIf),
     (";;", Op::DSemi),
@@ -59,9 +61,9 @@ const OPERATORS: [(&str, Op); 18] = [
     (")", Op::RParen),
 ];
 
-pub(super) const RESERVED: [&str; 18] = [
-    "!", "{", "}", "[[", "]]", "case", "do", "done", "elif", "else", "esac", "fi", "for", "if",
-    "in", "then", "until", "while",
+pub(super) const RESERVED: [&str; 19] = [
+    "!", "{", "}", "[[", "]]", "case", "do", "done", "elif", "else", "esac", "fi", "for",
+    "function", "if", "in", "then", "until", "while",
 ];
 
 /// Characters that end an unquoted word (XCU 2.3 rules 6 and 7).
@@ -291,7 +293,7 @@ impl<'a> Parser<'a> {
         if self.eat_operator(op) { Ok(()) } else { Err(self.expected(what)) }
     }
 
-    /// The word at the position when it is unquoted literal text of at most 5 characters, the
+    /// The word at the position when it is unquoted literal text of at most 8 characters, the
     /// length of the longest reserved word.
     pub(super) fn peek_short_literal(&self) -> Option<String> {
         let mut text = String::new();
@@ -303,7 +305,7 @@ impl<'a> Parser<'a> {
                 return None;
             }
             text.push(c);
-            if text.len() > 5 {
+            if text.len() > 8 {
                 return None;
             }
         }
@@ -371,11 +373,13 @@ impl<'a> Parser<'a> {
     /// The digits of an `IO_NUMBER` at the position (XCU 2.10.1 rule 2).
     pub(crate) fn peek_io_number(&self) -> Option<String> {
         let mut digits = String::new();
-        for c in self.cooked() {
+        let mut ahead = self.cooked();
+        while let Some(c) = ahead.next() {
             if c.is_ascii_digit() {
                 digits.push(c);
             } else {
-                return (!digits.is_empty() && matches!(c, '<' | '>')).then_some(digits);
+                let number = matches!(c, '<' | '>') && ahead.next() != Some('(');
+                return (number && !digits.is_empty()).then_some(digits);
             }
         }
         None
