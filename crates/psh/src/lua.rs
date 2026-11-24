@@ -4,14 +4,17 @@ use std::cell::{Cell, RefCell};
 use std::io::{self, Write};
 
 use mlua::{
-    Error, FromLua, HookTriggers, IntoLua, IntoLuaMulti, Lua, LuaString, MultiValue, Result, Table,
-    Value, VmState,
+    Error, FromLua, Function, HookTriggers, IntoLua, IntoLuaMulti, Lua, LuaString, MultiValue,
+    Result, Table, Value, VmState,
 };
+
+use psh_syntax::Program;
 
 use crate::history;
 use crate::redir::capture;
 use crate::script::run_text;
 use crate::shell::{Exec, Flow, Shell, is_name};
+use crate::subst;
 use crate::sys;
 
 /// The name in the Lua registry of the table that holds the function `call` of the current entry.
@@ -55,7 +58,25 @@ psh = {
     opt = view("opt"),
     alias = call("alias"),
     run = call("run"),
+    args = {
+        from = function(command)
+            return function()
+                local found = {}
+                for line in check(host.call("output", command)):gmatch("[^\n]+") do
+                    found[#found + 1] = { line:match("^([^\t]*)\t?(.*)$") }
+                end
+                return found
+            end
+        end,
+    },
+    complete = function(command, spec)
+        if type(command) ~= "string" or type(spec) ~= "table" then
+            error("psh.complete: a command and a spec expected", 2)
+        end
+        host.specs[command] = spec
+    end,
 }
+host.specs = {}
 os.exit = call("exit")
 
 -- The descriptors are the shell's: a buffer would hold bytes past a redirection or a fork, and
@@ -63,6 +84,17 @@ os.exit = call("exit")
 io.stdin:setvbuf("no")
 io.stdout:setvbuf("no")
 "#;
+
+/// Makes the function that completes with the specs, at the first use.
+const COMPLETE: &str = include_str!("complete.lua");
+
+/// The specs of `psh.complete` that ship in psh, by command.
+const SPECS: [(&[u8], &str); 4] = [
+    (b"cargo", include_str!("../completions/cargo.lua")),
+    (b"git", include_str!("../completions/git.lua")),
+    (b"make", include_str!("../completions/make.lua")),
+    (b"ssh", include_str!("../completions/ssh.lua")),
+];
 
 /// Runs `config.lua`. A file that can not be read is passed over, as the other startup files.
 pub(crate) fn config(sh: &mut Shell) -> Exec {
@@ -80,26 +112,57 @@ pub(crate) fn config(sh: &mut Shell) -> Exec {
 /// reports an error, or the flow that ends the shell.
 pub(crate) fn run(sh: &mut Shell, name: &str, chunk: &[u8]) -> Exec {
     let leave = Cell::new(None);
-    let result = enter(sh, &leave, name, chunk);
+    let result = enter(sh, &leave, |lua| lua.load(chunk).set_name(name).exec());
     if let Some(flow) = leave.get() {
         return Err(flow);
     }
     let Err(err) = result else {
         return Ok(0);
     };
-    let mut text = message(&err);
-    if !has_place(&text) {
-        // The `@` or `=` of a chunk name is not part of the file.
-        text = format!("{}: {text}", name.trim_start_matches(['@', '=']));
-    }
-    // A diagnostic that can not be written has nowhere else to go.
-    drop(writeln!(io::stderr(), "psh: {text}"));
+    // The `@` or `=` of a chunk name is not part of the file. A diagnostic that can not be written
+    // has nowhere else to go.
+    drop(writeln!(io::stderr(), "{}", diagnostic(&err, name.trim_start_matches(['@', '=']))));
     Ok(1)
+}
+
+/// The words that the spec of the command `words[0]` has for `current`, the word after `words`, each
+/// with its description, which can be empty. Then, when a file can come there, the number of bytes
+/// of `current` before its name. An error is a message for the user. `leave` gets the flow that ends
+/// the shell.
+pub(crate) fn complete(
+    sh: &mut Shell,
+    leave: &Cell<Option<Flow>>,
+    words: &[String],
+    current: &str,
+) -> std::result::Result<(Vec<[String; 2]>, Option<usize>), String> {
+    let result = enter(sh, leave, |lua| {
+        let host: Table = lua.named_registry_value(HOST)?;
+        let ready: Option<Function> = host.raw_get("complete")?;
+        let complete = if let Some(complete) = ready {
+            complete
+        } else {
+            let made: Function = lua.load(COMPLETE).set_name("=psh.complete").call(&host)?;
+            host.raw_set("complete", &made)?;
+            made
+        };
+        complete.call((words, current))
+    });
+    result.map_err(|err| diagnostic(&err, "psh.complete"))
+}
+
+/// The message of `err`, with its place or else `name`.
+fn diagnostic(err: &Error, name: &str) -> String {
+    let text = message(err);
+    if has_place(&text) { format!("psh: {text}") } else { format!("psh: {name}: {text}") }
 }
 
 /// Lua reaches the shell only through `call`, which lives as long as the scope. An entry inside an
 /// entry (`psh.run` of the `lua` built-in) has its own.
-fn enter(sh: &mut Shell, leave: &Cell<Option<Flow>>, name: &str, chunk: &[u8]) -> Result<()> {
+fn enter<T>(
+    sh: &mut Shell,
+    leave: &Cell<Option<Flow>>,
+    body: impl FnOnce(&Lua) -> Result<T>,
+) -> Result<T> {
     let lua = state(sh)?;
     let host: Table = lua.named_registry_value(HOST)?;
     let outer: Value = host.raw_get("call")?;
@@ -126,7 +189,7 @@ fn enter(sh: &mut Shell, leave: &Cell<Option<Flow>>, name: &str, chunk: &[u8]) -
             }
         })?;
         host.raw_set("call", entry)?;
-        let result = lua.load(chunk).set_name(name).exec();
+        let result = body(&lua);
         host.raw_set("call", outer)?;
         result
     })
@@ -212,6 +275,17 @@ fn call(
             Ok(MultiValue::new())
         }
         "run" => run_code(sh, lua, leave, key),
+        "output" => {
+            // The terminal is the editor's.
+            let code = format!("exec </dev/null 2>/dev/null\n{}", code(lua, key)?);
+            let out = subst::output(sh, "", 0, (&Program::default(), Some(&code)));
+            let out = out.map_err(|_| Error::runtime("the command can not start"))?;
+            lua.create_string(out)?.into_lua_multi(lua)
+        }
+        "spec" => {
+            let name = text(lua, key)?;
+            SPECS.iter().find(|spec| spec.0 == name).map(|spec| spec.1).into_lua_multi(lua)
+        }
         "var" | "env" => {
             let var = sh.vars.get(&text(lua, key)?).filter(|var| op == "var" || var.exported);
             let found = var.and_then(|var| var.value.as_deref());
@@ -233,10 +307,9 @@ fn run_code(
     sh: &mut Shell,
     lua: &Lua,
     leave: &Cell<Option<Flow>>,
-    code: Value,
+    key: Value,
 ) -> Result<MultiValue> {
-    let code =
-        String::from_utf8(text(lua, code)?).map_err(|_| Error::runtime("not valid UTF-8"))?;
+    let code = code(lua, key)?;
     let (result, [out, err]) = capture(sh, |sh| {
         // A `break` does not reach the loops around the chunk.
         let depth = std::mem::take(&mut sh.loop_depth);
@@ -312,6 +385,11 @@ fn set_option(sh: &mut Shell, lua: &Lua, name: &[u8], value: Value) -> Result<Mu
 fn text(lua: &Lua, value: Value) -> Result<Vec<u8>> {
     let text = LuaString::from_lua(value, lua)?.as_bytes().to_vec();
     if text.contains(&0) { Err(Error::runtime("a NUL byte in the text")) } else { Ok(text) }
+}
+
+/// Shell code.
+fn code(lua: &Lua, value: Value) -> Result<String> {
+    String::from_utf8(text(lua, value)?).map_err(|_| Error::runtime("not valid UTF-8"))
 }
 
 fn no_option(name: &[u8]) -> Error {

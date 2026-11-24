@@ -2,6 +2,7 @@
 //! be a terminal, and draws on standard error, where the prompt goes (XCU 2.5.3).
 
 mod keymap;
+mod menu;
 mod screen;
 mod vi;
 
@@ -10,12 +11,18 @@ use std::ops::Range;
 use std::os::fd::AsFd;
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
-use nix::sys::termios::{OutputFlags, SetArg, Termios, cfmakeraw, tcgetattr, tcsetattr};
+use nix::sys::termios::{
+    LocalFlags, OutputFlags, SetArg, Termios, cfmakeraw, tcgetattr, tcsetattr,
+};
 
 use keymap::{Action, apply, lookup, vertical, word_end};
+use menu::Menu;
 use screen::{Screen, watch_resize};
 pub use screen::{Style, wake};
 use vi::Vi;
+
+/// The start of the word and what can replace it (`Host::complete`).
+pub type Found = (usize, Vec<(String, String)>);
 
 /// What the editor asks of the shell while a line is typed.
 pub trait Host {
@@ -26,18 +33,24 @@ pub trait Host {
     /// The colors of `line`: byte ranges in order, with no overlap. A part with no range has no color.
     fn highlight(&mut self, line: &str) -> Vec<(Range<usize>, Style)>;
 
-    /// The words that can replace `line[start..cursor]`, as the start and the sorted list.
-    fn complete(&mut self, line: &str, cursor: usize) -> (usize, Vec<String>);
+    /// The words that can replace `line[start..cursor]`, as the start and the sorted list, each
+    /// with its description, which can be empty.
+    ///
+    /// # Errors
+    ///
+    /// A message for the user, in place of the words.
+    fn complete(&mut self, line: &str, cursor: usize) -> Result<Found, String>;
 }
 
-/// What one call of `read` holds: the prompt, the older commands, the keys, the shell, and whether
-/// the terminal takes colors (not `dumb`).
+/// What one call of `read` holds: the prompt, the older commands, the keys, the shell, whether
+/// the terminal takes colors (not `dumb`), and whether it has the kitty keyboard protocol.
 struct Session<'a> {
     prompt: &'a str,
     history: &'a [String],
     keymap: Keymap,
     host: &'a mut dyn Host,
     styled: bool,
+    kitty: bool,
 }
 
 /// What the user gave at the prompt.
@@ -101,7 +114,7 @@ impl Editor {
             let _raw = Raw::enter(false)?;
             *self.kitty.insert(styled && query_kitty()?)
         };
-        let mut session = Session { prompt, history, keymap, host, styled };
+        let mut session = Session { prompt, history, keymap, host, styled, kitty };
         let Self { kill, vi, .. } = self;
         let (mut line, mut cursor) = (String::new(), 0);
         loop {
@@ -159,28 +172,60 @@ fn show(
     screen.draw(session.prompt, line, cursor)
 }
 
-/// Tab: replaces the word before the cursor by the longest text that all completions share. When
-/// that adds nothing and `listing` (the key before was a Tab with many completions), it lists them.
-/// Gives true when there are many completions.
+/// Tab: replaces the word before the cursor by the longest text that all completions share, and
+/// opens the menu when there are many.
 fn complete(
     screen: &mut Screen,
     session: &mut Session<'_>,
     (line, cursor): (&mut String, &mut usize),
-    listing: bool,
-) -> io::Result<bool> {
-    let (start, found) = session.host.complete(line, *cursor);
-    let Some(first) = found.first() else { return Ok(false) };
-    let shared = found.iter().fold(first.as_str(), |a, b| {
+) -> io::Result<()> {
+    let (start, found) =
+        match interruptible(session.kitty, || session.host.complete(line, *cursor))? {
+            Ok(found) => found,
+            Err(message) => return screen.finish(format!("\n{message}\n").as_bytes()),
+        };
+    let Some((first, _)) = found.first() else { return Ok(()) };
+    let shared = found.iter().fold(first.as_str(), |a, (b, _)| {
         let same = a.chars().zip(b.chars()).take_while(|(x, y)| x == y).map(|(x, _)| x.len_utf8());
         a.get(..same.sum()).unwrap_or_default()
     });
     if shared.len() > *cursor - start {
         line.replace_range(start..*cursor, shared);
         *cursor = start + shared.len();
-    } else if listing {
-        screen.finish(format!("\n{}\n", found.join("  ")).as_bytes())?;
     }
-    Ok(found.len() > 1)
+    if found.len() > 1 {
+        screen.menu = Some(Menu { place: start..*cursor, found, chosen: None });
+    }
+    Ok(())
+}
+
+/// Gives `key` to the menu, if it is open: Tab and Shift-Tab choose a match, Enter puts the chosen
+/// one in the line, ESC closes the menu. Any other key closes it too and is given back.
+fn menu_key(
+    screen: &mut Screen,
+    session: &mut Session<'_>,
+    key: Key,
+    (line, cursor): (&mut String, &mut usize),
+) -> io::Result<Option<Key>> {
+    let Some(mut menu) = screen.menu.take() else { return Ok(Some(key)) };
+    let bytes = if let Key::Seq(bytes) = &key { bytes.as_slice() } else { b"" };
+    let chosen = menu.chosen.and_then(|at| menu.found.get(at));
+    let rest = match (bytes, chosen) {
+        (b"\t" | b"\x1b[Z", _) => {
+            menu.step(bytes == b"\t");
+            screen.menu = Some(menu);
+            None
+        }
+        (b"\r" | b"\n", Some((word, _))) => {
+            *cursor = menu.place.start + word.len();
+            line.replace_range(menu.place.clone(), word);
+            None
+        }
+        (b"\x1b", _) => None,
+        _ => Some(key),
+    };
+    show(screen, session, line, *cursor)?;
+    Ok(rest)
 }
 
 /// The action of `key`; text and vi commands change `line` here. In vi mode, ESC and the key typed at
@@ -236,8 +281,6 @@ fn edit(
     let history = session.history;
     vi.start();
     let mut vi = (session.keymap == Keymap::Vi).then_some(vi);
-    // Whether the last key was a Tab that found many completions.
-    let mut listing = false;
     show(screen, session, line, *cursor)?;
     // The key after an ESC that vi mode took apart.
     let mut pending = None;
@@ -248,9 +291,9 @@ fn edit(
             Some(key) => key,
             None => next_key(screen, session.prompt, line, *cursor)?,
         };
+        let Some(key) = menu_key(screen, session, key, (line, cursor))? else { continue };
         let action = decode(key, vi.as_deref_mut(), &mut pending, (line, cursor), kill);
         let hint = if session.styled { hint(history, line, *cursor) } else { "" };
-        let tabbed = std::mem::take(&mut listing);
         match action {
             Some(Action::AcceptLine) => {
                 // The text of an insert command ends here too.
@@ -268,7 +311,7 @@ fn edit(
                 screen.finish(b"\n")?;
                 return Ok(Input::Eof);
             }
-            Some(Action::Complete) => listing = complete(screen, session, (line, cursor), tabbed)?,
+            Some(Action::Complete) => complete(screen, session, (line, cursor))?,
             Some(action @ (Action::ForwardChar | Action::EndOfLine | Action::ForwardWord))
                 if !hint.is_empty() =>
             {
@@ -446,6 +489,24 @@ impl Drop for Raw {
     }
 }
 
+/// Runs `body` so that Ctrl-C gives SIGINT: it can wait for a command or loop.
+fn interruptible<T>(kitty: bool, body: impl FnOnce() -> T) -> io::Result<T> {
+    let raw = tcgetattr(io::stdin())?;
+    let mut signals = raw.clone();
+    signals.local_flags.insert(LocalFlags::ISIG);
+    // With the protocol on, the terminal does not send the byte of Ctrl-C.
+    if kitty {
+        screen::write_err(b"\x1b[<u")?;
+    }
+    tcsetattr(io::stdin(), SetArg::TCSADRAIN, &signals)?;
+    let result = body();
+    tcsetattr(io::stdin(), SetArg::TCSADRAIN, &raw)?;
+    if kitty {
+        screen::write_err(b"\x1b[>1u")?;
+    }
+    Ok(result)
+}
+
 /// A key as the terminal sends it.
 enum Key {
     /// Characters to insert.
@@ -504,6 +565,9 @@ fn kitty_key(seq: &[u8]) -> Option<Key> {
     let (code, mods) = params.split_once(';').unwrap_or((params, "1"));
     let c = char::from_u32(code.split(':').next()?.parse().ok()?)?;
     let mods = mods.split(':').next()?.parse::<u32>().ok()?.saturating_sub(1);
+    if (c, mods) == ('\t', 1) {
+        return Some(Key::Seq(b"\x1b[Z".to_vec()));
+    }
     let mut bytes = Vec::new();
     if mods & 2 != 0 {
         bytes.push(0x1b);

@@ -1,16 +1,18 @@
 //! What the shell gives the line editor: signals, the colors of the line from the tokens of
 //! the syntax crate, and the completions of the word before the cursor.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::ops::Range;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
-use psh_editor::{Host, Style};
+use psh_editor::{Found, Host, Style};
 use psh_syntax::{ErrorKind, TokenKind};
 
 use crate::builtin::{Builtin, is_command, jobs, trap};
+use crate::lua;
 use crate::shell::{Flow, Shell};
 use crate::sys;
 
@@ -57,11 +59,45 @@ impl<'a> Assist<'a> {
         }
         found
     }
+
+    /// What can replace `value`, the word after `words`: what the spec of their command has (0010),
+    /// and files unless it excludes them.
+    fn arguments(
+        &mut self,
+        words: &[String],
+        value: &str,
+    ) -> Result<Vec<(String, String)>, String> {
+        let (mut found, mut from) = (Vec::new(), Some(0));
+        if !words.is_empty() {
+            let leave = Cell::new(None);
+            // The functions of a spec run in the middle of a command that is typed.
+            let saved = (self.sh.status, self.sh.subst_status);
+            let pending = std::mem::take(&mut self.sh.history.pending);
+            let result = lua::complete(self.sh, &leave, words, value);
+            self.sh.history.pending = pending;
+            (self.sh.status, self.sh.subst_status) = saved;
+            if let Some(flow) = leave.get() {
+                self.flow = Err(flow);
+                psh_editor::wake();
+                return Ok(found);
+            }
+            let (spec, files) = result?;
+            found = spec.into_iter().map(|[word, desc]| (word, desc)).collect();
+            from = files;
+        }
+        if let Some((kept, path)) = from.and_then(|from| value.split_at_checked(from)) {
+            found.extend(files(path).into_iter().map(|f| (format!("{kept}{f}"), String::new())));
+        }
+        Ok(found)
+    }
 }
 
 impl Host for Assist<'_> {
     fn signal(&mut self) -> bool {
-        self.flow = trap::run_pending(self.sh);
+        // `os.exit` of a completion set it.
+        if self.flow.is_ok() {
+            self.flow = trap::run_pending(self.sh);
+        }
         jobs::notify(self.sh);
         self.flow.is_ok()
     }
@@ -144,7 +180,7 @@ impl Host for Assist<'_> {
         out
     }
 
-    fn complete(&mut self, line: &str, cursor: usize) -> (usize, Vec<String>) {
+    fn complete(&mut self, line: &str, cursor: usize) -> Result<Found, String> {
         let head = line.get(..cursor).unwrap_or_default();
         let separator = |c: char| c.is_whitespace() || ";&|()<>".contains(c);
         let start = head.char_indices().rev().find(|&(_, c)| separator(c));
@@ -157,7 +193,8 @@ impl Host for Assist<'_> {
         {
             start += before.len();
             let names = self.sh.vars.keys().filter(|name| name.starts_with(prefix.as_bytes()));
-            found.extend(names.map(|name| format!("${}", String::from_utf8_lossy(name))));
+            let names = names.map(|name| format!("${}", String::from_utf8_lossy(name)));
+            found.extend(names.map(|name| (name, String::new())));
         } else {
             // A word of the same place as a command name when `x` after it would be one.
             let probe = self.highlight(&format!("{head}x"));
@@ -165,15 +202,20 @@ impl Host for Assist<'_> {
                 range.end == head.len() + 1 && matches!(style, Style::Command | Style::Unknown)
             });
             let (value, quote) = unquote(word);
-            found =
-                if command && !value.contains('/') { self.commands(&value) } else { files(&value) };
-            for name in &mut found {
+            found = if command && !value.contains('/') {
+                self.commands(&value).into_iter().map(|name| (name, String::new())).collect()
+            } else {
+                let before = head.get(..start).filter(|_| !command).unwrap_or_default();
+                self.arguments(&words(before), &value)?
+            };
+            for (name, _) in &mut found {
                 *name = quote.apply(name);
             }
         }
-        found.sort_unstable();
-        found.dedup();
-        (start, found)
+        // Stable: the word of a spec, with its description, is before the same name of a file.
+        found.sort_by(|a, b| a.0.cmp(&b.0));
+        found.dedup_by(|a, b| a.0 == b.0);
+        Ok((start, found))
     }
 }
 
@@ -260,6 +302,66 @@ fn unquote(word: &str) -> (String, Quote) {
         }
     }
     (value, quote)
+}
+
+/// The words of the command that `text` is in the middle of, as the shell reads them, with no
+/// assignments and redirections; none when the next word is the file of a redirection.
+fn words(text: &str) -> Vec<String> {
+    // The words of the command, and of each command around its `$(`.
+    let (mut words, mut outer) = (Vec::<String>::new(), Vec::new());
+    // Whether a word is open, whether it is not part of the words, and whether the next one is not.
+    let (mut open, mut skip, mut target) = (false, false, false);
+    for token in psh_syntax::parse(text).tokens {
+        let part = text.get(token.span.start..token.span.end).unwrap_or_default();
+        match token.kind {
+            TokenKind::Blank | TokenKind::LineContinuation => open = false,
+            TokenKind::Operator if part.contains(['<', '>']) => (open, target) = (false, true),
+            TokenKind::Operator | TokenKind::Newline | TokenKind::Reserved => {
+                words.clear();
+                (open, target) = (false, false);
+            }
+            TokenKind::IoNumber | TokenKind::Comment => {}
+            TokenKind::AssignmentName
+            | TokenKind::CommandSubstitution
+            | TokenKind::Word
+            | TokenKind::Escape
+            | TokenKind::SingleQuoted
+            | TokenKind::DollarSingleQuoted
+            | TokenKind::DoubleQuote
+            | TokenKind::QuotedText
+            | TokenKind::Parameter
+            | TokenKind::Backquoted
+            | TokenKind::Arithmetic
+            | TokenKind::HereDocBody
+            | TokenKind::HereDocEnd => {
+                if token.kind == TokenKind::CommandSubstitution
+                    && part == ")"
+                    && let Some(level) = outer.pop()
+                {
+                    (words, skip) = level;
+                    open = true;
+                }
+                if !open {
+                    skip = target || token.kind == TokenKind::AssignmentName;
+                    (open, target) = (true, false);
+                    if !skip {
+                        words.push(String::new());
+                    }
+                }
+                if let Some(word) = words.last_mut().filter(|_| !skip) {
+                    word.push_str(part);
+                }
+                if part == "$(" && token.kind == TokenKind::CommandSubstitution {
+                    outer.push((std::mem::take(&mut words), skip));
+                    open = false;
+                }
+            }
+        }
+    }
+    if target {
+        words.clear();
+    }
+    words.iter().map(|word| unquote(word).0).collect()
 }
 
 /// The files that `word` starts: the folder part of it, then the names in that folder that start
