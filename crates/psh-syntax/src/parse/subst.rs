@@ -3,6 +3,42 @@ use crate::parse::lexer::{Op, PResult, Parser, Stop};
 use crate::token::{Span, TokenKind};
 use crate::tree::{Backquoted, Program, WordPart};
 
+/// The parentheses, quotes, substitutions and comments that are open in a text.
+#[derive(Debug, Default)]
+pub(super) struct Nesting {
+    /// The character that closes each of them.
+    closers: Vec<char>,
+    last: char,
+}
+
+impl Nesting {
+    /// Takes the next character. True when it is outside all of them.
+    // shortcut: the `)` of a `case` pattern in `$(..)` closes it; upgrade when a script needs it.
+    pub(super) fn outside(&mut self, c: char) -> bool {
+        let last = std::mem::replace(&mut self.last, c);
+        let top = self.closers.last().copied();
+        if last == '\\' && !matches!(top, Some('\'' | '\n')) {
+            self.last = char::default();
+            return false;
+        }
+        if top == Some(c) {
+            self.closers.pop();
+            return false;
+        }
+        self.closers.extend(match (top, c) {
+            (Some('\'' | '\n'), _) => None,
+            (_, '"' | '`') => Some(c),
+            (_, '(') if last == '$' || !matches!(top, Some('"' | '}')) => Some(')'),
+            (_, '{') if last == '$' => Some('}'),
+            (Some('"'), _) => None,
+            (_, '\'') => Some(c),
+            (None | Some(')'), '#') if last.is_whitespace() => Some('\n'),
+            _ => None,
+        });
+        top.is_none() && self.closers.is_empty()
+    }
+}
+
 impl Parser<'_> {
     /// `$(..)`, parsed into a nested program (XCU 2.6.3).
     pub(crate) fn command_substitution(&mut self) -> PResult<WordPart> {
@@ -60,20 +96,23 @@ impl Parser<'_> {
 
     /// True when a `((` ends the next `skip` characters, and `))` closes it, or nothing does.
     pub(crate) fn at_arithmetic(&self, skip: usize) -> bool {
-        let mut depth = 0_usize;
-        let mut ahead = self.cooked().skip(skip - 2).peekable();
-        if !ahead.by_ref().take(2).eq("((".chars()) {
+        let ahead = || self.cooked().skip(skip - 2);
+        if !ahead().take(2).eq("((".chars()) {
             return false;
         }
-        loop {
-            match ahead.next() {
-                None => return true,
-                Some('(') => depth += 1,
-                Some(')') if depth == 0 => return ahead.peek().is_none_or(|&next| next == ')'),
-                Some(')') => depth -= 1,
-                Some(_) => {}
+        let closed = |quotes: bool| {
+            let mut nesting = Nesting::default();
+            let mut text = ahead().skip(2).peekable();
+            while let Some(c) = text.next() {
+                let seen = if quotes || matches!(c, '(' | ')') { c } else { ' ' };
+                if nesting.outside(seen) && c == ')' {
+                    return Some(text.peek().is_none_or(|&next| next == ')'));
+                }
             }
-        }
+            None
+        };
+        // In a subshell, a lone quote can be text of a here-document, and then hides the end.
+        closed(true).or_else(|| closed(false)).unwrap_or(true)
     }
 
     /// Consumes an opening of `skip` characters, the text of an arithmetic expression and its `))`.
@@ -86,21 +125,14 @@ impl Parser<'_> {
             self.bump();
         }
         let mut text = String::new();
-        let mut open = 0_usize;
+        let mut nesting = Nesting::default();
         loop {
             self.skip_continuations();
             let before = self.pos;
             match self.bump() {
                 None => return Err(self.unclosed(start, "unterminated arithmetic expansion")),
-                Some(')') if open == 0 => break,
-                Some(c) => {
-                    match c {
-                        '(' => open += 1,
-                        ')' => open -= 1,
-                        _ => {}
-                    }
-                    text.push(c);
-                }
+                Some(c) if nesting.outside(c) && c == ')' => break,
+                Some(c) => text.push(c),
             }
             self.progress(before)?;
         }
