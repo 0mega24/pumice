@@ -178,7 +178,7 @@ fn home(sh: &Shell, name: &str) -> Option<Vec<u8>> {
     if name.is_empty() {
         return sh.var(b"HOME").map(<[u8]>::to_vec);
     }
-    sys::home_of(name)
+    crate::builtin::dirstack::tilde_dir(sh, name).or_else(|| sys::home_of(name))
 }
 
 /// Appends the expansion of `part`. `quoted` is true inside double quotes.

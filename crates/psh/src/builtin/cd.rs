@@ -4,14 +4,43 @@ use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
-use super::{options, write_out};
+use super::{dirstack, options, write_out};
 use crate::lua;
-use crate::shell::{Exec, Shell, report};
+use crate::shell::{Exec, Flow, Shell, report};
 use crate::sys;
 
+/// What `go` does with the old folder.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Push {
+    Never,
+    /// Only when the folder changed (AUTO_PUSHD).
+    IfMoved,
+    Always,
+}
+
+/// How `go` changes the folder: for which command, with which letter and which status on failure.
+#[derive(Clone, Copy)]
+pub(super) struct Go {
+    pub(super) name: &'static str,
+    pub(super) fail: u8,
+    pub(super) physical: bool,
+    pub(super) print_new: bool,
+    pub(super) push: Push,
+}
+
+/// The logical current folder: `PWD` when it is a path, else the one that `getcwd` gives.
+pub(super) fn current(sh: &Shell) -> Vec<u8> {
+    let pwd = sh.var(b"PWD").filter(|pwd| pwd.starts_with(b"/")).map(<[u8]>::to_vec);
+    pwd.or_else(sys::cwd).unwrap_or_default()
+}
+
 /// `cd [-L|-P] [dir]`: changes the folder and sets `PWD` and `OLDPWD`. `-` is `OLDPWD`. A `dir`
-/// that does not start with `/`, `.` or `..` is searched in the folders of `CDPATH` first.
+/// that does not start with `/`, `.` or `..` is searched in the folders of `CDPATH` first. `-N` and
+/// `+N` are entries of the directory stack; `~N` that no folder has as a name is one too.
 pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
+    if let Some(index) = dirstack::entry_arg(sh, args) {
+        return dirstack::cd_entry(sh, src, offset, index, args);
+    }
     let Some((letters, operands)) = options(src, offset, "cd", args, b"LPe") else {
         return Ok(2);
     };
@@ -29,6 +58,23 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
     if dest.is_empty() {
         dest = b".".to_vec();
     }
+    let dest = dirstack::tilde_operand(sh, dest);
+    let push = if sh.options.autopushd && !sh.options.posix { Push::IfMoved } else { Push::Never };
+    let go_args =
+        Go { name: "cd", fail: 2, physical: letters.last() == Some(&b'P'), print_new, push };
+    go(sh, src, offset, dest, go_args).map(|(status, _)| status)
+}
+
+/// Changes the folder to `dest`, as `cd` does it: `CDPATH`, `PWD`, `OLDPWD`, the `cd` hook and the
+/// errors have one source. Gives the status and whether the folder changed; a failure leaves the
+/// directory stack as it was.
+pub(super) fn go(
+    sh: &mut Shell,
+    src: &str,
+    offset: usize,
+    dest: Vec<u8>,
+    Go { name, fail, physical, print_new, push }: Go,
+) -> Result<(u8, bool), Flow> {
     let rooted = dest.starts_with(b"/")
         || [&b"."[..], b"..", b"./", b"../"]
             .iter()
@@ -45,9 +91,7 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
     }
     candidates.push((dest.clone(), false));
     // PWD is the logical folder, and after a link it differs from the physical one.
-    let before = sh.var(b"PWD").filter(|pwd| pwd.starts_with(b"/")).map(<[u8]>::to_vec);
-    let before = before.or_else(sys::cwd).unwrap_or_default();
-    let physical = letters.last() == Some(&b'P');
+    let before = current(sh);
     let entered = candidates.into_iter().find_map(|(path, from_cdpath)| {
         // With -L dash goes to the logical path, which can differ from the path that `..` gives
         // after a link.
@@ -56,26 +100,32 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
         sys::chdir(folder).then_some((target, from_cdpath))
     });
     let Some((target, from_cdpath)) = entered else {
-        report(src, offset, format_args!("cd: can't cd to {}", String::from_utf8_lossy(&dest)));
-        return Ok(2);
+        report(src, offset, format_args!("{name}: can't cd to {}", String::from_utf8_lossy(&dest)));
+        return Ok((fail, false));
     };
     let new = if physical { sys::cwd().unwrap_or(target) } else { target };
     let status = if print_new || from_cdpath {
-        write_out(src, offset, "cd", &[&new[..], b"\n"].concat())
+        write_out(src, offset, name, &[&new[..], b"\n"].concat())
     } else {
         0
     };
+    let pushed = match push {
+        Push::Always => true,
+        Push::IfMoved => new != before,
+        Push::Never => false,
+    };
+    let pushed = pushed.then(|| before.clone());
     // A read-only `PWD` or `OLDPWD` makes `cd` fail (XBD 8.1).
     let mut status = status;
-    for (name, value) in [(&b"OLDPWD"[..], before), (b"PWD", new)] {
-        if !set_exported(sh, name, value) {
-            report(
-                src,
-                offset,
-                format_args!("cd: {}: is read only", String::from_utf8_lossy(name)),
-            );
+    for (var, value) in [(&b"OLDPWD"[..], before), (b"PWD", new)] {
+        if !set_exported(sh, var, value) {
+            let var = String::from_utf8_lossy(var);
+            report(src, offset, format_args!("{name}: {var}: is read only"));
             status = 1;
         }
+    }
+    if let Some(old) = pushed {
+        dirstack::push_dir(sh, old);
     }
     let (was, now) = (sh.var(b"OLDPWD"), sh.var(b"PWD"));
     let dirs = (
@@ -83,7 +133,7 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
         String::from_utf8_lossy(now.unwrap_or_default()).into_owned(),
     );
     lua::fire(sh, "cd", dirs)?;
-    Ok(status)
+    Ok((status, true))
 }
 
 /// Sets and exports `name`. False when the variable is read only.

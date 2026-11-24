@@ -31,10 +31,16 @@ enum Found {
 
 /// `hash [-r] [name...]`: `-r` forgets the paths that the shell found. A `name` is searched in
 /// `PATH`, and reported when it is not found. With no operand it lists the paths, as dash does.
+/// `-d name=dir` defines the named directory `~name`; `-d` alone lists them; `-d name` forgets the
+/// path of the command (bash). `-d` is off in posix mode.
 pub(super) fn hash(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
-    let Some((letters, names)) = options(src, offset, "hash", args, b"r") else {
+    let valid: &[u8] = if sh.options.posix { b"r" } else { b"rd" };
+    let Some((letters, names)) = options(src, offset, "hash", args, valid) else {
         return 2;
     };
+    if letters.contains(&b'd') {
+        return named_dirs(sh, src, offset, names);
+    }
     if !letters.is_empty() {
         sh.hash.clear();
         return 0;
@@ -51,6 +57,34 @@ pub(super) fn hash(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
         if lookup(sh, name, false).is_none() {
             report(src, offset, format_args!("hash: {}: not found", String::from_utf8_lossy(name)));
             status = 1;
+        }
+    }
+    status
+}
+
+/// `hash -d [name=dir|name]...`.
+fn named_dirs(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
+    if args.is_empty() {
+        let lines: Vec<u8> = sh
+            .named_dirs
+            .iter()
+            .flat_map(|(name, dir)| [name.as_slice(), b"=", dir, b"\n"].concat())
+            .collect();
+        return write_out(src, offset, "hash", &lines);
+    }
+    let mut status = 0;
+    for arg in args {
+        match arg.iter().position(|&b| b == b'=') {
+            Some(at) => drop(sh.named_dirs.insert(arg[..at].to_vec(), arg[at + 1..].to_vec())),
+            None if sh.hash.remove(arg).is_some() => {}
+            None => {
+                report(
+                    src,
+                    offset,
+                    format_args!("hash: {}: not found", String::from_utf8_lossy(arg)),
+                );
+                status = 1;
+            }
         }
     }
     status
