@@ -24,17 +24,19 @@ impl Item {
     /// True when the single byte `c` matches, also as the other case of its letter when `fold`.
     /// `Star` is handled by the caller.
     fn accepts(&self, c: u8, fold: bool) -> bool {
-        let is = |c: u8| match self {
-            Self::Byte(b) => *b == c,
+        let is = |byte: u8| match self {
+            Self::Byte(b) => *b == byte,
             Self::Any => true,
             Self::Star => false,
-            Self::Set { ranges, .. } => ranges.iter().any(|&(low, high)| low <= c && c <= high),
+            Self::Set { ranges, .. } => {
+                ranges.iter().any(|&(low, high)| low <= byte && byte <= high)
+            }
         };
         // The set folds before it is negated.
         let found = is(c) || fold && is(swap_case(c));
         match self {
             Self::Set { negate, .. } => found != *negate,
-            _ => found,
+            Self::Byte(_) | Self::Any | Self::Star => found,
         }
     }
 }

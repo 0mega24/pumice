@@ -85,7 +85,7 @@ impl Qualifiers {
             let by_key = self.order.iter().map(|&(key, upper)| {
                 let order = if key == b'n' { pa.cmp(pb) } else { raw(a, key).cmp(&raw(b, key)) };
                 // `om` is the newest first (zsh): the other keys give the smallest first.
-                if upper != (key == b'm') { order.reverse() } else { order }
+                if upper == (key == b'm') { order } else { order.reverse() }
             });
             by_key.into_iter().find(|order| order.is_ne()).unwrap_or(std::cmp::Ordering::Equal)
         });
