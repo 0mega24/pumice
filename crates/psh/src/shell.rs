@@ -1,7 +1,7 @@
 //! Shell state, control flow and diagnostics.
 
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ffi::{CString, OsStr};
 use std::fmt::Display;
 use std::io::{self, Write};
@@ -10,9 +10,11 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use psh_editor::Theme;
 use psh_syntax::CompoundCommand;
 
 use crate::history::History;
+use crate::prompt::Commands;
 use crate::sys;
 
 /// The state of one shell execution environment (XCU 2.12). A subshell gets a copy.
@@ -112,6 +114,22 @@ pub(crate) struct Shell {
     /// The Lua state, made when `config.lua` or `lua` first needs it. Only an interactive shell and
     /// its subshells have one (0003).
     pub(crate) lua: Option<mlua::Lua>,
+
+    /// The names of the commands that `psh.command` made. The functions stay in the Lua state.
+    pub(crate) commands: HashSet<Vec<u8>>,
+
+    /// The abbreviations of `psh.abbr` by word: the text, and whether it also works after the
+    /// command name.
+    pub(crate) abbrs: HashMap<Vec<u8>, (Vec<u8>, bool)>,
+
+    /// The text of `## name: text` lines of the files that were read, and the `desc` of the commands.
+    pub(crate) docs: BTreeMap<Vec<u8>, Vec<u8>>,
+
+    /// The colors of `psh.theme`.
+    pub(crate) theme: Theme,
+
+    /// The commands of the async segments of `psh.prompt`.
+    pub(crate) prompt: Commands,
 }
 
 /// A job: the processes of one pipeline or asynchronous list (XBD 3.204).
@@ -165,6 +183,9 @@ pub(crate) struct Var {
     pub(crate) value: Option<Vec<u8>>,
     pub(crate) exported: bool,
     pub(crate) readonly: bool,
+
+    /// Only in `PS1`: `psh.prompt` was called after it was set.
+    pub(crate) lua: bool,
 }
 
 /// The value of `IFS` at startup, and its effect when it is not set (XCU 2.5.3).
@@ -205,9 +226,10 @@ impl Shell {
                 return Err(ReadOnly);
             }
             var.value = Some(value);
+            var.lua = false;
             var.exported |= exported;
         } else {
-            let var = Var { value: Some(value), exported, readonly: false };
+            let var = Var { value: Some(value), exported, ..Var::default() };
             drop(self.vars.insert(name.to_vec(), var));
         }
         self.path_changed(name);
@@ -253,7 +275,7 @@ impl Shell {
             let (name, value) = entry.split_at(at);
             if is_name(name) {
                 let value = value.get(1..).unwrap_or_default().to_vec();
-                let var = Var { value: Some(value), exported: true, readonly: false };
+                let var = Var { value: Some(value), exported: true, ..Var::default() };
                 drop(self.vars.insert(name.to_vec(), var));
             }
         }

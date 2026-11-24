@@ -1,18 +1,21 @@
 //! What the shell gives the line editor: signals, the colors of the line from the tokens of
 //! the syntax crate, and the completions of the word before the cursor.
 
-use std::cell::Cell;
 use std::collections::HashMap;
 use std::ffi::OsStr;
+use std::io::{self, Write};
 use std::ops::Range;
+use std::os::fd::BorrowedFd;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
+use std::time::Duration;
 
-use psh_editor::{Found, Host, Style};
+use psh_editor::{Found, Host, Prompt, Style, Theme, Woke};
 use psh_syntax::{ErrorKind, SyntaxError, TokenKind};
 
 use crate::builtin::{Builtin, is_command, jobs, trap};
 use crate::lua;
+use crate::prompt;
 use crate::shell::{Flow, Shell};
 use crate::sys;
 
@@ -25,11 +28,27 @@ pub(crate) struct Assist<'a> {
     pub(crate) flow: Result<(), Flow>,
 
     known: HashMap<Vec<u8>, bool>,
+
+    prompt: Prompt,
+
+    /// Whether the line continues a command: its `PS2` stays.
+    more: bool,
+
+    /// The message of a segment that failed, which `signal` writes.
+    message: Option<String>,
 }
 
 impl<'a> Assist<'a> {
-    pub(crate) fn new(sh: &'a mut Shell) -> Self {
-        Self { sh, flow: Ok(()), known: HashMap::new() }
+    pub(crate) fn new(sh: &'a mut Shell, prompt: Prompt, more: bool) -> Self {
+        Self { sh, flow: Ok(()), known: HashMap::new(), prompt, more, message: None }
+    }
+
+    /// True when a word after `head` is a command name: `x` there is colored as one.
+    fn in_command_position(&mut self, head: &str) -> bool {
+        let probe = self.highlight(&format!("{head}x"));
+        probe.last().is_some_and(|(range, style)| {
+            range.end == head.len() + 1 && matches!(style, Style::Command | Style::Unknown)
+        })
     }
 
     fn is_command(&mut self, name: &str) -> bool {
@@ -43,8 +62,9 @@ impl<'a> Assist<'a> {
     /// programs of `PATH`. Reserved words are not listed.
     fn commands(&self, prefix: &str) -> Vec<String> {
         let names = Builtin::ALL.iter().map(|(name, _)| *name);
-        let names =
-            names.chain(self.sh.functions.keys().chain(self.sh.aliases.keys()).map(|n| &n[..]));
+        let others =
+            self.sh.functions.keys().chain(self.sh.aliases.keys()).chain(&self.sh.commands);
+        let names = names.chain(others.map(|n| &n[..]));
         let mut found: Vec<String> = names
             .filter(|name| name.starts_with(prefix.as_bytes()))
             .map(|name| String::from_utf8_lossy(name).into_owned())
@@ -69,19 +89,20 @@ impl<'a> Assist<'a> {
     ) -> Result<Vec<(String, String)>, String> {
         let (mut found, mut from) = (Vec::new(), Some(0));
         if !words.is_empty() {
-            let leave = Cell::new(None);
             // The functions of a spec run in the middle of a command that is typed.
             let saved = (self.sh.status, self.sh.subst_status);
             let pending = std::mem::take(&mut self.sh.history.pending);
-            let result = lua::complete(self.sh, &leave, words, value);
+            let result = lua::complete(self.sh, words, value);
             self.sh.history.pending = pending;
             (self.sh.status, self.sh.subst_status) = saved;
-            if let Some(flow) = leave.get() {
-                self.flow = Err(flow);
-                psh_editor::wake();
-                return Ok(found);
-            }
-            let (spec, files) = result?;
+            let (spec, files) = match result {
+                Ok(result) => result?,
+                Err(flow) => {
+                    self.flow = Err(flow);
+                    psh_editor::wake();
+                    return Ok(found);
+                }
+            };
             found = spec.into_iter().map(|[word, desc]| (word, desc)).collect();
             from = files;
         }
@@ -93,11 +114,46 @@ impl<'a> Assist<'a> {
 }
 
 impl Host for Assist<'_> {
-    fn signal(&mut self) -> bool {
-        // `os.exit` of a completion set it.
-        if self.flow.is_ok() {
-            self.flow = trap::run_pending(self.sh);
+    fn prompt(&self) -> &Prompt {
+        &self.prompt
+    }
+
+    fn theme(&self) -> Theme {
+        self.sh.theme.clone()
+    }
+
+    fn sources(&self) -> Vec<BorrowedFd<'_>> {
+        if self.more {
+            return Vec::new();
         }
+        self.sh.prompt.sources()
+    }
+
+    fn pause(&self) -> Option<Duration> {
+        self.sh.prompt.pause()
+    }
+
+    fn woke(&mut self, source: Option<usize>) -> Woke {
+        match prompt::woke(self.sh, source, self.more) {
+            Ok(None) => return Woke::Same,
+            Ok(Some((text, message))) => {
+                self.prompt = prompt::shown(text, self.more);
+                self.message = message;
+            }
+            Err(flow) => self.flow = Err(flow),
+        }
+        if self.message.is_some() || self.flow.is_err() { Woke::Stop } else { Woke::Prompt }
+    }
+
+    fn signal(&mut self) -> bool {
+        if let Some(message) = self.message.take() {
+            // A diagnostic that can not be written has nowhere else to go.
+            drop(writeln!(io::stderr(), "{message}"));
+        }
+        if self.flow.is_err() {
+            return false;
+        }
+        self.flow = trap::run_pending(self.sh);
         jobs::notify(self.sh);
         self.flow.is_ok()
     }
@@ -111,7 +167,19 @@ impl Host for Assist<'_> {
         let mut out = Vec::with_capacity(parse.tokens.len());
         // Whether a command name can come next, and whether the token is the value of an assignment.
         let (mut expect, mut assign) = (true, false);
+        // After a redirection operator: whether a command name could come before it. It comes
+        // again after the target.
+        let mut redirect = None;
         for (n, token) in parse.tokens.iter().enumerate() {
+            let target = redirect.take_if(|_| {
+                !matches!(
+                    token.kind,
+                    TokenKind::Blank
+                        | TokenKind::LineContinuation
+                        | TokenKind::Newline
+                        | TokenKind::Operator
+                )
+            });
             let range = token.span.start..token.span.end;
             let text = line.get(range.clone()).unwrap_or_default();
             let style =
@@ -126,6 +194,9 @@ impl Host for Assist<'_> {
                     }
                     TokenKind::Operator => {
                         // The word after a redirection is a file.
+                        if text.contains(['<', '>']) {
+                            redirect = Some(expect);
+                        }
                         (expect, assign) = (!text.contains(['<', '>']), false);
                         Some(Style::Operator)
                     }
@@ -169,6 +240,9 @@ impl Host for Assist<'_> {
                         kind_style(kind)
                     }
                 };
+            if let Some(before) = target {
+                expect = before;
+            }
             let bad = parse
                 .errors
                 .iter()
@@ -178,6 +252,25 @@ impl Host for Assist<'_> {
             }
         }
         out
+    }
+
+    fn abbreviate(&mut self, line: &str, cursor: usize) -> Option<(usize, String)> {
+        let head = line.get(..cursor)?;
+        let start = word_start(head);
+        let (text, anywhere) = self.sh.abbrs.get(head.get(start..)?.as_bytes())?.clone();
+        // The syntax of the whole command decides: the word must be a plain word, not text of a
+        // quote or a here-document, which an earlier line can open.
+        let all = format!("{}{head}", self.sh.history.pending);
+        let from = all.len() - (head.len() - start);
+        let plain = psh_syntax::parse(&all)
+            .tokens
+            .last()
+            .is_some_and(|t| t.kind == TokenKind::Word && t.span.start == from);
+        let command = self.highlight(&all).last().is_some_and(|(range, style)| {
+            range.start == from && matches!(style, Style::Command | Style::Unknown)
+        });
+        (plain && (command || anywhere))
+            .then(|| (start, String::from_utf8_lossy(&text).into_owned()))
     }
 
     fn complete(&mut self, line: &str, cursor: usize) -> Result<Found, String> {
@@ -200,11 +293,7 @@ impl Host for Assist<'_> {
             let names = names.map(|name| format!("${}", String::from_utf8_lossy(name)));
             (format!("${prefix}"), names.map(|name| (name, String::new())).collect())
         } else {
-            // A word of the same place as a command name when `x` after it would be one.
-            let probe = self.highlight(&format!("{text}x"));
-            let command = probe.last().is_some_and(|(range, style)| {
-                range.end == text.len() + 1 && matches!(style, Style::Command | Style::Unknown)
-            });
+            let command = self.in_command_position(&text);
             let found = if start < before {
                 Vec::new()
             } else if command && !value.contains('/') {
@@ -235,6 +324,12 @@ impl Host for Assist<'_> {
         }
         Ok(Found { start, shared, words })
     }
+}
+
+/// The start of the word that ends `head`.
+fn word_start(head: &str) -> usize {
+    let separator = |c: char| c.is_whitespace() || ";&|()<>".contains(c);
+    head.char_indices().rev().find(|&(_, c)| separator(c)).map_or(0, |(i, c)| i + c.len_utf8())
 }
 
 /// The color of a token that is not a name, an operator or a keyword.
@@ -449,12 +544,12 @@ mod tests {
         let mut sh = Shell::default();
         let line = "echo 'a b' $HOME | zzqq # note\n".repeat(32);
         let start = std::time::Instant::now();
-        let mut assist = Assist::new(&mut sh);
+        let mut assist = Assist::new(&mut sh, Prompt::default(), false);
         for _ in 0..100 {
             assert!(assist.highlight(&line).len() > 100);
         }
         let each = start.elapsed() / 100;
         eprintln!("highlight of a key press, {} characters: {each:?}", line.len());
-        assert!(each < std::time::Duration::from_millis(8), "{each:?}");
+        assert!(each < Duration::from_millis(8), "{each:?}");
     }
 }

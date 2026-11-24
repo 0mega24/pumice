@@ -16,6 +16,7 @@ use crate::builtin::{fc, jobs, trap};
 use crate::exec::{expand_var, run_list};
 use crate::history::History;
 use crate::lua;
+use crate::prompt;
 use crate::shell::{Exec, Flow, Shell, report, report_line};
 use crate::sys::{self, Disposition};
 
@@ -43,6 +44,21 @@ pub(crate) fn run_text(sh: &mut Shell, text: String) -> Exec {
 
 /// Runs the text of the file of `.`, like [`run_text`], but `set -v` shows it.
 pub(crate) fn run_sourced(sh: &mut Shell, text: String) -> Exec {
+    // A `## name: text` line documents `name` for `doc`.
+    // Only a comment that starts its line counts, not text of a here-document or a string.
+    for token in psh_syntax::parse(&text).tokens.iter().filter(|t| t.kind == TokenKind::Comment) {
+        let before = text.get(..token.span.start).unwrap_or_default();
+        let blank = before.rsplit('\n').next().is_some_and(|line| line.trim().is_empty());
+        let comment = text.get(token.span.start..token.span.end).unwrap_or_default();
+        if blank
+            && let Some((name, doc)) =
+                comment.strip_prefix("## ").and_then(|rest| rest.split_once(": "))
+            && !name.is_empty()
+            && !name.contains(char::is_whitespace)
+        {
+            drop(sh.docs.insert(name.into(), doc.trim_end().into()));
+        }
+    }
     run_loop(sh, &mut Cow::Owned(text), true, true, false, None)
 }
 
@@ -263,7 +279,7 @@ fn run_loop(
 
 /// Does the terminal get the semantic marks (0009)? Only the editor's prompts have them, and not on
 /// a `dumb` terminal.
-fn marks(editor: bool) -> bool {
+pub(crate) fn marks(editor: bool) -> bool {
     editor && std::env::var_os("TERM").is_some_and(|term| term != "dumb")
 }
 
@@ -308,23 +324,15 @@ fn read_next(
         sh.history.pending.clear();
         sh.history.sync();
     }
-    let marks = !more && marks(editor.is_some());
-    if marks {
+    if !more && marks(editor.is_some()) {
         mark(true, &format!("{}\x1b]133;A\x07", folder_mark()));
     }
-    let prompt = if sh.options.interactive {
-        expand_var(sh, if more { b"PS2" } else { b"PS1" })
-    } else {
-        Vec::new()
-    };
-    let mut prompt = if more { prompt } else { history_number(&prompt, sh.history.cmds.len() + 1) };
-    if marks {
-        prompt.extend_from_slice(b"\x1b]133;B\x07");
-    }
+    let prompt = prompt::next(sh, more)?;
     let read = match editor {
         None => {
+            let text = prompt.map_or_else(|text| text, |prompt| prompt.left.into_bytes());
             // A prompt that can not be written has nowhere else to go.
-            drop(io::stderr().write_all(&prompt));
+            drop(io::stderr().write_all(&text));
             read_line(src)
         }
         Some(editor) => {
@@ -337,8 +345,8 @@ fn read_next(
             // The editor reads the commands while `assist` holds the shell.
             let cmds = std::mem::take(&mut sh.history.cmds);
             let keymap = if sh.options.vi { Keymap::Vi } else { Keymap::Emacs };
-            let mut assist = Assist::new(sh);
-            let input = editor.read(&String::from_utf8_lossy(&prompt), &cmds, keymap, &mut assist);
+            let mut assist = Assist::new(sh, prompt::shown(prompt, more), more);
+            let input = editor.read(&cmds, keymap, &mut assist);
             let flow = assist.flow;
             sh.history.cmds = cmds;
             if notify {
@@ -380,23 +388,6 @@ fn edit_line(sh: &mut Shell, src: &str, old: &str) -> Result<String, Flow> {
     // A line that can not be written has nowhere else to go.
     drop(writeln!(io::stderr(), "{text}"));
     Ok(text)
-}
-
-/// Replaces `!` in the expanded `PS1` with `number`, the history number of the command, and `!!`
-/// with `!` (XCU 2.5.3).
-fn history_number(prompt: &[u8], number: usize) -> Vec<u8> {
-    let mut out = Vec::with_capacity(prompt.len());
-    let mut bytes = prompt.iter().copied().peekable();
-    while let Some(byte) = bytes.next() {
-        if byte != b'!' {
-            out.push(byte);
-        } else if bytes.next_if_eq(&b'!').is_some() {
-            out.push(b'!');
-        } else {
-            out.extend(number.to_string().bytes());
-        }
-    }
-    out
 }
 
 /// With `set -v`, writes the text of `src` from `shown` to `end` to standard error. Moves `shown`

@@ -4,7 +4,10 @@ use std::ops::Range;
 
 use unicode_width::UnicodeWidthChar;
 
-use crate::screen::{DIM, RESET, char_width};
+use crate::screen::{RESET, char_width};
+
+/// The look of a description.
+const DIM: &str = "\x1b[2m";
 
 /// The look of the chosen match.
 const CHOSEN: &str = "\x1b[7m";
