@@ -1,0 +1,4 @@
+mkcd() { mkdir -p -- "$1" && cd -- "$1"; }
+up() { n=${1:-1}; while [ "$n" -gt 0 ]; do cd ..; n=$((n - 1)); done; }
+path() { printf '%s\n' "$PATH" | tr : '\n'; }
+PS1='READY> '
