@@ -81,15 +81,16 @@ pub fn parse_next(
     }
 }
 
-/// Parses the text of `$((..))` (0021). The text is read as the body of an unquoted
+/// Parses the text of `$((..))` (0021); `posix` is as for [`parse_next`]. The text is read as the body of an unquoted
 /// here-document: `$`, `` ` `` and `\` are special, `"` and `'` are literal, as in dash. Spans are
 /// offsets into `text`.
 ///
 /// # Errors
 ///
 /// The first syntax error, for example an unclosed `${`.
-pub fn parse_arithmetic(text: &str) -> Result<Word, SyntaxError> {
+pub fn parse_arithmetic(text: &str, posix: bool) -> Result<Word, SyntaxError> {
     let mut parser = Parser::new(text, 0);
+    parser.posix = posix;
     parser.eof_incomplete = false;
     let parts = parser.body_parts(false);
     if let Some(error) = parser.errors.into_iter().next() {

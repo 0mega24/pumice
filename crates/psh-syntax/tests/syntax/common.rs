@@ -41,7 +41,7 @@ pub(crate) fn show(src: &str) -> String {
 
 /// The word of the arithmetic text `text`, or its error.
 pub(crate) fn show_arithmetic(text: &str) -> String {
-    match parse_arithmetic(text) {
+    match parse_arithmetic(text, false) {
         Ok(word) => Printer::default().word(&word),
         Err(e) => error(&e),
     }

@@ -13,7 +13,7 @@ Set Theme {"name":"ghostty","background":"#141126","foreground":"#e4dfe9","curso
 Set TypingSpeed 35ms
 
 Hide
-Type `export PATH="$PWD/target/debug:$PATH" && cd "$(mktemp -d)" && clear` Enter
+Type `export PATH="$PWD/target/debug:$PATH" PS1='$ ' && cd "$(mktemp -d)" && clear` Enter
 Show
 Type "psh --posix" Sleep 300ms Enter Sleep 800ms
 Type "((cat <<E))" Sleep 300ms Enter Sleep 300ms

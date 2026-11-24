@@ -25,7 +25,7 @@ fn expand_text(sh: &mut Shell, src: &str, offset: usize, text: &str) -> Result<V
     if !quotes && !text.contains(['$', '`', '\\']) {
         return Ok(text.into());
     }
-    let mut word = psh_syntax::parse_arithmetic(text)
+    let mut word = psh_syntax::parse_arithmetic(text, sh.options.posix)
         .or_else(|err| fail(src, offset, &format!("arithmetic expression: {}", err.message)))?;
     for part in &mut word.parts {
         if let WordPart::Literal(_, literal) = part {

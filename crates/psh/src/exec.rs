@@ -817,7 +817,7 @@ fn trace(sh: &mut Shell, src: &str, assignments: &[&Assignment], argv: &[Vec<u8>
 /// in `PS4` does not trace itself.
 pub(crate) fn expand_var(sh: &mut Shell, name: &[u8]) -> Vec<u8> {
     let text = String::from_utf8_lossy(sh.var(name).unwrap_or_default()).into_owned();
-    let Ok(word) = psh_syntax::parse_arithmetic(&text) else {
+    let Ok(word) = psh_syntax::parse_arithmetic(&text, sh.options.posix) else {
         return text.into_bytes();
     };
     let trace = std::mem::replace(&mut sh.options.xtrace, false);
