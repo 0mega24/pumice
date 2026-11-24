@@ -335,7 +335,13 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
         CompoundKind::BraceGroup(list) => {
             redir::with_saved(sh, src, &redirects, false, |sh| run_list(sh, src, list))
         }
-        CompoundKind::Subshell(list) => {
+        CompoundKind::Arithmetic(text) if !sh.options.posix => {
+            redir::with_saved(sh, src, &redirects, false, |sh| {
+                let value = arith::command(sh, src, offset, text)?;
+                Ok(u8::from(value.unwrap_or(0) == 0))
+            })
+        }
+        CompoundKind::Subshell(_) | CompoundKind::Arithmetic(_) => {
             // A child that has only this subshell to run is the subshell, so that its ID is the
             // one that `$!` and `kill` use.
             let direct = std::mem::take(&mut sh.exec_last);
@@ -345,6 +351,13 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
                     return child_status(result);
                 }
                 trap::in_child(sh, |sh| {
+                    let CompoundKind::Subshell(list) = &compound.kind else {
+                        // POSIX has no `(( ))`: its source is a subshell in a subshell (dash).
+                        let end =
+                            compound.redirects.first().map_or(compound.span.end, |r| r.span.start);
+                        let text = src.get(offset + 1..end).and_then(|text| text.rsplit_once(')'));
+                        return script::run_text(sh, text.unwrap_or_default().0.to_owned());
+                    };
                     sh.exec_last = is_lone_list(list);
                     run_list(sh, src, list)
                 })
@@ -371,10 +384,6 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
         }),
         CompoundKind::Until(clause) => redir::with_saved(sh, src, &redirects, false, |sh| {
             in_loop(sh, |sh| run_while(sh, src, clause, false))
-        }),
-        CompoundKind::Arithmetic(text) => redir::with_saved(sh, src, &redirects, false, |sh| {
-            let value = arith::command(sh, src, offset, text)?;
-            Ok(u8::from(value.unwrap_or(0) == 0))
         }),
         CompoundKind::Test(test) => redir::with_saved(sh, src, &redirects, false, |sh| {
             if sh.options.posix {
