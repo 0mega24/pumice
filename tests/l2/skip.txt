@@ -1,49 +1,5 @@
 # SUITE CASE: a case that is left out of the count, with a comment line above it that gives the reason.
 # Same format as tests/posix/skip.txt; the suite is "l2" and the case is FILE/NNN.
-# B2: array elements, assignments and `++` in arithmetic (a subscript is arithmetic too).
-l2 array-assign/003
-l2 array-assign/005
-l2 array-assign/009
-l2 array-assign/011
-l2 array-literal/009
-l2 array-literal/010
-l2 array-literal/011
-l2 array-sparse/016
-l2 array-sparse/017
-l2 array/012
-l2 array/078
-l2 brace-expansion/053
-# B2: `(( ))`.
-l2 array-assoc/024
-l2 array-assoc/025
-l2 array-assoc/026
-l2 array-compat/009
-l2 array/011
-l2 array/018
-l2 array/057
-l2 array/058
-l2 array/059
-l2 array/060
-l2 array/062
-# B2: `[[ ]]`.
-l2 array-assoc/039
-l2 array-assoc/040
-l2 array-compat/008
-l2 array-sparse/014
-l2 array-sparse/015
-l2 array/067
-l2 array/069
-l2 array/071
-l2 builtin-eval-source/016
-l2 builtin-eval-source/017
-l2 here-doc/030
-# B2: `test -v`.
-l2 array-assoc/037
-l2 array-assoc/038
-l2 array/066
-l2 array/068
-# B2: `(( ))` and `for (( ; ; ))`.
-l2 assign-extended/019
 # Not in Z1: `failglob`.
 l2 glob-bash/002
 l2 glob-bash/003
@@ -96,7 +52,7 @@ l2 var-op-bash/012
 l2 process-sub/005
 # Not in B3: FUNCNAME.
 l2 var-ref/010
-# XCU 2.6.2: `${!#x}` is `$!` without a prefix; bash gives an error. Also `[[ ]]` (B2) and `@P`.
+# XCU 2.6.2: `${!#x}` is `$!` without a prefix; bash gives an error. Also `@P`.
 l2 var-ref/013
 # Not in B1: a function name that is not a POSIX name (`show-len`), with `eval_unsafe_arith`.
 l2 array-assoc/031
@@ -131,6 +87,7 @@ l2 var-ref/003
 l2 var-ref/023
 l2 var-ref/024
 # XCU 2.15: `eval` has no options, so `--` is an operand, as in dash.
+l2 assign-extended/019
 l2 assign-extended/021
 l2 builtin-eval-source/002
 l2 builtin-eval-source/003
@@ -150,3 +107,25 @@ l2 var-ref/005
 l2 var-ref/012
 # The runner gives the case file as `$0`; the case expects the path of the shell.
 l2 array-sparse/021
+# The output is correct; psh ends with status 2 for an error in `$(( ))` where bash gives 1.
+l2 arith/014
+l2 arith/021
+l2 arith/041
+l2 arith/050
+l2 arith/054
+l2 arith/071
+# XCU 2.8.1: an expansion error ends a non-interactive shell; bash goes on with the next command.
+l2 arith/051
+# 0006: arithmetic is checked, so a shift count out of range is an error, as an overflow is.
+l2 arith/069
+# Data is never run as code (brief 0049): `$(echo 2)` in the text of a variable is an error.
+l2 array-assign/005
+# A subscript with blanks is also read in an operand of `declare`, where bash splits the words.
+l2 array-assign/011
+# The own case test/string (from dash): `==` is not an operator of `test`.
+l2 bool-parse/003
+# bash 5.3 fails too: a single quote in `(( ))` is an error.
+l2 dparen/011
+l2 for-expr/007
+# Not in 0008: `$"..."`.
+l2 regex/033

@@ -3,6 +3,42 @@ use crate::parse::lexer::{Op, PResult, Parser, Stop};
 use crate::token::{Span, TokenKind};
 use crate::tree::{Backquoted, Program, RedirectOp, WordPart};
 
+/// The parentheses, quotes, substitutions and comments that are open in a text.
+#[derive(Debug, Default)]
+pub(super) struct Nesting {
+    /// The character that closes each of them.
+    closers: Vec<char>,
+    last: char,
+}
+
+impl Nesting {
+    /// Takes the next character. True when it is outside all of them, or opens one.
+    // shortcut: the `)` of a `case` pattern in `$(..)` closes it; upgrade when a script needs it.
+    pub(super) fn outside(&mut self, c: char) -> bool {
+        let last = std::mem::replace(&mut self.last, c);
+        let top = self.closers.last().copied();
+        if last == '\\' && !matches!(top, Some('\'' | '\n')) {
+            self.last = char::default();
+            return false;
+        }
+        if top == Some(c) {
+            self.closers.pop();
+            return false;
+        }
+        self.closers.extend(match (top, c) {
+            (Some('\'' | '\n'), _) => None,
+            (_, '"' | '`') => Some(c),
+            (_, '(') if last == '$' || !matches!(top, Some('"' | '}')) => Some(')'),
+            (_, '{') if last == '$' => Some('}'),
+            (Some('"'), _) => None,
+            (_, '\'') => Some(c),
+            (None | Some(')'), '#') if last.is_whitespace() => Some('\n'),
+            _ => None,
+        });
+        top.is_none()
+    }
+}
+
 impl Parser<'_> {
     /// True at `<(` or `>(`.
     pub(crate) fn at_process_substitution(&self) -> bool {
@@ -61,43 +97,54 @@ impl Parser<'_> {
     /// is a command substitution that starts with a subshell (XCU 2.6.3). A `)` at the end of the
     /// input leaves it arithmetic, so that the missing `)` is a syntax error (XCU 2.6.3 rationale).
     pub(crate) fn arithmetic_or_substitution(&mut self) -> PResult<WordPart> {
-        let mut depth = 0_usize;
-        let mut ahead = self.cooked().skip(3).peekable();
-        let arithmetic = loop {
-            match ahead.next() {
-                None => break true,
-                Some('(') => depth += 1,
-                Some(')') if depth == 0 => break ahead.peek().is_none_or(|&next| next == ')'),
-                Some(')') => depth -= 1,
-                Some(_) => {}
-            }
-        };
-        if !arithmetic {
+        if !self.at_arithmetic(3) {
             return self.command_substitution();
         }
         self.skip_continuations();
         let start = self.pos;
+        let text = self.arithmetic(3)?;
+        Ok(WordPart::Arithmetic(Span::new(start, self.pos), text))
+    }
+
+    /// True when a `((` ends the next `skip` characters, and `))` closes it, or nothing does.
+    pub(crate) fn at_arithmetic(&self, skip: usize) -> bool {
+        let ahead = || self.cooked().skip(skip - 2);
+        if !ahead().take(2).eq("((".chars()) {
+            return false;
+        }
+        let closed = |quotes: bool| {
+            let mut nesting = Nesting::default();
+            let mut text = ahead().skip(2).peekable();
+            while let Some(c) = text.next() {
+                let seen = if quotes || matches!(c, '(' | ')') { c } else { ' ' };
+                if nesting.outside(seen) && c == ')' {
+                    return Some(text.peek().is_none_or(|&next| next == ')'));
+                }
+            }
+            None
+        };
+        // In a subshell, a lone quote can be text of a here-document, and then hides the end.
+        closed(true).or_else(|| closed(false)).unwrap_or(true)
+    }
+
+    /// Consumes an opening of `skip` characters, the text of an arithmetic expression and its `))`.
+    /// Gives the text.
+    pub(crate) fn arithmetic(&mut self, skip: usize) -> PResult<String> {
+        let start = self.pos;
         self.open(TokenKind::Arithmetic);
-        for _ in 0..3 {
+        for _ in 0..skip {
             self.skip_continuations();
             self.bump();
         }
         let mut text = String::new();
-        let mut open = 0_usize;
+        let mut nesting = Nesting::default();
         loop {
             self.skip_continuations();
             let before = self.pos;
             match self.bump() {
                 None => return Err(self.unclosed(start, "unterminated arithmetic expansion")),
-                Some(')') if open == 0 => break,
-                Some(c) => {
-                    match c {
-                        '(' => open += 1,
-                        ')' => open -= 1,
-                        _ => {}
-                    }
-                    text.push(c);
-                }
+                Some(c) if nesting.outside(c) && c == ')' => break,
+                Some(c) => text.push(c),
             }
             self.progress(before)?;
         }
@@ -106,7 +153,7 @@ impl Parser<'_> {
             return Err(self.unclosed(start, "unterminated arithmetic expansion"));
         }
         self.close();
-        Ok(WordPart::Arithmetic(Span::new(start, self.pos), text))
+        Ok(text)
     }
 
     /// `$'..'` (XCU 2.2.4). The escape sequences stay as written.

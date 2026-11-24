@@ -2490,6 +2490,7 @@ const ASSIST_ROWS: &[(&str, &str)] = &[
     ("\x15if", "\x1b[34mif"),
     ("\x15echo 'a b'", "\x1b[33m'a b'"),
     ("\x15echo $HOME", "\x1b[36m$HOME"),
+    ("\x15[[ a || zzqq", "\x1b[0m zzqq"),
     // The suggestion is the newest line that starts with the buffer; Right takes it.
     ("\x15echo suggested\r", "suggested\r\n"),
     ("echo sug", "\x1b[2mgested"),

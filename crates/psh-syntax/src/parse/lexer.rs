@@ -61,9 +61,9 @@ const OPERATORS: [(&str, Op); 19] = [
     (")", Op::RParen),
 ];
 
-pub(super) const RESERVED: [&str; 17] = [
-    "!", "{", "}", "case", "do", "done", "elif", "else", "esac", "fi", "for", "function", "if",
-    "in", "then", "until", "while",
+pub(super) const RESERVED: [&str; 19] = [
+    "!", "{", "}", "[[", "]]", "case", "do", "done", "elif", "else", "esac", "fi", "for",
+    "function", "if", "in", "then", "until", "while",
 ];
 
 /// Characters that end an unquoted word (XCU 2.3 rules 6 and 7).
@@ -295,7 +295,7 @@ impl<'a> Parser<'a> {
 
     /// The word at the position when it is unquoted literal text of at most 8 characters, the
     /// length of the longest reserved word.
-    fn peek_short_literal(&self) -> Option<String> {
+    pub(super) fn peek_short_literal(&self) -> Option<String> {
         let mut text = String::new();
         for c in self.cooked() {
             if is_delimiter(c) {

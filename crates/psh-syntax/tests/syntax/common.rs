@@ -1,7 +1,7 @@
 use psh_syntax::{
     AndOr, AndOrOp, ArrayItem, AssignmentValue, CaseItem, CaseTerminator, Command, CompoundCommand,
     CompoundKind, List, ListItem, Modifier, ParamOp, Pipeline, Program, Redirect, RedirectKind,
-    RedirectOp, ReplacePlace, SimpleCommand, SimpleItem, Span, Subscript, SyntaxError, Token,
+    RedirectOp, ReplacePlace, SimpleCommand, SimpleItem, Span, Subscript, SyntaxError, Test, Token,
     TokenKind, Word, WordPart, parse, parse_arithmetic,
 };
 
@@ -278,9 +278,33 @@ impl Printer {
             }
             CompoundKind::While(l) => ("while", vec![self.list(&l.condition), self.list(&l.body)]),
             CompoundKind::Until(l) => ("until", vec![self.list(&l.condition), self.list(&l.body)]),
+            CompoundKind::Arithmetic(text) => ("arith", vec![format!("{text:?}")]),
+            CompoundKind::ArithmeticFor(f) => {
+                let parts = [&f.init, &f.condition, &f.step].map(|part| format!("{part:?}"));
+                ("arith-for", [parts.to_vec(), vec![self.list(&f.body)]].concat())
+            }
+            CompoundKind::Test(test) => ("cond", vec![self.test(test)]),
         };
         items.extend(compound.redirects.iter().map(|r| self.redirect(r)));
         group(head, items)
+    }
+
+    fn test(&mut self, test: &Test) -> String {
+        match test {
+            Test::List(groups) => {
+                let one = |op, mut tests: Vec<_>| match tests.len() {
+                    1 => tests.remove(0),
+                    _ => group(op, tests),
+                };
+                let all =
+                    groups.iter().map(|g| one("&&", g.iter().map(|t| self.test(t)).collect()));
+                one("||", all.collect())
+            }
+            Test::Not(inner) => group("!", [self.test(inner)]),
+            Test::Word(word) => self.word(word),
+            Test::Unary(letter, word) => group(&format!("-{letter}"), [self.word(word)]),
+            Test::Binary(left, op, right) => group(op, [self.word(left), self.word(right)]),
+        }
     }
 
     /// `((pattern ..) body terminator)`.

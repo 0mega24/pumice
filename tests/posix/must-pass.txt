@@ -338,6 +338,7 @@
 2.9.4/if-status
 2.9.4/loop-redirect
 2.9.4/loop-status
+2.9.4/subshell-nested
 2.9.4/until
 2.9.4/while
 2.9.5/args
@@ -511,6 +512,13 @@ trap/subshell-lists-parent
 alias/continuation
 hash/stale-entry
 hash/hashall-function
+ext/arith
+ext/arith-data
+ext/arith-posix
+ext/dbracket
+ext/dbracket-test
+ext/dparen
+ext/paren-posix
 ext/plugin
 ext/brace
 ext/brace-limit
@@ -519,3 +527,4 @@ ext/function
 ext/here-string
 ext/param-ops
 ext/process-sub
+ext/regex

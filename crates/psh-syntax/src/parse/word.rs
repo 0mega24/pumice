@@ -27,6 +27,10 @@ pub(crate) enum WordMode {
 
     /// A subscript: the `]` that closes it ends it.
     Subscript,
+
+    /// The right side of `=~`: as [`Self::Unquoted`], but `|` and what is in parentheses, also
+    /// blanks and operators, belong to it.
+    Regex,
 }
 
 impl WordMode {
@@ -124,7 +128,8 @@ impl Parser<'_> {
     pub(crate) fn word_parts(&mut self, mode: WordMode) -> PResult<Vec<WordPart>> {
         let mut parts = Vec::new();
         let mut literal = Literal::default();
-        let mut depth = 0_usize; // what is open in a subscript or an operand of a slice
+        // What is open in a subscript, an operand of a slice or a regex.
+        let mut depth = 0_usize;
         let start = self.pos;
         let literal_kind =
             if mode.in_double_quotes() { TokenKind::QuotedText } else { TokenKind::Word };
@@ -154,16 +159,19 @@ impl Parser<'_> {
                 WordMode::Subscript => c == ']' && depth == 0,
                 WordMode::ReplacePattern => c == '}' || (c == '/' && before > start),
                 WordMode::Slice => c == '}' || (c == ':' && depth == 0),
+                WordMode::Regex => is_delimiter(c) && !matches!(c, '(' | '|') && depth == 0,
                 WordMode::Brace | WordMode::QuotedBrace | WordMode::QuotedPatternBrace => c == '}',
             };
             if ends {
                 break;
             }
             match (mode, c) {
-                (WordMode::Subscript, '[') | (WordMode::Slice, '(' | '?') => depth += 1,
-                (WordMode::Subscript, ']') | (WordMode::Slice, ')' | ':') => {
-                    depth = depth.saturating_sub(1);
-                }
+                (WordMode::Subscript, '[')
+                | (WordMode::Regex, '(')
+                | (WordMode::Slice, '(' | '?') => depth += 1,
+                (WordMode::Subscript, ']')
+                | (WordMode::Regex, ')')
+                | (WordMode::Slice, ')' | ':') => depth = depth.saturating_sub(1),
                 _ => {}
             }
             let special = match c {

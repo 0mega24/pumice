@@ -9,12 +9,13 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use psh_syntax::{
-    AndOr, AndOrOp, Assignment, AssignmentValue, CaseClause, CaseTerminator, Command,
-    CompoundCommand, CompoundKind, ForClause, IfClause, List, LoopClause, Pipeline, Redirect,
-    SimpleCommand, SimpleItem, Word, WordPart,
+    AndOr, AndOrOp, ArithmeticFor, Assignment, AssignmentValue, CaseClause, CaseTerminator,
+    Command, CompoundCommand, CompoundKind, ForClause, IfClause, List, LoopClause, Pipeline,
+    Redirect, SimpleCommand, SimpleItem, Word, WordPart,
 };
 
 use crate::array::Item;
+use crate::builtin::test::conditional;
 use crate::builtin::{Builtin, jobs, trap};
 use crate::expand::{Mode, expand, expand_assignment, expand_body, expand_single};
 use crate::field::Field;
@@ -22,7 +23,7 @@ use crate::pattern::Pattern;
 use crate::shell::{
     Exec, Flow, Frame, Function, Saved, Shell, Value, child_status, is_name, report,
 };
-use crate::{array, brace, lua, redir, script, sys};
+use crate::{arith, array, brace, lua, redir, script, sys};
 
 /// Runs the and-or lists of `list` in order (XCU 2.9.3).
 pub(crate) fn run_list(sh: &mut Shell, src: &str, list: &List) -> Exec {
@@ -144,7 +145,10 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> E
     trap::run_pending(sh)?;
     // The other compound commands end with the status of a command inside them, which was checked.
     let checked = match pipeline.commands.as_slice() {
-        [Command::Compound(compound)] => matches!(compound.kind, CompoundKind::Subshell(_)),
+        [Command::Compound(compound)] => {
+            use CompoundKind::{Arithmetic, Subshell, Test};
+            matches!(compound.kind, Subshell(_) | Arithmetic(_) | Test(_))
+        }
         _ => true,
     };
     if sh.options.errexit && !ignored && !sh.errexit_ignored && checked && sh.status != 0 {
@@ -270,6 +274,8 @@ fn hash_commands(sh: &mut Shell, body: &CompoundCommand) {
         CompoundKind::While(clause) | CompoundKind::Until(clause) => {
             vec![&clause.condition, &clause.body]
         }
+        CompoundKind::ArithmeticFor(clause) => vec![&clause.body],
+        CompoundKind::Arithmetic(_) | CompoundKind::Test(_) => Vec::new(),
     };
     for item in lists.iter().flat_map(|list| &list.items) {
         let rest = item.and_or.rest.iter().map(|(_, pipeline)| pipeline);
@@ -338,7 +344,13 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
         CompoundKind::BraceGroup(list) => {
             redir::with_saved(sh, src, &redirects, false, |sh| run_list(sh, src, list))
         }
-        CompoundKind::Subshell(list) => {
+        CompoundKind::Arithmetic(text) if !sh.options.posix => {
+            redir::with_saved(sh, src, &redirects, false, |sh| {
+                let value = arith::command(sh, src, offset, text)?;
+                Ok(u8::from(value.unwrap_or(0) == 0))
+            })
+        }
+        CompoundKind::Subshell(_) | CompoundKind::Arithmetic(_) => {
             // A child that has only this subshell to run is the subshell, so that its ID is the
             // one that `$!` and `kill` use.
             let direct = std::mem::take(&mut sh.exec_last);
@@ -348,6 +360,13 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
                     return child_status(result);
                 }
                 trap::in_child(sh, |sh| {
+                    let CompoundKind::Subshell(list) = &compound.kind else {
+                        // POSIX has no `(( ))`: its source is a subshell in a subshell (dash).
+                        let end =
+                            compound.redirects.first().map_or(compound.span.end, |r| r.span.start);
+                        let text = src.get(offset + 1..end).and_then(|text| text.rsplit_once(')'));
+                        return script::run_text(sh, text.unwrap_or_default().0.to_owned());
+                    };
                     sh.exec_last = is_lone_list(list);
                     run_list(sh, src, list)
                 })
@@ -375,6 +394,21 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
         CompoundKind::Until(clause) => redir::with_saved(sh, src, &redirects, false, |sh| {
             in_loop(sh, |sh| run_while(sh, src, clause, false))
         }),
+        CompoundKind::Test(test) => redir::with_saved(sh, src, &redirects, false, |sh| {
+            if sh.options.posix {
+                report(src, offset, "`[[` is off in posix mode");
+                return Err(Flow::Fatal(2));
+            }
+            match conditional(sh, src, offset, test) {
+                Err(Flow::Error(status)) => Ok(status),
+                result => result.map(|truth| u8::from(!truth)),
+            }
+        }),
+        CompoundKind::ArithmeticFor(clause) => {
+            redir::with_saved(sh, src, &redirects, false, |sh| {
+                in_loop(sh, |sh| run_arithmetic_for(sh, src, offset, clause))
+            })
+        }
     }
 }
 
@@ -467,6 +501,32 @@ fn run_for(sh: &mut Shell, src: &str, clause: &ForClause) -> Exec {
     Ok(status)
 }
 
+/// Runs the body while the condition is not 0; an empty one is true. The status is as for
+/// [`run_for`], or 1 when an expression is bad, which ends the loop (bash).
+fn run_arithmetic_for(sh: &mut Shell, src: &str, offset: usize, clause: &ArithmeticFor) -> Exec {
+    let ArithmeticFor { init, condition, step, body } = clause;
+    let mut status = 0;
+    let mut before = init;
+    loop {
+        if arith::command(sh, src, offset, before)?.is_none() {
+            return Ok(1);
+        }
+        before = step;
+        if !condition.trim().is_empty() {
+            match arith::command(sh, src, offset, condition)? {
+                None => return Ok(1),
+                Some(0) => return Ok(status),
+                Some(_) => {}
+            }
+        }
+        match pass(run_list(sh, src, body))? {
+            Pass::Done(done) => status = done,
+            Pass::Continue => status = 0,
+            Pass::Break => return Ok(0),
+        }
+    }
+}
+
 /// Runs the loop `run` one loop deeper, for `break` and `continue`.
 pub(crate) fn in_loop(sh: &mut Shell, run: impl FnOnce(&mut Shell) -> Exec) -> Exec {
     sh.loop_depth += 1;
@@ -501,34 +561,33 @@ pub(crate) fn pass(result: Exec) -> Result<Pass, Flow> {
     }
 }
 
-/// An operand `name=value` of `export` or `readonly`, also behind `command`, expands as an
-/// assignment: one field, with no splitting or pathname expansion (XCU 2.9.1.1).
-fn declaration_operand(
+/// The fields of a word. An operand `name=value` of `export` or `readonly`, also behind `command`,
+/// expands as an assignment: one field, with no splitting or pathname expansion (XCU 2.9.1.1).
+fn operand_fields(
     sh: &mut Shell,
     src: &str,
     word: &Word,
     argv: &[Vec<u8>],
-) -> Result<Option<Vec<u8>>, Flow> {
+) -> Result<Vec<Vec<u8>>, Flow> {
     let declares = argv
         .iter()
         .find(|arg| *arg != b"command")
         .is_some_and(|arg| matches!(arg.as_slice(), b"export" | b"readonly"));
-    let Some(WordPart::Literal(span, text)) = word.parts.first() else {
-        return Ok(None);
+    let operand = match word.parts.first() {
+        Some(WordPart::Literal(span, text)) => text.split_once('=').map(|pair| (*span, pair)),
+        _ => None,
     };
-    let Some((name, value)) =
-        text.split_once('=').filter(|(name, _)| declares && is_name(name.as_bytes()))
-    else {
-        return Ok(None);
+    let assigns = operand.filter(|(_, (name, _))| declares && is_name(name.as_bytes()));
+    let Some((span, (name, value))) = assigns else {
+        let fields = expand(sh, src, word, Mode::Fields)?;
+        return Ok(fields.into_iter().map(Field::into_bytes).collect());
     };
     let mut parts = word.parts.clone();
     if let Some(first) = parts.first_mut() {
-        *first = WordPart::Literal(*span, value.to_owned());
+        *first = WordPart::Literal(span, value.to_owned());
     }
     let expanded = expand_assignment(sh, src, &Word { span: word.span, parts })?;
-    let mut operand = [name.as_bytes(), b"="].concat();
-    operand.extend(expanded.into_bytes());
-    Ok(Some(operand))
+    Ok(vec![[name.as_bytes(), b"=", &expanded.into_bytes()].concat()])
 }
 
 /// A simple command with no name: the assignments stay in the shell, and the redirections are
@@ -583,12 +642,7 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         match item {
             SimpleItem::Word(word) => {
                 for one in brace::words(sh, src, word)?.iter() {
-                    if let Some(operand) = declaration_operand(sh, src, one, &argv)? {
-                        argv.push(operand);
-                        continue;
-                    }
-                    let fields = expand(sh, src, one, Mode::Fields)?;
-                    argv.extend(fields.into_iter().map(Field::into_bytes));
+                    argv.extend(operand_fields(sh, src, one, &argv)?);
                 }
             }
             SimpleItem::Assignment(assignment) if argv.is_empty() => assignments.push(assignment),
@@ -598,6 +652,9 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
                 match items.as_slice() {
                     [only] if assignment.is_scalar() && !assignment.append => {
                         argv.push([name, b"=", &only.value].concat());
+                    }
+                    _ if argv.first().is_some_and(|command| command == b"let") => {
+                        argv.push(array::let_operand(assignment, &items));
                     }
                     _ => {
                         arrays.push((argv.len(), assignment, items));

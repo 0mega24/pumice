@@ -1,7 +1,5 @@
-use super::eval;
+use super::{OVERFLOW, nested};
 use crate::shell::Shell;
-
-const OVERFLOW: &str = "arithmetic overflow";
 
 #[test]
 #[expect(clippy::too_many_lines, reason = "one table of rows")]
@@ -69,8 +67,8 @@ fn table() {
         ("pad + 1".into(), Ok(8)),
         ("neg".into(), Ok(-4)),
         ("hex".into(), Ok(255)),
-        ("bad + 1".into(), Err("invalid number")),
-        ("expr".into(), Err("invalid number")),
+        ("bad + 1".into(), Ok(1)),
+        ("expr * 2".into(), Ok(6)),
         ("n = 3".into(), Ok(3)),
         ("a = b = 4".into(), Ok(4)),
         ("n += 3".into(), Ok(10)),
@@ -101,8 +99,8 @@ fn table() {
         ("1 2".into(), Err("syntax error")),
         ("(1".into(), Err("syntax error: missing \")\"")),
         ("1 ? 2".into(), Err("syntax error: missing \":\"")),
-        ("n++".into(), Err("syntax error: operand expected")),
-        ("1,2".into(), Err("syntax error")),
+        ("n++ + n".into(), Ok(15)),
+        ("1,n=2,n+1".into(), Ok(3)),
         (format!("{max} + 1"), Err(OVERFLOW)),
         (format!("{min} - 1"), Err(OVERFLOW)),
         (format!("{max} * 2"), Err(OVERFLOW)),
@@ -116,6 +114,28 @@ fn table() {
         ("1 >> 64".into(), Err("shift count out of range")),
         ("1 << -1".into(), Err("shift count out of range")),
         ("1 << 63".into(), Ok(i64::MIN)),
+        ("n--1".into(), Ok(8)),
+        ("n++(1)".into(), Ok(8)),
+        ("n--~0".into(), Ok(6)),
+        ("++n++".into(), Err("syntax error: operand expected")),
+        ("ro++".into(), Err("read-only variable")),
+        (format!("big = {max}, big++"), Err(OVERFLOW)),
+        (format!("0 && big++ || {max}"), Ok(1)),
+        ("2 ** 64".into(), Err(OVERFLOW)),
+        ("1 ** 4294967296".into(), Err("exponent out of range")),
+        ("02#0".into(), Err("invalid arithmetic base")),
+        ("2#".into(), Err("invalid number")),
+        ("16#8000000000000000".into(), Err("invalid number")),
+        ("loop".into(), Err("expression nested too deeply")),
+        (format!("{}1{}", "(".repeat(300), ")".repeat(300)), Err("expression nested too deeply")),
+        (format!("{}1", "-".repeat(300)), Err("expression nested too deeply")),
+        ("run".into(), Err("syntax error: operand expected")),
+        ("a[1] = 4, a[a[1]-3]++, a[1]".into(), Ok(5)),
+        ("a[9] = 1, a[n] = 2, n[0] + a[7]".into(), Ok(9)),
+        ("a[-1] = 2".into(), Err("bad array subscript")),
+        ("0 && a[1/0] || a[1/0]".into(), Err("division by zero")),
+        ("n[0".into(), Err("syntax error: missing \"]\"")),
+        ("1 + n = 2".into(), Err("syntax error")),
     ];
     for (expr, want) in rows {
         let mut sh = Shell::default();
@@ -129,19 +149,33 @@ fn table() {
             ("bad", "abc"),
             ("expr", "1+2"),
             ("ro", "1"),
+            ("loop", "1 + loop"),
+            ("run", "$(echo 1)"),
         ] {
             sh.set_var(name.as_bytes(), value.as_bytes().to_vec()).expect("set");
         }
         sh.vars.get_mut(&b"ro"[..]).expect("ro").readonly = true;
-        assert_eq!(eval(&mut sh, expr.as_bytes()), want, "{expr:?}");
+        assert_eq!(nested(&mut sh, expr.as_bytes(), 0, false), want, "{expr:?}");
     }
 }
 
 #[test]
 fn a_side_that_is_not_taken_does_not_assign() {
     let mut sh = Shell::default();
-    assert_eq!(eval(&mut sh, b"0 && (x = 5)"), Ok(0));
+    assert_eq!(nested(&mut sh, b"0 && (x = 5)", 0, false), Ok(0));
     assert_eq!(sh.var(b"x"), None);
-    assert_eq!(eval(&mut sh, b"1 ? (y = 6) : (z = 7)"), Ok(6));
+    assert_eq!(nested(&mut sh, b"1 ? (y = 6) : (z = 7)", 0, false), Ok(6));
     assert_eq!((sh.var(b"y"), sh.var(b"z")), (Some(&b"6"[..]), None));
+}
+
+#[test]
+fn the_l2_forms_are_off_in_posix_mode() {
+    let mut sh = Shell::default();
+    sh.options.posix = true;
+    sh.set_var(b"n", b"5".to_vec()).expect("set");
+    sh.set_var(b"e", b"1+2".to_vec()).expect("set");
+    for expr in ["n++", "1, 2", "(1, 2)", "2 ** 3", "16#f", "e", "n[0]", "\"1\""] {
+        assert!(nested(&mut sh, expr.as_bytes(), 0, false).is_err(), "{expr}");
+    }
+    assert_eq!(nested(&mut sh, b"--n + n--1", 0, false), Ok(11), "a sign and an operator");
 }
