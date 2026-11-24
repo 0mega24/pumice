@@ -1,6 +1,7 @@
 use crate::error::ErrorKind;
 use crate::parse::lexer::{Op, PResult, Parser, is_name};
 use crate::parse::span_of;
+use crate::parse::subst::Nesting;
 use crate::parse::word::{WordMode, word_from_parts};
 use crate::token::{Span, TokenKind};
 use crate::tree::{
@@ -154,8 +155,8 @@ impl Parser<'_> {
     fn arithmetic_for(&mut self) -> PResult<ArithmeticFor> {
         let start = self.pos;
         let text = self.arithmetic(2)?;
-        // shortcut: a `;` in a `$(..)` or in quotes also separates; upgrade when a script needs it.
-        let mut parts = text.split(';').map(str::to_owned);
+        let mut nesting = Nesting::default();
+        let mut parts = text.split(|c| nesting.outside(c) && c == ';').map(str::to_owned);
         let (Some(init), Some(condition), Some(step), None) =
             (parts.next(), parts.next(), parts.next(), parts.next())
         else {
