@@ -12,6 +12,9 @@ use crate::shell::{Flow, Shell, report};
 /// The limit of the number of words times the length of the text, so that it fits in the memory.
 const LIMIT: usize = 1 << 24;
 
+/// The limit of the number of words times the bytes of the word, with the quoted parts.
+const BYTES: usize = 1 << 28;
+
 const MAX_DEPTH: usize = 100;
 
 /// The parts of each word. `None` in the functions below is an expansion that is past a limit.
@@ -41,7 +44,9 @@ pub(crate) fn words<'a>(sh: &Shell, src: &str, word: &'a Word) -> Result<Cow<'a,
             units.push(part.clone());
         }
     }
-    if let Some(all) = expand(&units, LIMIT / units.len().max(1), 0) {
+    let bytes = word.span.end.saturating_sub(word.span.start).max(1);
+    let limit = (LIMIT / units.len().max(1)).min(BYTES / bytes);
+    if let Some(all) = expand(&units, limit, 0) {
         return Ok(all.into_iter().map(|parts| Word { span: word.span, parts }).collect());
     }
     report(src, word.span.start, "brace expansion: too many words or too deep");
