@@ -48,7 +48,8 @@ const ERRORS: &[(&str, &str)] = &[
     ("echo a(.)", "! 1:7 Unexpected expected a newline or `;`, found `(`"),
     ("echo *()", "! 1:7 Unexpected expected a newline or `;`, found `(`"),
     ("echo *(. )", "! 1:7 Unexpected expected a newline or `;`, found `(`"),
-    ("echo *(.", "! 1:7 Unexpected expected a newline or `;`, found `(`"),
+    ("echo *(.", "! 1:7 Incomplete unterminated glob qualifier"),
+    ("echo *(", "! 1:7 Incomplete unterminated glob qualifier"),
     (r#"echo "*"(.)"#, "! 1:9 Unexpected expected a newline or `;`, found `(`"),
     ("a[$(echo ]", "! 1:11 Incomplete expected `)`, found end of input"),
     (
