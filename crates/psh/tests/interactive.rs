@@ -198,6 +198,12 @@ const ROWS: &[Row] = &[
         &[("", "$ "), ("/\r", "\r\n$ "), ("pwd\r", "\r\n/\r\n"), ("/nosuch\r", "No such")],
         127,
     ),
+    // `set -o posix` turns AUTO_CD off: the folder is a command that can not run.
+    (
+        "setopt AUTO_CD; set -o posix",
+        &[("", "$ "), ("/\r", "Permission denied"), ("pwd\r", "\r\n/")],
+        0,
+    ),
     ("x=from-env PS1='env> '", &[("", "env> "), ("echo $x\r", "from-env")], 0),
     // Up and Down walk the history; Down past the newest line gives the line being typed back.
     (
