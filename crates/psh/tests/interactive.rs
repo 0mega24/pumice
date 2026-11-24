@@ -1351,6 +1351,102 @@ fn prompt_command_rows() {
     run_lua_rows(PROMPT_COMMAND_ROWS);
 }
 
+/// A folder with the helper programs of the `psh.spawn` rows. `echo` answers each line with noise and
+/// its `params`; `plug` is in the plugin folder. A shell started with `spawn_pty` finds them first.
+fn spawn_dir(config: &str) -> TempDir {
+    let dir = TempDir::new();
+    // `$i` is the id of the line `$l`, `$p` its `params`.
+    let scripts = [
+        (
+            "bin/echo",
+            r#"while read l; do i=${l#*\"id\":}; i=${i%%,*}; p=${l#*\"params\":}; p=${p%\}}
+               echo '{"id":99,"result":0}'; echo noise; echo "{\"id\":$i,\"result\":$p}"; done"#,
+        ),
+        (
+            "bin/fail",
+            r#"while read l; do i=${l#*\"id\":}; i=${i%%,*}
+               echo "{\"id\":$i,\"error\":\"boom\"}"; done"#,
+        ),
+        ("bin/quiet", "cat >/dev/null"),
+        ("bin/gone", "exit 0"),
+        ("bin/stubborn", "trap '' TERM; echo $$ >>p; while :; do sleep 0.05; done"),
+        ("data/pumice/plugins/plug", "cat >/dev/null"),
+    ];
+    for (name, body) in scripts {
+        fs::create_dir_all(dir.0.join(name).parent().expect("folder")).expect("folder");
+        let _path = dir.file(name, format!("#!/bin/sh\n{body}\n").as_bytes(), 0o755);
+    }
+    config_lua(&dir, "config", config);
+    dir
+}
+
+fn spawn_pty(dir: &TempDir) -> Pty {
+    let home = dir.0.display();
+    let path =
+        format!("{home}/bin:{home}/data/pumice/plugins:{}", std::env::var("PATH").expect("PATH"));
+    Pty::start_as(dir, PSH, &[("PATH", &path)])
+}
+
+/// The rows of `psh.spawn`: each puts the outcome in `R`, which the step prints.
+const SPAWN_ROWS: &[&str] = &[
+    // A call gives the result, nested; a line with another id and a line that is no JSON are skipped.
+    "local h = psh.spawn { 'echo' }\n\
+     local r = h:call('m', { 1, 'a', { b = true, c = 1.5 } }); h:close()\n\
+     psh.var.R = r[1] .. r[2] .. tostring(r[3].b) .. r[3].c",
+    // An `error` reply is a Lua error with its text.
+    "local h = psh.spawn { 'fail' }\n\
+     psh.var.R = select(2, pcall(h.call, h, 'm')); h:close()",
+    // A helper that ended, a call on a closed handle, a name with `/`, a program of a plugin and a
+    // value that is no JSON are errors.
+    "local h = psh.spawn { 'gone' }\n\
+     local _, ended = pcall(h.call, h, 'm')\n\
+     local _, closed = pcall(h.call, h, 'm')\n\
+     local _, slash = pcall(psh.spawn, { 'bin/echo' })\n\
+     local _, plugin = pcall(psh.spawn, { 'plug' })\n\
+     local e = psh.spawn { 'echo' }\n\
+     local _, value = pcall(e.call, e, 'm', { f = print }); e:close()\n\
+     local function bare(e) return (e:gsub('^%S+:%d+: ', '')) end\n\
+     psh.var.R = table.concat({ ended, closed, bare(slash), bare(plugin), value }, '|')",
+];
+
+#[test]
+fn spawn_rows() {
+    let wants = [
+        "1atrue1.5",
+        "boom",
+        "helper ended|helper closed|no / in the name of the program|plug: from a plugin|a function can not be JSON",
+    ];
+    for (config, want) in SPAWN_ROWS.iter().zip(wants) {
+        eprintln!("row: {config:?}");
+        let dir = spawn_dir(config);
+        let mut pty = spawn_pty(&dir);
+        type_(&mut pty, "", "$ ");
+        type_(&mut pty, "echo \"$R\"\r", &format!("\r\n{want}\r\n$ "));
+        assert_eq!(pty.finish(), 0, "status of {config:?}");
+    }
+}
+
+/// Ctrl-C ends a call that waits; `close` ends a helper that ignores SIGTERM and the end of its input;
+/// a helper that is open at the end of the shell ends with it.
+#[test]
+fn spawn_ends_the_helpers() {
+    let dir = spawn_dir("");
+    let mut pty = spawn_pty(&dir);
+    type_(&mut pty, "", "$ ");
+    type_(&mut pty, "lua 'psh.spawn({\"quiet\"}):call(\"m\")'\r", "\r\n");
+    type_(&mut pty, "\x03", "interrupted");
+    type_(&mut pty, "lua 'h = psh.spawn { \"stubborn\" }'\r", "\r\n$ ");
+    type_(&mut pty, "until test -s p; do :; done; read x <p; lua 'h:close()'\r", "\r\n$ ");
+    type_(&mut pty, "kill -0 $x 2>/dev/null || echo de''ad\r", "dead\r\n$ ");
+    type_(&mut pty, "lua 'g = psh.spawn { \"stubborn\" }'\r", "\r\n$ ");
+    type_(&mut pty, "until test -s p; do :; done; echo ok\r", "ok\r\n$ ");
+    let pids = fs::read_to_string(dir.0.join("p")).expect("pids");
+    let last = pids.lines().last().and_then(|pid| pid.parse::<i32>().ok()).expect("a pid");
+    assert_eq!(pty.finish(), 0);
+    let alive = nix::sys::signal::kill(nix::unistd::Pid::from_raw(last), None).is_ok();
+    assert!(!alive, "the helper {last} outlived the shell");
+}
+
 fn run_lua_rows(rows: &[Row]) {
     for &(config, steps, want_status) in rows {
         eprintln!("row: {config:?} {steps:?}");
