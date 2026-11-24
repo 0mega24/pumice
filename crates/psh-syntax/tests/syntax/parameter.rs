@@ -35,6 +35,11 @@ const TREES: &[(&str, &str)] = &[
     (r#"echo "${x#\a}""#, r#"[echo (dq ($ x # "\\a"))]"#),
     ("echo $a[1] ${a[1]}", r#"[echo (w $a "[1]") $a[1]]"#),
     ("echo ${a[@]} ${a[*]} ${a[@]%x}", "[echo $a@ $a* ($ a@ % x)]"),
+    (
+        "echo ${(j:,:)a} ${(s[x y])a} ${(f)a} ${(F)a} ${(U)a:-w} ${(kv@)a[@]}",
+        r#"[echo $[Join(",")]a $[Split("x y")]a $[Split("\n")]a $[Join("\n")]a ($ [Upper]a :- w) $[Keys, Values, Each]a@]"#,
+    ),
+    ("echo ${(qQL)a}", "[echo $[Quote, Unquote, Lower]a]"),
     ("echo ${!a[@]} ${!a[*]} ${#a[@]}", "[echo ($! a@) ($! a*) ($# a@)]"),
     (r#"echo "${a["]"b[0] ]:-x}""#, r#"[echo (dq ($ a[(w (dq "]") "b[0] ")] :- x))]"#),
     ("echo ${a['@']} ${a[@x]}", r#"[echo $a[(sq "@")] $a[@x]]"#),

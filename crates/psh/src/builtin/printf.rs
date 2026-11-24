@@ -31,9 +31,17 @@ fn escape(s: &[u8], zero_prefix: bool) -> Option<(u8, usize)> {
     }
 }
 
+/// `\xHH` of zsh: the value of one or two hex digits at the start of `s`, and the length of the
+/// escape with its `x`. `None` when there is no digit.
+fn hex(s: &[u8]) -> Option<(u8, usize)> {
+    let digits: Vec<u32> = s.iter().take(2).map_while(|b| char::from(*b).to_digit(16)).collect();
+    let value = digits.iter().fold(0, |acc, d| acc * 16 + d);
+    (!digits.is_empty()).then(|| (u8::try_from(value).unwrap_or(0), digits.len() + 1))
+}
+
 /// Appends `text` with its escapes made, as `echo` and `%b` read them. Gives true at `\c`, which
 /// ends all output.
-fn unescape(text: &[u8], out: &mut Vec<u8>) -> bool {
+pub(super) fn unescape(text: &[u8], out: &mut Vec<u8>, zsh: bool) -> bool {
     let mut at = 0;
     while let Some(&byte) = text.get(at) {
         at += 1;
@@ -45,7 +53,12 @@ fn unescape(text: &[u8], out: &mut Vec<u8>) -> bool {
         if rest.first() == Some(&b'c') {
             return true;
         }
-        match escape(rest, true) {
+        let found = match rest.first() {
+            Some(b'e' | b'E') if zsh => Some((27, 1)),
+            Some(b'x') if zsh => hex(rest.get(1..).unwrap_or_default()),
+            _ => escape(rest, !zsh),
+        };
+        match found {
             Some((value, len)) => {
                 out.push(value);
                 at += len;
@@ -67,7 +80,7 @@ pub(super) fn echo(src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
         if index > 0 {
             out.push(b' ');
         }
-        if unescape(string, &mut out) {
+        if unescape(string, &mut out, false) {
             return write_out(src, offset, "echo", &out);
         }
     }
@@ -353,7 +366,7 @@ fn convert(spec: &Spec, args: &[Vec<u8>], used: &mut usize, done: &mut Rendered)
         b's' => arg,
         b'b' => {
             let mut text = Vec::new();
-            stop = unescape(&arg, &mut text);
+            stop = unescape(&arg, &mut text, false);
             text
         }
         _ => {

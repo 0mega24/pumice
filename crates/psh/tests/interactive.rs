@@ -191,6 +191,33 @@ const ROWS: &[Row] = &[
     ),
     ("", &[("", "$ "), ("set +m; \"$PSH\" -c 'set -m'; echo back\r", "back\r\n$ ")], 0),
     // The file that ENV names, after expansion, runs before the first prompt.
+    // AUTO_CD: a lone word that is a folder runs `cd` and the `not_found` hook does not run; a word
+    // that is not a folder still gives the message.
+    (
+        "setopt AUTO_CD",
+        &[("", "$ "), ("/\r", "\r\n$ "), ("pwd\r", "\r\n/\r\n"), ("/nosuch\r", "No such")],
+        127,
+    ),
+    // AUTO_CD runs the redirections of the line: a failed one is reported and the folder stays.
+    // A folder named `-P` is a folder, not an option of `cd`.
+    (
+        "setopt AUTO_CD",
+        &[
+            ("", "$ "),
+            ("/ < /nonexistent\r", "No such file"),
+            ("pwd\r", "/psh-test"),
+            ("mkdir -- -P\r", "$ "),
+            ("-P\r", "$ "),
+            ("pwd\r", "/-P\r\n"),
+        ],
+        0,
+    ),
+    // `set -o posix` turns AUTO_CD off: the folder is a command that can not run.
+    (
+        "setopt AUTO_CD; set -o posix",
+        &[("", "$ "), ("/\r", "Permission denied"), ("pwd\r", "\r\n/")],
+        0,
+    ),
     ("x=from-env PS1='env> '", &[("", "env> "), ("echo $x\r", "from-env")], 0),
     // Up and Down walk the history; Down past the newest line gives the line being typed back.
     (
@@ -769,6 +796,12 @@ const LUA_ROWS: &[Row] = &[
             ("echo $HISTSIZE$R\r echo a\r echo a\r", "\r\n77false\r\n"),
             ("fc -l\r", "2\t echo a\r\n3\t echo a\r\n"),
         ],
+        0,
+    ),
+    // A Lua command named like a zsh built-in (`print`, `setopt`) keeps its place.
+    (
+        "psh.command('print', function(a) io.write('lua ', table.concat(a, ','), '\\n') end)",
+        &[("", "$ "), ("print a b\r", "\r\nlua a,b\r\n")],
         0,
     ),
     // `psh.command`: operands, stdin, the status, a pipeline, a redirection, an error, and a function
