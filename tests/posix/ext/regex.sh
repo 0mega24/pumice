@@ -15,3 +15,10 @@ b='('; [[ a =~ $b ]] 2>&-; p
 if [[ a =~ ^(a)$ ]]; then echo "${#BASH_REMATCH[@]} ${BASH_REMATCH[1]}"; fi
 # The text of a group is stored as it is, also with attributes on BASH_REMATCH.
 declare -i BASH_REMATCH; [[ 'v=7' =~ (.*) ]]; echo "${v-unset}" "${BASH_REMATCH[0]}"; declare -p BASH_REMATCH
+# The number of groups is that of the expression: a `(` in brackets or after a backslash is none.
+r='[!](x)]'; [[ '!x]' =~ $r ]]; echo $? ${#BASH_REMATCH[@]} ${BASH_REMATCH[1]}; r='[(](x)\([^)(](y)?'; [[ '(x(a' =~ $r ]]; p
+[[ '!(x)' =~ [!]"(x)" ]]; p; [[ 'b(x)' =~ [!]"(x)" ]]; p
+# A backslash from an expansion does not take a quoted special byte.
+r='\'; [[ '(' =~ $r'(' ]] 2>&-; echo $?; [[ '\a' =~ ^$r'.'$ ]]; p; [[ a =~ ^$r'a'$ ]]; p; [[ '(' =~ ^$r\($ ]] 2>&-; echo $?
+# A NUL ends the text.
+[[ $'a\0b' =~ a ]]; echo $?; [[ $'a\0b' =~ ^a$ ]]; echo $?; [[ a =~ ^$'a\0b'$ ]]; echo $?

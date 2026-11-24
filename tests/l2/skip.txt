@@ -103,5 +103,3 @@ l2 dparen/011
 l2 for-expr/007
 # Not in 0008: `$"..."`.
 l2 regex/033
-# An operand of `let` is a word: bash reads `x=( 1 )` there as an array literal.
-l2 let/002

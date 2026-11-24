@@ -44,3 +44,7 @@ echo $(( $(echo ')' | tr -d ')') + 1 )); a=1; echo $(( ${a#(} + ${a:-)} ))
 # A `;` in quotes or a substitution does not end a part of `for ((`.
 for ((i=$(echo 0; :); i<1; i++)); do echo ok; done; for ((i=`echo 0; :`; i<1; i++)); do echo ok; done
 for ((i=0; i<$(echo "1;" | tr -d ";"); i++, ${x:+;} 1)); do echo ok; done; echo $i
+# An array literal as the operand of `let` is an expression in parentheses.
+let x=( 1 ); echo "$? $x"; let x=( 1 + 2 ) y=x*2; echo $x $y; let x+=( 4 ); echo $x; k=3; let x=( $k ); echo $x
+let x=( "2 * 3" ) z=1; echo $x $z; let x=() 2>&-; echo $? $x; let x=(1 2) 2>&-; echo $? $x; let x=( 0 ); echo $?
+y='1 + 2'; let x=$y 2>&-; echo $? $x

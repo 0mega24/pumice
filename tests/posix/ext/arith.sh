@@ -25,3 +25,15 @@ echo ${a[1 ? 2 : 0]} ${a[2#10]} "${a[$((i - 2))]}"
 # The left value of a compound assignment is read before the right side.
 for o in += -= '*=' /= %= '<<=' '>>=' '&=' '^=' '|='; do i=5; eval "echo \$((i $o i++)) \$i"; done
 i=1; echo $((i += i++)); echo "$i"; echo $((i = i++)) $i $((i += (i = 5))) $i; a=(5 6); echo $((a[0] += a[0]++)) ${a[0]}
+# `$name` and `${name}` expand in the subscript of text that is data, with its quotes removed.
+declare -A d=([foo]=7 ['[']=8 [']']=9 ['$x']=6 ['x y']=5 ['"q"']=4 ["it's"]=3); k=foo n=1 b=(5 6) x=foo y='$x' s='$n'
+for expr in 'd[$k]' 'd[${k}]' 'd["$k"]' 'd[\foo]' "d['foo']" 'd["x y"]' 'd["]"]' 'd["["]' 'b[$n]' 'b["1"]' 'b[$no]' 'b[$n]+d[$k]'; do echo $((expr)); done
+declare -i z='d[$k]'; echo $z; let 'v=d[$k]'; echo $v; let "v=d[$y]"; echo $v; let 'v=d["["]'; echo $v; let 'b[$n]++'; echo ${b[1]}
+[[ 'd[$k]' -eq 7 ]]; echo $?; k='$x'; e='d[$k]'; echo $((e))
+# A subscript that the shell has expanded is not expanded again.
+echo $((d[$y])); ((v = d[$y])); echo $v; (echo $((b[$s]))) 2>&- || echo again; (echo ${b[$s]}) 2>&- || echo again
+q=']'; ((v = d[$q])); echo $v; q='"q"'; ((v = d[$q])); echo $v; q="it's"; ((v = d[$q])); echo $v
+# A quote in data is an error; those of the source do nothing.
+w='"1"'; ((w)) 2>&-; echo $?; (($w)) 2>&-; echo $?; let 'v="1"' 2>&-; echo $?; [[ '"1"' -eq 1 ]] 2>&-; echo $?
+(echo $((w))) 2>&- || echo quote; (echo $(($w))) 2>&- || echo quote; (declare -i t2=$w) 2>&- || echo quote
+(("1")); echo $?; ((v="1""2")); echo $v; ((v="1 + "2)); echo $v; w='1 + 2'; ((v = "$w" * 2)); echo $v

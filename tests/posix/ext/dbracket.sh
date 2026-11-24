@@ -20,4 +20,16 @@ i=3; [[ i -eq 1+2 ]]; echo $?; [[ 0x10 -gt 017 ]]; echo $?; [[ $e -eq 0 ]]; echo
   ( a == a
   ) ]]; echo $?
 [[ $(echo out; echo err >&2) == out ]] 2> err; echo $? $(cat err)
+# A backslash from an expansion does not take a quoted pattern byte.
+r='\' s='\\'; [[ '(' == $r'(' ]]; echo $?; [[ '\(' == $r'(' ]]; echo $?; [[ a == $r'a' ]]; echo $?; [[ '\a' == $r'a' ]]; echo $?
+[[ '\*' == $r'*' && '*' != $r'*' && '\*' == $s'*' && '*' == ${r}* && '\' == $r ]]; echo $?
+for c in a Z 0 _ - . , : = '~' / '(' ')' '*' '?' '[' ']' '|' '&' '!' + @ '^' '$' ' ' '{' '}' '<' '>' '#' % '"' "'" '\' ';'; do
+  [[ $c == $r"$c" ]]; printf $?
+done; echo
+# `$@` and `${a[@]}` join with a space, `$*` and `${a[*]}` with the first byte of IFS.
+set -- a b; c=(a b); IFS=:
+[[ "$@" == 'a b' && $@ == 'a b' && 'a b' == "$@" && 'a b' =~ ^"$@"$ && x"$@"y == 'xa by' && -n $@ ]]; echo $?
+[[ "${c[@]}" == 'a b' && ${c[@]} == 'a b' && ${no-"$@"} == 'a b' ]]; echo $?
+[[ "$*" == a:b && $* == a:b && "${c[*]}" == a:b && ${c[*]} == a:b ]]; echo $?
+IFS=; [[ "$@" == 'a b' && "$*" == ab ]]; echo $?
 [[ = ]]; echo $?; [[ == == == ]]; echo $?; [[ -f == -f ]] 2>&-; [[ ! == ! ]] 2>&-

@@ -18,3 +18,12 @@ t 'for ((bad; 0; )); do :; done'
 t 'echo ${a[bad]}'
 t 'a[bad]=1'
 t 'declare -i n; n=$bad'
+# In the subscript of data only `$name` and `${name}` expand.
+for sub in '$(: >ran)' '`: >ran`' '"$(: >ran)"' '${x:-$(: >ran)}' '${x:=2}' '${#x}' '${!x}' '$((x=9))' 'a[$(: >ran)]'; do
+  code="a[$sub]"
+  t 'echo $((code))'
+  t 'let "$code"'
+  t '[[ -v $code ]]'
+  t 'test -v "$code"'
+done
+echo $x

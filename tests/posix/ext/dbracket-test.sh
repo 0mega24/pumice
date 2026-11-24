@@ -10,3 +10,8 @@ set -- one; [[ -v 1 && ! -v 2 ]]; echo $?
 o() { [[ -o $1 ]]; printf $?; test -o "$1"; printf $?; test a -a -o "$1"; echo $?; }
 o noglob; set -f; o noglob; set +f; o nosuch
 test -o; echo $?; test x -o ''; echo $?; test '' -o ''; echo $?; test -v; echo $?
+# A quoted or expanded subscript expands; one that is in the source has expanded already.
+b=(5 6) n=1; declare -A d=([foo]=1 ['a$b']=1 ['it"s']=1); k=foo q='a$b' r='it"s' p='d[$k]'
+[[ -v 'b[$n]' ]]; echo $?; [[ -v 'd["foo"]' ]]; echo $?; [[ -v 'd[${k}]' ]]; echo $?; [[ -v $p && -v "$p" ]]; echo $?
+[[ -v d[$q] && -v d[$r] && -v d[$k] ]]; echo $?; [[ -v d['$k'] ]]; echo $?; [[ -v "d[$k]" ]]; echo $?
+test -v 'b[$n]'; echo $?; test -v 'd["foo"]'; echo $?; test -v "d[$q]"; echo $?; [[ -v 'b[$no]' ]]; echo $?
