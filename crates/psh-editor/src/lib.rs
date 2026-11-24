@@ -68,6 +68,8 @@ pub struct Editor {
 
     /// Whether the terminal has the kitty keyboard protocol; `None` until the first prompt asks.
     kitty: Option<bool>,
+
+    vi: Vi,
 }
 
 impl Editor {
@@ -96,13 +98,14 @@ impl Editor {
             *self.kitty.insert(styled && query_kitty()?)
         };
         let mut session = Session { prompt, history, keymap, host, styled };
+        let Self { kill, vi, .. } = self;
         let (mut line, mut cursor) = (String::new(), 0);
         loop {
             // The prompt goes out in raw mode: a key typed after it is never echoed or taken by
             // the old mode.
             let raw = Raw::enter(kitty)?;
             let mut screen = Screen::default();
-            match edit(&mut screen, &mut session, (&mut line, &mut cursor), &mut self.kill) {
+            match edit(&mut screen, &mut session, (&mut line, &mut cursor), kill, vi) {
                 Err(err) if err.kind() == io::ErrorKind::Interrupted => {
                     screen.finish(b"\n")?;
                     drop(raw);
@@ -227,9 +230,11 @@ fn edit(
     session: &mut Session<'_>,
     (line, cursor): (&mut String, &mut usize),
     kill: &mut String,
+    vi: &mut Vi,
 ) -> io::Result<Input> {
     let history = session.history;
-    let mut vi = (session.keymap == Keymap::Vi).then(Vi::default);
+    vi.start();
+    let mut vi = (session.keymap == Keymap::Vi).then_some(vi);
     // Whether the last key was a Tab that found many completions.
     let mut listing = false;
     show(screen, session, line, *cursor)?;
@@ -242,11 +247,15 @@ fn edit(
             Some(key) => key,
             None => next_key(screen, session.prompt, line, *cursor)?,
         };
-        let action = decode(key, vi.as_mut(), &mut pending, (line, cursor), kill);
+        let action = decode(key, vi.as_deref_mut(), &mut pending, (line, cursor), kill);
         let hint = if session.styled { hint(history, line, *cursor) } else { "" };
         let tabbed = std::mem::take(&mut listing);
         match action {
             Some(Action::AcceptLine) => {
+                // The text of an insert command ends here too.
+                if let Some(vi) = vi {
+                    vi.escape(line, cursor);
+                }
                 screen.finish(b"\n")?;
                 return Ok(Input::Line(std::mem::take(line)));
             }
@@ -305,7 +314,7 @@ fn edit(
             Some(action) => apply(action, line, cursor, kill),
             None => {}
         }
-        if vi.as_ref().is_some_and(Vi::in_command_mode) {
+        if vi.as_ref().is_some_and(|vi| vi.in_command_mode()) {
             vi::clamp(line, cursor);
         }
         show(screen, session, line, *cursor)?;

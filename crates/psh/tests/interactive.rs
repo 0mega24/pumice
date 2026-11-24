@@ -347,6 +347,24 @@ const VI_ROWS: &[Row] = &[
     // ~ toggles the case and moves right, with a count and past the end.
     ("", &[("", "$ "), ("set -o vi\recho aBc\x1b0w~~iX\r", "\r\nAbXc\r\n")], 0),
     ("", &[("", "$ "), ("set -o vi\recho aB-\u{e9}\x1b0w9~iX\r", "\r\nAb-X\u{c9}\r\n")], 0),
+    // `.` repeats the last change with its count, or a new one that it keeps; with the text that it
+    // put in; on a later line too. u takes it back as one change. With nothing to repeat it does nothing.
+    ("", &[("", "$ "), ("set -o vi\recho abcdefghi\x1b0w2x.3.iX\r", "\r\nXhi\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho abcdefgh\x1b0wx3..\r", "\r\nh\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho abc\x1b0wrXl.l\x7f\x7f\r", "\r\nXXc\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho a b c\x1b0wcwXY\x1bw.\r", "\r\nXY XY c\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho a b c\x1b0wcwXY\x1bw.u\r", "\r\nXY b c\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\raa bb echo k\x1b0wd0w.\r", "\r\nk\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho a\x1b.3.iX\r", "\r\nXa\r\n")], 0),
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("set -o vi\recho a\x1bcwXY\r", "\r\nXY\r\n$ "),
+            ("echo b\x1b.\r", "\r\nXY\r\n"),
+        ],
+        0,
+    ),
     // `set -o emacs` gives the emacs keys back: ESC b is Alt-B.
     ("", &[("", "$ "), ("set -o vi\rset -o emacs\recho a\x1bbX\r", "\r\nXa\r\n")], 0),
 ];

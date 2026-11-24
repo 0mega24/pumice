@@ -7,7 +7,7 @@ use Action::{
     BackwardChar, BackwardDeleteChar, BeginningOfLine, DeleteChar, DownLineOrHistory, EndOfLine,
     ForwardChar, KillLine, UpLineOrHistory, ViAppendEol, ViAppendMode, ViChange, ViChangeCase,
     ViChangeChar, ViChangeEol, ViDelete, ViEndWord, ViFirstNonBlank, ViInsertBeg, ViInsertionMode,
-    ViNextWord, ViPrevWord, ViPut, ViPutBefore, ViSearch, ViUndo, ViYank,
+    ViNextWord, ViPrevWord, ViPut, ViPutBefore, ViRedo, ViSearch, ViUndo, ViYank,
 };
 
 /// The command mode keymap.
@@ -42,6 +42,7 @@ const COMMAND: &[(char, Action)] = &[
     ('p', ViPut),
     ('P', ViPutBefore),
     ('u', ViUndo),
+    ('.', ViRedo),
     ('r', ViChangeChar),
     ('~', ViChangeCase),
 ];
@@ -49,7 +50,19 @@ const COMMAND: &[(char, Action)] = &[
 /// The largest count: more repeats nothing useful, and a product of two counts stays in range.
 const MAX_COUNT: usize = 9999;
 
-/// The state of vi mode for one line. A new line starts in insert mode.
+/// A command that changed the line.
+#[derive(Debug, Clone)]
+struct Change {
+    count: usize,
+
+    /// The keys of the command, less the count.
+    keys: String,
+
+    /// The text typed in the insert mode that the command started.
+    text: String,
+}
+
+/// The state of vi mode. A new line starts in insert mode.
 #[derive(Debug, Default)]
 pub(crate) struct Vi {
     /// True in command mode.
@@ -64,6 +77,15 @@ pub(crate) struct Vi {
 
     /// The line and cursor before the last change, which `u` swaps with the present ones.
     undo: (String, usize),
+
+    /// The keys of the command being typed, less the count.
+    keys: String,
+
+    /// Where the insert mode that a command started began.
+    insert: Option<usize>,
+
+    /// The last change, also of an earlier line, which `.` repeats.
+    last: Option<Change>,
 }
 
 impl Vi {
@@ -71,9 +93,17 @@ impl Vi {
         self.command
     }
 
+    /// Starts a new line, which keeps only what the commands repeat.
+    pub(crate) fn start(&mut self) {
+        *self = Self { last: self.last.take(), ..Self::default() };
+    }
+
     /// ESC: command mode, with the cursor on the last character typed.
     pub(crate) fn escape(&mut self, line: &str, cursor: &mut usize) {
         (self.command, self.count, self.operator) = (true, None, None);
+        if let (Some(start), Some(last)) = (self.insert.take(), &mut self.last) {
+            line.get(start..*cursor).unwrap_or_default().clone_into(&mut last.text);
+        }
         clamp(line, cursor);
     }
 
@@ -96,8 +126,13 @@ impl Vi {
             return None;
         }
         let operator = self.operator.take();
-        let count = self.count.take().unwrap_or(1) * operator.map_or(1, |(_, first)| first);
+        let given = self.count.take();
+        let count = given.unwrap_or(1) * operator.map_or(1, |(_, first)| first);
         let count = count.min(MAX_COUNT);
+        if operator.is_none() {
+            self.keys.clear();
+        }
+        self.keys.push(key);
         let before_change = (line.clone(), *cursor);
         let action = if replace {
             ViChangeChar
@@ -114,18 +149,41 @@ impl Vi {
                 let (old, at) = std::mem::replace(&mut self.undo, before_change.clone());
                 (*line, *cursor) = (old, at);
             }
+            (None, ViRedo) => self.redo(given, line, cursor, kill),
             (None, UpLineOrHistory | DownLineOrHistory | ViSearch) => return Some(action),
             (None, _) => self.simple(action, count, line, cursor, kill),
         }
-        if matches!(action, ViInsertionMode | ViAppendMode | ViAppendEol | ViInsertBeg)
-            || (*line != before_change.0 && action != ViUndo)
-        {
+        if action != ViUndo && (*line != before_change.0 || !self.command) {
             self.undo = before_change;
+            if action != ViRedo {
+                self.insert = (!self.command).then_some(*cursor);
+                self.last = Some(Change { count, keys: self.keys.clone(), text: String::new() });
+            }
         }
         if self.command {
             clamp(line, cursor);
         }
         None
+    }
+
+    /// `.`: types the last change again, with its count or the `given` one.
+    fn redo(
+        &mut self,
+        given: Option<usize>,
+        line: &mut String,
+        cursor: &mut usize,
+        kill: &mut String,
+    ) {
+        let Some(last) = self.last.clone() else { return };
+        self.count = Some(given.unwrap_or(last.count));
+        for key in last.keys.chars() {
+            let _ = self.command(key, line, cursor, kill);
+        }
+        if !self.command {
+            line.insert_str(*cursor, &last.text);
+            *cursor += last.text.len();
+            self.escape(line, cursor);
+        }
     }
 
     /// A command with no operator: a motion, an insert or a change of the text.
