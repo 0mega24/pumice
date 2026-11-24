@@ -218,7 +218,7 @@ fn run_loop(
             (Some(err), _) if err.kind == ErrorKind::Incomplete && !eof => true,
             (Some(err), _) => {
                 report_line(err.line, format_args!("syntax error: {}", err.message));
-                return Err(Flow::Error(2));
+                return Err(Flow::Fatal(2));
             }
             (None, Some(list)) => {
                 if show {
