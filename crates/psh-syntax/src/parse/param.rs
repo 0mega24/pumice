@@ -2,7 +2,7 @@ use crate::error::ErrorKind;
 use crate::parse::lexer::{PResult, Parser, is_name};
 use crate::parse::word::{WordMode, word_from_parts};
 use crate::token::{Span, TokenKind};
-use crate::tree::{Modifier, ParamOp, Parameter, Subscript, Word, WordPart};
+use crate::tree::{Modifier, ParamFlag, ParamOp, Parameter, Subscript, Word, WordPart};
 
 impl Parser<'_> {
     /// `$name`, `$1` or a special parameter such as `$@` (XCU 2.6.2). A digit after `$` is one
@@ -33,6 +33,7 @@ impl Parser<'_> {
             name,
             subscript: None,
             modifier: Modifier::Plain,
+            flags: None,
         })
     }
 
@@ -42,6 +43,7 @@ impl Parser<'_> {
         let start = self.pos;
         self.consume(TokenKind::Parameter, 2);
         self.enter()?;
+        let flags = self.param_flags()?;
         let length = self.is_length_form();
         let keys = self.is_keys_form();
         if length || keys {
@@ -63,7 +65,63 @@ impl Parser<'_> {
         self.consume(TokenKind::Parameter, 1);
         self.leave();
         let span = Span::new(start, self.pos);
-        Ok(WordPart::Parameter(Parameter { span, name, subscript, modifier }))
+        Ok(WordPart::Parameter(Parameter { span, name, subscript, modifier, flags }))
+    }
+
+    /// The `(flags)` after `${` (zsh); none when there is no `(`.
+    fn param_flags(&mut self) -> PResult<Option<Vec<ParamFlag>>> {
+        let mut flags = Vec::new();
+        if self.cooked().next() != Some('(') {
+            return Ok(None);
+        }
+        self.consume(TokenKind::Parameter, 1);
+        loop {
+            let Some(c) = self.cooked().next() else {
+                return Err(self.expected("`)`"));
+            };
+            self.consume(TokenKind::Parameter, 1);
+            flags.push(match c {
+                ')' => return Ok(Some(flags)),
+                'j' => ParamFlag::Join(self.flag_argument()?),
+                's' => ParamFlag::Split(self.flag_argument()?),
+                'f' => ParamFlag::Split("\n".to_owned()),
+                'F' => ParamFlag::Join("\n".to_owned()),
+                'U' => ParamFlag::Upper,
+                'L' => ParamFlag::Lower,
+                'k' => ParamFlag::Keys,
+                'v' => ParamFlag::Values,
+                '@' => ParamFlag::Each,
+                'q' => ParamFlag::Quote,
+                'Q' => ParamFlag::Unquote,
+                _ => {
+                    let message = format!("unknown parameter flag `{c}`");
+                    return Err(self.error(ErrorKind::Unexpected, self.pos, message));
+                }
+            });
+        }
+    }
+
+    /// The text after `j` or `s`: any character `d`, then text up to the next `d`; for `(`, `[`,
+    /// `{` or `<` up to the matching closing character.
+    fn flag_argument(&mut self) -> PResult<String> {
+        let Some(open) = self.cooked().next() else {
+            return Err(self.expected("a delimiter"));
+        };
+        self.consume(TokenKind::Parameter, 1);
+        let close = match open {
+            '(' => ')',
+            '[' => ']',
+            '{' => '}',
+            '<' => '>',
+            other => other,
+        };
+        let text: String = self.cooked().take_while(|c| *c != close).collect();
+        self.consume(TokenKind::Parameter, text.chars().count());
+        if self.cooked().next() != Some(close) {
+            return Err(self.expected(&format!("`{close}`")));
+        }
+        self.consume(TokenKind::Parameter, 1);
+        Ok(text)
     }
 
     /// The `[..]` after the name in `${..}`, if one is there.

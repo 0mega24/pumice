@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use psh_syntax::{Modifier, Parameter, Subscript, Word, WordPart};
+use psh_syntax::{Modifier, ParamFlag, Parameter, Subscript, Word, WordPart};
 
 use crate::field::{Field, Origin};
 use crate::shell::{DEFAULT_IFS, Flow, Shell, report};
@@ -242,7 +242,8 @@ const fn origin(quoted: bool) -> Origin {
 
 /// True for `$@` (also `${@}`), and for `${a[@]}` in the forms that give each element.
 fn is_at(param: &Parameter) -> bool {
-    let elements = param.subscript == Some(Subscript::At);
+    let elements =
+        param.subscript == Some(Subscript::At) || param.flags().contains(&ParamFlag::Each);
     match param.modifier {
         Modifier::Plain => elements || param.name == "@",
         Modifier::Op { op, .. } => elements && op.is_pattern(),
@@ -254,7 +255,9 @@ fn is_at(param: &Parameter) -> bool {
 /// True for `$@` and `$*` without a modifier. The other forms use the joined value of
 /// `Shell::param`.
 fn is_positional_list(param: &Parameter) -> bool {
-    matches!(param.modifier, Modifier::Plain) && matches!(param.name.as_str(), "@" | "*")
+    matches!(param.modifier, Modifier::Plain)
+        && param.flags().is_empty()
+        && matches!(param.name.as_str(), "@" | "*")
 }
 
 /// Appends the values of `$@` (`at`) or `$*` (XCU 2.5.2), or of an array. Where a word is one
@@ -269,11 +272,7 @@ pub(crate) fn push_list(
 ) {
     let origin = origin(quoted);
     if mode == Mode::Single || (quoted && !at) {
-        let separator = match sh.var(b"IFS") {
-            None => b" ",
-            Some(ifs) => ifs.get(..1).unwrap_or_default(),
-        };
-        words.field.push(&values.join(separator), origin);
+        words.field.push(&values.join(join_separator(sh)), origin);
         return;
     }
     for (index, value) in values.iter().enumerate() {
@@ -281,6 +280,14 @@ pub(crate) fn push_list(
             words.done.push(std::mem::take(&mut words.field));
         }
         words.field.push(value, origin);
+    }
+}
+
+/// The bytes between the values that are joined into one field: the first byte of `IFS`.
+pub(crate) fn join_separator(sh: &Shell) -> &[u8] {
+    match sh.var(b"IFS") {
+        None => b" ",
+        Some(ifs) => ifs.get(..1).unwrap_or_default(),
     }
 }
 

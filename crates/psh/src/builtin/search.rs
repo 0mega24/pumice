@@ -136,7 +136,7 @@ pub(crate) fn is_command(sh: &mut Shell, name: &[u8]) -> bool {
 /// How `name` is read, in the order of the command search: a reserved word, a special built-in,
 /// a function, a regular built-in, a program. `default_path` ignores `PATH` and the hash.
 fn lookup(sh: &mut Shell, name: &[u8], default_path: bool) -> Option<Found> {
-    let builtin = Builtin::find(name);
+    let builtin = Builtin::find_in(sh, name);
     if let Some(value) = sh.aliases.get(name) {
         return Some(Found::Alias(value.clone()));
     }
