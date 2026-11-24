@@ -234,10 +234,7 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
 
 fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
     match command {
-        Command::Simple(simple) => {
-            redir::avoid(sh, &simple.items);
-            run_simple(sh, src, simple)
-        }
+        Command::Simple(simple) => run_simple(sh, src, simple),
         Command::Compound(compound) => run_compound(sh, src, compound),
         Command::Function(definition) => {
             let name = definition.name.as_bytes();
@@ -630,6 +627,7 @@ fn run_nameless(
 fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     let last = std::mem::take(&mut sh.exec_last);
     sh.subst_status = 0;
+    redir::avoid(sh, &simple.items);
     // Only a command that can read LINENO counts lines, which keeps the run loop linear.
     if let Some(text) = src.get(simple.span.start..simple.span.end)
         && (text.contains("LINENO") || text.contains("${!"))

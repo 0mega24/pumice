@@ -36,9 +36,7 @@ impl Parser<'_> {
             if items.is_empty() {
                 self.skip_space();
                 if self.peek_operator() == Some(Op::LParen) {
-                    let from = word.span.start;
-                    let function = self.function_definition(from, Some(word), false);
-                    return function.map(Command::Function);
+                    return self.function_definition(Some(word), None).map(Command::Function);
                 }
             }
             let text = match word.parts.as_slice() {

@@ -9,7 +9,8 @@ use std::path::Path;
 
 use psh_syntax::{Redirect, RedirectKind, RedirectOp, SimpleItem};
 
-use crate::expand::{Mode, expand as word_expand, expand_body, expand_single};
+use crate::builtin::test::operand;
+use crate::expand::{expand_body, expand_single};
 use crate::shell::{Exec, Flow, Shell, report};
 use crate::sys::{self, Open};
 
@@ -56,9 +57,7 @@ pub(crate) fn expand<'a>(
                     return Err(Flow::Fatal(2));
                 }
                 RedirectKind::HereString(word) => {
-                    // The mode that joins `"$@"` with spaces.
-                    let field = word_expand(sh, src, word, Mode::Test)?.pop().unwrap_or_default();
-                    [field.into_bytes(), b"\n".to_vec()].concat()
+                    [operand(sh, src, word)?.into_bytes(), b"\n".to_vec()].concat()
                 }
             };
             Ok(Expanded { redirect, bytes })
@@ -210,12 +209,11 @@ pub(crate) fn high(fd: OwnedFd) -> io::Result<OwnedFd> {
 
 /// Records the numbers that the redirections change, for the process substitutions of a command.
 pub(crate) fn avoid(sh: &mut Shell, items: &[SimpleItem]) {
-    sh.redirect_fds.clear();
-    for item in items {
-        if let SimpleItem::Redirect(redirect) = item {
-            sh.redirect_fds.extend(target(redirect));
-        }
-    }
+    let number = |item: &SimpleItem| match item {
+        SimpleItem::Redirect(redirect) => target(redirect).ok(),
+        SimpleItem::Word(_) | SimpleItem::Assignment(_) => None,
+    };
+    sh.redirect_fds = items.iter().filter_map(number).collect();
 }
 
 /// The descriptor that `redirect` changes.

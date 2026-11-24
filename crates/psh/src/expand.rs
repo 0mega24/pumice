@@ -224,8 +224,7 @@ fn expand_part(
             let again = inner.filter(|text| !sh.aliases.is_empty() || text.contains("alias"));
             let program = (program, again);
             if let WordPart::ProcessSubstitution(_, op, _) = part {
-                let name = subst::process(sh, src, span.start, *op, program)?;
-                field.push(&name, Origin::Quoted);
+                field.push(&subst::process(sh, src, span.start, *op, program)?, Origin::Quoted);
             } else {
                 field.push(&subst::output(sh, src, span.start, program)?, origin(quoted));
             }

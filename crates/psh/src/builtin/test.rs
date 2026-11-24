@@ -219,8 +219,8 @@ fn compare(op: &[u8], lhs: i64, rhs: i64) -> bool {
     }
 }
 
-/// The field of a word in `[[ ]]`.
-fn operand(sh: &mut Shell, src: &str, word: &Word) -> Result<Field, Flow> {
+/// The field of a word in `[[ ]]` or of a here-string, where spaces join the values of `"$@"`.
+pub(crate) fn operand(sh: &mut Shell, src: &str, word: &Word) -> Result<Field, Flow> {
     Ok(expand(sh, src, word, Mode::Test)?.pop().unwrap_or_default())
 }
 

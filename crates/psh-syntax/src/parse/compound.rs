@@ -308,18 +308,17 @@ impl Parser<'_> {
         Ok(CaseItem { span: span_of(start, end), patterns, body, terminator })
     }
 
-    /// The definition of the function `word`, after the `keyword` `function` (0008) or with no
-    /// keyword. With it the `()` is optional, and a `(` before other text starts the body.
+    /// The definition of the function `word`, after the `function` that starts at `keyword` (0008) or
+    /// with no keyword. With it the `()` is optional, and a `(` before other text starts the body.
     pub(super) fn function_definition(
         &mut self,
-        start: usize,
         word: Option<Word>,
-        keyword: bool,
+        keyword: Option<usize>,
     ) -> PResult<FunctionDefinition> {
         let (name, name_span) = self.name(word, "function name", true)?;
         self.skip_space();
         let mut ahead = self.cooked().filter(|c| !matches!(c, ' ' | '\t'));
-        if !keyword || (ahead.next(), ahead.next()) == (Some('('), Some(')')) {
+        if keyword.is_none() || (ahead.next(), ahead.next()) == (Some('('), Some(')')) {
             self.expect_operator(Op::LParen, "`(`")?;
             self.alias_word(false, &[])?;
             self.expect_operator(Op::RParen, "`)`")?;
@@ -335,8 +334,8 @@ impl Parser<'_> {
         let body = self.compound_command()?;
         self.leave();
         Ok(FunctionDefinition {
-            span: span_of(start, body.span.end),
-            keyword,
+            span: span_of(keyword.unwrap_or(name_span.start), body.span.end),
+            keyword: keyword.is_some(),
             name,
             name_span,
             body: Box::new(body),

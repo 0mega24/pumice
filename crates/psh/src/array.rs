@@ -1,10 +1,11 @@
 //! Assignments and the subscripts of arrays (0008 L2).
 
-use psh_syntax::{ArrayItem, Assignment, AssignmentValue, Modifier, Parameter, Word, WordPart};
+use psh_syntax::{ArrayItem, Assignment, AssignmentValue, Word, WordPart};
 
 use crate::arith::{self, BAD_SUBSCRIPT, NOT_SET, Num};
 use crate::brace;
 use crate::expand::{Mode, expand_assignment, expand_operand};
+use crate::param::is_plain;
 use crate::shell::{Flow, Key, Refused, Shell, Value, report};
 
 /// An expanded item of an array literal, or the value of another assignment.
@@ -150,10 +151,8 @@ pub(crate) fn let_operand(assignment: &Assignment, items: &[Item]) -> Vec<u8> {
 /// True when the expansion of `part` runs no command and changes nothing.
 fn is_inert(part: &WordPart) -> bool {
     let inner = if let WordPart::DoubleQuoted(_, parts) = part { parts.as_slice() } else { &[] };
-    let plain = |p: &Parameter| p.modifier == Modifier::Plain && p.subscript.is_none();
-    let simple = |p: &Parameter| plain(p) && !p.indirect && p.flags.is_none();
     inner.iter().all(is_inert)
-        && !matches!(part, WordPart::Parameter(p) if !simple(p))
+        && !matches!(part, WordPart::Parameter(p) if !is_plain(p) || p.subscript.is_some())
         && !matches!(part, WordPart::CommandSubstitution(..) | WordPart::ProcessSubstitution(..))
         && !matches!(part, WordPart::Backquoted(_) | WordPart::Arithmetic(..))
 }

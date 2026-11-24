@@ -237,7 +237,7 @@ impl Parser<'_> {
                 let start = self.consume(TokenKind::Reserved, 8).start;
                 self.skip_space();
                 let name = self.word()?;
-                self.function_definition(start, name, true).map(Command::Function)
+                self.function_definition(name, Some(start)).map(Command::Function)
             }
             Some(word) => Err(self.error(
                 ErrorKind::Unexpected,

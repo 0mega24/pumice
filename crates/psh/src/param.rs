@@ -33,13 +33,9 @@ pub(crate) fn expand_param(
     let name = values(sh, param, key.as_ref()).join(&b' ');
     let text = format!("${{{}}}", String::from_utf8_lossy(&name));
     let word = psh_syntax::parse_arithmetic(&text).unwrap_or_default();
-    let [
-        WordPart::Parameter(
-            target @ Parameter { modifier: Modifier::Plain, indirect: false, flags: None, .. },
-        ),
-    ] = word.parts.as_slice()
-    else {
-        return fail(src, param, "invalid indirect expansion");
+    let target = match word.parts.as_slice() {
+        [WordPart::Parameter(target)] if is_plain(target) => target,
+        _ => return fail(src, param, "invalid indirect expansion"),
     };
     let (modifier, flags) = (param.modifier.clone(), param.flags.clone());
     let target = Parameter { span: param.span, modifier, flags, ..target.clone() };
@@ -48,6 +44,11 @@ pub(crate) fn expand_param(
         words.field.mark_quoted();
     }
     expand_target(sh, src, (&target, target_key), (quoted, mode), words)
+}
+
+/// True for `$name`, `${name}` and `${name[subscript]}`.
+pub(crate) fn is_plain(param: &Parameter) -> bool {
+    param.modifier == Modifier::Plain && !param.indirect && param.flags.is_none()
 }
 
 /// True for a form that is off in posix mode (0034).
@@ -244,11 +245,8 @@ fn values<'a>(sh: &'a Shell, param: &Parameter, key: Option<&Key>) -> Vec<Cow<'a
     let flags = !param.flags().is_empty();
     if matches!(name, b"@" | b"*") && (flags || is_list(param)) {
         let zero = matches!(param.modifier, Modifier::Slice { .. }).then_some(&sh.name);
-        return zero
-            .into_iter()
-            .chain(&sh.positional)
-            .map(|arg| Cow::from(arg.as_slice()))
-            .collect();
+        let args = zero.into_iter().chain(&sh.positional);
+        return args.map(|arg| Cow::from(arg.as_slice())).collect();
     }
     let array = param.subscript.is_none() && flags && sh.vars.contains_key(name);
     if param.subscript.is_none() && !array {
@@ -549,17 +547,15 @@ fn slice(
         return Ok(if list { Vec::new() } else { vec![Vec::new()] });
     };
     let length = length.map(|word| array::number(sh, src, word)).transpose()?;
+    let bad = || fail(src, param, "substring expression < 0");
     let count = length.map_or(Some(usize::MAX), |length| usize::try_from(length).ok());
     if list {
-        let Some(count) = count else { return fail(src, param, "substring expression < 0") };
+        let Some(count) = count else { return bad() };
         let from = indexes.into_iter().zip(found).filter(|(index, _)| *index >= start);
         return Ok(from.take(count).map(|(_, value)| value).collect());
     }
     let stop = count.map(|count| start.saturating_add(count).min(end));
     let stop = stop.or_else(|| array::position(length?, end)).unwrap_or(0);
     let part = found.first().and_then(|value| value.get(start..stop));
-    part.map_or_else(
-        || fail(src, param, "substring expression < 0"),
-        |part| Ok(vec![part.to_vec()]),
-    )
+    part.map_or_else(bad, |part| Ok(vec![part.to_vec()]))
 }
