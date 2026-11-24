@@ -12,7 +12,7 @@ local function start(plugin)
     if plugin.started then
         return nil
     end
-    plugin.started = true
+    plugin.started, plugin.failed = true, true
     local lines, missing = {}, {}
     for _, program in ipairs(plugin.requires) do
         local _, found = host.call("program", program)
@@ -23,17 +23,28 @@ local function start(plugin)
         lines[1] = head .. "not found: " .. table.concat(missing, " ")
     end
     local base = plugin.dir .. "/lua/"
-    package.path = base .. "?.lua;" .. base .. "?/init.lua;" .. package.path
-    -- A command that had no spec can have one now.
-    host.found = {}
-    loaded[#loaded + 1] = plugin
+    local paths = base .. "?.lua;" .. base .. "?/init.lua;"
+    package.path = paths .. package.path
+    -- Its commands wait for the end of its code, so that a plugin that fails has none.
+    local outer, staged = host.staged, {}
+    host.staged = staged
     local file = base .. plugin.name .. "/init.lua"
     local ok, result = pcall(function()
         return assert(loadfile(file, "t"))()
     end)
+    host.staged = outer
     if ok then
+        plugin.failed = nil
         package.loaded[plugin.name] = result == nil or result
+        -- A command that had no spec can have one now.
+        host.found = {}
+        loaded[#loaded + 1] = plugin
+        for _, command in ipairs(staged) do
+            host.command(table.unpack(command, 1, 3))
+        end
     else
+        local from, to = package.path:find(paths, 1, true)
+        package.path = package.path:sub(1, (from or 1) - 1) .. package.path:sub((to or 0) + 1)
         local err = tostring(result)
         local placed = err:find("%.lua:%d+: ") or err:find(file, 1, true)
         lines[#lines + 1] = head .. (placed and "" or file .. ": ") .. err
@@ -61,8 +72,11 @@ local function wait(plugin)
     end
     for _, name in ipairs(plugin.commands) do
         local function stub(args)
-            load()
-            if commands[name] == stub then
+            local message = start(plugin)
+            report(message or plugin.failed and "plugin " .. plugin.name .. " did not load")
+            if plugin.failed then
+                return 1
+            elseif commands[name] == stub then
                 error("plugin " .. plugin.name .. " has no command " .. name, 0)
             end
             return commands[name](args)

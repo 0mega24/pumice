@@ -145,9 +145,16 @@ end
 -- The functions stay here; the shell knows the names.
 local commands = {}
 host.commands = commands
-function psh.command(name, fn, opts)
+function host.command(name, fn, opts)
     check(host.call("command", name, opts and opts.desc))
     commands[name] = fn
+end
+function psh.command(name, fn, opts)
+    if host.staged and type(name) == "string" then
+        table.insert(host.staged, { name, fn, opts })
+    else
+        host.command(name, fn, opts)
+    end
 end
 function host.invoke(name, args)
     return commands[name](args)
@@ -512,8 +519,12 @@ pub(crate) fn watch(lua: &Lua, every: u32) -> Result<()> {
         if !sys::is_pending(sys::SIGINT) {
             return Ok(VmState::Continue);
         }
-        // The signal stays pending, so from here each instruction fails, also after a `pcall`.
+        // The signal stays pending, so from here each instruction fails, also after a `pcall`. A plugin
+        // that loads can not drop its commands.
         watch(lua, 1)?;
+        if let Ok(host) = lua.named_registry_value::<Table>(HOST) {
+            host.raw_set("staged", Value::Nil)?;
+        }
         let file = debug.source().short_src.unwrap_or_default().into_owned();
         let line = debug.current_line().unwrap_or(0);
         Err(Error::runtime(format_args!("{file}:{line}: interrupted")))

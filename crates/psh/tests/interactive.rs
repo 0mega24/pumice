@@ -1502,8 +1502,8 @@ const PLUGIN_ROWS: &[Row] = &[
         &[("", "$ "), ("echo r$R\r", "\r\nrok\r\n")],
         0,
     ),
-    // A plugin that fails leaves nothing behind: no command, no module folder, no spec. The same when
-    // Ctrl-C ends it.
+    // A plugin that fails leaves nothing behind: no command, no module folder, no spec. It has no command
+    // when Ctrl-C ends it, too.
     (
         plugin!(
             "return { name = 'd', lazy = { commands = { 'hi' } } }",
