@@ -56,7 +56,7 @@ l2 var-ref/010
 l2 var-ref/013
 # Not in B1: a function name that is not a POSIX name (`show-len`), with `eval_unsafe_arith`.
 l2 array-assoc/031
-# 0023: a character is a byte, also in a UTF-8 locale.
+# A character is a byte also in a UTF-8 locale. 0023 says that these operations decode UTF-8.
 l2 var-op-bash/003
 l2 var-op-patsub/019
 l2 var-op-slice/006

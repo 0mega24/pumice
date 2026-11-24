@@ -316,7 +316,7 @@ impl Parser<'_> {
         word: Option<Word>,
         keyword: bool,
     ) -> PResult<FunctionDefinition> {
-        let (name, name_span) = self.name(word, "function name", keyword)?;
+        let (name, name_span) = self.name(word, "function name", true)?;
         self.skip_space();
         let mut ahead = self.cooked().filter(|c| !matches!(c, ' ' | '\t'));
         if !keyword || (ahead.next(), ahead.next()) == (Some('('), Some(')')) {

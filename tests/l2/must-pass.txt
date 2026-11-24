@@ -88,6 +88,7 @@ array-assoc/025
 array-assoc/026
 array-assoc/029
 array-assoc/030
+array-assoc/033
 array-assoc/036
 array-assoc/037
 array-assoc/038
@@ -361,6 +362,8 @@ for-expr/009
 func-parsing/005
 func-parsing/006
 func-parsing/007
+func-parsing/008
+func-parsing/009
 func-parsing/014
 func-parsing/015
 glob-bash/001
@@ -492,6 +495,8 @@ var-op-slice/009
 var-op-slice/014
 var-op-slice/015
 var-op-slice/016
+var-op-slice/017
+var-op-slice/018
 var-op-slice/019
 var-op-slice/020
 var-op-slice/021

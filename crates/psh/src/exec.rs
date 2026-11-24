@@ -240,12 +240,13 @@ fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
         }
         Command::Compound(compound) => run_compound(sh, src, compound),
         Command::Function(definition) => {
-            if definition.keyword && sh.options.posix {
-                report(src, definition.span.start, "`function` is off in posix mode");
+            let name = definition.name.as_bytes();
+            if sh.options.posix && (definition.keyword || !is_name(name)) {
+                report(src, definition.span.start, "this function definition is off in posix mode");
                 return Err(Flow::Fatal(2));
             }
             // dash rejects these names when it parses the definition.
-            if Builtin::find(definition.name.as_bytes()).is_some_and(Builtin::is_special) {
+            if Builtin::find(name).is_some_and(Builtin::is_special) {
                 report(src, definition.span.start, "syntax error: Bad function name");
                 return Err(Flow::Fatal(2));
             }
@@ -253,7 +254,7 @@ fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
                 hash_commands(sh, &definition.body);
             }
             let function = Function { body: (*definition.body).clone(), src: shared_src(sh, src) };
-            drop(sh.functions.insert(definition.name.as_bytes().to_vec(), Rc::new(function)));
+            drop(sh.functions.insert(name.to_vec(), Rc::new(function)));
             Ok(0)
         }
     }
