@@ -860,10 +860,7 @@ const PROMPT_ROWS: &[Row] = &[
     // Output with no end is a failure too.
     (
         "psh.prompt { left = { { async = { 'yes' }, render = tostring }, '> ' } }",
-        &[
-            ("", "psh: prompt: yes: more than 64 KiB of output\r\n$ "),
-            ("echo a\r", "\r\na\r\n$ "),
-        ],
+        &[("", "psh: prompt: yes: more than 64 KiB of output\r\n$ "), ("echo a\r", "\r\na\r\n$ ")],
         0,
     ),
     (
