@@ -1502,6 +1502,19 @@ const PLUGIN_ROWS: &[Row] = &[
         &[("", "$ "), ("echo r$R\r", "\r\nrok\r\n")],
         0,
     ),
+    // `require` never reads the current folder, `LUA_PATH` or a C module.
+    (
+        "psh.run([[echo 'return 1' >evil.lua]])\n\
+         psh.var.R = tostring(pcall(require, 'evil')) .. '[' .. package.path .. package.cpath .. ']'",
+        &[
+            ("", "$ "),
+            (
+                "echo $R; LUA_PATH=$PWD/?.lua $PSH -ic 'lua \"print(pcall(require, [[evil]]))\"'\r",
+                "\r\nfalse[]\r\nfalse\t",
+            ),
+        ],
+        0,
+    ),
     // A plugin that is not installed, and a call that is not in `config.lua` or has a bad operand.
     (
         "psh.plugin('github.com/o/nope', { tag = 'v1' })",
