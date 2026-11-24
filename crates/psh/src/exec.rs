@@ -714,7 +714,7 @@ fn not_found(sh: &mut Shell, program: &Program, status: u8) -> u8 {
         let text = |arg: &CString| arg.to_string_lossy().into_owned();
         let args: Vec<String> = program.argv.iter().skip(1).map(text).collect();
         // An `os.exit` in the hook has no way out of here; the next hook or command sees it.
-        drop(lua::fire(sh, "not_found", (program.name(), args)));
+        let _ = lua::fire(sh, "not_found", (program.name(), args));
     }
     status
 }

@@ -187,7 +187,7 @@ fn first(
         let mut fds: Vec<_> =
             sh.prompt.sources().into_iter().map(|fd| PollFd::new(fd, PollFlags::POLLIN)).collect();
         // A signal ends the wait early; the loop looks again until the time is out.
-        drop(poll(&mut fds, PollTimeout::try_from(pause).unwrap_or(PollTimeout::MAX)));
+        let _ = poll(&mut fds, PollTimeout::try_from(pause).unwrap_or(PollTimeout::MAX));
         let source = fds.iter().position(|fd| fd.revents().is_some_and(|ready| !ready.is_empty()));
         drop(fds);
         if let Some(next) = woke(sh, source, false)? {
