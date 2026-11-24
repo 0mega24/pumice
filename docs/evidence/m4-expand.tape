@@ -26,11 +26,11 @@ Type "cat <<<$v" Sleep 300ms Enter Sleep 1300ms
 Type "diff <(echo one; echo two) <(echo one; echo 2)" Sleep 300ms Enter Sleep 1300ms
 Type "function greet-me { echo hi $1; }" Sleep 300ms Enter Sleep 1300ms
 Type "greet-me you" Sleep 300ms Enter Sleep 1300ms
+Type "clear" Sleep 300ms Enter Sleep 600ms
 Type "echo ${v:0:-9}" Sleep 300ms Enter Sleep 1300ms
 Type "bad='a b'; echo ${!bad}" Sleep 300ms Enter Sleep 1300ms
-Type "psh --posix -c 'echo {a,b}; echo ${0:1:2}'" Sleep 300ms Enter Sleep 2s
-Sleep 1s
-Ctrl+D Sleep 500ms
+Type "psh --posix -c 'echo {a,b}; echo ${0:1:2}'" Sleep 300ms Enter Sleep 4s
 
 Hide
+Ctrl+D
 Type `cd /` Enter
