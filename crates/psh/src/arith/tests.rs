@@ -28,7 +28,7 @@ fn table() {
         ("0 && (1 ? 1 / 0 : 0)".into(), Ok(0)),
         ("0 && bad".into(), Ok(0)),
         ("0 && run".into(), Ok(0)),
-        (vec!["1"; 300].join("+"), Ok(300)),
+        (format!("({})", ["1"; 300].join("+")), Ok(300)),
         ("1 || bad".into(), Ok(1)),
         ("0 ? bad : 2".into(), Ok(2)),
         ("plus + 1".into(), Ok(8)),
