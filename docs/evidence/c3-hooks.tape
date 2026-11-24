@@ -17,9 +17,9 @@ Type `export PATH="$PWD/target/debug:$PATH" HOME="$(mktemp -d)" && export XDG_CO
 Type `cat > config/pumice/config.lua <<'EOF'` Enter
 Type `psh.bind("ctrl-o", "UnixLineDiscard")` Enter
 Type `psh.bind("ctrl-g", function() os.execute("date +%Y; echo from a program") end)` Enter
-Type `psh.bind("alt-u", function(line, cursor) return line:upper(), cursor end)` Enter
-Type `psh.hook("cd", function(old, new) io.stderr:write("cd hook: ", new, "\\n") end)` Enter
-Type `psh.hook("post_exec", function(cmd, status, took) if status ~= 0 then io.stderr:write(cmd, " failed: ", status, "\\n") end end)` Enter
+Type `psh.bind("alt-u", function(line, cursor) return (line:gsub("%w+$", string.upper)), cursor end)` Enter
+Type `psh.hook("cd", function(old, new) io.stderr:write("cd hook: ", new, "\n") end)` Enter
+Type `psh.hook("post_exec", function(cmd, status, took) if status ~= 0 then io.stderr:write(cmd, " failed: ", status, "\n") end end)` Enter
 Type `psh.bind("ctrl-zz", "KillLine")` Enter
 Type `EOF` Enter
 Type `clear` Enter
@@ -31,7 +31,7 @@ Type "env -u PS1 psh" Sleep 300ms Enter Sleep 1200ms
 Type "echo typed Ctrl-G now" Sleep 300ms
 Ctrl+G
 Sleep 1s
-Type " and Alt-U" Sleep 300ms
+Type " and alt-u" Sleep 300ms
 Alt+U
 Sleep 800ms
 Enter Sleep 800ms
