@@ -207,12 +207,19 @@ fn expand_part(
             field.push(&dollar::decode(text), Origin::Quoted);
         }
         WordPart::Parameter(p) => param::expand_param(sh, src, p, (quoted, mode), words)?,
-        WordPart::CommandSubstitution(span, program) => {
+        WordPart::CommandSubstitution(span, program)
+        | WordPart::ProcessSubstitution(span, _, program) => {
             // shortcut: a text that defines an alias without the word "alias" (through eval or a
             // variable) is not read again line by line; upgrade when a case needs it.
             let inner = src.get(span.start + 2..span.end - 1);
             let again = inner.filter(|text| !sh.aliases.is_empty() || text.contains("alias"));
-            field.push(&subst::output(sh, src, span.start, (program, again))?, origin(quoted));
+            let program = (program, again);
+            if let WordPart::ProcessSubstitution(_, op, _) = part {
+                let name = subst::process(sh, src, span.start, *op, program)?;
+                field.push(&name, Origin::Quoted);
+            } else {
+                field.push(&subst::output(sh, src, span.start, program)?, origin(quoted));
+            }
         }
         // The spans of a backquoted program are offsets into its own text.
         WordPart::Backquoted(b) => {

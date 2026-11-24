@@ -82,7 +82,7 @@ fn expand_target(
 ) -> Result<(), Flow> {
     let origin = if quoted { Origin::Quoted } else { Origin::Expanded };
     let values = match &param.modifier {
-        Modifier::Plain if param.subscript.is_none() && !is_positional(param) => {
+        Modifier::Plain if param.subscript.is_none() && !is_list(param) => {
             let Some(value) = sh.param(&param.name) else {
                 return check_nounset(sh, src, param);
             };
@@ -121,30 +121,18 @@ fn expand_target(
             values.map(|v| v.iter().copied().enumerate().map(convert).collect()).collect()
         }
         Modifier::Replace { place, pattern, text } => {
-            let field = expand_single(sh, src, pattern)?;
+            let pattern = Pattern::new(&expand_single(sh, src, pattern)?);
             let text = expand_single(sh, src, text)?;
-            let pattern = Pattern::new(&field);
-            let values = values(sh, param, key.as_ref());
-            if field.parts().0.is_empty()
-                && matches!(place, ReplacePlace::First | ReplacePlace::All)
-            {
-                values
-            } else {
-                let change = |value: Cow<'_, [u8]>| replace(&pattern, &value, *place, &text);
-                values.into_iter().map(change).map(Cow::Owned).collect()
-            }
+            let values = values(sh, param, key.as_ref()).into_iter();
+            values.map(|value| Cow::Owned(replace(&pattern, &value, *place, &text))).collect()
         }
         Modifier::Slice { offset, length } => {
             let offset = array::number(sh, src, offset)?;
-            let length = match length {
-                Some(word) => Some(array::number(sh, src, word)?),
-                None => None,
-            };
-            let part = slice(sh, (param, key.as_ref()), offset, length);
-            let Some(values) = part else {
-                return fail(src, param, "substring expression < 0");
-            };
-            values
+            let length = length.as_ref().map(|word| array::number(sh, src, word)).transpose()?;
+            match slice(sh, (param, key.as_ref()), offset, length) {
+                Some(values) => values,
+                None => return fail(src, param, "substring expression < 0"),
+            }
         }
         Modifier::Op { op, colon, word } => {
             let values = values(sh, param, key.as_ref());
@@ -176,15 +164,11 @@ fn expand_target(
     Ok(())
 }
 
-/// True for `${a[@]}` and `${a[*]}`.
-const fn is_list(param: &Parameter) -> bool {
+/// True for `${a[@]}` and `${a[*]}`, and for `$@` and `$*` in the forms that give the result for each
+/// one. The other forms of these use the joined value of `Shell::param`.
+fn is_list(param: &Parameter) -> bool {
     matches!(param.subscript, Some(Subscript::At | Subscript::Star))
-}
-
-/// True for `$@` and `$*` in the forms that apply to each one of a list. The other forms use the
-/// joined value of `Shell::param`.
-fn is_positional(param: &Parameter) -> bool {
-    matches!(param.name.as_str(), "@" | "*") && is_each(&param.modifier)
+        || (matches!(param.name.as_str(), "@" | "*") && is_each(&param.modifier))
 }
 
 /// True for a form of `${a[@]}` that gives the result for each element.
@@ -205,7 +189,7 @@ pub(crate) fn is_at(param: &Parameter) -> bool {
 
 /// The values of `param`: at most one, unless it is a list.
 fn values<'a>(sh: &'a Shell, param: &Parameter, key: Option<&Key>) -> Vec<Cow<'a, [u8]>> {
-    if is_positional(param) {
+    if param.subscript.is_none() && is_list(param) {
         return sh.positional.iter().map(|value| Cow::from(value.as_slice())).collect();
     }
     if param.subscript.is_none() {
@@ -243,9 +227,9 @@ fn append_pieces(
     Ok(())
 }
 
-/// The error of `set -u` for an unset parameter. `$@`, `$*` and lists are exempt (XCU 2.14 `set`).
+/// The error of `set -u` for an unset parameter. Lists are exempt (XCU 2.14 `set`).
 fn check_nounset(sh: &Shell, src: &str, param: &Parameter) -> Result<(), Flow> {
-    if sh.options.nounset && !is_list(param) && !matches!(param.name.as_str(), "@" | "*") {
+    if sh.options.nounset && !is_list(param) {
         return fail(src, param, "parameter not set");
     }
     Ok(())
@@ -312,24 +296,24 @@ fn cut<'a>(pattern: &Pattern, value: &'a [u8], op: ParamOp) -> &'a [u8] {
 fn replace(pattern: &Pattern, value: &[u8], place: ReplacePlace, text: &Field) -> Vec<u8> {
     let mut out = Vec::new();
     let mut at = 0;
-    loop {
-        let rest = value.get(at..).unwrap_or_default();
+    while let Some(rest) = value.get(at..) {
         let found = match place {
             ReplacePlace::End => pattern.matches(rest).then_some(rest.len()),
-            _ => pattern.longest(rest),
+            ReplacePlace::Start => pattern.longest(rest),
+            // An empty pattern matches only at the start or the end.
+            _ => pattern.longest(rest).filter(|length| *length > 0 || value.is_empty()),
         };
         if let Some(length) = found {
             push_replacement(&mut out, text, rest.get(..length).unwrap_or_default());
             at += length;
         }
-        let more = match place {
-            ReplacePlace::All => true,
-            ReplacePlace::First | ReplacePlace::End => found.is_none(),
-            ReplacePlace::Start => false,
-        };
-        let Some(&byte) = value.get(at).filter(|_| more) else { break };
+        if place == ReplacePlace::Start
+            || (found.is_some() && (place != ReplacePlace::All || at == value.len()))
+        {
+            break;
+        }
         if found.is_none() {
-            out.push(byte);
+            out.extend(rest.first());
             at += 1;
         }
     }
@@ -346,9 +330,8 @@ fn push_replacement(out: &mut Vec<u8>, text: &Field, matched: &[u8]) {
         match byte {
             b'&' if origin != Origin::Quoted => out.extend_from_slice(matched),
             b'\\' if origin != Origin::Quoted => {
-                out.push(
-                    bytes.next_if(|(b, _)| matches!(b, b'&' | b'\\')).map_or(byte, |(&b, _)| b),
-                );
+                let next = bytes.next_if(|(b, _)| matches!(b, b'&' | b'\\'));
+                out.push(next.map_or(byte, |(&b, _)| b));
             }
             _ => out.push(byte),
         }
@@ -363,29 +346,26 @@ fn slice<'a>(
     offset: i64,
     length: Option<i64>,
 ) -> Option<Vec<Cow<'a, [u8]>>> {
-    if !is_list(param) && !is_positional(param) {
-        let mut values = values(sh, param, key);
-        for value in &mut values {
-            let size = value.len();
-            let start = array::position(offset, size).filter(|start| *start <= size);
-            let end = match (length, start) {
-                (Some(length @ ..0), Some(_)) => array::position(length, size)?,
-                (Some(length), Some(start)) => start.saturating_add(usize::try_from(length).ok()?),
-                _ => size,
-            };
-            let start = start.unwrap_or(size);
-            *value = Cow::Owned(value.get(start..end.min(size))?.to_vec());
-        }
-        return Some(values);
+    let list = values(sh, param, key);
+    if !is_list(param) {
+        let Some(value) = list.first() else { return Some(list) };
+        let at = array::position(offset, value.len()).filter(|at| *at <= value.len());
+        let Some(at) = at else { return Some(vec![Cow::default()]) };
+        let end = match length {
+            Some(length @ ..0) => array::position(length, value.len())?,
+            Some(length) => at.saturating_add(usize::try_from(length).ok()?).min(value.len()),
+            None => value.len(),
+        };
+        return Some(vec![Cow::Owned(value.get(at..end)?.to_vec())]);
     }
+    let list = list.into_iter();
     let count = length.map_or(Some(usize::MAX), |length| usize::try_from(length).ok())?;
-    let list = values(sh, param, None).into_iter();
     let items: Vec<(usize, Cow<'_, [u8]>)> =
         match sh.vars.get(param.name.as_bytes()).and_then(|var| var.value.as_ref()) {
             Some(Value::Indexed(items)) => items.keys().copied().zip(list).collect(),
             Some(Value::Scalar(_)) => std::iter::once(0).zip(list).collect(),
             // As in bash, the first item of an associative array is also at 0.
-            _ if is_list(param) => (1..).zip(list).collect(),
+            _ if param.subscript.is_some() => (1..).zip(list).collect(),
             _ => (0..).zip(std::iter::once(Cow::from(sh.name.as_slice())).chain(list)).collect(),
         };
     let end = items.last().map_or(0, |(last, _)| last + 1);

@@ -2,14 +2,15 @@
 
 use std::fs::File;
 use std::io::{self, Read};
-use std::os::fd::{AsFd, AsRawFd};
+use std::os::fd::{AsFd, AsRawFd, OwnedFd, RawFd};
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 
-use psh_syntax::Program;
+use psh_syntax::{Program, RedirectOp};
 
 use crate::builtin::trap;
 use crate::exec::{is_lone_list, run_list};
+use crate::redir;
 use crate::script::run_text;
 use crate::shell::{Flow, Shell, report};
 use crate::sys::{self, Group, Waited};
@@ -25,10 +26,32 @@ pub(crate) fn output(
     (program, again): (&Program, Option<&str>),
 ) -> Result<Vec<u8>, Flow> {
     let (read, write) = sys::pipe().or_else(|err| fail(src, offset, "pipe", &err))?;
-    let read_raw = read.as_raw_fd();
-    let started = sys::spawn(None, || {
-        sys::close(read_raw);
-        if let Err(err) = sys::move_fd(write, 1) {
+    let started = start(sh, src, offset, (program, again), (write, 1), read.as_raw_fd());
+    let child = started.or_else(|err| fail(src, offset, "fork", &err))?;
+    // The parent reads to the end before it waits: a child that fills the pipe would block.
+    let mut bytes = Vec::new();
+    let read_result = File::from(read).read_to_end(&mut bytes);
+    let status = sys::wait(&child).or_else(|err| fail(src, offset, "wait", &err))?;
+    read_result.or_else(|err| fail(src, offset, "read", &err))?;
+    sh.subst_status = status;
+    let end = bytes.iter().rposition(|&b| b != b'\n').map_or(0, |last| last + 1);
+    bytes.truncate(end);
+    Ok(bytes)
+}
+
+/// Starts `program` in a child, as [`output`] does. The child has the pipe end `end` at the number
+/// `target`, and closes the other end `other`.
+fn start(
+    sh: &mut Shell,
+    src: &str,
+    offset: usize,
+    (program, again): (&Program, Option<&str>),
+    (end, target): (OwnedFd, RawFd),
+    other: RawFd,
+) -> io::Result<sys::Child> {
+    sys::spawn(None, || {
+        sys::close(other);
+        if let Err(err) = sys::move_fd(end, target) {
             report(src, offset, format_args!("pipe: {}", sys::error_text(&err)));
             return 2;
         }
@@ -40,17 +63,34 @@ pub(crate) fn output(
             sh.exec_last = matches!(program.commands.as_slice(), [list] if is_lone_list(list));
             program.commands.iter().try_fold(0, |_, list| run_list(sh, src, list))
         })
+    })
+}
+
+/// Starts `program` in a child and gives the name of a pipe from it (`Input`) or to it. The shell
+/// closes its end when the command that has the name ends.
+pub(crate) fn process(
+    sh: &mut Shell,
+    src: &str,
+    offset: usize,
+    op: RedirectOp,
+    program: (&Program, Option<&str>),
+) -> Result<Vec<u8>, Flow> {
+    if sh.options.posix {
+        report(src, offset, "process substitution is off in posix mode");
+        return Err(Flow::Fatal(2));
+    }
+    let (read, write) = sys::pipe().or_else(|err| fail(src, offset, "pipe", &err))?;
+    let (own, end) = if op == RedirectOp::Input { (read, (write, 1)) } else { (write, (read, 0)) };
+    let started = redir::high(own).and_then(|own| {
+        let fd = own.as_raw_fd();
+        let child = start(sh, src, offset, program, end, fd)?;
+        sh.process_pids.push(child.id());
+        // Not close-on-exec, so that the command can open the name.
+        sys::move_fd(own, fd)?;
+        sh.process_fds.push(fd);
+        Ok(format!("/dev/fd/{fd}").into_bytes())
     });
-    let child = started.or_else(|err| fail(src, offset, "fork", &err))?;
-    // The parent reads to the end before it waits: a child that fills the pipe would block.
-    let mut bytes = Vec::new();
-    let read_result = File::from(read).read_to_end(&mut bytes);
-    let status = sys::wait(&child).or_else(|err| fail(src, offset, "wait", &err))?;
-    read_result.or_else(|err| fail(src, offset, "read", &err))?;
-    sh.subst_status = status;
-    let end = bytes.iter().rposition(|&b| b != b'\n').map_or(0, |last| last + 1);
-    bytes.truncate(end);
-    Ok(bytes)
+    started.or_else(|err| fail(src, offset, "fork", &err))
 }
 
 /// The output of `code`, which runs in a child with a process group of its own. A SIGINT that the

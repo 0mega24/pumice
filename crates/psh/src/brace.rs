@@ -14,8 +14,17 @@ const LIMIT: usize = 1 << 24;
 
 const MAX_DEPTH: usize = 100;
 
-/// The expansion is past a limit.
-struct TooLarge;
+/// The parts of each word. `None` in the functions below is an expansion that is past a limit.
+type Words = Vec<Vec<WordPart>>;
+
+/// The fields of `word` after brace expansion and the other expansions.
+pub(crate) fn fields(sh: &mut Shell, src: &str, word: &Word) -> Result<Vec<Vec<u8>>, Flow> {
+    let mut fields = Vec::new();
+    for word in words(sh, src, word)?.iter() {
+        fields.extend(expand_word(sh, src, word, Mode::Fields)?.into_iter().map(Field::into_bytes));
+    }
+    Ok(fields)
+}
 
 /// The words that the braces in `word` give: `{a,b}` and `{1..5}`. A group with no comma and no
 /// range stays text.
@@ -27,58 +36,45 @@ pub(crate) fn words<'a>(sh: &Shell, src: &str, word: &'a Word) -> Result<Cow<'a,
     let mut units = Vec::new();
     for part in &word.parts {
         match part {
-            WordPart::Literal(span, text) => {
-                units.extend(text.chars().map(|c| WordPart::Literal(*span, c.to_string())));
-            }
+            WordPart::Literal(_, text) => units.extend(text.chars().map(literal)),
             _ => units.push(part.clone()),
         }
     }
-    if let Ok(all) = expand(&units, LIMIT / units.len().max(1), 0) {
+    if let Some(all) = expand(&units, LIMIT / units.len().max(1), 0) {
         return Ok(all.into_iter().map(|parts| Word { span: word.span, parts }).collect());
     }
     report(src, word.span.start, "brace expansion: too many words or too deep");
     Err(Flow::Fatal(2))
 }
 
-/// The fields of `word` after brace expansion and the other expansions.
-pub(crate) fn fields(sh: &mut Shell, src: &str, word: &Word) -> Result<Vec<Vec<u8>>, Flow> {
-    let mut fields = Vec::new();
-    for word in words(sh, src, word)?.iter() {
-        fields.extend(expand_word(sh, src, word, Mode::Fields)?.into_iter().map(Field::into_bytes));
-    }
-    Ok(fields)
+fn literal(text: impl ToString) -> WordPart {
+    WordPart::Literal(Span::default(), text.to_string())
 }
 
 /// The words of `units`, where each character of a literal text is a part.
-fn expand(units: &[WordPart], limit: usize, depth: usize) -> Result<Vec<Vec<WordPart>>, TooLarge> {
-    if depth > MAX_DEPTH {
-        return Err(TooLarge);
-    }
+fn expand(units: &[WordPart], limit: usize, depth: usize) -> Option<Words> {
     let groups = groups(units);
     let mut words = vec![Vec::new()];
     let mut at = 0;
     while let Some(unit) = units.get(at) {
-        let group = match groups.get(&at) {
-            Some(cuts) => alternatives(units, cuts, limit, depth)?.zip(cuts.last()),
-            None => None,
-        };
-        if let Some((tails, end)) = group {
-            at = *end;
-            if words.len().saturating_mul(tails.len()) > limit {
-                return Err(TooLarge);
-            }
+        let cuts = groups.get(&at).map_or(&[][..], Vec::as_slice);
+        let tails = alternatives(units, cuts, limit, depth)?;
+        if tails.is_empty() {
+            words.iter_mut().for_each(|word| push(word, unit));
+        } else if words.len().saturating_mul(tails.len()) > limit {
+            return None;
+        } else {
+            at = cuts.last().copied().unwrap_or(at);
             let joined = |head: &Vec<WordPart>, tail: &Vec<WordPart>| {
                 let mut word = head.clone();
                 tail.iter().for_each(|part| push(&mut word, part));
                 word
             };
             words = words.iter().flat_map(|head| tails.iter().map(|t| joined(head, t))).collect();
-        } else {
-            words.iter_mut().for_each(|word| push(word, unit));
         }
         at += 1;
     }
-    Ok(words)
+    Some(words)
 }
 
 /// Literal texts join, so that a tilde-prefix is one text.
@@ -109,66 +105,51 @@ fn groups(units: &[WordPart]) -> HashMap<usize, Vec<usize>> {
     groups
 }
 
-/// The words of the group at `cuts`, or `None` when it stays text.
-fn alternatives(
-    units: &[WordPart],
-    cuts: &[usize],
-    limit: usize,
-    depth: usize,
-) -> Result<Option<Vec<Vec<WordPart>>>, TooLarge> {
-    let mut items = cuts.windows(2).filter_map(|cut| match cut {
-        [start, end] => units.get(start + 1..*end),
-        _ => None,
-    });
-    if cuts.len() == 2 {
-        return items.next().map_or(Ok(None), |item| range(item, limit));
-    }
+/// The words of the group at `cuts`: none when it stays text.
+fn alternatives(units: &[WordPart], cuts: &[usize], limit: usize, depth: usize) -> Option<Words> {
     let mut words = Vec::new();
-    for item in items {
+    for cut in cuts.windows(2) {
+        let [start, end] = cut else { continue };
+        let item = units.get(start + 1..*end).filter(|_| depth < MAX_DEPTH)?;
+        if cuts.len() == 2 {
+            return range(item, limit);
+        }
         words.extend(expand(item, limit, depth + 1)?);
     }
-    Ok(Some(words))
+    Some(words)
 }
 
 /// `first..last` or `first..last..step`, of numbers or letters. The sign of the step has no effect.
 /// A leading zero pads each number to the longer text.
-fn range(units: &[WordPart], limit: usize) -> Result<Option<Vec<Vec<WordPart>>>, TooLarge> {
-    let literal = units.iter().map(|unit| match unit {
-        WordPart::Literal(_, text) => Some(text.as_str()),
-        _ => None,
+fn range(units: &[WordPart], limit: usize) -> Option<Words> {
+    let texts = units.iter().map(|unit| match unit {
+        WordPart::Literal(_, text) => text.as_str(),
+        _ => "", // the group is then no range: these parts are between its characters
     });
-    let Some(text) = literal.collect::<Option<String>>() else { return Ok(None) };
-    let items: Vec<&str> = text.split("..").collect();
-    let (first, last, step) = match items.as_slice() {
-        [first, last] => (*first, *last, Ok(1)),
-        [first, last, step] => (*first, *last, step.parse::<i64>()),
-        _ => return Ok(None),
-    };
+    let text: String = texts.collect();
+    let mut items = text.splitn(3, "..");
+    let (first, last) = (items.next()?, items.next().unwrap_or_default());
     let letter = |text: &str| match text.as_bytes() {
         [b] if b.is_ascii_alphabetic() => Some(i64::from(*b)),
         _ => None,
     };
     let numbers = first.parse::<i64>().ok().zip(last.parse::<i64>().ok());
     let ends = numbers.or_else(|| letter(first).zip(letter(last)));
-    let (Some((from, to)), Ok(step)) = (ends, step) else { return Ok(None) };
-    let step = step.unsigned_abs().max(1);
-    let count = from.abs_diff(to) / step;
-    if usize::try_from(count).map_or(true, |count| count >= limit) {
-        return Err(TooLarge);
-    }
-    let padded = |text: &str| {
-        let digits = text.trim_start_matches('-');
-        digits.len() > 1 && digits.starts_with('0')
+    let (Some((from, to)), Ok(step)) = (ends, items.next().unwrap_or("1").parse::<i64>()) else {
+        return Some(Vec::new());
     };
+    let step = step.unsigned_abs().max(1);
+    let count = usize::try_from(from.abs_diff(to) / step).ok().filter(|count| *count < limit)?;
+    let padded = |t: &str| matches!(t.trim_start_matches('-').as_bytes(), [b'0', _, ..]);
     let width = if padded(first) || padded(last) { first.len().max(last.len()) } else { 0 };
-    let word = |index: u64| {
-        let distance = i128::from(index) * i128::from(step);
+    let word = |distance: i128| {
         let value = i128::from(from) + if from <= to { distance } else { -distance };
         let letter = u32::try_from(value).ok().and_then(char::from_u32);
         vec![match letter.filter(|_| numbers.is_none()) {
             Some(letter) => WordPart::Escaped(Span::default(), letter),
-            None => WordPart::Literal(Span::default(), format!("{value:0width$}")),
+            None => literal(format_args!("{value:0width$}")),
         }]
     };
-    Ok(Some((0..=count).map(word).collect()))
+    let distances = (0..).step_by(usize::try_from(step).ok()?);
+    Some(distances.take(count + 1).map(word).collect())
 }

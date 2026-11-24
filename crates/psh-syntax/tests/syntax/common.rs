@@ -385,6 +385,11 @@ impl Printer {
                 self.mark("cs", *span);
                 group("cs", Some(self.program(program)).filter(|p| !p.is_empty()))
             }
+            WordPart::ProcessSubstitution(span, op, program) => {
+                self.mark("ps", *span);
+                let head = if *op == RedirectOp::Input { "ps<" } else { "ps>" };
+                group(head, [self.program(program)])
+            }
             WordPart::Backquoted(b) => {
                 self.mark("bq", b.span);
                 self.in_backquote += 1;

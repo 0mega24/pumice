@@ -118,6 +118,9 @@ impl Parser<'_> {
 
     /// A redirection at the position, or `None` when none starts there (XCU 2.7).
     pub(super) fn redirect(&mut self) -> PResult<Option<Redirect>> {
+        if self.at_process_substitution() {
+            return Ok(None);
+        }
         let start = self.pos;
         let fd = match self.peek_io_number() {
             Some(digits) => {

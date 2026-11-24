@@ -314,7 +314,8 @@ pub struct Word {
 
 /// One part of a [`Word`]. `Literal` text has its line continuations removed. `DollarSingleQuoted`
 /// is the text between `$'` and `'`, with the escape sequences not yet decoded (XCU 2.2.4).
-/// `Arithmetic` is `$((..))` with the text between the parentheses.
+/// `Arithmetic` is `$((..))` with the text between the parentheses. `ProcessSubstitution` is `<(..)`
+/// (`Input`) or `>(..)` (`Output`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WordPart {
     Literal(Span, String),
@@ -324,6 +325,7 @@ pub enum WordPart {
     DoubleQuoted(Span, Vec<WordPart>),
     Parameter(Parameter),
     CommandSubstitution(Span, Program),
+    ProcessSubstitution(Span, RedirectOp, Program),
     Backquoted(Backquoted),
     Arithmetic(Span, String),
 }
@@ -394,19 +396,13 @@ pub enum Modifier {
     Slice { offset: Word, length: Option<Word> },
 }
 
-/// The matches that a [`Modifier::Replace`] replaces.
+/// The matches that a [`Modifier::Replace`] replaces: the first one (`/`), all (`//`), or one at the
+/// start (`/#`) or the end (`/%`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReplacePlace {
-    /// `/`: the first one.
     First,
-
-    /// `//`
     All,
-
-    /// `/#`: one at the start.
     Start,
-
-    /// `/%`: one at the end.
     End,
 }
 

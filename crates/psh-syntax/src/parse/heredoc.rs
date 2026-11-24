@@ -41,6 +41,7 @@ fn delimiter_text(src: &str, parts: &[WordPart], out: &mut String) {
             WordPart::DoubleQuoted(_, inner) => delimiter_text(src, inner, out),
             other @ (WordPart::Parameter(_)
             | WordPart::CommandSubstitution(..)
+            | WordPart::ProcessSubstitution(..)
             | WordPart::Backquoted(_)
             | WordPart::Arithmetic(..)) => {
                 let span = other.span();
@@ -393,7 +394,8 @@ fn fill_assignment(assignment: &mut Assignment, bodies: &mut Bodies) {
 fn fill_word_parts(parts: &mut [WordPart], bodies: &mut Bodies) {
     for part in parts {
         match part {
-            WordPart::CommandSubstitution(_, Program { commands, .. }) => {
+            WordPart::CommandSubstitution(_, Program { commands, .. })
+            | WordPart::ProcessSubstitution(_, _, Program { commands, .. }) => {
                 for list in commands {
                     fill_list(list, bodies);
                 }
@@ -403,17 +405,15 @@ fn fill_word_parts(parts: &mut [WordPart], bodies: &mut Bodies) {
                 if let Some(Subscript::Word(word)) = &mut parameter.subscript {
                     fill_word(word, bodies);
                 }
-                match &mut parameter.modifier {
-                    Modifier::Op { word, .. }
-                    | Modifier::Case { pattern: word, .. }
-                    | Modifier::Slice { offset: word, length: None } => fill_word(word, bodies),
-                    Modifier::Replace { pattern: first, text: second, .. }
-                    | Modifier::Slice { offset: first, length: Some(second) } => {
-                        fill_word(first, bodies);
-                        fill_word(second, bodies);
+                let words = match &mut parameter.modifier {
+                    Modifier::Op { word, .. } | Modifier::Case { pattern: word, .. } => {
+                        [Some(word), None]
                     }
-                    Modifier::Plain | Modifier::Length | Modifier::Keys => {}
-                }
+                    Modifier::Replace { pattern, text, .. } => [Some(pattern), Some(text)],
+                    Modifier::Slice { offset, length } => [Some(offset), length.as_mut()],
+                    Modifier::Plain | Modifier::Length | Modifier::Keys => [None, None],
+                };
+                words.into_iter().flatten().for_each(|word| fill_word(word, bodies));
             }
             WordPart::Literal(..)
             | WordPart::Escaped(..)

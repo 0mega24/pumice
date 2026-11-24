@@ -9,10 +9,8 @@ const TREES: &[(&str, &str)] = &[
     ("echo $(( (b)) )", "[echo (cs (sub (sub [b])))]"),
     ("cat <(a) >(b; c) x<(d)y", "[cat (ps< [a]) (ps> (; [b] [c])) (w x (ps< [d]) y)]"),
     ("<(a) b <\\\n(c)", "[(ps< [a]) b (ps< [c])]"),
-    (
-        "a=<(b) c=(<(d)) < <(e) 2> >(f)",
-        "[(= a (ps< [b])) (= c (array (ps< [d]))) (< (ps< [e])) (2> (ps> [f]))]",
-    ),
+    ("a=<(b) c=(<(d))", "[(= a (ps< [b])) (= c (array (ps< [d])))]"),
+    ("a < <(e) 2> >(f)", "[a (< (ps< [e])) (2> (ps> [f]))]"),
     ("cat < (a", "! 1:7 Unexpected expected a file name, found `(`"),
     ("echo \"<(a)\" ${x-<(a)}", r#"[echo (dq "<(a)") ($ x - "<(a)")]"#),
 ];

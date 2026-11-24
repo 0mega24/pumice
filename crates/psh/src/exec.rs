@@ -131,10 +131,15 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> E
         let text = src.get(pipeline.span.start..pipeline.span.end).unwrap_or_default();
         text.clone_into(&mut sh.job_text);
     }
-    let status = with_errexit_ignored(sh, ignored, |sh| match pipeline.commands.as_slice() {
+    let outer = sh.process_fds.len();
+    let result = with_errexit_ignored(sh, ignored, |sh| match pipeline.commands.as_slice() {
         [command] => run_command(sh, src, command),
         commands => Ok(run_children(sh, src, commands)),
-    })?;
+    });
+    // The names of process substitutions end with their command.
+    sh.process_fds.drain(outer..).for_each(sys::close);
+    sh.process_pids.retain(|&pid| sys::wait_pid(pid, false, false) == sys::Waited::Running);
+    let status = result?;
     sh.status = if pipeline.negated { u8::from(status == 0) } else { status };
     trap::run_pending(sh)?;
     // The other compound commands end with the status of a command inside them, which was checked.
@@ -562,7 +567,7 @@ fn run_nameless(
 fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     let last = std::mem::take(&mut sh.exec_last);
     sh.subst_status = 0;
-    // Counting lines only for a command that names LINENO, or can do it indirectly, keeps the run loop linear.
+    // Only a command that can read LINENO counts lines, which keeps the run loop linear.
     if let Some(text) = src.get(simple.span.start..simple.span.end)
         && (text.contains("LINENO") || text.contains("${!"))
     {

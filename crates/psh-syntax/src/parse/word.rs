@@ -43,6 +43,7 @@ impl WordPart {
             | Self::DollarSingleQuoted(span, _)
             | Self::DoubleQuoted(span, _)
             | Self::CommandSubstitution(span, _)
+            | Self::ProcessSubstitution(span, ..)
             | Self::Arithmetic(span, _) => *span,
             Self::Parameter(p) => p.span,
             Self::Backquoted(b) => b.span,
@@ -102,7 +103,7 @@ impl Parser<'_> {
             let before = self.pos;
             let Some(c) = self.peek_raw() else { break };
             let ends = match mode {
-                WordMode::Unquoted => is_delimiter(c),
+                WordMode::Unquoted => is_delimiter(c) && !self.at_process_substitution(),
                 WordMode::Subscript => c == ']' && depth == 0,
                 WordMode::ReplacePattern => c == '}' || (c == '/' && before > start),
                 WordMode::Slice => c == '}' || (c == ':' && depth == 0),
@@ -128,6 +129,7 @@ impl Parser<'_> {
                 '\'' => mode != WordMode::QuotedBrace,
                 '$' => self.peek_dollar(mode.in_double_quotes()).is_some(),
                 '"' | '`' => true,
+                '<' | '>' => mode == WordMode::Unquoted,
                 _ => false,
             };
             if !special {
@@ -141,6 +143,7 @@ impl Parser<'_> {
                 '\'' => self.single_quoted()?,
                 '"' => self.double_quoted()?,
                 '`' => self.backquoted(mode.in_double_quotes())?,
+                '<' | '>' => self.command_substitution()?,
                 _ => self.dollar(mode.in_double_quotes())?,
             };
             parts.push(part);
