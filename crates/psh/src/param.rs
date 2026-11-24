@@ -128,22 +128,8 @@ fn expand_target(
             };
             values(sh, param, key.as_ref()).into_iter().map(cut).collect()
         }
-        Modifier::Case { upper, all, pattern } => {
-            let matcher = Pattern::new(&expand_single(sh, src, pattern)?);
-            let values = values(sh, param, key.as_ref()).into_iter();
-            values.map(|value| Cow::Owned(change_case(&matcher, &value, *upper, *all))).collect()
-        }
-        Modifier::Replace { place, pattern, text } => {
-            let matcher = Pattern::new(&expand_single(sh, src, pattern)?);
-            let by = expand_single(sh, src, text)?;
-            let values = values(sh, param, key.as_ref()).into_iter();
-            values.map(|value| Cow::Owned(replace(&matcher, &value, *place, &by))).collect()
-        }
-        Modifier::Slice { offset, length } => {
-            let offset = array::number(sh, src, offset)?;
-            let length = length.as_ref().map(|word| array::number(sh, src, word)).transpose()?;
-            let part = slice(sh, (param, key.as_ref()), offset, length);
-            part.map_or_else(|| fail(src, param, "substring expression < 0"), Ok)?
+        Modifier::Case { .. } | Modifier::Replace { .. } | Modifier::Slice { .. } => {
+            changed(sh, src, param, key.as_ref())?
         }
         Modifier::Op { op, colon, word } => {
             let found = values(sh, param, key.as_ref());
@@ -200,6 +186,34 @@ fn expand_target(
     Ok(())
 }
 
+/// The values of a form that changes them. They come first: an operand, which can have an effect,
+/// does not change them, and does not run for an unset one.
+fn changed(
+    sh: &mut Shell,
+    src: &str,
+    param: &Parameter,
+    key: Option<&Key>,
+) -> Result<Vec<Cow<'static, [u8]>>, Flow> {
+    let found: Vec<_> = values(sh, param, key).into_iter().map(Cow::into_owned).collect();
+    let found = match &param.modifier {
+        _ if found.is_empty() => found,
+        Modifier::Case { upper, all, pattern } => {
+            let matcher = Pattern::new(&expand_single(sh, src, pattern)?);
+            found.iter().map(|value| change_case(&matcher, value, *upper, *all)).collect()
+        }
+        Modifier::Replace { place, pattern, text } => {
+            let matcher = Pattern::new(&expand_single(sh, src, pattern)?);
+            let by = expand_single(sh, src, text)?;
+            found.iter().map(|value| replace(&matcher, value, *place, &by)).collect()
+        }
+        Modifier::Slice { offset, length } => {
+            slice(sh, src, (param, found), (offset, length.as_ref()))?
+        }
+        Modifier::Plain | Modifier::Length | Modifier::Keys | Modifier::Op { .. } => found,
+    };
+    Ok(found.into_iter().map(Cow::Owned).collect())
+}
+
 /// True for `${a[@]}` and `${a[*]}`, and for `$@` and `$*` in the forms that give the result for each
 /// one. The other forms of these use the joined value of `Shell::param`.
 fn is_list(param: &Parameter) -> bool {
@@ -227,7 +241,12 @@ fn values<'a>(sh: &'a Shell, param: &Parameter, key: Option<&Key>) -> Vec<Cow<'a
     let name = param.name.as_bytes();
     let flags = !param.flags().is_empty();
     if matches!(name, b"@" | b"*") && (flags || is_list(param)) {
-        return sh.positional.iter().map(|arg| Cow::Borrowed(arg.as_slice())).collect();
+        let zero = matches!(param.modifier, Modifier::Slice { .. }).then_some(&sh.name);
+        return zero
+            .into_iter()
+            .chain(&sh.positional)
+            .map(|arg| Cow::from(arg.as_slice()))
+            .collect();
     }
     let array = param.subscript.is_none() && flags && sh.vars.contains_key(name);
     if param.subscript.is_none() && !array {
@@ -505,38 +524,40 @@ fn push_replacement(out: &mut Vec<u8>, text: &Field, matched: &[u8]) {
     }
 }
 
-/// The slice of `param`: of the text of a scalar, or of the elements of a list, by index. `None`
-/// when `length` ends it before its start.
-fn slice<'a>(
-    sh: &'a Shell,
-    (param, key): (&Parameter, Option<&Key>),
-    offset: i64,
-    length: Option<i64>,
-) -> Option<Vec<Cow<'a, [u8]>>> {
-    let list = values(sh, param, key);
-    if !is_list(param) {
-        let Some(value) = list.first() else { return Some(list) };
-        let at = array::position(offset, value.len()).filter(|at| *at <= value.len());
-        let Some(at) = at else { return Some(vec![Cow::default()]) };
-        let end = match length {
-            Some(length @ ..0) => array::position(length, value.len())?,
-            Some(length) => at.saturating_add(usize::try_from(length).ok()?).min(value.len()),
-            None => value.len(),
-        };
-        return Some(vec![Cow::Owned(value.get(at..end)?.to_vec())]);
+/// The slice of the values `found` of `param`: of the text of a scalar, or of the elements of a list,
+/// by index. A start after the end gives nothing, and the length is then not evaluated.
+fn slice(
+    sh: &mut Shell,
+    src: &str,
+    (param, found): (&Parameter, Vec<Vec<u8>>),
+    (offset, length): (&Word, Option<&Word>),
+) -> Result<Vec<Vec<u8>>, Flow> {
+    let list = is_list(param);
+    let positional = list && param.subscript.is_none();
+    let indexes: Vec<usize> = match sh.vars.get(param.name.as_bytes()).map(|var| &var.value) {
+        Some(Some(Value::Indexed(items))) if list => items.keys().copied().collect(),
+        // As in bash, the first item of an associative array is also at 0.
+        _ => (usize::from(list && !positional)..).take(found.len()).collect(),
+    };
+    let text = found.first().map_or(0, Vec::len);
+    let end = if list { indexes.last().map_or(0, |last| last + 1) } else { text };
+    let start = array::position(array::number(sh, src, offset)?, end);
+    let limit = end + usize::from(!list || positional);
+    let Some(start) = start.filter(|start| *start < limit) else {
+        return Ok(if list { Vec::new() } else { vec![Vec::new()] });
+    };
+    let length = length.map(|word| array::number(sh, src, word)).transpose()?;
+    let count = length.map_or(Some(usize::MAX), |length| usize::try_from(length).ok());
+    if list {
+        let Some(count) = count else { return fail(src, param, "substring expression < 0") };
+        let from = indexes.into_iter().zip(found).filter(|(index, _)| *index >= start);
+        return Ok(from.take(count).map(|(_, value)| value).collect());
     }
-    let list = list.into_iter();
-    let count = length.map_or(Some(usize::MAX), |length| usize::try_from(length).ok())?;
-    let items: Vec<(usize, Cow<'_, [u8]>)> =
-        match sh.vars.get(param.name.as_bytes()).and_then(|var| var.value.as_ref()) {
-            Some(Value::Indexed(items)) => items.keys().copied().zip(list).collect(),
-            Some(Value::Scalar(_)) => std::iter::once(0).zip(list).collect(),
-            // As in bash, the first item of an associative array is also at 0.
-            _ if param.subscript.is_some() => (1..).zip(list).collect(),
-            _ => (0..).zip(std::iter::once(Cow::from(sh.name.as_slice())).chain(list)).collect(),
-        };
-    let end = items.last().map_or(0, |(last, _)| last + 1);
-    let start = array::position(offset, end).unwrap_or(usize::MAX);
-    let from = items.into_iter().filter(|(index, _)| *index >= start);
-    Some(from.take(count).map(|(_, value)| value).collect())
+    let stop = count.map(|count| start.saturating_add(count).min(end));
+    let stop = stop.or_else(|| array::position(length?, end)).unwrap_or(0);
+    let part = found.first().and_then(|value| value.get(start..stop));
+    part.map_or_else(
+        || fail(src, param, "substring expression < 0"),
+        |part| Ok(vec![part.to_vec()]),
+    )
 }
