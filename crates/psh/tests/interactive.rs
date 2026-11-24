@@ -620,6 +620,36 @@ const LUA_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // `psh.command`: operands, stdin, the status, a pipeline, a redirection, an error, and a function
+    // of the same name wins.
+    (
+        "psh.command('hi', function(a) io.write('hi ', table.concat(a, ','), ' ', io.read('l'), '\\n') return 3 end)\n\
+         psh.command('up', function() io.write(io.read('a'):upper()) end)\n\
+         psh.command('bad', function() error('oops') end)\n\
+         psh.command('f', function() print('lua') end)",
+        &[
+            ("", "$ "),
+            ("echo in | hi a b; echo s$?\r", "\r\nhi a,b in\r\ns3\r\n"),
+            ("echo abc | up | cat; up </dev/null >o; echo s$?\r", "\r\nABC\r\ns0\r\n"),
+            ("bad; echo s$?\r", "config.lua:3: oops\r\ns1\r\n"),
+            ("f() { echo func; }; f\r", "\r\nfunc\r\n"),
+        ],
+        0,
+    ),
+    // `psh.abbr`: at Space and at Enter, in command position only unless `anywhere`; history keeps
+    // the expanded line.
+    (
+        "psh.abbr('gs', 'echo status')\npsh.abbr('X', 'any', { anywhere = true })",
+        &[
+            ("", "$ "),
+            ("gs x\r", "\r\nstatus x\r\n"),
+            ("gs\r", "\r\nstatus\r\n"),
+            ("echo gs\r", "\r\ngs\r\n"),
+            ("echo X\r", "\r\nany\r\n"),
+            ("fc -ln -1\r", "echo any"),
+        ],
+        0,
+    ),
 ];
 
 #[test]

@@ -19,7 +19,7 @@ use crate::expand::{Mode, expand, expand_assignment, expand_body, expand_single}
 use crate::field::Field;
 use crate::pattern::Pattern;
 use crate::shell::{Exec, Flow, Function, Shell, Var, child_status, is_name, report};
-use crate::{redir, script, sys};
+use crate::{lua, redir, script, sys};
 
 /// Runs the and-or lists of `list` in order (XCU 2.9.3).
 pub(crate) fn run_list(sh: &mut Shell, src: &str, list: &List) -> Exec {
@@ -271,6 +271,7 @@ fn hash_commands(sh: &mut Shell, body: &CompoundCommand) {
                     if let Some([WordPart::Literal(_, name)]) = name.map(Vec::as_slice)
                         && Builtin::find(name.as_bytes()).is_none()
                         && !sh.functions.contains_key(name.as_bytes())
+                        && !sh.commands.contains(name.as_bytes())
                     {
                         drop(search(sh, name.as_bytes()));
                     }
@@ -610,13 +611,17 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         });
     }
     let function = sh.functions.get(name).map(Rc::clone);
-    if function.is_some() || builtin.is_some() {
+    let lua_command = function.is_none() && sh.commands.contains(name);
+    if function.is_some() || lua_command || builtin.is_some() {
         // The redirections happen before the assignments of a function or built-in.
         return redir::with_saved(sh, src, &redirects, false, |sh| {
             let saved = assign_temporary(sh, src, &assignments)?;
             trace(sh, &assignments, &argv);
             let result = match (&function, builtin) {
                 (Some(function), _) => call(sh, function, argv.get(1..).unwrap_or_default()),
+                (None, _) if lua_command => {
+                    lua::command(sh, name, argv.get(1..).unwrap_or_default())
+                }
                 (None, Some(builtin)) => builtin.run(sh, src, offset, &argv),
                 (None, None) => Ok(0),
             };
