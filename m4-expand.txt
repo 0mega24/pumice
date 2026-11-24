@@ -1,4 +1,4 @@
-
+>
 
 
 
@@ -698,8 +698,8 @@ a1 a2 a3 b1 b2 b3 01 04 07 10
 psh> v=banana; echo ${v//a/b} ${v/%a/!} ${v:1:2} ${v^^}
 bbnbnb banan! an BANANA
 psh> name=v; echo ${!name}
-
-
+banana
+psh>
 
 
 
