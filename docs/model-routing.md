@@ -81,3 +81,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-23 | 0031 harness leak, dev-02 | Claude Sonnet medium | accepted after 1 review fix; ~15 shell lines | 1 (orchestrator) |
 | 2026-11-23 | 0033 vi rest, dev-02 | Claude Opus high | accepted after review fixes; +154 src (budget 150) | 1 (review: 2 medium) |
 | 2026-11-23 | PR 17 review | Codex sol medium | 2 findings marked high and critical (v quoting, . after u), medium in fact, fixed | - |
+| 2026-11-24 | 0034 C1 Lua core, dev-02 | Claude Opus high | accepted after review fixes; +404 src (budget 450); 2 bench limits changed by the user | 1 (review: 3 medium) |
+| 2026-11-24 | PR 20 review | Codex sol medium | 3 passes (stop at first critical): 1 withdrawn (--pure lua), 3 medium, fixed | - |
