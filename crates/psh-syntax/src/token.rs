@@ -51,7 +51,8 @@ pub enum TokenKind {
     /// The digits of an `IO_NUMBER` before a redirection operator.
     IoNumber,
 
-    /// The `name=` part of an assignment word.
+    /// The `name=` part of an assignment word, also its `name[` and `]=`, and the parentheses of an
+    /// array literal.
     AssignmentName,
 
     /// Unquoted literal text of a word.

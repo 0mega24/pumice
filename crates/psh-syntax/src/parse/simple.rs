@@ -4,14 +4,19 @@ use crate::parse::span_of;
 use crate::parse::word::{WordMode, word_from_parts};
 use crate::token::{Span, TokenKind};
 use crate::tree::{
-    Assignment, Command, Redirect, RedirectKind, RedirectOp, SimpleCommand, SimpleItem,
+    ArrayItem, Assignment, AssignmentValue, Command, Redirect, RedirectKind, RedirectOp,
+    SimpleCommand, SimpleItem, Word, WordPart,
 };
+
+/// The commands whose operands can be assignments (0008).
+const DECLARATIONS: [&str; 5] = ["declare", "typeset", "local", "export", "readonly"];
 
 impl Parser<'_> {
     pub(super) fn simple_command(&mut self) -> PResult<Command> {
         let start = self.pos;
         let mut items = Vec::new();
         let mut command_name = false;
+        let mut assignments = true;
         loop {
             self.skip_space();
             let before = self.pos;
@@ -20,7 +25,7 @@ impl Parser<'_> {
                 self.progress(before)?;
                 continue;
             }
-            if !command_name && let Some(assignment) = self.assignment()? {
+            if assignments && let Some(assignment) = self.assignment()? {
                 items.push(SimpleItem::Assignment(assignment));
                 self.progress(before)?;
                 continue;
@@ -33,7 +38,10 @@ impl Parser<'_> {
                     return self.function_definition(word).map(Command::Function);
                 }
             }
-            command_name = true;
+            if !command_name {
+                assignments = is_declaration(&word);
+                command_name = true;
+            }
             items.push(SimpleItem::Word(word));
             self.progress(before)?;
         }
@@ -48,11 +56,60 @@ impl Parser<'_> {
         let Some(name) = self.peek_assignment_name() else {
             return Ok(None);
         };
-        let span = self.consume(TokenKind::AssignmentName, name.len() + 1);
-        let value_start = self.pos;
-        let parts = self.word_parts(WordMode::Unquoted)?;
-        let value = word_from_parts(value_start, parts);
-        Ok(Some(Assignment { span: span_of(span.start, value.span.end), name, value }))
+        self.skip_continuations();
+        let start = self.pos;
+        let (subscript, append) = self.assignment_target(name.len())?;
+        let (value, end) = if self.cooked().next() == Some('(') {
+            (AssignmentValue::Array(self.array_literal()?), self.pos)
+        } else {
+            let value_start = self.pos;
+            let parts = self.word_parts(WordMode::Unquoted)?;
+            let word = word_from_parts(value_start, parts);
+            let end = word.span.end;
+            (AssignmentValue::Word(word), end)
+        };
+        Ok(Some(Assignment { span: span_of(start, end), name, subscript, append, value }))
+    }
+
+    /// Consumes a name of `name_len` characters, its subscript and the `=` or `+=`. Gives the
+    /// subscript and whether the operator is `+=`.
+    fn assignment_target(&mut self, name_len: usize) -> PResult<(Option<Word>, bool)> {
+        let (subscript, before) = if self.cooked().nth(name_len) == Some('[') {
+            self.consume(TokenKind::AssignmentName, name_len + 1);
+            (Some(self.subscript()?), 1)
+        } else {
+            (None, name_len)
+        };
+        let ahead: String = self.cooked().skip(before).take(2).collect();
+        let append = ahead == "+=";
+        if !append && !ahead.starts_with('=') {
+            return Err(self.expected("`]=`"));
+        }
+        self.consume(TokenKind::AssignmentName, before + 1 + usize::from(append));
+        Ok((subscript, append))
+    }
+
+    /// The items of an array literal, from its `(` to its `)`.
+    fn array_literal(&mut self) -> PResult<Vec<ArrayItem>> {
+        self.consume(TokenKind::AssignmentName, 1);
+        let mut items = Vec::new();
+        loop {
+            self.linebreak()?;
+            let before = self.pos;
+            if self.peek_raw() == Some(')') {
+                self.consume(TokenKind::AssignmentName, 1);
+                return Ok(items);
+            }
+            let (key, append) =
+                if self.peek_item_key() { self.assignment_target(0)? } else { (None, false) };
+            let value_start = self.pos;
+            let parts = self.word_parts(WordMode::Unquoted)?;
+            if key.is_none() && parts.is_empty() {
+                return Err(self.expected("`)`"));
+            }
+            items.push(ArrayItem { key, append, value: word_from_parts(value_start, parts) });
+            self.progress(before)?;
+        }
     }
 
     /// A redirection at the position, or `None` when none starts there (XCU 2.7).
@@ -96,6 +153,10 @@ impl Parser<'_> {
         };
         Ok(Some(Redirect { span, fd, kind }))
     }
+}
+
+fn is_declaration(word: &Word) -> bool {
+    matches!(word.parts.as_slice(), [WordPart::Literal(_, name)] if DECLARATIONS.contains(&name.as_str()))
 }
 
 const fn simple_item_span(item: &SimpleItem) -> Span {

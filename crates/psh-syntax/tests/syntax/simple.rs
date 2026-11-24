@@ -8,7 +8,7 @@ const TREES: &[(&str, &str)] = &[
     ("a=([k]=v [1]+= w [x] [y]z)", r#"[(= a (array (= [k] v) (+= [1] (w)) w "[x]" "[y]z"))]"#),
     ("a[1]=x b[ $i+1 ]+=y", r#"[(= a[1] x) (+= b[(w " " $i "+1 ")] y)]"#),
     (r#"a['b]'c[0]"]"\]]=x"#, r#"[(= a[(w (sq "b]") "c[0]" (dq "]") \])] x)]"#),
-    ("a[$(echo ])]=x", r#"[(w a[ (cs [echo "]"]) "]=x")]"#),
+    ("a[$(echo ])]=x", r#"[(w "a[" (cs [echo "]"]) "]=x")]"#),
     ("a[1] a[b =c a[1]x=c", r#"["a[1]" "a[b" =c "a[1]x=c"]"#),
     ("a[]=x a[\n]=x", r#"["a[]=x" "a["] ["]=x"]"#),
     ("a\\\n[1\\\n]\\\n+=(x)", "[(+= a[1] (array x))]"),
@@ -37,7 +37,8 @@ const ERRORS: &[(&str, &str)] = &[
     ("a=(x;)", "! 1:5 Unexpected expected `)`, found `;`"),
     ("a=([k]='", "! 1:8 Incomplete unterminated single quote"),
     ("echo a=(x)", "! 1:8 Unexpected expected a newline or `;`, found `(`"),
-    ("a[$(echo \"]\")]=", "! 1:17 Incomplete expected `=`, found end of input"),
+    ("a[\"$(echo \"]=\")\"", "! 1:17 Incomplete expected a subscript and `]`, found end of input"),
+    ("a[\"$(echo \"]=\")\"]x", "! 1:17 Unexpected expected `]=`, found `]x`"),
 ];
 
 #[test]
@@ -49,7 +50,7 @@ const TOKENS_OF_NAMES_AND_RESERVED_WORDS: &[(&str, &str)] = &[
     ("a_1=x", "AssignmentName:a_1= Word:x"),
     (
         "a[1]+=([k]=x)",
-        "AssignmentName:a[ Word:1 AssignmentName:]+=( AssignmentName:[ Word:k AssignmentName:]= Word:x AssignmentName:)",
+        "AssignmentName:a[ Word:1 AssignmentName:]+= AssignmentName:( AssignmentName:[ Word:k AssignmentName:]= Word:x AssignmentName:)",
     ),
 ];
 

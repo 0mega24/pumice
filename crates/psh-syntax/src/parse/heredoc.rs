@@ -2,8 +2,9 @@ use crate::parse::lexer::{PResult, Parser, Stop};
 use crate::parse::word::Literal;
 use crate::token::{Span, TokenKind};
 use crate::tree::{
-    CaseClause, Command, CompoundCommand, CompoundKind, ForClause, HereDoc, IfClause, List,
-    LoopClause, Modifier, Pipeline, Program, Redirect, RedirectKind, SimpleItem, Word, WordPart,
+    Assignment, AssignmentValue, CaseClause, Command, CompoundCommand, CompoundKind, ForClause,
+    HereDoc, IfClause, List, LoopClause, Modifier, Pipeline, Program, Redirect, RedirectKind,
+    SimpleItem, Subscript, Word, WordPart,
 };
 
 /// A here-document whose body has not been read yet.
@@ -299,7 +300,7 @@ fn fill_pipeline(pipeline: &mut Pipeline, bodies: &mut Bodies) {
             Command::Simple(simple) => {
                 for item in &mut simple.items {
                     match item {
-                        SimpleItem::Assignment(a) => fill_word(&mut a.value, bodies),
+                        SimpleItem::Assignment(a) => fill_assignment(a, bodies),
                         SimpleItem::Word(w) => fill_word(w, bodies),
                         SimpleItem::Redirect(r) => fill_redirect(r, bodies),
                     }
@@ -369,6 +370,22 @@ fn fill_word(word: &mut Word, bodies: &mut Bodies) {
     fill_word_parts(&mut word.parts, bodies);
 }
 
+fn fill_assignment(assignment: &mut Assignment, bodies: &mut Bodies) {
+    if let Some(word) = &mut assignment.subscript {
+        fill_word(word, bodies);
+    }
+    match &mut assignment.value {
+        AssignmentValue::Word(word) => fill_word(word, bodies),
+        AssignmentValue::Array(items) => {
+            for item in items {
+                for word in item.key.iter_mut().chain([&mut item.value]) {
+                    fill_word(word, bodies);
+                }
+            }
+        }
+    }
+}
+
 /// Walks into `$(..)` programs, double quotes and `${..}` words. A backquote program is a
 /// separate parse and has its bodies already.
 fn fill_word_parts(parts: &mut [WordPart], bodies: &mut Bodies) {
@@ -381,6 +398,9 @@ fn fill_word_parts(parts: &mut [WordPart], bodies: &mut Bodies) {
             }
             WordPart::DoubleQuoted(_, inner) => fill_word_parts(inner, bodies),
             WordPart::Parameter(parameter) => {
+                if let Some(Subscript::Word(word)) = &mut parameter.subscript {
+                    fill_word(word, bodies);
+                }
                 if let Modifier::Op { word, .. } = &mut parameter.modifier {
                     fill_word(word, bodies);
                 }

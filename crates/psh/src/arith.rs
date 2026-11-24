@@ -14,12 +14,14 @@ pub(crate) fn expand(
     let word = psh_syntax::parse_arithmetic(text).or_else(|err| fail(src, offset, &err.message))?;
     // The spans of `word` are offsets into `text`. As in double quotes: no tilde expansion.
     let expr = expand_body(sh, text, &word.parts)?;
-    match eval(sh, &expr) {
-        Ok(value) => Ok(value.to_string().into_bytes()),
-        Err(message) => {
-            fail(src, offset, &format!("{message}: \"{}\"", String::from_utf8_lossy(&expr)))
-        }
-    }
+    Ok(integer(sh, src, offset, &expr)?.to_string().into_bytes())
+}
+
+/// The value of the expression `expr`, which is expanded already.
+pub(crate) fn integer(sh: &mut Shell, src: &str, offset: usize, expr: &[u8]) -> Result<i64, Flow> {
+    eval(sh, expr).or_else(|message| {
+        fail(src, offset, &format!("{message}: \"{}\"", String::from_utf8_lossy(expr)))
+    })
 }
 
 fn fail<T>(src: &str, offset: usize, message: &str) -> Result<T, Flow> {

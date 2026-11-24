@@ -74,6 +74,38 @@ pub(crate) fn is_name(s: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+/// True when `ahead` has an optional subscript and then `=` or `+=`.
+fn is_assignment_end(ahead: impl Iterator<Item = char>) -> bool {
+    let mut ahead = ahead.peekable();
+    if ahead.next_if_eq(&'[').is_some() && !skip_subscript(&mut ahead) {
+        return false;
+    }
+    ahead.next_if_eq(&'+');
+    ahead.next() == Some('=')
+}
+
+/// Skips a subscript and its `]`. False when it is empty or does not end on the line. It reads no
+/// expansions, so that the look ahead stays linear: where `]` in one misleads it, the word is not an
+/// assignment.
+fn skip_subscript(ahead: &mut impl Iterator<Item = char>) -> bool {
+    let (mut depth, mut quote, mut empty) = (0_usize, None, true);
+    while let Some(c) = ahead.next() {
+        match c {
+            _ if quote == Some(c) => quote = None,
+            '\\' if quote != Some('\'') => drop(ahead.next()),
+            _ if quote.is_some() => {}
+            '\'' | '"' => quote = Some(c),
+            '[' => depth += 1,
+            ']' if depth == 0 => return !empty,
+            ']' => depth -= 1,
+            '\n' => return false,
+            _ => {}
+        }
+        empty = false;
+    }
+    false
+}
+
 /// The lookup of `parse_next`: word text, start offset, true for the command name (0026).
 pub(crate) type AliasLookup<'a> = &'a dyn Fn(&str, usize, bool) -> bool;
 
@@ -321,19 +353,17 @@ impl<'a> Parser<'a> {
         if self.eat_reserved(word) { Ok(()) } else { Err(self.expected(&format!("`{word}`"))) }
     }
 
-    /// The name of an assignment word at the position (XCU 2.10.2 rule 7).
+    /// The name of an assignment word at the position (XCU 2.10.2 rule 7; 0008 adds the subscript
+    /// and `+=`).
     pub(crate) fn peek_assignment_name(&self) -> Option<String> {
-        let mut name = String::new();
-        for c in self.cooked() {
-            if c == '=' {
-                return is_name(&name).then_some(name);
-            }
-            if !(c.is_ascii_alphanumeric() || c == '_') {
-                return None;
-            }
-            name.push(c);
-        }
-        None
+        let name: String =
+            self.cooked().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+        (is_name(&name) && is_assignment_end(self.cooked().skip(name.len()))).then_some(name)
+    }
+
+    /// True for the `[key]=` of an array literal item at the position.
+    pub(crate) fn peek_item_key(&self) -> bool {
+        self.peek_raw() == Some('[') && is_assignment_end(self.cooked())
     }
 
     /// The digits of an `IO_NUMBER` at the position (XCU 2.10.1 rule 2).

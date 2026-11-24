@@ -696,7 +696,7 @@ fn call(
         }
         "var" | "env" => {
             let var = sh.vars.get(&text(lua, key)?).filter(|var| op == "var" || var.exported);
-            let found = var.and_then(|var| var.value.as_deref());
+            let found = var.and_then(|var| var.value.as_ref()?.first());
             found.map(|bytes| lua.create_string(bytes)).transpose()?.into_lua_multi(lua)
         }
         "opt" => match text(lua, key)?.as_slice() {

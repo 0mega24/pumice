@@ -2,7 +2,7 @@
 //! `unset`, `shift` and `set` (XCU 2.15).
 
 use super::{fail, write_out};
-use crate::shell::{Exec, Flow, Shell, Var, is_name};
+use crate::shell::{Exec, Flow, Shell, Value, Var, is_name};
 
 /// The attribute that `export` and `readonly` give.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -92,7 +92,7 @@ pub(super) fn declare(
             out.extend_from_slice(attr.name().as_bytes());
             out.push(b' ');
             out.extend_from_slice(name);
-            if let Some(value) = &var.value {
+            if let Some(value) = var.value.as_ref().and_then(Value::first) {
                 out.push(b'=');
                 quote(value, &mut out);
             }
@@ -198,7 +198,7 @@ pub(super) fn set(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) ->
     if args.is_empty() {
         let mut out = Vec::new();
         for (name, var) in sorted(sh) {
-            let Some(value) = &var.value else {
+            let Some(value) = var.value.as_ref().and_then(Value::first) else {
                 continue;
             };
             out.extend_from_slice(name);
