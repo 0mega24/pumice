@@ -23,10 +23,19 @@ pub(crate) fn expand_param(
     let origin = if quoted { Origin::Quoted } else { Origin::Expanded };
     let key = match &param.subscript {
         Some(_) if sh.options.posix => return fail(src, param, "arrays are off in posix mode"),
-        Some(Subscript::Word(word)) => match array::key(sh, src, &param.name, word)? {
-            None => return Ok(()), // reported; as in bash, the expansion is empty
-            found => found,
-        },
+        Some(Subscript::Word(word)) => {
+            let key = array::key(sh, src, &param.name, word)?;
+            // A bad subscript is reported: it is an unset element, with no length and no place.
+            if key.is_none()
+                && matches!(
+                    param.modifier,
+                    Modifier::Length | Modifier::Op { op: ParamOp::Assign, .. }
+                )
+            {
+                return Err(Flow::Fatal(2));
+            }
+            key
+        }
         Some(Subscript::At | Subscript::Star) | None => None,
     };
     let values = match &param.modifier {
@@ -97,8 +106,8 @@ fn values<'a>(sh: &'a Shell, param: &Parameter, key: Option<&Key>) -> Vec<Cow<'a
         return sh.param(&param.name).into_iter().collect();
     }
     let name = param.name.as_bytes();
-    if let Some(key) = key {
-        return sh.element(name, key).map(Cow::from).into_iter().collect();
+    if !is_list(param) {
+        return key.and_then(|key| sh.element(name, key)).map(Cow::from).into_iter().collect();
     }
     let Some(value) = sh.vars.get(name).and_then(|var| var.value.as_ref()) else {
         return Vec::new();
