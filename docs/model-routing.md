@@ -78,3 +78,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-23 | PR 14 review | Codex sol medium | 1 finding marked critical (operandless wait kept reported pids), medium in fact, fixed | - |
 | 2026-11-23 | 0032 eval syntax, dev-02 | Claude Sonnet medium | accepted; 1 src line, 4 own cases from yash | 0 |
 | 2026-11-23 | PR 15 review | Codex sol medium | 0 findings | - |
+| 2026-11-23 | 0033 vi rest, dev-02 | Claude Opus high | accepted after review fixes; +154 src (budget 150) | 1 (review: 2 medium) |
+| 2026-11-23 | PR 17 review | Codex sol medium | 2 findings marked high and critical (v quoting, . after u), medium in fact, fixed | - |
