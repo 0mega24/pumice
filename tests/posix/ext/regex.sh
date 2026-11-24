@@ -13,3 +13,5 @@ r='^a.c$' q=.; [[ abc =~ $r ]]; p; [[ abc =~ "$r" ]]; p; [[ abc =~ a"$q"c ]]; p;
 # A bad expression gives status 2 and keeps the last match.
 b='('; [[ a =~ $b ]] 2>&-; p
 if [[ a =~ ^(a)$ ]]; then echo "${#BASH_REMATCH[@]} ${BASH_REMATCH[1]}"; fi
+# The text of a group is stored as it is, also with attributes on BASH_REMATCH.
+declare -i BASH_REMATCH; [[ 'v=7' =~ (.*) ]]; echo "${v-unset}" "${BASH_REMATCH[0]}"; declare -p BASH_REMATCH

@@ -28,3 +28,5 @@
 <0><ab><b>
 <2><ab><b>
 2 a
+unset v=7
+declare -ai BASH_REMATCH=([0]="v=7" [1]="v=7")
