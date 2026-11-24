@@ -9,3 +9,4 @@ function r { echo out; echo err >&2; } 2>/dev/null; r
 function if { echo if; }; 'if'
 echo function; x=function; echo $x
 function outer { function inner { echo inner; }; }; outer; inner
+a-b() { echo "a-b $1"; }; a-b x; f.g () ( echo f.g ); f.g; 2x() { echo 2x; }; 2x; a::b() { echo a::b; }; a::b

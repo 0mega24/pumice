@@ -7,6 +7,7 @@ const TREES: &[(&str, &str)] = &[
     ("function f (a)", "(function f (sub [a]))"),
     ("function f(\\\n )\n\nif a; then b; fi", "(function f (if [a] [b]))"),
     ("echo function; 'function' f", "(; [echo function] [(sq \"function\") f])"),
+    ("a-b() { :; }; f?() { :; }", "(; (fn a-b (brace [:])) (fn f? (brace [:])))"),
     ("f() { :; }; f\ng() ( : )\n", "(; (fn f (brace [:])) [f]) (fn g (sub [:]))"),
 ];
 
@@ -16,7 +17,6 @@ fn trees() {
 }
 
 const ERRORS: &[(&str, &str)] = &[
-    ("a-b() { :; }", "! 1:1 Unexpected invalid function name"),
     ("function", "! 1:9 Incomplete expected function name, found end of input"),
     ("function $x { :; }", "! 1:10 Unexpected invalid function name"),
     ("function 'f' { :; }", "! 1:10 Unexpected invalid function name"),
@@ -29,7 +29,7 @@ const ERRORS: &[(&str, &str)] = &[
     ("f() { :;", "! 1:9 Incomplete expected `}`, found end of input"),
     ("f() (", "! 1:6 Incomplete expected a command, found end of input"),
     (">x f() { :; }", "! 1:5 Unexpected expected a newline or `;`, found `(`"),
-    ("f?() { :; }", "! 1:1 Unexpected invalid function name"),
+    ("'f'() { :; }", "! 1:1 Unexpected invalid function name"),
     ("if() { :; }", "! 1:4 Unexpected expected a command, found `)`"),
 ];
 
