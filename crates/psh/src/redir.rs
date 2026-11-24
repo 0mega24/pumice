@@ -180,12 +180,15 @@ pub(crate) fn capture(
 
 /// A file with no name, at a descriptor number that scripts do not use.
 fn high_file() -> io::Result<File> {
-    Ok(high(sys::tmpfile()?.as_raw_fd())?.into())
+    Ok(high(sys::tmpfile()?.into())?.into())
 }
 
-/// A copy of `fd` at a descriptor number that scripts do not use.
-pub(crate) fn high(fd: RawFd) -> io::Result<OwnedFd> {
-    sys::dup_above(fd, SAVE_BASE).or_else(|_| sys::dup_above(fd, SAVE_LOW))
+/// Moves `fd` to a descriptor number that scripts do not use.
+pub(crate) fn high(fd: OwnedFd) -> io::Result<OwnedFd> {
+    let raw = fd.as_raw_fd();
+    let copy = sys::dup_above(raw, SAVE_BASE).or_else(|_| sys::dup_above(raw, SAVE_LOW));
+    drop(fd);
+    copy
 }
 
 /// The descriptor that `redirect` changes.
@@ -280,9 +283,12 @@ fn perform(
     }
 }
 
-/// True when `fd` is a saved copy, of this command (`copies`) or of a command around it.
+/// True when `fd` is a saved copy, of this command (`copies`) or of a command around it, or a pipe of
+/// the prompt.
 fn held(sh: &Shell, fd: RawFd, copies: Option<&Saver>) -> bool {
-    sh.saved_fds.contains(&fd) || copies.is_some_and(|copies| copies.holds(fd))
+    sh.saved_fds.contains(&fd)
+        || sh.prompt.holds(fd)
+        || copies.is_some_and(|copies| copies.holds(fd))
 }
 
 fn save(saver: Option<&mut Saver>, src: &str, offset: usize, fd: RawFd) -> Result<(), Failure> {

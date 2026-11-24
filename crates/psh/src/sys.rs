@@ -492,6 +492,12 @@ pub(crate) fn wait_pid(pid: i32, block: bool, stops: bool) -> Waited {
     }
 }
 
+/// Lets all signals through: a parent can start the shell with some blocked.
+pub(crate) fn unblock_signals() {
+    // The only error is for a bad argument.
+    let _ = SigSet::empty().thread_set_mask();
+}
+
 /// Sends the signal `number` to the process `pid`; 0 only tests that it exists.
 pub(crate) fn kill(pid: i32, number: i32) -> io::Result<()> {
     #[expect(unsafe_code, reason = "kill() takes numbers that nix has no type for (RTMIN..RTMAX)")]

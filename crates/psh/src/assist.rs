@@ -5,11 +5,12 @@ use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::io::{self, Write};
 use std::ops::Range;
-use std::os::fd::{AsFd, BorrowedFd};
+use std::os::fd::BorrowedFd;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
+use std::time::Duration;
 
-use psh_editor::{Host, Prompt, Style, Theme};
+use psh_editor::{Host, Prompt, Style, Theme, Woke};
 use psh_syntax::{ErrorKind, TokenKind};
 
 use crate::builtin::{Builtin, is_command, jobs, trap};
@@ -83,20 +84,23 @@ impl Host for Assist<'_> {
         if self.more {
             return Vec::new();
         }
-        self.sh.prompt.running.iter().map(|command| command.pipe.as_fd()).collect()
+        self.sh.prompt.sources()
     }
 
-    fn ready(&mut self, n: usize) -> bool {
-        match prompt::ready(self.sh, n) {
-            Ok(None) => {}
-            Ok(Some(Ok(prompt))) => self.prompt = prompt,
-            Ok(Some(Err(message))) => {
-                self.message = Some(message);
-                self.prompt = prompt::ps1(self.sh, true);
+    fn pause(&self) -> Option<Duration> {
+        self.sh.prompt.pause()
+    }
+
+    fn woke(&mut self, source: Option<usize>) -> Woke {
+        match prompt::woke(self.sh, source, self.more) {
+            Ok(None) => return Woke::Same,
+            Ok(Some((text, message))) => {
+                self.prompt = prompt::shown(text, self.more);
+                self.message = message;
             }
             Err(flow) => self.flow = Err(flow),
         }
-        self.message.is_none() && self.flow.is_ok()
+        if self.message.is_some() || self.flow.is_err() { Woke::Stop } else { Woke::Prompt }
     }
 
     fn signal(&mut self) -> bool {
@@ -344,6 +348,6 @@ mod tests {
         }
         let each = start.elapsed() / 100;
         eprintln!("highlight of a key press, {} characters: {each:?}", line.len());
-        assert!(each < std::time::Duration::from_millis(8), "{each:?}");
+        assert!(each < Duration::from_millis(8), "{each:?}");
     }
 }

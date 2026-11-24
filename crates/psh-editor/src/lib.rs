@@ -8,6 +8,7 @@ mod vi;
 use std::io;
 use std::ops::Range;
 use std::os::fd::{AsFd, BorrowedFd};
+use std::time::Duration;
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use nix::sys::termios::{OutputFlags, SetArg, Termios, cfmakeraw, tcgetattr, tcsetattr};
@@ -27,9 +28,12 @@ pub trait Host {
     /// The descriptors that the wait for a key also polls.
     fn sources(&self) -> Vec<BorrowedFd<'_>>;
 
-    /// `sources()[n]` can be read or is at its end. True: the prompt may be another one. False: it
-    /// ends the wait as a signal does, so `signal` is called.
-    fn ready(&mut self, n: usize) -> bool;
+    /// The longest wait before the next `woke`.
+    fn pause(&self) -> Option<Duration>;
+
+    /// The wait ended, for `sources()[source]`, which can be read or is at its end, or for something
+    /// else.
+    fn woke(&mut self, source: Option<usize>) -> Woke;
 
     /// A signal that the shell catches came in, with the terminal in its old mode and after a
     /// newline. True: the prompt and the line come back. False: the line is discarded.
@@ -40,6 +44,18 @@ pub trait Host {
 
     /// The words that can replace `line[start..cursor]`, as the start and the sorted list.
     fn complete(&mut self, line: &str, cursor: usize) -> (usize, Vec<String>);
+}
+
+/// What a wake changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Woke {
+    Same,
+
+    /// The prompt is another one.
+    Prompt,
+
+    /// The wait ends as for a signal, so `signal` is called.
+    Stop,
 }
 
 /// The prompt of one line. Escape sequences in it take no column.
@@ -519,23 +535,26 @@ fn next_key(
         let fds = [stdin.as_fd(), pipe].into_iter().chain(session.host.sources());
         let mut fds: Vec<_> = fds.map(|fd| PollFd::new(fd, PollFlags::POLLIN)).collect();
         // A signal during the wait leaves a byte in the pipe, which the next round sees.
-        match poll(&mut fds, PollTimeout::NONE) {
+        let pause = session.host.pause().map(PollTimeout::try_from);
+        match poll(&mut fds, pause.map_or(PollTimeout::NONE, |p| p.unwrap_or(PollTimeout::MAX))) {
             Ok(_) | Err(nix::errno::Errno::EINTR) => {}
             Err(err) => return Err(err.into()),
         }
         let ready = |fd: &PollFd<'_>| fd.revents().is_some_and(|r| !r.is_empty());
-        if fds.get(1).is_some_and(ready) {
+        let [key, signal] = [0, 1].map(|n| fds.get(n).is_some_and(ready));
+        let source = fds.iter().skip(2).position(ready);
+        match session.host.woke(source) {
+            Woke::Same => {}
+            Woke::Prompt => screen.draw(session.prompt(other), line, cursor)?,
+            Woke::Stop => return Err(io::ErrorKind::Interrupted.into()),
+        }
+        if signal {
             screen::drain();
             if screen::take_signal() {
                 return Err(io::ErrorKind::Interrupted.into());
             }
-        } else if fds.first().is_some_and(ready) {
+        } else if key {
             return read_key();
-        } else if let Some(n) = fds.iter().skip(2).position(ready) {
-            if !session.host.ready(n) {
-                return Err(io::ErrorKind::Interrupted.into());
-            }
-            screen.draw(session.prompt(other), line, cursor)?;
         }
     }
 }

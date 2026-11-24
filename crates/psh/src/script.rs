@@ -312,11 +312,12 @@ fn read_next(
     if !more && marks(editor.is_some()) {
         mark(true, &format!("{}\x1b]133;A\x07", folder_mark()));
     }
-    let prompt = prompt::next(sh, more, editor.is_some())?;
+    let prompt = prompt::next(sh, more)?;
     let read = match editor {
         None => {
+            let text = prompt.map_or_else(|text| text, |prompt| prompt.left.into_bytes());
             // A prompt that can not be written has nowhere else to go.
-            drop(io::stderr().write_all(prompt.left.as_bytes()));
+            drop(io::stderr().write_all(&text));
             read_line(src)
         }
         Some(editor) => {
@@ -329,7 +330,7 @@ fn read_next(
             // The editor reads the commands while `assist` holds the shell.
             let cmds = std::mem::take(&mut sh.history.cmds);
             let keymap = if sh.options.vi { Keymap::Vi } else { Keymap::Emacs };
-            let mut assist = Assist::new(sh, prompt, more);
+            let mut assist = Assist::new(sh, prompt::shown(prompt, more), more);
             let input = editor.read(&cmds, keymap, &mut assist);
             let flow = assist.flow;
             sh.history.cmds = cmds;

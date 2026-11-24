@@ -103,6 +103,7 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
             script::run_stdin(&mut sh)
         }
     };
+    sh.prompt.exit();
     builtin::jobs::release(&mut sh);
     status
 }
