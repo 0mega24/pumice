@@ -104,7 +104,11 @@ pub(super) fn fc(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
 
 /// Gives the text of `commands` after the editor changed the file that holds it. The editor is
 /// `-e`, else `FCEDIT`, else `ed`.
-fn edit(sh: &mut Shell, commands: &str, editor: Option<String>) -> Result<String, String> {
+pub(crate) fn edit(
+    sh: &mut Shell,
+    commands: &str,
+    editor: Option<String>,
+) -> Result<String, String> {
     let editor = editor
         .or_else(|| sh.var(b"FCEDIT").map(|v| String::from_utf8_lossy(v).into_owned()))
         .unwrap_or_else(|| "ed".to_owned());
@@ -115,6 +119,8 @@ fn edit(sh: &mut Shell, commands: &str, editor: Option<String>) -> Result<String
         .mode(0o600)
         .open(&path)
         .map_err(|err| format!("{}: {err}", path.display()))?;
+    // The history does not take the command being read for the editor.
+    let pending = std::mem::take(&mut sh.history.pending);
     let written = writeln!(file, "{commands}");
     // The editor is a command of the shell, so that `-e 'sed -i s/a/b/'` and functions work.
     let ran = written.map_err(|err| err.to_string()).and_then(|()| {
@@ -126,6 +132,7 @@ fn edit(sh: &mut Shell, commands: &str, editor: Option<String>) -> Result<String
             _ => Err("the editor failed".to_owned()),
         }
     });
+    sh.history.pending = pending;
     let text = std::fs::read_to_string(&path)
         .map(|text| text.trim_end().to_owned())
         .map_err(|err| err.to_string());

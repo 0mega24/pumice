@@ -6,9 +6,9 @@ use crate::keymap::{Action, after, before, cut, line_end, line_start};
 use Action::{
     BackwardChar, BackwardDeleteChar, BeginningOfLine, DeleteChar, DownLineOrHistory, EndOfLine,
     ForwardChar, KillLine, UpLineOrHistory, ViAppendEol, ViAppendMode, ViChange, ViChangeCase,
-    ViChangeChar, ViChangeEol, ViDelete, ViEndWord, ViFirstNonBlank, ViInsertBeg, ViInsertionMode,
-    ViNextWord, ViPrevWord, ViPut, ViPutBefore, ViRedo, ViRevSearchAgain, ViSearch, ViSearchAgain,
-    ViUndo, ViYank,
+    ViChangeChar, ViChangeEol, ViDelete, ViEditCommand, ViEndWord, ViFirstNonBlank, ViInsertBeg,
+    ViInsertionMode, ViNextWord, ViPrevWord, ViPut, ViPutBefore, ViRedo, ViRevSearchAgain,
+    ViSearch, ViSearchAgain, ViUndo, ViYank,
 };
 
 /// The command mode keymap.
@@ -46,6 +46,7 @@ const COMMAND: &[(char, Action)] = &[
     ('P', ViPutBefore),
     ('u', ViUndo),
     ('.', ViRedo),
+    ('v', ViEditCommand),
     ('r', ViChangeChar),
     ('~', ViChangeCase),
 ];
@@ -99,6 +100,16 @@ impl Vi {
         self.command
     }
 
+    /// The text that `v` edits: `line`, or the command of `history` with the number typed before
+    /// it, if there is one. Shortcut: a number from `MAX_COUNT` up is not found.
+    pub(crate) fn edited(&mut self, line: &mut String, history: &[String]) -> Option<String> {
+        match self.count.take() {
+            None => Some(std::mem::take(line)),
+            Some(number) if number < MAX_COUNT => history.get(number - 1).cloned(),
+            Some(_) => None,
+        }
+    }
+
     /// Starts a new line, which keeps only what the commands repeat.
     pub(crate) fn start(&mut self) {
         let query = std::mem::take(&mut self.query);
@@ -114,8 +125,8 @@ impl Vi {
         clamp(line, cursor);
     }
 
-    /// Does the command `key` on the line. Gives the actions that the editor does itself: history
-    /// and search.
+    /// Does the command `key` on the line. Gives the actions that the editor does itself: history,
+    /// search and `v`.
     #[expect(clippy::wildcard_enum_match_arm, reason = "the other actions change the text")]
     pub(crate) fn command(
         &mut self,
@@ -155,6 +166,10 @@ impl Vi {
             (None, ViUndo) => {
                 let (old, at) = std::mem::replace(&mut self.undo, before_change.clone());
                 (*line, *cursor) = (old, at);
+            }
+            (None, ViEditCommand) => {
+                self.count = given;
+                return Some(action);
             }
             (None, ViRedo) => self.redo(given, line, cursor, kill),
             (

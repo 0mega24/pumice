@@ -46,6 +46,9 @@ pub enum Input {
     /// The line, without its newline.
     Line(String),
 
+    /// `v` of vi mode: the line that runs is this one after an editor changed it.
+    Edit(String),
+
     /// Ctrl-C, or a signal that the shell catches: the line is discarded.
     Interrupt,
 
@@ -315,6 +318,12 @@ fn edit(
                     }
                     at = found;
                     recall(history.get(at), line, cursor);
+                }
+            }
+            Some(Action::ViEditCommand) => {
+                if let Some(text) = vi.as_deref_mut().and_then(|vi| vi.edited(line, history)) {
+                    screen.finish(b"\n")?;
+                    return Ok(Input::Edit(text));
                 }
             }
             Some(action) => apply(action, line, cursor, kill),

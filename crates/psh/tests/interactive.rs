@@ -385,6 +385,37 @@ const VI_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // v runs the line after VISUAL, else EDITOR, changed it; the history gets only the result, and $?
+    // is the status before. A number edits that command, if there is one. When the editor fails,
+    // nothing runs.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("set -o vi; unset VISUAL; EDITOR='sed -i s/one/two/'; false\r", "$ "),
+            ("echo one $?\x1bv", "\r\necho two $?\r\ntwo 1\r\n$ "),
+            ("fc -ln\r", "false\r\n\techo two $?\r\n$ "),
+            ("VISUAL='sed -i s/two/six/'\r", "$ "),
+            ("echo no\x1b2v", "\r\necho six $?\r\nsix 0\r\n$ "),
+            ("echo stay\x1b99v\r", "\r\nstay\r\n$ "),
+            ("VISUAL=false\r", "$ "),
+            ("echo lost\x1bv", "editor failed\r\n$ "),
+            ("echo $?\r", "\r\n1\r\n$ "),
+        ],
+        0,
+    ),
+    // The lines before it stay when the editor takes a line after PS2.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("set -o vi; unset VISUAL; EDITOR='sed -i s/one/two/'\r", "$ "),
+            ("echo a \\\r", "> "),
+            ("one\x1bv", "a two\r\n$ "),
+            ("fc -ln\r", "\techo a \\\r\ntwo\r\n$ "),
+        ],
+        0,
+    ),
     // `set -o emacs` gives the emacs keys back: ESC b is Alt-B.
     ("", &[("", "$ "), ("set -o vi\rset -o emacs\recho a\x1bbX\r", "\r\nXa\r\n")], 0),
 ];

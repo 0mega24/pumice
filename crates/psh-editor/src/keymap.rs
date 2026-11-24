@@ -51,6 +51,7 @@ pub(crate) enum Action {
     ViChangeChar,
     ViChangeCase,
     ViRedo,
+    ViEditCommand,
 }
 
 use Action::{
@@ -167,7 +168,8 @@ pub(crate) fn apply(action: Action, line: &mut String, cursor: &mut usize, kill:
         | Action::ViRevSearchAgain
         | Action::ViChangeChar
         | Action::ViChangeCase
-        | Action::ViRedo => {}
+        | Action::ViRedo
+        | Action::ViEditCommand => {}
     }
 }
 
