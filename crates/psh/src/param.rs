@@ -154,12 +154,17 @@ fn values<'a>(sh: &'a Shell, param: &Parameter, key: Option<&Key>) -> Vec<Cow<'a
     value.values().into_iter().map(Cow::from).collect()
 }
 
-/// The flags of `${(flags)name}` on `values`: split and join first, then case, then quotes.
+/// The flags of `${(flags)name}` on `values`: join, then split, then case, then quotes.
 fn apply_flags<'a>(
     flags: &[ParamFlag],
     mut values: Vec<Cow<'a, [u8]>>,
     implicit: Option<&[u8]>,
 ) -> Vec<Cow<'a, [u8]>> {
+    for flag in flags {
+        if let ParamFlag::Join(sep) = flag {
+            values = vec![Cow::Owned(values.join(sep.as_bytes()))];
+        }
+    }
     for flag in flags {
         if let ParamFlag::Split(sep) = flag {
             // zsh joins an array with spaces before it splits; empty parts go, unless `@`.
@@ -168,11 +173,6 @@ fn apply_flags<'a>(
             let parts =
                 split_on(&text, sep.as_bytes()).into_iter().filter(|part| keep || !part.is_empty());
             values = parts.map(|part| Cow::Owned(part.to_vec())).collect();
-        }
-    }
-    for flag in flags {
-        if let ParamFlag::Join(sep) = flag {
-            values = vec![Cow::Owned(values.join(sep.as_bytes()))];
         }
     }
     if let Some(sep) = implicit.filter(|_| values.len() > 1) {
