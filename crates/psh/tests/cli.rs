@@ -55,7 +55,7 @@ fn invocation() {
         (&["-s", "+o", "vi"], b"set -o | grep -c ' off'\n", "18\n", 0, ""),
         (&["--posix", "-s"], b"set -o | grep posix\n", "posix           on\n", 0, ""),
         (&["-s"], b"set -o posix; set -o | grep posix\n", "posix           on\n", 0, ""),
-        (&["-o", "posix", "-s"], b"set +o posix; set -o | grep -c posix\n", "0\n", 0, ""),
+        (&["-o", "posix", "-s"], b"set +o posix; set -o | grep -c posix\n", "0\n", 1, ""),
         (&["-c"], b"", "", 2, "psh: -c: option requires an argument\n"),
         (&["/nonexistent/psh-script"], b"", "", 127, ""),
     ];
