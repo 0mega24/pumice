@@ -120,6 +120,7 @@ l2 arith/051
 l2 arith/069
 # Data is never run as code (brief 0049): `$(echo 2)` in the text of a variable is an error.
 l2 array-assign/005
+l2 var-ref/020
 # A subscript with blanks is also read in an operand of `declare`, where bash splits the words.
 l2 array-assign/011
 # The own case test/string (from dash): `==` is not an operator of `test`.

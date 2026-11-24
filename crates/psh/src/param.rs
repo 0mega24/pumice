@@ -26,7 +26,7 @@ pub(crate) fn expand_param(
     if sh.options.posix && is_bash(param) {
         return fail(src, param, "this expansion is off in posix mode");
     }
-    let key = subscript_key(sh, src, param)?;
+    let key = subscript_key(sh, src, param, None)?;
     if !param.indirect {
         return expand_target(sh, src, (param, key), (quoted, mode), words);
     }
@@ -41,10 +41,9 @@ pub(crate) fn expand_param(
     else {
         return fail(src, param, "invalid indirect expansion");
     };
-    // The spans of `target` are offsets into `text`.
-    let target_key = subscript_key(sh, &text, target)?;
     let (modifier, flags) = (param.modifier.clone(), param.flags.clone());
     let target = Parameter { span: param.span, modifier, flags, ..target.clone() };
+    let target_key = subscript_key(sh, src, &target, Some(&name))?;
     if quoted && !is_at(&target) {
         words.field.mark_quoted();
     }
@@ -57,11 +56,19 @@ const fn is_bash(param: &Parameter) -> bool {
     !posix || param.indirect || param.subscript.is_some() || param.flags.is_some()
 }
 
-/// The element that the subscript of `param` gives.
-fn subscript_key(sh: &mut Shell, src: &str, param: &Parameter) -> Result<Option<Key>, Flow> {
+/// The element that the subscript of `param` gives, or with `data` the one that this text names.
+fn subscript_key(
+    sh: &mut Shell,
+    src: &str,
+    param: &Parameter,
+    data: Option<&[u8]>,
+) -> Result<Option<Key>, Flow> {
     Ok(match &param.subscript {
         Some(Subscript::Word(word)) => {
-            let key = array::key(sh, src, &param.name, word)?;
+            let key = match data {
+                Some(text) => array::data_key(sh, src, (param.span.start, &param.name), text)?,
+                None => array::key(sh, src, &param.name, word)?,
+            };
             // A bad subscript is reported: it is an unset element, with no length and no place.
             if key.is_none()
                 && matches!(

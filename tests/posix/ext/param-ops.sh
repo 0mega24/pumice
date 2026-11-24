@@ -29,7 +29,7 @@ p "${a[@]^}"; p "${a[*]^^}"; p "${a[@]/?/X}"; p "${@/b/y}"; p "${*/b/y}"; p "${@
 x=y y=1; unset nope; an=(p q); p=P r='an[1]'
 p ${!x} ${!x:-d} ${!x/1/2} "${!r}" ${!an} "${!an[0]}" ${!1-none}
 r='an[@]'; p "${!r}"; p "${!r/q/Q}"; p "${!r:1}"; r='an[*]'; p "${!r}"; r=@; p "${!r}"; p "${!r:2}"; r='an[n-1]'; p "${!r}"; r='m["k"]'; p "${!r}"
-OPTIND=2; p "${!OPTIND}"; n=2; p "${!n}" "${!1-unset}"; r=new; p "${!r:=val}" "$new"; r='?'; p "${!r}"; r='new[$(echo 0)]'; p "${!r}"
+OPTIND=2; p "${!OPTIND}"; n=2; p "${!n}" "${!1-unset}"; r=new; p "${!r:=val}" "$new"; r='?'; p "${!r}"; r='new[0]'; p "${!r}"
 an=(); r='an[@]'; set -- "${!r}"; echo $#; r=an; set -- "${!r}" "${!r+x}"; echo $#
 for r in 'a b' x:-foo '!x' '#x' 'x}${y' '' ; do (p "${!r}"; echo not here) 2>/dev/null || echo bad name; done
 (p ${!nope}; echo not here) 2>/dev/null || echo unset
