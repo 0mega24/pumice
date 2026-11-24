@@ -40,3 +40,4 @@ p "${!-none}" "${!:-none}" "${!+set}"
 s='abc DEF' e=; p "${s^^""}" "${s^""}" "${s,,"$e"}" "${s^^$e}" "${s^^}"
 # With flags, the name of an array is its elements, also for a slice (zsh).
 a=(abc def ghi); p "${(U)a:1:1}" "${(U)s:1:2}" "${(U)a[@]:1:1}" "${(j:,:)a:1}" "${(U)a: -1}" ${(U)a:1}
+a=(abc def); set -- ab cd; p "${()#a}" "${(U)#a}" "${(U)#a[1]}" "${()#s}" "${()a:1:1}" "${()a#a}" "${()@#a}"
