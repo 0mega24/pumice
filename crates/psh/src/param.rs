@@ -167,12 +167,19 @@ fn apply_flags<'a>(
     }
     for flag in flags {
         if let ParamFlag::Split(sep) = flag {
-            // zsh joins an array with spaces before it splits; empty parts go, unless `@`.
+            // zsh joins an array with spaces before it splits, unless `@`; empty parts go, unless
+            // `@`.
             let keep = flags.contains(&ParamFlag::Each);
-            let text = values.join(&b' ');
-            let parts =
-                split_on(&text, sep.as_bytes()).into_iter().filter(|part| keep || !part.is_empty());
-            values = parts.map(|part| Cow::Owned(part.to_vec())).collect();
+            let joined = values.join(&b' ');
+            let texts: Vec<&[u8]> =
+                if keep { values.iter().map(|value| &**value).collect() } else { vec![&joined] };
+            let parts: Vec<Vec<u8>> = texts
+                .into_iter()
+                .flat_map(|text| split_on(text, sep.as_bytes()))
+                .filter(|part| keep || !part.is_empty())
+                .map(<[u8]>::to_vec)
+                .collect();
+            values = parts.into_iter().map(Cow::Owned).collect();
         }
     }
     if let Some(sep) = implicit.filter(|_| values.len() > 1) {
