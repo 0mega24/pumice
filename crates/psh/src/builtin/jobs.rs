@@ -6,7 +6,7 @@ use std::ops::ControlFlow;
 use std::os::fd::{AsFd, AsRawFd};
 
 use super::{options, trap, write_out};
-use crate::shell::{Exec, Flow, Job, Shell, Terminal, report};
+use crate::shell::{Exec, Flow, Job, Shell, Terminal, report, report_line};
 use crate::sys::{self, Change, Waited};
 
 /// The highest signal number plus one, as dash counts it on Linux.
@@ -15,28 +15,35 @@ const NSIG: i32 = 65;
 const KILL_USAGE: &str = "kill: Usage: kill [-s sigspec | -signum | -sigspec] [pid | job]... or\n\
                           kill -l [exitstatus]";
 
-/// Turns job control on or off after `-m` changed (XCU 2.11). The shell takes the terminal on
-/// standard error or input, when there is one.
+/// Turns job control on or off after `-m` changed (XCU 2.11). The shell takes its controlling
+/// terminal, also when its standard streams are files. An interactive shell that can not take it
+/// gives up job control; a script and a subshell have job control without a terminal (dash).
 pub(crate) fn monitor(sh: &mut Shell) {
     sh.job_control = sh.options.monitor;
     if !sh.job_control {
         release(sh);
         return;
     }
-    let tty =
-        [2, 0].into_iter().find(|&fd| sys::is_tty(fd)).and_then(|fd| sys::dup_above(fd, 10).ok());
-    sh.terminal = tty.and_then(|fd| {
-        let group = sys::take_terminal(fd.as_fd())?;
+    let tty = match sys::open_file(b"/dev/tty", sys::Open::Read) {
+        Ok(fd) => sys::dup_above(fd.as_raw_fd(), 10).ok(),
+        Err(_) => sys::is_tty(2).then(|| sys::dup_above(2, 10).ok()).flatten(),
+    };
+    let found = tty.is_some();
+    sh.terminal = tty.filter(|_| sh.pid == sys::pid()).and_then(|fd| {
+        let group = sys::take_terminal(fd.as_fd(), sh.options.interactive)?;
         let mode = sys::tty_mode(fd.as_fd());
         Some(Terminal { fd, group, mode })
     });
+    if found && sh.terminal.is_none() && sh.options.interactive {
+        report_line(0, "can't access tty; job control turned off");
+        (sh.options.monitor, sh.job_control) = (false, false);
+    }
 }
 
-/// Gives the terminal back to the group that had it before job control.
+/// Gives the terminal back to the group that had it before job control, and joins that group.
 pub(crate) fn release(sh: &mut Shell) {
     if let Some(terminal) = sh.terminal.take() {
-        sys::set_foreground(terminal.fd.as_fd(), terminal.group);
-        sys::job_signals(false);
+        sys::release_terminal(terminal.fd.as_fd(), terminal.group);
     }
 }
 
