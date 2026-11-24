@@ -198,6 +198,20 @@ const ROWS: &[Row] = &[
         &[("", "$ "), ("/\r", "\r\n$ "), ("pwd\r", "\r\n/\r\n"), ("/nosuch\r", "No such")],
         127,
     ),
+    // AUTO_CD runs the redirections of the line: a failed one is reported and the folder stays.
+    // A folder named `-P` is a folder, not an option of `cd`.
+    (
+        "setopt AUTO_CD",
+        &[
+            ("", "$ "),
+            ("/ < /nonexistent\r", "No such file"),
+            ("pwd\r", "/psh-test"),
+            ("mkdir -- -P\r", "$ "),
+            ("-P\r", "$ "),
+            ("pwd\r", "/-P\r\n"),
+        ],
+        0,
+    ),
     // `set -o posix` turns AUTO_CD off: the folder is a command that can not run.
     (
         "setopt AUTO_CD; set -o posix",
