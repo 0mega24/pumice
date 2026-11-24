@@ -139,12 +139,14 @@ posix-record: ## Record own expected output from dash
 ##@ Benchmarks
 .PHONY: bench bench-check
 # Release build and benchmarks at full priority.
-bench: ## Measure the budgets of 0017 against dash, bash and zsh (LOWPRIO=0 for exact numbers)
-	$(DEV) cargo build --release -p psh --locked
-	$(DEV) bench/bench.sh run
+# The bench dev shell adds fish, zoxide, fzf and the zsh plugins of bench/configs.
+BENCH_DEV ?= nix develop .\#bench -c
+bench: ## Measure the budgets of 0017 against dash, bash, zsh and fish (LOWPRIO=0 for exact numbers)
+	$(BENCH_DEV) cargo build --release -p psh --locked
+	$(BENCH_DEV) bench/bench.sh run
 
-bench-check: ## Fail on more than 20% regression against bench/baseline.json (run make bench first)
-	$(DEV) bench/bench.sh check
+bench-check: ## Fail on more than 20% regression, or psh slower than zsh (run make bench first)
+	$(BENCH_DEV) bench/bench.sh check
 
 ##@ Housekeeping
 # git branch -d refuses a branch that another worktree has checked out, so it is safe to try all.
