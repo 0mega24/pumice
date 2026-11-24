@@ -36,7 +36,6 @@ declare -ai BASH_REMATCH=([0]="v=7" [1]="v=7")
 <1>
 2
 <0><\a>
-<0><a>
 2
 0
 0

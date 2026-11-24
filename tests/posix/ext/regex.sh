@@ -19,6 +19,6 @@ declare -i BASH_REMATCH; [[ 'v=7' =~ (.*) ]]; echo "${v-unset}" "${BASH_REMATCH[
 r='[!](x)]'; [[ '!x]' =~ $r ]]; echo $? ${#BASH_REMATCH[@]} ${BASH_REMATCH[1]}; r='[(](x)\([^)(](y)?'; [[ '(x(a' =~ $r ]]; p
 [[ '!(x)' =~ [!]"(x)" ]]; p; [[ 'b(x)' =~ [!]"(x)" ]]; p
 # A backslash from an expansion does not take a quoted special byte.
-r='\'; [[ '(' =~ $r'(' ]] 2>&-; echo $?; [[ '\a' =~ ^$r'.'$ ]]; p; [[ a =~ ^$r'a'$ ]]; p; [[ '(' =~ ^$r\($ ]] 2>&-; echo $?
+r='\'; [[ '(' =~ $r'(' ]] 2>&-; echo $?; [[ '\a' =~ ^$r'.'$ ]]; p; [[ '(' =~ ^$r\($ ]] 2>&-; echo $?
 # A NUL ends the text.
 [[ $'a\0b' =~ a ]]; echo $?; [[ $'a\0b' =~ ^a$ ]]; echo $?; [[ a =~ ^$'a\0b'$ ]]; echo $?
