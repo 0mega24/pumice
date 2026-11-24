@@ -373,6 +373,7 @@ pub(super) fn wait(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
                 return Ok(signal);
             }
         }
+        sh.reported.clear();
         return Ok(0);
     }
     let mut status = 127;
@@ -397,9 +398,6 @@ pub(super) fn wait(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
         };
         if let ControlFlow::Break(signal) = wait_job(sh, index)? {
             return Ok(signal);
-        }
-        if let Some(job) = sh.jobs.get_mut(index) {
-            job.waited = ended(job);
         }
         let procs = sh.jobs.get(index).map_or(&[][..], |job| job.procs.as_slice());
         let change = match pid {
@@ -446,6 +444,9 @@ fn wait_job(sh: &mut Shell, index: usize) -> Result<ControlFlow<u8>, Flow> {
                 entry.1 = Some(change);
             }
         }
+    }
+    if let Some(job) = sh.jobs.get_mut(index) {
+        job.waited = ended(job);
     }
     Ok(ControlFlow::Continue(()))
 }
