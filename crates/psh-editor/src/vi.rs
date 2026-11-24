@@ -250,14 +250,11 @@ impl Vi {
         let (from, to) = if key == operator {
             (line_start(line, here), line_end(line, here))
         } else {
-            // `cw` changes the word to its end, not to the start of the next one.
-            let reach = if operator == ViChange && key == ViNextWord && count == 1 {
-                Some((
-                    Some(run_end(line, here))
-                        .filter(|&end| end > here)
-                        .unwrap_or(next_word(line, here)),
-                    false,
-                ))
+            // `cw` changes the last word to its end, not to the start of the next one.
+            let reach = if operator == ViChange && key == ViNextWord {
+                let last = repeat(count - 1, here, |at| next_word(line, at));
+                let end = run_end(line, last);
+                Some((if end > last { end } else { next_word(line, last) }, false))
             } else {
                 motion(key, count, line, here)
             };

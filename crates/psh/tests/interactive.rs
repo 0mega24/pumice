@@ -365,6 +365,10 @@ const VI_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // cw with a count stops at the end of the last word; `.` takes the count too.
+    ("", &[("", "$ "), ("set -o vi\recho a b c\x1b0w2cwX\r", "\r\nX c\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho a b c d e\x1b0wc2wX\x1bw.\r", "\r\nX X e\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho a b\x1b0w9cwX\r", "\r\nX\r\n")], 0),
     // `set -o emacs` gives the emacs keys back: ESC b is Alt-B.
     ("", &[("", "$ "), ("set -o vi\rset -o emacs\recho a\x1bbX\r", "\r\nXa\r\n")], 0),
 ];
