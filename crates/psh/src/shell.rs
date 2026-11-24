@@ -365,6 +365,7 @@ pub(crate) struct Options {
     pub(crate) vi: bool,          // -o vi: interactive only
     pub(crate) login: bool,       // argv[0] starts with `-`: reads `~/.profile` (0003)
     pub(crate) pure: bool,        // --pure: reads no startup file (0003)
+    pub(crate) posix: bool,       // --posix, `-o posix`, argv0 `sh`: no L2, L3 or `|>` (0008, 0034)
 }
 
 /// One option of `set` (XCU 2.14).
@@ -411,6 +412,7 @@ const OPTS: &[Opt] = &[
     opt!("nolog", None, nolog),
     opt!("pipefail", None, pipefail),
     opt!("debug"),
+    opt!("posix", None, posix),
 ];
 
 impl Options {
@@ -445,8 +447,12 @@ impl Options {
     /// The lines of `set -o` (`commands` false) or of `set +o` (`commands` true).
     pub(crate) fn table(mut self, commands: bool) -> String {
         let mut out = if commands { String::new() } else { "Current option settings\n".to_owned() };
-        for opt in OPTS.iter().filter(|opt| opt.listed) {
+        for opt in OPTS {
             let on = opt.flag.is_some_and(|flag| *flag(&mut self));
+            // posix is listed only when on: the table of a default shell stays dash's (own cases).
+            if !opt.listed || (opt.name == "posix" && !on) {
+                continue;
+            }
             let name = opt.name;
             let line = if commands {
                 format!("set {}o {name}\n", if on { '-' } else { '+' })

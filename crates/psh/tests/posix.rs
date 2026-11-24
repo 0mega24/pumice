@@ -1,5 +1,6 @@
-//! Runs the own POSIX suite cases that psh passes: the `section/name` lines of
-//! tests/posix/must-pass.txt. A case passes as in tests/posix/run.sh.
+//! Runs the suite cases that psh passes: the `section/name` lines of `must-pass.txt` in tests/posix
+//! (own), tests/l2 (Oils, split by split.awk into a scratch folder) and tests/l3 (own, zsh). A case
+//! passes as in tests/posix/run.sh.
 
 #![cfg(test)]
 
@@ -7,10 +8,11 @@
 mod common;
 
 use common::{PSH, TempDir};
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::fs;
 use std::os::unix::fs::symlink;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Runs one case; returns what differs from the recorded files.
@@ -21,6 +23,7 @@ fn run_case(suite: &Path, name: &str, path: &str) -> Option<String> {
         .args(["-s", "KILL", "2", PSH])
         .arg(base.with_extension("sh"))
         .env("PATH", path)
+        .env("SH", PSH)
         .current_dir(&dir.0)
         .stdin(std::process::Stdio::null())
         .output()
@@ -50,22 +53,53 @@ fn run_case(suite: &Path, name: &str, path: &str) -> Option<String> {
     (!diff.is_empty()).then_some(diff)
 }
 
+/// Gives the folder of the cases of the suite `dir`: the folder itself, or for the Oils suite the
+/// scratch folder that holds the files of `names` split into cases.
+fn case_folder(dir: &Path, names: &[&str], scratch: &TempDir) -> PathBuf {
+    if dir.file_name() != Some("l2".as_ref()) {
+        return dir.to_owned();
+    }
+    let oils = std::env::var("PUMICE_OILS_TESTS").expect("PUMICE_OILS_TESTS is set (nix develop)");
+    let files: BTreeSet<&str> = names.iter().filter_map(|name| name.split('/').next()).collect();
+    for file in files {
+        fs::create_dir(scratch.0.join(file)).expect("case folder");
+        let status = Command::new("awk")
+            .env("LC_ALL", "C")
+            .arg("-v")
+            .arg(format!("out={}", scratch.0.join(file).display()))
+            .arg("-f")
+            .arg(dir.join("split.awk"))
+            .arg(Path::new(&oils).join(format!("{file}.test.sh")))
+            .status()
+            .expect("awk must start");
+        assert!(status.success(), "split.awk failed on {file}");
+    }
+    scratch.0.clone()
+}
+
 #[test]
 fn the_must_pass_cases_pass() {
-    let suite = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/posix");
+    for dir in ["posix", "l2", "l3"] {
+        must_pass(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests").join(dir));
+    }
+}
+
+fn must_pass(dir: &Path) {
     // A case that starts `sh` gets dash, so the result does not depend on the host.
     let host_path = std::env::var("PATH").expect("PATH is set");
     let dash = host_path
         .split(':')
-        .map(|dir| Path::new(dir).join("dash"))
+        .map(|bin_dir| Path::new(bin_dir).join("dash"))
         .find(|dash| dash.exists())
         .expect("dash is in PATH");
     let bin = TempDir::new();
     symlink(dash, bin.0.join("sh")).expect("link sh");
     let path = format!("{}:{host_path}", bin.0.display());
-    let list = fs::read_to_string(suite.join("must-pass.txt")).expect("must-pass.txt");
+    let list = fs::read_to_string(dir.join("must-pass.txt")).expect("must-pass.txt");
     let names: Vec<&str> =
         list.lines().filter(|name| !name.is_empty() && !name.starts_with('#')).collect();
+    let scratch = TempDir::new();
+    let suite = case_folder(dir, &names, &scratch);
     // Each case is a separate process, so the cases can run on all cores. One at a time, the
     // test does not stay inside its time budget while the other checks of `make check` run.
     let threads = std::thread::available_parallelism().map_or(4, usize::from);
@@ -87,5 +121,10 @@ fn the_must_pass_cases_pass() {
             .collect();
         parts.into_iter().flat_map(|part| part.join().expect("a case thread panicked")).collect()
     });
-    assert!(failures.is_empty(), "{} cases failed:\n{}", failures.len(), failures.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "{dir:?}: {} cases failed:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
 }

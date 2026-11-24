@@ -66,6 +66,7 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
         .map(|(name, value)| [name.as_bytes(), b"=", value.as_bytes()].concat())
         .collect();
     sh.import_env(environment.iter().map(Vec::as_slice));
+    sh.options.posix = Path::new(shell_name).file_name() == Some(OsStr::new("sh"));
     let inv = match parse_options(args, &mut sh) {
         Ok(inv) => inv,
         Err(status) => return status,
@@ -122,8 +123,8 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
         if matches!(text, "--version" | "-V") {
             return Err(say(format_args!("psh (pumice) {VERSION}")));
         }
-        if text == "--pure" {
-            sh.options.pure = true;
+        if text == "--pure" || text == "--posix" {
+            *if text == "--pure" { &mut sh.options.pure } else { &mut sh.options.posix } = true;
             index += 1;
             continue;
         }

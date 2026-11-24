@@ -1,7 +1,8 @@
 #!/bin/sh
-# Runs the yash, smoosh and own POSIX suites against one shell and prints a pass rate for each.
+# Runs the yash, smoosh and own POSIX suites against one shell and prints a pass rate for each. The
+# suites l2 (Oils, bash; a rate for each slice) and l3 (own, zsh) run only when named.
 # Usage: tests/posix/run.sh <shell>   (run it with dash)
-# Needs PUMICE_YASH_TESTS and PUMICE_SMOOSH_TESTS, and cc and timeout.
+# Needs PUMICE_YASH_TESTS and PUMICE_SMOOSH_TESTS (and PUMICE_OILS_TESTS for l2), and cc and timeout.
 
 set -u
 
@@ -37,11 +38,14 @@ cc -o "$limit_bin" "$here/limit.c" || exit 2
 . "$here/smoosh.sh"
 jobs=${PSH_POSIX_JOBS:-$(nproc)}
 skip_file=$here/skip.txt
+# Own cases and the L2 and L3 cases use $SH for the shell under test.
+SH=$psh
+export SH
 
 # $1 = suite, $2 = test name
 is_skipped() {
     [ -f "$skip_file" ] || return 1
-    grep -v '^#' "$skip_file" | awk -v s="$1" -v t="$2" '$1 == s && $2 == t { f = 1 } END { exit !f }'
+    grep -hv '^#' "$skip_file" "$here/../l2/skip.txt" | awk -v s="$1" -v t="$2" '$1 == s && $2 == t { f = 1 } END { exit !f }'
 }
 
 # Prints "pass total".
@@ -170,21 +174,55 @@ run_smoosh() {
     printf '%s %s %s %s %s %s\n' "$spass" "$stotal" "$rpass" "$rtotal" "$r2pass" "$r2total"
 }
 
-run_own() {
-    odir=$work/own
+# $1 = folder with the cases (NAME/N.sh, .out, .status), $2 = suite. Prints "pass total"; the result
+# of each case is in $work/<suite>/res.
+run_cases() {
+    odir=$work/$2
     mkdir "$odir"
     export odir psh limit_bin limit
-    for src in "$here"/*/*.sh; do
+    for src in "$1"/*/*.sh; do
         [ -f "$src" ] || continue
-        base=${src%.sh}
-        name=${base#"$here"/}
-        is_skipped own "$name" && continue
+        name=${src#"$1"/}
+        name=${name%.sh}
+        is_skipped "$2" "$name" && continue
         echo "$name"
-    done | xargs -P "$jobs" -n 1 "$here/own-one.sh" "$here" >"$odir/res"
-    ototal=$(wc -l <"$odir/res")
-    opass=$(grep -c '^ok ' "$odir/res")
-    grep '^fail ' "$odir/res" | sed 's/^fail /fail: own /' | sort >&2
-    report_counts "$opass" "$ototal"
+    done | xargs -P "$jobs" -n 1 "$here/own-one.sh" "$1" >"$odir/res"
+    report_counts "$(grep -c '^ok ' "$odir/res")" "$(wc -l <"$odir/res")"
+}
+
+# $1 = suite: lists the failed cases.
+show_fails() {
+    grep '^fail ' "$work/$1/res" | sed "s/^fail /fail: $1 /" | sort >&2
+}
+
+run_own() {
+    set -- $(run_cases "$here" own)
+    show_fails own
+    report_counts "$1" "$2"
+}
+
+run_l3() {
+    set -- $(run_cases "$here/../l3" l3)
+    show_fails l3
+    report_counts "$1" "$2"
+}
+
+# Splits the target files of the Oils suite into cases and runs them. Prints "slice pass total" for
+# each slice. PSH_POSIX_PASSLIST=file writes the names of the passing cases there.
+run_l2() {
+    : "${PUMICE_OILS_TESTS:?not set (enter nix develop)}"
+    cdir=$work/l2cases
+    mkdir "$cdir"
+    while read -r slice file; do
+        case $slice in '#'* | '') continue ;; esac
+        mkdir "$cdir/$file"
+        LC_ALL=C awk -v out="$cdir/$file" -f "$here/../l2/split.awk" "$PUMICE_OILS_TESTS/$file.test.sh" || echo "run.sh: cannot split $file" >&2
+    done <"$here/../l2/targets.txt"
+    run_cases "$cdir" l2 >/dev/null
+    awk 'NR == FNR { if ($1 !~ /^#/ && NF) slice[$2] = $1; next }
+        { split($2, a, "/"); s = slice[a[1]]; t[s]++; if ($1 == "ok") p[s]++ }
+        END { for (s in t) print s, p[s] + 0, t[s] }' "$here/../l2/targets.txt" "$work/l2/res" | sort
+    if [ -n "${PSH_POSIX_PASSLIST:-}" ]; then sed -n 's/^ok //p' "$work/l2/res" | LC_ALL=C sort >"$PSH_POSIX_PASSLIST"; fi
 }
 
 line() {
@@ -193,10 +231,12 @@ line() {
 
 # PSH_POSIX_SUITES picks the suites to run, for example "own"; "m2" adds the M2 yash files.
 suites=${PSH_POSIX_SUITES:-yash smoosh own}
-y1p=0 y1t=0 y2p=0 y2t=0 sp=0 st=0 rp=0 rt=0 r2p=0 r2t=0 op=0 ot=0
+y1p=0 y1t=0 y2p=0 y2t=0 sp=0 st=0 rp=0 rt=0 r2p=0 r2t=0 op=0 ot=0 l3p=0 l3t=0
 case " $suites " in *" yash "*) echo "run.sh: yash (jobs $jobs)" >&2; set -- $(run_yash); y1p=$1 y1t=$2 y2p=$3 y2t=$4 ;; esac
 case " $suites " in *" smoosh "*) echo "run.sh: smoosh (jobs $jobs)" >&2; set -- $(run_smoosh); sp=$1 st=$2 rp=$3 rt=$4 r2p=$5 r2t=$6 ;; esac
 case " $suites " in *" own "*) echo "run.sh: own (jobs $jobs)" >&2; set -- $(run_own); op=$1 ot=$2 ;; esac
+case " $suites " in *" l3 "*) echo "run.sh: l3 (jobs $jobs)" >&2; set -- $(run_l3); l3p=$1 l3t=$2 ;; esac
+case " $suites " in *" l2 "*) echo "run.sh: l2 (jobs $jobs)" >&2; l2rates=$(run_l2) ;; esac
 
 line yash-m1 "$y1p" "$y1t"
 case " $suites " in
@@ -207,7 +247,9 @@ line smoosh "$sp" "$st"
 line target "$rp" "$rt"
 line target-m2 "$r2p" "$r2t"
 line own "$op" "$ot"
+case " $suites " in *" l3 "*) line l3 "$l3p" "$l3t" ;; esac
+case " $suites " in *" l2 "*) echo "$l2rates" | while read -r slice p t; do line "l2-$slice" "$p" "$t"; done ;; esac
 line total $((y1p + y2p + sp + op)) $((y1t + y2t + st + ot))
 
 # The M1 exit check (0020): yash-m1, the smoosh target and own at 100%.
-[ "$y1p" -eq "$y1t" ] && [ "$rp" -eq "$rt" ] && [ "$op" -eq "$ot" ]
+[ "$y1p" -eq "$y1t" ] && [ "$rp" -eq "$rt" ] && [ "$op" -eq "$ot" ] && [ "$l3p" -eq "$l3t" ]

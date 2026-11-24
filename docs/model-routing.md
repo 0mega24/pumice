@@ -101,3 +101,4 @@ The orchestrator adds a row after each worker job.
 | 2026-11-24 | 0044 C7c compat, dev-02 | Claude Sonnet medium | accepted; +71 Rust, 74 Lua (budgets 120, 150); red commit first | 0 |
 | 2026-11-24 | 0045 C7b port, dev-02 | Claude Opus high | accepted; no repository change; 5 bugs found | 0 |
 | 2026-11-24 | 0046 port fixes, dev-02 | Claude Sonnet medium | accepted; +29 Rust (budget 60) | 0 |
+| 2026-11-24 | 0047 M4 suites, dev-02 | Claude Sonnet medium | accepted; +7 Rust, 135 awk/sh (budgets 30, 150); suite rows not red first | 0 |

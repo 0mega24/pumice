@@ -1,0 +1,30 @@
+# SLICE FILE: the Oils spec files (spec/FILE.test.sh) that test the L2 list of 0008, each under the
+# slice of most of its cases (docs/roadmap.md "M4 slices").
+B1 array
+B1 array-assign
+B1 array-assoc
+B1 array-basic
+B1 array-compat
+B1 array-literal
+B1 array-sparse
+B1 assign-extended
+B1 builtin-eval-source
+B1 sh-func
+B2 arith
+B2 bool-parse
+B2 dbracket
+B2 dparen
+B2 for-expr
+B2 let
+B2 regex
+B3 brace-expansion
+B3 func-parsing
+B3 glob-bash
+B3 globstar
+B3 here-doc
+B3 process-sub
+B3 var-op-bash
+B3 var-op-patsub
+B3 var-op-slice
+B3 var-ref
+Z3 builtin-dirs

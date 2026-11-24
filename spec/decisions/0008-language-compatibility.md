@@ -19,10 +19,11 @@ Three levels, built in this order:
 
 Rules:
 
-- An L2 or L3 feature must not change the result of a valid POSIX script. The only exception is `|>` (0004).
+- An L2 or L3 feature must not change the result of a valid POSIX script. The exceptions are `|>` (0004)
+  and, on by default, brace expansion and `**` (0034).
 - L1 includes the POSIX.1-2024 additions to chapter 2, for example `$'..'` (2.2.4) and the `;&` case
   terminator (2.9.4.3). dash does not have them, so their expected output comes from yash.
-- `--posix` turns off L2, L3 and `|>`.
+- `--posix` (also `set -o posix`, and psh run as `sh`) turns off L2, L3 and `|>`.
 - Arrays are 0-based, as in bash. zsh array options (`KSH_ARRAYS` and others) are not supported.
 
 Test suites:

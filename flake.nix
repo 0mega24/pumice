@@ -16,6 +16,11 @@
       url = "github:mgree/smoosh/cc67dbe6a4953e51431997eac025b5e3f46c3d2d";
       flake = false;
     };
+    # Oils has no git tags: this is the head of its branch release/0.38.0.
+    oils-src = {
+      url = "github:oils-for-unix/oils/a681da6c12a1f6280539e2e2a068720ace54db07";
+      flake = false;
+    };
   };
 
   outputs =
@@ -25,6 +30,7 @@
       rust-overlay,
       yash-src,
       smoosh-src,
+      oils-src,
       ...
     }:
     let
@@ -44,6 +50,8 @@
             path: type:
             (craneLib.filterCargoSources path type)
             || (pkgs.lib.hasInfix "/tests/posix/" path)
+            || (pkgs.lib.hasInfix "/tests/l2/" path)
+            || (pkgs.lib.hasInfix "/tests/l3/" path)
             || (pkgs.lib.hasSuffix ".lua" path);
           name = "source";
         };
@@ -71,6 +79,7 @@
           corpus = {
             PUMICE_YASH_TESTS = "${yash-src}/tests";
             PUMICE_SMOOSH_TESTS = "${smoosh-src}/tests";
+            PUMICE_OILS_TESTS = "${oils-src}/spec";
           };
 
           # pkgsCross supplies the C compiler and linker for the musl target.
@@ -108,7 +117,7 @@
             // {
               inherit cargoArtifacts;
               nativeCheckInputs = referenceShells;
-              inherit (corpus) PUMICE_YASH_TESTS PUMICE_SMOOSH_TESTS;
+              inherit (corpus) PUMICE_YASH_TESTS PUMICE_SMOOSH_TESTS PUMICE_OILS_TESTS;
               meta.mainProgram = "psh";
             }
           );
@@ -166,7 +175,7 @@
               // {
                 inherit cargoArtifacts;
                 nativeCheckInputs = referenceShells;
-                inherit (corpus) PUMICE_YASH_TESTS PUMICE_SMOOSH_TESTS;
+                inherit (corpus) PUMICE_YASH_TESTS PUMICE_SMOOSH_TESTS PUMICE_OILS_TESTS;
               }
             );
           };

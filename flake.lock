@@ -31,10 +31,28 @@
         "type": "github"
       }
     },
+    "oils-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1789607374,
+        "narHash": "sha256-SBwkcJKsxfW+VqcADBZ/9TwePfSSt5C1R8AEtrov9+c=",
+        "owner": "oils-for-unix",
+        "repo": "oils",
+        "rev": "a681da6c12a1f6280539e2e2a068720ace54db07",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oils-for-unix",
+        "repo": "oils",
+        "rev": "a681da6c12a1f6280539e2e2a068720ace54db07",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "crane": "crane",
         "nixpkgs": "nixpkgs",
+        "oils-src": "oils-src",
         "rust-overlay": "rust-overlay",
         "smoosh-src": "smoosh-src",
         "yash-src": "yash-src"
