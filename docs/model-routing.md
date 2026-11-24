@@ -105,3 +105,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-24 | 0048 M4 arrays, dev-02 | Claude Opus high | accepted after review: 13 findings (3 high); +927 Rust (budget 450, raised to 930); red commits first; 60.5% of B1 (target 80%) | 1 |
 | 2026-11-24 | 0052 M4 options, dev-02 | Claude Sonnet medium | accepted after review: 30 findings (12 high groups); +519 Rust (budget 440, raised to 640); red commit first; one blocked rm on a variable path | 1 |
 | 2026-11-24 | 0051 M4 globs, dev-02 | Claude Sonnet medium | accepted after review: 12 findings (4 high); +341 Rust (budget 280, raised to 375), over it once without asking; red commit first; make check never green in the worker run (load) | 1 |
+| 2026-11-24 | 0049 M4 tests and arithmetic, dev-02 | Claude Opus high | accepted after review: 13 findings fixed; +739 Rust (budget 620, raised to 740); merged with 3 missed mutants hidden by a flaky test | 1 |
+| 2026-11-24 | 0050 M4 expansions, dev-02 | Claude Opus high | accepted after review: 17 findings (1 critical, 7 high), 11 fixed; +639 Rust (budget 560, raised to 645); gate failed twice (own slow case, one mutant) | 1 |
