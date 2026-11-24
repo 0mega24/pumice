@@ -197,8 +197,12 @@ fn to_json(value: &Value, depth: usize) -> std::result::Result<serde_json::Value
                 .pairs::<Value, Value>()
                 .collect::<Result<Vec<_>>>()
                 .map_err(|err| err.to_string())?;
-            if pairs.len() == table.raw_len() {
-                let items = pairs.iter().map(|(_, item)| to_json(item, depth + 1));
+            // The keys are exactly 1..n when the table has n pairs and each index up to n is set.
+            let items: Option<Vec<Value>> = (1..=table.raw_len())
+                .map(|n| table.raw_get::<Value>(n).ok().filter(|item| !item.is_nil()))
+                .collect();
+            if let Some(items) = items.filter(|items| items.len() == pairs.len()) {
+                let items = items.iter().map(|item| to_json(item, depth + 1));
                 serde_json::Value::Array(items.collect::<std::result::Result<_, _>>()?)
             } else {
                 let mut object = Map::new();
