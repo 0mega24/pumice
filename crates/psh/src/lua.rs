@@ -2,6 +2,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::io::{self, Write};
+use std::os::unix::ffi::OsStrExt;
 use std::time::Duration;
 
 use mlua::{
@@ -10,6 +11,8 @@ use mlua::{
 };
 use psh_editor::{Action, Bound, Prompt, Style, is_sgr};
 
+use crate::builtin::plugin;
+use crate::exec::search;
 use crate::helper;
 use crate::history;
 use crate::prompt;
@@ -26,6 +29,9 @@ const HOST: &str = "psh";
 /// a chunk keeps works in every later entry.
 const PRELUDE: &str = r#"
 local host = ...
+
+-- `require` reads the folders of loaded plugins only, never the current folder or a C module.
+package.path, package.cpath = "", ""
 
 -- The caller is the level 2, because each call of `check` is a tail call.
 local function check(ok, ...)
@@ -61,6 +67,7 @@ local events = {
     startup = true, prompt = true, pre_exec = true, post_exec = true, cd = true,
     history_add = true, exit = true,
 }
+host.events = events
 
 psh = {
     api = "0.1.0",
@@ -105,7 +112,10 @@ psh = {
         return check(host.call(opts and opts.anywhere and "abbr anywhere" or "abbr", name, text))
     end,
 }
-host.specs = {}
+-- The specs of `psh.complete`, and the ones of plugins and of psh, loaded at their first use.
+host.specs, host.found = {}, {}
+function host.wake() end
+host.spec = host.wake
 
 function psh.hook(event, fn)
     if not events[event] then
@@ -146,9 +156,17 @@ end
 
 -- The functions stay here; the shell knows the names.
 local commands = {}
-function psh.command(name, fn, opts)
+host.commands = commands
+function host.command(name, fn, opts)
     check(host.call("command", name, opts and opts.desc))
     commands[name] = fn
+end
+function psh.command(name, fn, opts)
+    if host.staged and type(name) == "string" then
+        table.insert(host.staged, { name, fn, opts })
+    else
+        host.command(name, fn, opts)
+    end
 end
 function host.invoke(name, args)
     return commands[name](args)
@@ -245,6 +263,9 @@ io.stdout:setvbuf("no")
 /// Makes the function that completes with the specs, at the first use.
 const COMPLETE: &str = include_str!("complete.lua");
 
+/// Loads the plugins of `psh.plugin`.
+const PLUGIN: &str = include_str!("plugin.lua");
+
 /// The specs of `psh.complete` that ship in psh, by command.
 const SPECS: [(&[u8], &str); 4] = [
     (b"cargo", include_str!("../completions/cargo.lua")),
@@ -253,16 +274,35 @@ const SPECS: [(&[u8], &str); 4] = [
     (b"ssh", include_str!("../completions/ssh.lua")),
 ];
 
-/// Runs `config.lua`. A file that can not be read is passed over, as the other startup files.
+/// Runs `config.lua`, then loads the plugins of it. A file that can not be read is passed over, as the
+/// other startup files.
 pub(crate) fn config(sh: &mut Shell) -> Exec {
     let Some(dir) = sh.xdg_dir(b"XDG_CONFIG_HOME", ".config") else {
         return Ok(0);
     };
     let path = dir.join("pumice/config.lua");
-    match std::fs::read(&path) {
-        Ok(text) => run(sh, &format!("@{}", path.display()), &text),
-        Err(_) => Ok(0),
-    }
+    let Ok(text) = std::fs::read(&path) else {
+        return Ok(0);
+    };
+    // It sets `psh.plugin`, and `host.load` that loads the plugins.
+    finish(sh, "psh.plugin", |lua, host| {
+        lua.load(PLUGIN).set_name("=psh.plugin").call::<()>(host).map(|()| 0)
+    })?;
+    let _failed = run(sh, &format!("@{}", path.display()), &text)?;
+    finish(sh, "psh.plugin", |_, host| host.get::<Function>("load")?.call::<()>(()).map(|()| 0))
+}
+
+/// The source, the tag and, when its folder was found, the name of each plugin of `psh.plugin`. None in
+/// a shell that is not interactive.
+pub(crate) fn plugins(sh: &Shell) -> Vec<(String, Option<String>, Option<String>)> {
+    let read = || -> Result<Vec<_>> {
+        let Some(lua) = &sh.lua else { return Ok(Vec::new()) };
+        let plugins: Option<Vec<Table>> =
+            lua.named_registry_value::<Table>(HOST)?.get("plugins")?;
+        let row = |p: &Table| Ok((p.get("source")?, p.get("tag")?, p.get("name")?));
+        plugins.unwrap_or_default().iter().map(row).collect()
+    };
+    read().unwrap_or_default()
 }
 
 /// A value or the message of an error, or the flow that ends the shell.
@@ -486,13 +526,17 @@ fn state(sh: &mut Shell) -> Result<Lua> {
 }
 
 /// Makes Ctrl-C stop the chunk. Looks for the signal after each `every` instructions.
-fn watch(lua: &Lua, every: u32) -> Result<()> {
+pub(crate) fn watch(lua: &Lua, every: u32) -> Result<()> {
     lua.set_global_hook(HookTriggers::new().every_nth_instruction(every), |lua, debug| {
         if !sys::is_pending(sys::SIGINT) {
             return Ok(VmState::Continue);
         }
-        // The signal stays pending, so from here each instruction fails, also after a `pcall`.
+        // The signal stays pending, so from here each instruction fails, also after a `pcall`. A plugin
+        // that loads can not drop its commands.
         watch(lua, 1)?;
+        if let Ok(host) = lua.named_registry_value::<Table>(HOST) {
+            host.raw_set("staged", Value::Nil)?;
+        }
         let file = debug.source().short_src.unwrap_or_default().into_owned();
         let line = debug.current_line().unwrap_or(0);
         Err(Error::runtime(format_args!("{file}:{line}: interrupted")))
@@ -515,7 +559,7 @@ fn has_place(text: &str) -> bool {
 }
 
 /// The text of `err`, with no stack trace.
-fn message(err: &Error) -> String {
+pub(crate) fn message(err: &Error) -> String {
     if let Error::CallbackError { cause, .. } = err {
         return message(cause);
     }
@@ -597,6 +641,18 @@ fn call(
         "spec" => {
             let name = text(lua, key)?;
             SPECS.iter().find(|spec| spec.0 == name).map(|spec| spec.1).into_lua_multi(lua)
+        }
+        "plugin" => {
+            let (source, tag) = (String::from_lua(key, lua)?, value.to_string()?);
+            let (dir, (name, lists)) = plugin::find(sh, &source, &tag).map_err(Error::runtime)?;
+            let found = lua.create_table_from(lists)?;
+            found.set("dir", lua.create_string(dir.as_os_str().as_bytes())?)?;
+            found.set("name", name)?;
+            found.into_lua_multi(lua)
+        }
+        "program" => {
+            let found = search(sh, &text(lua, key)?).is_some_and(|path| sys::is_executable(&path));
+            found.into_lua_multi(lua)
         }
         "command" => {
             let name = text(lua, key)?;

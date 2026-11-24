@@ -95,3 +95,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-24 | 0040 menu fish, dev-02 | Claude Sonnet medium | accepted; +47 src (budget 80); new rows not red alone | 0 |
 | 2026-11-24 | 0042 C6b spawn, dev-02 | Claude Sonnet medium | accepted after review fixes; +379 src (budget 200, user accepted); no red run in the first pass | 1 (review: 1 high, 9 medium) |
 | 2026-11-24 | PR 28 review | Codex sol medium | 16 findings in one pass (2 marked critical: 1 high, 1 low in fact), 1 deferred | - |
+| 2026-11-24 | 0041 C6a plugins, dev-02 | Claude Opus high | accepted after review fixes; +562 src (budget 450, +490 approved) | 1 (review: 2 high, 6 medium) |
+| 2026-11-24 | PR 29 review | Codex sol medium | 12 findings in one pass (6 marked critical: 1 high, 2 medium, 1 low, 2 withdrawn) | - |

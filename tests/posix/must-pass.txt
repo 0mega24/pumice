@@ -511,3 +511,4 @@ trap/subshell-lists-parent
 alias/continuation
 hash/stale-entry
 hash/hashall-function
+ext/plugin
