@@ -2013,7 +2013,7 @@ const INTEGRATION_ROWS: &[(&str, &[(&str, &str)])] = &[
         "psh.use('atuin'); psh.use('fzf')",
         &[("echo one\r", "\r\none\r\n$ "), ("\x12", "$ echo one"), ("\r", "\r\none\r\n")],
     ),
-    // mise: its variables are set at load, after `cd` and after a `mise` command, not at each prompt;
+    // mise: its variables are set at load, after `cd` and after a `mise` command, not at each prompt:
     // a variable that a later result drops gets its old value back, or is unset.
     (
         r#"psh.env.OLD = 'before'
