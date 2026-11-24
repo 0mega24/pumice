@@ -81,12 +81,13 @@ pub(crate) fn process(
     }
     let (read, write) = sys::pipe().or_else(|err| fail(src, offset, "pipe", &err))?;
     let (own, end) = if op == RedirectOp::Input { (read, (write, 1)) } else { (write, (read, 0)) };
-    let started = redir::high(own).and_then(|own| {
-        let fd = own.as_raw_fd();
+    let started = redir::copy_above(own.as_raw_fd(), &sh.redirect_fds).and_then(|copy| {
+        drop(own);
+        let fd = copy.as_raw_fd();
         let child = start(sh, src, offset, program, end, fd)?;
         sh.process_pids.push(child.id());
         // Not close-on-exec, so that the command can open the name.
-        sys::move_fd(own, fd)?;
+        sys::move_fd(copy, fd)?;
         sh.process_fds.push(fd);
         Ok(format!("/dev/fd/{fd}").into_bytes())
     });

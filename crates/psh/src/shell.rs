@@ -40,6 +40,9 @@ pub(crate) struct Shell {
     /// The pipe ends of the process substitutions of the commands that run.
     pub(crate) process_fds: Vec<RawFd>,
 
+    /// The numbers that the redirections of the command that expands now change.
+    pub(crate) redirect_fds: Vec<RawFd>,
+
     /// The processes of process substitutions that are not reaped.
     pub(crate) process_pids: Vec<i32>,
 

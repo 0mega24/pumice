@@ -234,7 +234,10 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
 
 fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
     match command {
-        Command::Simple(simple) => run_simple(sh, src, simple),
+        Command::Simple(simple) => {
+            redir::avoid(sh, &simple.items);
+            run_simple(sh, src, simple)
+        }
         Command::Compound(compound) => run_compound(sh, src, compound),
         Command::Function(definition) => {
             if definition.keyword && sh.options.posix {
