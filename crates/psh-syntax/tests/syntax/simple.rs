@@ -26,6 +26,7 @@ const TREES: &[(&str, &str)] = &[
     (r"a['\']=x", r#"[(= a[(sq "\\")] x)]"#),
     (r#"echo *""(.) *(!)"#, r#"[echo (w * (dq) "(.)") "*(!)"]"#),
     ("echo a=b export c=d", "[echo a=b export c=d]"),
+    ("let a=1 b+=2 c=(1) d+=(2) e=3", "[let a=1 b+=2 (= c (array 1)) (+= d (array 2)) e=3]"),
     ("'local' a=b", r#"[(sq "local") a=b]"#),
     (
         "echo *(.) a?(/) [a]*(N) x*(.om[1,3]) *(^.)",
