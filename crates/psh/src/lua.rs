@@ -2,12 +2,13 @@
 
 use std::cell::{Cell, RefCell};
 use std::io::{self, Write};
+use std::time::Duration;
 
 use mlua::{
     Error, FromLua, Function, HookTriggers, IntoLua, IntoLuaMulti, Lua, LuaString, MultiValue,
     Result, Table, Value, VmState,
 };
-use psh_editor::{Prompt, Style, is_sgr};
+use psh_editor::{Action, Bound, Prompt, Style, is_sgr};
 
 use crate::history;
 use crate::prompt;
@@ -51,6 +52,15 @@ local function view(op)
     })
 end
 
+-- The functions that the shell calls live here: a key of `binds` is the bytes of a key, a list of
+-- `hooks` is in the order of the calls of `psh.hook`.
+local binds, hooks, busy = {}, {}, {}
+host.binds, host.hooks, host.busy = binds, hooks, busy
+local events = {
+    startup = true, prompt = true, pre_exec = true, post_exec = true, cd = true,
+    history_add = true, exit = true,
+}
+
 psh = {
     api = "0.1.0",
     var = view("var"),
@@ -58,6 +68,9 @@ psh = {
     opt = view("opt"),
     alias = call("alias"),
     run = call("run"),
+    bind = call("bind"),
+    editor = call("editor"),
+    history = { search = call("history_search"), add = call("history_add") },
     args = {
         from = function(command)
             return function()
@@ -81,6 +94,43 @@ psh = {
     end,
 }
 host.specs = {}
+
+function psh.hook(event, fn)
+    if not events[event] then
+        error(tostring(event) .. ": no such event", 2)
+    elseif type(fn) ~= "function" then
+        error("a function expected", 2)
+    end
+    hooks[event] = hooks[event] or {}
+    table.insert(hooks[event], { fn = fn, fails = 0 })
+end
+
+-- Runs the functions of `event`. False when one gave `false`. A hook that fails 3 times in a row is
+-- turned off, and one that fires itself (a `cd` in a `cd` hook) does not run again.
+function host.fire(event, ...)
+    if busy[event] then
+        return true
+    end
+    busy[event] = true
+    local keep = true
+    for _, hook in ipairs(hooks[event]) do
+        if hook.fails < 3 then
+            local ok, result = pcall(hook.fn, ...)
+            if ok then
+                hook.fails = 0
+                keep = keep and result ~= false
+            else
+                hook.fails = hook.fails + 1
+                io.stderr:write("psh: ", tostring(result), "\n")
+                if hook.fails == 3 then
+                    io.stderr:write("psh: the ", event, " hook failed 3 times: turned off\n")
+                end
+            end
+        end
+    end
+    busy[event] = nil
+    return keep
+end
 
 -- The functions stay here; the shell knows the names.
 local commands = {}
@@ -230,8 +280,7 @@ pub(crate) fn command(sh: &mut Shell, name: &[u8], args: &[Vec<u8>]) -> Exec {
 fn finish(sh: &mut Shell, name: &str, body: impl FnOnce(&Lua, &Table) -> Result<u8>) -> Exec {
     attempt(sh, name, body).map(|result| {
         result.unwrap_or_else(|text| {
-            // A diagnostic that can not be written has nowhere else to go.
-            drop(writeln!(io::stderr(), "{text}"));
+            warn(&text);
             1
         })
     })
@@ -273,6 +322,83 @@ fn attempt<T>(
         // The `@` or `=` of a chunk name is not part of the file.
         format!("psh: {}: {text}", name.trim_start_matches(['@', '=']))
     }))
+}
+
+/// Writes the message of an error. It has nowhere else to go when it can not be written.
+fn warn(text: &str) {
+    drop(writeln!(io::stderr(), "{text}"));
+}
+
+/// Runs the functions that `psh.hook` gave for `event`, with `args`. False when one answered
+/// `false`. A shell with no such function does nothing. The flow that `os.exit` asks for is the error.
+pub(crate) fn fire(
+    sh: &mut Shell,
+    event: &str,
+    args: impl IntoLuaMulti,
+) -> std::result::Result<bool, Flow> {
+    let hooked = sh.lua.as_ref().is_some_and(|lua| {
+        let hooks =
+            lua.named_registry_value::<Table>(HOST).and_then(|host| host.get::<Table>("hooks"));
+        hooks.and_then(|hooks| hooks.contains_key(event)).unwrap_or(false)
+    });
+    if !hooked {
+        return Ok(true);
+    }
+    // A command that the hook runs does not change `$?` of the one of the user.
+    let status = sh.status;
+    let result = attempt(sh, event, |lua, host| {
+        let mut args = args.into_lua_multi(lua)?;
+        args.push_front(event.into_lua(lua)?);
+        host.get::<Function>("fire")?.call::<bool>(args)
+    });
+    sh.status = status;
+    result.map(|result| {
+        result.unwrap_or_else(|text| {
+            // An interrupt ends the hook where it stands, so the Lua code can not clear its own mark.
+            let host = sh.lua.as_ref().and_then(|lua| lua.named_registry_value::<Table>(HOST).ok());
+            if let Some(Ok(busy)) = host.map(|host| host.get::<Table>("busy")) {
+                drop(busy.raw_set(event, Value::Nil));
+            }
+            warn(&text);
+            true
+        })
+    })
+}
+
+/// What the key with these bytes does, when `psh.bind` gave it a meaning.
+pub(crate) fn bound(sh: &Shell, key: &[u8]) -> Option<Bound> {
+    let lua = sh.lua.as_ref()?;
+    let host: Table = lua.named_registry_value(HOST).ok()?;
+    let binds: Table = host.get("binds").ok()?;
+    let bound: Value = binds.raw_get(lua.create_string(key).ok()?).ok()?;
+    if let Value::Function(_) = bound {
+        Some(Bound::Function)
+    } else if let Value::String(name) = bound {
+        Action::named(&name.to_str().ok()?).map(Bound::Action)
+    } else {
+        None
+    }
+}
+
+/// Runs the function of the key `key` with the line and the byte index of the cursor. It gives the
+/// new line and cursor, each one `nil` to keep it.
+pub(crate) fn edit(
+    sh: &mut Shell,
+    key: &[u8],
+    line: &mut String,
+    cursor: &mut usize,
+) -> std::result::Result<(), Flow> {
+    let result = attempt(sh, "bind", |lua, host| {
+        let function: Function = host.get::<Table>("binds")?.raw_get(lua.create_string(key)?)?;
+        let (new, at): (Option<String>, Option<usize>) = function.call((line.as_str(), *cursor))?;
+        if let Some(new) = new {
+            *line = new;
+        }
+        let at = at.unwrap_or(*cursor).min(line.len());
+        *cursor = (0..=at).rev().find(|&i| line.is_char_boundary(i)).unwrap_or(0);
+        Ok(())
+    });
+    result.map(|result| result.unwrap_or_else(|text| warn(&text)))
 }
 
 /// The words that a spec has, each with its description, which can be empty. Then, when a file can
@@ -430,6 +556,19 @@ fn call(
         }
         "theme" => set_theme(sh, &Table::from_lua(key, lua)?),
         "run" => run_code(sh, lua, leave, key),
+        "bind" => bind(lua, key, value),
+        "editor" => set_editor(sh, lua, key),
+        "history_search" => search_history(sh, lua, key, value),
+        "history_add" => {
+            // The line of the command that is read stays.
+            let kept = std::mem::replace(
+                &mut sh.history.pending,
+                String::from_utf8_lossy(&text(lua, key)?).into_owned(),
+            );
+            sh.history.add(0, Duration::ZERO);
+            sh.history.pending = kept;
+            Ok(MultiValue::new())
+        }
         "output" => {
             // The terminal is the editor's.
             let code = format!("exec </dev/null 2>/dev/null\n{}", code(lua, key)?);
@@ -501,6 +640,81 @@ fn run_code(
         }
     };
     (status, lua.create_string(out)?, lua.create_string(err)?).into_lua_multi(lua)
+}
+
+/// `psh.bind(key, action)`: puts the bytes of `key` in `binds`, with an action name or a function.
+fn bind(lua: &Lua, key: Value, action: Value) -> Result<MultiValue> {
+    let name = String::from_utf8_lossy(&text(lua, key)?).into_owned();
+    let bytes =
+        key_bytes(&name).ok_or_else(|| Error::runtime(format_args!("{name}: no such key")))?;
+    let given =
+        if let Value::String(given) = &action { Some(given.to_string_lossy()) } else { None };
+    let known = matches!(action, Value::Function(_))
+        || given.as_deref().is_some_and(|given| Action::named(given).is_some());
+    if !known {
+        let shown = given.as_deref().unwrap_or("a value");
+        return Err(Error::runtime(format_args!("{shown}: no such action")));
+    }
+    let host: Table = lua.named_registry_value(HOST)?;
+    host.get::<Table>("binds")?.raw_set(lua.create_string(bytes)?, action)?;
+    Ok(MultiValue::new())
+}
+
+/// The bytes that a terminal sends for a key as `psh.bind` names it: `ctrl-g`, `alt-x`, `f5`, an
+/// arrow, `home`, `end` or `delete`, the arrows also with `ctrl-`. `None` for any other name.
+fn key_bytes(name: &str) -> Option<Vec<u8>> {
+    let letter = |rest: &str| rest.chars().next().filter(|_| rest.chars().count() == 1);
+    if let Some(rest) = name.strip_prefix("alt-").and_then(letter).filter(char::is_ascii_graphic) {
+        return Some(format!("\x1b{rest}").into_bytes());
+    }
+    if let Some(rest) =
+        name.strip_prefix("ctrl-").and_then(letter).filter(char::is_ascii_alphabetic)
+    {
+        return Some(vec![u8::try_from(rest.to_ascii_lowercase()).ok()? & 0x1f]);
+    }
+    let (ctrl, key) = name.strip_prefix("ctrl-").map_or((false, name), |key| (true, key));
+    let code = match key {
+        "up" => 'A',
+        "down" => 'B',
+        "right" => 'C',
+        "left" => 'D',
+        "home" if !ctrl => 'H',
+        "end" if !ctrl => 'F',
+        "f1" if !ctrl => 'P',
+        "f2" if !ctrl => 'Q',
+        "f3" if !ctrl => 'R',
+        "f4" if !ctrl => 'S',
+        "delete" if !ctrl => return Some(b"\x1b[3~".to_vec()),
+        _ => {
+            let n: usize = key.strip_prefix('f')?.parse().ok().filter(|_| !ctrl)?;
+            let tilde = *[15, 17, 18, 19, 20, 21, 23, 24].get(n.checked_sub(5)?)?;
+            return Some(format!("\x1b[{tilde}~").into_bytes());
+        }
+    };
+    Some(if ctrl { format!("\x1b[1;5{code}") } else { format!("\x1b[{code}") }.into_bytes())
+}
+
+/// `psh.editor { mode = "vi" }`: the same as `set -o vi` or `set -o emacs`.
+fn set_editor(sh: &mut Shell, lua: &Lua, options: Value) -> Result<MultiValue> {
+    for pair in Table::from_lua(options, lua)?.pairs::<String, String>() {
+        let (name, mode) = pair?;
+        if name != "mode" {
+            return Err(no_option(name.as_bytes()));
+        }
+        match mode.as_str() {
+            "vi" | "emacs" => sh.options.vi = mode == "vi",
+            _ => return Err(Error::runtime("mode: vi or emacs expected")),
+        }
+    }
+    Ok(MultiValue::new())
+}
+
+/// `psh.history.search(text, limit)`: the newest commands that contain `text`, newest first.
+fn search_history(sh: &Shell, lua: &Lua, needle: Value, limit: Value) -> Result<MultiValue> {
+    let needle = String::from_utf8_lossy(&text(lua, needle)?).into_owned();
+    let limit = Option::<usize>::from_lua(limit, lua)?.unwrap_or(usize::MAX);
+    let found = sh.history.cmds.iter().rev().filter(|cmd| cmd.contains(&needle)).take(limit);
+    lua.create_sequence_from(found.map(String::as_str))?.into_lua_multi(lua)
 }
 
 fn set_variable(

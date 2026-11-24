@@ -16,7 +16,8 @@ use nix::sys::termios::{
     LocalFlags, OutputFlags, SetArg, Termios, cfmakeraw, tcgetattr, tcsetattr,
 };
 
-use keymap::{Action, apply, lookup, vertical, word_end};
+pub use keymap::Action;
+use keymap::{apply, lookup, vertical, word_end};
 use menu::Menu;
 use screen::{Screen, watch_resize};
 pub use screen::{Style, Theme, is_sgr, wake};
@@ -65,9 +66,27 @@ pub trait Host {
     /// A message for the user, in place of the words.
     fn complete(&mut self, line: &str, cursor: usize) -> Result<Found, String>;
 
+    /// What the user bound to the key with these bytes, `None` when nothing.
+    fn bound(&mut self, key: &[u8]) -> Option<Bound>;
+
+    /// Runs the function of a key bound to `Bound::Function`, with the terminal in its old mode.
+    /// It may change the line and the byte index of the cursor, and sees the older commands.
+    /// False: the shell ends or discards the line.
+    fn call(&mut self, key: &[u8], edit: (&mut String, &mut usize), history: &[String]) -> bool;
+
     /// The abbreviation of the word that ends at `cursor`, as the start of the word and its
     /// replacement; asked before a Space or Enter ends the word.
     fn abbreviate(&mut self, line: &str, cursor: usize) -> Option<(usize, String)>;
+}
+
+/// What a key that the user bound does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bound {
+    /// The action runs as if its own key was typed.
+    Action(Action),
+
+    /// The shell runs a function of the user.
+    Function,
 }
 
 /// What a wake changed.
@@ -188,7 +207,7 @@ impl Editor {
             // the old mode.
             let raw = Raw::enter(kitty)?;
             let mut screen = Screen::new(session.host.theme());
-            match edit(&mut screen, &mut session, (&mut line, &mut cursor), kill, vi) {
+            match edit(&mut screen, &mut session, (&mut line, &mut cursor), kill, vi, &raw) {
                 Err(err) if err.kind() == io::ErrorKind::Interrupted => {
                     screen.finish(b"\n")?;
                     drop(raw);
@@ -342,6 +361,85 @@ fn decode(
     }
 }
 
+/// What a key is, after the bindings of the user.
+enum Pressed {
+    /// Not bound: the tables decide.
+    Plain(Key),
+
+    /// Bound to an action.
+    Action(Action),
+
+    /// Bound to a function, which ran and may have changed the line; the line is drawn again.
+    Called,
+
+    /// The function asked to end the line: the shell ends or discards it.
+    Leave,
+}
+
+/// Looks `key` up in the bindings of the user and runs the function of a binding. The function runs
+/// on a fresh line with the terminal in its old mode, so that it can run a full-screen program; the
+/// caller draws the prompt again.
+fn press(
+    screen: &mut Screen,
+    session: &mut Session<'_>,
+    raw: &Raw,
+    key: Key,
+    (line, cursor): (&mut String, &mut usize),
+) -> io::Result<Pressed> {
+    let Key::Seq(bytes) = &key else {
+        return Ok(Pressed::Plain(key));
+    };
+    match session.host.bound(&bind_form(bytes)) {
+        None => Ok(Pressed::Plain(key)),
+        Some(Bound::Action(action)) => Ok(Pressed::Action(action)),
+        Some(Bound::Function) => {
+            screen.finish(b"\n")?;
+            if !raw
+                .suspend(|| session.host.call(&bind_form(bytes), (line, cursor), session.history))?
+            {
+                return Ok(Pressed::Leave);
+            }
+            *screen = Screen::default();
+            show(screen, session, line, *cursor)?;
+            Ok(Pressed::Called)
+        }
+    }
+}
+
+/// The one form of a key that `psh.bind` names: the CSI form of an SS3 key (`ESC O A` is `ESC [ A`),
+/// and the control byte of Ctrl-H, Ctrl-I and Ctrl-M, which the kitty protocol keeps apart.
+fn bind_form(key: &[u8]) -> Vec<u8> {
+    match key {
+        [0x1b, b'O', code] => vec![0x1b, b'[', *code],
+        b"\x1b[104;5u" => vec![8],
+        b"\x1b[105;5u" => vec![9],
+        b"\x1b[109;5u" => vec![13],
+        _ => key.to_vec(),
+    }
+}
+
+/// Up or Down: the line above or below in the buffer, else the older or newer command of `history`.
+/// `at` is the place in it (its length: none) and `draft` the line that was being typed.
+fn step(
+    up: bool,
+    history: &[String],
+    (at, draft): (&mut usize, &mut String),
+    (line, cursor): (&mut String, &mut usize),
+) {
+    if let Some(to) = vertical(line, *cursor, up) {
+        *cursor = to;
+    } else if up && *at > 0 {
+        if *at == history.len() {
+            draft.clone_from(line);
+        }
+        *at -= 1;
+        recall(history.get(*at), line, cursor);
+    } else if !up && *at < history.len() {
+        *at += 1;
+        recall(history.get(*at).or(Some(&*draft)), line, cursor);
+    }
+}
+
 /// Edits `line` after the prompt until Enter, Ctrl-C or Ctrl-D on an empty line.
 fn edit(
     screen: &mut Screen,
@@ -349,6 +447,7 @@ fn edit(
     (line, cursor): (&mut String, &mut usize),
     kill: &mut String,
     vi: &mut Vi,
+    raw: &Raw,
 ) -> io::Result<Input> {
     let history = session.history;
     vi.start();
@@ -359,16 +458,21 @@ fn edit(
     // The place in `history` (its length: none) and the line being typed, which Down gives back.
     let (mut at, mut draft) = (history.len(), String::new());
     loop {
-        let key = match pending.take() {
-            Some(key) => key,
-            None => next_key(screen, session, None, line, *cursor)?,
-        };
+        let key =
+            pending.take().map_or_else(|| next_key(screen, session, None, line, *cursor), Ok)?;
         let Some(key) = menu_key(screen, session, key, (line, cursor))? else { continue };
-        let typing = vi.as_ref().is_none_or(|vi| !vi.in_command_mode());
-        if typing && matches!(&key, Key::Text(text) if text == " ") {
-            abbreviate(session.host, line, cursor, *cursor);
-        }
-        let action = decode(key, vi.as_deref_mut(), &mut pending, (line, cursor), kill);
+        let action = match press(screen, session, raw, key, (line, cursor))? {
+            Pressed::Plain(key) => {
+                let typing = vi.as_ref().is_none_or(|vi| !vi.in_command_mode());
+                if typing && matches!(&key, Key::Text(text) if text == " ") {
+                    abbreviate(session.host, line, cursor, *cursor);
+                }
+                decode(key, vi.as_deref_mut(), &mut pending, (line, cursor), kill)
+            }
+            Pressed::Action(action) => Some(action),
+            Pressed::Called => continue,
+            Pressed::Leave => return Ok(Input::Interrupt),
+        };
         let hint = if session.styled { hint(history, line, *cursor) } else { "" };
         match action {
             Some(Action::AcceptLine) => {
@@ -403,25 +507,10 @@ fn edit(
             Some(Action::ClearScreen) => {
                 screen.finish(b"\x1b[H\x1b[2J")?;
             }
-            Some(Action::UpLineOrHistory) => match vertical(line, *cursor, true) {
-                Some(to) => *cursor = to,
-                None if at > 0 => {
-                    if at == history.len() {
-                        draft.clone_from(line);
-                    }
-                    at -= 1;
-                    recall(history.get(at), line, cursor);
-                }
-                None => {}
-            },
-            Some(Action::DownLineOrHistory) => match vertical(line, *cursor, false) {
-                Some(to) => *cursor = to,
-                None if at < history.len() => {
-                    at += 1;
-                    recall(history.get(at).or(Some(&draft)), line, cursor);
-                }
-                None => {}
-            },
+            Some(action @ (Action::UpLineOrHistory | Action::DownLineOrHistory)) => {
+                let up = action == Action::UpLineOrHistory;
+                step(up, history, (&mut at, &mut draft), (line, cursor));
+            }
             Some(
                 action @ (Action::ViSearch | Action::ViSearchAgain | Action::ViRevSearchAgain),
             ) => {
@@ -557,6 +646,23 @@ impl Raw {
             screen::write_err(b"\x1b[>1u")?;
         }
         Ok(Self(old, kitty))
+    }
+}
+
+impl Raw {
+    /// Runs `f` with the old mode of the terminal, then puts the raw mode back.
+    fn suspend<T>(&self, f: impl FnOnce() -> T) -> io::Result<T> {
+        let raw = tcgetattr(io::stdin())?;
+        if self.1 {
+            screen::write_err(b"\x1b[<u")?;
+        }
+        tcsetattr(io::stdin(), SetArg::TCSADRAIN, &self.0)?;
+        let out = f();
+        tcsetattr(io::stdin(), SetArg::TCSADRAIN, &raw)?;
+        if self.1 {
+            screen::write_err(b"\x1b[>1u")?;
+        }
+        Ok(out)
     }
 }
 

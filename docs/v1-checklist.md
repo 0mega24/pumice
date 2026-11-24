@@ -35,8 +35,8 @@ exists and passes. Workers replace `-` with the test path.
 | M3 | Startup files and modes as in the 0003 table; `--pure` | `crates/psh/tests/interactive.rs`: `config_lua_loads_only_in_an_interactive_shell` |
 | M3 | `.pshrc` guard: top-level `return`, `is-interactive` | `crates/psh/tests/interactive.rs`: `pshrc_stops_at_the_guard_in_a_script_and_loads_whole_when_interactive` |
 | M3 | Lua: prompt and theme | `crates/psh/tests/interactive.rs` `prompt_rows` (string, function with `$?`, list, right prompt and its drop, errors, `PS1` set later), `highlight_suggestion_and_completion` (`psh.theme`) |
-| M3 | Lua: keybinds and editor options | - |
-| M3 | Lua: hooks (`startup`, `prompt`, `pre_exec`, `post_exec`, `cd`, `history_add`, `exit`) | - |
+| M3 | Lua: keybinds and editor options | `crates/psh/tests/interactive.rs` `LUA_ROWS`: the `psh.bind` rows (action name, function, program, F5, bad key and action), `psh.editor` rows |
+| M3 | Lua: hooks (`startup`, `prompt`, `pre_exec`, `post_exec`, `cd`, `history_add`, `exit`) | `crates/psh/tests/interactive.rs` `LUA_ROWS`: the rows of each event, `history_add` giving `false`, a hook turned off after 3 failures, `psh.history` |
 | M3 | Lua: commands, aliases, abbreviations, options, variables, `psh.run`, `psh.spawn` | `crates/psh/tests/interactive.rs`: `lua_rows` (`psh.spawn` is open) |
 | M3 | Lua errors print file and line; the shell continues | `crates/psh/tests/interactive.rs`: `lua_rows` |
 | M3 | Completion specs with all fish `complete` features; file fallback | `crates/psh/tests/interactive.rs` `completion_rows` (short, long and old flags, flag arguments, subcommands, argument lists, commands and functions, conditions, `files = false`, `wraps`, the fallback, quoting, errors, the shipped specs), `git_checkout_completes_the_branches` |

@@ -10,7 +10,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::time::Duration;
 
-use psh_editor::{Found, Host, Prompt, Style, Theme, Woke};
+use psh_editor::{Bound, Found, Host, Prompt, Style, Theme, Woke};
 use psh_syntax::{ErrorKind, SyntaxError, TokenKind};
 
 use crate::builtin::{Builtin, is_command, jobs, trap};
@@ -27,6 +27,9 @@ pub(crate) struct Assist<'a> {
     /// The result of the trap that a signal ran.
     pub(crate) flow: Result<(), Flow>,
 
+    /// The commands that a bound function added while the editor held the history.
+    pub(crate) added: Vec<String>,
+
     known: HashMap<Vec<u8>, bool>,
 
     prompt: Prompt,
@@ -40,7 +43,15 @@ pub(crate) struct Assist<'a> {
 
 impl<'a> Assist<'a> {
     pub(crate) fn new(sh: &'a mut Shell, prompt: Prompt, more: bool) -> Self {
-        Self { sh, flow: Ok(()), known: HashMap::new(), prompt, more, message: None }
+        Self {
+            sh,
+            flow: Ok(()),
+            added: Vec::new(),
+            known: HashMap::new(),
+            prompt,
+            more,
+            message: None,
+        }
     }
 
     /// True when a word after `head` is a command name: `x` there is colored as one.
@@ -114,6 +125,24 @@ impl<'a> Assist<'a> {
 }
 
 impl Host for Assist<'_> {
+    fn bound(&mut self, key: &[u8]) -> Option<Bound> {
+        lua::bound(self.sh, key)
+    }
+
+    fn call(
+        &mut self,
+        key: &[u8],
+        (line, cursor): (&mut String, &mut usize),
+        old: &[String],
+    ) -> bool {
+        // The editor holds the history; the function gets a copy and what it adds is kept.
+        self.sh.history.cmds = old.to_vec();
+        self.flow = lua::edit(self.sh, key, line, cursor);
+        self.added.extend(self.sh.history.cmds.drain(old.len()..));
+        self.sh.history.cmds.clear();
+        self.flow.is_ok()
+    }
+
     fn prompt(&self) -> &Prompt {
         &self.prompt
     }

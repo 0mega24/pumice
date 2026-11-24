@@ -609,6 +609,135 @@ const LUA_ROWS: &[Row] = &[
         ],
         1,
     ),
+    // `psh.bind`: an action name, a function that changes the line, one that runs a program (the
+    // prompt comes back), a function key; a bad key, action or event is an error with its place.
+    (
+        "psh.bind('ctrl-o', 'UnixLineDiscard')\n\
+         psh.bind('alt-u', function(l, c) return (l:gsub('ab', 'AB')), c end)\n\
+         psh.bind('ctrl-g', function() os.execute('printf X') end)\n\
+         psh.bind('f5', function(l) return l .. ' ok' end)",
+        &[
+            ("", "$ "),
+            ("echo no\x0fecho yes\r", "\r\nyes\r\n"),
+            ("echo ab\x1bu\r", "\r\nAB\r\n"),
+            ("echo\x1b[15~\r", "\r\nok\r\n"),
+            ("\x07", "X"),
+            ("echo g\r", "\r\ng\r\n"),
+        ],
+        0,
+    ),
+    ("psh.bind('ctrl-zz', 'KillLine')", &[("", "config.lua:1: ctrl-zz: no such key\r\n$ ")], 0),
+    ("\npsh.bind('ctrl-g', 'Nope')", &[("", "config.lua:2: Nope: no such action\r\n$ ")], 0),
+    ("psh.hook('nope', print)", &[("", "config.lua:1: nope: no such event\r\n$ ")], 0),
+    ("psh.editor { mode = 'vi' }", &[("", "$ "), ("echo ab\x1bx\r", "\r\na\r\n")], 0),
+    ("psh.editor { mode = 'x' }", &[("", "config.lua:1: mode: vi or emacs expected\r\n$ ")], 0),
+    // Each hook event once, in order, with its arguments.
+    (
+        "L = ''\n\
+         local function log(...) L = L .. table.concat({...}, ',') .. ';' end\n\
+         psh.hook('startup', function() log('s') end)\n\
+         psh.hook('prompt', function(st) log('p', st) end)\n\
+         psh.hook('pre_exec', function(c) log('e', c) end)\n\
+         psh.hook('post_exec', function(c, st, d) log('x', c, st, type(d)) end)\n\
+         psh.hook('cd', function(a, b) log('c', b) end)\n\
+         psh.hook('history_add', function(l) log('h', l) end)\n\
+         psh.hook('exit', function(st) io.stderr:write('bye', st, '\\n') end)\n\
+         psh.hook('exit', function() psh.run('echo second') end)\n\
+         psh.bind('ctrl-g', function() io.stderr:write(L, '\\n') end)",
+        &[
+            ("", "$ "),
+            ("cd /\r", "\r\n$ "),
+            ("\x07", "s;p,0;e,cd /;c,/;x,cd /,0,number;h,cd /;p,0;\r\n"),
+            ("trap 'echo T' EXIT; exit 3\r", "\r\nbye3\r\nT\r\n"),
+        ],
+        3,
+    ),
+    // The exit hook runs once, in the shell that owns it, not in a command substitution.
+    (
+        "psh.hook('exit', function() io.write('H') end)",
+        &[("", "$ "), ("echo \"$(printf x)\"\r", "\r\nx\r\n$ ")],
+        0,
+    ),
+    // A command that a hook runs does not change `$?` of the command of the user.
+    (
+        "for _, e in ipairs { 'prompt', 'pre_exec', 'post_exec' } do\n\
+         psh.hook(e, function() psh.run('true') end) end",
+        &[("", "$ "), ("false\r", "$ "), ("echo s$?\r", "\r\ns1\r\n")],
+        0,
+    ),
+    // Ctrl-C stops a hook that loops, and the hook runs again later.
+    (
+        "psh.hook('pre_exec', function(c) if c == 'loop' then io.write('L') while true do end end io.write('H') end)",
+        &[("", "$ "), ("loop\r", "L"), ("\x03", "interrupted"), ("", "$ "), ("echo 1\r", "H")],
+        0,
+    ),
+    // `os.exit` in a `cd` hook and in an `exit` hook ends the shell with its status.
+    ("psh.hook('cd', function() os.exit(5) end)", &[("", "$ "), ("cd /\r", "C\r\n")], 5),
+    ("psh.hook('exit', function() os.exit(7) end)", &[("", "$ "), ("exit 3\r", "C\r\n")], 7),
+    // A bound function sees the history, and what it adds stays.
+    (
+        "psh.bind('ctrl-g', function()\n\
+         psh.history.add('zz')\n\
+         return table.concat(psh.history.search('echo', 5), '|')\n\
+         end)",
+        &[("", "$ "), ("echo a\recho b\r", "$ "), ("\x07\r", "\r\na\r\n"), ("fc -l\r", "\tzz\r\n")],
+        0,
+    ),
+    // The actions of vi mode need its state, so a key can not be bound to them.
+    ("psh.bind('ctrl-g', 'ViDelete')", &[("", "config.lua:1: ViDelete: no such action\r\n$ ")], 0),
+    // A key of the SS3 form, F1 to F4 and Delete are named; a non-ASCII Alt key is an error.
+    (
+        "for k, c in pairs { left = 'x', f1 = 'y', delete = 'd' } do\n\
+         psh.bind(k, function(l) return l .. c end) end",
+        &[
+            ("", "$ "),
+            ("echo a\x1bOD\r", "\r\nax\r\n"),
+            ("echo a\x1bOP\r", "\r\nay\r\n"),
+            ("echo a\x1b[3~\r", "\r\nad\r\n"),
+        ],
+        0,
+    ),
+    ("psh.bind('alt-é', 'KillLine')", &[("", "config.lua:1: alt-é: no such key\r\n$ ")], 0),
+    // A hook that gives `false` keeps the line out of the history.
+    (
+        "psh.hook('history_add', function(l) return not l:find('secret') end)",
+        &[("", "$ "), ("echo secret\r", "$ "), ("echo ok\r", "$ "), ("fc -l\r", "1\techo ok\r\n")],
+        0,
+    ),
+    // A command that a hook runs does not save the line of the user before `history_add` ran.
+    (
+        "psh.hook('pre_exec', function() psh.run('true') end)\n\
+         psh.hook('history_add', function(l) return not l:find('secret') end)",
+        &[("", "$ "), ("echo secret\r", "$ "), ("echo ok\r", "$ "), ("fc -l\r", "1\techo ok\r\n")],
+        0,
+    ),
+    // A hook that fails 3 times in a row is turned off, with one message.
+    (
+        "psh.hook('pre_exec', function() error('bad') end)",
+        &[
+            ("", "$ "),
+            ("echo 1\r", "config.lua:1: bad"),
+            ("echo 2\r", "config.lua:1: bad"),
+            ("echo 3\r", "pre_exec hook failed 3 times: turned off\r\n"),
+            ("echo 4\r", "\x1b[8C\r\n4\r\n$ "),
+        ],
+        0,
+    ),
+    // `psh.history`.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("echo aa\recho ab\recho c\r", "$ "),
+            (
+                "lua 'psh.history.add(\"zz\") psh.var.R = table.concat(psh.history.search(\"ec\", 2), \"|\")'\r",
+                "$ ",
+            ),
+            ("echo $R\r", "\r\necho c|echo ab\r\n"),
+            ("fc -l\r", "\tzz\r\n"),
+        ],
+        0,
+    ),
     // The history options.
     (
         "psh.opt.ignore_dups = false; psh.opt.ignore_space = false; psh.opt.history_size = 7\n\
@@ -1232,6 +1361,24 @@ fn config_lua_loads_only_in_an_interactive_shell() {
 fn type_(pty: &mut Pty, keys: &str, want: &str) {
     pty.send(keys);
     pty.expect(want);
+}
+
+/// A key that the kitty protocol gives as `CSI code ; mods u` and the legacy encoding as a control
+/// byte (Ctrl-I) reaches the function that `psh.bind` set.
+#[test]
+fn a_kitty_key_reaches_a_bind() {
+    let dir = TempDir::new();
+    config_lua(&dir, "config", "psh.bind('ctrl-i', function(l) return l .. 'T' end)");
+    let mut pty = Pty::start_as(&dir, PSH, &[("TERM", "xterm-kitty")]);
+    for (keys, want) in [
+        ("", "\x1b[?u"),
+        ("\x1b[?1u", "$ "),
+        ("echo a\x1b[105;5u\r", "\r\n\x1b[<u"),
+        ("", "aT\r\n"),
+    ] {
+        type_(&mut pty, keys, want);
+    }
+    assert_eq!(pty.finish(), 0);
 }
 
 /// The kitty protocol: the shell asks, the terminal answers, the flags are pushed at the prompt
