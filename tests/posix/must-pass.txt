@@ -338,6 +338,7 @@
 2.9.4/if-status
 2.9.4/loop-redirect
 2.9.4/loop-status
+2.9.4/subshell-nested
 2.9.4/until
 2.9.4/while
 2.9.5/args

@@ -36,3 +36,8 @@ let 'd = 1 +' e=5 2>&-; echo $? ${e-unset}; let d[2]=4 d[2]++; echo "${d[@]}"; l
 (set -e; ((0)) || echo tested; ((0)); echo not here); echo $?
 (set -e; let 0; echo not here); echo $?
 (set -u; ((nosuch)); echo not here) 2>&-; [ $? -ne 0 ] && echo unset
+# Quotes and substitutions hide a `)` from the search for `))`.
+a() { echo EXEC; }; (( a = ")" )) 2>&-; echo $?; (( a = ')' )) 2>&-; echo $?; (( a = \) )) 2>&-; echo $?
+(( a = $(echo ")" | tr -d ")"; echo 4) )); echo $? $a; (( a = `echo ')' | tr -d ')'`3 )); echo $? $a
+((a = "$(echo ")" >/dev/null; echo 5)")); echo $a; ((a = ${a:+$(echo "(" >/dev/null; echo 6)})); echo $a
+echo $(( $(echo ')' | tr -d ')') + 1 )); a=1; echo $(( ${a#(} + ${a:-)} ))
