@@ -104,3 +104,4 @@ The orchestrator adds a row after each worker job.
 | 2026-11-24 | 0047 M4 suites, dev-02 | Claude Sonnet medium | accepted; +7 Rust, 135 awk/sh (budgets 30, 150); suite rows not red first | 0 |
 | 2026-11-24 | 0048 M4 arrays, dev-02 | Claude Opus high | accepted after review: 13 findings (3 high); +927 Rust (budget 450, raised to 930); red commits first; 60.5% of B1 (target 80%) | 1 |
 | 2026-11-24 | 0052 M4 options, dev-02 | Claude Sonnet medium | accepted after review; +431 Rust (budget 440); red commit first; one blocked rm on a variable path | 0 |
+| 2026-11-24 | 0051 M4 globs, dev-02 | Claude Sonnet medium | accepted after review; +294 Rust (budget 280, not asked), 112 test lines (90); red commit first; make check never green in the worker run (load) | 0 |

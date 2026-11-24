@@ -24,8 +24,13 @@ const TREES: &[(&str, &str)] = &[
     ("export a=b\nlocal a=b", "[export (= a b)] [local (= a b)]"),
     ("readonly a=b\ntypeset a=b", "[readonly (= a b)] [typeset (= a b)]"),
     (r"a['\']=x", r#"[(= a[(sq "\\")] x)]"#),
+    (r#"echo *""(.) *(!)"#, r#"[echo (w * (dq) "(.)") "*(!)"]"#),
     ("echo a=b export c=d", "[echo a=b export c=d]"),
     ("'local' a=b", r#"[(sq "local") a=b]"#),
+    (
+        "echo *(.) a?(/) [a]*(N) x*(.om[1,3]) *(^.)",
+        r#"[echo "*(.)" "a?(/)" "[a]*(N)" "x*(.om[1,3])" "*(^.)"]"#,
+    ),
 ];
 
 #[test]
@@ -41,6 +46,12 @@ const ERRORS: &[(&str, &str)] = &[
     ("a=(x;)", "! 1:5 Unexpected expected `)`, found `;`"),
     ("a=([k]='", "! 1:8 Incomplete unterminated single quote"),
     ("echo a=(x)", "! 1:8 Unexpected expected a newline or `;`, found `(`"),
+    ("echo a(.)", "! 1:7 Unexpected expected a newline or `;`, found `(`"),
+    ("echo *()", "! 1:7 Unexpected expected a newline or `;`, found `(`"),
+    ("echo *(. )", "! 1:7 Unexpected expected a newline or `;`, found `(`"),
+    ("echo *(.", "! 1:7 Incomplete unterminated glob qualifier"),
+    ("echo *(", "! 1:7 Incomplete unterminated glob qualifier"),
+    (r#"echo "*"(.)"#, "! 1:9 Unexpected expected a newline or `;`, found `(`"),
     ("a[$(echo ]", "! 1:11 Incomplete expected `)`, found end of input"),
     (
         "a[$(case x in x) ]=;; esac)",

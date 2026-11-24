@@ -565,6 +565,10 @@ pub(crate) struct Options {
     pub(crate) login: bool,       // argv[0] starts with `-`: reads `~/.profile` (0003)
     pub(crate) pure: bool,        // --pure: reads no startup file (0003)
     pub(crate) posix: bool,       // --posix, `-o posix`, argv0 `sh`: no L2, L3 or `|>` (0008, 0034)
+    pub(crate) nullglob: bool,    // shopt: a pattern with no match expands to nothing
+    pub(crate) dotglob: bool,     // shopt: patterns also match names that start with `.`
+    pub(crate) nocaseglob: bool,  // shopt: pattern components match without case
+    pub(crate) globstar: bool,    // shopt: a last `**` matches all names below
 }
 
 /// One option of `set` (XCU 2.14).
@@ -613,6 +617,10 @@ const OPTS: &[Opt] = &[
     opt!("debug"),
     opt!("posix", None, posix),
     Opt { listed: false, ..opt!("autocd", None, autocd) },
+    Opt { listed: false, ..opt!("nullglob", None, nullglob) },
+    Opt { listed: false, ..opt!("dotglob", None, dotglob) },
+    Opt { listed: false, ..opt!("nocaseglob", None, nocaseglob) },
+    Opt { listed: false, ..opt!("globstar", None, globstar) },
 ];
 
 impl Options {
@@ -645,11 +653,9 @@ impl Options {
     }
 
     /// True when the option called `name` is on.
-    pub(crate) fn is_on(mut self, name: &str) -> bool {
-        OPTS.iter()
-            .find(|opt| opt.name == name)
-            .and_then(|opt| opt.flag)
-            .is_some_and(|flag| *flag(&mut self))
+    pub(crate) fn is_on(mut self, name: &[u8]) -> bool {
+        let found = OPTS.iter().find(|opt| opt.name.as_bytes() == name);
+        found.and_then(|opt| opt.flag).is_some_and(|flag| *flag(&mut self))
     }
 
     /// The lines of `set -o` (`commands` false) or of `set +o` (`commands` true).

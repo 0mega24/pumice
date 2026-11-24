@@ -20,6 +20,9 @@ const ZSH: &[(&str, &str, bool)] = &[
     ("ignoreeof", "ignoreeof", false),
     ("pipefail", "pipefail", false),
     ("autocd", "autocd", false),
+    ("nullglob", "nullglob", false),
+    ("globdots", "dotglob", false),
+    ("caseglob", "nocaseglob", true),
 ];
 
 /// The row for `name`, as zsh reads it: no case, no `_`, and a `no` prefix inverts the option.
@@ -39,7 +42,8 @@ fn lookup(name: &[u8]) -> Option<(&'static str, bool)> {
 pub(super) fn setopt(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>], on: bool) -> u8 {
     let command = if on { "setopt" } else { "unsetopt" };
     if args.is_empty() {
-        let names = ZSH.iter().filter(|row| sh.options.is_on(row.1) != row.2).map(|row| row.0);
+        let names =
+            ZSH.iter().filter(|row| sh.options.is_on(row.1.as_bytes()) != row.2).map(|row| row.0);
         let list: String = names.flat_map(|name| [name, "\n"]).collect();
         return if on { write_out(src, offset, command, list.as_bytes()) } else { 0 };
     }

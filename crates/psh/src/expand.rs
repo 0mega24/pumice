@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use psh_syntax::{Modifier, ParamFlag, Parameter, Subscript, Word, WordPart};
 
 use crate::field::{Field, Origin};
-use crate::shell::{DEFAULT_IFS, Flow, Shell};
+use crate::shell::{DEFAULT_IFS, Flow, Shell, report};
 use crate::{arith, dollar, glob, param, subst, sys};
 
 /// The expansion steps that a word gets (0023).
@@ -82,10 +82,16 @@ fn expand_word(
     for field in &words.done {
         for piece in field.split(ifs) {
             if !sh.options.noglob && is_pattern(&piece) {
-                let matches = glob::expand(&piece);
-                if !matches.is_empty() {
-                    fields.extend(matches);
-                    continue;
+                match glob::expand(&piece, &sh.options) {
+                    Ok(Some(matches)) => {
+                        fields.extend(matches);
+                        continue;
+                    }
+                    Ok(None) => {}
+                    Err(message) => {
+                        report(src, word.span.start, message);
+                        return Err(Flow::Fatal(1));
+                    }
                 }
             }
             fields.push(piece);

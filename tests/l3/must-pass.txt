@@ -1,3 +1,8 @@
+glob/bang
+glob/error
+glob/qualifiers
+glob/recursive
+glob/sort
 param/assoc
 param/at
 param/case
@@ -21,4 +26,5 @@ print/prompt
 print/prompt-escape
 setopt/basic
 setopt/errors
+setopt/globs
 setopt/inverted

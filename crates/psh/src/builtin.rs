@@ -12,6 +12,7 @@ pub(crate) mod plugin;
 mod printf;
 mod read;
 mod search;
+mod shopt;
 mod zsh;
 pub(crate) use search::is_command;
 mod test;
@@ -82,11 +83,12 @@ pub(crate) enum Builtin {
     Setopt,
     Unsetopt,
     Print,
+    Shopt,
 }
 
 impl Builtin {
     /// Each built-in with its name.
-    pub(crate) const ALL: [(&[u8], Self); 50] = [
+    pub(crate) const ALL: [(&[u8], Self); 51] = [
         (b"break", Self::Break),
         (b":", Self::Colon),
         (b"continue", Self::Continue),
@@ -137,6 +139,7 @@ impl Builtin {
         (b"setopt", Self::Setopt),
         (b"unsetopt", Self::Unsetopt),
         (b"print", Self::Print),
+        (b"shopt", Self::Shopt),
     ];
 
     /// The built-in for `name` in the shell `sh`. The ones from zsh are off in posix mode, and a
@@ -232,6 +235,7 @@ impl Builtin {
             }
             Self::Shift => vars::shift(sh, src, offset, operands),
             Self::Unset => vars::unset(sh, src, offset, operands),
+            Self::Shopt => Ok(shopt::shopt(sh, src, offset, operands)),
             Self::Alias => Ok(alias::alias(sh, src, offset, operands)),
             Self::Unalias => Ok(alias::unalias(sh, src, offset, operands)),
             Self::Cd => cd::cd(sh, src, offset, operands),

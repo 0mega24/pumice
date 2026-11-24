@@ -46,6 +46,7 @@ exists and passes. Workers replace `-` with the test path.
 | M3 | Self-documenting functions (`## name: text`) can be listed | `tests/posix/ext/doc.sh` |
 | M4 | L2 bash features of 0008 | B1 (arrays, `local`, `declare`, `source`): `make l2` slice B1 (`tests/l2/must-pass.txt`, reasons in `tests/l2/skip.txt`); `tests/posix/ext/` `array`, `array-posix` (off in posix mode), `assoc`, `declare`, `local`, `source`. B2 and B3: - |
 | M4 | L3 zsh features of 0008 | Z2 (setopt, parameter flags, print, AUTO_CD): `tests/l3/param/`, `tests/l3/print/`, `tests/l3/setopt/`, `tests/posix/ext/zsh-posix`, `crates/psh/tests/interactive.rs` AUTO_CD row |
+| M4 | L3 zsh features of 0008 | Z1 (`**/`, glob qualifiers, `shopt` glob options): `make l3` cases `tests/l3/glob/` (recorded from zsh); `make l2` files `glob-bash` and `globstar` (`tests/l2/must-pass.txt`, reasons in `tests/l2/skip.txt`); `tests/posix/ext/` `shopt`, `glob-posix` (off in posix mode); `crates/psh/src/glob/tests.rs`. |
 | M4 | Compat corpus: nvm.sh, bash-completion, asdf, sdkman, conda hook | - |
 | M5 | `--agent` defaults, JSON errors, trace | - |
 | M5 | Limits: run timeout, command timeout, output cap, rlimits | - |
