@@ -63,6 +63,7 @@ local events = {
     startup = true, prompt = true, pre_exec = true, post_exec = true, cd = true,
     history_add = true, exit = true,
 }
+host.events = events
 
 psh = {
     api = "0.1.0",
@@ -99,22 +100,7 @@ psh = {
 -- The specs of `psh.complete`, and the ones of plugins and of psh, loaded at their first use.
 host.specs, host.found = {}, {}
 function host.wake() end
-function host.spec() end
-
--- The plugins load after `config.lua` (`host.open`).
-host.plugins = {}
-function psh.plugin(source, opts)
-    local tag = type(opts) == "table" and opts.tag or nil
-    if type(source) ~= "string" or type(tag or "") ~= "string" or opts and type(opts) ~= "table" then
-        error("psh.plugin: a source and options expected", 2)
-    elseif not host.open then
-        error("psh.plugin: only in config.lua", 2)
-    end
-    table.insert(host.plugins, { source = source, tag = tag })
-end
-function host.load_plugins(load)
-    load(host, events)
-end
+host.spec = host.wake
 
 function psh.hook(event, fn)
     if not events[event] then
@@ -276,42 +262,23 @@ pub(crate) fn config(sh: &mut Shell) -> Exec {
     let Ok(text) = std::fs::read(&path) else {
         return Ok(0);
     };
-    let name = format!("@{}", path.display());
-    let status = finish(sh, &name, |lua, host| {
-        host.raw_set("open", true)?;
-        let result = lua.load(text).set_name(&name).exec();
-        host.raw_set("open", false)?;
-        result.map(|()| 0)
+    // It sets `psh.plugin`, and `host.load` that loads the plugins.
+    finish(sh, "psh.plugin", |lua, host| {
+        lua.load(PLUGIN).set_name("=psh.plugin").call::<()>(host).map(|()| 0)
     })?;
-    let plugins = finish(sh, "psh.plugin", |lua, host| {
-        if host.get::<Table>("plugins")?.is_empty() {
-            return Ok(0);
-        }
-        let load = lua.load(PLUGIN).set_name("=psh.plugin").into_function()?;
-        host.get::<Function>("load_plugins")?.call::<()>(load)?;
-        Ok(0)
-    })?;
-    Ok(status.max(plugins))
+    let _failed = run(sh, &format!("@{}", path.display()), &text)?;
+    finish(sh, "psh.plugin", |_, host| host.get::<Function>("load")?.call::<()>(()).map(|()| 0))
 }
 
-/// A plugin of `psh.plugin`. It has a name when its folder was found.
-pub(crate) struct Declared {
-    pub(crate) source: String,
-    pub(crate) tag: Option<String>,
-    pub(crate) name: Option<String>,
-}
-
-/// The plugins of `psh.plugin`: none in a shell that is not interactive.
-pub(crate) fn plugins(sh: &Shell) -> Vec<Declared> {
-    let read = || {
-        let host: Table = sh.lua.as_ref()?.named_registry_value(HOST).ok()?;
-        let plugins: Table = host.get("plugins").ok()?;
-        let declared = |plugin: Table| -> Result<_> {
-            let (source, tag) = (plugin.get("source")?, plugin.get("tag")?);
-            Ok(Declared { source, tag, name: plugin.get("name")? })
-        };
-        let plugins = plugins.sequence_values::<Table>();
-        plugins.map(|plugin| plugin.and_then(declared)).collect::<Result<_>>().ok()
+/// The source, the tag and, when its folder was found, the name of each plugin of `psh.plugin`. None in
+/// a shell that is not interactive.
+pub(crate) fn plugins(sh: &Shell) -> Vec<(String, Option<String>, Option<String>)> {
+    let read = || -> Result<Vec<_>> {
+        let Some(lua) = &sh.lua else { return Ok(Vec::new()) };
+        let plugins: Option<Vec<Table>> =
+            lua.named_registry_value::<Table>(HOST)?.get("plugins")?;
+        let row = |p: &Table| Ok((p.get("source")?, p.get("tag")?, p.get("name")?));
+        plugins.unwrap_or_default().iter().map(row).collect()
     };
     read().unwrap_or_default()
 }
@@ -645,17 +612,11 @@ fn call(
             SPECS.iter().find(|spec| spec.0 == name).map(|spec| spec.1).into_lua_multi(lua)
         }
         "plugin" => {
-            let (source, tag) =
-                (String::from_lua(key, lua)?, Option::<String>::from_lua(value, lua)?);
-            let (dir, manifest) =
-                plugin::find(sh, &source, tag.as_deref()).map_err(Error::runtime)?;
-            let found = lua.create_table()?;
+            let (source, tag) = (String::from_lua(key, lua)?, value.to_string()?);
+            let (dir, (name, lists)) = plugin::find(sh, &source, &tag).map_err(Error::runtime)?;
+            let found = lua.create_table_from(lists)?;
             found.set("dir", lua.create_string(dir.as_os_str().as_bytes())?)?;
-            found.set("name", manifest.name)?;
-            found.set("requires", manifest.requires)?;
-            for (kind, names) in manifest.lazy {
-                found.set(kind, names)?;
-            }
+            found.set("name", name)?;
             found.into_lua_multi(lua)
         }
         "program" => {

@@ -1,7 +1,8 @@
--- Loads the plugins of `psh.plugin` after `config.lua`: each one now, or at the first use of what its
--- `lazy` names.
+-- `psh.plugin` declares a plugin in `config.lua`. After that, `host.load` loads each one now, or at the
+-- first use of what its `lazy` names.
 
-local host, events = ...
+local host = ...
+host.plugins = {}
 
 -- The plugins that loaded, and the ones that wait for a completion, by command.
 local loaded, waiting, seen = {}, {}, {}
@@ -27,15 +28,13 @@ local function start(plugin)
     host.found = {}
     loaded[#loaded + 1] = plugin
     local file = base .. plugin.name .. "/init.lua"
-    local ok, result = false, nil
-    local chunk, err = loadfile(file, "t")
-    if chunk then
-        ok, result = pcall(chunk)
-        err = tostring(result)
-    end
+    local ok, result = pcall(function()
+        return assert(loadfile(file, "t"))()
+    end)
     if ok then
         package.loaded[plugin.name] = result == nil or result
     else
+        local err = tostring(result)
         local placed = err:find("%.lua:%d+: ") or err:find(file, 1, true)
         lines[#lines + 1] = head .. (placed and "" or file .. ": ") .. err
     end
@@ -50,23 +49,19 @@ end
 
 local function wait(plugin)
     local commands, hooks = host.commands, host.hooks
-    for _, event in ipairs(plugin.events) do
-        if not events[event] then
-            return "plugin " .. plugin.name .. ": " .. tostring(event) .. ": no such event"
-        end
+    local function load()
+        report(start(plugin))
     end
     for _, event in ipairs(plugin.events) do
+        if not host.events[event] then
+            return "plugin " .. plugin.name .. ": " .. event .. ": no such event"
+        end
         hooks[event] = hooks[event] or {}
-        table.insert(hooks[event], 1, {
-            fn = function()
-                report(start(plugin))
-            end,
-            fails = 0,
-        })
+        table.insert(hooks[event], 1, { fn = load, fails = 0 })
     end
     for _, name in ipairs(plugin.commands) do
         local function stub(args)
-            report(start(plugin))
+            load()
             if commands[name] == stub then
                 error("plugin " .. plugin.name .. " has no command " .. name, 0)
             end
@@ -96,25 +91,36 @@ end
 -- The chunk of the spec of `command` in a plugin that loaded.
 function host.spec(command)
     for _, plugin in ipairs(command:find("/", 1, true) and {} or loaded) do
-        local path = plugin.dir .. "/completions/" .. command .. ".lua"
-        local file = io.open(path)
-        if file then
-            file:close()
+        local path = package.searchpath(command, plugin.dir .. "/completions/?.lua", "")
+        if path then
             return assert(loadfile(path, "t"))
         end
     end
 end
 
-for _, plugin in ipairs(host.plugins) do
-    local ok, found = host.call("plugin", plugin.source, plugin.tag)
-    if not ok then
-        report(found)
-    elseif not seen[found.name] then
-        seen[found.name] = true
-        for key, value in pairs(found) do
-            plugin[key] = value
+function psh.plugin(source, opts)
+    local tag = (opts or {}).tag
+    if type(source) ~= "string" or tag and type(tag) ~= "string" then
+        error("psh.plugin: a source and options expected", 2)
+    end
+    table.insert(host.plugins, { source = source, tag = tag })
+end
+
+function host.load()
+    function psh.plugin()
+        error("psh.plugin: only in config.lua", 2)
+    end
+    for _, plugin in ipairs(host.plugins) do
+        local ok, found = host.call("plugin", plugin.source, plugin.tag or "")
+        if not ok then
+            report(found)
+        elseif not seen[found.name] then
+            seen[found.name] = true
+            for key, value in pairs(found) do
+                plugin[key] = value
+            end
+            local lazy = #plugin.commands + #plugin.completions + #plugin.events > 0
+            report((lazy and wait or start)(plugin))
         end
-        local lazy = #plugin.commands + #plugin.completions + #plugin.events > 0
-        report((lazy and wait or start)(plugin))
     end
 end
