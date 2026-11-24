@@ -76,3 +76,4 @@ The orchestrator adds a row after each worker job.
 | 2026-11-23 | PR 13 review | Codex sol medium | 1 critical (interactive exec of a script without shebang resumed the shell), confirmed | - |
 | 2026-11-23 | 0030 M2 last cases, dev-02 | Claude Opus high | accepted after 2 rounds (mutants row, wait cache) and a review fix; +66 src (budget 50) | 2 (orchestrator: 1, review: 1) |
 | 2026-11-23 | PR 14 review | Codex sol medium | 1 finding marked critical (operandless wait kept reported pids), medium in fact, fixed | - |
+| 2026-11-23 | 0031 harness leak, dev-02 | Claude Sonnet medium | accepted after 1 review fix; ~15 shell lines | 1 (orchestrator) |
