@@ -13,6 +13,7 @@ use psh_editor::{Action, Bound, Prompt, Style, is_sgr};
 
 use crate::builtin::plugin;
 use crate::exec::search;
+use crate::helper;
 use crate::history;
 use crate::prompt;
 use crate::redir::capture;
@@ -75,6 +76,17 @@ psh = {
     opt = view("opt"),
     alias = call("alias"),
     run = call("run"),
+    spawn = function(argv)
+        local ok, raw = host.call("spawn", argv)
+        if not ok then
+            error(raw, 2)
+        end
+        -- The methods give the error as text, not as an error object that has a stack trace.
+        return {
+            call = function(_, method, params) return check(raw:call(method, params)) end,
+            close = function() raw:close() end,
+        }
+    end,
     bind = call("bind"),
     editor = call("editor"),
     history = { search = call("history_search"), add = call("history_add") },
@@ -598,6 +610,11 @@ fn call(
             prompt::start(sh, usize::from_lua(key, lua)?, &argv)
                 .map_err(|err| Error::runtime(sys::error_text(&err)))?;
             Ok(MultiValue::new())
+        }
+        "spawn" => {
+            let argv: Vec<LuaString> = Vec::from_lua(key, lua)?;
+            let argv: Vec<_> = argv.iter().map(|arg| arg.as_bytes().to_vec()).collect();
+            lua.create_userdata(helper::start(sh, &argv)?)?.into_lua_multi(lua)
         }
         "theme" => set_theme(sh, &Table::from_lua(key, lua)?),
         "run" => run_code(sh, lua, leave, key),

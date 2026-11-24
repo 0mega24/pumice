@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use nix::errno::Errno;
 use nix::fcntl::{FcntlArg, FdFlag, OFlag, fcntl, open};
 pub(crate) use nix::libc::{
-    SIGCHLD, SIGCONT, SIGINT, SIGKILL, SIGQUIT, SIGTERM, SIGTSTP, SIGTTIN, SIGTTOU,
+    SIGCHLD, SIGCONT, SIGINT, SIGKILL, SIGPIPE, SIGQUIT, SIGTERM, SIGTSTP, SIGTTIN, SIGTTOU,
 };
 pub(crate) use nix::sys::resource::Resource;
 use nix::sys::resource::{RLIM_INFINITY, UsageWho, getrlimit, getrusage, setrlimit};
@@ -223,6 +223,27 @@ pub(crate) fn set_disposition(number: i32, disposition: Disposition) {
     // SAFETY: `on_signal` only stores to atomics, which is async-signal-safe.
     // EINVAL for SIGKILL and SIGSTOP: they keep their action, as in dash.
     let _ = unsafe { sigaction(sig, &action) };
+}
+
+/// Runs `body` with the signal `number` ignored, then puts back the action that the signal had.
+pub(crate) fn ignoring<T>(number: i32, body: impl FnOnce() -> T) -> T {
+    let Ok(sig) = Signal::try_from(number) else {
+        return body();
+    };
+    let ignore = SigAction::new(SigHandler::SigIgn, SaFlags::empty(), SigSet::empty());
+    #[expect(unsafe_code, reason = "sigaction() is unsafe because a handler can be any function")]
+    // SAFETY: SIG_IGN runs no code.
+    let old = unsafe { sigaction(sig, &ignore) };
+    let result = body();
+    if let Ok(old) = old {
+        #[expect(
+            unsafe_code,
+            reason = "sigaction() is unsafe because a handler can be any function"
+        )]
+        // SAFETY: the old action was in place before; it is put back as it was.
+        let _ = unsafe { sigaction(sig, &old) };
+    }
+    result
 }
 
 /// True when the process ignores the signal `number`. Reads the disposition by setting `SIG_IGN`

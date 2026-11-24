@@ -8,6 +8,7 @@ mod exec;
 mod expand;
 mod field;
 mod glob;
+mod helper;
 mod history;
 mod lua;
 mod param;
