@@ -1093,6 +1093,23 @@ fn a_long_line_wraps_and_a_resize_draws_it_again() {
     pty.finish();
 }
 
+#[test]
+fn a_menu_fits_a_narrow_terminal() {
+    let dir = TempDir::new();
+    config_lua(
+        &dir,
+        "config",
+        "psh.complete('e', { files = false, args = { 'ab', 'cd' } }); psh.run('e() { echo run $1; }')",
+    );
+    let mut pty = Pty::start(&dir);
+    type_(&mut pty, "", "$ ");
+    pty.resize(1);
+    pty.expect("\r\x1b[J");
+    pty.send("e \t\t\r\r");
+    pty.expect("run ab\r\n");
+    assert_eq!(pty.finish(), 0);
+}
+
 /// Highlighting, the suggestion and Tab (I5), on a terminal that is not `dumb`. Each row is the keys
 /// to type and a text that the terminal then shows. Ctrl-U clears the line between the rows.
 const ASSIST_ROWS: &[(&str, &str)] = &[

@@ -37,18 +37,18 @@ impl Menu {
     /// The menu as rows of less than `width` columns, at most `height` of them: the list runs down
     /// the aligned columns. When it does not fit, the page with the chosen match, and its place.
     pub(crate) fn rows(&self, width: usize, height: usize) -> Vec<String> {
-        if height < 2 {
-            return Vec::new();
-        }
         // Text in the last column would wrap.
         let width = width.saturating_sub(1);
+        if width == 0 || height < 2 {
+            return Vec::new();
+        }
         let (mut word_cols, mut desc_cols) = (0, 0);
         for (word, desc) in &self.found {
             word_cols = word_cols.max(text_width(word));
             desc_cols = desc_cols.max(text_width(desc));
         }
         let cell = word_cols + if desc_cols > 0 { 2 + desc_cols } else { 0 };
-        let cell = cell.clamp(1, width.max(1));
+        let cell = cell.clamp(1, width);
         let count = self.found.len().div_ceil((width + 2) / (cell + 2)).max(1);
         let page = if count > height { height - 1 } else { count };
         let chosen_row = self.chosen.unwrap_or(0) % count;
