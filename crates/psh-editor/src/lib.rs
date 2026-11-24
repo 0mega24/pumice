@@ -34,8 +34,8 @@ pub trait Host {
     fn bound(&mut self, key: &[u8]) -> Option<Bound>;
 
     /// Runs the function of a key bound to `Bound::Function`, with the terminal in its old mode.
-    /// It may change `line` and the byte index `cursor`. False: the shell ends or discards the line.
-    fn call(&mut self, key: &[u8], line: &mut String, cursor: &mut usize) -> bool;
+    /// It may change the line and the byte index of the cursor, and sees the older commands. False: the shell ends or discards the line.
+    fn call(&mut self, key: &[u8], edit: (&mut String, &mut usize), history: &[String]) -> bool;
 }
 
 /// What a key that the user bound does.
@@ -271,18 +271,32 @@ fn press(
     let Key::Seq(bytes) = &key else {
         return Ok(Pressed::Plain(key));
     };
-    match session.host.bound(bytes) {
+    match session.host.bound(&bind_form(bytes)) {
         None => Ok(Pressed::Plain(key)),
         Some(Bound::Action(action)) => Ok(Pressed::Action(action)),
         Some(Bound::Function) => {
             screen.finish(b"\n")?;
-            if !raw.suspend(|| session.host.call(bytes, line, cursor))? {
+            if !raw
+                .suspend(|| session.host.call(&bind_form(bytes), (line, cursor), session.history))?
+            {
                 return Ok(Pressed::Leave);
             }
             *screen = Screen::default();
             show(screen, session, line, *cursor)?;
             Ok(Pressed::Called)
         }
+    }
+}
+
+/// The one form of a key that `psh.bind` names: the CSI form of an SS3 key (`ESC O A` is `ESC [ A`),
+/// and the control byte of Ctrl-H, Ctrl-I and Ctrl-M, which the kitty protocol keeps apart.
+fn bind_form(key: &[u8]) -> Vec<u8> {
+    match key {
+        [0x1b, b'O', code] => vec![0x1b, b'[', *code],
+        b"\x1b[104;5u" => vec![8],
+        b"\x1b[105;5u" => vec![9],
+        b"\x1b[109;5u" => vec![13],
+        _ => key.to_vec(),
     }
 }
 

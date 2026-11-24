@@ -14,10 +14,12 @@ macro_rules! actions {
         }
 
         impl Action {
-            /// The action with this name, as written in the enum.
+            /// The action with this name, as written in the enum. The `Vi` actions have no name: they
+            /// work through the state of vi mode, which a key bound by the user does not have.
             #[must_use]
             pub fn named(name: &str) -> Option<Self> {
                 match name {
+                    _ if name.starts_with("Vi") => None,
                     $(stringify!($name) => Some(Self::$name),)*
                     _ => None,
                 }

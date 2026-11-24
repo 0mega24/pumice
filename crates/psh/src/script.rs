@@ -101,8 +101,8 @@ pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
 /// Ends the interactive shell that owns the hooks: the `exit` hooks run, then the `EXIT` trap. A child
 /// shell, such as a command substitution, ends through `trap::exit` alone.
 fn leave(sh: &mut Shell, result: Exec) -> u8 {
-    // An `os.exit` of the hook does not change the status (it is applied at once).
-    let _ = lua::fire(sh, "exit", child_status(result));
+    // An `os.exit` of a hook gives the status of the shell, before the trap runs.
+    let result = lua::fire(sh, "exit", child_status(result)).map_or_else(Err, |_| result);
     trap::exit(sh, result)
 }
 
@@ -368,8 +368,9 @@ fn read_next(
             let keymap = if sh.options.vi { Keymap::Vi } else { Keymap::Emacs };
             let mut assist = Assist::new(sh);
             let input = editor.read(&String::from_utf8_lossy(&prompt), &cmds, keymap, &mut assist);
-            let flow = assist.flow;
+            let (flow, added) = (assist.flow, assist.added);
             sh.history.cmds = cmds;
+            sh.history.cmds.extend(added);
             if notify {
                 sys::set_disposition(sys::SIGCHLD, Disposition::Default);
             }

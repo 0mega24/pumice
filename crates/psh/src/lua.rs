@@ -445,7 +445,7 @@ fn bind(lua: &Lua, key: Value, action: Value) -> Result<MultiValue> {
 /// arrow, `home`, `end` or `delete`, the arrows also with `ctrl-`. `None` for any other name.
 fn key_bytes(name: &str) -> Option<Vec<u8>> {
     let letter = |rest: &str| rest.chars().next().filter(|_| rest.chars().count() == 1);
-    if let Some(rest) = name.strip_prefix("alt-").and_then(letter) {
+    if let Some(rest) = name.strip_prefix("alt-").and_then(letter).filter(char::is_ascii_graphic) {
         return Some(format!("\x1b{rest}").into_bytes());
     }
     if let Some(rest) =
@@ -461,6 +461,11 @@ fn key_bytes(name: &str) -> Option<Vec<u8>> {
         "left" => 'D',
         "home" if !ctrl => 'H',
         "end" if !ctrl => 'F',
+        "f1" if !ctrl => 'P',
+        "f2" if !ctrl => 'Q',
+        "f3" if !ctrl => 'R',
+        "f4" if !ctrl => 'S',
+        "delete" if !ctrl => return Some(b"\x1b[3~".to_vec()),
         _ => {
             let n: usize = key.strip_prefix('f')?.parse().ok().filter(|_| !ctrl)?;
             let tilde = *[15, 17, 18, 19, 20, 21, 23, 24].get(n.checked_sub(5)?)?;

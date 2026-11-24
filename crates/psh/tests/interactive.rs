@@ -671,6 +671,33 @@ const LUA_ROWS: &[Row] = &[
         &[("", "$ "), ("loop\r", "L"), ("\x03", "interrupted"), ("", "$ "), ("echo 1\r", "H")],
         0,
     ),
+    // `os.exit` in a `cd` hook and in an `exit` hook ends the shell with its status.
+    ("psh.hook('cd', function() os.exit(5) end)", &[("", "$ "), ("cd /\r", "C\r\n")], 5),
+    ("psh.hook('exit', function() os.exit(7) end)", &[("", "$ "), ("exit 3\r", "C\r\n")], 7),
+    // A bound function sees the history, and what it adds stays.
+    (
+        "psh.bind('ctrl-g', function()\n\
+         psh.history.add('zz')\n\
+         return table.concat(psh.history.search('echo', 5), '|')\n\
+         end)",
+        &[("", "$ "), ("echo a\recho b\r", "$ "), ("\x07\r", "\r\na\r\n"), ("fc -l\r", "\tzz\r\n")],
+        0,
+    ),
+    // The actions of vi mode need its state, so a key can not be bound to them.
+    ("psh.bind('ctrl-g', 'ViDelete')", &[("", "config.lua:1: ViDelete: no such action\r\n$ ")], 0),
+    // A key of the SS3 form, F1 to F4 and Delete are named; a non-ASCII Alt key is an error.
+    (
+        "for k, c in pairs { left = 'x', f1 = 'y', delete = 'd' } do\n\
+         psh.bind(k, function(l) return l .. c end) end",
+        &[
+            ("", "$ "),
+            ("echo a\x1bOD\r", "\r\nax\r\n"),
+            ("echo a\x1bOP\r", "\r\nay\r\n"),
+            ("echo a\x1b[3~\r", "\r\nad\r\n"),
+        ],
+        0,
+    ),
+    ("psh.bind('alt-é', 'KillLine')", &[("", "config.lua:1: alt-é: no such key\r\n$ ")], 0),
     // A hook that gives `false` keeps the line out of the history.
     (
         "psh.hook('history_add', function(l) return not l:find('secret') end)",
@@ -777,6 +804,24 @@ fn config_lua_loads_only_in_an_interactive_shell() {
 fn type_(pty: &mut Pty, keys: &str, want: &str) {
     pty.send(keys);
     pty.expect(want);
+}
+
+/// A key that the kitty protocol gives as `CSI code ; mods u` and the legacy encoding as a control
+/// byte (Ctrl-I) reaches the function that `psh.bind` set.
+#[test]
+fn a_kitty_key_reaches_a_bind() {
+    let dir = TempDir::new();
+    config_lua(&dir, "config", "psh.bind('ctrl-i', function(l) return l .. 'T' end)");
+    let mut pty = Pty::start_as(&dir, PSH, &[("TERM", "xterm-kitty")]);
+    for (keys, want) in [
+        ("", "\x1b[?u"),
+        ("\x1b[?1u", "$ "),
+        ("echo a\x1b[105;5u\r", "\r\n\x1b[<u"),
+        ("", "aT\r\n"),
+    ] {
+        type_(&mut pty, keys, want);
+    }
+    assert_eq!(pty.finish(), 0);
 }
 
 /// The kitty protocol: the shell asks, the terminal answers, the flags are pushed at the prompt

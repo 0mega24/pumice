@@ -6,14 +6,14 @@ use std::path::Path;
 
 use super::{options, write_out};
 use crate::lua;
-use crate::shell::{Shell, report};
+use crate::shell::{Exec, Shell, report};
 use crate::sys;
 
 /// `cd [-L|-P] [dir]`: changes the folder and sets `PWD` and `OLDPWD`. `-` is `OLDPWD`. A `dir`
 /// that does not start with `/`, `.` or `..` is searched in the folders of `CDPATH` first.
-pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
+pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     let Some((letters, operands)) = options(src, offset, "cd", args, b"LPe") else {
-        return 2;
+        return Ok(2);
     };
     let var = |name: &[u8]| sh.var(name).unwrap_or_default().to_vec();
     let mut dest = operands.first().cloned().unwrap_or_else(|| var(b"HOME"));
@@ -24,7 +24,7 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
     // An empty operand is an error (XCU `cd`, POSIX.1-2024); an empty `HOME` or `OLDPWD` is not.
     if operands.first().is_some_and(Vec::is_empty) {
         report(src, offset, "cd: can't cd to ");
-        return 1;
+        return Ok(1);
     }
     if dest.is_empty() {
         dest = b".".to_vec();
@@ -57,7 +57,7 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
     });
     let Some((target, from_cdpath)) = entered else {
         report(src, offset, format_args!("cd: can't cd to {}", String::from_utf8_lossy(&dest)));
-        return 2;
+        return Ok(2);
     };
     let new = if physical { sys::cwd().unwrap_or(target) } else { target };
     let status = if print_new || from_cdpath {
@@ -82,9 +82,8 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
         String::from_utf8_lossy(was.unwrap_or_default()).into_owned(),
         String::from_utf8_lossy(now.unwrap_or_default()).into_owned(),
     );
-    // An `os.exit` of the hook has no way to reach the caller of a built-in.
-    let _ = lua::fire(sh, "cd", dirs);
-    status
+    lua::fire(sh, "cd", dirs)?;
+    Ok(status)
 }
 
 /// Sets and exports `name`. False when the variable is read only.

@@ -23,12 +23,15 @@ pub(crate) struct Assist<'a> {
     /// The result of the trap that a signal ran.
     pub(crate) flow: Result<(), Flow>,
 
+    /// The commands that a bound function added while the editor held the history.
+    pub(crate) added: Vec<String>,
+
     known: HashMap<Vec<u8>, bool>,
 }
 
 impl<'a> Assist<'a> {
     pub(crate) fn new(sh: &'a mut Shell) -> Self {
-        Self { sh, flow: Ok(()), known: HashMap::new() }
+        Self { sh, flow: Ok(()), added: Vec::new(), known: HashMap::new() }
     }
 
     fn is_command(&mut self, name: &str) -> bool {
@@ -65,8 +68,17 @@ impl Host for Assist<'_> {
         lua::bound(self.sh, key)
     }
 
-    fn call(&mut self, key: &[u8], line: &mut String, cursor: &mut usize) -> bool {
+    fn call(
+        &mut self,
+        key: &[u8],
+        (line, cursor): (&mut String, &mut usize),
+        old: &[String],
+    ) -> bool {
+        // The editor holds the history; the function gets a copy and what it adds is kept.
+        self.sh.history.cmds = old.to_vec();
         self.flow = lua::edit(self.sh, key, line, cursor);
+        self.added.extend(self.sh.history.cmds.drain(old.len()..));
+        self.sh.history.cmds.clear();
         self.flow.is_ok()
     }
 
