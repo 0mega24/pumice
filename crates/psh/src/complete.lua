@@ -2,13 +2,21 @@
 
 local host = ...
 
--- The spec of the user for `command`, or the one that ships in psh, loaded at its first use.
+-- The spec of the user for `command`, of a plugin or the one that ships in psh, loaded at its first use.
 local function lookup(command)
+    host.wake(command)
     local spec = host.specs[command]
     if spec == nil then
-        local _, source = host.call("spec", command)
-        spec = source and load(source, "=" .. command .. ".lua")() or false
-        host.specs[command] = spec
+        spec = host.found[command]
+    end
+    if spec == nil then
+        local chunk = host.spec(command)
+        if not chunk then
+            local _, source = host.call("spec", command)
+            chunk = source and load(source, "=" .. command .. ".lua")
+        end
+        spec = chunk and chunk() or false
+        host.found[command] = spec
     end
     return spec
 end

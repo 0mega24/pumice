@@ -7,6 +7,7 @@ mod getopts;
 mod history;
 pub(crate) mod jobs;
 mod limits;
+pub(crate) mod plugin;
 mod printf;
 mod read;
 mod search;
@@ -71,11 +72,12 @@ pub(crate) enum Builtin {
     IsInteractive,
     Lua,
     Doc,
+    Plugin,
 }
 
 impl Builtin {
     /// Each built-in with its name.
-    pub(crate) const ALL: [(&[u8], Self); 42] = [
+    pub(crate) const ALL: [(&[u8], Self); 43] = [
         (b"break", Self::Break),
         (b":", Self::Colon),
         (b"continue", Self::Continue),
@@ -118,6 +120,7 @@ impl Builtin {
         (b"is-interactive", Self::IsInteractive),
         (b"lua", Self::Lua),
         (b"doc", Self::Doc),
+        (b"plugin", Self::Plugin),
     ];
 
     pub(crate) fn find(name: &[u8]) -> Option<Self> {
@@ -209,6 +212,7 @@ impl Builtin {
             Self::IsInteractive => Ok(u8::from(!sh.options.interactive)),
             Self::Lua => lua(sh, src, offset, operands),
             Self::Doc => Ok(doc(sh, src, offset, operands)),
+            Self::Plugin => Ok(plugin::plugin(sh, src, offset, operands)),
             Self::Echo => Ok(printf::echo(src, offset, operands)),
             Self::Getopts => Ok(getopts::getopts(sh, src, offset, operands)),
             Self::Printf => Ok(printf::printf(src, offset, operands)),

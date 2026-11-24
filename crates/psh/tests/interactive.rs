@@ -1341,6 +1341,286 @@ fn git_checkout_completes_the_branches() {
     )]);
 }
 
+/// Makes the plugin folder `d` with the manifest `$1` and the code `$2`, for the rows below.
+macro_rules! plugin {
+    ($manifest:literal, $code:literal, $rest:literal) => {
+        concat!(
+            "psh.run([[mkdir -p d/lua/d d/completions\ncat >d/plugin.lua <<'EOF'\n",
+            $manifest,
+            "\nEOF\ncat >d/lua/d/init.lua <<'EOF'\n",
+            $code,
+            "\nEOF\n]])\n",
+            $rest
+        )
+    };
+}
+
+/// The rows of `psh.plugin` with a folder path.
+const PLUGIN_ROWS: &[Row] = &[
+    // It loads once, after `config.lua`, also with an error in that; `require` finds its modules.
+    (
+        plugin!(
+            "return { name = 'd' }",
+            "N = (N or 0) + 1; psh.var.R = N .. LATE .. require('d.m').x return { y = 7 }",
+            "psh.run([[echo 'return { x = 41 }' >d/lua/d/m.lua]])\n\
+             psh.plugin('~/d'); psh.plugin(psh.var.HOME .. '/d'); LATE = 'late'; error('boom')"
+        ),
+        &[
+            ("", ": boom\r\n$ "),
+            ("echo $R; lua 'print(N, require(\"d\").y)'\r", "\r\n1late41\r\n1\t7\r\n"),
+            ("plugin list\r", "\r\nd local ~/d\r\n"),
+        ],
+        0,
+    ),
+    // `./` is the folder of `config.lua`.
+    (
+        "psh.run([[cd config/pumice && mkdir -p e/lua/e && echo 'return { name = \"e\" }' >e/plugin.lua\n\
+         echo 'psh.var.R = \"rel\"' >e/lua/e/init.lua; cd]])\n\
+         psh.plugin('./e')",
+        &[("", "$ "), ("echo $R\r", "\r\nrel\r\n")],
+        0,
+    ),
+    // A command of `lazy` loads the plugin and gets the operands; nothing loads before.
+    (
+        plugin!(
+            "return { name = 'd', lazy = { commands = { 'hi', 'no' } } }",
+            "psh.var.R = 'loaded'; psh.command('hi', function(a) print('hi', #a, a[2]) return 3 end)",
+            "psh.plugin('~/d')"
+        ),
+        &[
+            ("", "$ "),
+            ("echo r$R.; hi a 'b c'; echo $?$R; hi\r", "\r\nr.\r\nhi\t2\tb c\r\n3loaded\r\nhi\t0"),
+            ("no; echo s$?\r", "psh: no: plugin d has no command no\r\ns1\r\n"),
+        ],
+        0,
+    ),
+    // A command of the user stays.
+    (
+        plugin!(
+            "return { name = 'd', lazy = { commands = { 'hi' } } }",
+            "error('no')",
+            "psh.command('hi', function() print('mine') end); psh.plugin('~/d')"
+        ),
+        &[("", "$ "), ("hi\r", "\r\nmine\r\n")],
+        0,
+    ),
+    // A completion of `lazy` loads it, and then its spec is there, also after a first lookup.
+    (
+        plugin!(
+            "return { name = 'd', lazy = { completions = { 'make' } } }",
+            "psh.var.R = 'loaded'",
+            "psh.run([[echo 'return { files = false, args = { \"zap\" } }' >d/completions/echo.lua\n\
+             cp d/completions/echo.lua d/completions/make.lua]])\n\
+             psh.plugin('~/d')"
+        ),
+        &[
+            ("", "$ "),
+            ("echo z\t$R.\r", "\r\nz.\r\n"),
+            ("make z\t", "make zap"),
+            ("\x15echo z\t $R.\r", "\r\nzap loaded.\r\n"),
+        ],
+        0,
+    ),
+    // `psh.complete` of the user wins; a spec with an error shows its place.
+    (
+        plugin!(
+            "return { name = 'd' }",
+            "",
+            "psh.run([[echo 'return { files = false, args = { \"zap\" } }' >d/completions/echo.lua\n\
+             echo 'return = 1' >d/completions/ls.lua]])\n\
+             psh.complete('echo', { files = false, args = { 'zoo' } }); psh.plugin('~/d')"
+        ),
+        &[
+            ("", "$ "),
+            ("echo z\t", "echo zoo"),
+            ("\x15ls \t", "ls.lua:1: unexpected symbol"),
+            ("\x15", "$ "),
+        ],
+        0,
+    ),
+    // An event of `lazy` loads it before the hooks of that event, which then see the event too.
+    (
+        plugin!(
+            "return { name = 'd', lazy = { events = { 'cd' } } }",
+            "io.write('L') psh.hook('cd', function() io.write('D\\n') end)",
+            "psh.hook('cd', function() io.write('U') end); psh.plugin('~/d')"
+        ),
+        &[
+            ("", "$ "),
+            ("echo no\r", "\r\nno\r\n$ "),
+            ("cd /\r", "LUD\r\n$ "),
+            ("cd /\r", "C\r\nUD\r\n"),
+        ],
+        0,
+    ),
+    // An error names the plugin and the file, and the shell goes on; a missing program is a warning.
+    (
+        plugin!(
+            "return { name = 'd', requires = { 'cat', 'nope-x', 'nope-y' } }",
+            "\nerror('boom')",
+            "psh.plugin('~/d')"
+        ),
+        &[
+            ("", "psh: plugin d: not found: nope-x nope-y\r\npsh: plugin d: "),
+            ("", "d/lua/d/init.lua:2: boom\r\n$ "),
+            ("echo o''k\r", "\r\nok\r\n"),
+        ],
+        0,
+    ),
+    (
+        plugin!("return { name = 'd' }", "error({})", "psh.plugin('~/d')"),
+        &[("", "psh: plugin d: "), ("", "/d/lua/d/init.lua: table: "), ("", "$ ")],
+        0,
+    ),
+    (
+        "psh.run('mkdir d; echo \"return { name = [[d]] }\" >d/plugin.lua'); psh.plugin('~/d')",
+        &[("", "psh: plugin d: "), ("", "cannot open "), ("", "\r\n$ ")],
+        0,
+    ),
+    // A manifest has no access to `psh` or to a library, and is text.
+    (
+        plugin!(
+            "return { name = psh and 'a' or os and 'b' or 'd' }",
+            "psh.var.R = 'ok'",
+            "psh.plugin('~/d')"
+        ),
+        &[("", "$ "), ("echo r$R\r", "\r\nrok\r\n")],
+        0,
+    ),
+    (
+        plugin!("return { name = 'd', lazy = { events = { 'nope' } } }", "", "psh.plugin('~/d')"),
+        &[("", "psh: plugin d: nope: no such event\r\n$ ")],
+        0,
+    ),
+    (
+        plugin!("return { name = 'd', psh = '99.0' }", "", "psh.plugin('~/d')"),
+        &[("", "psh: plugin ~/d: "), ("", "plugin.lua: d needs psh 99.0\r\n$ ")],
+        0,
+    ),
+    (
+        plugin!("return { name = 'd', psh = '0.1' }", "psh.var.R = 'ok'", "psh.plugin('~/d')"),
+        &[("", "$ "), ("echo r$R\r", "\r\nrok\r\n")],
+        0,
+    ),
+    // A plugin that is not installed, and a call that is not in `config.lua` or has a bad operand.
+    (
+        "psh.plugin('github.com/o/nope', { tag = 'v1' })",
+        &[
+            ("", "psh: plugin nope is not installed: plugin add github.com/o/nope v1\r\n$ "),
+            ("lua 'psh.plugin(\"x\")'\r", "psh: lua:1: psh.plugin: only in config.lua\r\n"),
+        ],
+        1,
+    ),
+    ("psh.plugin {}", &[("", "config.lua:1: psh.plugin: a source and options expected\r\n$ ")], 0),
+];
+
+#[test]
+fn plugin_rows() {
+    run_lua_rows(PLUGIN_ROWS);
+}
+
+/// Plugins from local git repositories. The sandbox of the nix build has no git.
+#[test]
+fn plugin_git_rows() {
+    if Command::new("git").arg("--version").output().is_err() {
+        eprintln!("skipped: no git");
+        return;
+    }
+    run_lua_rows(PLUGIN_GIT_ROWS);
+}
+
+/// `config.lua` makes the repository `up` (`$U`) of the plugin `d`, with the tag `v1` before the last
+/// commit.
+macro_rules! repository {
+    ($rest:literal) => {
+        concat!(
+            "psh.run([[U=file://$HOME/up; P=data/pumice/plugins\n\
+             cat >.gitconfig <<'EOF'\n[user]\nname = t\nemail = t@example.invalid\n\
+             [init]\ndefaultBranch = main\n[advice]\ndetachedHead = false\nEOF\n\
+             commit() { echo \"$1\" >up/plugin.lua; echo \"print('v$2')\" >up/lua/d/init.lua; \
+             git -C up add .; git -C up commit -qm \"$2\"; }\n\
+             same() { [ \"$(plugin list)\" = \"d $(git -C up rev-parse --short=7 \"$1\") $U\" ] && echo same $1; }\n\
+             mkdir -p up/lua/d; git init -q up\n\
+             commit 'return { name = \"d\" }' 1; git -C up tag -a -m t v1\n\
+             commit 'return { name = \"d\" }' 2]])\n",
+            $rest
+        )
+    };
+}
+
+const PLUGIN_GIT_ROWS: &[Row] = &[
+    // add, list, update and remove, with the lock file. The variables of git do not change the
+    // repository.
+    (
+        repository!(""),
+        &[
+            ("", "$ "),
+            ("plugin add $U; echo s$?\r", "s0\r\n$ "),
+            ("cat $P/d/lua/d/init.lua; same main\r", "print('v2')\r\nsame main\r\n$ "),
+            (
+                "printf '{\\n  \"plugins\": {\\n    \"d\": {\\n      \"commit\": \"%s\",\\n      \"url\": \"%s\"\\n    }\\n  },\\n  \"version\": 1\\n}\\n' $(git -C up rev-parse HEAD) $U | cmp - config/pumice/plugins.lock; echo l$?\r",
+                "\r\nl0\r\n$ ",
+            ),
+            ("plugin add $U; echo s$?\r", "plugin add: d: already installed\r\ns1\r\n$ "),
+            (
+                "commit 'return { name = \"d\" }' 3; same main; same main~1\r",
+                "\r\nsame main~1\r\n$ ",
+            ),
+            ("GIT_DIR=/x GIT_WORK_TREE=/x plugin update; echo s$?\r", "s0\r\n$ "),
+            ("cat $P/d/lua/d/init.lua; same main\r", "print('v3')\r\nsame main\r\n$ "),
+            ("plugin update d nope; echo s$?\r", "plugin update: nope: not installed\r\ns1\r\n$ "),
+            ("plugin remove d; echo s$?; ls -A $P; plugin list\r", "\r\ns0\r\n$ "),
+            ("grep -c commit config/pumice/plugins.lock\r", "\r\n0\r\n$ "),
+            ("plugin add $U v1; same v1^0\r", "\r\nsame v1^0\r\n"),
+        ],
+        0,
+    ),
+    // A new version with a bad manifest or another name is not taken; a bad clone is removed.
+    (
+        repository!(""),
+        &[
+            ("", "$ "),
+            (
+                "plugin add $U; commit 'return { name = \"e\" }' 4; plugin update; echo s$?\r",
+                "plugin update: d: the name is now e\r\ns1\r\n$ ",
+            ),
+            ("commit 'return {}' 5; plugin update; echo s$?\r", "plugin update: d: plugin.lua: "),
+            ("", "s1\r\n$ "),
+            ("same main~2; cat $P/d/lua/d/init.lua\r", "same main~2\r\nprint('v2')\r\n$ "),
+            ("plugin remove d; plugin add $U; echo s$?; ls -A $P\r", "plugin add: plugin.lua: "),
+            ("", "s1\r\n$ "),
+            ("plugin add $U nope; echo s$?; plugin add $HOME/none; echo t$?; ls -A $P\r", "s1\r\n"),
+            ("", "t1\r\n$ "),
+        ],
+        0,
+    ),
+    // A lock file that is not one is never written over.
+    (
+        repository!(
+            "psh.run([[echo '{' >config/pumice/plugins.lock]]); psh.plugin('github.com/o/r')"
+        ),
+        &[
+            ("", "pumice/plugins.lock: not a lock file of version 1\r\n$ "),
+            (
+                "plugin add $U; echo s$?; cat config/pumice/plugins.lock; ls -A $P\r",
+                "plugins.lock: not a lock file of version 1\r\ns1\r\n{\r\n",
+            ),
+        ],
+        2,
+    ),
+    // An installed plugin loads, at its tag after an update; `psh -c` does not load it.
+    (
+        repository!("psh.run('plugin add $U || :'); psh.plugin(psh.var.U, { tag = 'v1' })"),
+        &[
+            ("", "v2\r\n$ "),
+            ("$PSH -c 'plugin list; echo e''nd' | wc -l\r", "\r\n2\r\n$ "),
+            ("plugin update; same v1^0; $PSH -i\r", "same v1^0\r\n"),
+            ("", "v1\r\n"),
+        ],
+        0,
+    ),
+];
+
 #[test]
 fn prompt_rows() {
     run_lua_rows(PROMPT_ROWS);
