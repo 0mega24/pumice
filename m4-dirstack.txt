@@ -1,0 +1,2119 @@
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh>
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh>
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh>
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh>
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh>
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh>
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_PUSHD PUSHD_SILENT
+psh> cd a
+psh> cd ../b
+psh> cd ../c
+psh> dirs -v
+ 0  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+ 1  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+ 2  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+ 3  /tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd -2
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/a
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf
+psh> cd ~1
+psh> dirs -p
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/b
+/tmp/nix-shell.Dw9e4D/tmp.rFyM6keohf/c
+────────────────────────────────────────────────────────────────────────────────
