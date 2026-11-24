@@ -107,9 +107,9 @@ pub(super) fn getopts(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]
         }
         sh.set_var(b"OPTIND", optind.to_string().into_bytes())
     });
-    if assigned.is_err() {
+    if let Err(err) = assigned {
         let name = String::from_utf8_lossy(name);
-        return fail(src, offset, format_args!("getopts: {name}: is read only"));
+        return fail(src, offset, format_args!("getopts: {name}: {err}"));
     }
     // Assigning `OPTIND` reset the place in the word: put it back.
     sh.getopts = (next.word, next.at);

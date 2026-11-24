@@ -17,6 +17,9 @@ pub(crate) enum WordMode {
     /// The pattern of `%` or `#` inside double quotes. Like [`Self::QuotedBrace`], but single
     /// quotes quote (XCU 2.6.2).
     QuotedPatternBrace,
+
+    /// A subscript: the `]` that closes it ends it.
+    Subscript,
 }
 
 impl WordMode {
@@ -84,16 +87,25 @@ impl Parser<'_> {
     pub(crate) fn word_parts(&mut self, mode: WordMode) -> PResult<Vec<WordPart>> {
         let mut parts = Vec::new();
         let mut literal = Literal::default();
+        let mut depth = 0_usize; // the open brackets of a subscript
         let literal_kind =
             if mode.in_double_quotes() { TokenKind::QuotedText } else { TokenKind::Word };
         loop {
             self.skip_continuations();
             let before = self.pos;
             let Some(c) = self.peek_raw() else { break };
-            if mode == WordMode::Unquoted && is_delimiter(c)
-                || mode != WordMode::Unquoted && c == '}'
-            {
+            let ends = match mode {
+                WordMode::Unquoted => is_delimiter(c),
+                WordMode::Subscript => c == ']' && depth == 0,
+                WordMode::Brace | WordMode::QuotedBrace | WordMode::QuotedPatternBrace => c == '}',
+            };
+            if ends {
                 break;
+            }
+            match c {
+                '[' => depth += 1,
+                ']' => depth = depth.saturating_sub(1),
+                _ => {}
             }
             let special = match c {
                 '\\' => {

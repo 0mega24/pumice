@@ -87,11 +87,12 @@ pub struct SimpleCommand {
     /// From the first item to the end of the last one.
     pub span: Span,
 
-    /// The items in source order. Assignments come only before the first word.
+    /// The items in source order. Assignments come before the first word, and also after it when it
+    /// is `declare`, `typeset`, `local`, `export` or `readonly`.
     pub items: Vec<SimpleItem>,
 }
 
-/// One item of a [`SimpleCommand`]. An `Assignment` is `name=value` before the command name.
+/// One item of a [`SimpleCommand`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SimpleItem {
     Assignment(Assignment),
@@ -99,11 +100,38 @@ pub enum SimpleItem {
     Redirect(Redirect),
 }
 
-/// A variable assignment `name=value`. `value` is the text after `=` and can have no parts.
+/// A variable assignment `name=value`, `name[subscript]=value`, or with `append` one with `+=`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Assignment {
     pub span: Span,
     pub name: String,
+    pub subscript: Option<Word>,
+    pub append: bool,
+    pub value: AssignmentValue,
+}
+
+impl Assignment {
+    /// True for a word with no subscript before it.
+    #[must_use]
+    pub const fn is_scalar(&self) -> bool {
+        self.subscript.is_none() && matches!(self.value, AssignmentValue::Word(_))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AssignmentValue {
+    /// The text after `=`. It can have no parts.
+    Word(Word),
+
+    /// `(item...)`
+    Array(Vec<ArrayItem>),
+}
+
+/// An item of an array literal: `value`, `[key]=value` or with `append` `[key]+=value`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArrayItem {
+    pub key: Option<Word>,
+    pub append: bool,
     pub value: Word,
 }
 
@@ -306,8 +334,24 @@ pub struct Parameter {
     /// The name: a variable name, digits, or one of `@ * # ? - $ ! 0`.
     pub name: String,
 
+    /// The text in `[..]` after a variable name.
+    pub subscript: Option<Subscript>,
+
     /// What the expansion does with the value.
     pub modifier: Modifier,
+}
+
+/// The subscript of a [`Parameter`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Subscript {
+    /// `[@]`
+    At,
+
+    /// `[*]`
+    Star,
+
+    /// `[word]`
+    Word(Word),
 }
 
 /// The form of a [`Parameter`].
@@ -318,6 +362,9 @@ pub enum Modifier {
 
     /// `${#name}`.
     Length,
+
+    /// `${!name[@]}` or `${!name[*]}`.
+    Keys,
 
     /// `${name op word}`.
     Op {
@@ -357,6 +404,17 @@ pub enum ParamOp {
 
     /// `##`: remove the largest prefix pattern.
     LargestPrefix,
+}
+
+impl ParamOp {
+    /// True when the word after the operator is a pattern.
+    #[must_use]
+    pub const fn is_pattern(self) -> bool {
+        matches!(
+            self,
+            Self::SmallestSuffix | Self::LargestSuffix | Self::SmallestPrefix | Self::LargestPrefix
+        )
+    }
 }
 
 /// A backquoted command substitution (XCU 2.6.3).

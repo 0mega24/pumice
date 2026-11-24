@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ffi::{CString, OsStr};
-use std::fmt::Display;
+use std::fmt::{self, Display, Formatter};
 use std::io::{self, Write};
 use std::os::fd::{OwnedFd, RawFd};
 use std::os::unix::ffi::OsStrExt;
@@ -13,6 +13,7 @@ use std::rc::Rc;
 use psh_editor::Theme;
 use psh_syntax::CompoundCommand;
 
+use crate::arith;
 use crate::helper::Live;
 use crate::history::History;
 use crate::prompt::Commands;
@@ -41,6 +42,9 @@ pub(crate) struct Shell {
 
     /// The positional parameters, `$1` first (XCU 2.5.1).
     pub(crate) positional: Vec<Vec<u8>>,
+
+    /// The function calls that run.
+    pub(crate) frames: Vec<Frame>,
 
     /// The name of the shell or of the script (`$0`).
     pub(crate) name: Vec<u8>,
@@ -186,13 +190,99 @@ pub(crate) struct Function {
 
 /// A variable. `value` is `None` for a variable that is exported or read-only but not set.
 #[derive(Debug, Clone, Default)]
+#[expect(clippy::struct_excessive_bools, reason = "one flag per attribute of `declare`")]
 pub(crate) struct Var {
-    pub(crate) value: Option<Vec<u8>>,
+    pub(crate) value: Option<Value>,
     pub(crate) exported: bool,
     pub(crate) readonly: bool,
 
+    /// `declare -i`: an assignment evaluates the value.
+    pub(crate) integer: bool,
+
     /// Only in `PS1`: `psh.prompt` was called after it was set.
     pub(crate) lua: bool,
+}
+
+/// Variables by name, as they were before a change that ends.
+pub(crate) type Saved = Vec<(Vec<u8>, Option<Var>)>;
+
+/// What `local` hides in a function call.
+#[derive(Debug, Default)]
+pub(crate) struct Frame {
+    pub(crate) vars: Saved,
+
+    /// `Shell::getopts` as it was before `OPTIND` became local.
+    pub(crate) getopts: Option<(usize, usize)>,
+}
+
+/// The value of a variable.
+#[derive(Debug, Clone)]
+pub(crate) enum Value {
+    Scalar(Vec<u8>),
+    Indexed(BTreeMap<usize, Vec<u8>>),
+    Assoc(BTreeMap<Vec<u8>, Vec<u8>>),
+}
+
+impl Value {
+    /// The items of an indexed array; a scalar becomes the element 0.
+    pub(crate) fn into_indexed(self) -> BTreeMap<usize, Vec<u8>> {
+        match self {
+            Self::Scalar(value) => BTreeMap::from([(0, value)]),
+            Self::Indexed(items) => items,
+            Self::Assoc(_) => BTreeMap::new(),
+        }
+    }
+
+    pub(crate) fn get(&self, key: &Key) -> Option<&[u8]> {
+        match (self, key) {
+            (Self::Indexed(items), Key::Index(index)) => items.get(index).map(Vec::as_slice),
+            (Self::Assoc(items), Key::Name(name)) => items.get(name).map(Vec::as_slice),
+            (Self::Assoc(items), Key::Index(0)) => items.get(&b"0"[..]).map(Vec::as_slice),
+            (Self::Scalar(value), Key::Index(0)) => Some(value),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn values(&self) -> Vec<&[u8]> {
+        match self {
+            Self::Scalar(value) => vec![value],
+            Self::Indexed(items) => items.values().map(Vec::as_slice).collect(),
+            Self::Assoc(items) => items.values().map(Vec::as_slice).collect(),
+        }
+    }
+
+    pub(crate) fn keys(&self) -> Vec<Vec<u8>> {
+        match self {
+            Self::Scalar(_) => vec![b"0".to_vec()],
+            Self::Indexed(items) => items.keys().map(|i| i.to_string().into_bytes()).collect(),
+            Self::Assoc(items) => items.keys().cloned().collect(),
+        }
+    }
+}
+
+/// The place of an element: the kind of the array gives the variant.
+#[derive(Debug, Clone)]
+pub(crate) enum Key {
+    Index(usize),
+    Name(Vec<u8>),
+}
+
+impl Var {
+    /// Sets the element `key`, which makes a scalar the element 0 of an array. With no key, sets
+    /// the scalar or the element 0.
+    fn set(&mut self, key: Option<Key>, value: Vec<u8>) {
+        match (&mut self.value, key) {
+            (Some(Value::Assoc(items)), Some(Key::Name(name))) => drop(items.insert(name, value)),
+            (Some(Value::Assoc(items)), _) => drop(items.insert(b"0".to_vec(), value)),
+            (Some(Value::Indexed(items)), None) => drop(items.insert(0, value)),
+            (old, Some(Key::Index(index))) => {
+                let mut items = old.take().map_or_else(BTreeMap::new, Value::into_indexed);
+                drop(items.insert(index, value));
+                *old = Some(Value::Indexed(items));
+            }
+            (old, _) => *old = Some(Value::Scalar(value)),
+        }
+    }
 }
 
 /// The value of `IFS` at startup, and its effect when it is not set (XCU 2.5.3).
@@ -205,14 +295,26 @@ pub(crate) fn is_name(name: &[u8]) -> bool {
     name.first().is_some_and(|b| !b.is_ascii_digit()) && name.iter().all(valid)
 }
 
-/// The error of an assignment to a read-only variable.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct ReadOnly;
+/// Why a variable keeps its value: it is read-only, or an integer and the expression is bad.
+#[derive(Debug)]
+pub(crate) struct Refused(String);
+
+impl Refused {
+    fn read_only() -> Self {
+        Self("is read only".to_owned())
+    }
+}
+
+impl Display for Refused {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
 
 impl Shell {
-    /// The value of the variable `name`, or `None` when it is not set.
+    /// The value of the variable `name` (the element 0 of an array), or `None` when it is not set.
     pub(crate) fn var(&self, name: &[u8]) -> Option<&[u8]> {
-        self.vars.get(name)?.value.as_deref()
+        self.element(name, &Key::Index(0))
     }
 
     /// The folder that the variable `name` gives (`XDG_...`), or else `default` in `HOME`.
@@ -222,33 +324,128 @@ impl Shell {
     }
 
     /// Sets the variable `name` to `value`. With `set -a` the variable is exported.
-    pub(crate) fn set_var(&mut self, name: &[u8], value: Vec<u8>) -> Result<(), ReadOnly> {
-        let exported = self.options.allexport;
+    pub(crate) fn set_var(&mut self, name: &[u8], value: Vec<u8>) -> Result<(), Refused> {
+        self.set_element(name, None, false, value)
+    }
+
+    /// Sets the element `key` of the variable `name`; with no key, as [`Self::set_var`]. Each value
+    /// comes through here: an integer variable gets the result of the expression, and `append` adds
+    /// to the old value.
+    pub(crate) fn set_element(
+        &mut self,
+        name: &[u8],
+        key: Option<Key>,
+        append: bool,
+        mut value: Vec<u8>,
+    ) -> Result<(), Refused> {
+        if let Some(var) = self.vars.get(name)
+            && !var.readonly
+            && (append || var.integer)
+        {
+            let place = key.as_ref().unwrap_or(&Key::Index(0));
+            let old = var.value.as_ref().filter(|_| append).and_then(|old| old.get(place));
+            let old = old.unwrap_or_default().to_vec();
+            value = if var.integer {
+                let old = arith::integer(self, &old).map_err(Refused)?;
+                let new = arith::integer(self, &value).map_err(Refused)?;
+                old.wrapping_add(new).to_string().into_bytes()
+            } else {
+                [old, value].concat()
+            };
+        }
         if name == b"OPTIND" {
             let word = std::str::from_utf8(&value).ok().and_then(|text| text.parse().ok());
             self.getopts = (word.unwrap_or(1), 0);
         }
+        self.change(name, |var| var.set(key, value))
+    }
+
+    /// Makes the variable `name` an array: an associative one stays one. It keeps its items only
+    /// with `keep`.
+    pub(crate) fn make_array(&mut self, name: &[u8], keep: bool) -> Result<(), Refused> {
+        self.change(name, |var| {
+            let assoc = matches!(var.value, Some(Value::Assoc(_)));
+            var.value = Some(match var.value.take().filter(|_| keep) {
+                Some(Value::Assoc(items)) => Value::Assoc(items),
+                None if assoc => Value::Assoc(BTreeMap::new()),
+                old => Value::Indexed(old.map_or_else(BTreeMap::new, Value::into_indexed)),
+            });
+        })
+    }
+
+    /// With `on` (`-g`), exchanges the variable `name` with the global one that a local hides.
+    pub(crate) fn swap_global(&mut self, name: &[u8], on: bool) {
+        let mut hidden = self.frames.iter_mut().take_while(|_| on).flat_map(|f| &mut f.vars);
+        if let Some((_, global)) = hidden.find(|(local, _)| local == name) {
+            let current = self.vars.remove(name);
+            if let Some(var) = std::mem::replace(global, current) {
+                drop(self.vars.insert(name.to_vec(), var));
+            }
+        }
+    }
+
+    /// Removes the element `key` of the variable `name`.
+    pub(crate) fn unset_element(&mut self, name: &[u8], key: &Key) -> Result<(), Refused> {
+        if !self.vars.contains_key(name) {
+            return Ok(());
+        }
+        self.change(name, |var| match (&mut var.value, key) {
+            (Some(Value::Indexed(items)), Key::Index(index)) => drop(items.remove(index)),
+            (Some(Value::Assoc(items)), Key::Name(text)) => drop(items.remove(text)),
+            (Some(Value::Scalar(_)), Key::Index(0)) => var.value = None,
+            _ => {}
+        })
+    }
+
+    fn change(&mut self, name: &[u8], set: impl FnOnce(&mut Var)) -> Result<(), Refused> {
+        let exported = self.options.allexport;
         if let Some(var) = self.vars.get_mut(name) {
             if var.readonly {
-                return Err(ReadOnly);
+                return Err(Refused::read_only());
             }
-            var.value = Some(value);
+            set(var);
             var.lua = false;
             var.exported |= exported;
         } else {
-            let var = Var { value: Some(value), exported, ..Var::default() };
+            let mut var = Var { exported, ..Var::default() };
+            set(&mut var);
             drop(self.vars.insert(name.to_vec(), var));
         }
         self.path_changed(name);
         Ok(())
     }
 
+    /// The element `key` of the variable `name`.
+    pub(crate) fn element(&self, name: &[u8], key: &Key) -> Option<&[u8]> {
+        self.vars.get(name)?.value.as_ref()?.get(key)
+    }
+
     /// Removes the variable `name`. An error when it is read-only.
-    pub(crate) fn unset_var(&mut self, name: &[u8]) -> Result<(), ReadOnly> {
+    pub(crate) fn unset_var(&mut self, name: &[u8]) -> Result<(), Refused> {
         if self.vars.get(name).is_some_and(|var| var.readonly) {
-            return Err(ReadOnly);
+            return Err(Refused::read_only());
         }
         drop(self.vars.remove(name));
+        self.path_changed(name);
+        Ok(())
+    }
+
+    /// Makes the variable `name` local to the function that runs, if one does: not set, and exported
+    /// when the hidden one is.
+    pub(crate) fn make_local(&mut self, name: &[u8]) -> Result<(), Refused> {
+        let Some(frame) = self.frames.last_mut() else { return Ok(()) };
+        if frame.vars.iter().any(|(local, _)| local == name) {
+            return Ok(());
+        }
+        let old = self.vars.get(name);
+        if old.is_some_and(|var| var.readonly) {
+            return Err(Refused::read_only());
+        }
+        let new = Var { exported: old.is_some_and(|var| var.exported), ..Var::default() };
+        frame.vars.push((name.to_vec(), self.vars.insert(name.to_vec(), new)));
+        if name == b"OPTIND" {
+            frame.getopts = Some(std::mem::replace(&mut self.getopts, (1, 0)));
+        }
         self.path_changed(name);
         Ok(())
     }
@@ -281,7 +478,7 @@ impl Shell {
             };
             let (name, value) = entry.split_at(at);
             if is_name(name) {
-                let value = value.get(1..).unwrap_or_default().to_vec();
+                let value = Value::Scalar(value.get(1..).unwrap_or_default().to_vec());
                 let var = Var { value: Some(value), exported: true, ..Var::default() };
                 drop(self.vars.insert(name.to_vec(), var));
             }
@@ -298,24 +495,25 @@ impl Shell {
             (b"PWD", pwd),
         ] {
             // At startup no variable is read-only, so these assignments can not fail.
-            let _ = self.set_var(name, value);
+            drop(self.set_var(name, value));
         }
         for (name, value) in [(&b"PS1"[..], sys::default_ps1()), (b"PS2", b"> "), (b"PS4", b"+ ")] {
             if self.var(name).is_none() {
-                let _ = self.set_var(name, value.to_vec());
+                drop(self.set_var(name, value.to_vec()));
             }
         }
     }
 
-    /// The environment of a child: `name=value` for each exported variable that is set. Made
-    /// before the fork, so that the child allocates nothing.
+    /// The environment of a child: `name=value` for each exported scalar (not an array, as in bash).
+    /// Made before the fork, so that the child allocates nothing.
     pub(crate) fn environment(&self) -> Vec<CString> {
         let entries = self.vars.iter().filter(|(_, var)| var.exported);
         entries
             .filter_map(|(name, var)| {
+                let Some(Value::Scalar(value)) = &var.value else { return None };
                 let mut entry = name.clone();
                 entry.push(b'=');
-                entry.extend_from_slice(var.value.as_deref()?);
+                entry.extend_from_slice(value);
                 CString::new(entry).ok()
             })
             .collect()

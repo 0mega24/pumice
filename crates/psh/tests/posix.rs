@@ -24,6 +24,8 @@ fn run_case(suite: &Path, name: &str, path: &str) -> Option<String> {
         .arg(base.with_extension("sh"))
         .env("PATH", path)
         .env("SH", PSH)
+        .env("TMP", &dir.0)
+        .env("REPO_ROOT", oils_tests().parent().expect("spec is in a folder"))
         .current_dir(&dir.0)
         .stdin(std::process::Stdio::null())
         .output()
@@ -53,13 +55,16 @@ fn run_case(suite: &Path, name: &str, path: &str) -> Option<String> {
     (!diff.is_empty()).then_some(diff)
 }
 
+fn oils_tests() -> PathBuf {
+    std::env::var("PUMICE_OILS_TESTS").expect("PUMICE_OILS_TESTS is set (nix develop)").into()
+}
+
 /// Gives the folder of the cases of the suite `dir`: the folder itself, or for the Oils suite the
 /// scratch folder that holds the files of `names` split into cases.
 fn case_folder(dir: &Path, names: &[&str], scratch: &TempDir) -> PathBuf {
     if dir.file_name() != Some("l2".as_ref()) {
         return dir.to_owned();
     }
-    let oils = std::env::var("PUMICE_OILS_TESTS").expect("PUMICE_OILS_TESTS is set (nix develop)");
     let files: BTreeSet<&str> = names.iter().filter_map(|name| name.split('/').next()).collect();
     for file in files {
         fs::create_dir(scratch.0.join(file)).expect("case folder");
@@ -69,7 +74,7 @@ fn case_folder(dir: &Path, names: &[&str], scratch: &TempDir) -> PathBuf {
             .arg(format!("out={}", scratch.0.join(file).display()))
             .arg("-f")
             .arg(dir.join("split.awk"))
-            .arg(Path::new(&oils).join(format!("{file}.test.sh")))
+            .arg(oils_tests().join(format!("{file}.test.sh")))
             .status()
             .expect("awk must start");
         assert!(status.success(), "split.awk failed on {file}");
@@ -94,7 +99,8 @@ fn must_pass(dir: &Path) {
         .expect("dash is in PATH");
     let bin = TempDir::new();
     symlink(dash, bin.0.join("sh")).expect("link sh");
-    let path = format!("{}:{host_path}", bin.0.display());
+    let l2_bin = dir.with_file_name("l2").join("bin"); // the helper programs of the Oils cases
+    let path = format!("{}:{}:{host_path}", bin.0.display(), l2_bin.display());
     let list = fs::read_to_string(dir.join("must-pass.txt")).expect("must-pass.txt");
     let names: Vec<&str> =
         list.lines().filter(|name| !name.is_empty() && !name.starts_with('#')).collect();

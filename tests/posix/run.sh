@@ -211,6 +211,9 @@ run_l3() {
 # each slice. PSH_POSIX_PASSLIST=file writes the names of the passing cases there.
 run_l2() {
     : "${PUMICE_OILS_TESTS:?not set (enter nix develop)}"
+    # What the Oils runner gives its cases: the helper programs and REPO_ROOT (TMP: own-one.sh).
+    PATH=$here/../l2/bin:$PATH REPO_ROOT=${PUMICE_OILS_TESTS%/*}
+    export REPO_ROOT
     cdir=$work/l2cases
     mkdir "$cdir"
     while read -r slice file; do

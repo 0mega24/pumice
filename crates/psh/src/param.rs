@@ -1,13 +1,15 @@
 //! Parameter expansion (XCU 2.6.2).
 
+use std::borrow::Cow;
 use std::fmt::Display;
 
-use psh_syntax::{Modifier, ParamOp, Parameter, Word};
+use psh_syntax::{Modifier, ParamOp, Parameter, Subscript, Word};
 
-use crate::expand::{Mode, Words, expand_operand, expand_single};
+use crate::array;
+use crate::expand::{Mode, Words, expand_operand, expand_single, push_list};
 use crate::field::{Field, Origin};
 use crate::pattern::Pattern;
-use crate::shell::{Flow, ReadOnly, Shell, report};
+use crate::shell::{Flow, Key, Shell, report};
 
 /// Appends the expansion of `param` to `words`. `quoted` is true inside double quotes or a
 /// here-document: the bytes are then not split and not pattern characters.
@@ -18,52 +20,102 @@ pub(crate) fn expand_param(
     (quoted, mode): (bool, Mode),
     words: &mut Words,
 ) -> Result<(), Flow> {
-    let out = &mut words.field;
     let origin = if quoted { Origin::Quoted } else { Origin::Expanded };
-    match &param.modifier {
-        Modifier::Plain => match sh.param(&param.name) {
-            Some(value) => out.push(&value, origin),
-            None => check_nounset(sh, src, param)?,
-        },
-        Modifier::Length => {
-            let length = if let Some(value) = sh.param(&param.name) {
-                value.len()
-            } else {
-                check_nounset(sh, src, param)?;
-                0
-            };
-            out.push(length.to_string().as_bytes(), origin);
+    let key = match &param.subscript {
+        Some(_) if sh.options.posix => return fail(src, param, "arrays are off in posix mode"),
+        Some(Subscript::Word(word)) => {
+            let key = array::key(sh, src, &param.name, word)?;
+            // A bad subscript is reported: it is an unset element, with no length and no place.
+            if key.is_none()
+                && matches!(
+                    param.modifier,
+                    Modifier::Length | Modifier::Op { op: ParamOp::Assign, .. }
+                )
+            {
+                return Err(Flow::Fatal(2));
+            }
+            key
         }
-        Modifier::Op { op, colon, word } => match op {
-            ParamOp::Default => {
-                if !push_present(sh, param, *colon, origin, out) {
-                    append_pieces(sh, src, word, (quoted, mode), words)?;
-                }
+        Some(Subscript::At | Subscript::Star) | None => None,
+    };
+    let values = match &param.modifier {
+        Modifier::Plain if param.subscript.is_none() => {
+            let Some(value) = sh.param(&param.name) else {
+                return check_nounset(sh, src, param);
+            };
+            words.field.push(&value, origin);
+            return Ok(());
+        }
+        Modifier::Plain | Modifier::Keys => values(sh, param, key.as_ref()),
+        Modifier::Length => {
+            let values = values(sh, param, key.as_ref());
+            if values.is_empty() {
+                check_nounset(sh, src, param)?;
             }
-            ParamOp::Assign => {
-                if !push_present(sh, param, *colon, origin, out) {
-                    assign(sh, src, param, word, quoted, out)?;
+            let one = values.first().map_or(0, |value| value.len());
+            let length = if is_list(param) { values.len() } else { one };
+            words.field.push(length.to_string().as_bytes(), origin);
+            return Ok(());
+        }
+        Modifier::Op { op, word, .. } if op.is_pattern() => {
+            let pattern = Pattern::new(&expand_single(sh, src, word)?);
+            let cut = |value| match value {
+                Cow::Borrowed(value) => Cow::Borrowed(cut(&pattern, value, *op)),
+                Cow::Owned(value) => Cow::Owned(cut(&pattern, &value, *op).to_vec()),
+            };
+            values(sh, param, key.as_ref()).into_iter().map(cut).collect()
+        }
+        Modifier::Op { op, colon, word } => {
+            let values = values(sh, param, key.as_ref());
+            // Missing is unset, or with `colon` null. Like dash, `$@` and `$*` count as set when
+            // there are no positional parameters.
+            let missing = match values.as_slice() {
+                [] => true,
+                [value] => *colon && value.is_empty(),
+                _ => false,
+            };
+            match (op, missing) {
+                (ParamOp::Alternative, true) => return Ok(()),
+                (ParamOp::Alternative, false) | (ParamOp::Default, true) => {
+                    return append_pieces(sh, src, word, (quoted, mode), words);
                 }
-            }
-            ParamOp::Error => {
-                if !push_present(sh, param, *colon, origin, out) {
-                    return fail_unset(sh, src, param, word);
+                (ParamOp::Assign, true) => {
+                    return assign(sh, src, (param, key), word, quoted, &mut words.field);
                 }
+                (ParamOp::Error, true) => return fail_unset(sh, src, param, word),
+                _ => values,
             }
-            ParamOp::Alternative => {
-                // Missing is unset, or with `colon` null. Like dash, `$@` and `$*` count as set
-                // when there are no positional parameters.
-                if !sh.param(&param.name).is_none_or(|value| *colon && value.is_empty()) {
-                    append_pieces(sh, src, word, (quoted, mode), words)?;
-                }
-            }
-            ParamOp::SmallestPrefix
-            | ParamOp::LargestPrefix
-            | ParamOp::SmallestSuffix
-            | ParamOp::LargestSuffix => trim(sh, src, param, *op, word, origin, out)?,
-        },
+        }
+    };
+    if values.is_empty() {
+        return check_nounset(sh, src, param);
     }
+    let at = param.subscript != Some(Subscript::Star);
+    push_list(sh, &values, at, (quoted, mode), words);
     Ok(())
+}
+
+/// True for `${a[@]}` and `${a[*]}`.
+const fn is_list(param: &Parameter) -> bool {
+    matches!(param.subscript, Some(Subscript::At | Subscript::Star))
+}
+
+/// The values of `param`: at most one, unless it is a list.
+fn values<'a>(sh: &'a Shell, param: &Parameter, key: Option<&Key>) -> Vec<Cow<'a, [u8]>> {
+    if param.subscript.is_none() {
+        return sh.param(&param.name).into_iter().collect();
+    }
+    let name = param.name.as_bytes();
+    if !is_list(param) {
+        return key.and_then(|key| sh.element(name, key)).map(Cow::from).into_iter().collect();
+    }
+    let Some(value) = sh.vars.get(name).and_then(|var| var.value.as_ref()) else {
+        return Vec::new();
+    };
+    if matches!(param.modifier, Modifier::Keys) {
+        return value.keys().into_iter().map(Cow::from).collect();
+    }
+    value.values().into_iter().map(Cow::from).collect()
 }
 
 /// Appends the expansion of the word of `${v-word}` or `${v+word}`. Where the result is not one
@@ -85,27 +137,9 @@ fn append_pieces(
     Ok(())
 }
 
-/// Appends the value of `param` when it is set and, with `colon`, not null. False when it is
-/// missing, so that the caller uses the word.
-fn push_present(
-    sh: &Shell,
-    param: &Parameter,
-    colon: bool,
-    origin: Origin,
-    out: &mut Field,
-) -> bool {
-    match sh.param(&param.name) {
-        Some(value) if !(colon && value.is_empty()) => {
-            out.push(&value, origin);
-            true
-        }
-        _ => false,
-    }
-}
-
-/// The error of `set -u` for an unset parameter. `$@` and `$*` are exempt (XCU 2.14 `set`).
+/// The error of `set -u` for an unset parameter. `$@`, `$*` and lists are exempt (XCU 2.14 `set`).
 fn check_nounset(sh: &Shell, src: &str, param: &Parameter) -> Result<(), Flow> {
-    if sh.options.nounset && !matches!(param.name.as_str(), "@" | "*") {
+    if sh.options.nounset && !is_list(param) && !matches!(param.name.as_str(), "@" | "*") {
         return fail(src, param, "parameter not set");
     }
     Ok(())
@@ -121,22 +155,25 @@ fn fail<T>(src: &str, param: &Parameter, message: impl Display) -> Result<T, Flo
 fn assign(
     sh: &mut Shell,
     src: &str,
-    param: &Parameter,
+    (param, key): (&Parameter, Option<Key>),
     word: &Word,
     quoted: bool,
     out: &mut Field,
 ) -> Result<(), Flow> {
     let is_variable = param.name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_');
-    if !is_variable {
+    if !is_variable || is_list(param) {
         return fail(src, param, "bad variable name");
     }
     let value = expand_operand(sh, src, word, (Mode::Single, quoted))?.pop().unwrap_or_default();
-    if let Err(ReadOnly) = sh.set_var(param.name.as_bytes(), value.parts().0.to_vec()) {
-        return fail(src, param, "is read only");
+    let (name, text) = (param.name.as_bytes(), value.parts().0.to_vec());
+    let place = key.clone().unwrap_or(Key::Index(0));
+    if let Err(err) = sh.set_element(name, key, false, text) {
+        return fail(src, param, err);
     }
     // The assigned text is the result of an expansion: quote removal is done, and the text is
     // split in the same way as the value of a variable.
-    out.push(value.parts().0, if quoted { Origin::Quoted } else { Origin::Expanded });
+    let stored = sh.element(name, &place).unwrap_or_default();
+    out.push(stored, if quoted { Origin::Quoted } else { Origin::Expanded });
     Ok(())
 }
 
@@ -147,25 +184,6 @@ fn fail_unset<T>(sh: &mut Shell, src: &str, param: &Parameter, word: &Word) -> R
         return fail(src, param, "parameter not set");
     }
     fail(src, param, String::from_utf8_lossy(&message))
-}
-
-/// `${v%word}`, `${v%%word}`, `${v#word}` and `${v##word}`: appends `v` without the prefix or
-/// suffix that the pattern `word` matches.
-fn trim(
-    sh: &mut Shell,
-    src: &str,
-    param: &Parameter,
-    op: ParamOp,
-    word: &Word,
-    origin: Origin,
-    out: &mut Field,
-) -> Result<(), Flow> {
-    let pattern = Pattern::new(&expand_single(sh, src, word)?);
-    let Some(value) = sh.param(&param.name) else {
-        return check_nounset(sh, src, param);
-    };
-    out.push(cut(&pattern, &value, op), origin);
-    Ok(())
 }
 
 /// The part of `value` that stays after the removal. A prefix or suffix is tried at each length,

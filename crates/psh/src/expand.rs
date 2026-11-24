@@ -1,6 +1,8 @@
 //! Word expansion (XCU 2.6).
 
-use psh_syntax::{Modifier, Parameter, Word, WordPart};
+use std::borrow::Cow;
+
+use psh_syntax::{Modifier, Parameter, Subscript, Word, WordPart};
 
 use crate::field::{Field, Origin};
 use crate::shell::{DEFAULT_IFS, Flow, Shell};
@@ -192,7 +194,7 @@ fn expand_part(
             field.push(c.encode_utf8(&mut [0; 4]).as_bytes(), Origin::Quoted);
         }
         WordPart::DoubleQuoted(_, parts) => {
-            // `"$@"` alone gives no field when there is no parameter.
+            // `"$@"` or `"${a[@]}"` alone gives no field when there is no value.
             if !matches!(parts.as_slice(), [WordPart::Parameter(p)] if is_at(p)) {
                 field.mark_quoted();
             }
@@ -205,7 +207,8 @@ fn expand_part(
             field.push(&dollar::decode(text), Origin::Quoted);
         }
         WordPart::Parameter(p) if is_positional_list(p) => {
-            expand_positional(sh, is_at(p), quoted, mode, words);
+            let values: Vec<_> = sh.positional.iter().map(|v| Cow::from(v.as_slice())).collect();
+            push_list(sh, &values, is_at(p), (quoted, mode), words);
         }
         WordPart::Parameter(p) => param::expand_param(sh, src, p, (quoted, mode), words)?,
         WordPart::CommandSubstitution(span, program) => {
@@ -231,31 +234,43 @@ const fn origin(quoted: bool) -> Origin {
     if quoted { Origin::Quoted } else { Origin::Expanded }
 }
 
-/// True for `$@` (also `${@}`).
+/// True for `$@` (also `${@}`), and for `${a[@]}` in the forms that give each element.
 fn is_at(param: &Parameter) -> bool {
-    matches!(param.modifier, Modifier::Plain) && param.name == "@"
+    let elements = param.subscript == Some(Subscript::At);
+    match param.modifier {
+        Modifier::Plain => elements || param.name == "@",
+        Modifier::Op { op, .. } => elements && op.is_pattern(),
+        Modifier::Keys => elements,
+        Modifier::Length => false,
+    }
 }
 
 /// True for `$@` and `$*` without a modifier. The other forms use the joined value of
 /// `Shell::param`.
 fn is_positional_list(param: &Parameter) -> bool {
-    is_at(param) || (matches!(param.modifier, Modifier::Plain) && param.name == "*")
+    matches!(param.modifier, Modifier::Plain) && matches!(param.name.as_str(), "@" | "*")
 }
 
-/// Appends `$@` (`at`) or `$*` (XCU 2.5.2). Where a word is one field, and for `"$*"`, the
-/// parameters are joined by the first byte of `IFS`. Otherwise each parameter is a field: the
-/// field breaks are made here, and the split of unquoted ones is made later.
-fn expand_positional(sh: &Shell, at: bool, quoted: bool, mode: Mode, words: &mut Words) {
+/// Appends the values of `$@` (`at`) or `$*` (XCU 2.5.2), or of an array. Where a word is one
+/// field, and for `"$*"`, the values are joined by the first byte of `IFS`. Otherwise each value is
+/// a field: the field breaks are made here, and the split of unquoted ones is made later.
+pub(crate) fn push_list(
+    sh: &Shell,
+    values: &[Cow<'_, [u8]>],
+    at: bool,
+    (quoted, mode): (bool, Mode),
+    words: &mut Words,
+) {
     let origin = origin(quoted);
     if mode == Mode::Single || (quoted && !at) {
         let separator = match sh.var(b"IFS") {
             None => b" ",
             Some(ifs) => ifs.get(..1).unwrap_or_default(),
         };
-        words.field.push(&sh.positional.join(separator), origin);
+        words.field.push(&values.join(separator), origin);
         return;
     }
-    for (index, value) in sh.positional.iter().enumerate() {
+    for (index, value) in values.iter().enumerate() {
         if index > 0 {
             words.done.push(std::mem::take(&mut words.field));
         }

@@ -11,19 +11,22 @@ pub(crate) fn expand(
     offset: usize,
     text: &str,
 ) -> Result<Vec<u8>, Flow> {
-    let word = psh_syntax::parse_arithmetic(text).or_else(|err| fail(src, offset, &err.message))?;
+    let word = psh_syntax::parse_arithmetic(text)
+        .or_else(|err| fail(src, offset, &format!("arithmetic expression: {}", err.message)))?;
     // The spans of `word` are offsets into `text`. As in double quotes: no tilde expansion.
     let expr = expand_body(sh, text, &word.parts)?;
-    match eval(sh, &expr) {
-        Ok(value) => Ok(value.to_string().into_bytes()),
-        Err(message) => {
-            fail(src, offset, &format!("{message}: \"{}\"", String::from_utf8_lossy(&expr)))
-        }
-    }
+    let value = integer(sh, &expr).or_else(|message| fail(src, offset, &message))?;
+    Ok(value.to_string().into_bytes())
+}
+
+/// The value of the expression `expr`, which is expanded already, or a message.
+pub(crate) fn integer(sh: &mut Shell, expr: &[u8]) -> Result<i64, String> {
+    let shown = String::from_utf8_lossy(expr);
+    eval(sh, expr).map_err(|message| format!("arithmetic expression: {message}: \"{shown}\""))
 }
 
 fn fail<T>(src: &str, offset: usize, message: &str) -> Result<T, Flow> {
-    report(src, offset, format_args!("arithmetic expression: {message}"));
+    report(src, offset, message);
     Err(Flow::Fatal(2))
 }
 

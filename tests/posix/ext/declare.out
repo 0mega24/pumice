@@ -1,0 +1,54 @@
+declare -- s="a \"b\" \$c \\d"
+declare -- e
+declare -i n="14"
+declare -x ex="1"
+declare -ar ro=([0]="1" [1]="2 3")
+declare -A m=([a]="" [k]="v w" )
+0
+1
+declare -ar ro=([0]="1" [1]="2 3") declare -A m=([a]="" [k]="v w" )
+1 unset
+unset
+2
+same
+a b /x
+pqr 2
+f() { echo hi; }
+1
+2
+1
+m=([a]="" [k]="v w" )
+n='14'
+readonly ra=([0]="x")
+v w 2
+a b
+hi
+1
+1
+1
+1
+1
+declare -r rk="x"
+1
+declare -r ru
+1
+declare -arx rl=([0]="x")
+3
+3 3
+4
+5
+7
+10
+11
+5 4
+0
+12
+3
+1 12 1 2 3
+123
+declare -ar or=([0]="1" [1]="2")
+declare -r os="3"
+declare -r ot="4"
+12 1 3
+1 1 2
+11

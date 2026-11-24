@@ -9,17 +9,20 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use psh_syntax::{
-    AndOr, AndOrOp, Assignment, CaseClause, CaseTerminator, Command, CompoundCommand, CompoundKind,
-    ForClause, IfClause, List, LoopClause, Pipeline, Redirect, SimpleCommand, SimpleItem, Word,
-    WordPart,
+    AndOr, AndOrOp, Assignment, AssignmentValue, CaseClause, CaseTerminator, Command,
+    CompoundCommand, CompoundKind, ForClause, IfClause, List, LoopClause, Pipeline, Redirect,
+    SimpleCommand, SimpleItem, Word, WordPart,
 };
 
+use crate::array::Item;
 use crate::builtin::{Builtin, jobs, trap};
 use crate::expand::{Mode, expand, expand_assignment, expand_body, expand_single};
 use crate::field::Field;
 use crate::pattern::Pattern;
-use crate::shell::{Exec, Flow, Function, Shell, Var, child_status, is_name, report};
-use crate::{lua, redir, script, sys};
+use crate::shell::{
+    Exec, Flow, Frame, Function, Saved, Shell, Value, child_status, is_name, report,
+};
+use crate::{array, lua, redir, script, sys};
 
 /// Runs the and-or lists of `list` in order (XCU 2.9.3).
 pub(crate) fn run_list(sh: &mut Shell, src: &str, list: &List) -> Exec {
@@ -292,7 +295,7 @@ fn shared_src(sh: &Shell, src: &str) -> Rc<str> {
 }
 
 /// Calls `function` with the arguments `args`. The positional parameters and the loop depth are
-/// restored after the call, and a `return` ends it.
+/// restored after the call, as are the variables that it made local, and a `return` ends it.
 fn call(sh: &mut Shell, function: &Function, args: &[Vec<u8>]) -> Exec {
     let positional = std::mem::replace(&mut sh.positional, args.to_vec());
     let loop_depth = std::mem::replace(&mut sh.loop_depth, 0);
@@ -300,7 +303,14 @@ fn call(sh: &mut Shell, function: &Function, args: &[Vec<u8>]) -> Exec {
     // (XCU `return`). shortcut: `exit` in a function that a trap calls uses `$?` too; give it the
     // trap status when a test needs it.
     let trap_status = sh.trap_status.take();
+    sh.frames.push(Frame::default());
     let result = run_compound(sh, &function.src, &function.body);
+    // The EXIT trap sees the locals of the functions that `exit` ends.
+    if !matches!(result, Err(Flow::Exit(_))) {
+        let Frame { vars, getopts } = sh.frames.pop().unwrap_or_default();
+        restore(sh, vars);
+        sh.getopts = getopts.unwrap_or(sh.getopts);
+    }
     sh.trap_status = trap_status;
     sh.positional = positional;
     sh.loop_depth = loop_depth;
@@ -437,8 +447,8 @@ fn run_for(sh: &mut Shell, src: &str, clause: &ForClause) -> Exec {
     };
     let mut status = 0;
     for word in words {
-        if sh.set_var(clause.name.as_bytes(), word).is_err() {
-            report(src, clause.name_span.start, format_args!("{}: is read only", clause.name));
+        if let Err(err) = sh.set_var(clause.name.as_bytes(), word) {
+            report(src, clause.name_span.start, format_args!("{}: {err}", clause.name));
             return Err(Flow::Fatal(2));
         }
         match pass(run_list(sh, src, &clause.body))? {
@@ -540,9 +550,10 @@ fn run_nameless(
             Err(err) => fork_failed(src, offset, &err),
         };
     }
-    assign(sh, src, assignments)?;
-    trace(sh, assignments, &[]);
-    Ok(if redirect_status == 0 { sh.subst_status } else { redirect_status })
+    let assigned = assign(sh, src, assignments)?;
+    trace(sh, src, assignments, &[]);
+    let status = if assigned == 0 { sh.subst_status } else { assigned };
+    Ok(if redirect_status == 0 { status } else { redirect_status })
 }
 
 /// Runs a simple command (XCU 2.9.1).
@@ -555,10 +566,11 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     {
         let line = src.get(..simple.span.start).unwrap_or_default().matches('\n').count() + 1;
         // Not read-only: the assignment can not fail.
-        let _ = sh.set_var(b"LINENO", line.to_string().into_bytes());
+        drop(sh.set_var(b"LINENO", line.to_string().into_bytes()));
     }
     let mut argv = Vec::new();
     let mut assignments = Vec::new();
+    let mut arrays = Vec::new();
     let mut redirects = Vec::new();
     for item in &simple.items {
         match item {
@@ -570,7 +582,20 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
                 let fields = expand(sh, src, word, Mode::Fields)?;
                 argv.extend(fields.into_iter().map(Field::into_bytes));
             }
-            SimpleItem::Assignment(assignment) => assignments.push(assignment),
+            SimpleItem::Assignment(assignment) if argv.is_empty() => assignments.push(assignment),
+            SimpleItem::Assignment(assignment) => {
+                let name = assignment.name.as_bytes();
+                let items = array::expand_value(sh, src, assignment)?;
+                match items.as_slice() {
+                    [only] if assignment.is_scalar() && !assignment.append => {
+                        argv.push([name, b"=", &only.value].concat());
+                    }
+                    _ => {
+                        arrays.push((argv.len(), assignment, items));
+                        argv.push(name.to_vec());
+                    }
+                }
+            }
             SimpleItem::Redirect(redirect) => redirects.push(redirect),
         }
     }
@@ -598,16 +623,16 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         // the assignments go to the new program.
         if builtin == Builtin::Exec {
             drop(assign_temporary(sh, src, &assignments)?);
-            trace(sh, &assignments, &argv);
+            trace(sh, src, &assignments, &argv);
             if let Err(result) = redir::apply(sh, src, &redirects, !plain_exec) {
                 return result;
             }
             return builtin.run(sh, src, offset, &argv);
         }
         assign(sh, src, &assignments)?;
-        trace(sh, &assignments, &argv);
+        trace(sh, src, &assignments, &argv);
         return redir::with_saved(sh, src, &redirects, true, |sh| {
-            builtin.run(sh, src, offset, &argv)
+            declare(sh, src, (builtin, offset), &argv, arrays)
         });
     }
     let function = sh.functions.get(name).map(Rc::clone);
@@ -616,13 +641,13 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         // The redirections happen before the assignments of a function or built-in.
         return redir::with_saved(sh, src, &redirects, false, |sh| {
             let saved = assign_temporary(sh, src, &assignments)?;
-            trace(sh, &assignments, &argv);
+            trace(sh, src, &assignments, &argv);
             let result = match (&function, builtin) {
                 (Some(function), _) => call(sh, function, argv.get(1..).unwrap_or_default()),
                 (None, _) if lua_command => {
                     lua::command(sh, name, argv.get(1..).unwrap_or_default())
                 }
-                (None, Some(builtin)) => builtin.run(sh, src, offset, &argv),
+                (None, Some(builtin)) => declare(sh, src, (builtin, offset), &argv, arrays),
                 (None, None) => Ok(0),
             };
             restore(sh, saved);
@@ -630,11 +655,58 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         });
     }
     let saved = assign_temporary(sh, src, &assignments)?;
-    trace(sh, &assignments, &argv);
+    trace(sh, src, &assignments, &argv);
     let program = program(sh, &argv);
     let result = Ok(run_program(sh, src, offset, &program, &redirects, last));
     restore(sh, saved);
     result
+}
+
+/// Runs `builtin`. The operands `arrays`, at their index in `argv`, are assigned first and it gets
+/// their names. As in bash, the options that choose the scope and the type of the variables apply
+/// before that. Each operand is then a call, so that they apply in order.
+fn declare(
+    sh: &mut Shell,
+    src: &str,
+    (builtin, offset): (Builtin, usize),
+    argv: &[Vec<u8>],
+    arrays: Vec<(usize, &Assignment, Vec<Item>)>,
+) -> Exec {
+    if arrays.is_empty() {
+        return builtin.run(sh, src, offset, argv);
+    }
+    let options = argv.iter().skip(1).take_while(|arg| arg.starts_with(b"-") && *arg != b"--");
+    let letters: Vec<u8> = options.clone().flatten().copied().collect();
+    let first = 1 + options.count();
+    let (head, operands) = argv.split_at(first);
+    let mut arrays = arrays.into_iter().peekable();
+    let mut status = 0;
+    for (index, operand) in (first..).zip(operands).filter(|(_, operand)| *operand != b"--") {
+        if let Some((_, assignment, items)) = arrays.next_if(|(at, ..)| *at == index) {
+            if !builtin.is_special() {
+                let mut call: Vec<Vec<u8>> = argv.iter().take(1).cloned().collect();
+                let kind = letters.iter().filter(|letter| b"aAgi".contains(letter));
+                call.extend(kind.map(|&letter| vec![b'-', letter]));
+                call.push(operand.clone());
+                let declared = builtin.run(sh, src, offset, &call)?;
+                if declared != 0 {
+                    status = declared;
+                    continue;
+                }
+            }
+            let global = letters.contains(&b'g');
+            sh.swap_global(operand, global);
+            let stored = array::store(sh, src, assignment, items, true);
+            sh.swap_global(operand, global);
+            if !stored? {
+                status = 1;
+                continue;
+            }
+        }
+        let call = [head, &[b"--".to_vec(), operand.clone()]].concat();
+        status = status.max(builtin.run(sh, src, offset, &call)?);
+    }
+    Ok(status)
 }
 
 /// Puts the variables of `saved` back, last first.
@@ -645,15 +717,19 @@ fn restore(sh: &mut Shell, saved: Saved) {
 }
 
 /// With `set -x`, writes the command to standard error after `PS4`: the assignments as they are
-/// set, then the words, joined with spaces and not quoted, as dash does.
-fn trace(sh: &mut Shell, assignments: &[&Assignment], argv: &[Vec<u8>]) {
+/// set (an array or an element as its source text), then the words, joined with spaces and not
+/// quoted, as dash does.
+fn trace(sh: &mut Shell, src: &str, assignments: &[&Assignment], argv: &[Vec<u8>]) {
     if !sh.options.xtrace {
         return;
     }
     let mut line = expand_var(sh, b"PS4");
     let assigned = assignments.iter().map(|a| {
         let name = a.name.as_bytes();
-        [name, b"=", sh.var(name).unwrap_or_default()].concat()
+        if a.is_scalar() {
+            return [name, b"=", sh.var(name).unwrap_or_default()].concat();
+        }
+        src.get(a.span.start..a.span.end).unwrap_or_default().into()
     });
     let words = assigned.chain(argv.iter().cloned()).collect::<Vec<_>>().join(&b' ');
     line.extend_from_slice(&words);
@@ -719,19 +795,28 @@ fn not_found(sh: &mut Shell, program: &Program, status: u8) -> u8 {
     status
 }
 
-/// The variables of the assignments before a command, by name, as they were before them.
-type Saved = Vec<(Vec<u8>, Option<Var>)>;
-
 /// Sets and exports the variables of `assignments` for one command (XCU 2.9.1.1). Gives the
-/// variables as they were before, to put back after the command.
+/// variables as they were before, to put back after the command. Arrays and elements are not
+/// assigned, as they are not exported.
 fn assign_temporary(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> Result<Saved, Flow> {
     let mut saved = Vec::with_capacity(assignments.len());
     for assignment in assignments {
+        array::check_posix(sh, src, assignment)?;
+        let AssignmentValue::Word(word) = &assignment.value else { continue };
+        if !assignment.is_scalar() {
+            continue;
+        }
         let name = assignment.name.as_bytes();
-        let value = expand_assignment(sh, src, &assignment.value)?.into_bytes();
+        let value = expand_assignment(sh, src, word)?.into_bytes();
         let old = sh.vars.get(name).cloned();
-        if sh.set_var(name, value).is_err() {
-            return read_only(src, assignment);
+        // An array is hidden, not changed.
+        let first = sh.var(name).map(<[u8]>::to_vec);
+        if let Some(var) = sh.vars.get_mut(name).filter(|var| !var.readonly) {
+            var.value = first.map(Value::Scalar);
+        }
+        if let Err(err) = sh.set_element(name, None, assignment.append, value) {
+            sh.restore_var(name.to_vec(), old);
+            return Err(array::refused(src, assignment, &err));
         }
         if let Some(var) = sh.vars.get_mut(name) {
             var.exported = true;
@@ -742,20 +827,15 @@ fn assign_temporary(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> R
 }
 
 /// Sets the variables of `assignments`, in order (XCU 2.9.1.1). An assignment to a read-only
-/// variable ends the shell, as in dash.
+/// variable ends the shell, as in dash. The status is 1 when a subscript is bad.
 fn assign(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> Exec {
     for assignment in assignments {
-        let value = expand_assignment(sh, src, &assignment.value)?.into_bytes();
-        if sh.set_var(assignment.name.as_bytes(), value).is_err() {
-            return read_only(src, assignment);
+        let items = array::expand_value(sh, src, assignment)?;
+        if !array::store(sh, src, assignment, items, false)? {
+            return Ok(1);
         }
     }
     Ok(0)
-}
-
-fn read_only<T>(src: &str, assignment: &Assignment) -> Result<T, Flow> {
-    report(src, assignment.span.start, format_args!("{}: is read only", assignment.name));
-    Err(Flow::Fatal(2))
 }
 
 /// An external command, made before the fork, so that the child allocates nothing for the exec.

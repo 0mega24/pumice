@@ -2,7 +2,7 @@ use crate::error::ErrorKind;
 use crate::parse::lexer::{PResult, Parser, is_name};
 use crate::parse::word::{WordMode, word_from_parts};
 use crate::token::{Span, TokenKind};
-use crate::tree::{Modifier, ParamOp, Parameter, Word, WordPart};
+use crate::tree::{Modifier, ParamOp, Parameter, Subscript, Word, WordPart};
 
 impl Parser<'_> {
     /// `$name`, `$1` or a special parameter such as `$@` (XCU 2.6.2). A digit after `$` is one
@@ -31,6 +31,7 @@ impl Parser<'_> {
         WordPart::Parameter(Parameter {
             span: Span::new(start, self.pos),
             name,
+            subscript: None,
             modifier: Modifier::Plain,
         })
     }
@@ -42,20 +43,63 @@ impl Parser<'_> {
         self.consume(TokenKind::Parameter, 2);
         self.enter()?;
         let length = self.is_length_form();
-        if length {
+        let keys = self.is_keys_form();
+        if length || keys {
             self.consume(TokenKind::Parameter, 1);
         }
         let name = self.parameter_name();
         if name.is_empty() {
             return Err(self.expected("a parameter name"));
         }
-        let modifier = if length { Modifier::Length } else { self.modifier(in_double_quotes)? };
+        let subscript = if is_name(&name) { self.parameter_subscript()? } else { None };
+        let modifier = match (length, keys) {
+            (true, _) => Modifier::Length,
+            (_, true) => Modifier::Keys,
+            _ => self.modifier(in_double_quotes)?,
+        };
         if self.cooked().next() != Some('}') {
             return Err(self.expected("`}`"));
         }
         self.consume(TokenKind::Parameter, 1);
         self.leave();
-        Ok(WordPart::Parameter(Parameter { span: Span::new(start, self.pos), name, modifier }))
+        let span = Span::new(start, self.pos);
+        Ok(WordPart::Parameter(Parameter { span, name, subscript, modifier }))
+    }
+
+    /// The `[..]` after the name in `${..}`, if one is there.
+    fn parameter_subscript(&mut self) -> PResult<Option<Subscript>> {
+        if self.cooked().next() != Some('[') {
+            return Ok(None);
+        }
+        self.consume(TokenKind::Parameter, 1);
+        let ahead: String = self.cooked().take(2).collect();
+        let (subscript, rest) = match ahead.as_str() {
+            "@]" => (Subscript::At, 2),
+            "*]" => (Subscript::Star, 2),
+            _ => (Subscript::Word(self.subscript()?), 1),
+        };
+        self.consume(TokenKind::Parameter, rest);
+        Ok(Some(subscript))
+    }
+
+    /// The text of a subscript up to its `]`, which is left unconsumed.
+    pub(crate) fn subscript(&mut self) -> PResult<Word> {
+        let start = self.pos;
+        let parts = self.word_parts(WordMode::Subscript)?;
+        if parts.is_empty() || self.peek_raw() != Some(']') {
+            return Err(self.expected("a subscript and `]`"));
+        }
+        Ok(word_from_parts(start, parts))
+    }
+
+    /// True for `${!name[@]}` and `${!name[*]}`.
+    fn is_keys_form(&self) -> bool {
+        let mut ahead = self.cooked();
+        if ahead.next() != Some('!') {
+            return false;
+        }
+        let rest = ahead.skip_while(|c| c.is_ascii_alphanumeric() || *c == '_');
+        matches!(rest.take(3).collect::<String>().as_str(), "[@]" | "[*]")
     }
 
     /// True when the `#` after `${` asks for a length. `${#}` is the parameter `#`. A `#` and a
@@ -125,14 +169,7 @@ impl Parser<'_> {
         self.consume(TokenKind::Parameter, count);
         self.skip_continuations();
         let start = self.pos;
-        let pattern = matches!(
-            op,
-            ParamOp::SmallestSuffix
-                | ParamOp::LargestSuffix
-                | ParamOp::SmallestPrefix
-                | ParamOp::LargestPrefix
-        );
-        let mode = match (in_double_quotes, pattern) {
+        let mode = match (in_double_quotes, op.is_pattern()) {
             (false, _) => WordMode::Brace,
             (true, false) => WordMode::QuotedBrace,
             (true, true) => WordMode::QuotedPatternBrace,

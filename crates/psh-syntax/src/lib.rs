@@ -8,10 +8,10 @@ mod tree;
 pub use error::{ErrorKind, SyntaxError};
 pub use token::{Span, Token, TokenKind};
 pub use tree::{
-    AndOr, AndOrOp, Assignment, Backquoted, CaseClause, CaseItem, CaseTerminator, Command,
-    CompoundCommand, CompoundKind, ForClause, FunctionDefinition, HereDoc, IfClause, List,
-    ListItem, LoopClause, Modifier, ParamOp, Parameter, Pipeline, Program, Redirect, RedirectKind,
-    RedirectOp, SimpleCommand, SimpleItem, Word, WordPart,
+    AndOr, AndOrOp, ArrayItem, Assignment, AssignmentValue, Backquoted, CaseClause, CaseItem,
+    CaseTerminator, Command, CompoundCommand, CompoundKind, ForClause, FunctionDefinition, HereDoc,
+    IfClause, List, ListItem, LoopClause, Modifier, ParamOp, Parameter, Pipeline, Program,
+    Redirect, RedirectKind, RedirectOp, SimpleCommand, SimpleItem, Subscript, Word, WordPart,
 };
 
 use parse::{Parser, Step, word_from_parts};
@@ -92,4 +92,13 @@ pub fn parse_arithmetic(text: &str) -> Result<Word, SyntaxError> {
         return Err(error.locate(text));
     }
     Ok(word_from_parts(0, parts.unwrap_or_default()))
+}
+
+/// Parses `subscript]`, the end of an operand such as `name[subscript]`. `None` when that is not
+/// all of `text`. Spans are offsets into `text`.
+#[must_use]
+pub fn parse_subscript(text: &str) -> Option<Word> {
+    let mut parser = Parser::new(text, 0);
+    let word = parser.subscript().ok()?;
+    (parser.pos + 1 == text.len()).then_some(word)
 }

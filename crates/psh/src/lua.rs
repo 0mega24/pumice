@@ -18,7 +18,7 @@ use crate::history;
 use crate::prompt;
 use crate::redir::capture;
 use crate::script::run_text;
-use crate::shell::{Exec, Flow, Shell, is_name};
+use crate::shell::{Exec, Flow, Key, Shell, is_name};
 use crate::subst;
 use crate::sys;
 
@@ -696,7 +696,7 @@ fn call(
         }
         "var" | "env" => {
             let var = sh.vars.get(&text(lua, key)?).filter(|var| op == "var" || var.exported);
-            let found = var.and_then(|var| var.value.as_deref());
+            let found = var.and_then(|var| var.value.as_ref()?.get(&Key::Index(0)));
             found.map(|bytes| lua.create_string(bytes)).transpose()?.into_lua_multi(lua)
         }
         "opt" => match text(lua, key)?.as_slice() {
@@ -860,7 +860,7 @@ fn set_variable(
     } else {
         sh.unset_var(name)
     };
-    done.map_err(|_| Error::runtime(format_args!("{shown}: is read only")))?;
+    done.map_err(|err| Error::runtime(format_args!("{shown}: {err}")))?;
     if let Some(var) = sh.vars.get_mut(name) {
         var.exported |= export;
     }

@@ -1,3 +1,5 @@
+use std::iter::Peekable;
+
 use crate::error::{ErrorKind, RawError};
 use crate::parse::heredoc::HereDocs;
 use crate::token::{Span, Token, TokenKind};
@@ -72,6 +74,43 @@ pub(crate) fn is_name(s: &str) -> bool {
     let mut chars = s.chars();
     chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// True when `ahead` has an optional subscript and then `=` or `+=`.
+pub(crate) fn is_assignment_end(ahead: impl Iterator<Item = char>) -> bool {
+    let mut ahead = ahead.peekable();
+    if ahead.next_if_eq(&'[').is_some() && !skip_subscript(&mut ahead) {
+        return false;
+    }
+    ahead.next_if_eq(&'+');
+    ahead.next() == Some('=')
+}
+
+/// Skips a subscript and its `]`. False when it is empty or does not end on the line. It pairs the
+/// quotes and brackets of expansions but does not parse them, so that the look ahead stays linear.
+fn skip_subscript(ahead: &mut Peekable<impl Iterator<Item = char>>) -> bool {
+    // The closers of what is open, the innermost one last.
+    let (mut open, mut empty) = (vec![']'], true);
+    while let (Some(c), Some(&inner)) = (ahead.next(), open.last()) {
+        match c {
+            _ if c == inner => drop(open.pop()),
+            _ if inner == '\'' => {}
+            '\\' => drop(ahead.next()),
+            '$' if ahead.next_if_eq(&'(').is_some() => open.push(')'),
+            '$' if ahead.next_if_eq(&'{').is_some() => open.push('}'),
+            '"' | '`' => open.push(c),
+            '\'' if inner != '"' => open.push(c),
+            '(' if inner == ')' => open.push(')'),
+            '[' if inner == ']' => open.push(']'),
+            '\n' if inner == ']' => return false,
+            _ => {}
+        }
+        if open.is_empty() {
+            return !empty;
+        }
+        empty = false;
+    }
+    false
 }
 
 /// The lookup of `parse_next`: word text, start offset, true for the command name (0026).
@@ -321,19 +360,12 @@ impl<'a> Parser<'a> {
         if self.eat_reserved(word) { Ok(()) } else { Err(self.expected(&format!("`{word}`"))) }
     }
 
-    /// The name of an assignment word at the position (XCU 2.10.2 rule 7).
+    /// The name of an assignment word at the position (XCU 2.10.2 rule 7; 0008 adds the subscript
+    /// and `+=`).
     pub(crate) fn peek_assignment_name(&self) -> Option<String> {
-        let mut name = String::new();
-        for c in self.cooked() {
-            if c == '=' {
-                return is_name(&name).then_some(name);
-            }
-            if !(c.is_ascii_alphanumeric() || c == '_') {
-                return None;
-            }
-            name.push(c);
-        }
-        None
+        let name: String =
+            self.cooked().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+        (is_name(&name) && is_assignment_end(self.cooked().skip(name.len()))).then_some(name)
     }
 
     /// The digits of an `IO_NUMBER` at the position (XCU 2.10.1 rule 2).

@@ -1,8 +1,8 @@
 use psh_syntax::{
-    AndOr, AndOrOp, CaseItem, CaseTerminator, Command, CompoundCommand, CompoundKind, List,
-    ListItem, Modifier, ParamOp, Pipeline, Program, Redirect, RedirectKind, RedirectOp,
-    SimpleCommand, SimpleItem, Span, SyntaxError, Token, TokenKind, Word, WordPart, parse,
-    parse_arithmetic,
+    AndOr, AndOrOp, ArrayItem, AssignmentValue, CaseItem, CaseTerminator, Command, CompoundCommand,
+    CompoundKind, List, ListItem, Modifier, ParamOp, Pipeline, Program, Redirect, RedirectKind,
+    RedirectOp, SimpleCommand, SimpleItem, Span, Subscript, SyntaxError, Token, TokenKind, Word,
+    WordPart, parse, parse_arithmetic,
 };
 
 /// The text of `span` in `src`.
@@ -191,13 +191,29 @@ impl Printer {
             .map(|item| match item {
                 SimpleItem::Assignment(a) => {
                     self.mark("=", a.span);
-                    group("=", [a.name.clone(), self.word(&a.value)])
+                    let target = match &a.subscript {
+                        Some(subscript) => format!("{}[{}]", a.name, self.word(subscript)),
+                        None => a.name.clone(),
+                    };
+                    let value = match &a.value {
+                        AssignmentValue::Word(word) => self.word(word),
+                        AssignmentValue::Array(items) => {
+                            group("array", items.iter().map(|i| self.array_item(i)))
+                        }
+                    };
+                    group(if a.append { "+=" } else { "=" }, [target, value])
                 }
                 SimpleItem::Word(word) => self.word(word),
                 SimpleItem::Redirect(redirect) => self.redirect(redirect),
             })
             .collect();
         format!("[{}]", items.join(" "))
+    }
+
+    fn array_item(&mut self, item: &ArrayItem) -> String {
+        let Some(key) = &item.key else { return self.word(&item.value) };
+        let key = format!("[{}]", self.word(key));
+        group(if item.append { "+=" } else { "=" }, [key, self.word(&item.value)])
     }
 
     fn redirect(&mut self, redirect: &Redirect) -> String {
@@ -319,9 +335,16 @@ impl Printer {
             }
             WordPart::Parameter(p) => {
                 self.mark("param", p.span);
+                let name = match &p.subscript {
+                    None => p.name.clone(),
+                    Some(Subscript::At) => format!("{}@", p.name),
+                    Some(Subscript::Star) => format!("{}*", p.name),
+                    Some(Subscript::Word(word)) => format!("{}[{}]", p.name, self.word(word)),
+                };
                 match &p.modifier {
-                    Modifier::Plain => format!("${}", p.name),
-                    Modifier::Length => format!("($# {})", p.name),
+                    Modifier::Plain => format!("${name}"),
+                    Modifier::Length => format!("($# {name})"),
+                    Modifier::Keys => format!("($! {name})"),
                     Modifier::Op { op, colon, word } => {
                         let colon = if *colon { ":" } else { "" };
                         let op = match op {
@@ -334,7 +357,7 @@ impl Printer {
                             ParamOp::SmallestPrefix => "#",
                             ParamOp::LargestPrefix => "##",
                         };
-                        group("$", [p.name.clone(), format!("{colon}{op}"), self.word(word)])
+                        group("$", [name, format!("{colon}{op}"), self.word(word)])
                     }
                 }
             }

@@ -2,7 +2,8 @@
 //! `unset`, `shift` and `set` (XCU 2.15).
 
 use super::{fail, write_out};
-use crate::shell::{Exec, Flow, Shell, Var, is_name};
+use crate::array;
+use crate::shell::{Exec, Flow, Shell, Value, Var, is_name, report};
 
 /// The attribute that `export` and `readonly` give.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,6 +44,51 @@ pub(super) fn quote(value: &[u8], out: &mut Vec<u8>) {
         }
     }
     out.push(b'\'');
+}
+
+/// `value` in double quotes, as bash shows it.
+pub(super) fn double_quote(value: &[u8], out: &mut Vec<u8>) {
+    out.push(b'"');
+    for &b in value {
+        if b"\"\\$`".contains(&b) {
+            out.push(b'\\');
+        }
+        out.push(b);
+    }
+    out.push(b'"');
+}
+
+/// Appends `=` and the value, a scalar with `quote`, an array as a literal in the form of bash.
+pub(super) fn show_value(value: &Value, quote: fn(&[u8], &mut Vec<u8>), out: &mut Vec<u8>) {
+    out.push(b'=');
+    if let Value::Scalar(text) = value {
+        return quote(text, out);
+    }
+    let assoc = matches!(value, Value::Assoc(_));
+    let word = |b: &u8| b.is_ascii_alphanumeric() || b"_./-+,:@%".contains(b);
+    out.push(b'(');
+    for (index, (key, item)) in value.keys().iter().zip(value.values()).enumerate() {
+        out.extend_from_slice(if index > 0 && !assoc { b" [" } else { b"[" });
+        if !key.is_empty() && key.iter().all(word) {
+            out.extend_from_slice(key);
+        } else {
+            double_quote(key, out);
+        }
+        out.extend_from_slice(b"]=");
+        double_quote(item, out);
+        if assoc {
+            out.push(b' ');
+        }
+    }
+    out.push(b')');
+}
+
+/// The name and the value of an operand `name[=value]`.
+pub(super) fn split_operand(operand: &[u8]) -> (&[u8], Option<&[u8]>) {
+    match operand.iter().position(|&b| b == b'=') {
+        Some(at) => (operand.get(..at).unwrap_or_default(), operand.get(at + 1..)),
+        None => (operand, None),
+    }
 }
 
 /// The variables by name, in byte order.
@@ -93,29 +139,23 @@ pub(super) fn declare(
             out.push(b' ');
             out.extend_from_slice(name);
             if let Some(value) = &var.value {
-                out.push(b'=');
-                quote(value, &mut out);
+                show_value(value, quote, &mut out);
             }
             out.push(b'\n');
         }
         return Ok(write_out(src, offset, attr.name(), &out));
     }
     for operand in operands {
-        let (name, value) = match operand.iter().position(|&b| b == b'=') {
-            Some(at) => {
-                (operand.get(..at).unwrap_or_default(), operand.get(at + 1..).map(<[u8]>::to_vec))
-            }
-            None => (operand.as_slice(), None),
-        };
+        let (name, value) = split_operand(operand);
         if !is_name(name) {
             let name = String::from_utf8_lossy(name);
             return fail(src, offset, format_args!("{}: {name}: bad variable name", attr.name()));
         }
         if let Some(value) = value
-            && sh.set_var(name, value).is_err()
+            && let Err(err) = sh.set_var(name, value.to_vec())
         {
             let name = String::from_utf8_lossy(name);
-            return fail(src, offset, format_args!("{}: {name}: is read only", attr.name()));
+            return fail(src, offset, format_args!("{}: {name}: {err}", attr.name()));
         }
         let var = sh.vars.entry(name.to_vec()).or_default();
         match attr {
@@ -126,7 +166,8 @@ pub(super) fn declare(
     Ok(0)
 }
 
-/// `unset [-fv] name...`: removes the variables, or with `-f` the functions, called `name`.
+/// `unset [-fv] name...`: removes the variables, or with `-f` the functions, called `name`. A
+/// `name[subscript]` removes an element (bash); one that is not valid gives status 1.
 pub(super) fn unset(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     let mut functions = false;
     let mut rest = args;
@@ -149,7 +190,34 @@ pub(super) fn unset(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
         }
         rest = tail;
     }
+    let mut status = 0;
     for name in rest {
+        if !functions
+            && !sh.options.posix
+            && let Ok(text) = std::str::from_utf8(name)
+            && let Some((base, subscript)) = text.split_once('[')
+            && is_name(base.as_bytes())
+            && let Some(word) = psh_syntax::parse_subscript(subscript)
+        {
+            let value = sh.vars.get(base.as_bytes()).and_then(|var| var.value.as_ref());
+            if matches!(subscript, "@]" | "*]") && !matches!(value, Some(Value::Assoc(_))) {
+                if let Some(Value::Scalar(_)) = value {
+                    report(src, offset, format_args!("unset: {base}: not an array"));
+                    status = 1;
+                } else if value.is_some() && sh.make_array(base.as_bytes(), false).is_err() {
+                    return fail(src, offset, format_args!("unset: {base}: is read only"));
+                }
+                continue;
+            }
+            match array::key(sh, subscript, base, &word)? {
+                Some(key) if sh.unset_element(base.as_bytes(), &key).is_err() => {
+                    return fail(src, offset, format_args!("unset: {base}: is read only"));
+                }
+                Some(_) => {}
+                None => status = 1,
+            }
+            continue;
+        }
         if !is_name(name) {
             let name = String::from_utf8_lossy(name);
             return fail(src, offset, format_args!("unset: {name}: bad variable name"));
@@ -161,7 +229,7 @@ pub(super) fn unset(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
             return fail(src, offset, format_args!("unset: {name}: is read only"));
         }
     }
-    Ok(0)
+    Ok(status)
 }
 
 /// `shift [n]`: removes the first `n` positional parameters (one by default).
@@ -202,8 +270,7 @@ pub(super) fn set(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) ->
                 continue;
             };
             out.extend_from_slice(name);
-            out.push(b'=');
-            quote(value, &mut out);
+            show_value(value, quote, &mut out);
             out.push(b'\n');
         }
         return Ok(write_out(src, offset, "set", &out));
