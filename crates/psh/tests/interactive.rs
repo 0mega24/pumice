@@ -2066,6 +2066,38 @@ const INTEGRATION_ROWS: &[(&str, &[(&str, &str)])] = &[
             ("true\r", "\r\n$ "),
         ],
     ),
+    // A `cd` alias of the user does not change what the integrations run.
+    (
+        "psh.use('zoxide')",
+        &[("alias cd=z\r", "$ "), ("z zdir\r", "$ "), ("pwd\r", "/zdir\r\n")],
+    ),
+    // `z -` is `cd -`, and `z` leaves the current folder out of the query.
+    (
+        "psh.use('zoxide')",
+        &[
+            ("cd zdir\r", "$ "),
+            ("z -\r", "$ "),
+            ("test \"$PWD\" = \"$HOME\" && echo home\r", "\r\nhome\r\n"),
+            ("z foo\r", "$ "),
+            ("grep -c 'query --exclude' $HOME/zoxide.log\r", "\r\n1\r\n"),
+        ],
+    ),
+    // The hooks get the line as typed, not after the expansion of its aliases.
+    (
+        "psh.hook('pre_exec', function(c) io.open('pre.log', 'a'):write(c, '\\n'):close() end)",
+        &[
+            ("alias ll='echo hi'\r", "$ "),
+            ("ll a\r", "hi a\r\n"),
+            ("cat pre.log\r", "ll a\r\n"),
+        ],
+    ),
+    // A program that `.pshrc` puts on `PATH` is found by `psh.use` of `config.lua`.
+    (
+        "os.execute('mkdir late && mv bin/starship late')
+         io.open('.pshrc', 'w'):write('PATH=$HOME/late:$PATH\\n'):close()
+         psh.use('starship')",
+        &[("", "S[prompt --status=0")],
+    ),
     ("psh.use('nope')", &[("", "config.lua:1: nope: no such integration\r\n$ ")]),
 ];
 

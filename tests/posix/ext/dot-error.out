@@ -1,0 +1,2 @@
+psh: ./bad.sh: line 1: syntax error: expected a newline or `;`, found `(`
+s2
