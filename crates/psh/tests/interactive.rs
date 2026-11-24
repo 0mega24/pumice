@@ -1502,6 +1502,39 @@ const PLUGIN_ROWS: &[Row] = &[
         &[("", "$ "), ("echo r$R\r", "\r\nrok\r\n")],
         0,
     ),
+    // A plugin that fails leaves nothing behind: no command, no module folder, no spec. The same when
+    // Ctrl-C ends it.
+    (
+        plugin!(
+            "return { name = 'd', lazy = { commands = { 'hi' } } }",
+            "for _, n in ipairs { 'hi', 'part' } do psh.command(n, function() print('half') end) end\nerror('boom')",
+            "psh.run([[echo 'return { files = false, args = { \"zap\" } }' >d/completions/echo.lua]])\n\
+             psh.plugin('~/d')"
+        ),
+        &[
+            ("", "$ "),
+            ("hi; echo s$?\r", "d/init.lua:2: boom\r\ns1\r\n$ "),
+            ("hi; echo s$?\r", "\r\npsh: plugin d did not load\r\ns1\r\n$ "),
+            ("part 2>f; echo s$?; lua 'print(package.path)'\r", "\r\ns127\r\n\r\n$ "),
+            ("echo z\t.\r", "\r\nz.\r\n"),
+        ],
+        0,
+    ),
+    (
+        plugin!(
+            "return { name = 'd', lazy = { commands = { 'hi' } } }",
+            "psh.command('hi', function() print('half') end)\nio.write('go')\nwhile true do end",
+            "psh.plugin('~/d')"
+        ),
+        &[
+            ("", "$ "),
+            ("hi\r", "go"),
+            ("\x03", "interrupted\r\n$ "),
+            ("lua 'psh.command(\"x\", function() print(2 + 3) end)'; x\r", "\r\n5\r\n$ "),
+            ("hi; echo s$?\r", "\r\npsh: plugin d did not load\r\ns1\r\n$ "),
+        ],
+        0,
+    ),
     // `require` never reads the current folder, `LUA_PATH` or a C module.
     (
         "psh.run([[echo 'return 1' >evil.lua]])\n\
