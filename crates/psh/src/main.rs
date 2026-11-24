@@ -9,6 +9,7 @@ mod expand;
 mod field;
 mod glob;
 mod history;
+mod lua;
 mod param;
 mod pattern;
 mod redir;

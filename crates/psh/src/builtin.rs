@@ -69,11 +69,12 @@ pub(crate) enum Builtin {
     Fc,
     History,
     IsInteractive,
+    Lua,
 }
 
 impl Builtin {
     /// Each built-in with its name.
-    pub(crate) const ALL: [(&[u8], Self); 40] = [
+    pub(crate) const ALL: [(&[u8], Self); 41] = [
         (b"break", Self::Break),
         (b":", Self::Colon),
         (b"continue", Self::Continue),
@@ -114,6 +115,7 @@ impl Builtin {
         (b"fc", Self::Fc),
         (b"history", Self::History),
         (b"is-interactive", Self::IsInteractive),
+        (b"lua", Self::Lua),
     ];
 
     pub(crate) fn find(name: &[u8]) -> Option<Self> {
@@ -203,6 +205,7 @@ impl Builtin {
             Self::Fc => fc::fc(sh, src, offset, operands),
             Self::History => Ok(history::history(sh, src, offset, operands)),
             Self::IsInteractive => Ok(u8::from(!sh.options.interactive)),
+            Self::Lua => lua(sh, src, offset, operands),
             Self::Echo => Ok(printf::echo(src, offset, operands)),
             Self::Getopts => Ok(getopts::getopts(sh, src, offset, operands)),
             Self::Printf => Ok(printf::printf(src, offset, operands)),
@@ -302,6 +305,17 @@ fn eval(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
         Ok(text) => script::run_text(sh, text),
         Err(_) => fail(src, offset, "eval: the text is not valid UTF-8"),
     }
+}
+
+/// `lua chunk`: runs the Lua chunk in the state of `config.lua` (0010).
+fn lua(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
+    let message = match args {
+        _ if !sys::is_interactive_shell() => "only in an interactive shell",
+        [chunk] => return crate::lua::run(sh, "=lua", chunk),
+        _ => "usage: lua chunk",
+    };
+    report(src, offset, format_args!("lua: {message}"));
+    Ok(2)
 }
 
 /// `command [-p] [-v|-V] name [argument...]`: runs the built-in or the program `name` with no

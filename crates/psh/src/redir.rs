@@ -1,7 +1,8 @@
 //! Redirections and here documents (XCU 2.7).
 
 use std::ffi::OsStr;
-use std::io::{self, Seek, SeekFrom, Write};
+use std::fs::File;
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::os::fd::{AsRawFd, OwnedFd, RawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
@@ -132,19 +133,57 @@ pub(crate) fn with_saved(
     };
     let performed =
         redirects.iter().try_for_each(|redirect| perform(sh, src, redirect, Some(&mut saver)));
-    let result = if performed.is_err() {
-        failed(special)
-    } else {
-        let outer = sh.saved_fds.len();
-        sh.saved_fds.extend(
-            saver.saved.iter().filter_map(|(_, copy)| copy.as_ref().map(AsRawFd::as_raw_fd)),
-        );
-        let result = body(sh);
-        sh.saved_fds.truncate(outer);
-        result
-    };
+    let result = if performed.is_err() { failed(special) } else { holding(sh, &saver, body) };
     saver.restore();
     result
+}
+
+/// Runs `body` while the script can not name the copies of `saver`.
+fn holding(sh: &mut Shell, saver: &Saver, body: impl FnOnce(&mut Shell) -> Exec) -> Exec {
+    let outer = sh.saved_fds.len();
+    sh.saved_fds
+        .extend(saver.saved.iter().filter_map(|(_, copy)| copy.as_ref().map(AsRawFd::as_raw_fd)));
+    let result = body(sh);
+    sh.saved_fds.truncate(outer);
+    result
+}
+
+/// Runs `body` and gives its result and what it wrote to descriptors 1 and 2. They go to files: no
+/// one reads while `body` runs, so a pipe would block a large write.
+pub(crate) fn capture(
+    sh: &mut Shell,
+    body: impl FnOnce(&mut Shell) -> Exec,
+) -> io::Result<(Exec, [Vec<u8>; 2])> {
+    let mut saver = Saver { targets: vec![1, 2], saved: Vec::new() };
+    let mut files = [high_file()?, high_file()?];
+    for fd in [1, 2] {
+        // Nothing has changed yet, so there is nothing to put back.
+        saver.save("", 0, fd).map_err(|Failure| io::Error::other("no free descriptor"))?;
+    }
+    let raw = [files[0].as_raw_fd(), files[1].as_raw_fd()];
+    let placed = sys::dup_to(raw[0], 1).and_then(|()| sys::dup_to(raw[1], 2));
+    let result = placed.map(|()| {
+        holding(sh, &saver, |sh| {
+            sh.saved_fds.extend(raw);
+            body(sh)
+        })
+    });
+    saver.restore();
+    let result = result?;
+    let mut outputs = [Vec::new(), Vec::new()];
+    for (file, output) in files.iter_mut().zip(&mut outputs) {
+        file.rewind()?;
+        let _size = file.read_to_end(output)?;
+    }
+    Ok((result, outputs))
+}
+
+/// A file with no name, at a descriptor number that scripts do not use.
+fn high_file() -> io::Result<File> {
+    let file = sys::tmpfile()?;
+    let high = sys::dup_above(file.as_raw_fd(), SAVE_BASE)
+        .or_else(|_| sys::dup_above(file.as_raw_fd(), SAVE_LOW))?;
+    Ok(high.into())
 }
 
 /// The descriptor that `redirect` changes.

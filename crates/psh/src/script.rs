@@ -15,6 +15,7 @@ use crate::assist::Assist;
 use crate::builtin::{fc, jobs, trap};
 use crate::exec::{expand_var, run_list};
 use crate::history::History;
+use crate::lua;
 use crate::shell::{Exec, Flow, Shell, report, report_line};
 use crate::sys::{self, Disposition};
 
@@ -94,8 +95,8 @@ pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
     }
 }
 
-/// Runs the startup files that need no Lua (0003). An interactive login shell runs `~/.profile`;
-/// an interactive shell runs the file that `ENV` names, after expansion (XCU 2.5.3). Then every
+/// Runs the startup files (0003). An interactive login shell runs `~/.profile`; an interactive
+/// shell runs `config.lua`, then the file that `ENV` names, after expansion (XCU 2.5.3). Then every
 /// shell runs `~/.pshrc`, which a script stops at its guard. `--pure` runs none of them.
 fn startup(sh: &mut Shell) -> Exec {
     if sh.options.pure {
@@ -107,6 +108,7 @@ fn startup(sh: &mut Shell) -> Exec {
         {
             source(sh, &profile)?;
         }
+        lua::config(sh)?;
         let env = expand_var(sh, b"ENV");
         source(sh, Path::new(OsStr::from_bytes(&env)))?;
     }

@@ -156,6 +156,11 @@ pub(crate) fn set_interactive_shell(on: bool) {
     INTERACTIVE_SHELL.store(on, Ordering::Relaxed);
 }
 
+/// True in an interactive shell and in its subshells.
+pub(crate) fn is_interactive_shell() -> bool {
+    INTERACTIVE_SHELL.load(Ordering::Relaxed)
+}
+
 /// Reads the disposition that the signal `number` had when the shell started, once. True when it
 /// was ignored.
 fn ignored_at_start(number: i32) -> bool {
@@ -256,6 +261,12 @@ pub(crate) fn take_signal() -> Option<i32> {
 pub(crate) fn pending_signal() -> Option<i32> {
     let found = PENDING.iter().position(|flag| flag.load(Ordering::SeqCst))?;
     i32::try_from(found).ok()
+}
+
+/// True when the signal `number` is pending.
+pub(crate) fn is_pending(number: i32) -> bool {
+    let flag = usize::try_from(number).ok().and_then(|index| PENDING.get(index));
+    flag.is_some_and(|flag| flag.load(Ordering::SeqCst))
 }
 
 const fn libc_signal(sig: Signal) -> i32 {
