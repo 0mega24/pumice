@@ -1392,7 +1392,7 @@ words", "web" }, files = false } },
 })
 > env -u PS1 psh
 $ broken
-psh: /tmp/tmp.WlLz0veg7M/config/pumice/config.lua:5: boom
+psh: /tmp/psh-c5-complete/config/pumice/config.lua:5: boom
 $ broken
 
 
@@ -1415,7 +1415,7 @@ words", "web" }, files = false } },
 })
 > env -u PS1 psh
 $ broken
-psh: /tmp/tmp.WlLz0veg7M/config/pumice/config.lua:5: boom
+psh: /tmp/psh-c5-complete/config/pumice/config.lua:5: boom
 $ broken
 
 
@@ -1438,7 +1438,7 @@ words", "web" }, files = false } },
 })
 > env -u PS1 psh
 $ broken
-psh: /tmp/tmp.WlLz0veg7M/config/pumice/config.lua:5: boom
+psh: /tmp/psh-c5-complete/config/pumice/config.lua:5: boom
 $
 
 
