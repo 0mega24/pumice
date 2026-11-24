@@ -75,14 +75,21 @@ impl Literal {
     }
 }
 
+/// True when the unquoted text before a `(` has a pattern character: in the `text` that is still
+/// open, or in a literal of an earlier `parts` (`*""(.)`).
+fn has_pattern(text: &str, parts: &[WordPart]) -> bool {
+    let pattern = |t: &str| t.contains(['*', '?', ']']);
+    pattern(text) || parts.iter().any(|p| matches!(p, WordPart::Literal(_, t) if pattern(t)))
+}
+
 /// The length in characters of the glob qualifier `(..)` that starts `rest`, when the unquoted
-/// `before` of the word has a pattern character and the text in the parentheses is not empty and
-/// has no blank, quote or operator (zsh `*(.)`; in POSIX the `(` is a syntax error there).
-fn qualifier_len(rest: &str, before: &str) -> Option<Option<usize>> {
-    if !before.contains(['*', '?', ']']) {
+/// word has an unquoted pattern character before it (`pattern`) and the text in the
+/// parentheses is not empty and has no blank, quote or operator (zsh `*(.)`; in POSIX the `(` is a syntax error there).
+fn qualifier_len(rest: &str, pattern: bool) -> Option<Option<usize>> {
+    if !pattern {
         return None;
     }
-    let plain = |c: char| c.is_ascii_alphanumeric() || ".@*/^-[],".contains(c);
+    let plain = |c: char| c.is_ascii_alphanumeric() || ".@*/^-[],!".contains(c);
     let Some((inner, _)) = rest.get(1..)?.split_once(')') else {
         // Unfinished at the end of the input: more text can still close it.
         return rest.get(1..)?.chars().all(plain).then_some(None);
@@ -112,7 +119,7 @@ impl Parser<'_> {
             let Some(c) = self.peek_raw() else { break };
             if mode == WordMode::Unquoted
                 && c == '('
-                && let Some(len) = qualifier_len(self.rest(), &literal.text)
+                && let Some(len) = qualifier_len(self.rest(), has_pattern(&literal.text, &parts))
             {
                 let Some(len) = len else {
                     return Err(self.error(

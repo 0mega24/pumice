@@ -14,14 +14,15 @@ use crate::shell::Options;
 /// The qualifiers that end a pattern as `(..)`.
 #[derive(Debug, Default)]
 struct Qualifiers {
-    /// `.` `/` `@` or `*`: the type that a path must have.
-    kind: Option<u8>,
+    /// `.` `/` `@` or `*`: the types that a path must all have.
+    kinds: Vec<u8>,
 
     /// `N`: no match gives no field.
     null: bool,
 
-    /// The sort key (`n`, `m` or `L`) and whether it is `O`, the reverse of `o`.
-    order: Option<(u8, bool)>,
+    /// The sort keys (`n`, `m` or `L`), each with whether it is `O`, the reverse of `o`. The first
+    /// key sorts first; the next ones order what it leaves equal.
+    order: Vec<(u8, bool)>,
 
     /// `[n]` or `[n,m]`, counted from 1, or from the end when negative.
     range: Option<(i64, i64)>,
@@ -34,11 +35,11 @@ impl Qualifiers {
         while let Some((&c, tail)) = rest.split_first() {
             rest = tail;
             match c {
-                b'.' | b'/' | b'@' | b'*' => found.kind = Some(c),
+                b'.' | b'/' | b'@' | b'*' => found.kinds.push(c),
                 b'N' => found.null = true,
                 b'o' | b'O' => match rest.split_first() {
                     Some((&key @ (b'n' | b'm' | b'L'), after)) => {
-                        found.order = Some((key, c == b'O'));
+                        found.order.push((key, c == b'O'));
                         rest = after;
                     }
                     _ => return Err("bad sort key".to_owned()),
@@ -63,34 +64,31 @@ impl Qualifiers {
 
     /// The paths that have the type, in the order and range of the qualifiers.
     fn apply(&self, paths: Vec<Vec<u8>>) -> Vec<Vec<u8>> {
-        let wanted = |m: &Metadata| match self.kind {
-            None => true,
-            Some(b'.') => m.is_file(),
-            Some(b'/') => m.is_dir(),
-            Some(b'@') => m.is_symlink(),
-            _ => m.is_file() && m.mode() & 0o111 != 0,
+        let wanted = |m: &Metadata| {
+            self.kinds.iter().all(|kind| match kind {
+                b'.' => m.is_file(),
+                b'/' => m.is_dir(),
+                b'@' => m.is_symlink(),
+                _ => m.is_file() && m.mode() & 0o111 != 0,
+            })
         };
         let mut found: Vec<_> = paths
             .into_iter()
             .filter_map(|path| Some((std::fs::symlink_metadata(to_path(&path)).ok()?, path)))
             .filter(|(meta, _)| wanted(meta))
             .collect();
-        if let Some((key, upper)) = self.order {
-            let raw = |m: &Metadata| match key {
-                b'm' => m.mtime().saturating_mul(1_000_000_000).saturating_add(m.mtime_nsec()),
-                _ => i64::try_from(m.len()).unwrap_or(i64::MAX),
-            };
-            // `om` is the newest first (zsh): the other keys give the smallest first.
-            let descending = upper != (key == b'm');
-            match key {
-                b'n' if upper => found.reverse(),
-                b'n' => {}
-                _ => found.sort_by(|(a, _), (b, _)| {
-                    let order = raw(a).cmp(&raw(b));
-                    if descending { order.reverse() } else { order }
-                }),
-            }
-        }
+        let raw = |m: &Metadata, key: u8| match key {
+            b'm' => m.mtime().saturating_mul(1_000_000_000).saturating_add(m.mtime_nsec()),
+            _ => i64::try_from(m.len()).unwrap_or(i64::MAX),
+        };
+        found.sort_by(|(a, pa), (b, pb)| {
+            let by_key = self.order.iter().map(|&(key, upper)| {
+                let order = if key == b'n' { pa.cmp(pb) } else { raw(a, key).cmp(&raw(b, key)) };
+                // `om` is the newest first (zsh): the other keys give the smallest first.
+                if upper != (key == b'm') { order.reverse() } else { order }
+            });
+            by_key.into_iter().find(|order| order.is_ne()).unwrap_or(std::cmp::Ordering::Equal)
+        });
         found.into_iter().map(|(_, path)| path).collect()
     }
 
@@ -127,6 +125,9 @@ fn split_qualifiers<'a>(bytes: &'a [u8], origin: &[Origin]) -> Option<(usize, &'
 /// matches and the pattern stays as it is; an empty list when nothing matches and `nullglob` or
 /// `N` is on. An error for a qualifier that is not supported.
 pub(crate) fn expand(pattern: &Field, options: &Options) -> Result<Option<Vec<Field>>, String> {
+    // The glob options have no effect in posix mode (0034), also when it came after them.
+    let posix = Options { posix: true, ..Options::default() };
+    let options = if options.posix { &posix } else { options };
     let (bytes, origin) = pattern.parts();
     let split = split_qualifiers(bytes, origin).filter(|_| !options.posix);
     let qualifiers = split.map(|(_, text)| Qualifiers::parse(text)).transpose()?;
@@ -220,8 +221,11 @@ fn below(dir: &[u8], dotglob: bool, files: bool) -> Vec<Vec<u8>> {
     // An explicit stack: a deep tree does not overflow the call stack.
     let mut stack = vec![dir.to_vec()];
     while let Some(folder) = stack.pop() {
+        // `dir/**` also gives `dir/`, but `**` alone does not give the current folder.
         if !files || folder != dir {
             found.push(folder.clone());
+        } else if !dir.is_empty() {
+            found.push(join(folder.clone(), b""));
         }
         let Ok(entries) = std::fs::read_dir(to_path(&folder)) else {
             continue;

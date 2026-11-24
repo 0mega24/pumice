@@ -24,7 +24,7 @@ const TREES: &[(&str, &str)] = &[
     ("export a=b\nlocal a=b", "[export (= a b)] [local (= a b)]"),
     ("readonly a=b\ntypeset a=b", "[readonly (= a b)] [typeset (= a b)]"),
     (r"a['\']=x", r#"[(= a[(sq "\\")] x)]"#),
-    (r#"echo *""(.) *(!)"#, r#"[echo (w "*" (dq) "(.)") "*(!)"]"#),
+    (r#"echo *""(.) *(!)"#, r#"[echo (w * (dq) "(.)") "*(!)"]"#),
     ("echo a=b export c=d", "[echo a=b export c=d]"),
     ("'local' a=b", r#"[(sq "local") a=b]"#),
     (

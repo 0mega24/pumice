@@ -99,7 +99,8 @@ fn a_folder_that_can_not_be_read_gives_no_match() {
 }
 
 /// Pattern, flags (see `Scratch::show`), result. The files: a b c d e t.md with sizes 3 1 2 4 0 5
-/// and times 2 4 1 3 6 5; `e` runs; `l` links to `a`; `s/x.md`; `.h/y.md`.
+/// and times 2 4 1 3 6 5; `e` runs; `l` links to `a`; `s/x.md`; `.h/y.md`. A last `**` also gives
+/// the scratch folder itself, as an empty name at the start.
 const ROWS: &[(&str, &str, &str)] = &[
     ("*(.)", "", "a b c d e t.md"),
     ("*(/)", "", "s"),
@@ -145,8 +146,8 @@ const ROWS: &[(&str, &str, &str)] = &[
     ("**/t.md", "p", "-"),
     ("s/**/", "", "s/"),
     ("**", "", "a b c d e l s t.md"),
-    ("**", "g", "a b c d e l s s/x.md t.md"),
-    ("**", "gd", ".h .h/y.md a b c d e l s s/x.md t.md"),
+    ("**", "g", " a b c d e l s s/x.md t.md"),
+    ("**", "gd", " .h .h/y.md a b c d e l s s/x.md t.md"),
     ("*", "d", ".h a b c d e l s t.md"),
     ("[!A]", "c", "b c d e l s"),
     ("A*", "", "-"),

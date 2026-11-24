@@ -14,6 +14,10 @@ pub(super) fn shopt(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
         return 2;
     };
     let (set, unset) = (letters.contains(&b's'), letters.contains(&b'u'));
+    if set && unset {
+        report(src, offset, "shopt: cannot set and unset shell options simultaneously");
+        return 1;
+    }
     let names: Vec<&[u8]> = if operands.is_empty() {
         NAMES.iter().map(|name| name.as_bytes()).collect()
     } else {
