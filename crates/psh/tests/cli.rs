@@ -6,6 +6,7 @@
 mod common;
 
 use common::{psh_stdin, stderr, stdout};
+use std::os::unix::process::CommandExt as _;
 use std::process::Command;
 
 const VERSION: &str = concat!("psh (pumice) ", env!("CARGO_PKG_VERSION"), "\n");
@@ -51,7 +52,10 @@ fn invocation() {
         (&["-o", "errexit", "-o", "pipefail", "-c", "echo $-"], b"", "e\n", 0, ""),
         (&["+o", "monitor", "+m", "+i", "-c", "echo $-"], b"", "\n", 0, ""),
         (&["-m", "-o", "ignoreeof", "-c", "echo $-"], b"", "m\n", 0, ""),
-        (&["-s", "+o", "vi"], b"set -o | grep -c ' off'\n", "18\n", 0, ""),
+        (&["-s", "+o", "vi"], b"set -o | grep -c ' off'\n", "19\n", 0, ""),
+        (&["--posix", "-s"], b"set -o | grep posix\n", "posix           on\n", 0, ""),
+        (&["-s"], b"set -o posix; set -o | grep posix\n", "posix           on\n", 0, ""),
+        (&["-o", "posix", "-s"], b"set +o posix; set +o | grep posix\n", "set +o posix\n", 0, ""),
         (&["-c"], b"", "", 2, "psh: -c: option requires an argument\n"),
         (&["/nonexistent/psh-script"], b"", "", 127, ""),
     ];
@@ -65,6 +69,17 @@ fn invocation() {
     // Without the editor, an expansion in a prompt keeps bytes that are not valid UTF-8.
     let out = psh_stdin(&["-i"], b"PS1='$(printf \"\\377> \")'\n:\n");
     assert!(out.stderr.windows(3).any(|w| w == b"\xff> "), "{:?}", out.stderr);
+}
+
+/// Run as `sh`, psh is in POSIX mode (0034); with any other name it is not.
+#[test]
+fn argv0_sh_turns_posix_on() {
+    for (name, want) in [("sh", "posix           on\n"), ("/bin/sh", "posix           on\n"), ("psh", "posix           off\n")] {
+        let out = common::run_with(
+            Command::new(common::PSH).arg0(name).args(["-c", "set -o | grep posix"]),
+        );
+        assert_eq!(stdout(&out), want, "argv0 {name}");
+    }
 }
 
 #[test]
