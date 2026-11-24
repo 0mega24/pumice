@@ -1,7 +1,7 @@
 //! Shell state, control flow and diagnostics.
 
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ffi::{CString, OsStr};
 use std::fmt::Display;
 use std::io::{self, Write};
@@ -114,6 +114,16 @@ pub(crate) struct Shell {
     /// The Lua state, made when `config.lua` or `lua` first needs it. Only an interactive shell and
     /// its subshells have one (0003).
     pub(crate) lua: Option<mlua::Lua>,
+
+    /// The names of the commands that `psh.command` made. The functions stay in the Lua state.
+    pub(crate) commands: HashSet<Vec<u8>>,
+
+    /// The abbreviations of `psh.abbr` by word: the text, and whether it also works after the
+    /// command name.
+    pub(crate) abbrs: HashMap<Vec<u8>, (Vec<u8>, bool)>,
+
+    /// The text of `## name: text` lines of the files that were read, and the `desc` of the commands.
+    pub(crate) docs: BTreeMap<Vec<u8>, Vec<u8>>,
 
     /// The colors of `psh.theme`.
     pub(crate) theme: Theme,

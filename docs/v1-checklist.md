@@ -37,13 +37,13 @@ exists and passes. Workers replace `-` with the test path.
 | M3 | Lua: prompt and theme | `crates/psh/tests/interactive.rs` `prompt_rows` (string, function with `$?`, list, right prompt and its drop, errors, `PS1` set later), `highlight_suggestion_and_completion` (`psh.theme`) |
 | M3 | Lua: keybinds and editor options | - |
 | M3 | Lua: hooks (`startup`, `prompt`, `pre_exec`, `post_exec`, `cd`, `history_add`, `exit`) | - |
-| M3 | Lua: commands, aliases, abbreviations, options, variables, `psh.run`, `psh.spawn` | - |
+| M3 | Lua: commands, aliases, abbreviations, options, variables, `psh.run`, `psh.spawn` | `crates/psh/tests/interactive.rs`: `lua_rows` (`psh.spawn` is open) |
 | M3 | Lua errors print file and line; the shell continues | `crates/psh/tests/interactive.rs`: `lua_rows` |
 | M3 | Completion specs with all fish `complete` features; file fallback | - |
 | M3 | Completion menu with descriptions | - |
 | M3 | Plugin manager: add, update, remove, list; lock file; lazy load | - |
 | M3 | Integrations: starship, zoxide, fzf, direnv, atuin | - |
-| M3 | Self-documenting functions (`## name: text`) can be listed | - |
+| M3 | Self-documenting functions (`## name: text`) can be listed | `tests/posix/ext/doc.sh` |
 | M4 | L2 bash features of 0008 | - |
 | M4 | L3 zsh features of 0008 | - |
 | M4 | Compat corpus: nvm.sh, bash-completion, asdf, sdkman, conda hook | - |

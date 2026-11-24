@@ -44,6 +44,21 @@ pub(crate) fn run_text(sh: &mut Shell, text: String) -> Exec {
 
 /// Runs the text of the file of `.`, like [`run_text`], but `set -v` shows it.
 pub(crate) fn run_sourced(sh: &mut Shell, text: String) -> Exec {
+    // A `## name: text` line documents `name` for `doc`.
+    // Only a comment that starts its line counts, not text of a here-document or a string.
+    for token in psh_syntax::parse(&text).tokens.iter().filter(|t| t.kind == TokenKind::Comment) {
+        let before = text.get(..token.span.start).unwrap_or_default();
+        let blank = before.rsplit('\n').next().is_some_and(|line| line.trim().is_empty());
+        let comment = text.get(token.span.start..token.span.end).unwrap_or_default();
+        if blank
+            && let Some((name, doc)) =
+                comment.strip_prefix("## ").and_then(|rest| rest.split_once(": "))
+            && !name.is_empty()
+            && !name.contains(char::is_whitespace)
+        {
+            drop(sh.docs.insert(name.into(), doc.trim_end().into()));
+        }
+    }
     run_loop(sh, &mut Cow::Owned(text), true, true, false, None)
 }
 

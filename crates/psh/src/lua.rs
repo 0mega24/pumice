@@ -58,7 +58,20 @@ psh = {
     alias = call("alias"),
     run = call("run"),
     theme = call("theme"),
+    abbr = function(name, text, opts)
+        return check(host.call(opts and opts.anywhere and "abbr anywhere" or "abbr", name, text))
+    end,
 }
+
+-- The functions stay here; the shell knows the names.
+local commands = {}
+function psh.command(name, fn, opts)
+    check(host.call("command", name, opts and opts.desc))
+    commands[name] = fn
+end
+function host.invoke(name, args)
+    return commands[name](args)
+end
 
 -- The parts of the prompt, each a list of segments with their text, and the async segments of all.
 local parts, async = {}, {}
@@ -166,12 +179,32 @@ pub(crate) type Outcome<T> = std::result::Result<std::result::Result<T, String>,
 /// Runs `chunk`, called `name` in messages, with the table `psh` on the shell `sh`. Gives 1 after it
 /// reports an error, or the flow that ends the shell.
 pub(crate) fn run(sh: &mut Shell, name: &str, chunk: &[u8]) -> Exec {
-    let Err(text) = attempt(sh, name, |lua, _| lua.load(chunk).set_name(name).exec())? else {
-        return Ok(0);
-    };
-    // A diagnostic that can not be written has nowhere else to go.
-    drop(writeln!(io::stderr(), "{text}"));
-    Ok(1)
+    finish(sh, name, |lua, _| lua.load(chunk).set_name(name).exec().map(|()| 0))
+}
+
+/// Runs the function of the command `name` of `psh.command` with the operands `args`. Gives its
+/// status, or 1 after it reports an error.
+pub(crate) fn command(sh: &mut Shell, name: &[u8], args: &[Vec<u8>]) -> Exec {
+    finish(sh, &String::from_utf8_lossy(name), |lua, host| {
+        let invoke: Function = host.raw_get("invoke")?;
+        let args = lua.create_sequence_from(
+            args.iter().map(|arg| lua.create_string(arg)).collect::<Result<Vec<_>>>()?,
+        )?;
+        let status: Option<i64> = invoke.call((lua.create_string(name)?, args))?;
+        Ok(status.unwrap_or(0).to_le_bytes()[0])
+    })
+}
+
+/// Makes an entry that runs `body`. Gives its status, 1 after it reports an error, or the flow that
+/// ends the shell.
+fn finish(sh: &mut Shell, name: &str, body: impl FnOnce(&Lua, &Table) -> Result<u8>) -> Exec {
+    attempt(sh, name, body).map(|result| {
+        result.unwrap_or_else(|text| {
+            // A diagnostic that can not be written has nowhere else to go.
+            drop(writeln!(io::stderr(), "{text}"));
+            1
+        })
+    })
 }
 
 /// An async segment whose command ended, with the output and the status of the command.
@@ -348,6 +381,18 @@ fn call(
         }
         "theme" => set_theme(sh, &Table::from_lua(key, lua)?),
         "run" => run_code(sh, lua, leave, key),
+        "command" => {
+            let name = text(lua, key)?;
+            if !value.is_nil() {
+                drop(sh.docs.insert(name.clone(), text(lua, value)?));
+            }
+            sh.commands.insert(name);
+            Ok(MultiValue::new())
+        }
+        "abbr" | "abbr anywhere" => {
+            drop(sh.abbrs.insert(text(lua, key)?, (text(lua, value)?, op == "abbr anywhere")));
+            Ok(MultiValue::new())
+        }
         "var" | "env" => {
             let var = sh.vars.get(&text(lua, key)?).filter(|var| op == "var" || var.exported);
             let found = var.and_then(|var| var.value.as_deref());

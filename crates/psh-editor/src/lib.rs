@@ -44,6 +44,10 @@ pub trait Host {
 
     /// The words that can replace `line[start..cursor]`, as the start and the sorted list.
     fn complete(&mut self, line: &str, cursor: usize) -> (usize, Vec<String>);
+
+    /// The abbreviation of the word that ends at `cursor`, as the start of the word and its
+    /// replacement; asked before a Space or Enter ends the word.
+    fn abbreviate(&mut self, line: &str, cursor: usize) -> Option<(usize, String)>;
 }
 
 /// What a wake changed.
@@ -213,6 +217,14 @@ fn show(
     screen.draw(session.prompt(None), line, cursor)
 }
 
+/// Replaces the word that ends at `end` by its abbreviation, when it has one.
+fn abbreviate(host: &mut dyn Host, line: &mut String, cursor: &mut usize, end: usize) {
+    if let Some((start, text)) = host.abbreviate(line, end) {
+        line.replace_range(start..end, &text);
+        *cursor = (*cursor + text.len()).saturating_sub(end - start);
+    }
+}
+
 /// Tab: replaces the word before the cursor by the longest text that all completions share. When
 /// that adds nothing and `listing` (the key before was a Tab with many completions), it lists them.
 /// Gives true when there are many completions.
@@ -302,11 +314,16 @@ fn edit(
             Some(key) => key,
             None => next_key(screen, session, None, line, *cursor)?,
         };
+        let typing = vi.as_ref().is_none_or(|vi| !vi.in_command_mode());
+        if typing && matches!(&key, Key::Text(text) if text == " ") {
+            abbreviate(session.host, line, cursor, *cursor);
+        }
         let action = decode(key, vi.as_deref_mut(), &mut pending, (line, cursor), kill);
         let hint = if session.styled { hint(history, line, *cursor) } else { "" };
         let tabbed = std::mem::take(&mut listing);
         match action {
             Some(Action::AcceptLine) => {
+                abbreviate(session.host, line, cursor, line.len());
                 // The text of an insert command ends here too.
                 if let Some(vi) = vi {
                     vi.escape(line, cursor);
