@@ -369,6 +369,22 @@ const VI_ROWS: &[Row] = &[
     ("", &[("", "$ "), ("set -o vi\recho a b c\x1b0w2cwX\r", "\r\nX c\r\n")], 0),
     ("", &[("", "$ "), ("set -o vi\recho a b c d e\x1b0wc2wX\x1bw.\r", "\r\nX X e\r\n")], 0),
     ("", &[("", "$ "), ("set -o vi\recho a b\x1b0w9cwX\r", "\r\nX\r\n")], 0),
+    // n and N repeat the search back and forward, on a later line too; an empty `/` takes the old text,
+    // and a search with no match or no text changes nothing.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("set -o vi\recho alpha\recho beta\recho alto\r", "alto\r\n$ "),
+            ("\x1bnN/al\r", "$ echo alto"),
+            ("n", "$ echo alpha"),
+            ("nN", "$ echo alto"),
+            ("N\r", "\r\nalto\r\n"),
+            ("\x1bnn", "$ echo alpha"),
+            ("N/\r\r", "\r\nalpha\r\n"),
+        ],
+        0,
+    ),
     // `set -o emacs` gives the emacs keys back: ESC b is Alt-B.
     ("", &[("", "$ "), ("set -o vi\rset -o emacs\recho a\x1bbX\r", "\r\nXa\r\n")], 0),
 ];

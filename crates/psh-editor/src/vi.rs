@@ -7,7 +7,8 @@ use Action::{
     BackwardChar, BackwardDeleteChar, BeginningOfLine, DeleteChar, DownLineOrHistory, EndOfLine,
     ForwardChar, KillLine, UpLineOrHistory, ViAppendEol, ViAppendMode, ViChange, ViChangeCase,
     ViChangeChar, ViChangeEol, ViDelete, ViEndWord, ViFirstNonBlank, ViInsertBeg, ViInsertionMode,
-    ViNextWord, ViPrevWord, ViPut, ViPutBefore, ViRedo, ViSearch, ViUndo, ViYank,
+    ViNextWord, ViPrevWord, ViPut, ViPutBefore, ViRedo, ViRevSearchAgain, ViSearch, ViSearchAgain,
+    ViUndo, ViYank,
 };
 
 /// The command mode keymap.
@@ -28,6 +29,8 @@ const COMMAND: &[(char, Action)] = &[
     ('j', DownLineOrHistory),
     ('+', DownLineOrHistory),
     ('/', ViSearch),
+    ('n', ViSearchAgain),
+    ('N', ViRevSearchAgain),
     ('i', ViInsertionMode),
     ('a', ViAppendMode),
     ('A', ViAppendEol),
@@ -86,6 +89,9 @@ pub(crate) struct Vi {
 
     /// The last change, also of an earlier line, which `.` repeats.
     last: Option<Change>,
+
+    /// The text of the last search, also of an earlier line.
+    pub(crate) query: String,
 }
 
 impl Vi {
@@ -95,7 +101,8 @@ impl Vi {
 
     /// Starts a new line, which keeps only what the commands repeat.
     pub(crate) fn start(&mut self) {
-        *self = Self { last: self.last.take(), ..Self::default() };
+        let query = std::mem::take(&mut self.query);
+        *self = Self { last: self.last.take(), query, ..Self::default() };
     }
 
     /// ESC: command mode, with the cursor on the last character typed.
@@ -150,7 +157,10 @@ impl Vi {
                 (*line, *cursor) = (old, at);
             }
             (None, ViRedo) => self.redo(given, line, cursor, kill),
-            (None, UpLineOrHistory | DownLineOrHistory | ViSearch) => return Some(action),
+            (
+                None,
+                UpLineOrHistory | DownLineOrHistory | ViSearch | ViSearchAgain | ViRevSearchAgain,
+            ) => return Some(action),
             (None, _) => self.simple(action, count, line, cursor, kill),
         }
         if action != ViUndo && (*line != before_change.0 || !self.command) {

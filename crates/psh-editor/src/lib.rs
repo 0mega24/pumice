@@ -302,8 +302,14 @@ fn edit(
                 }
                 None => {}
             },
-            Some(Action::ViSearch) => {
-                if let Some(found) = vi_search(screen, history.get(..at).unwrap_or_default())? {
+            Some(
+                action @ (Action::ViSearch | Action::ViSearchAgain | Action::ViRevSearchAgain),
+            ) => {
+                if let Some(vi) = vi.as_deref_mut()
+                    && (action != Action::ViSearch || vi_search(screen, &mut vi.query)?)
+                    && let Some(found) =
+                        find(history, at, &vi.query, action == Action::ViRevSearchAgain)
+                {
                     if at == history.len() {
                         draft.clone_from(line);
                     }
@@ -321,23 +327,36 @@ fn edit(
     }
 }
 
-/// `/` of vi mode: reads a text and gives the index of the newest of `old` that holds it. Enter
-/// ends the text; any other control key gives `None`.
-fn vi_search(screen: &mut Screen, old: &[String]) -> io::Result<Option<usize>> {
-    let mut query = String::new();
+/// `/` of vi mode: reads a text into `query`; an empty one leaves the old. Enter ends the text and
+/// gives true; any other control key gives false.
+fn vi_search(screen: &mut Screen, query: &mut String) -> io::Result<bool> {
+    let mut typed = String::new();
     screen.look(Vec::new(), "");
     loop {
-        screen.draw("/", &query, query.len())?;
-        match next_key(screen, "/", &query, query.len())? {
-            Key::Text(text) => query.push_str(&text),
+        screen.draw("/", &typed, typed.len())?;
+        match next_key(screen, "/", &typed, typed.len())? {
+            Key::Text(text) => typed.push_str(&text),
             Key::Seq(key) => match key.as_slice() {
-                [0x08 | 0x7f] => drop(query.pop()),
+                [0x08 | 0x7f] => drop(typed.pop()),
                 [b'\r' | b'\n'] => break,
-                _ => return Ok(None),
+                _ => return Ok(false),
             },
         }
     }
-    Ok(old.iter().rposition(|command| !query.is_empty() && command.contains(&query)))
+    if !typed.is_empty() {
+        *query = typed;
+    }
+    Ok(true)
+}
+
+/// The command of `history` nearest to `at` that holds `query`, before it or (`forward`) after it.
+fn find(history: &[String], at: usize, query: &str, forward: bool) -> Option<usize> {
+    let hit = |command: &String| !query.is_empty() && command.contains(query);
+    if forward {
+        Some(at + 1 + history.get(at + 1..)?.iter().position(hit)?)
+    } else {
+        history.get(..at)?.iter().rposition(hit)
+    }
 }
 
 /// Puts `text` in the line, with the cursor at its end.
