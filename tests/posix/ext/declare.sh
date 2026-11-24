@@ -25,3 +25,12 @@ eval "$(declare -f f)"; f
 readonly rk=x; for o in -a -A -i -ax '-g -A'; do declare $o rk; echo $?; done; declare -p rk
 readonly ru; declare -A ru; echo $?; declare -p ru
 rl=(x); readonly rl; declare -A rl; echo $?; declare -x rl; declare -p rl
+# The integer attribute holds for each way to write a variable.
+declare -i iv; export iv=1+2; echo "$iv"; unset iv
+declare -i iv; echo "${iv:=1+2}" "$iv"
+for iv in 2+2 iv+1; do echo "$iv"; done
+echo 3+4 >int; read iv <int; echo "$iv"
+iv=8; iv+=1+1; echo "$iv"; declare iv=5+6; echo "$iv"
+declare -ai ia=(1+1); : "${ia[2]:=2+2}"; ia[0]+=3; echo "${ia[@]}"
+declare -i go; getopts abc go -a; echo "$go"
+readonly iv=6+6; echo "$iv"
