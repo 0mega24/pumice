@@ -555,7 +555,7 @@ fn slice(
         return Ok(from.take(count).map(|(_, value)| value).collect());
     }
     let stop = count.map(|count| start.saturating_add(count).min(end));
-    let stop = stop.or_else(|| array::position(length?, end)).unwrap_or(0);
-    let part = found.first().and_then(|value| value.get(start..stop));
+    let stop = stop.or_else(|| array::position(length?, end));
+    let part = found.first().and_then(|value| value.get(start..stop?));
     part.map_or_else(bad, |part| Ok(vec![part.to_vec()]))
 }
