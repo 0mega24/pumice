@@ -30,7 +30,10 @@ const DEPTH: usize = 64;
 /// The helpers that are open: the process group and the two descriptors of each. The shell reads it
 /// to keep scripts off the descriptors, and to end the helpers when `exec` replaces it.
 #[derive(Debug, Default, Clone)]
-pub(crate) struct Live(Rc<RefCell<Vec<(i32, [RawFd; 2])>>>);
+pub(crate) struct Live(Rc<RefCell<Vec<Entry>>>);
+
+/// The process group of a helper and its two descriptors.
+type Entry = (i32, [RawFd; 2]);
 
 impl Live {
     /// Is `fd` a descriptor of a helper? A script can not name it.
@@ -78,12 +81,12 @@ pub(crate) fn start(sh: &mut Shell, argv: &[Vec<u8>]) -> Result<Helper> {
     let os = |err: io::Error| Error::runtime(format!("{shown}: {}", sys::error_text(&err)));
     let path = search(sh, name).ok_or_else(|| Error::runtime(format!("{shown}: not found")))?;
     // The program that is checked is the one that runs, not a name that can change in between.
-    let real = path.canonicalize().map_err(os)?;
+    let canonical = path.canonicalize().map_err(os)?;
     // 0015: a plugin download never runs, also through a link or a `PATH` entry in the folder.
     let plugins =
         sh.xdg_dir(b"XDG_DATA_HOME", ".local/share").map(|dir| dir.join("pumice/plugins"));
     if let Some(Ok(dir)) = plugins.map(|dir| dir.canonicalize())
-        && real.starts_with(dir)
+        && canonical.starts_with(dir)
     {
         return Err(Error::runtime(format!("{shown}: from a plugin")));
     }
@@ -95,7 +98,7 @@ pub(crate) fn start(sh: &mut Shell, argv: &[Vec<u8>]) -> Result<Helper> {
     let (in_read, in_write) = pipe()?;
     let (out_read, out_write) = pipe()?;
     let null = high(sys::open_file(b"/dev/null", Open::ReadWrite).map_err(os)?).map_err(os)?;
-    let program = program_at(sh, argv, Some(real));
+    let program = program_at(sh, argv, Some(canonical));
     let parent = [in_write.as_raw_fd(), out_read.as_raw_fd()];
     let child = sys::spawn(Some(Group { id: 0, tty: None }), || {
         parent.into_iter().for_each(sys::close);
@@ -195,7 +198,7 @@ impl Helper {
                         Err(_) => return Err(ended()),
                     }
                 }
-                let mut bytes = [0; 65536];
+                let mut bytes = [0; 16384];
                 match stdout.read(&mut bytes) {
                     Ok(size @ 1..) => {
                         let read = bytes.get(..size).unwrap_or_default();
@@ -307,7 +310,7 @@ fn from_json(lua: &Lua, json: &serde_json::Value) -> Done<Value> {
         serde_json::Value::Bool(value) => Value::Boolean(*value),
         serde_json::Value::Number(number) => match (number.as_i64(), number.as_f64()) {
             (Some(whole), _) => Value::Integer(whole),
-            (None, Some(real)) if number.is_f64() => Value::Number(real),
+            (None, Some(float)) if number.is_f64() => Value::Number(float),
             _ => return Err(format!("{number}: a number that Lua can not hold")),
         },
         serde_json::Value::String(text) => {
