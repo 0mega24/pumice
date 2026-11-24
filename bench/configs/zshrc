@@ -1,0 +1,31 @@
+# The interactive part of a usual heavy zsh setup. BENCH_* come from the bench dev shell.
+autoload -Uz compinit && compinit -d "$ZDOTDIR/.zcompdump"
+source "$BENCH_ZSH_AUTOSUGGEST/zsh-autosuggestions.zsh"
+eval "$(zoxide init zsh)"
+source <(fzf --zsh)
+HISTFILE="$ZDOTDIR/.zsh_history"
+HISTSIZE=50000
+SAVEHIST=50000
+setopt SHARE_HISTORY HIST_IGNORE_DUPS
+
+alias ls='ls --color=auto'
+alias ll='ls -lh'
+alias la='ls -lAh'
+alias l='ls -CF'
+alias ..='cd ..'
+alias ...='cd ../..'
+alias grep='grep --color=auto'
+alias df='df -h'
+alias du='du -h'
+alias gs='git status'
+alias gd='git diff'
+alias gl='git log --oneline'
+alias gc='git commit'
+
+mkcd() { mkdir -p -- "$1" && cd -- "$1"; }
+up() { local n=${1:-1}; while [ "$n" -gt 0 ]; do cd ..; n=$((n - 1)); done; }
+path() { printf '%s\n' "${(@s/:/)PATH}"; }
+
+# The syntax highlighter goes last, and the marker prompt after it.
+source "$BENCH_ZSH_HIGHLIGHT/zsh-syntax-highlighting.zsh"
+PROMPT='READY> '
