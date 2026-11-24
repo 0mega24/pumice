@@ -35,4 +35,9 @@ c[0]=tmp c=(tmp) true; p "${c[@]}"
 c[-9]=x; echo $?; c=([-9]=x); echo $?; p "${c[-9]}"; unset 'c[-9]'; echo $?
 unset 'a[1]' 'a[-1]'; p "${a[@]}"
 unset -v b; echo ${b+set}
+# A bad subscript in an expansion is as an unset element.
+bs=(x); p "${bs[-2]:-fallback}" "${bs[-2]-no}" "${bs[-2]+set}" "${bs[-2]#x}"
+(set -u; p "${bs[-2]}"; echo not here)
+(p "${#bs[-2]}"; echo not here)
+(p "${bs[-2]:=y}"; echo not here); (p "${bs[-2]?msg}"; echo not here); p "${bs[@]}"
 set -u; e=(); p "${e[@]}" ${#e[@]}; p "${e[3]}"; echo not here
