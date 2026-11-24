@@ -185,6 +185,7 @@ impl Parser<'_> {
         let mut body = Parser::new(self.src.get(..end).unwrap_or(""), start);
         body.eof_incomplete = false;
         body.depth = self.depth;
+        body.posix = self.posix;
         let result = body.body_parts(strip_tabs);
         self.tokens.append(&mut body.tokens);
         self.errors.append(&mut body.errors);

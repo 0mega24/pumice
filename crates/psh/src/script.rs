@@ -241,7 +241,7 @@ fn run_loop(
     let mut status = 0;
     let mut done = Vec::new();
     loop {
-        let next = psh_syntax::parse_next(src, offset, &|name, at, command| {
+        let next = psh_syntax::parse_next(src, offset, sh.options.posix, &|name, at, command| {
             is_alias(sh, src, &done, name, at, command)
         });
         if let Some(span) = next.alias {

@@ -56,15 +56,18 @@ pub fn parse(src: &str) -> Parse {
 
 /// Parses the next complete command of `src` from byte offset `offset` (XCU 2.10). Blank lines
 /// and comments before the command are skipped. `alias` is called with the text and offset of each
-/// unquoted literal word of a simple command, and true for the command name (0026).
+/// unquoted literal word of a simple command, and true for the command name (0026). With `posix`,
+/// `((` is two subshells, not arithmetic (0034).
 #[must_use]
 pub fn parse_next(
     src: &str,
     offset: usize,
+    posix: bool,
     alias: &dyn Fn(&str, usize, bool) -> bool,
 ) -> NextCommand {
     let mut parser = Parser::new(src, offset.min(src.len()));
     parser.alias = Some(alias);
+    parser.posix = posix;
     let command = match parser.step() {
         Step::Command(list) => Some(list),
         Step::Error | Step::End => None,

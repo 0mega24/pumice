@@ -27,7 +27,7 @@ impl Parser<'_> {
     /// A compound command at the position and the redirections after it.
     pub(super) fn compound_command(&mut self) -> PResult<CompoundCommand> {
         let start = self.pos;
-        let kind = if self.at_arithmetic(2) {
+        let kind = if !self.posix && self.at_arithmetic(2) {
             CompoundKind::Arithmetic(self.arithmetic(2)?)
         } else if self.eat_operator(Op::LParen) {
             let list = self.compound_list()?;
@@ -45,7 +45,7 @@ impl Parser<'_> {
             CompoundKind::Until(self.loop_clause()?)
         } else if self.eat_reserved("for") {
             self.skip_space();
-            if self.at_arithmetic(2) {
+            if !self.posix && self.at_arithmetic(2) {
                 CompoundKind::ArithmeticFor(self.arithmetic_for()?)
             } else {
                 CompoundKind::For(self.for_clause()?)
