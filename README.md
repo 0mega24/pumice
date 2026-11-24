@@ -52,17 +52,18 @@ suggests the rest, Tab completes, Ctrl-Z and `fg` move jobs, Ctrl-R searches.
   <img alt="Interactive psh: a marked typo, a history suggestion taken with Right, Tab completion of a folder, Ctrl-Z, jobs, fg, Ctrl-C and a Ctrl-R search" src="docs/demo/interactive.gif" width="100%">
 </p>
 
+And configured ([tape](docs/demo/configured.tape)): a `config.lua` with starship, zoxide, an abbreviation
+and a completion spec. Flags show with their descriptions, `z` jumps, `gco` expands, and the git spec that
+ships in psh lists the branches.
+
+<p align="center">
+  <img alt="Configured psh: a completion menu of flags with descriptions, a zoxide jump under a starship prompt, the gco abbreviation and a menu of git branches" src="docs/demo/configured.gif" width="100%">
+</p>
+
 ## Where it's going
 
 Mockups of the v1 output, rendered from [docs/demo/mockups.py](docs/demo/mockups.py). psh does not print
 these yet.
-
-**Set up like fish.** Highlighting and autosuggestions work today (above). Completions with descriptions
-come next, built in. Nothing to install.
-
-<p align="center">
-  <img alt="Mockup: a highlighted command line with a dim autosuggestion and a completion menu for git" src="docs/demo/mockup-interactive.png" width="100%">
-</p>
 
 **Your habits just work.** POSIX first, with the bash and zsh syntax you already type on top.
 
@@ -87,8 +88,8 @@ and seccomp underneath.
 |---|---|---|
 | M1 POSIX core | Runs scripts | done |
 | M2 Interactive base | A prompt, line editor, history, job control | done |
-| M3 Config and extension | Lua config, completions, plugins | next |
-| M4 Extensions | bash and zsh features | planned |
+| M3 Config and extension | Lua config, completions, plugins | done |
+| M4 Extensions | bash and zsh features | next |
 | M5 Agent and restricted | `--agent`, sandboxed profiles | planned |
 | M6 IPC and data | `psh ctl`, `\|>` and SQL | planned |
 | M7 Packaging | Releases, distro packages, man page | planned |
@@ -102,7 +103,7 @@ Measured with `make posix` on every change, not claimed:
 | [yash](https://github.com/magicant/yash) POSIX tests, no job control or `-i` | 4009/4009 (dash: about 96%) |
 | yash POSIX tests with job control or `-i` | 7041/7041 |
 | [smoosh](https://github.com/mgree/smoosh) tests that dash or yash pass | 158/158 |
-| Own tests, by XCU section, recorded from dash | 520/520 |
+| Own tests, by XCU section, recorded from dash | 524/524 |
 
 The [roadmap](docs/roadmap.md) has the plan, and the
 [v1 checklist](docs/v1-checklist.md) lists every feature with the test that proves it.
@@ -148,7 +149,7 @@ pumice reads three files, and scripts never read your interactive config:
 -- ~/.config/pumice/config.lua
 psh.use("starship")
 psh.use("zoxide")
-psh.editor { mode = "vi" }
+psh.editor("vi")
 psh.abbr("gco", "git checkout")
 psh.hook("cd", function(dir) psh.run("ls") end)
 ```
