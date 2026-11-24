@@ -362,23 +362,19 @@ fn read_next(
     })
 }
 
-/// `v` of vi mode: gives `text` after the editor changed it, and shows it as `fc` does. `$?` stays.
+/// `v` of vi mode: gives `old` after the editor changed it, and shows it as `fc` does. `$?` stays.
 /// When the editor fails, the command that is read is discarded.
-fn edit_line(sh: &mut Shell, src: &str, text: &str) -> Result<String, Flow> {
+fn edit_line(sh: &mut Shell, src: &str, old: &str) -> Result<String, Flow> {
     let status = sh.status;
-    let edited = fc::edit(sh, text, Some("${VISUAL:-${EDITOR:-vi}}".to_owned()));
+    let edited = fc::edit(sh, old, Some("${VISUAL:-${EDITOR:-vi}}".to_owned()));
     sh.status = status;
-    match edited {
-        Ok(text) => {
-            // A line that can not be written has nowhere else to go.
-            drop(writeln!(io::stderr(), "{text}"));
-            Ok(text)
-        }
-        Err(message) => {
-            report(src, src.len(), format_args!("v: {message}"));
-            Err(Flow::Error(1))
-        }
-    }
+    let text = edited.map_err(|message| {
+        report(src, src.len(), format_args!("v: {message}"));
+        Flow::Error(1)
+    })?;
+    // A line that can not be written has nowhere else to go.
+    drop(writeln!(io::stderr(), "{text}"));
+    Ok(text)
 }
 
 /// Replaces `!` in the expanded `PS1` with `number`, the history number of the command, and `!!`

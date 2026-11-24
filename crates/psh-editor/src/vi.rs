@@ -15,7 +15,6 @@ use Action::{
 const COMMAND: &[(char, Action)] = &[
     ('h', BackwardChar),
     ('\x08', BackwardChar),
-    ('\x7f', BackwardChar),
     ('l', ForwardChar),
     (' ', ForwardChar),
     ('w', ViNextWord),
@@ -54,18 +53,6 @@ const COMMAND: &[(char, Action)] = &[
 /// The largest count: more repeats nothing useful, and a product of two counts stays in range.
 const MAX_COUNT: usize = 9999;
 
-/// A command that changed the line.
-#[derive(Debug, Clone)]
-struct Change {
-    count: usize,
-
-    /// The keys of the command, less the count.
-    keys: String,
-
-    /// The text typed in the insert mode that the command started.
-    text: String,
-}
-
 /// The state of vi mode. A new line starts in insert mode.
 #[derive(Debug, Default)]
 pub(crate) struct Vi {
@@ -75,21 +62,19 @@ pub(crate) struct Vi {
     /// The digits typed before a command.
     count: Option<usize>,
 
-    /// The operator that waits for its motion, or the `r` that waits for its character, and the
-    /// count typed before it.
-    operator: Option<(Action, usize)>,
+    /// The operator that waits for its motion, or the `r` that waits for its character: its action,
+    /// the count typed before it, and its key.
+    operator: Option<(Action, usize, char)>,
 
     /// The line and cursor before the last change, which `u` swaps with the present ones.
     undo: (String, usize),
 
-    /// The keys of the command being typed, less the count.
-    keys: String,
-
     /// Where the insert mode that a command started began.
     insert: Option<usize>,
 
-    /// The last change, also of an earlier line, which `.` repeats.
-    last: Option<Change>,
+    /// The last change, also of an earlier line, which `.` repeats: its count, its keys, and the
+    /// text of the insert mode that it started. No keys: none yet.
+    last: (usize, String, String),
 
     /// The text of the last search, also of an earlier line.
     pub(crate) query: String,
@@ -100,34 +85,30 @@ impl Vi {
         self.command
     }
 
-    /// The text that `v` edits: `line`, or the command of `history` with the number typed before
-    /// it, if there is one. Shortcut: a number from `MAX_COUNT` up is not found.
+    /// The text that `v` edits: `line`, or the command of `history` with the number typed before it.
     pub(crate) fn edited(&mut self, line: &mut String, history: &[String]) -> Option<String> {
-        match self.count.take() {
-            None => Some(std::mem::take(line)),
-            Some(number) if number < MAX_COUNT => history.get(number - 1).cloned(),
-            Some(_) => None,
-        }
+        let Some(number) = self.count.take() else { return Some(std::mem::take(line)) };
+        // shortcut: a number from MAX_COUNT up is not found, until counts are not cut to it.
+        history.get(number - 1).filter(|_| number < MAX_COUNT).cloned()
     }
 
     /// Starts a new line, which keeps only what the commands repeat.
     pub(crate) fn start(&mut self) {
-        let query = std::mem::take(&mut self.query);
-        *self = Self { last: self.last.take(), query, ..Self::default() };
+        let (last, query) = (std::mem::take(&mut self.last), std::mem::take(&mut self.query));
+        *self = Self { last, query, ..Self::default() };
     }
 
     /// ESC: command mode, with the cursor on the last character typed.
     pub(crate) fn escape(&mut self, line: &str, cursor: &mut usize) {
         (self.command, self.count, self.operator) = (true, None, None);
-        if let (Some(start), Some(last)) = (self.insert.take(), &mut self.last) {
-            line.get(start..*cursor).unwrap_or_default().clone_into(&mut last.text);
+        if let Some(start) = self.insert.take() {
+            line.get(start..*cursor).unwrap_or_default().clone_into(&mut self.last.2);
         }
         clamp(line, cursor);
     }
 
     /// Does the command `key` on the line. Gives the actions that the editor does itself: history,
     /// search and `v`.
-    #[expect(clippy::wildcard_enum_match_arm, reason = "the other actions change the text")]
     pub(crate) fn command(
         &mut self,
         key: char,
@@ -135,33 +116,31 @@ impl Vi {
         cursor: &mut usize,
         kill: &mut String,
     ) -> Option<Action> {
-        // A 0 after a digit is part of the count; alone it moves to the start of the line.
+        // A 0 after a digit is part of the count; alone it moves to the start of the line. After `r`
+        // each key is text.
         let digit = key.to_digit(10).and_then(|d| usize::try_from(d).ok());
-        // After `r` each key is text.
-        let replace = matches!(self.operator, Some((ViChangeChar, _)));
+        let replace = matches!(self.operator, Some((ViChangeChar, ..)));
         if let Some(digit) = digit.filter(|&d| !replace && (d > 0 || self.count.is_some())) {
             self.count = Some((self.count.unwrap_or(0) * 10 + digit).min(MAX_COUNT));
             return None;
         }
         let operator = self.operator.take();
         let given = self.count.take();
-        let count = given.unwrap_or(1) * operator.map_or(1, |(_, first)| first);
-        let count = count.min(MAX_COUNT);
-        if operator.is_none() {
-            self.keys.clear();
-        }
-        self.keys.push(key);
+        let times = operator.map_or(1, |(_, times, _)| times);
+        let count = (times * given.unwrap_or(1)).min(MAX_COUNT);
         let before_change = (line.clone(), *cursor);
-        let action = if replace {
-            ViChangeChar
-        } else {
-            COMMAND.iter().find(|&&(k, _)| k == key).map(|&(_, action)| action)?
-        };
+        let found = COMMAND.iter().find(|&&(k, _)| k == key).map(|&(_, action)| action);
+        let action = if replace { ViChangeChar } else { found? };
         match (operator, action) {
-            (Some((ViChangeChar, _)), _) => replace_chars(key, count, line, cursor),
-            (Some((operator, _)), _) => self.operate(operator, action, count, line, cursor, kill),
+            (Some((ViChangeChar, ..)), _) if key.is_control() => {}
+            (Some((ViChangeChar, ..)), _) => {
+                let here = *cursor;
+                change_chars(count, line, cursor, |_| key.to_string());
+                *cursor = before(line, *cursor).max(here);
+            }
+            (Some((first, ..)), _) => self.operate(first, action, count, line, cursor, kill),
             (None, ViDelete | ViChange | ViYank | ViChangeChar) => {
-                self.operator = Some((action, count));
+                self.operator = Some((action, count, key));
             }
             (None, ViUndo) => {
                 let (old, at) = std::mem::replace(&mut self.undo, before_change.clone());
@@ -171,7 +150,18 @@ impl Vi {
                 self.count = given;
                 return Some(action);
             }
-            (None, ViRedo) => self.redo(given, line, cursor, kill),
+            (None, ViRedo) if !self.last.1.is_empty() => {
+                let (last, keys, text) = self.last.clone();
+                self.count = Some(given.unwrap_or(last));
+                for again in keys.chars() {
+                    let _ = self.command(again, line, cursor, kill);
+                }
+                if !self.command {
+                    line.insert_str(*cursor, &text);
+                    *cursor += text.len();
+                    self.escape(line, cursor);
+                }
+            }
             (
                 None,
                 UpLineOrHistory | DownLineOrHistory | ViSearch | ViSearchAgain | ViRevSearchAgain,
@@ -182,33 +172,14 @@ impl Vi {
             self.undo = before_change;
             if action != ViRedo {
                 self.insert = (!self.command).then_some(*cursor);
-                self.last = Some(Change { count, keys: self.keys.clone(), text: String::new() });
+                let keys = operator.map(|(.., k)| k).into_iter().chain([key]).collect();
+                self.last = (count, keys, String::new());
             }
         }
         if self.command {
             clamp(line, cursor);
         }
         None
-    }
-
-    /// `.`: types the last change again, with its count or the `given` one.
-    fn redo(
-        &mut self,
-        given: Option<usize>,
-        line: &mut String,
-        cursor: &mut usize,
-        kill: &mut String,
-    ) {
-        let Some(last) = self.last.clone() else { return };
-        self.count = Some(given.unwrap_or(last.count));
-        for key in last.keys.chars() {
-            let _ = self.command(key, line, cursor, kill);
-        }
-        if !self.command {
-            line.insert_str(*cursor, &last.text);
-            *cursor += last.text.len();
-            self.escape(line, cursor);
-        }
     }
 
     /// A command with no operator: a motion, an insert or a change of the text.
@@ -234,13 +205,7 @@ impl Vi {
                 let start = repeat(count, here, |at| before(line, at).max(line_start(line, here)));
                 cut(line, cursor, kill, start, here);
             }
-            ViChangeCase => {
-                let end = chars_end(count, line, here);
-                let old = line.get(here..end).unwrap_or_default();
-                let new: String = old.chars().map(toggle_case).collect();
-                line.replace_range(here..end, &new);
-                *cursor = here + new.len();
-            }
+            ViChangeCase => change_chars(count, line, cursor, toggle_case),
             KillLine => cut(line, cursor, kill, here, line_end(line, here)),
             ViChangeEol => {
                 cut(line, cursor, kill, here, line_end(line, here));
@@ -300,15 +265,12 @@ impl Vi {
     }
 }
 
-/// `r`: changes `count` characters to `c`, with the cursor on the last one. A control key that is
-/// not text ends the command.
-fn replace_chars(c: char, count: usize, line: &mut String, cursor: &mut usize) {
-    let end = chars_end(count, line, *cursor);
-    let width = line.get(*cursor..end).map_or(0, |old| old.chars().count());
-    if !c.is_control() && width > 0 {
-        line.replace_range(*cursor..end, &c.to_string().repeat(width));
-        *cursor += c.len_utf8() * (width - 1);
-    }
+/// Changes each of the `count` characters at the cursor, and puts the cursor after them.
+fn change_chars(count: usize, line: &mut String, cursor: &mut usize, to: impl Fn(char) -> String) {
+    let range = *cursor..chars_end(count, line, *cursor);
+    let new: String = line.get(range.clone()).unwrap_or_default().chars().map(to).collect();
+    line.replace_range(range, &new);
+    *cursor += new.len();
 }
 
 /// The character in the other case.
