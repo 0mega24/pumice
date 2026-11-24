@@ -906,7 +906,7 @@ const PROMPT_COMMAND_ROWS: &[Row] = &[
     // it blocked.
     (
         "if psh.env.IN then psh.prompt { left = { '> ', { render = tostring, async = { 'sh', '-c',\n\
-         'trap \"echo T >>t; exit\" TERM; echo $$ >>p; while :; do sleep 0.05; done' } } } } end",
+         'trap \"echo T >>t; exit\" TERM; echo $$ >>p; for i in $(seq 600); do sleep 0.05; done' } } } } end",
         &[
             ("", "$ "),
             ("exec env --block-signal=TERM IN=1 \"$PSH\"\r", "> "),
@@ -918,7 +918,7 @@ const PROMPT_COMMAND_ROWS: &[Row] = &[
     // One that ignores SIGTERM is killed and reaped while the prompt waits for a key.
     (
         "psh.prompt { left = { '> ', { render = tostring, async = { 'sh', '-c',\n\
-         'trap \"\" TERM; echo $$ >>p; while :; do sleep 0.05; done' } } } }",
+         'trap \"\" TERM; echo $$ >>p; for i in $(seq 600); do sleep 0.05; done' } } } }",
         &[
             ("", "> "),
             ("until test -s p; do :; done; read x <p\r", "\r\n> "),
@@ -948,7 +948,7 @@ const PROMPT_COMMAND_ROWS: &[Row] = &[
     // The end of the shell ends the commands: `exit`, Ctrl-D and `os.exit`.
     (
         "if psh.env.IN then psh.prompt { left = { '> ', { render = tostring, async = { 'sh', '-c',\n\
-         'trap \"\" TERM; echo $$ >p; while :; do sleep 0.05; done' } } } } end",
+         'trap \"\" TERM; echo $$ >p; for i in $(seq 600); do sleep 0.05; done' } } } } end",
         &[
             ("", "$ "),
             ("IN=1 \"$PSH\"\r", "> "),
@@ -1789,7 +1789,7 @@ fn spawn_dir(config: &str) -> TempDir {
         ("bin/deaf", "echo >>d; exec sleep 30"),
         ("bin/quiet", "echo >>q; cat >/dev/null"),
         ("bin/gone", "exit 0"),
-        ("bin/stubborn", "trap '' TERM; echo $$ >>p; while :; do sleep 0.05; done"),
+        ("bin/stubborn", "trap '' TERM; echo $$ >>p; for i in $(seq 600); do sleep 0.05; done"),
         ("data/pumice/plugins/plug", "cat >/dev/null"),
     ];
     for (name, body) in scripts {
