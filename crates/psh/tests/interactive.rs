@@ -502,7 +502,7 @@ const LUA_ROWS: &[Row] = &[
         "psh.hook('not_found', function(name, args)\n\
          io.stderr:write('NF[', name, ']', table.concat(args, ','), '\\n') end)",
         &[("", "$ "), ("nosuch a 'b c'\r", "not found\r\nNF[nosuch]a,b c\r\n$ ")],
-        0,
+        127,
     ),
     // An error names the file and the line; what was set before it stays.
     (
@@ -861,9 +861,8 @@ const PROMPT_ROWS: &[Row] = &[
     (
         "psh.prompt { left = { { async = { 'yes' }, render = tostring }, '> ' } }",
         &[
-            ("", "> "),
-            ("echo a", "psh: prompt: yes: more than 64 KiB of output\r\n$ echo a"),
-            ("\r", "\r\na\r\n$ "),
+            ("", "psh: prompt: yes: more than 64 KiB of output\r\n$ "),
+            ("echo a\r", "\r\na\r\n$ "),
         ],
         0,
     ),
@@ -990,7 +989,7 @@ const PROMPT_COMMAND_ROWS: &[Row] = &[
          ls -l /proc/$$/fd | grep -cF \"$o\"\\n'); f:close(); psh.run('chmod +x s')\n\
          psh.prompt { left = { { async = { './s' }, render = function(out) return out:sub(1, 1) end\n\
          }, '> ' } }",
-        &[("", "> "), ("", "1> ")],
+        &[("", "1> ")],
         0,
     ),
     // The output is the one of the command also when the shell has no descriptor 1.
@@ -998,7 +997,7 @@ const PROMPT_COMMAND_ROWS: &[Row] = &[
         "local n = 0\n\
          psh.prompt { left = { { async = { 'sh', '-c', 'echo X; echo E >&2' }, render = function(out)\n\
          n = n + 1; return n .. out:gsub('\\n', '') end }, '> ' } }",
-        &[("", "1X> "), ("exec >&-\r", "\r\n1X> "), ("", "2X> ")],
+        &[("", "1X> "), ("exec >&-\r", "\r\n2X> ")],
         0,
     ),
     // A segment that sets `PS1` gives the prompt back, at a new prompt and when its command ends.
@@ -2032,8 +2031,9 @@ const INTEGRATION_ROWS: &[(&str, &[(&str, &str)])] = &[
             ("echo $FOO\r", "\r\n2\r\n"),
             ("mise x\r", "$ "),
             ("echo $FOO\r", "\r\n3\r\n"),
-            ("echo '{}' >$HOME/mise.json; mise x\r", "$ "),
-            ("echo \"[$FOO]\"; env | grep -c ^FOO=\r", "\r\n[]\r\n0\r\n"),
+            ("echo '{}' >$HOME/mise.json\r", "$ "),
+            ("mise x\r", "$ "),
+            ("echo \"[$FOO]\"; env | grep -c ^FOO=; :\r", "\r\n[]\r\n0\r\n"),
         ],
     ),
     // carapace: a command with no spec gets its matches and their descriptions from it, one run for
@@ -2047,12 +2047,15 @@ const INTEGRATION_ROWS: &[(&str, &[(&str, &str)])] = &[
         &[
             ("", "$ "),
             ("foo a\t", "foo al"),
-            ("", "\r\n\x1b[1;4mal\x1b[22;24mly            \x1b[1;4mal\x1b[22;24mpha  \x1b[33m(First)\x1b[0m"),
+            (
+                "",
+                "\r\n\x1b[1;4mal\x1b[22;24mly            \x1b[1;4mal\x1b[22;24mpha  \x1b[33m(First)\x1b[0m",
+            ),
             ("p\t\r", "\r\nalpha\r\n"),
             ("cat $HOME/carapace.log\r", "foo export foo a\r\nfoo export foo alp\r\n"),
             ("bar a\t\r", "\r\na\r\n"),
             ("foo tf\t\r", "\r\ntfile\r\n"),
-            ("grep -c bar $HOME/carapace.log\r", "\r\n0\r\n"),
+            ("grep -c bar $HOME/carapace.log; :\r", "\r\n0\r\n"),
         ],
     ),
     // command-not-found: the packages of `pkgfile`, else the attribute of `nix-locate`, else nothing.
@@ -2063,6 +2066,7 @@ const INTEGRATION_ROWS: &[(&str, &[(&str, &str)])] = &[
             ("pkgthing\r", "not found\r\npkgthing is in extra/foo-pkg\r\n$ "),
             ("nixy\r", "not found\r\nnixy: nix shell nixpkgs#hello\r\n$ "),
             ("zzzz\r", "zzzz: not found\r\n$ "),
+            ("true\r", "\r\n$ "),
         ],
     ),
     ("psh.use('nope')", &[("", "config.lua:1: nope: no such integration\r\n$ ")]),

@@ -695,13 +695,28 @@ pub(crate) fn run_program(
         exec_external(src, offset, program)
     };
     if replace {
-        return child(sh);
+        let status = child(sh);
+        return not_found(sh, program, status);
     }
     let group = jobs::group(sh, 0, true);
     match sys::spawn(group, || child(sh)) {
-        Ok(started) => wait_foreground(sh, src, offset, vec![started]).pop().unwrap_or(2),
+        Ok(started) => {
+            let status = wait_foreground(sh, src, offset, vec![started]).pop().unwrap_or(2);
+            not_found(sh, program, status)
+        }
         Err(err) => fork_failed(src, offset, &err),
     }
+}
+
+/// Runs the `not_found` hook, after the message, when no program matched the command.
+fn not_found(sh: &mut Shell, program: &Program, status: u8) -> u8 {
+    if status == 127 && program.path.is_none() {
+        let text = |arg: &CString| arg.to_string_lossy().into_owned();
+        let args: Vec<String> = program.argv.iter().skip(1).map(text).collect();
+        // An `os.exit` in the hook has no way out of here; the next hook or command sees it.
+        drop(lua::fire(sh, "not_found", (program.name(), args)));
+    }
+    status
 }
 
 /// The variables of the assignments before a command, by name, as they were before them.

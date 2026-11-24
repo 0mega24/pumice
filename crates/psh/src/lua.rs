@@ -65,7 +65,7 @@ local binds, hooks, busy = {}, {}, {}
 host.binds, host.hooks, host.busy = binds, hooks, busy
 local events = {
     startup = true, prompt = true, pre_exec = true, post_exec = true, cd = true,
-    history_add = true, exit = true,
+    history_add = true, exit = true, not_found = true,
 }
 host.events = events
 
@@ -102,7 +102,8 @@ psh = {
         end,
     },
     complete = function(command, spec)
-        if type(command) ~= "string" or type(spec) ~= "table" then
+        -- The one for "*" is a function that gives the spec of a command that has none.
+        if type(command) ~= "string" or type(spec) ~= (command == "*" and "function" or "table") then
             error("psh.complete: a command and a spec expected", 2)
         end
         host.specs[command] = spec
@@ -272,11 +273,14 @@ const COMPLETE: &str = include_str!("complete.lua");
 /// Loads the plugins of `psh.plugin`.
 const PLUGIN: &str = include_str!("plugin.lua");
 
-/// The integrations of `psh.use` (0016): the name, which is also the program, and the code.
-const INTEGRATIONS: [(&str, &str); 5] = [
+/// The integrations of `psh.use` (0016): the name, which is also the program (not for `command-not-found`), and the code.
+const INTEGRATIONS: [(&str, &str); 8] = [
     ("atuin", include_str!("../integrations/atuin.lua")),
+    ("carapace", include_str!("../integrations/carapace.lua")),
+    ("command-not-found", include_str!("../integrations/command-not-found.lua")),
     ("direnv", include_str!("../integrations/direnv.lua")),
     ("fzf", include_str!("../integrations/fzf.lua")),
+    ("mise", include_str!("../integrations/mise.lua")),
     ("starship", include_str!("../integrations/starship.lua")),
     ("zoxide", include_str!("../integrations/zoxide.lua")),
 ];

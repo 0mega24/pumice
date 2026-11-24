@@ -133,7 +133,7 @@ function psh.use(name)
     local ok, code = host.call("integration", name)
     if not (ok and code) then
         error(tostring(name) .. ": no such integration", 2)
-    elseif select(2, host.call("program", name)) then
+    elseif name == "command-not-found" or select(2, host.call("program", name)) then
         report(start({ name = name, code = code, requires = {} }))
     end
 end
