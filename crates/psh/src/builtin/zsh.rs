@@ -69,10 +69,16 @@ pub(super) fn print(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u
         if index > 0 && !has(b'l') {
             out.push(b' ');
         }
-        let text = if has(b'P') { promptfmt::expand(sh, string) } else { string.clone() };
-        if has(b'r') {
-            out.extend_from_slice(&text);
-        } else if unescape(&text, &mut out, true) {
+        // The escapes are made before the prompt escapes, so that `\045n` is `%n`.
+        let mut text = Vec::new();
+        let stop = if has(b'r') {
+            text.extend_from_slice(string);
+            false
+        } else {
+            unescape(string, &mut text, true)
+        };
+        out.extend_from_slice(&if has(b'P') { promptfmt::expand(sh, &text) } else { text });
+        if stop {
             return write_out(src, offset, "print", &out);
         }
         if has(b'l') {
