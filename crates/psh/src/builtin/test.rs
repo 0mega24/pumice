@@ -262,11 +262,10 @@ pub(crate) fn conditional(
             let found = found.ok_or_else(|| fail("bad regular expression"))?;
             let matched = !found.is_empty();
             let name = b"BASH_REMATCH";
-            let mut stored = sh.make_array(name, false);
-            for (index, group) in found.into_iter().enumerate() {
-                stored = stored.and(sh.set_element(name, Some(Key::Index(index)), false, group));
-            }
-            stored.map_err(|err| fail(&format!("BASH_REMATCH: {err}")))?;
+            let groups = Value::Indexed(found.into_iter().enumerate().collect());
+            // The groups are data: an integer attribute does not evaluate them.
+            sh.change(name, |var| var.value = Some(groups))
+                .map_err(|err| fail(&format!("BASH_REMATCH: {err}")))?;
             Ok(matched)
         }
         "<" | ">" | "-nt" | "-ot" | "-ef" => {

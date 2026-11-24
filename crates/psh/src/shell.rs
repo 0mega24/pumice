@@ -329,7 +329,7 @@ impl Shell {
     }
 
     /// Sets the element `key` of the variable `name`; with no key, as [`Self::set_var`]. Each value
-    /// comes through here: an integer variable gets the result of the expression, and `append` adds
+    /// that the attributes apply to comes through here: an integer variable gets the result of the expression, and `append` adds
     /// to the old value.
     pub(crate) fn set_element(
         &mut self,
@@ -397,7 +397,11 @@ impl Shell {
         })
     }
 
-    fn change(&mut self, name: &[u8], set: impl FnOnce(&mut Var)) -> Result<(), Refused> {
+    pub(crate) fn change(
+        &mut self,
+        name: &[u8],
+        set: impl FnOnce(&mut Var),
+    ) -> Result<(), Refused> {
         let exported = self.options.allexport;
         if let Some(var) = self.vars.get_mut(name) {
             if var.readonly {
