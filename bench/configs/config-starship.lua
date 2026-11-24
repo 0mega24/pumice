@@ -1,0 +1,1 @@
+psh.use("starship")

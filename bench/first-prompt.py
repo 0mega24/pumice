@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Time from the start of an interactive shell to its first drawn prompt, in a pseudo-terminal.
 
-usage: first-prompt.py RUNS PSH   prints `shell<TAB>mean ms<TAB>sd ms` for psh, zsh and fish.
+usage: first-prompt.py RUNS PSH   prints `shell<TAB>mean ms<TAB>sd ms` for psh, zsh and fish, and for psh and
+zsh with only starship (`psh+starship`, `zsh+starship`).
 Each shell runs with its reference config (bench/configs) in a scratch HOME. The prompt of every
 config ends in `READY> `: that text on the terminal stops the clock. A first, unmeasured run lets
 the shell write its caches (the zsh completion dump), as a daily shell has them.
@@ -18,6 +19,16 @@ def setup(name, home):
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copy(os.path.join(CONFIGS, src), dst)
 
+    if name.endswith("+starship"):
+        # Only starship, with the same starship.toml: its prompt ends in the marker too.
+        put("starship.toml", f"{home}/starship.toml")
+        env = {"STARSHIP_CONFIG": f"{home}/starship.toml"}
+        if name.startswith("psh"):
+            put("config-starship.lua", f"{home}/config/pumice/config.lua")
+            env.update(XDG_CONFIG_HOME=f"{home}/config", XDG_DATA_HOME=f"{home}/data")
+            return [PSH], env, b"\x1b[?0u"
+        put("zshrc-starship", f"{home}/.zshrc")
+        return ["zsh", "-i"], {**env, "ZDOTDIR": home}, b""
     if name == "psh":
         put("config.lua", f"{home}/config/pumice/config.lua")
         put("pshrc", f"{home}/.pshrc")
@@ -70,7 +81,7 @@ def main():
     runs, PSH = int(sys.argv[1]), sys.argv[2]
     root = tempfile.mkdtemp(prefix="first-prompt.", dir=os.environ.get("TMPDIR", "/tmp"))
     try:
-        for name in ("psh", "zsh", "fish"):
+        for name in ("psh", "zsh", "fish", "psh+starship", "zsh+starship"):
             home = f"{root}/{name}"
             os.makedirs(home)
             once(name, home)

@@ -108,6 +108,7 @@ psh = {
         host.specs[command] = spec
     end,
     theme = call("theme"),
+    json = call("json"),
     abbr = function(name, text, opts)
         return check(host.call(opts and opts.anywhere and "abbr anywhere" or "abbr", name, text))
     end,
@@ -195,8 +196,9 @@ local function add(part, commands, value)
         end
     else
         local argv, render = value.async, value.render
-        local good = type(argv) == "table" and #argv > 0
-        for _, arg in ipairs(good and argv or {}) do
+        -- A function gives the list at each prompt, from the status, the jobs and the columns.
+        local good = type(argv) == "function" or type(argv) == "table" and #argv > 0
+        for _, arg in ipairs(type(argv) == "table" and argv or {}) do
             good = good and type(arg) == "string" and not arg:find("\0")
         end
         if not good then
@@ -247,7 +249,11 @@ function host.prompt(status, ended, out, code)
             end
         end
         for n, segment in ipairs(async) do
-            assert(host.call("start", n, segment.argv))
+            local argv = segment.argv
+            if type(argv) == "function" then
+                argv = argv(status, select(2, host.call("jobs")), select(2, host.call("columns")))
+            end
+            assert(host.call("start", n, argv))
         end
     end
     return text(parts.left), text(parts.right), text(parts.transient)
@@ -265,6 +271,15 @@ const COMPLETE: &str = include_str!("complete.lua");
 
 /// Loads the plugins of `psh.plugin`.
 const PLUGIN: &str = include_str!("plugin.lua");
+
+/// The integrations of `psh.use` (0016): the name, which is also the program, and the code.
+const INTEGRATIONS: [(&str, &str); 5] = [
+    ("atuin", include_str!("../integrations/atuin.lua")),
+    ("direnv", include_str!("../integrations/direnv.lua")),
+    ("fzf", include_str!("../integrations/fzf.lua")),
+    ("starship", include_str!("../integrations/starship.lua")),
+    ("zoxide", include_str!("../integrations/zoxide.lua")),
+];
 
 /// The specs of `psh.complete` that ship in psh, by command.
 const SPECS: [(&[u8], &str); 4] = [
@@ -650,6 +665,7 @@ fn call(
             found.set("name", name)?;
             found.into_lua_multi(lua)
         }
+        "integration" | "columns" | "jobs" | "json" => info(sh, lua, op, key),
         "program" => {
             let found = search(sh, &text(lua, key)?).is_some_and(|path| sys::is_executable(&path));
             found.into_lua_multi(lua)
@@ -679,6 +695,28 @@ fn call(
         },
         "set opt" => set_option(sh, lua, &text(lua, key)?, value),
         _ => set_variable(sh, lua, &text(lua, key)?, value, op == "set env"),
+    }
+}
+
+/// The reads of `psh.use`, `psh.json` and the prompt of an integration: the code of an integration, the
+/// columns of the terminal, the number of jobs, and a JSON text as a table and the names of its nulls.
+fn info(sh: &Shell, lua: &Lua, op: &str, key: Value) -> Result<MultiValue> {
+    match op {
+        "integration" => {
+            let name = text(lua, key)?;
+            let found = INTEGRATIONS.iter().find(|one| one.0.as_bytes() == name);
+            found.map(|one| one.1).into_lua_multi(lua)
+        }
+        "columns" => psh_editor::size().0.into_lua_multi(lua),
+        "jobs" => sh.jobs.len().into_lua_multi(lua),
+        _ => {
+            let json: serde_json::Value =
+                serde_json::from_slice(&text(lua, key)?).map_err(Error::external)?;
+            // A null is no key of the table, so the names of the null ones come after it.
+            let nulls = json.as_object().into_iter().flatten().filter(|pair| pair.1.is_null());
+            let nulls: Vec<_> = nulls.map(|pair| pair.0.as_str()).collect();
+            (helper::from_json(lua, &json).map_err(Error::runtime)?, nulls).into_lua_multi(lua)
+        }
     }
 }
 

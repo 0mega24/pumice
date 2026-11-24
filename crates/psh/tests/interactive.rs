@@ -1860,6 +1860,159 @@ fn spawn_rows() {
     }
 }
 
+/// Fake programs of the integrations (0016): each logs its arguments in `$HOME/<name>.log`.
+fn integration_dir(config: &str) -> TempDir {
+    let dir = TempDir::new();
+    fs::create_dir_all(dir.0.join("zdir")).expect("folder");
+    let scripts = [
+        (
+            "bin/starship",
+            r#"case "$*" in *--right*) echo "$*" >"$HOME/right.log"; echo R;; *) echo "S[$*]";; esac"#,
+        ),
+        (
+            "bin/zoxide",
+            r#"echo "$*" >>"$HOME/zoxide.log"; test "$1" = query && echo "$HOME/zdir"; exit 0"#,
+        ),
+        (
+            "bin/fzf",
+            r#"test -n "$FZF_FAKE_CANCEL" && exit 130
+               if test -t 0; then echo "file one"; else head -n 1; fi"#,
+        ),
+        (
+            "bin/direnv",
+            r#"if test -f "$HOME/direnv.json"; then echo "direnv: loading" >&2; cat "$HOME/direnv.json"; fi; exit 0"#,
+        ),
+        (
+            "bin/atuin",
+            r#"echo "$*" >>"$HOME/atuin.log"
+               case "$1" in history) test "$2" = start && echo ID7;; search) echo "echo from-atuin" >&2;; esac; exit 0"#,
+        ),
+    ];
+    for (name, body) in scripts {
+        fs::create_dir_all(dir.0.join("bin")).expect("folder");
+        let _path = dir.file(name, format!("#!/bin/sh\n{body}\n").as_bytes(), 0o755);
+    }
+    config_lua(&dir, "config", config);
+    dir
+}
+
+/// The rows of `psh.use`: the config, then the keys to type and the text that the terminal shows.
+const INTEGRATION_ROWS: &[(&str, &[(&str, &str)])] = &[
+    // starship: the prompt gets the status, the duration in ms, the jobs and the width; the right
+    // prompt is the same call with `--right`.
+    (
+        "psh.use('starship')",
+        &[
+            ("", "S[prompt --status=0 --cmd-duration=0 --jobs=0 --terminal-width=80]"),
+            ("false\r", "S[prompt --status=1 --cmd-duration="),
+            ("sleep 1\r", "--status=0 --cmd-duration=1"),
+            ("sleep 9 &\r", "--jobs=1"),
+        ],
+    ),
+    (
+        "psh.use('starship')",
+        &[
+            ("", "R"),
+            (
+                "cat right.log\r",
+                "prompt --right --status=0 --cmd-duration=0 --jobs=0 --terminal-width=80\r\n",
+            ),
+        ],
+    ),
+    // zoxide: `cd` adds the folder; `z` goes to the answer of `query`, a folder, or home.
+    (
+        "psh.use('zoxide')",
+        &[
+            ("", "$ "),
+            ("cd /\r", "$ "),
+            ("cat $HOME/zoxide.log\r", "add -- /\r\n"),
+            ("z foo\r", "$ "),
+            ("pwd; cat $HOME/zoxide.log\r", "/zdir\r\n"),
+            ("z /\r", "$ "),
+            ("pwd\r", "\r\n/\r\n"),
+            ("z\r", "$ "),
+            ("test \"$PWD\" = \"$HOME\" && echo home\r", "\r\nhome\r\n"),
+            ("zi a b\r", "$ "),
+            ("grep -c 'query -i -- a b' $HOME/zoxide.log\r", "\r\n1\r\n"),
+        ],
+    ),
+    // fzf: Ctrl-R takes the newest command, Ctrl-T a quoted name, Alt-C goes to a folder.
+    (
+        "psh.use('fzf'); psh.env.FZF_ALT_C_COMMAND = 'echo zdir'",
+        &[
+            ("echo one\r", "\r\none\r\n$ "),
+            ("echo two\r", "\r\ntwo\r\n$ "),
+            ("\x12", "$ echo two"),
+            ("\r", "\r\ntwo\r\n$ "),
+            ("echo \x14", "$ echo 'file one'"),
+            ("\r", "\r\nfile one\r\n$ "),
+            ("\x1bc", "$ "),
+            ("pwd\r", "/zdir\r\n"),
+        ],
+    ),
+    // fzf ends with no choice (Esc): the line stays.
+    (
+        "psh.use('fzf'); psh.env.FZF_FAKE_CANCEL = '1'",
+        &[("echo ab", "echo ab"), ("\x14", "$ echo ab"), ("\r", "\r\nab\r\n")],
+    ),
+    // direnv: the variables of the output are set, a null one is unset, its messages go to stderr.
+    (
+        "psh.use('direnv')",
+        &[
+            ("echo '{\"FOO\":\"bar\"}' >direnv.json\r", "direnv: loading"),
+            ("echo \"[$FOO]\"\r", "\r\n[bar]\r\n"),
+            ("echo '{\"FOO\":null}' >direnv.json\r", "$ "),
+            ("echo \"[$FOO]\"\r", "\r\n[]\r\n"),
+        ],
+    ),
+    // atuin: `start` and `end` get the command, the status and the id; Ctrl-R gives the choice.
+    (
+        "psh.use('atuin')",
+        &[
+            ("false\r", "$ "),
+            (
+                "until grep -q 'history end' atuin.log; do :; done; cat atuin.log\r",
+                "history start -- false\r\n",
+            ),
+            ("", "history end --exit 1 --duration "),
+            ("", "$ "),
+            ("\x12", "$ echo from-atuin"),
+            ("\r", "\r\nfrom-atuin\r\n"),
+        ],
+    ),
+    // The last `psh.use` owns Ctrl-R.
+    (
+        "psh.use('atuin'); psh.use('fzf')",
+        &[("echo one\r", "\r\none\r\n$ "), ("\x12", "$ echo one"), ("\r", "\r\none\r\n")],
+    ),
+    ("psh.use('nope')", &[("", "config.lua:1: nope: no such integration\r\n$ ")]),
+];
+
+#[test]
+fn integration_rows() {
+    for &(config, steps) in INTEGRATION_ROWS {
+        eprintln!("row: {config:?}");
+        let dir = integration_dir(config);
+        let mut pty = spawn_pty(&dir);
+        for &(keys, want) in steps {
+            type_(&mut pty, keys, want);
+        }
+        assert_eq!(pty.finish(), 0, "status of {config:?}");
+    }
+}
+
+/// With none of the programs on `PATH`, `psh.use` gives no message and the prompt stays.
+#[test]
+fn integrations_do_nothing_without_their_program() {
+    let names = ["starship", "zoxide", "fzf", "direnv", "atuin"];
+    let dir = TempDir::new();
+    config_lua(&dir, "config", &names.map(|name| format!("psh.use('{name}')\n")).concat());
+    let mut pty = Pty::start_as(&dir, PSH, &[("PATH", "/nonexistent")]);
+    assert_eq!(pty.expect("$ "), "");
+    type_(&mut pty, "echo ok\r", "\r\nok\r\n$ ");
+    assert_eq!(pty.finish(), 0);
+}
+
 /// Waits until the helper has made the file `name`: then its call waits, and Ctrl-C ends the call.
 fn ready(dir: &TempDir, name: &str) {
     let found = (0..500).any(|_| {
