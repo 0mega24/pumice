@@ -16,4 +16,4 @@ t 'for ((;;)); do break; done'
 t 'let 1'
 t 'test -v n'
 t 'test -o noglob'
-echo $((n + -1)) $((- -n))
+p=+5; echo $((n + -1)) $((- -n)) $((p + 1))

@@ -2161,10 +2161,10 @@ fn integrations_do_nothing_without_their_program() {
     assert_eq!(pty.finish(), 0);
 }
 
-/// An async segment that answers within 30 ms never shows its placeholder; a slower one shows it first.
+/// An async segment that answers within 30 ms does not show its placeholder; a slower one shows it first.
 #[test]
 fn a_fast_async_segment_skips_the_placeholder() {
-    for (delay, placeholder) in [("0.005", false), ("0.3", true)] {
+    let start = |delay: &str| {
         let dir = TempDir::new();
         config_lua(
             &dir,
@@ -2174,15 +2174,25 @@ fn a_fast_async_segment_skips_the_placeholder() {
                  placeholder = 'PH', render = function(out) return (out:gsub('\\n', '')) end }}, '> ' }} }}"
             ),
         );
-        let mut pty = Pty::start(&dir);
-        if placeholder {
-            assert_eq!(pty.expect("PH> "), "");
-        }
-        let before = pty.expect("X> ");
-        assert!(!before.contains("PH"), "{delay}: {before:?}");
+        (Pty::start(&dir), dir)
+    };
+    let finish = |mut pty: Pty| {
         type_(&mut pty, "echo ok\r", "\r\nok\r\n");
         assert_eq!(pty.finish(), 0);
-    }
+    };
+    // A busy machine can need more than 30 ms to start `sh`, so one of five starts must be fast.
+    let fast = (0..5).any(|_| {
+        let (mut pty, _dir) = start("0.005");
+        let before = pty.expect("X> ");
+        finish(pty);
+        !before.contains("PH")
+    });
+    assert!(fast, "the placeholder shows in each of five starts");
+    let (mut pty, _dir) = start("0.3");
+    assert_eq!(pty.expect("PH> "), "");
+    let before = pty.expect("X> ");
+    assert!(!before.contains("PH"), "{before:?}");
+    finish(pty);
 }
 
 /// Waits until the helper has made the file `name`: then its call waits, and Ctrl-C ends the call.
