@@ -11,10 +11,10 @@ rm -rf "$run"
 mkdir "$run"
 (
     cd "$run" || exit 1
-    env PSH_POSIX_CASE="own/$2" "$limit_bin" "$limit" "$psh" "$src" >"$run.out" 2>"$run.err" </dev/null
+    env PSH_POSIX_CASE="$odir/$2" "$limit_bin" "$limit" "$psh" "$src" >"$run.out" 2>"$run.err" </dev/null
     echo $? >"$run.ec"
 )
-reap "own/$2"
+reap "$odir/$2"
 good=1
 [ "$(cat "$run.ec")" = "$want_ec" ] || good=0
 cmp -s "$base.out" "$run.out" || good=0

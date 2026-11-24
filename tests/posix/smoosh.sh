@@ -36,9 +36,9 @@ smoosh_one() {
         cd "$tdir" || exit 1
         TEST_SHELL=tsut
         export TEST_SHELL
-        env PSH_POSIX_CASE="smoosh/$2" "$limit_bin" "$limit" "$1" "$src" >"$tdir.out" 2>"$tdir.err" </dev/null
+        env PSH_POSIX_CASE="$sdir/$2" "$limit_bin" "$limit" "$1" "$src" >"$tdir.out" 2>"$tdir.err" </dev/null
         echo $? >"$tdir.ec"
-        reap "smoosh/$2"
+        reap "$sdir/$2"
     )
     rm -rf "$tdir"
     [ "$(cat "$tdir.ec")" = "$want_ec" ] || return 1

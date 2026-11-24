@@ -9,9 +9,9 @@ if grep -q %REQUIRETTY% "$tst"; then
 fi
 start=$(date +%s)
 . "${0%/*}/reap.sh"
-env PSH_POSIX_CASE="yash/$tst" timeout --foreground -k 2 900 "$@" </dev/null >/dev/null 2>&1
+env PSH_POSIX_CASE="$ydir/$tst" timeout --foreground -k 2 900 "$@" </dev/null >/dev/null 2>&1
 rc=$?
-reap "yash/$tst"
+reap "$ydir/$tst"
 # Tells which tests hold the run up; 124 is the timeout.
 took=$(($(date +%s) - start))
 [ "$took" -lt 20 ] || echo "slow: yash $tst ${took}s exit $rc" >&2
