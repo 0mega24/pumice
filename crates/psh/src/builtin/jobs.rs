@@ -56,12 +56,16 @@ pub(crate) fn group(sh: &Shell, first: i32, foreground: bool) -> Option<sys::Gro
 
 /// Adds a job and gives its index. A job in the `background` becomes the current job.
 pub(crate) fn add(sh: &mut Shell, pids: &[i32], text: String, background: bool) -> usize {
+    // The kernel gave these pids to new processes.
+    for pid in pids {
+        sh.reported.remove(pid);
+    }
     // One of the first `len + 1` numbers is free.
     let number = (1..=sh.jobs.len() + 1).find(|&n| sh.jobs.iter().all(|job| job.number != n));
     let number = number.unwrap_or(0);
     let pgid = pids.first().copied().unwrap_or(0);
     let procs = pids.iter().map(|&pid| (pid, None)).collect();
-    sh.jobs.push(Job { number, pgid, procs, changed: false, text });
+    sh.jobs.push(Job { number, pgid, procs, changed: false, waited: false, text });
     if background {
         make_current(sh, number);
     }
@@ -131,7 +135,10 @@ pub(crate) fn notify(sh: &mut Shell) {
     update(sh);
     let changed: Vec<usize> =
         sh.jobs.iter().enumerate().filter(|(_, job)| job.changed).map(|(i, _)| i).collect();
-    let done = changed.iter().filter_map(|&index| sh.jobs.get(index)).filter(|job| ended(job));
+    let done = changed
+        .iter()
+        .filter_map(|&index| sh.jobs.get(index))
+        .filter(|job| ended(job) && !job.waited);
     sh.reported.extend(done.flat_map(|job| &job.procs).filter_map(|&(pid, c)| Some((pid, c?))));
     let text = show(sh, &changed, None);
     drop(std::io::stderr().write_all(&text));
@@ -383,13 +390,16 @@ pub(super) fn wait(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
             // An unknown pid counts as a process that exited with 127 (XCU `wait`).
             let found = sh.jobs.iter().position(|job| job.procs.iter().any(|&(p, _)| p == pid));
             let Some(index) = found else {
-                status = sh.reported.get(&pid).map_or(127, |&change| change.status());
+                status = sh.reported.remove(&pid).map_or(127, Change::status);
                 continue;
             };
             (index, Some(pid))
         };
         if let ControlFlow::Break(signal) = wait_job(sh, index)? {
             return Ok(signal);
+        }
+        if let Some(job) = sh.jobs.get_mut(index) {
+            job.waited = ended(job);
         }
         let procs = sh.jobs.get(index).map_or(&[][..], |job| job.procs.as_slice());
         let change = match pid {

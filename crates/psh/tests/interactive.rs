@@ -257,6 +257,19 @@ const ROWS: &[Row] = &[
     ),
     // `!` in PS1 is the number of the line, `!!` a `!`.
     ("PS1='!:!!> '", &[("", "1:!> "), ("echo\r", "2:!> ")], 0),
+    // `wait` gives the status of a reported job once; a pid that was waited for is not known
+    // after the report either (XCU `wait`).
+    (
+        "",
+        &[
+            ("(exit 7) & p=$!\rsleep .2\r", "Done(7)"),
+            ("wait $p; echo a$?; wait $p; echo b$?\r", "a7\r\nb127\r\n"),
+            ("(exit 8) & p=$!; wait $p; echo c$?\r", "c8\r\n"),
+            ("", "Done(8)"),
+            ("wait $p; echo d$?\r", "d127\r\n"),
+        ],
+        0,
+    ),
     // A shell with job control takes the terminal without a stop, and ignores SIGTSTP. The shell in
     // the shell is in a group that can stop.
     (

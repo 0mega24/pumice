@@ -124,6 +124,9 @@ pub(crate) struct Job {
     /// The state changed, and the shell has not reported it yet.
     pub(crate) changed: bool,
 
+    /// `wait` gave the status, so its processes are no longer known after the report (XCU `wait`).
+    pub(crate) waited: bool,
+
     /// The command text, as `jobs` shows it.
     pub(crate) text: String,
 }
