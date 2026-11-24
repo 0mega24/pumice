@@ -45,7 +45,7 @@ pub(crate) fn expand(sh: &Shell, text: &[u8]) -> Vec<u8> {
             b'/' | b'd' => pwd.clone(),
             // A path with one part keeps its leading `/`, as in zsh.
             b'c' if tilde.starts_with(b"/")
-                && tilde.iter().filter(|&&b| b == b'/').count() == 1 =>
+                && tilde.iter().copied().filter(|&b| b == b'/').count() == 1 =>
             {
                 tilde.clone()
             }

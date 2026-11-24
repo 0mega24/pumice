@@ -666,7 +666,7 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     result
 }
 
-/// AUTO_CD: a line of one word that names no command and is a folder (before `not_found`).
+/// `AUTO_CD`: a line of one word that names no command and is a folder (before `not_found`).
 fn auto_cd(sh: &Shell, argv: &[Vec<u8>], program: &Program) -> bool {
     let [name] = argv else { return false };
     sh.options.autocd

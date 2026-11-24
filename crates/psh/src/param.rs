@@ -135,7 +135,7 @@ fn values<'a>(sh: &'a Shell, param: &Parameter, key: Option<&Key>) -> Vec<Cow<'a
     }
     if keys {
         let pairs = value.keys().into_iter().zip(value.values());
-        return pairs.flat_map(|(key, value)| [Cow::from(key), Cow::from(value)]).collect();
+        return pairs.flat_map(|(k, v)| [Cow::from(k), Cow::from(v)]).collect();
     }
     value.values().into_iter().map(Cow::from).collect()
 }
@@ -164,7 +164,13 @@ fn apply_flags<'a>(flags: &[ParamFlag], mut values: Vec<Cow<'a, [u8]>>) -> Vec<C
             ParamFlag::Lower => <[u8]>::to_ascii_lowercase,
             ParamFlag::Quote => quote_for_input,
             ParamFlag::Unquote => unquote,
-            _ => continue,
+            ParamFlag::Join(_)
+            | ParamFlag::Split(_)
+            | ParamFlag::Keys
+            | ParamFlag::Values
+            | ParamFlag::Each => {
+                continue;
+            }
         };
         values = values.iter().map(|value| Cow::Owned(change(value))).collect();
     }

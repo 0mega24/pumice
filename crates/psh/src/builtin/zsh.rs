@@ -25,13 +25,13 @@ const ZSH: &[(&str, &str, bool)] = &[
 /// The row for `name`, as zsh reads it: no case, no `_`, and a `no` prefix inverts the option.
 /// Gives the `set -o` name and whether turning the option on turns that one off.
 fn lookup(name: &[u8]) -> Option<(&'static str, bool)> {
-    let name: String =
+    let plain: String =
         name.iter().filter(|&&b| b != b'_').map(|b| char::from(b.to_ascii_lowercase())).collect();
-    let find = |name: &str| ZSH.iter().find(|row| row.0 == name);
-    if let Some(&(_, opt, inverted)) = find(&name) {
+    let find = |wanted: &str| ZSH.iter().find(|row| row.0 == wanted);
+    if let Some(&(_, opt, inverted)) = find(&plain) {
         return Some((opt, inverted));
     }
-    let &(_, opt, inverted) = find(name.strip_prefix("no")?)?;
+    let &(_, opt, inverted) = find(plain.strip_prefix("no")?)?;
     Some((opt, !inverted))
 }
 
@@ -40,7 +40,7 @@ pub(super) fn setopt(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>],
     let command = if on { "setopt" } else { "unsetopt" };
     if args.is_empty() {
         let names = ZSH.iter().filter(|row| sh.options.is_on(row.1) != row.2).map(|row| row.0);
-        let list: String = names.map(|name| format!("{name}\n")).collect();
+        let list: String = names.flat_map(|name| [name, "\n"]).collect();
         return if on { write_out(src, offset, command, list.as_bytes()) } else { 0 };
     }
     let mut status = 0;
