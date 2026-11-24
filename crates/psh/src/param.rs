@@ -200,8 +200,9 @@ fn quote_for_input(value: &[u8]) -> Vec<u8> {
         quote(value, &mut out);
         return out;
     }
-    for &b in value {
-        if b"#$^*()|{}[]`?<>;&\"'\\ ".contains(&b) {
+    // `~` and `=` are special at the start of a word only.
+    for (index, &b) in value.iter().enumerate() {
+        if b"#$^*()|{}[]`?<>;&\"'\\ ".contains(&b) || (index == 0 && b"~=".contains(&b)) {
             out.push(b'\\');
         }
         out.push(b);
