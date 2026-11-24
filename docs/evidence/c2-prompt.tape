@@ -31,7 +31,8 @@ Type "cat -n config/pumice/config.lua" Sleep 300ms Enter Sleep 800ms
 Type "env -u PS1 psh" Sleep 300ms Enter
 
 # The placeholder is drawn at once; the text of the async segment comes with no key typed.
-Sleep 2500ms
+Sleep 500ms
+Sleep 2s
 
 # After Enter the line has the transient prompt; the next prompt shows the status.
 Type "echo hello" Sleep 800ms Enter Sleep 1800ms
