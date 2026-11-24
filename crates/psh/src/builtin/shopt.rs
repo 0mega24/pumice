@@ -28,15 +28,15 @@ pub(super) fn shopt(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
             continue;
         };
         let on = sh.options.is_on(name.as_bytes());
-        let named = !operands.is_empty();
-        if named && (set || unset) {
+        let given = !operands.is_empty();
+        if given && (set || unset) {
             sh.options.set_named(name.as_bytes(), set);
             continue;
         }
-        if !named && ((set && !on) || (unset && on)) {
+        if !given && ((set && !on) || (unset && on)) {
             continue;
         }
-        status = status.max(u8::from(named && !on));
+        status = status.max(u8::from(given && !on));
         if letters.contains(&b'q') {
             continue;
         }

@@ -41,6 +41,8 @@ l2 array/068
 # B2: `(( ))` and `for (( ; ; ))`.
 l2 assign-extended/019
 # B3: brace expansion.
+l2 globstar/002
+l2 globstar/003
 l2 array-sparse/013
 l2 array-sparse/017
 l2 array-sparse/018
@@ -51,6 +53,13 @@ l2 array-sparse/031
 l2 array/053
 l2 assign-extended/012
 l2 assign-extended/021
+# Not in Z1: `failglob`.
+l2 glob-bash/002
+l2 glob-bash/003
+l2 glob-bash/004
+l2 glob-bash/007
+# 0034: `**/` recurses with `globstar` off too, as in zsh.
+l2 globstar/001
 # B3: `${a[@]:offset:length}`.
 l2 array-sparse/020
 l2 array-sparse/021

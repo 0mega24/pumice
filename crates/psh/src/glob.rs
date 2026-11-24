@@ -37,16 +37,16 @@ impl Qualifiers {
                 b'.' | b'/' | b'@' | b'*' => found.kind = Some(c),
                 b'N' => found.null = true,
                 b'o' | b'O' => match rest.split_first() {
-                    Some((&key @ (b'n' | b'm' | b'L'), tail)) => {
+                    Some((&key @ (b'n' | b'm' | b'L'), after)) => {
                         found.order = Some((key, c == b'O'));
-                        rest = tail;
+                        rest = after;
                     }
                     _ => return Err("bad sort key".to_owned()),
                 },
                 b'[' => {
                     let end = rest.iter().position(|&b| b == b']').ok_or("missing `]`")?;
-                    let text = String::from_utf8_lossy(rest.get(..end).unwrap_or_default());
-                    let numbers: Result<Vec<i64>, _> = text.split(',').map(str::parse).collect();
+                    let digits = String::from_utf8_lossy(rest.get(..end).unwrap_or_default());
+                    let numbers: Result<Vec<i64>, _> = digits.split(',').map(str::parse).collect();
                     found.range = match numbers.as_deref() {
                         Ok(&[n]) => Some((n, n)),
                         Ok(&[n, m]) => Some((n, m)),

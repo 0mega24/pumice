@@ -45,7 +45,7 @@ exists and passes. Workers replace `-` with the test path.
 | M3 | Integrations: starship, zoxide, fzf, direnv, atuin, mise, carapace, command-not-found | `crates/psh/tests/interactive.rs`: `integration_rows` (fake programs on `PATH`: starship arguments, right prompt, zoxide `add`/`z`/`zi`, fzf Ctrl-R/Ctrl-T/Alt-C and Esc, direnv set and unset, atuin `start`/`end`/Ctrl-R, last `psh.use` owns Ctrl-R, unknown name; mise at load, `cd` and `mise` commands with the old value put back; carapace matches, with a spec none, with no match the files; `pkgfile` and `nix-locate` hints), `a_fast_async_segment_skips_the_placeholder` (30 ms wait of the async segments), `integrations_do_nothing_without_their_program` |
 | M3 | Self-documenting functions (`## name: text`) can be listed | `tests/posix/ext/doc.sh` |
 | M4 | L2 bash features of 0008 | B1 (arrays, `local`, `declare`, `source`): `make l2` slice B1 (`tests/l2/must-pass.txt`, reasons in `tests/l2/skip.txt`); `tests/posix/ext/` `array`, `array-posix` (off in posix mode), `assoc`, `declare`, `local`, `source`. B2 and B3: - |
-| M4 | L3 zsh features of 0008 | - |
+| M4 | L3 zsh features of 0008 | Z1 (`**/`, glob qualifiers, `shopt` glob options): `make l3` cases `tests/l3/glob/` (recorded from zsh); `make l2` files `glob-bash` and `globstar` (`tests/l2/must-pass.txt`, reasons in `tests/l2/skip.txt`); `tests/posix/ext/` `shopt`, `glob-posix` (off in posix mode); `crates/psh/src/glob/tests.rs`. |
 | M4 | Compat corpus: nvm.sh, bash-completion, asdf, sdkman, conda hook | - |
 | M5 | `--agent` defaults, JSON errors, trace | - |
 | M5 | Limits: run timeout, command timeout, output cap, rlimits | - |
