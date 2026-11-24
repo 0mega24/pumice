@@ -243,6 +243,49 @@ fn decode(
     }
 }
 
+/// What a key is, after the bindings of the user.
+enum Pressed {
+    /// Not bound: the tables decide.
+    Plain(Key),
+
+    /// Bound to an action.
+    Action(Action),
+
+    /// Bound to a function, which ran and may have changed the line; the line is drawn again.
+    Called,
+
+    /// The function asked to end the line: the shell ends or discards it.
+    Leave,
+}
+
+/// Looks `key` up in the bindings of the user and runs the function of a binding. The function runs
+/// on a fresh line with the terminal in its old mode, so that it can run a full-screen program; the
+/// caller draws the prompt again.
+fn press(
+    screen: &mut Screen,
+    session: &mut Session<'_>,
+    raw: &Raw,
+    key: Key,
+    (line, cursor): (&mut String, &mut usize),
+) -> io::Result<Pressed> {
+    let Key::Seq(bytes) = &key else {
+        return Ok(Pressed::Plain(key));
+    };
+    match session.host.bound(bytes) {
+        None => Ok(Pressed::Plain(key)),
+        Some(Bound::Action(action)) => Ok(Pressed::Action(action)),
+        Some(Bound::Function) => {
+            screen.finish(b"\n")?;
+            if !raw.suspend(|| session.host.call(bytes, line, cursor))? {
+                return Ok(Pressed::Leave);
+            }
+            *screen = Screen::default();
+            show(screen, session, line, *cursor)?;
+            Ok(Pressed::Called)
+        }
+    }
+}
+
 /// Edits `line` after the prompt until Enter, Ctrl-C or Ctrl-D on an empty line.
 fn edit(
     screen: &mut Screen,
@@ -263,25 +306,15 @@ fn edit(
     // The place in `history` (its length: none) and the line being typed, which Down gives back.
     let (mut at, mut draft) = (history.len(), String::new());
     loop {
-        let key = match pending.take() {
-            Some(key) => key,
-            None => next_key(screen, session.prompt, line, *cursor)?,
-        };
-        let action = match key {
-            Key::Seq(ref bytes) if let Some(bound) = session.host.bound(bytes) => match bound {
-                Bound::Action(action) => Some(action),
-                Bound::Function => {
-                    screen.finish(b"\n")?;
-                    if !raw.suspend(|| session.host.call(bytes, line, cursor))? {
-                        return Ok(Input::Interrupt);
-                    }
-                    // The function may have drawn on the screen.
-                    *screen = Screen::default();
-                    show(screen, session, line, *cursor)?;
-                    continue;
-                }
-            },
-            key => decode(key, vi.as_deref_mut(), &mut pending, (line, cursor), kill),
+        let key =
+            pending.take().map_or_else(|| next_key(screen, session.prompt, line, *cursor), Ok)?;
+        let action = match press(screen, session, raw, key, (line, cursor))? {
+            Pressed::Plain(key) => {
+                decode(key, vi.as_deref_mut(), &mut pending, (line, cursor), kill)
+            }
+            Pressed::Action(action) => Some(action),
+            Pressed::Called => continue,
+            Pressed::Leave => return Ok(Input::Interrupt),
         };
         let hint = if session.styled { hint(history, line, *cursor) } else { "" };
         let tabbed = std::mem::take(&mut listing);

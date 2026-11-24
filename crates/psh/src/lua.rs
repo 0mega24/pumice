@@ -162,11 +162,12 @@ pub(crate) fn fire(
     event: &str,
     args: impl IntoLuaMulti,
 ) -> std::result::Result<bool, Flow> {
-    let Some(lua) = sh.lua.clone() else {
-        return Ok(true);
-    };
-    let has = lua.named_registry_value::<Table>(HOST).and_then(|host| host.get::<Table>("hooks"));
-    if !has.and_then(|hooks| hooks.contains_key(event)).unwrap_or(false) {
+    let hooked = sh.lua.as_ref().is_some_and(|lua| {
+        let hooks =
+            lua.named_registry_value::<Table>(HOST).and_then(|host| host.get::<Table>("hooks"));
+        hooks.and_then(|hooks| hooks.contains_key(event)).unwrap_or(false)
+    });
+    if !hooked {
         return Ok(true);
     }
     let leave = Cell::new(None);
@@ -190,10 +191,13 @@ pub(crate) fn bound(sh: &Shell, key: &[u8]) -> Option<Bound> {
     let lua = sh.lua.as_ref()?;
     let host: Table = lua.named_registry_value(HOST).ok()?;
     let binds: Table = host.get("binds").ok()?;
-    match binds.raw_get::<Value>(lua.create_string(key).ok()?).ok()? {
-        Value::Function(_) => Some(Bound::Function),
-        Value::String(name) => Action::named(&name.to_str().ok()?).map(Bound::Action),
-        _ => None,
+    let bound: Value = binds.raw_get(lua.create_string(key).ok()?).ok()?;
+    if let Value::Function(_) = bound {
+        Some(Bound::Function)
+    } else if let Value::String(name) = bound {
+        Action::named(&name.to_str().ok()?).map(Bound::Action)
+    } else {
+        None
     }
 }
 
@@ -217,15 +221,13 @@ pub(crate) fn edit(
         *cursor = (0..=at).rev().find(|&i| line.is_char_boundary(i)).unwrap_or(0);
         Ok(())
     });
-    match leave.take() {
-        Some(flow) => Err(flow),
-        None => {
-            if let Err(err) = result {
-                report("bind", &err);
-            }
-            Ok(())
-        }
+    if let Some(flow) = leave.take() {
+        return Err(flow);
     }
+    if let Err(err) = result {
+        report("bind", &err);
+    }
+    Ok(())
 }
 
 /// Lua reaches the shell only through `call`, which lives as long as the scope. An entry inside an
@@ -416,17 +418,12 @@ fn bind(lua: &Lua, key: Value, action: Value) -> Result<MultiValue> {
     let name = String::from_utf8_lossy(&text(lua, key)?).into_owned();
     let bytes =
         key_bytes(&name).ok_or_else(|| Error::runtime(format_args!("{name}: no such key")))?;
-    let known = match &action {
-        Value::Function(_) => true,
-        Value::String(name) => name.to_str().is_ok_and(|name| Action::named(&name).is_some()),
-        _ => false,
-    };
+    let given =
+        if let Value::String(given) = &action { Some(given.to_string_lossy()) } else { None };
+    let known = matches!(action, Value::Function(_))
+        || given.as_deref().is_some_and(|given| Action::named(given).is_some());
     if !known {
-        let shown = if let Value::String(name) = &action {
-            name.to_string_lossy()
-        } else {
-            "a value".into()
-        };
+        let shown = given.as_deref().unwrap_or("a value");
         return Err(Error::runtime(format_args!("{shown}: no such action")));
     }
     let host: Table = lua.named_registry_value(HOST)?;
@@ -444,7 +441,7 @@ fn key_bytes(name: &str) -> Option<Vec<u8>> {
     if let Some(rest) =
         name.strip_prefix("ctrl-").and_then(letter).filter(char::is_ascii_alphabetic)
     {
-        return Some(vec![rest.to_ascii_lowercase() as u8 & 0x1f]);
+        return Some(vec![u8::try_from(rest.to_ascii_lowercase()).ok()? & 0x1f]);
     }
     let (ctrl, key) = name.strip_prefix("ctrl-").map_or((false, name), |key| (true, key));
     let code = match key {
