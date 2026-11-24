@@ -17,3 +17,5 @@ done
 x=abc; a=(x y z); set -- 1 2
 p "${x:9:1/0}" "${x: -9:1/0}" "${a[@]:99:-1}" "${a[@]:99:1/0}" "${a[@]: -9:1/0}" "${a[1]:5:1/0}" "${@:9:-1}" "${@:9:1/0}" "${*:99:-5}" 2>&1
 for e in '${x:3:1/0}' '${x:2:-2}' '${a[@]:1:-1}' '${@:1:-1}' '${a[@]:3:-1}' '${x:3:-1}' '${@:3:-1}' '${@:2:-1}'; do (eval "p \"$e\""; echo here) >/dev/null 2>&1 && echo ok || echo err; done
+# An end before the start of the text is an error, also from 0.
+v=abc; echo "<${v:0:-3}>"; (echo "${v:0:-4}"; echo not here) 2>/dev/null || echo before the start
