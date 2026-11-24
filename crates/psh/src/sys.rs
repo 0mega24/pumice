@@ -156,6 +156,11 @@ pub(crate) fn set_interactive_shell(on: bool) {
     INTERACTIVE_SHELL.store(on, Ordering::Relaxed);
 }
 
+/// True in an interactive shell and in its subshells.
+pub(crate) fn is_interactive_shell() -> bool {
+    INTERACTIVE_SHELL.load(Ordering::Relaxed)
+}
+
 /// Reads the disposition that the signal `number` had when the shell started, once. True when it
 /// was ignored.
 fn ignored_at_start(number: i32) -> bool {

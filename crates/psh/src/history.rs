@@ -6,7 +6,7 @@ use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nix::fcntl::{Flock, FlockArg, OFlag};
@@ -27,6 +27,12 @@ pub(crate) struct History {
     /// The lines of the command that the shell reads, with their newlines.
     pub(crate) pending: String,
 
+    /// Save a command that repeats the last one (`ignore_dups` off).
+    pub(crate) keep_dups: bool,
+
+    /// Save a command that starts with a space (`ignore_space` off).
+    pub(crate) keep_spaced: bool,
+
     path: Option<PathBuf>,
 
     /// Tells this session's entries from the others'.
@@ -42,24 +48,18 @@ impl History {
     /// Opens the history file of `$XDG_DATA_HOME/pumice/history`, `~/.local/share` by default,
     /// and keeps its last `HISTSIZE` entries.
     pub(crate) fn open(sh: &Shell) -> Self {
-        let var = |name: &[u8]| sh.var(name).filter(|v| !v.is_empty());
-        let data = var(b"XDG_DATA_HOME").map(|dir| PathBuf::from(OsStr::from_bytes(dir)));
-        let data = data.or_else(|| {
-            var(b"HOME").map(|home| Path::new(OsStr::from_bytes(home)).join(".local/share"))
-        });
-        let size = var(b"HISTSIZE")
-            .and_then(|n| std::str::from_utf8(n).ok()?.parse().ok())
-            .unwrap_or(DEFAULT_SIZE);
-        let dir = data.map(|data| data.join("pumice"));
+        let dir = sh.xdg_dir(b"XDG_DATA_HOME", ".local/share").map(|data| data.join("pumice"));
         let ready = dir
             .as_ref()
             .is_some_and(|dir| DirBuilder::new().recursive(true).mode(0o700).create(dir).is_ok());
         let mut history = Self {
             path: dir.filter(|_| ready).map(|dir| dir.join("history")),
             sid: format!("{}-{}", sh.pid, unix_ms()),
+            keep_dups: sh.history.keep_dups,
+            keep_spaced: sh.history.keep_spaced,
             ..Self::default()
         };
-        history.compact(size);
+        history.compact(size(sh));
         history.sync();
         history
     }
@@ -109,11 +109,13 @@ impl History {
     }
 
     /// Saves the command in `pending`, which ended with `status`, unless it is empty, starts with
-    /// a space or repeats the last one (`ignore_space`, `ignore_dups`).
+    /// a space or repeats the last one, unless the options keep those.
     pub(crate) fn add(&mut self, status: u8, took: Duration) {
         let text = std::mem::take(&mut self.pending);
         let cmd = text.trim_end_matches('\n');
-        if cmd.is_empty() || cmd.starts_with(' ') || self.cmds.last().is_some_and(|c| c == cmd) {
+        let spaced = !self.keep_spaced && cmd.starts_with(' ');
+        let dup = !self.keep_dups && self.cmds.last().is_some_and(|c| c == cmd);
+        if cmd.is_empty() || spaced || dup {
             return;
         }
         self.cmds.push(cmd.to_owned());
@@ -168,6 +170,12 @@ impl History {
     }
 }
 
+/// The entries that the file keeps: `HISTSIZE`.
+pub(crate) fn size(sh: &Shell) -> usize {
+    let size = sh.var(b"HISTSIZE").and_then(|n| std::str::from_utf8(n).ok()?.parse().ok());
+    size.unwrap_or(DEFAULT_SIZE)
+}
+
 /// The command and the session of an entry; `None` for a line that is not an entry.
 fn parse(line: &[u8]) -> Option<(String, String)> {
     let entry: Value = serde_json::from_slice(line).ok()?;
@@ -189,15 +197,13 @@ type Parser = fn(&[u8]) -> Vec<(u64, String)>;
 pub(crate) fn import(sh: &Shell, args: &[Vec<u8>]) -> Result<usize, String> {
     let var = |name: &[u8]| sh.var(name).filter(|v| !v.is_empty());
     let home = var(b"HOME").map(|home| PathBuf::from(OsStr::from_bytes(home)));
-    let data = var(b"XDG_DATA_HOME").map(|dir| PathBuf::from(OsStr::from_bytes(dir)));
     let (kind, given) = args.split_first().ok_or("usage: history import zsh|bash|fish [file]")?;
     let (parse, default): (Parser, _) = match std::str::from_utf8(kind).ok() {
         Some("zsh") => (zsh, home.map(|h| h.join(".zsh_history"))),
         Some("bash") => (bash, home.map(|h| h.join(".bash_history"))),
         Some("fish") => (
             fish,
-            data.or_else(|| home.map(|h| h.join(".local/share")))
-                .map(|d| d.join("fish/fish_history")),
+            sh.xdg_dir(b"XDG_DATA_HOME", ".local/share").map(|d| d.join("fish/fish_history")),
         ),
         _ => return Err("usage: history import zsh|bash|fish [file]".into()),
     };

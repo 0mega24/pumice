@@ -2,11 +2,12 @@
 
 use std::borrow::Cow;
 use std::collections::HashMap;
-use std::ffi::CString;
+use std::ffi::{CString, OsStr};
 use std::fmt::Display;
 use std::io::{self, Write};
 use std::os::fd::{OwnedFd, RawFd};
-use std::path::PathBuf;
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use psh_syntax::CompoundCommand;
@@ -107,6 +108,10 @@ pub(crate) struct Shell {
 
     /// The commands of an interactive shell, and the file that holds them (0011).
     pub(crate) history: History,
+
+    /// The Lua state, made when `config.lua` or `lua` first needs it. Only an interactive shell and
+    /// its subshells have one (0003).
+    pub(crate) lua: Option<mlua::Lua>,
 }
 
 /// A job: the processes of one pipeline or asynchronous list (XBD 3.204).
@@ -180,6 +185,12 @@ impl Shell {
     /// The value of the variable `name`, or `None` when it is not set.
     pub(crate) fn var(&self, name: &[u8]) -> Option<&[u8]> {
         self.vars.get(name)?.value.as_deref()
+    }
+
+    /// The folder that the variable `name` gives (`XDG_...`), or else `default` in `HOME`.
+    pub(crate) fn xdg_dir(&self, name: &[u8], default: &str) -> Option<PathBuf> {
+        let dir = |var| self.var(var).filter(|dir| !dir.is_empty()).map(OsStr::from_bytes);
+        dir(name).map(PathBuf::from).or_else(|| Some(Path::new(dir(b"HOME")?).join(default)))
     }
 
     /// Sets the variable `name` to `value`. With `set -a` the variable is exported.

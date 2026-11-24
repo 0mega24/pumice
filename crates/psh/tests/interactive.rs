@@ -10,7 +10,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 
-use common::{PSH, Pty, TempDir, run_with, stdout};
+use common::{PSH, Pty, TempDir, run_in, run_with, stderr, stdout};
 
 /// The text of `$HOME/env` (no file when empty); the steps, each the keys to type and a text
 /// that the terminal then shows; the exit status after Ctrl-D at the next prompt.
@@ -461,6 +461,174 @@ fn run_rows(rows: &[Row]) {
     }
 }
 
+/// Writes `text` as the `config.lua` of the configuration folder `config` of `dir`.
+fn config_lua(dir: &TempDir, config: &str, text: &str) {
+    fs::create_dir_all(dir.0.join(config).join("pumice")).expect("folder");
+    let _path = dir.file(&format!("{config}/pumice/config.lua"), text.as_bytes(), 0o644);
+}
+
+/// The rows of `config.lua` and the `lua` built-in: the text of `config.lua`, then as in `Row`.
+const LUA_ROWS: &[Row] = &[
+    // The variables, the environment and the aliases of the shell.
+    (
+        "psh.var.X = 'a'; psh.env.Y = 12; psh.alias('hi', 'echo alias')",
+        &[("", "$ "), ("echo $X$Y; env | grep ^[XY]=; hi\r", "\r\na12\r\nY=12\r\nalias\r\n")],
+        0,
+    ),
+    (
+        "psh.run('A=1 B=2; export B')\n\
+         psh.var.R = psh.var.A .. psh.env.B .. tostring(psh.env.A) .. tostring(psh.var.nope)\n\
+         psh.env.A = nil; psh.var.B = nil; psh.var.API = psh.api",
+        &[("", "$ "), ("echo $R.$A.$B.$API\r", "\r\n12nilnil.1..0.1.0\r\n")],
+        0,
+    ),
+    // An error names the file and the line; what was set before it stays.
+    (
+        "psh.var.A = 1\n\nerror('boom')\npsh.var.A = 2",
+        &[("", "psh: "), ("", "config.lua:3: boom\r\n$ "), ("echo a$A\r", "\r\na1\r\n")],
+        0,
+    ),
+    (
+        "psh.var.A = 1\nx = = 1",
+        &[("", "config.lua:2: unexpected symbol"), ("echo a$A\r", "a\r\n")],
+        0,
+    ),
+    ("psh.run('readonly R=1')\npsh.var.R = 2", &[("", "config.lua:2: R: is read only\r\n$ ")], 0),
+    ("psh.var['a b'] = 1", &[("", "config.lua:1: a b: not a valid name\r\n$ ")], 0),
+    ("psh.var.A = {}", &[("", "config.lua:1: error converting Lua table"), ("", "$ ")], 0),
+    ("psh.var.A = 'a\\0b'", &[("", "config.lua:1: a NUL byte in the text\r\n$ ")], 0),
+    ("\npsh.opt.nope = 1", &[("", "config.lua:2: nope: no such option\r\n$ ")], 0),
+    ("psh.opt.ignore_dups = 'no'", &[("", "config.lua:1: ignore_dups: true or false expected")], 0),
+    // `psh.run` runs in the shell and gives the status and both outputs; more than a pipe holds too.
+    (
+        "local s, o, e = psh.run('echo hi; echo err >&2; x=1; (exit 3)'); psh.var.R = s .. o .. e\n\
+         psh.var.N = #select(2, psh.run('head -c 1048576 /dev/zero'))",
+        &[("", "$ "), ("echo \"$R.$x.$N\"\r", "\r\n3hi\r\nerr\r\n.1.1048576\r\n")],
+        0,
+    ),
+    // A syntax error, a `return` and a `break` end the text only. The copies of the descriptors are
+    // not the script's, and a closed descriptor stays closed.
+    (
+        "psh.var.R = psh.run('fi') .. psh.run('return 4; echo no') .. psh.run('break')",
+        &[("", "$ "), ("echo $R\r", "\r\n240\r\n")],
+        0,
+    ),
+    (
+        "psh.var.R = psh.run('for n in 100 101 102 103; do echo x >&$n && exit 9; done 2>/dev/null')",
+        &[
+            ("", "$ "),
+            ("lua 'print(psh.run(\"echo x >&1; echo y >&2\"))' >&-\recho $R\r", "\r\n2\r\n"),
+        ],
+        0,
+    ),
+    // The `lua` built-in: the same state, its errors, an interactive subshell, a redirection.
+    (
+        "local run = psh.run; function later() return (select(2, run('echo later'))) end",
+        &[
+            ("", "$ "),
+            ("lua 'io.write(later(), psh.var.PS2, 7)'\r", "later\r\n> 7$ "),
+            ("lua 'error(\"x\")'; echo s$?\r", "\r\npsh: lua:1: x\r\ns1\r\n$ "),
+            ("lua; echo s$?\r", "lua: usage: lua chunk\r\ns2\r\n$ "),
+            ("lua 'io.write(1)' >f; echo 2 $(cat f) $(lua 'print(3)')\r", "\r\n2 1 3\r\n$ "),
+        ],
+        0,
+    ),
+    // A chunk in a chunk; the outer one goes on with the shell.
+    (
+        "",
+        &[("", "$ "), ("lua 'psh.run(\"lua psh.var.Z=5\") print(psh.var.Z + 1)'\r", "\r\n6\r\n$ ")],
+        0,
+    ),
+    // `os.exit` ends the shell on the normal path, from the prompt, from `config.lua`, under `pcall`
+    // and in shell code that Lua runs.
+    ("", &[("", "$ "), ("trap 'echo b''ye' EXIT; lua 'os.exit(3)'\r", "\r\nbye\r\n")], 3),
+    ("psh.run(\"trap 'echo bye' EXIT\"); os.exit(5)", &[("", "bye\r\n")], 5),
+    ("pcall(os.exit, false)", &[], 1),
+    ("psh.run('exit 4')", &[], 4),
+    // Ctrl-C stops a chunk that loops, in a coroutine too, and one that waits for a command.
+    (
+        "function wait() psh.run([[sh -c 'echo go >/dev/tty; exec sleep 5']]); print('no') end",
+        &[
+            ("", "$ "),
+            ("lua 'print(1 + 1) while true do end'\r", "\r\n2\r\n"),
+            ("\x03", "psh: lua:1: interrupted\r\n$ "),
+            (
+                "lua 'coroutine.wrap(function() print(2 + 2) while true do end end)()'\r",
+                "\r\n4\r\n",
+            ),
+            ("\x03", "interrupted\r\n$ "),
+            (
+                "lua 'print(3 + 3) while true do pcall(function() while true do end end) end'\r",
+                "6\r\n",
+            ),
+            ("\x03", "interrupted\r\n$ "),
+            ("lua 'wait()'\r", "go\r\n"),
+            ("\x03", "interrupted\r\n$ "),
+        ],
+        130,
+    ),
+    // The history options.
+    (
+        "psh.opt.ignore_dups = false; psh.opt.ignore_space = false; psh.opt.history_size = 7\n\
+         psh.var.R = psh.opt.history_size .. tostring(psh.opt.ignore_dups)",
+        &[
+            ("", "$ "),
+            ("echo $HISTSIZE$R\r echo a\r echo a\r", "\r\n77false\r\n"),
+            ("fc -l\r", "2\t echo a\r\n3\t echo a\r\n"),
+        ],
+        0,
+    ),
+];
+
+#[test]
+fn lua_rows() {
+    for &(config, steps, want_status) in LUA_ROWS {
+        eprintln!("row: {config:?} {steps:?}");
+        let dir = TempDir::new();
+        if !config.is_empty() {
+            config_lua(&dir, "config", config);
+        }
+        let mut pty = Pty::start(&dir);
+        for &(keys, want) in steps {
+            type_(&mut pty, keys, want);
+        }
+        assert_eq!(pty.finish(), want_status, "status of {config:?} {steps:?}");
+    }
+}
+
+/// 0003: only an interactive shell loads `config.lua`, after `~/.profile` and before the rest.
+#[test]
+fn config_lua_loads_only_in_an_interactive_shell() {
+    let dir = TempDir::new();
+    config_lua(&dir, ".config", "io.open(psh.var.HOME .. '/ran', 'w'):close()");
+    let script = dir.file("script", b":", 0o644);
+    let script = script.to_str().expect("path");
+    let rows: &[(&[&str], bool)] = &[
+        (&["-c", ":"], false),
+        (&[script], false),
+        (&["-s"], false),
+        (&["--pure", "-i", "-c", ":"], false),
+        (&["-i", "-c", ":"], true),
+    ];
+    for &(args, loads) in rows {
+        let mut psh = Command::new(PSH);
+        let _out = run_with(psh.args(args).env("HOME", &dir.0).env_remove("XDG_CONFIG_HOME"));
+        assert_eq!(dir.0.join("ran").exists(), loads, "{args:?}");
+    }
+    let out = run_in(&dir, &[], "lua 'x'");
+    assert_eq!(out.status.code(), Some(2));
+    assert!(stderr(&out).contains("lua: only in an interactive shell"), "{}", stderr(&out));
+
+    config_lua(&dir, "config", "psh.var.O = psh.var.O .. 'c'");
+    for (name, text) in [(".profile", "O=p"), ("env", "O=${O}e"), (".pshrc", "O=${O}r")] {
+        let _path = dir.file(name, text.as_bytes(), 0o644);
+    }
+    let mut login = Pty::start_as(&dir, "-psh", &[]);
+    type_(&mut login, "", "$ ");
+    type_(&mut login, "echo $O\r", "\r\npcer\r\n");
+    login.finish();
+}
+
 /// Types `keys` and waits for `want`.
 fn type_(pty: &mut Pty, keys: &str, want: &str) {
     pty.send(keys);
@@ -716,14 +884,22 @@ fn the_terminal_gets_semantic_marks_and_the_folder() {
     dumb.finish();
 }
 
-/// 0017: the time from the start of psh to its first prompt, the median of 21 starts. It is a
+/// 0017: the time from the start of psh to its first prompt, the median of 21 starts, with a
+/// `config.lua` of 50 lines: 20 variables, 25 aliases and 5 runs of shell code. It is a
 /// timing, so `make test` skips it; `make bench` runs it in release.
 #[test]
 #[ignore = "a timing that depends on the load; `make bench` runs it"]
 fn start_to_the_first_prompt() {
+    let config = (0..50).map(|n| match n {
+        0..20 => format!("psh.env.VAR{n} = 'value {n}'\n"),
+        20..45 => format!("psh.alias('alias{n}', 'ls -l {n}')\n"),
+        _ => format!("psh.run('run{n}=$(pwd)')\n"),
+    });
+    let config: String = config.collect();
     let mut times = Vec::new();
     for _ in 0..21 {
         let dir = TempDir::new();
+        config_lua(&dir, "config", &config);
         let start = std::time::Instant::now();
         let mut pty = Pty::start_as(&dir, PSH, &[("TERM", "xterm")]);
         // The answer of a terminal that has the kitty keyboard protocol, so that psh does not wait

@@ -32,13 +32,13 @@ exists and passes. Workers replace `-` with the test path.
 | M2 | OSC 133 and OSC 7 | `crates/psh/tests/interactive.rs` `the_terminal_gets_semantic_marks_and_the_folder`; the wait on one `poll`: `an_idle_prompt_does_not_wake_up`, `a_long_line_wraps_and_a_resize_draws_it_again` |
 | M3 | Transient prompt | - |
 | M3 | Async prompt segments | - |
-| M3 | Startup files and modes as in the 0003 table; `--pure` | - |
-| M3 | `.pshrc` guard: top-level `return`, `is-interactive` | - |
+| M3 | Startup files and modes as in the 0003 table; `--pure` | `crates/psh/tests/interactive.rs`: `config_lua_loads_only_in_an_interactive_shell` |
+| M3 | `.pshrc` guard: top-level `return`, `is-interactive` | `crates/psh/tests/interactive.rs`: `pshrc_stops_at_the_guard_in_a_script_and_loads_whole_when_interactive` |
 | M3 | Lua: prompt and theme | - |
 | M3 | Lua: keybinds and editor options | - |
 | M3 | Lua: hooks (`startup`, `prompt`, `pre_exec`, `post_exec`, `cd`, `history_add`, `exit`) | - |
 | M3 | Lua: commands, aliases, abbreviations, options, variables, `psh.run`, `psh.spawn` | - |
-| M3 | Lua errors print file and line; the shell continues | - |
+| M3 | Lua errors print file and line; the shell continues | `crates/psh/tests/interactive.rs`: `lua_rows` |
 | M3 | Completion specs with all fish `complete` features; file fallback | - |
 | M3 | Completion menu with descriptions | - |
 | M3 | Plugin manager: add, update, remove, list; lock file; lazy load | - |
