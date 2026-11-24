@@ -109,6 +109,36 @@
               meta.mainProgram = "psh";
             }
           );
+          mkDevShell =
+            extraPackages: extraEnv:
+            craneLib.devShell (
+              corpus
+              // extraEnv
+              // {
+                # Dev shell only: nix package builds stay hermetic and do not use the cache.
+                RUSTC_WRAPPER = "sccache";
+                checks = { inherit psh; };
+                packages =
+                  referenceShells
+                  ++ extraPackages
+                  ++ (with pkgs; [
+                    actionlint
+                    cargo-deny
+                    cargo-machete
+                    cargo-mutants
+                    cargo-nextest
+                    deadnix
+                    gnumake
+                    hyperfine
+                    nixfmt
+                    sccache
+                    statix
+                    typos
+                    zizmor
+                    zsh
+                  ]);
+              }
+            );
         in
         {
           inherit pkgs psh;
@@ -137,32 +167,20 @@
               }
             );
           };
-          devShell = craneLib.devShell (
-            corpus
-            // {
-              # Dev shell only: nix package builds stay hermetic and do not use the cache.
-              RUSTC_WRAPPER = "sccache";
-              checks = { inherit psh; };
-              packages =
-                referenceShells
-                ++ (with pkgs; [
-                  actionlint
-                  cargo-deny
-                  cargo-machete
-                  cargo-mutants
-                  cargo-nextest
-                  deadnix
-                  gnumake
-                  hyperfine
-                  nixfmt
-                  sccache
-                  statix
-                  typos
-                  zizmor
-                  zsh
-                ]);
-            }
-          );
+          devShell = mkDevShell [ ] { };
+          # The default shell plus the shells and tools that `make bench` compares against.
+          benchShell =
+            mkDevShell
+              (with pkgs; [
+                fish
+                fzf
+                python3
+                zoxide
+              ])
+              {
+                BENCH_ZSH_AUTOSUGGEST = "${pkgs.zsh-autosuggestions}/share/zsh-autosuggestions";
+                BENCH_ZSH_HIGHLIGHT = "${pkgs.zsh-syntax-highlighting}/share/zsh-syntax-highlighting";
+              };
         };
 
       all = forAll perSystem;
@@ -172,6 +190,7 @@
       checks = forAll (s: all.${s}.checks);
       devShells = forAll (s: {
         default = all.${s}.devShell;
+        bench = all.${s}.benchShell;
       });
       formatter = forAll (s: all.${s}.pkgs.nixfmt);
     };
