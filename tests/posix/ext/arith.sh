@@ -22,3 +22,6 @@ declare -i t; t='a[1] + 2'; echo $t; echo $((a[1]++ + ++a[1])) "$(( "$x" + "1" )
 # A read of an index before the start is 0.
 echo $((a[-99])) 2>&-
 echo ${a[1 ? 2 : 0]} ${a[2#10]} "${a[$((i - 2))]}"
+# The left value of a compound assignment is read before the right side.
+for o in += -= '*=' /= %= '<<=' '>>=' '&=' '^=' '|='; do i=5; eval "echo \$((i $o i++)) \$i"; done
+i=1; echo $((i += i++)); echo "$i"; echo $((i = i++)) $i $((i += (i = 5))) $i; a=(5 6); echo $((a[0] += a[0]++)) ${a[0]}
