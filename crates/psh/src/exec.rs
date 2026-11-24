@@ -9,9 +9,9 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use psh_syntax::{
-    AndOr, AndOrOp, Assignment, AssignmentValue, CaseClause, CaseTerminator, Command,
-    CompoundCommand, CompoundKind, ForClause, IfClause, List, LoopClause, Pipeline, Redirect,
-    SimpleCommand, SimpleItem, Word, WordPart,
+    AndOr, AndOrOp, ArithmeticFor, Assignment, AssignmentValue, CaseClause, CaseTerminator,
+    Command, CompoundCommand, CompoundKind, ForClause, IfClause, List, LoopClause, Pipeline,
+    Redirect, SimpleCommand, SimpleItem, Word, WordPart,
 };
 
 use crate::array::Item;
@@ -22,7 +22,7 @@ use crate::pattern::Pattern;
 use crate::shell::{
     Exec, Flow, Frame, Function, Saved, Shell, Value, child_status, is_name, report,
 };
-use crate::{array, lua, redir, script, sys};
+use crate::{arith, array, lua, redir, script, sys};
 
 /// Runs the and-or lists of `list` in order (XCU 2.9.3).
 pub(crate) fn run_list(sh: &mut Shell, src: &str, list: &List) -> Exec {
@@ -139,7 +139,9 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> E
     trap::run_pending(sh)?;
     // The other compound commands end with the status of a command inside them, which was checked.
     let checked = match pipeline.commands.as_slice() {
-        [Command::Compound(compound)] => matches!(compound.kind, CompoundKind::Subshell(_)),
+        [Command::Compound(compound)] => {
+            matches!(compound.kind, CompoundKind::Subshell(_) | CompoundKind::Arithmetic(_))
+        }
         _ => true,
     };
     if sh.options.errexit && !ignored && !sh.errexit_ignored && checked && sh.status != 0 {
@@ -261,6 +263,8 @@ fn hash_commands(sh: &mut Shell, body: &CompoundCommand) {
         CompoundKind::While(clause) | CompoundKind::Until(clause) => {
             vec![&clause.condition, &clause.body]
         }
+        CompoundKind::ArithmeticFor(clause) => vec![&clause.body],
+        CompoundKind::Arithmetic(_) => Vec::new(),
     };
     for item in lists.iter().flat_map(|list| &list.items) {
         let rest = item.and_or.rest.iter().map(|(_, pipeline)| pipeline);
@@ -366,6 +370,15 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
         CompoundKind::Until(clause) => redir::with_saved(sh, src, &redirects, false, |sh| {
             in_loop(sh, |sh| run_while(sh, src, clause, false))
         }),
+        CompoundKind::Arithmetic(text) => redir::with_saved(sh, src, &redirects, false, |sh| {
+            let value = arith::command(sh, src, offset, text)?;
+            Ok(u8::from(value.unwrap_or(0) == 0))
+        }),
+        CompoundKind::ArithmeticFor(clause) => {
+            redir::with_saved(sh, src, &redirects, false, |sh| {
+                in_loop(sh, |sh| run_arithmetic_for(sh, src, offset, clause))
+            })
+        }
     }
 }
 
@@ -458,6 +471,32 @@ fn run_for(sh: &mut Shell, src: &str, clause: &ForClause) -> Exec {
         }
     }
     Ok(status)
+}
+
+/// Runs the body while the condition is not 0; an empty one is true. The status is as for
+/// [`run_for`], or 1 when an expression is bad, which ends the loop (bash).
+fn run_arithmetic_for(sh: &mut Shell, src: &str, offset: usize, clause: &ArithmeticFor) -> Exec {
+    let ArithmeticFor { init, condition, step, body } = clause;
+    let mut status = 0;
+    let mut before = init;
+    loop {
+        if arith::command(sh, src, offset, before)?.is_none() {
+            return Ok(1);
+        }
+        before = step;
+        if !condition.trim().is_empty() {
+            match arith::command(sh, src, offset, condition)? {
+                None => return Ok(1),
+                Some(0) => return Ok(status),
+                Some(_) => {}
+            }
+        }
+        match pass(run_list(sh, src, body))? {
+            Pass::Done(done) => status = done,
+            Pass::Continue => status = 0,
+            Pass::Break => return Ok(0),
+        }
+    }
 }
 
 /// Runs the loop `run` one loop deeper, for `break` and `continue`.

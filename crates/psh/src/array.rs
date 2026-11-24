@@ -73,7 +73,7 @@ pub(crate) fn store(
     if literal {
         sh.make_array(bytes, assignment.append).map_err(|err| refused(src, assignment, &err))?;
     }
-    let mut next = length(sh, name).unwrap_or(0);
+    let mut next = length(sh, bytes).unwrap_or(0);
     for Item { key, append, value } in items {
         let key = match key {
             Some(text) => {
@@ -85,7 +85,7 @@ pub(crate) fn store(
                 }
             }
             None if !literal => None,
-            None if length(sh, name).is_none() => {
+            None if length(sh, bytes).is_none() => {
                 report(src, span.start, format_args!("{name}: an item has no key"));
                 return Ok(false);
             }
@@ -121,13 +121,20 @@ fn subscript_text(sh: &mut Shell, src: &str, word: &Word) -> Result<Vec<u8>, Flo
 }
 
 /// The index after the last element of `name`, or `None` for an associative array.
-fn length(sh: &Shell, name: &str) -> Option<usize> {
-    match sh.vars.get(name.as_bytes()).and_then(|var| var.value.as_ref()) {
+fn length(sh: &Shell, name: &[u8]) -> Option<usize> {
+    match sh.vars.get(name).and_then(|var| var.value.as_ref()) {
         Some(Value::Assoc(_)) => None,
         Some(Value::Indexed(items)) => Some(items.last_key_value().map_or(0, |(last, _)| last + 1)),
         Some(Value::Scalar(_)) => Some(1),
         None => Some(0),
     }
+}
+
+/// The element `index` of the array `name`; a negative one counts from the end. The expression of
+/// the index can change the array, so it is evaluated before.
+pub(crate) fn index_key(sh: &Shell, name: &[u8], index: i64) -> Option<Key> {
+    let from_end = || length(sh, name)?.checked_sub(usize::try_from(index.unsigned_abs()).ok()?);
+    usize::try_from(index).ok().or_else(from_end).map(Key::Index)
 }
 
 /// The key for the expanded subscript `text`: an expression, or text for an associative array.
@@ -138,17 +145,14 @@ fn resolve(
     name: &str,
     text: Vec<u8>,
 ) -> Result<Option<Key>, Flow> {
-    let key = if length(sh, name).is_none() {
+    let key = if length(sh, name.as_bytes()).is_none() {
         (!text.is_empty()).then_some(Key::Name(text))
     } else {
         let index = arith::integer(sh, &text).map_err(|message| {
             report(src, offset, message);
             Flow::Fatal(2)
         })?;
-        // The expression can change the array.
-        let from_end =
-            || length(sh, name)?.checked_sub(usize::try_from(index.unsigned_abs()).ok()?);
-        usize::try_from(index).ok().or_else(from_end).map(Key::Index)
+        index_key(sh, name.as_bytes(), index)
     };
     if key.is_none() {
         report(src, offset, format_args!("{name}: bad array subscript"));

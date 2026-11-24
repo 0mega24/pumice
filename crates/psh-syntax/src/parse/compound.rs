@@ -3,12 +3,14 @@ use crate::parse::lexer::{Op, PResult, Parser, is_name};
 use crate::parse::span_of;
 use crate::token::Span;
 use crate::tree::{
-    CaseClause, CaseItem, CaseTerminator, CompoundCommand, CompoundKind, ForClause,
+    ArithmeticFor, CaseClause, CaseItem, CaseTerminator, CompoundCommand, CompoundKind, ForClause,
     FunctionDefinition, IfClause, List, LoopClause, Word, WordPart,
 };
 
 /// Reserved words that start a compound command.
 pub(super) const COMPOUND_STARTS: [&str; 6] = ["{", "if", "while", "until", "for", "case"];
+
+const UNTERMINATED: &str = "unterminated arithmetic";
 
 fn literal_text(word: &Word) -> Option<&str> {
     match word.parts.as_slice() {
@@ -21,7 +23,9 @@ impl Parser<'_> {
     /// A compound command at the position and the redirections after it.
     pub(super) fn compound_command(&mut self) -> PResult<CompoundCommand> {
         let start = self.pos;
-        let kind = if self.eat_operator(Op::LParen) {
+        let kind = if self.at_double_paren() && self.closes_as_arithmetic(2) {
+            CompoundKind::Arithmetic(self.arithmetic(2, UNTERMINATED)?)
+        } else if self.eat_operator(Op::LParen) {
             let list = self.compound_list()?;
             self.expect_operator(Op::RParen, "`)`")?;
             CompoundKind::Subshell(list)
@@ -36,7 +40,12 @@ impl Parser<'_> {
         } else if self.eat_reserved("until") {
             CompoundKind::Until(self.loop_clause()?)
         } else if self.eat_reserved("for") {
-            CompoundKind::For(self.for_clause()?)
+            self.skip_space();
+            if self.at_double_paren() {
+                CompoundKind::ArithmeticFor(self.arithmetic_for()?)
+            } else {
+                CompoundKind::For(self.for_clause()?)
+            }
         } else if self.eat_reserved("case") {
             CompoundKind::Case(self.case_clause()?)
         } else {
@@ -131,6 +140,35 @@ impl Parser<'_> {
         self.linebreak()?;
         let body = self.do_group()?;
         Ok(ForClause { name, name_span, words, body })
+    }
+
+    fn at_double_paren(&self) -> bool {
+        self.cooked().take(2).eq("((".chars())
+    }
+
+    /// The part of `for ((init; condition; step)) do list; done` after `for`. As in bash, the body
+    /// can also be a brace group.
+    fn arithmetic_for(&mut self) -> PResult<ArithmeticFor> {
+        let start = self.pos;
+        let text = self.arithmetic(2, UNTERMINATED)?;
+        // shortcut: a `;` in a `$(..)` or in quotes also separates; upgrade when a script needs it.
+        let mut parts = text.split(';').map(str::to_owned);
+        let (Some(init), Some(condition), Some(step), None) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
+            let message = "expected `((init; condition; step))`".to_owned();
+            return Err(self.error(ErrorKind::Unexpected, start, message));
+        };
+        self.eat_operator(Op::Semi);
+        self.linebreak()?;
+        let body = if self.eat_reserved("{") {
+            let body = self.compound_list()?;
+            self.expect_reserved("}")?;
+            body
+        } else {
+            self.do_group()?
+        };
+        Ok(ArithmeticFor { init, condition, step, body })
     }
 
     fn case_clause(&mut self) -> PResult<CaseClause> {

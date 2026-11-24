@@ -348,6 +348,8 @@ fn fill_compound(compound: &mut CompoundCommand, bodies: &mut Bodies) {
             fill_list(condition, bodies);
             fill_list(body, bodies);
         }
+        CompoundKind::Arithmetic(_) => {}
+        CompoundKind::ArithmeticFor(clause) => fill_list(&mut clause.body, bodies),
     }
     for redirect in &mut compound.redirects {
         fill_redirect(redirect, bodies);

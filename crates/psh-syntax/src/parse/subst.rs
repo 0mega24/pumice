@@ -49,24 +49,36 @@ impl Parser<'_> {
     /// is a command substitution that starts with a subshell (XCU 2.6.3). A `)` at the end of the
     /// input leaves it arithmetic, so that the missing `)` is a syntax error (XCU 2.6.3 rationale).
     pub(crate) fn arithmetic_or_substitution(&mut self) -> PResult<WordPart> {
-        let mut depth = 0_usize;
-        let mut ahead = self.cooked().skip(3).peekable();
-        let arithmetic = loop {
-            match ahead.next() {
-                None => break true,
-                Some('(') => depth += 1,
-                Some(')') if depth == 0 => break ahead.peek().is_none_or(|&next| next == ')'),
-                Some(')') => depth -= 1,
-                Some(_) => {}
-            }
-        };
-        if !arithmetic {
+        if !self.closes_as_arithmetic(3) {
             return self.command_substitution();
         }
         self.skip_continuations();
         let start = self.pos;
+        let text = self.arithmetic(3, "unterminated arithmetic expansion")?;
+        Ok(WordPart::Arithmetic(Span::new(start, self.pos), text))
+    }
+
+    /// True when `))` closes the parentheses after the first `skip` characters, or nothing does.
+    pub(crate) fn closes_as_arithmetic(&self, skip: usize) -> bool {
+        let mut depth = 0_usize;
+        let mut ahead = self.cooked().skip(skip).peekable();
+        loop {
+            match ahead.next() {
+                None => return true,
+                Some('(') => depth += 1,
+                Some(')') if depth == 0 => return ahead.peek().is_none_or(|&next| next == ')'),
+                Some(')') => depth -= 1,
+                Some(_) => {}
+            }
+        }
+    }
+
+    /// Consumes an opening of `skip` characters, the text of an arithmetic expression and its `))`.
+    /// Gives the text.
+    pub(crate) fn arithmetic(&mut self, skip: usize, unclosed: &str) -> PResult<String> {
+        let start = self.pos;
         self.open(TokenKind::Arithmetic);
-        for _ in 0..3 {
+        for _ in 0..skip {
             self.skip_continuations();
             self.bump();
         }
@@ -76,7 +88,7 @@ impl Parser<'_> {
             self.skip_continuations();
             let before = self.pos;
             match self.bump() {
-                None => return Err(self.unclosed(start, "unterminated arithmetic expansion")),
+                None => return Err(self.unclosed(start, unclosed)),
                 Some(')') if open == 0 => break,
                 Some(c) => {
                     match c {
@@ -91,10 +103,10 @@ impl Parser<'_> {
         }
         self.skip_continuations();
         if self.bump() != Some(')') {
-            return Err(self.unclosed(start, "unterminated arithmetic expansion"));
+            return Err(self.unclosed(start, unclosed));
         }
         self.close();
-        Ok(WordPart::Arithmetic(Span::new(start, self.pos), text))
+        Ok(text)
     }
 
     /// `$'..'` (XCU 2.2.4). The escape sequences stay as written.

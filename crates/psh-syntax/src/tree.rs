@@ -166,6 +166,21 @@ pub enum CompoundKind {
 
     /// `until list; do list; done`
     Until(LoopClause),
+
+    /// `((text))`, with the text between the parentheses.
+    Arithmetic(String),
+
+    /// `for ((init; condition; step)) do list; done`
+    ArithmeticFor(ArithmeticFor),
+}
+
+/// A `for (( ; ; ))` loop: its three expressions as they are written, each of which can be empty.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArithmeticFor {
+    pub init: String,
+    pub condition: String,
+    pub step: String,
+    pub body: List,
 }
 
 /// A `for` loop. `words` is `None` when there is no `in`; the loop then uses `"$@"`.

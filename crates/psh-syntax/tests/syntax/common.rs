@@ -276,6 +276,11 @@ impl Printer {
             }
             CompoundKind::While(l) => ("while", vec![self.list(&l.condition), self.list(&l.body)]),
             CompoundKind::Until(l) => ("until", vec![self.list(&l.condition), self.list(&l.body)]),
+            CompoundKind::Arithmetic(text) => ("arith", vec![format!("{text:?}")]),
+            CompoundKind::ArithmeticFor(f) => {
+                let parts = [&f.init, &f.condition, &f.step].map(|part| format!("{part:?}"));
+                ("arith-for", [parts.to_vec(), vec![self.list(&f.body)]].concat())
+            }
         };
         items.extend(compound.redirects.iter().map(|r| self.redirect(r)));
         group(head, items)

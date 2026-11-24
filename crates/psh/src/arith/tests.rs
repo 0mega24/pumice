@@ -1,7 +1,5 @@
-use super::eval;
+use super::{OVERFLOW, eval};
 use crate::shell::Shell;
-
-const OVERFLOW: &str = "arithmetic overflow";
 
 #[test]
 #[expect(clippy::too_many_lines, reason = "one table of rows")]
@@ -124,7 +122,7 @@ fn table() {
         ("n--1".into(), Ok(8)),
         ("n++(1)".into(), Ok(8)),
         ("n--~0".into(), Ok(6)),
-        ("++n++".into(), Err("syntax error")),
+        ("++n++".into(), Err("syntax error: operand expected")),
         ("ro++".into(), Err("read-only variable")),
         ("--ro".into(), Err("read-only variable")),
         ("0 && n++ || ++n && 0 || n".into(), Ok(1)),
@@ -137,7 +135,7 @@ fn table() {
         ("2 ** -1".into(), Err("exponent out of range")),
         ("2#101".into(), Ok(5)),
         ("16#fF".into(), Ok(255)),
-        ("36#Z + 37#Z".into(), Ok(96)),
+        ("36#Z + 37#A".into(), Ok(71)),
         ("64#a + 64#A + 64#@ + 64#_".into(), Ok(171)),
         ("1#0".into(), Err("invalid arithmetic base")),
         ("65#0".into(), Err("invalid arithmetic base")),

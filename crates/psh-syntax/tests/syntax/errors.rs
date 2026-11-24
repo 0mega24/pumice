@@ -64,7 +64,7 @@ fn recovery_keeps_the_commands_before_and_after_an_error() {
 #[test]
 fn nesting_past_the_limit_is_too_deep_for_each_recursive_form() {
     let forms: [Form; 11] = [
-        ("subshell", |n| "(".repeat(n) + "a" + &")".repeat(n)),
+        ("subshell", |n| "( ".repeat(n) + "a" + &" )".repeat(n)),
         ("brace group", |n| "{ ".repeat(n) + "a;" + &" }".repeat(n)),
         ("if", |n| "if ".repeat(n) + "a" + &"; then a; fi".repeat(n)),
         ("while", |n| "while ".repeat(n) + "a" + &"; do a; done".repeat(n)),
@@ -91,7 +91,7 @@ fn nesting_past_the_limit_is_too_deep_for_each_recursive_form() {
 #[test]
 fn nesting_at_the_limit_is_accepted_and_one_more_level_is_not() {
     let forms: [Limit; 6] = [
-        ("subshell", MAX_DEPTH, |n| "(".repeat(n) + "a" + &")".repeat(n)),
+        ("subshell", MAX_DEPTH, |n| "( ".repeat(n) + "a" + &" )".repeat(n)),
         ("brace group", MAX_DEPTH, |n| "{ ".repeat(n) + "a;" + &" }".repeat(n)),
         ("if", MAX_DEPTH, |n| "if ".repeat(n) + "a" + &"; then a; fi".repeat(n)),
         ("command substitution", MAX_DEPTH / 2, |n| {
@@ -118,16 +118,16 @@ fn nesting_at_the_limit_is_accepted_and_one_more_level_is_not() {
 
 #[test]
 fn too_deep_error_points_at_the_construct_that_is_too_deep() {
-    let src = "(".repeat(MAX_DEPTH) + "a" + &")".repeat(MAX_DEPTH);
+    let src = "( ".repeat(MAX_DEPTH) + "a" + &" )".repeat(MAX_DEPTH);
     let errors = errors_on_small_stack(src);
     assert_eq!(errors.len(), 1, "one error");
     assert_eq!(errors[0].message, "nesting too deep", "message");
-    assert_eq!(errors[0].offset, MAX_DEPTH, "offset of the innermost command");
+    assert_eq!(errors[0].offset, 2 * MAX_DEPTH, "offset of the innermost command");
 }
 
 #[test]
 fn too_deep_input_is_skipped_and_the_next_line_parses() {
-    let src = "(".repeat(300) + "a" + &")".repeat(300) + "\necho ok\n";
+    let src = "( ".repeat(300) + "a" + &" )".repeat(300) + "\necho ok\n";
     let parse = parse(&src);
     assert_lossless(&src, &parse.tokens);
     assert_eq!(parse.errors.len(), 1, "one TooDeep error, got {:?}", parse.errors);
