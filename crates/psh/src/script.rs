@@ -87,7 +87,7 @@ pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
             Ok(_) => {}
             flow => return trap::exit(sh, flow),
         }
-        result = run_loop(sh, &mut Cow::Owned(String::new()), false, true, true, editor.as_mut());
+        result = run_loop(sh, &mut Cow::Owned(String::new()), false, true, false, editor.as_mut());
         if result.is_ok() && !jobs::warn_stopped(sh) {
             return trap::exit(sh, Ok(sh.status));
         }
@@ -194,7 +194,7 @@ fn run_loop(
     src: &mut Cow<'_, str>,
     mut eof: bool,
     show: bool,
-    own_input: bool,
+    script: bool,
     mut editor: Option<&mut Editor>,
 ) -> Exec {
     let mut offset = 0;
@@ -232,10 +232,9 @@ fn run_loop(
                     let code = *result.as_ref().unwrap_or(&sh.status);
                     sh.history.add(code, started.elapsed());
                     mark(marks, &format!("\x1b]133;D;{code}\x07"));
+                    let go_on = script && sh.options.interactive;
                     status = match result {
-                        Err(Flow::Error(code) | Flow::Fatal(code))
-                            if own_input && sh.options.interactive =>
-                        {
+                        Err(Flow::Error(code) | Flow::Fatal(code)) if go_on => {
                             sh.status = code;
                             code
                         }
