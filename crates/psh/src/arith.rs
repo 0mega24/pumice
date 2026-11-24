@@ -312,10 +312,10 @@ impl<'a> Parser<'a> {
         let op = self.peek_op();
         if target && op.ends_with(b"=") && !LEVELS.iter().any(|ops| ops.contains(&op)) {
             self.pos += op.len();
+            let arith = op.split_last().map_or(op, |(_, arith)| arith);
+            let old = if arith.is_empty() { 0 } else { self.load(&place)? };
             let mut value = self.assign()?;
-            if op != b"=" {
-                let old = self.load(&place)?;
-                let arith = op.split_last().map_or(op, |(_, arith)| arith);
+            if !arith.is_empty() {
                 value = self.value(apply(arith, old, value))?;
             }
             return self.store(&place, value);
