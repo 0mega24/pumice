@@ -36,3 +36,7 @@ for r in 'a b' x:-foo '!x' '#x' 'x}${y' '' ; do (p "${!r}"; echo not here) 2>/de
 (set -u; p "${nope-}" "${nope/x/y}"; echo not here) 2>/dev/null || echo unset
 # These are `$!` with an operator (XCU 2.5.2).
 p "${!-none}" "${!:-none}" "${!+set}"
+# A quoted empty pattern matches nothing; with no pattern each byte matches.
+s='abc DEF' e=; p "${s^^""}" "${s^""}" "${s,,"$e"}" "${s^^$e}" "${s^^}"
+# With flags, the name of an array is its elements, also for a slice (zsh).
+a=(abc def ghi); p "${(U)a:1:1}" "${(U)s:1:2}" "${(U)a[@]:1:1}" "${(j:,:)a:1}" "${(U)a: -1}" ${(U)a:1}

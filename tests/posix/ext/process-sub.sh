@@ -24,3 +24,5 @@ seq 3 > >(tac; echo end >"$d/done"); cat "$d/done"
 { echo a; echo b; } > >(tr ab xy; echo end >"$d/done"); cat "$d/done"
 echo tee | tee >(cat >"$d/out"; echo end >"$d/done") >/dev/null; cat "$d/done" "$d/out"
 f() { echo err >&2; } ; f 2> >(tr e E; echo end >"$d/done"); cat "$d/done"
+# Digits before it are text of the word, not the number of a redirection.
+set -- 2<(:) 3>(:); echo $# "${1%%/*}" "${2%%/*}"

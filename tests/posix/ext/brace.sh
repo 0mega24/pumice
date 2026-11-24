@@ -16,3 +16,4 @@ v={a,b}; p "$v"; case {a,b} in '{a,b}') echo literal;; esac; p ${nope-{a,b\}}
 {ec,x}ho hi 2>/dev/null; e{ch,}o hi
 export {b1,b2}=3; p "$b1" "$b2"
 p {9223372036854775806..9223372036854775807}
+p {1..2..-9223372036854775808}

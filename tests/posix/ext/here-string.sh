@@ -7,3 +7,4 @@ cat <<<first <<<second; cat <<A <<<here
 doc
 A
 cat <<<${x/1/one}; tr a b <<<aaa | cat; f() { cat; } <<<func; f
+IFS=:; set -- 'a b' c; a=(x y); cat <<<"$@"; cat <<<"${a[@]}"; cat <<<"$*"; cat <<<$@; cat <<<"${a[*]}"
