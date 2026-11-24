@@ -99,3 +99,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-24 | PR 29 review | Codex sol medium | 12 findings in one pass (6 marked critical: 1 high, 2 medium, 1 low, 2 withdrawn) | - |
 | 2026-11-24 | 0043 C7a integrations, dev-02 | Claude Sonnet medium | accepted; +41 Rust, 134 Lua (budgets 250, 300); commit and push denied in auto mode, done by the orchestrator | 0 |
 | 2026-11-24 | 0044 C7c compat, dev-02 | Claude Sonnet medium | accepted; +71 Rust, 74 Lua (budgets 120, 150); red commit first | 0 |
+| 2026-11-24 | 0045 C7b port, dev-02 | Claude Opus high | accepted; no repository change; 5 bugs found | 0 |
+| 2026-11-24 | 0046 port fixes, dev-02 | Claude Sonnet medium | accepted; +29 Rust (budget 60) | 0 |
