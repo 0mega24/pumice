@@ -16,7 +16,7 @@ Set TypingSpeed 35ms
 
 Hide
 Type `export PATH="$PWD/target/debug:$PATH" HOME="$(mktemp -d)" && export XDG_DATA_HOME="$HOME/data" && mkdir -p "$HOME/demo/docs" "$HOME/demo/src" && cd "$HOME/demo"` Enter
-Type `printf '%s\n' "PS1='\\[\\e[1;94m\\]\\W \\[\\e[1;97m\\]\$\\[\\e[0m\\] '" > ~/.pshrc` Enter
+Type `printf '%s\n' 'e=$(printf "\033"); PS1="$e[1;94m\${PWD##*/} $e[1;97m\$ $e[0m"' > ~/.pshrc` Enter
 Type `printf 'echo hello from pumice\nls -l\n' > ~/.bash_history && psh -c 'history import bash' >/dev/null && clear` Enter
 Type "psh" Enter
 Sleep 600ms
