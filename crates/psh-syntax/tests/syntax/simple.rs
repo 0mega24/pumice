@@ -60,6 +60,10 @@ const TOKENS_OF_NAMES_AND_RESERVED_WORDS: &[(&str, &str)] = &[
         "a[1]+=x b=([k]=x)",
         "AssignmentName:a[ Word:1 AssignmentName:]+= Word:x _ AssignmentName:b= AssignmentName:( AssignmentName:[ Word:k AssignmentName:]= Word:x AssignmentName:)",
     ),
+    (
+        "[[ a == b || c<d ]];((1))",
+        "Reserved:[[ _ Word:a _ Operator:== _ Word:b _ Operator:|| _ Word:c Operator:< Word:d _ Reserved:]] Operator:; Arithmetic:((1))",
+    ),
 ];
 
 #[test]
