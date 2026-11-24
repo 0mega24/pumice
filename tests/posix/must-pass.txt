@@ -518,5 +518,6 @@ ext/arith-posix
 ext/dbracket
 ext/dbracket-test
 ext/dparen
+ext/paren-posix
 ext/plugin
 ext/regex
