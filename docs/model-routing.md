@@ -92,3 +92,4 @@ The orchestrator adds a row after each worker job.
 | 2026-11-24 | PR 25 review | Codex sol medium | 11 findings in one pass: 1 critical, 1 high, 6 medium, 3 low; 1 deferred | - |
 | 2026-11-24 | 0037 C3 binds and hooks, dev-02 | Claude Sonnet medium | accepted after review fixes; +409 src (budget 350); no red run in the first pass | 1 (review: 4 high, 6 medium) |
 | 2026-11-24 | PR 24 review | Codex sol medium | 12 findings in one pass: 3 marked critical (medium/high in fact), 4 high, 6 medium, 2 low | - |
+| 2026-11-24 | 0040 menu fish, dev-02 | Claude Sonnet medium | accepted; +47 src (budget 80); new rows not red alone | 0 |
