@@ -528,3 +528,4 @@ ext/here-string
 ext/param-ops
 ext/process-sub
 ext/regex
+ext/indirect-data
