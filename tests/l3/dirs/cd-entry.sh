@@ -1,0 +1,19 @@
+cd /
+setopt pushd_silent
+pushd /tmp
+pushd /dev
+pushd /proc
+cd -1
+dirs -p
+cd +1
+dirs -p
+cd +9 2>/dev/null
+echo $?
+setopt autopushd
+cd /tmp
+cd /proc
+cd -2
+dirs -p
+setopt pushdminus
+cd -1
+dirs -p
