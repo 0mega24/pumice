@@ -164,7 +164,7 @@ fn expand_target(
     let flags = param.flags();
     // zsh does not split or glob the result of flags, so the bytes are as if quoted.
     let at = if flags.is_empty() {
-        param.subscript != Some(Subscript::Star) && param.name != "*"
+        param.subscript == Some(Subscript::At) || param.name == "@"
     } else {
         !quoted
             || param.subscript == Some(Subscript::At)
@@ -221,7 +221,7 @@ fn is_list(param: &Parameter) -> bool {
 fn is_whole(sh: &Shell, param: &Parameter) -> bool {
     let var = sh.vars.get(param.name.as_bytes()).and_then(|var| var.value.as_ref());
     let array = matches!(var, Some(Value::Indexed(_) | Value::Assoc(_)));
-    is_list(param) || (array && param.subscript.is_none() && !param.flags().is_empty())
+    is_list(param) || (array && param.subscript.is_none() && param.flags.is_some())
 }
 
 /// True for a form of `${a[@]}` that gives the result for each element.
@@ -242,7 +242,7 @@ pub(crate) fn is_at(param: &Parameter) -> bool {
 /// the list of its elements.
 fn values<'a>(sh: &'a Shell, param: &Parameter, key: Option<&Key>) -> Vec<Cow<'a, [u8]>> {
     let name = param.name.as_bytes();
-    let flags = !param.flags().is_empty();
+    let flags = param.flags.is_some();
     if matches!(name, b"@" | b"*") && (flags || is_list(param)) {
         let zero = matches!(param.modifier, Modifier::Slice { .. }).then_some(&sh.name);
         let args = zero.into_iter().chain(&sh.positional);
