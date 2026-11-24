@@ -1,1 +1,13 @@
+param/assoc
+param/at
+param/case
+param/join
+param/quote
+param/split
 print/echo
+print/escapes
+print/flags
+print/prompt
+setopt/basic
+setopt/errors
+setopt/inverted

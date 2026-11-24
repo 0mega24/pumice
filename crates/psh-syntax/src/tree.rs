@@ -339,6 +339,40 @@ pub struct Parameter {
 
     /// What the expansion does with the value.
     pub modifier: Modifier,
+
+    /// The zsh flags of `${(flags)name}`, in order.
+    pub flags: Vec<ParamFlag>,
+}
+
+/// A flag of `${(flags)name}` (zsh).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ParamFlag {
+    /// `j:x:` and `F` (with a newline): joins the elements.
+    Join(String),
+
+    /// `s:x:` and `f` (with a newline): splits the value.
+    Split(String),
+
+    /// `U`
+    Upper,
+
+    /// `L`
+    Lower,
+
+    /// `k`: the keys of an associative array.
+    Keys,
+
+    /// `v`: the values of an associative array.
+    Values,
+
+    /// `@`: in double quotes, one field for each element.
+    Each,
+
+    /// `q`: quotes for reuse as shell input.
+    Quote,
+
+    /// `Q`: removes one level of quotes.
+    Unquote,
 }
 
 /// The subscript of a [`Parameter`].

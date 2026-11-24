@@ -3,9 +3,10 @@
 use std::borrow::Cow;
 use std::fmt::Display;
 
-use psh_syntax::{Modifier, ParamOp, Parameter, Subscript, Word};
+use psh_syntax::{Modifier, ParamFlag, ParamOp, Parameter, Subscript, Word};
 
 use crate::array;
+use crate::builtin::vars::quote;
 use crate::expand::{Mode, Words, expand_operand, expand_single, push_list};
 use crate::field::{Field, Origin};
 use crate::pattern::Pattern;
@@ -21,6 +22,9 @@ pub(crate) fn expand_param(
     words: &mut Words,
 ) -> Result<(), Flow> {
     let origin = if quoted { Origin::Quoted } else { Origin::Expanded };
+    if !param.flags.is_empty() && sh.options.posix {
+        return fail(src, param, "parameter flags are off in posix mode");
+    }
     let key = match &param.subscript {
         Some(_) if sh.options.posix => return fail(src, param, "arrays are off in posix mode"),
         Some(Subscript::Word(word)) => {
@@ -39,7 +43,7 @@ pub(crate) fn expand_param(
         Some(Subscript::At | Subscript::Star) | None => None,
     };
     let values = match &param.modifier {
-        Modifier::Plain if param.subscript.is_none() => {
+        Modifier::Plain if param.subscript.is_none() && param.flags.is_empty() => {
             let Some(value) = sh.param(&param.name) else {
                 return check_nounset(sh, src, param);
             };
@@ -90,8 +94,17 @@ pub(crate) fn expand_param(
     if values.is_empty() {
         return check_nounset(sh, src, param);
     }
-    let at = param.subscript != Some(Subscript::Star);
-    push_list(sh, &values, at, (quoted, mode), words);
+    let flags = &param.flags;
+    let values = apply_flags(flags, values);
+    // zsh does not split or glob the result of flags, so the bytes are as if quoted.
+    let at = if flags.is_empty() {
+        param.subscript != Some(Subscript::Star)
+    } else {
+        !quoted
+            || param.subscript == Some(Subscript::At)
+            || flags.iter().any(|flag| matches!(flag, ParamFlag::Each | ParamFlag::Split(_)))
+    };
+    push_list(sh, &values, at, (quoted || !flags.is_empty(), mode), words);
     Ok(())
 }
 
@@ -100,22 +113,108 @@ const fn is_list(param: &Parameter) -> bool {
     matches!(param.subscript, Some(Subscript::At | Subscript::Star))
 }
 
-/// The values of `param`: at most one, unless it is a list.
+/// The values of `param`: at most one, unless it is a list. With flags, the name of an array is
+/// the list of its elements.
 fn values<'a>(sh: &'a Shell, param: &Parameter, key: Option<&Key>) -> Vec<Cow<'a, [u8]>> {
-    if param.subscript.is_none() {
+    let name = param.name.as_bytes();
+    let array = param.subscript.is_none() && !param.flags.is_empty() && sh.vars.contains_key(name);
+    if param.subscript.is_none() && !array {
         return sh.param(&param.name).into_iter().collect();
     }
-    let name = param.name.as_bytes();
-    if !is_list(param) {
+    if !is_list(param) && !array {
         return key.and_then(|key| sh.element(name, key)).map(Cow::from).into_iter().collect();
     }
     let Some(value) = sh.vars.get(name).and_then(|var| var.value.as_ref()) else {
         return Vec::new();
     };
-    if matches!(param.modifier, Modifier::Keys) {
+    let has = |flag| param.flags.contains(&flag);
+    let (keys, all) = (has(ParamFlag::Keys), has(ParamFlag::Values));
+    let keys_only = matches!(param.modifier, Modifier::Keys) || (keys && !all);
+    if keys_only {
         return value.keys().into_iter().map(Cow::from).collect();
     }
+    if keys {
+        let pairs = value.keys().into_iter().zip(value.values());
+        return pairs.flat_map(|(key, value)| [Cow::from(key), Cow::from(value)]).collect();
+    }
     value.values().into_iter().map(Cow::from).collect()
+}
+
+/// The flags of `${(flags)name}` on `values`: split and join first, then case, then quotes.
+fn apply_flags<'a>(flags: &[ParamFlag], mut values: Vec<Cow<'a, [u8]>>) -> Vec<Cow<'a, [u8]>> {
+    for flag in flags {
+        if let ParamFlag::Split(sep) = flag {
+            // zsh joins an array with spaces before it splits; empty parts go, unless `@`.
+            let keep = flags.contains(&ParamFlag::Each);
+            let text = values.join(&b' ');
+            let parts =
+                split_on(&text, sep.as_bytes()).into_iter().filter(|part| keep || !part.is_empty());
+            values = parts.map(|part| Cow::Owned(part.to_vec())).collect();
+        }
+    }
+    for flag in flags {
+        if let ParamFlag::Join(sep) = flag {
+            values = vec![Cow::Owned(values.join(sep.as_bytes()))];
+        }
+    }
+    for flag in flags {
+        let change: fn(&[u8]) -> Vec<u8> = match flag {
+            // shortcut: ASCII letters only, when a user needs more.
+            ParamFlag::Upper => <[u8]>::to_ascii_uppercase,
+            ParamFlag::Lower => <[u8]>::to_ascii_lowercase,
+            ParamFlag::Quote => quote_for_input,
+            ParamFlag::Unquote => unquote,
+            _ => continue,
+        };
+        values = values.iter().map(|value| Cow::Owned(change(value))).collect();
+    }
+    values
+}
+
+/// The parts of `text` between the separators `sep`.
+fn split_on<'a>(text: &'a [u8], sep: &[u8]) -> Vec<&'a [u8]> {
+    let (mut parts, mut start, mut at) = (Vec::new(), 0, 0);
+    while !sep.is_empty() && at + sep.len() <= text.len() {
+        if text.get(at..at + sep.len()) == Some(sep) {
+            parts.extend(text.get(start..at));
+            (at, start) = (at + sep.len(), at + sep.len());
+        } else {
+            at += 1;
+        }
+    }
+    parts.extend(text.get(start..));
+    parts
+}
+
+/// `q`: backslashes before the characters that are special to the shell; quotes for the empty
+/// text and for control characters, which a backslash can not hold.
+fn quote_for_input(value: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    if value.is_empty() || value.iter().any(u8::is_ascii_control) {
+        quote(value, &mut out);
+        return out;
+    }
+    for &b in value {
+        if b"#$^*()|{}[]`?<>;&\"'\\ ".contains(&b) {
+            out.push(b'\\');
+        }
+        out.push(b);
+    }
+    out
+}
+
+/// `Q`: removes one level of quotes and backslashes.
+fn unquote(value: &[u8]) -> Vec<u8> {
+    let (mut out, mut open, mut bytes) = (Vec::new(), None, value.iter().copied());
+    while let Some(b) = bytes.next() {
+        match (b, open) {
+            (b'\\', None | Some(b'"')) => out.extend(bytes.next()),
+            (b, Some(q)) if b == q => open = None,
+            (b'\'' | b'"', None) => open = Some(b),
+            _ => out.push(b),
+        }
+    }
+    out
 }
 
 /// Appends the expansion of the word of `${v-word}` or `${v+word}`. Where the result is not one

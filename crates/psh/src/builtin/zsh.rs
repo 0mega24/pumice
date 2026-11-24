@@ -38,10 +38,6 @@ fn lookup(name: &[u8]) -> Option<(&'static str, bool)> {
 /// `setopt [name...]` (`on`) and `unsetopt name...`. `setopt` alone lists the options that are on.
 pub(super) fn setopt(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>], on: bool) -> u8 {
     let command = if on { "setopt" } else { "unsetopt" };
-    if sh.options.posix {
-        report(src, offset, format_args!("{command}: off in posix mode"));
-        return 2;
-    }
     if args.is_empty() {
         let names = ZSH.iter().filter(|row| sh.options.is_on(row.1) != row.2).map(|row| row.0);
         let list: String = names.map(|name| format!("{name}\n")).collect();
@@ -64,10 +60,6 @@ pub(super) fn setopt(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>],
 /// a newline (`-n`: none). Escapes as `echo` makes them in zsh, unless `-r`; `-P` expands the
 /// prompt escapes first.
 pub(super) fn print(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
-    if sh.options.posix {
-        report(src, offset, "print: off in posix mode");
-        return 2;
-    }
     let Some((letters, strings)) = options(src, offset, "print", args, b"rnlP") else {
         return 1;
     };

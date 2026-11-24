@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use psh_syntax::{Modifier, Parameter, Subscript, Word, WordPart};
+use psh_syntax::{Modifier, ParamFlag, Parameter, Subscript, Word, WordPart};
 
 use crate::field::{Field, Origin};
 use crate::shell::{DEFAULT_IFS, Flow, Shell};
@@ -236,7 +236,7 @@ const fn origin(quoted: bool) -> Origin {
 
 /// True for `$@` (also `${@}`), and for `${a[@]}` in the forms that give each element.
 fn is_at(param: &Parameter) -> bool {
-    let elements = param.subscript == Some(Subscript::At);
+    let elements = param.subscript == Some(Subscript::At) || param.flags.contains(&ParamFlag::Each);
     match param.modifier {
         Modifier::Plain => elements || param.name == "@",
         Modifier::Op { op, .. } => elements && op.is_pattern(),

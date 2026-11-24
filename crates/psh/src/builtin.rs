@@ -16,7 +16,7 @@ mod zsh;
 pub(crate) use search::is_command;
 mod test;
 pub(crate) mod trap;
-mod vars;
+pub(crate) mod vars;
 
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
@@ -141,6 +141,11 @@ impl Builtin {
 
     pub(crate) fn find(name: &[u8]) -> Option<Self> {
         Self::ALL.iter().find(|(known, _)| *known == name).map(|&(_, builtin)| builtin)
+    }
+
+    /// True for a built-in that zsh has and POSIX does not: posix mode does not find it.
+    pub(crate) const fn is_zsh(self) -> bool {
+        matches!(self, Self::Setopt | Self::Unsetopt | Self::Print)
     }
 
     /// True for a special built-in (XCU 2.15).
