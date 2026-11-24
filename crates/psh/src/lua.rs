@@ -70,7 +70,10 @@ psh = {
     alias = call("alias"),
     run = call("run"),
     spawn = function(argv)
-        local raw = check(host.call("spawn", argv))
+        local ok, raw = host.call("spawn", argv)
+        if not ok then
+            error(raw, 2)
+        end
         -- The methods give the error as text, not as an error object that has a stack trace.
         return {
             call = function(_, method, params) return check(raw:call(method, params)) end,
