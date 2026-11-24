@@ -9,7 +9,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
 use psh_editor::{Found, Host, Style};
-use psh_syntax::{ErrorKind, TokenKind};
+use psh_syntax::{ErrorKind, SyntaxError, TokenKind};
 
 use crate::builtin::{Builtin, is_command, jobs, trap};
 use crate::lua;
@@ -182,36 +182,41 @@ impl Host for Assist<'_> {
 
     fn complete(&mut self, line: &str, cursor: usize) -> Result<Found, String> {
         let head = line.get(..cursor).unwrap_or_default();
-        let separator = |c: char| c.is_whitespace() || ";&|()<>".contains(c);
-        let start = head.char_indices().rev().find(|&(_, c)| separator(c));
-        let start = start.map_or(0, |(i, c)| i + c.len_utf8());
-        let word = head.get(start..).unwrap_or_default();
+        // The word, or a quote that holds it, can start on a line before (`PS2`).
+        let before = self.sh.history.pending.len();
+        let text = format!("{}{head}", self.sh.history.pending);
+        let Some(Typed { words, mut start, backquoted }) = typed(&text) else {
+            return Ok((cursor, Vec::new()));
+        };
+        let word = text.get(start..).unwrap_or_default();
         let mut found = Vec::new();
-        let mut start = start;
-        if let Some((before, prefix)) = word.rsplit_once('$')
+        if let Some((kept, prefix)) = word.rsplit_once('$')
             && prefix.chars().all(|c| c.is_alphanumeric() || c == '_')
         {
-            start += before.len();
+            start += kept.len();
             let names = self.sh.vars.keys().filter(|name| name.starts_with(prefix.as_bytes()));
             let names = names.map(|name| format!("${}", String::from_utf8_lossy(name)));
             found.extend(names.map(|name| (name, String::new())));
-        } else {
+        } else if start >= before {
             // A word of the same place as a command name when `x` after it would be one.
-            let probe = self.highlight(&format!("{head}x"));
+            let probe = self.highlight(&format!("{text}x"));
             let command = probe.last().is_some_and(|(range, style)| {
-                range.end == head.len() + 1 && matches!(style, Style::Command | Style::Unknown)
+                range.end == text.len() + 1 && matches!(style, Style::Command | Style::Unknown)
             });
             let (value, quote) = unquote(word);
             found = if command && !value.contains('/') {
                 self.commands(&value).into_iter().map(|name| (name, String::new())).collect()
             } else {
-                let before = head.get(..start).filter(|_| !command).unwrap_or_default();
-                self.arguments(&words(before), &value)?
+                self.arguments(&words, &value)?
             };
             for (name, _) in &mut found {
                 *name = quote.apply(name);
             }
+            // Backquotes take these characters out before the shell reads the word (XCU 2.6.3).
+            found.retain(|(name, _)| !backquoted || !name.contains(['\\', '`', '"']));
         }
+        // The text of a line before can not change.
+        let Some(start) = start.checked_sub(before) else { return Ok((cursor, Vec::new())) };
         // Stable: the word of a spec, with its description, is before the same name of a file.
         found.sort_by(|a, b| a.0.cmp(&b.0));
         found.dedup_by(|a, b| a.0 == b.0);
@@ -286,6 +291,10 @@ fn unquote(word: &str) -> (String, Quote) {
     let mut chars = word.chars();
     while let Some(c) = chars.next() {
         match (quote, c) {
+            // A line continuation (XCU 2.2.1).
+            (Quote::None | Quote::Double, '\\') if chars.as_str().starts_with('\n') => {
+                let _ = chars.next();
+            }
             (Quote::None, '\\') => value.extend(chars.next()),
             (Quote::None | Quote::Single, '\'') | (Quote::Double, '"') => {
                 quote = if matches!(quote, Quote::None) { Quote::Single } else { Quote::None };
@@ -304,23 +313,50 @@ fn unquote(word: &str) -> (String, Quote) {
     (value, quote)
 }
 
-/// The words of the command that `text` is in the middle of, as the shell reads them, with no
-/// assignments and redirections; none when the next word is the file of a redirection.
-fn words(text: &str) -> Vec<String> {
+/// What is typed before the cursor.
+struct Typed {
+    /// The words of the command before the word at the cursor, as the shell reads them, with no
+    /// assignments and redirections; none when that word is the file of a redirection.
+    words: Vec<String>,
+
+    /// Where the word at the cursor starts: no quote is open there.
+    start: usize,
+
+    /// The word is in backquotes that are not closed.
+    backquoted: bool,
+}
+
+/// Finds the word at the end of `text`; `None` when nothing can be completed there.
+fn typed(text: &str) -> Option<Typed> {
+    let parse = psh_syntax::parse(text);
+    if let Some(token) = parse.tokens.last() {
+        let at = token.span.start;
+        let open = |e: &SyntaxError| e.kind == ErrorKind::Incomplete && e.offset == at;
+        if matches!(token.kind, TokenKind::Comment | TokenKind::HereDocBody) {
+            return None;
+        }
+        if token.kind == TokenKind::Backquoted && parse.errors.iter().any(open) {
+            // A backslash in it can quote for the backquotes or for the command.
+            let inner = text.get(at + 1..).filter(|inner| !inner.contains('\\'))?;
+            let typed = typed(inner)?;
+            return Some(Typed { start: at + 1 + typed.start, backquoted: true, ..typed });
+        }
+    }
     // The words of the command, and of each command around its `$(`.
     let (mut words, mut outer) = (Vec::<String>::new(), Vec::new());
     // Whether a word is open, whether it is not part of the words, and whether the next one is not.
     let (mut open, mut skip, mut target) = (false, false, false);
-    for token in psh_syntax::parse(text).tokens {
+    let mut start = text.len();
+    for token in parse.tokens {
         let part = text.get(token.span.start..token.span.end).unwrap_or_default();
         match token.kind {
-            TokenKind::Blank | TokenKind::LineContinuation => open = false,
+            TokenKind::Blank => open = false,
             TokenKind::Operator if part.contains(['<', '>']) => (open, target) = (false, true),
             TokenKind::Operator | TokenKind::Newline | TokenKind::Reserved => {
                 words.clear();
                 (open, target) = (false, false);
             }
-            TokenKind::IoNumber | TokenKind::Comment => {}
+            TokenKind::IoNumber | TokenKind::Comment | TokenKind::LineContinuation => {}
             TokenKind::AssignmentName
             | TokenKind::CommandSubstitution
             | TokenKind::Word
@@ -338,12 +374,12 @@ fn words(text: &str) -> Vec<String> {
                     && part == ")"
                     && let Some(level) = outer.pop()
                 {
-                    (words, skip) = level;
+                    (words, skip, start) = level;
                     open = true;
                 }
                 if !open {
                     skip = target || token.kind == TokenKind::AssignmentName;
-                    (open, target) = (true, false);
+                    (open, target, start) = (true, false, token.span.start);
                     if !skip {
                         words.push(String::new());
                     }
@@ -352,16 +388,22 @@ fn words(text: &str) -> Vec<String> {
                     word.push_str(part);
                 }
                 if part == "$(" && token.kind == TokenKind::CommandSubstitution {
-                    outer.push((std::mem::take(&mut words), skip));
+                    outer.push((std::mem::take(&mut words), skip, start));
                     open = false;
                 }
             }
         }
     }
-    if target {
+    if !open {
+        start = text.len();
+    } else if !skip {
+        drop(words.pop());
+    }
+    if target || open && skip {
         words.clear();
     }
-    words.iter().map(|word| unquote(word).0).collect()
+    let words = words.iter().map(|word| unquote(word).0).collect();
+    Some(Typed { words, start, backquoted: false })
 }
 
 /// The files that `word` starts: the folder part of it, then the names in that folder that start

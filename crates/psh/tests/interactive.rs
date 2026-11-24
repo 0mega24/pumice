@@ -756,6 +756,46 @@ const COMPLETION_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // A newline of a match, from a spec or a file, never ends the command: in a quote, in a quote that
+    // a line before opened, in a comment, in backquotes and in a here-document.
+    (
+        "psh.run('pwn() { echo ran; }')\n\
+         psh.complete('echo', { files = false, args = { 'a b\\npwn', 'b\\npwn' } })",
+        &[
+            ("", "$ "),
+            ("echo 'a b\t'\r", "\r\na b\r\npwn\r\n$ "),
+            ("echo \"a b\t\"\r", "\r\na b\r\npwn\r\n$ "),
+            ("echo a\\ b\t\r", "\r\na b\r\npwn\r\n$ "),
+        ],
+        0,
+    ),
+    (
+        "psh.run([[pwn() { echo ran; }; >'a b\npwn'; >'b\npwn']])",
+        &[("", "$ "), ("echo 'a b\t'\r", "\r\na b\r\npwn\r\n$ ")],
+        0,
+    ),
+    (
+        "psh.run([[pwn() { echo ran; }; >'k\npwn\nk']])",
+        &[("", "$ "), ("echo 'q\r", "> "), ("x k\t'\r", "\r\nq\r\nx k\r\n$ ")],
+        0,
+    ),
+    (
+        "psh.run([[pwn() { echo ran; }; >'k\npwn\nk']])",
+        &[("", "$ "), (": # k\t\r", "# k\r\x1b[7C\r\x1b[7C\r\n$ ")],
+        0,
+    ),
+    (
+        "psh.run([[pwn() { echo ran; }; >'k\\;pwn'; >lmn]])",
+        &[("", "$ "), ("echo `echo k\t`\r", "\r\nk\r\n$ "), ("echo `echo l\t`\r", "\r\nlmn\r\n")],
+        0,
+    ),
+    ("psh.run('>kfile')", &[("", "$ "), ("cat <<E\r", "> "), ("k\t\rE\r", "\r\nk\r\n$ ")], 0),
+    // The words before the cursor in a command of two lines.
+    (
+        "psh.complete('echo', { args = function(words) return { 'w' .. words[2] } end })",
+        &[("", "$ "), ("echo a\\\r", "> "), ("b w\t\r", "\r\nab wab\r\n")],
+        0,
+    ),
     // More matches than rows of the terminal: a page, and the place in the list.
     (
         "local all = {}; for n = 100, 160 do all[#all + 1] = n .. ('x'):rep(60) end\n\
