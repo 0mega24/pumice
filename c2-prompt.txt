@@ -1,0 +1,923 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+[0] main >                                                 right side
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+[0] main > echo hello                                      right side
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+[0] main > echo hello                                      right side
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+> echo hello
+hello
+[0] main >                                                 right side
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+> echo hello
+hello
+[0] main >                                                 right side
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+> echo hello
+hello
+[0] main > (exit 3)                                        right side
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+> echo hello
+hello
+[0] main > (exit 3)                                        right side
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+> echo hello
+hello
+> (exit 3)
+[3] main >                                                 right side
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+> echo hello
+hello
+> (exit 3)
+[3] main >                                                 right side
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+> echo hello
+hello
+> (exit 3)
+[3] main > echo hello                                      right side
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+> echo hello
+hello
+> (exit 3)
+[3] main > echo hello                                      right side
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+> echo hello
+hello
+> (exit 3)
+[3] main >                                                 right side
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+> echo hello
+hello
+> (exit 3)
+[3] main >                                                 right side
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+> echo hello
+hello
+> (exit 3)
+[3] main > lua 'psh.prompt { left = function() error("bad segment") e
+nd }'
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+> echo hello
+hello
+> (exit 3)
+[3] main > lua 'psh.prompt { left = function() error("bad segment") e
+nd }'
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+> echo hello
+hello
+> (exit 3)
+> lua 'psh.prompt { left = function() error("bad segment") end }'
+psh: lua:1: bad segment
+$
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+> echo hello
+hello
+> (exit 3)
+> lua 'psh.prompt { left = function() error("bad segment") end }'
+psh: lua:1: bad segment
+$
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+> echo hello
+hello
+> (exit 3)
+> lua 'psh.prompt { left = function() error("bad segment") end }'
+psh: lua:1: bad segment
+$ echo still here
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+> echo hello
+hello
+> (exit 3)
+> lua 'psh.prompt { left = function() error("bad segment") end }'
+psh: lua:1: bad segment
+$ echo still here
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+> echo hello
+hello
+> (exit 3)
+> lua 'psh.prompt { left = function() error("bad segment") end }'
+psh: lua:1: bad segment
+$ echo still here
+still here
+$
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  local function status()
+     2    return "[" .. select(2, psh.run("printf %s $?")) .. "] "
+     3  end
+     4  local slow = { async = { "sh", "-c", "sleep 1; echo main" },
+     5    placeholder = "...", render = function(out) return out:sub(
+1, 4) end }
+     6  psh.prompt { left = { status, "\27[36m", slow, "\27[0m > " },
+     7    right = "right side", transient = "> " }
+     8  psh.theme { command = "\27[35m", suggestion = "\27[33m" }
+> env -u PS1 psh
+> echo hello
+hello
+> (exit 3)
+> lua 'psh.prompt { left = function() error("bad segment") end }'
+psh: lua:1: bad segment
+$ echo still here
+still here
+$
+
+
+
+────────────────────────────────────────────────────────────────────────────────
