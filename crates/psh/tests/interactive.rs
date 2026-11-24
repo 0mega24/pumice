@@ -1407,6 +1407,13 @@ const SPAWN_ROWS: &[&str] = &[
      local _, value = pcall(e.call, e, 'm', { f = print }); e:close()\n\
      local function bare(e) return (e:gsub('^%S+:%d+: ', '')) end\n\
      psh.var.R = table.concat({ ended, closed, bare(slash), bare(plugin), value }, '|')",
+    // A sequence goes in the order of its indexes, whatever the order of its keys in the table.
+    "local h = psh.spawn { 'echo' }\n\
+     local r = h:call('m', { [3] = 'c', [2] = 'b', [1] = 'a' }); h:close()\n\
+     psh.var.R = r[1] .. r[2] .. r[3]",
+    // A table with integer keys that are not 1..n is no array, and an object needs string keys.
+    "local h = psh.spawn { 'echo' }\n\
+     psh.var.R = select(2, pcall(h.call, h, 'm', { [0] = 1, [1] = 2, [3] = 3 })); h:close()",
 ];
 
 #[test]
@@ -1415,6 +1422,8 @@ fn spawn_rows() {
         "1atrue1.5",
         "boom",
         "helper ended|helper closed|no / in the name of the program|plug: from a plugin|a function can not be JSON",
+        "abc",
+        "a key that is no string can not be JSON",
     ];
     for (config, want) in SPAWN_ROWS.iter().zip(wants) {
         eprintln!("row: {config:?}");
