@@ -99,7 +99,7 @@ end
 
 function psh.prompt(spec)
     return check(pcall(function()
-        local new, commands = { left = {} }, {}
+        local new, commands = { left = {}, right = {} }, {}
         for name, value in pairs(spec) do
             if name ~= "left" and name ~= "right" and name ~= "transient" then
                 error(tostring(name) .. ": no such part of the prompt", 0)
@@ -120,10 +120,10 @@ local function text(part)
     return part and table.concat(texts)
 end
 
--- Gives the texts of a new prompt, or of the same one after the command of the async segment `ended`
--- wrote `out`. Each function sees `status` as `$?`.
+-- Gives the texts of a new prompt (`ended` is 0), or of the same one after the command of the async
+-- segment `ended` wrote `out`. Each function sees `status` as `$?`.
 function host.prompt(status, ended, out, code)
-    if ended then
+    if ended > 0 then
         async[ended].text = shown(async[ended].render(out, code))
     else
         for _, part in pairs(parts) do
@@ -160,6 +160,9 @@ pub(crate) fn config(sh: &mut Shell) -> Exec {
     }
 }
 
+/// A value or the message of an error, or the flow that ends the shell.
+pub(crate) type Outcome<T> = std::result::Result<std::result::Result<T, String>, Flow>;
+
 /// Runs `chunk`, called `name` in messages, with the table `psh` on the shell `sh`. Gives 1 after it
 /// reports an error, or the flow that ends the shell.
 pub(crate) fn run(sh: &mut Shell, name: &str, chunk: &[u8]) -> Exec {
@@ -176,36 +179,24 @@ pub(crate) type Ended<'a> = (usize, &'a [u8], u8);
 
 /// The prompt of `psh.prompt` for a new line, or for the same one after `ended`; or the message of an
 /// error in it.
-pub(crate) fn prompt(
-    sh: &mut Shell,
-    ended: Option<Ended<'_>>,
-) -> std::result::Result<std::result::Result<Prompt, String>, Flow> {
+pub(crate) fn prompt(sh: &mut Shell, ended: Option<Ended<'_>>) -> Outcome<Prompt> {
     let status = sh.status;
+    let (segment, out, code) = ended.unwrap_or_default();
     attempt(sh, "prompt", |lua, host| {
         let draw: Function = host.get("prompt")?;
-        let (left, right, transient): (LuaString, Option<LuaString>, Option<LuaString>) =
-            match ended {
-                None => draw.call(status)?,
-                Some((segment, out, code)) => {
-                    draw.call((status, segment, lua.create_string(out)?, code))?
-                }
-            };
+        let (left, right, transient): (LuaString, LuaString, Option<LuaString>) =
+            draw.call((status, segment, lua.create_string(out)?, code))?;
         let text = |part: LuaString| part.to_string_lossy();
-        Ok(Prompt {
-            left: text(left),
-            right: right.map_or_default(text),
-            transient: transient.map(text),
-        })
+        Ok(Prompt { left: text(left), right: text(right), transient: transient.map(text) })
     })
 }
 
-/// Runs `body` with the table `psh` on the shell `sh`. Gives its value or the message of its error,
-/// or the flow that ends the shell. An error with no place in a file gets `name`.
+/// Runs `body` with the table `psh` on the shell `sh`. An error with no place in a file gets `name`.
 fn attempt<T>(
     sh: &mut Shell,
     name: &str,
     body: impl FnOnce(&Lua, &Table) -> Result<T>,
-) -> std::result::Result<std::result::Result<T, String>, Flow> {
+) -> Outcome<T> {
     let leave = Cell::new(None);
     let result = enter(sh, &leave, body);
     if let Some(flow) = leave.get() {

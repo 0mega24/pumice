@@ -65,7 +65,7 @@ struct Session<'a> {
 
 impl Session<'_> {
     /// The left and the right prompt of the shell, or the prompt `other` of a search.
-    fn prompt<'a>(&'a self, other: Option<&'a str>) -> (&'a str, &'a str) {
+    fn prompt<'a>(&'a self, other: Option<&'a str>) -> screen::Pair<'a> {
         let Prompt { left, right, .. } = self.host.prompt();
         other.map_or((left, right), |other| (other, ""))
     }
@@ -523,25 +523,19 @@ fn next_key(
             Ok(_) | Err(nix::errno::Errno::EINTR) => {}
             Err(err) => return Err(err.into()),
         }
-        let ready: Vec<bool> =
-            fds.iter().map(|fd| fd.revents().is_some_and(|r| !r.is_empty())).collect();
-        match *ready.as_slice() {
-            [_, true, ..] => {
-                screen::drain();
-                if screen::take_signal() {
-                    return Err(io::ErrorKind::Interrupted.into());
-                }
+        let ready = |fd: &PollFd<'_>| fd.revents().is_some_and(|r| !r.is_empty());
+        if fds.get(1).is_some_and(ready) {
+            screen::drain();
+            if screen::take_signal() {
+                return Err(io::ErrorKind::Interrupted.into());
             }
-            [true, ..] => return read_key(),
-            [_, _, ref sources @ ..] => {
-                if let Some(n) = sources.iter().position(|&source| source) {
-                    if !session.host.ready(n) {
-                        return Err(io::ErrorKind::Interrupted.into());
-                    }
-                    screen.draw(session.prompt(other), line, cursor)?;
-                }
+        } else if fds.first().is_some_and(ready) {
+            return read_key();
+        } else if let Some(n) = fds.iter().skip(2).position(ready) {
+            if !session.host.ready(n) {
+                return Err(io::ErrorKind::Interrupted.into());
             }
-            _ => {}
+            screen.draw(session.prompt(other), line, cursor)?;
         }
     }
 }

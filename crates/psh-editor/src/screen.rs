@@ -30,36 +30,30 @@ pub enum Style {
 /// The SGR sequences that take the place of the default ones.
 pub type Theme = BTreeMap<Style, String>;
 
+/// Each style with its name in a theme and its default SGR sequence.
+const STYLES: [(Style, &str, &str); 9] = [
+    (Style::Command, "command", "\x1b[32m"),
+    (Style::Unknown, "unknown", "\x1b[31m"),
+    (Style::Keyword, "keyword", "\x1b[34m"),
+    (Style::String, "string", "\x1b[33m"),
+    (Style::Variable, "variable", "\x1b[36m"),
+    (Style::Operator, "operator", "\x1b[35m"),
+    (Style::Comment, "comment", "\x1b[90m"),
+    (Style::Error, "error", "\x1b[31;4m"),
+    (Style::Suggestion, "suggestion", "\x1b[2m"),
+];
+
 impl Style {
     /// The style called `name` in a theme.
     #[must_use]
     pub fn named(name: &str) -> Option<Self> {
-        Some(match name {
-            "command" => Self::Command,
-            "unknown" => Self::Unknown,
-            "keyword" => Self::Keyword,
-            "string" => Self::String,
-            "variable" => Self::Variable,
-            "operator" => Self::Operator,
-            "comment" => Self::Comment,
-            "error" => Self::Error,
-            "suggestion" => Self::Suggestion,
-            _ => return None,
-        })
+        STYLES.iter().find(|style| style.1 == name).map(|style| style.0)
     }
 
-    const fn sgr(self) -> &'static str {
-        match self {
-            Self::Command => "\x1b[32m",
-            Self::Unknown => "\x1b[31m",
-            Self::Keyword => "\x1b[34m",
-            Self::String => "\x1b[33m",
-            Self::Variable => "\x1b[36m",
-            Self::Operator => "\x1b[35m",
-            Self::Comment => "\x1b[90m",
-            Self::Error => "\x1b[31;4m",
-            Self::Suggestion => "\x1b[2m",
-        }
+    /// The SGR sequence of the style in `theme`.
+    fn sgr(self, theme: &Theme) -> &str {
+        let default = || STYLES.iter().find(|style| style.0 == self).map_or("", |style| style.2);
+        theme.get(&self).map_or_else(default, String::as_str)
     }
 }
 
@@ -165,6 +159,9 @@ pub(crate) fn char_width(c: char) -> usize {
     c.width().unwrap_or(0)
 }
 
+/// The left and the right prompt.
+pub(crate) type Pair<'a> = (&'a str, &'a str);
+
 /// The text of each row of the terminal, and the row and column of the cursor.
 struct Frame {
     rows: Vec<String>,
@@ -209,12 +206,11 @@ fn next_row(rows: &mut Vec<String>, paint: &mut &str) {
 /// next row, and a row that is full is followed by a row, which holds the cursor when it is at the
 /// end of the full row. A row that has a color ends with a reset.
 fn layout(
-    ((prompt, right), line, hint): ((&str, &str), &str, &str),
+    ((prompt, right), line, hint): (Pair<'_>, &str, &str),
     cursor: usize,
     width: usize,
     (spans, theme): (&[(Range<usize>, Style)], &Theme),
 ) -> Frame {
-    let sgr = |style: Style| theme.get(&style).map_or(style.sgr(), String::as_str);
     let mut rows = vec![String::new()];
     let (mut col, mut at, mut span) = (0, (0, 0), 0);
     // The color that is on in the last row.
@@ -237,12 +233,12 @@ fn layout(
             at = (rows.len() - 1, col);
         }
         let want = match i {
-            Some(i) if i >= line.len() => sgr(Style::Suggestion),
+            Some(i) if i >= line.len() => Style::Suggestion.sgr(theme),
             Some(i) => {
                 while spans.get(span).is_some_and(|(range, _)| range.end <= i) {
                     span += 1;
                 }
-                spans.get(span).filter(|(range, _)| range.start <= i).map_or("", |s| sgr(s.1))
+                spans.get(span).filter(|(range, _)| range.start <= i).map_or("", |s| s.1.sgr(theme))
             }
             None => "",
         };
@@ -331,23 +327,13 @@ impl Screen {
 
     /// Draws the prompt (the left and the right one) and the line again, and puts the terminal
     /// cursor at the byte `cursor`.
-    pub(crate) fn draw(
-        &mut self,
-        prompt: (&str, &str),
-        line: &str,
-        cursor: usize,
-    ) -> io::Result<()> {
+    pub(crate) fn draw(&mut self, prompt: Pair<'_>, line: &str, cursor: usize) -> io::Result<()> {
         write_err(self.render(prompt, line, cursor, columns()).as_bytes())
     }
 
     /// The terminal has another width and wraps the old text again: goes to the top of it, where
     /// the new width puts it, clears down, and draws.
-    pub(crate) fn resize(
-        &mut self,
-        prompt: (&str, &str),
-        line: &str,
-        cursor: usize,
-    ) -> io::Result<()> {
+    pub(crate) fn resize(&mut self, prompt: Pair<'_>, line: &str, cursor: usize) -> io::Result<()> {
         let mut out = String::new();
         let look = (&*self.spans, &self.theme);
         let frame = layout((prompt, line, &self.hint), cursor, columns(), look);
@@ -373,7 +359,7 @@ impl Screen {
     /// The bytes that change the terminal from `self.rows` to the new rows: they start at the first
     /// row that differs and end with the cursor in place. The work is the size of the buffer for the
     /// layout and the size of the changed rows for the output.
-    fn render(&mut self, prompt: (&str, &str), line: &str, cursor: usize, width: usize) -> String {
+    fn render(&mut self, prompt: Pair<'_>, line: &str, cursor: usize, width: usize) -> String {
         let look = (&*self.spans, &self.theme);
         let new = layout((prompt, line, &self.hint), cursor, width, look);
         let old = &self.rows;

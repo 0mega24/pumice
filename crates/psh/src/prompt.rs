@@ -10,7 +10,7 @@ use psh_editor::Prompt;
 
 use crate::builtin::trap;
 use crate::exec::{exec_external, expand_var, program};
-use crate::lua::{self, Ended};
+use crate::lua::{self, Ended, Outcome};
 use crate::redir::high;
 use crate::script::marks;
 use crate::shell::{Flow, Shell};
@@ -87,11 +87,7 @@ pub(crate) fn ready(sh: &mut Shell, n: usize) -> Result<Option<Result<Prompt, St
 }
 
 /// The prompt of `psh.prompt`, or the message of an error in it; from then on the prompt is `PS1`.
-fn draw(
-    sh: &mut Shell,
-    ended: Option<Ended<'_>>,
-    editor: bool,
-) -> Result<Result<Prompt, String>, Flow> {
+fn draw(sh: &mut Shell, ended: Option<Ended<'_>>, editor: bool) -> Outcome<Prompt> {
     let status = sh.status;
     let result = lua::prompt(sh, ended);
     sh.status = status;
