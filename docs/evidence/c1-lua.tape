@@ -30,9 +30,8 @@ Type "env -u PS1 psh" Sleep 300ms Enter Sleep 1200ms
 
 # The variable and the alias from before the error are set, and psh goes on.
 Type "hi" Sleep 300ms Enter Sleep 800ms
-Type `echo "$RESULT x=$x"` Sleep 300ms Enter Sleep 800ms
+Type `echo $RESULT, x=$x` Sleep 300ms Enter Sleep 800ms
 Type `lua 'print(psh.var.GREETING, psh.api)'` Sleep 300ms Enter Sleep 800ms
-Type `lua 'psh.var.PPID2 = {}'; echo "still here, status $?"` Sleep 300ms Enter Sleep 1s
 Type `trap 'echo EXIT trap ran' EXIT; lua 'os.exit(3)'` Sleep 300ms Enter Sleep 1s
 Type `echo "status $?"` Sleep 300ms Enter Sleep 1500ms
 
