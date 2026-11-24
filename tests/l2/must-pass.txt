@@ -303,6 +303,11 @@ func-parsing/006
 func-parsing/007
 func-parsing/014
 func-parsing/015
+glob-bash/001
+glob-bash/005
+glob-bash/006
+glob-bash/008
+globstar/004
 here-doc/003
 here-doc/006
 here-doc/008

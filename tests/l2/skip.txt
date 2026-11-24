@@ -1,6 +1,8 @@
 # SUITE CASE: a case that is left out of the count, with a comment line above it that gives the reason.
 # Same format as tests/posix/skip.txt; the suite is "l2" and the case is FILE/NNN.
 # B3: brace expansion.
+l2 globstar/002
+l2 globstar/003
 l2 array-sparse/013
 l2 array-sparse/014
 l2 array-sparse/015
@@ -14,6 +16,13 @@ l2 array/053
 l2 assign-extended/012
 l2 assign-extended/019
 l2 assign-extended/021
+# Not in Z1: `failglob`.
+l2 glob-bash/002
+l2 glob-bash/003
+l2 glob-bash/004
+l2 glob-bash/007
+# 0034: `**/` recurses with `globstar` off too, as in zsh.
+l2 globstar/001
 # B3: `${a[@]:offset:length}`.
 l2 array-sparse/020
 l2 array-sparse/021
