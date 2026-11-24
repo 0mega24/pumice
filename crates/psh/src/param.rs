@@ -7,7 +7,7 @@ use psh_syntax::{Modifier, ParamFlag, ParamOp, Parameter, Subscript, Word};
 
 use crate::array;
 use crate::builtin::vars::quote;
-use crate::expand::{Mode, Words, expand_operand, expand_single, push_list};
+use crate::expand::{Mode, Words, expand_operand, expand_single, join_separator, push_list};
 use crate::field::{Field, Origin};
 use crate::pattern::Pattern;
 use crate::shell::{Flow, Key, Shell, report};
@@ -95,7 +95,6 @@ pub(crate) fn expand_param(
         return check_nounset(sh, src, param);
     }
     let flags = &param.flags;
-    let values = apply_flags(flags, values);
     // zsh does not split or glob the result of flags, so the bytes are as if quoted.
     let at = if flags.is_empty() {
         param.subscript != Some(Subscript::Star)
@@ -104,6 +103,9 @@ pub(crate) fn expand_param(
             || param.subscript == Some(Subscript::At)
             || flags.iter().any(|flag| matches!(flag, ParamFlag::Each | ParamFlag::Split(_)))
     };
+    // A value that is joined in the end is joined before the flags quote it.
+    let implicit = (mode == Mode::Single || (quoted && !at)).then(|| join_separator(sh));
+    let values = apply_flags(flags, values, implicit);
     push_list(sh, &values, at, (quoted || !flags.is_empty(), mode), words);
     Ok(())
 }
@@ -141,7 +143,11 @@ fn values<'a>(sh: &'a Shell, param: &Parameter, key: Option<&Key>) -> Vec<Cow<'a
 }
 
 /// The flags of `${(flags)name}` on `values`: split and join first, then case, then quotes.
-fn apply_flags<'a>(flags: &[ParamFlag], mut values: Vec<Cow<'a, [u8]>>) -> Vec<Cow<'a, [u8]>> {
+fn apply_flags<'a>(
+    flags: &[ParamFlag],
+    mut values: Vec<Cow<'a, [u8]>>,
+    implicit: Option<&[u8]>,
+) -> Vec<Cow<'a, [u8]>> {
     for flag in flags {
         if let ParamFlag::Split(sep) = flag {
             // zsh joins an array with spaces before it splits; empty parts go, unless `@`.
@@ -156,6 +162,9 @@ fn apply_flags<'a>(flags: &[ParamFlag], mut values: Vec<Cow<'a, [u8]>>) -> Vec<C
         if let ParamFlag::Join(sep) = flag {
             values = vec![Cow::Owned(values.join(sep.as_bytes()))];
         }
+    }
+    if let Some(sep) = implicit.filter(|_| values.len() > 1) {
+        values = vec![Cow::Owned(values.join(sep))];
     }
     for flag in flags {
         let change: fn(&[u8]) -> Vec<u8> = match flag {
