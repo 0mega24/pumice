@@ -1,4 +1,4 @@
->
+
 
 
 
@@ -888,8 +888,8 @@ psh> /usr
 psh> pwd
 /usr
 psh> / < /nonexistent
-
-
+psh: line 6: /nonexistent: No such file or directory
+psh>
 
 
 
@@ -1151,25 +1151,25 @@ psh> clear
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> env -u PS1 psh
-$ PS1='psh> '
-psh> setopt AUTO_CD
-psh> setopt AUTO_CD
-unset
-glob
-clobber
-exec
-autocd
-psh> /usr
-psh> pwd
-/usr
-psh> / < /nonexistent
-psh: line 6: /nonexistent: No such file or directory
-psh> pwd
-/usr
-psh> setopt nosuchoption
-psh: line 8: setopt: no such option: nosuchoption
-psh> clear
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
