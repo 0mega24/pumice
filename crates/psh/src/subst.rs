@@ -1,8 +1,10 @@
 //! Command substitution (XCU 2.6.3).
 
 use std::fs::File;
-use std::io::Read;
-use std::os::fd::AsRawFd;
+use std::io::{self, Read};
+use std::os::fd::{AsFd, AsRawFd};
+
+use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 
 use psh_syntax::Program;
 
@@ -10,7 +12,7 @@ use crate::builtin::trap;
 use crate::exec::{is_lone_list, run_list};
 use crate::script::run_text;
 use crate::shell::{Flow, Shell, report};
-use crate::sys;
+use crate::sys::{self, Group, Waited};
 
 /// Runs `program` in a child with its standard output on a pipe and gives that output without
 /// its trailing newlines. `src` is the text that the spans of `program` point into. The status
@@ -51,7 +53,48 @@ pub(crate) fn output(
     Ok(bytes)
 }
 
-fn fail<T>(src: &str, offset: usize, what: &str, err: &std::io::Error) -> Result<T, Flow> {
+/// The output of `code`, which runs in a child with a process group of its own. A SIGINT that the
+/// shell has not handled kills the group, also the processes that ignore it, and ends the wait.
+pub(crate) fn helper(sh: &mut Shell, code: String) -> io::Result<Vec<u8>> {
+    let (read, write) = sys::pipe()?;
+    let read_raw = read.as_raw_fd();
+    let child = sys::spawn(Some(Group { id: 0, tty: None }), || {
+        sys::close(read_raw);
+        if sys::move_fd(write, 1).is_err() {
+            return 2;
+        }
+        trap::in_child(sh, |sh| run_text(sh, code))
+    })?;
+    let mut read = Some(File::from(read));
+    let mut bytes = Vec::new();
+    loop {
+        if sys::is_pending(sys::SIGINT) {
+            // The group can be gone: then there is only the child to reap.
+            drop(sys::kill(-child.id(), sys::SIGKILL));
+            let _status = sys::wait(&child)?;
+            return Ok(bytes);
+        }
+        let Some(pipe) = &mut read else {
+            if !matches!(sys::wait_pid(child.id(), false, false), Waited::Running) {
+                return Ok(bytes);
+            }
+            let _ = poll(&mut [], PollTimeout::from(1_u8));
+            continue;
+        };
+        let mut fds = [PollFd::new(pipe.as_fd(), PollFlags::POLLIN)];
+        // A signal that comes just before the wait does not end it: the next round sees it.
+        if poll(&mut fds, PollTimeout::from(20_u8)).is_ok_and(|ready| ready > 0) {
+            let mut buf = [0; 4096];
+            let size = pipe.read(&mut buf)?;
+            bytes.extend_from_slice(buf.get(..size).unwrap_or_default());
+            if size == 0 {
+                read = None;
+            }
+        }
+    }
+}
+
+fn fail<T>(src: &str, offset: usize, what: &str, err: &io::Error) -> Result<T, Flow> {
     report(src, offset, format_args!("{what}: {}", sys::error_text(err)));
     Err(Flow::Fatal(2))
 }

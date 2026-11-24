@@ -13,7 +13,7 @@ Set Theme {"name":"ghostty","background":"#141126","foreground":"#e4dfe9","curso
 Set TypingSpeed 35ms
 
 Hide
-Type `export PATH="$PWD/target/debug:$PATH" HOME="$(mktemp -d)" && export XDG_CONFIG_HOME="$HOME/config" XDG_DATA_HOME="$HOME/data" && cd "$HOME" && mkdir -p config/pumice` Enter
+Type `export PATH="$PWD/target/debug:$PATH" HOME=/tmp/psh-c5-complete && export XDG_CONFIG_HOME="$HOME/config" XDG_DATA_HOME="$HOME/data" && mkdir -p "$HOME/config/pumice" && cd "$HOME"` Enter
 Type `git init -q -b main && git -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m "first commit" && git branch feature-menu && git branch feature-specs` Enter
 Type `printf 'build: ## Compile\n\ntest: build ## Run the tests\n' > Makefile` Enter
 Type `cat > config/pumice/config.lua <<'EOF'` Enter
@@ -43,4 +43,4 @@ Type "broken " Tab Sleep 1500ms Ctrl+U
 
 Hide
 Ctrl+D Sleep 500ms
-Type `cd /` Enter
+Type `cd / && rm -rf /tmp/psh-c5-complete` Enter Sleep 500ms

@@ -8,8 +8,6 @@ use mlua::{
     Result, Table, Value, VmState,
 };
 
-use psh_syntax::Program;
-
 use crate::history;
 use crate::redir::capture;
 use crate::script::run_text;
@@ -278,8 +276,8 @@ fn call(
         "output" => {
             // The terminal is the editor's.
             let code = format!("exec </dev/null 2>/dev/null\n{}", code(lua, key)?);
-            let out = subst::output(sh, "", 0, (&Program::default(), Some(&code)));
-            let out = out.map_err(|_| Error::runtime("the command can not start"))?;
+            let out = subst::helper(sh, code);
+            let out = out.map_err(|err| Error::runtime(sys::error_text(&err)))?;
             lua.create_string(out)?.into_lua_multi(lua)
         }
         "spec" => {

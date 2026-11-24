@@ -796,6 +796,23 @@ const COMPLETION_ROWS: &[Row] = &[
         &[("", "$ "), ("echo a\\\r", "> "), ("b w\t\r", "\r\nab wab\r\n")],
         0,
     ),
+    // The common prefix does not end in the middle of an escape.
+    (
+        "psh.complete('echo', { files = false, args = { 'a b', 'a;c' } })",
+        &[("", "$ "), ("echo a\t", "a\\ b  a\\;c"), ("\r", "\r\na\r\n$ ")],
+        0,
+    ),
+    // A line continuation does not split the word at the cursor.
+    (
+        "psh.complete('echo', { files = false, args = { 'wabc' } })",
+        &[
+            ("", "$ "),
+            ("echo w\\\r", "> "),
+            ("ab\r", "\r\nwab\r\n$ "),
+            ("\x1b[A\t\r", "\r\nwabc\r\n$ "),
+        ],
+        0,
+    ),
     // More matches than rows of the terminal: a page, and the place in the list.
     (
         "local all = {}; for n = 100, 160 do all[#all + 1] = n .. ('x'):rep(60) end\n\
@@ -836,15 +853,32 @@ const COMPLETION_ROWS: &[Row] = &[
         &[("", "$ "), ("echo \t", "go"), ("\x03", "config.lua:1: interrupted\r\n"), ("", "$ ")],
         130,
     ),
+    // Ctrl-C ends the command of `psh.args.from` that ignores it, and one that its shell left behind.
+    (
+        "psh.complete('echo', { args = psh.args.from([[trap '' INT; echo $$ >pid; echo go >/dev/tty\n\
+           sleep 30]]) })",
+        &[("", "$ "), ("echo \t", "go"), ("\x03", "\r\n$ "), ("echo e''nd\r", "\r\nend\r\n")],
+        0,
+    ),
+    (
+        "psh.complete('echo', { args = psh.args.from([[sleep 30 & echo $! >pid; echo go >/dev/tty]]) })",
+        &[
+            ("", "$ "),
+            ("echo \t", "go"),
+            ("\x03", "\r\n$ "),
+            ("while kill -0 $(cat pid) 2>/dev/null; do :; done; echo go''ne\r", "\r\ngone\r\n"),
+        ],
+        0,
+    ),
     // The specs that ship in psh; one of the user replaces it.
     (
         "psh.run([[printf 'all: x\\n\\nclean: ## Remove output\\nX := 1\\n\\techo a: b\\n' >Makefile\n\
-         mkdir .ssh; printf 'Host box *.x\\n  HostName a\\n' >.ssh/config]])",
+         mkdir .ssh; printf 'Host box \"qbox\" \"my host\" *.x # note\\n  HostName a\\n' >.ssh/config]])",
         &[
             ("", "$ "),
             ("make \t", "\r\nall    "),
             ("", "clean  \x1b[2mRemove output\x1b[0m"),
-            ("\x15ssh bo\t", "ssh box"),
+            ("\x15ssh \t", "\r\nbox   qbox\x1b"),
             ("\x15cargo clip\t", "cargo clippy"),
             ("\x15git sta\tg", "git stag"),
             ("\x15", "$ "),
@@ -959,7 +993,9 @@ fn kitty_keys_decode_to_the_keys_of_the_tables() {
             ("", "ab\r\n"),
             // Shift-Tab takes the last one of the menu.
             ("PSHQA=1; PSHQB=2\r", "\x1b[>1u$ "),
-            ("echo $PSHQ\t", "$PSHQA  $PSHQB"),
+            // While a completion runs, the keys have no encoding, so Ctrl-C is a signal.
+            ("echo $PSHQ\t", "\x1b[>0u\x1b[<u"),
+            ("", "$PSHQA  $PSHQB"),
             ("\x1b[9;2u", "\x1b[7m$PSHQB"),
             ("\r\r", "\r\n\x1b[<u"),
             ("", "2\r\n"),
@@ -1099,7 +1135,9 @@ fn a_menu_fits_a_narrow_terminal() {
     config_lua(
         &dir,
         "config",
-        "psh.complete('e', { files = false, args = { 'ab', 'cd' } }); psh.run('e() { echo run $1; }')",
+        "psh.complete('e', { files = false, args = { 'ab', 'cd' } }); psh.run('e() { echo run $1; }')\n\
+         local all = {}; for n = 100, 160 do all[#all + 1] = n .. 'xxxxx' end\n\
+         psh.complete('f', { files = false, args = all })",
     );
     let mut pty = Pty::start(&dir);
     type_(&mut pty, "", "$ ");
@@ -1107,6 +1145,9 @@ fn a_menu_fits_a_narrow_terminal() {
     pty.expect("\r\x1b[J");
     pty.send("e \t\t\r\r");
     pty.expect("run ab\r\n");
+    pty.resize(10);
+    type_(&mut pty, "\x15f \t", "\x1b[2mrows 1-22\x1b[0m");
+    type_(&mut pty, "\x15", "\x1b[J");
     assert_eq!(pty.finish(), 0);
 }
 

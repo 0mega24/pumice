@@ -186,41 +186,54 @@ impl Host for Assist<'_> {
         let before = self.sh.history.pending.len();
         let text = format!("{}{head}", self.sh.history.pending);
         let Some(Typed { words, mut start, backquoted }) = typed(&text) else {
-            return Ok((cursor, Vec::new()));
+            return Ok(Found::default());
         };
         let word = text.get(start..).unwrap_or_default();
-        let mut found = Vec::new();
-        if let Some((kept, prefix)) = word.rsplit_once('$')
-            && prefix.chars().all(|c| c.is_alphanumeric() || c == '_')
-        {
+        let variable = word
+            .rsplit_once('$')
+            .filter(|(_, name)| name.chars().all(|c| c.is_alphanumeric() || c == '_'));
+        let (value, quote) = unquote(word);
+        // The text that the matches start with, and the matches before they are quoted.
+        let (value, mut words) = if let Some((kept, prefix)) = variable {
             start += kept.len();
             let names = self.sh.vars.keys().filter(|name| name.starts_with(prefix.as_bytes()));
             let names = names.map(|name| format!("${}", String::from_utf8_lossy(name)));
-            found.extend(names.map(|name| (name, String::new())));
-        } else if start >= before {
+            (format!("${prefix}"), names.map(|name| (name, String::new())).collect())
+        } else {
             // A word of the same place as a command name when `x` after it would be one.
             let probe = self.highlight(&format!("{text}x"));
             let command = probe.last().is_some_and(|(range, style)| {
                 range.end == text.len() + 1 && matches!(style, Style::Command | Style::Unknown)
             });
-            let (value, quote) = unquote(word);
-            found = if command && !value.contains('/') {
+            let found = if start < before {
+                Vec::new()
+            } else if command && !value.contains('/') {
                 self.commands(&value).into_iter().map(|name| (name, String::new())).collect()
             } else {
                 self.arguments(&words, &value)?
             };
-            for (name, _) in &mut found {
-                *name = quote.apply(name);
-            }
-            // Backquotes take these characters out before the shell reads the word (XCU 2.6.3).
-            found.retain(|(name, _)| !backquoted || !name.contains(['\\', '`', '"']));
-        }
+            (value, found)
+        };
         // The text of a line before can not change.
-        let Some(start) = start.checked_sub(before) else { return Ok((cursor, Vec::new())) };
+        let Some(start) = start.checked_sub(before) else { return Ok(Found::default()) };
+        let apply =
+            |name: &str| if variable.is_some() { name.to_owned() } else { quote.apply(name) };
+        // Backquotes take these characters out before the shell reads the word (XCU 2.6.3).
+        words.retain(|(name, _)| !backquoted || !apply(name).contains(['\\', '`', '"']));
         // Stable: the word of a spec, with its description, is before the same name of a file.
-        found.sort_by(|a, b| a.0.cmp(&b.0));
-        found.dedup_by(|a, b| a.0 == b.0);
-        Ok((start, found))
+        words.sort_by(|a, b| a.0.cmp(&b.0));
+        words.dedup_by(|a, b| a.0 == b.0);
+        let first = words.first().map_or("", |(name, _)| name);
+        let shared = words.iter().fold(first, |a, (b, _)| {
+            let same =
+                a.chars().zip(b.chars()).take_while(|(x, y)| x == y).map(|(x, _)| x.len_utf8());
+            a.get(..same.sum()).unwrap_or_default()
+        });
+        let shared = if shared.len() > value.len() { apply(shared) } else { String::new() };
+        for (name, _) in &mut words {
+            *name = apply(name);
+        }
+        Ok(Found { start, shared, words })
     }
 }
 

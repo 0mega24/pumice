@@ -1,11 +1,14 @@
--- The hosts of `~/.ssh/config`; a pattern is not a host.
+-- The hosts of `~/.ssh/config`; a pattern, a comment and a name with a blank are not hosts.
 local function hosts()
     local found = {}
     local file = io.open((psh.var.HOME or "") .. "/.ssh/config")
     if file then
         for line in file:lines() do
             local names = line:match("^%s*[Hh][Oo][Ss][Tt][%s=]+(.*)$")
-            for name in (names or ""):gmatch("%S+") do
+            names = (names or ""):gsub('"([^"]*)"', function(name)
+                return name:find("%s") and "" or name
+            end)
+            for name in names:gsub("%f[^%s\0]#.*$", ""):gmatch("%S+") do
                 if not name:find("[*?!]") then
                     found[#found + 1] = name
                 end

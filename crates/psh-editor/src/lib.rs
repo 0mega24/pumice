@@ -21,8 +21,17 @@ use screen::{Screen, watch_resize};
 pub use screen::{Style, wake};
 use vi::Vi;
 
-/// The start of the word and what can replace it (`Host::complete`).
-pub type Found = (usize, Vec<(String, String)>);
+/// The completions of the word that starts at the byte `start` of the line.
+#[derive(Debug, Default)]
+pub struct Found {
+    pub start: usize,
+
+    /// The text for the word that all of `words` start with; empty when it adds nothing.
+    pub shared: String,
+
+    /// The sorted words, each with its description, which can be empty.
+    pub words: Vec<(String, String)>,
+}
 
 /// What the editor asks of the shell while a line is typed.
 pub trait Host {
@@ -33,8 +42,7 @@ pub trait Host {
     /// The colors of `line`: byte ranges in order, with no overlap. A part with no range has no color.
     fn highlight(&mut self, line: &str) -> Vec<(Range<usize>, Style)>;
 
-    /// The words that can replace `line[start..cursor]`, as the start and the sorted list, each
-    /// with its description, which can be empty.
+    /// The words that can replace `line[start..cursor]`.
     ///
     /// # Errors
     ///
@@ -179,22 +187,20 @@ fn complete(
     session: &mut Session<'_>,
     (line, cursor): (&mut String, &mut usize),
 ) -> io::Result<()> {
-    let (start, found) =
-        match interruptible(session.kitty, || session.host.complete(line, *cursor))? {
-            Ok(found) => found,
-            Err(message) => return screen.finish(format!("\n{message}\n").as_bytes()),
-        };
-    let Some((first, _)) = found.first() else { return Ok(()) };
-    let shared = found.iter().fold(first.as_str(), |a, (b, _)| {
-        let same = a.chars().zip(b.chars()).take_while(|(x, y)| x == y).map(|(x, _)| x.len_utf8());
-        a.get(..same.sum()).unwrap_or_default()
-    });
-    if shared.len() > *cursor - start {
-        line.replace_range(start..*cursor, shared);
+    let found = {
+        let _signals = Signals::enter(session.kitty)?;
+        session.host.complete(line, *cursor)
+    };
+    let Found { start, shared, words } = match found {
+        Ok(found) => found,
+        Err(message) => return screen.finish(format!("\n{message}\n").as_bytes()),
+    };
+    if !shared.is_empty() {
+        line.replace_range(start..*cursor, &shared);
         *cursor = start + shared.len();
     }
-    if found.len() > 1 {
-        screen.menu = Some(Menu { place: start..*cursor, found, chosen: None });
+    if words.len() > 1 {
+        screen.menu = Some(Menu { place: start..*cursor, found: words, chosen: None });
     }
     Ok(())
 }
@@ -489,22 +495,33 @@ impl Drop for Raw {
     }
 }
 
-/// Runs `body` so that Ctrl-C gives SIGINT: it can wait for a command or loop.
-fn interruptible<T>(kitty: bool, body: impl FnOnce() -> T) -> io::Result<T> {
-    let raw = tcgetattr(io::stdin())?;
-    let mut signals = raw.clone();
-    signals.local_flags.insert(LocalFlags::ISIG);
-    // With the protocol on, the terminal does not send the byte of Ctrl-C.
-    if kitty {
-        screen::write_err(b"\x1b[<u")?;
+/// The terminal in raw mode where Ctrl-C gives SIGINT: a completion can wait for a command or loop.
+/// Raw mode comes back on drop.
+struct Signals(Termios, bool);
+
+impl Signals {
+    fn enter(kitty: bool) -> io::Result<Self> {
+        let raw = tcgetattr(io::stdin())?;
+        let mut mode = raw.clone();
+        mode.local_flags.insert(LocalFlags::ISIG);
+        if kitty {
+            // Flags 0: the terminal sends the byte of Ctrl-C, whatever the flags were before.
+            screen::write_err(b"\x1b[>0u")?;
+        }
+        let signals = Self(raw, kitty);
+        tcsetattr(io::stdin(), SetArg::TCSADRAIN, &mode)?;
+        Ok(signals)
     }
-    tcsetattr(io::stdin(), SetArg::TCSADRAIN, &signals)?;
-    let result = body();
-    tcsetattr(io::stdin(), SetArg::TCSADRAIN, &raw)?;
-    if kitty {
-        screen::write_err(b"\x1b[>1u")?;
+}
+
+impl Drop for Signals {
+    fn drop(&mut self) {
+        // A terminal that can not be set back has nothing else to try.
+        let _ = tcsetattr(io::stdin(), SetArg::TCSADRAIN, &self.0);
+        if self.1 {
+            drop(screen::write_err(b"\x1b[<u"));
+        }
     }
-    Ok(result)
 }
 
 /// A key as the terminal sends it.

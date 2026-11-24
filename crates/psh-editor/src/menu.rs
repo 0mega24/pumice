@@ -76,7 +76,10 @@ impl Menu {
             rows.push(row);
         }
         if page < count {
-            rows.push(format!("{DIM}rows {}-{end} of {count}{RESET}", top + 1));
+            let mut row = String::from(DIM);
+            let _ = push_fit(&mut row, &format!("rows {}-{end} of {count}", top + 1), width);
+            row.push_str(RESET);
+            rows.push(row);
         }
         rows
     }
