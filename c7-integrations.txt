@@ -1,0 +1,831 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$ cd /tmp
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$ cd /tmp
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$ cd /tmp
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$ cd /tmp
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$ cd /tmp
+$ z pumice
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$ cd /tmp
+$ z pumice
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$ cd /tmp
+$ z pumice
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$ cd /tmp
+$ z pumice
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$ cd /tmp
+$ z pumice
+$ pwd; cat ~/log
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$ cd /tmp
+$ z pumice
+$ pwd; cat ~/log
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$ cd /tmp
+$ z pumice
+$ pwd; cat ~/log
+/tmp/tmp.bpehLQbqH9/projects/pumice
+cat: /tmp/tmp.bpehLQbqH9/log: No such file or directory
+$
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$ cd /tmp
+$ z pumice
+$ pwd; cat ~/log
+/tmp/tmp.bpehLQbqH9/projects/pumice
+cat: /tmp/tmp.bpehLQbqH9/log: No such file or directory
+$
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$ cd /tmp
+$ z pumice
+$ pwd; cat ~/log
+/tmp/tmp.bpehLQbqH9/projects/pumice
+cat: /tmp/tmp.bpehLQbqH9/log: No such file or directory
+$ lua "psh.use('nope')"
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$ cd /tmp
+$ z pumice
+$ pwd; cat ~/log
+/tmp/tmp.bpehLQbqH9/projects/pumice
+cat: /tmp/tmp.bpehLQbqH9/log: No such file or directory
+$ lua "psh.use('nope')"
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$ cd /tmp
+$ z pumice
+$ pwd; cat ~/log
+/tmp/tmp.bpehLQbqH9/projects/pumice
+cat: /tmp/tmp.bpehLQbqH9/log: No such file or directory
+$ lua "psh.use('nope')"
+psh: lua:1: nope: no such integration
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat config/pumice/config.lua
+psh.use('zoxide')
+psh.use('starship')
+> env -u PS1 psh
+$ cd /tmp
+$ z pumice
+$ pwd; cat ~/log
+/tmp/tmp.bpehLQbqH9/projects/pumice
+cat: /tmp/tmp.bpehLQbqH9/log: No such file or directory
+$ lua "psh.use('nope')"
+psh: lua:1: nope: no such integration
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
