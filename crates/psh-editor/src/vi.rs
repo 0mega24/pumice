@@ -5,9 +5,9 @@ use crate::keymap::{Action, after, before, cut, line_end, line_start};
 
 use Action::{
     BackwardChar, BackwardDeleteChar, BeginningOfLine, DeleteChar, DownLineOrHistory, EndOfLine,
-    ForwardChar, KillLine, UpLineOrHistory, ViAppendEol, ViAppendMode, ViChange, ViChangeChar,
-    ViChangeEol, ViDelete, ViEndWord, ViFirstNonBlank, ViInsertBeg, ViInsertionMode, ViNextWord,
-    ViPrevWord, ViPut, ViPutBefore, ViSearch, ViUndo, ViYank,
+    ForwardChar, KillLine, UpLineOrHistory, ViAppendEol, ViAppendMode, ViChange, ViChangeCase,
+    ViChangeChar, ViChangeEol, ViDelete, ViEndWord, ViFirstNonBlank, ViInsertBeg, ViInsertionMode,
+    ViNextWord, ViPrevWord, ViPut, ViPutBefore, ViSearch, ViUndo, ViYank,
 };
 
 /// The command mode keymap.
@@ -43,6 +43,7 @@ const COMMAND: &[(char, Action)] = &[
     ('P', ViPutBefore),
     ('u', ViUndo),
     ('r', ViChangeChar),
+    ('~', ViChangeCase),
 ];
 
 /// The largest count: more repeats nothing useful, and a product of two counts stays in range.
@@ -150,6 +151,13 @@ impl Vi {
                 let start = repeat(count, here, |at| before(line, at).max(line_start(line, here)));
                 cut(line, cursor, kill, start, here);
             }
+            ViChangeCase => {
+                let end = chars_end(count, line, here);
+                let old = line.get(here..end).unwrap_or_default();
+                let new: String = old.chars().map(toggle_case).collect();
+                line.replace_range(here..end, &new);
+                *cursor = here + new.len();
+            }
             KillLine => cut(line, cursor, kill, here, line_end(line, here)),
             ViChangeEol => {
                 cut(line, cursor, kill, here, line_end(line, here));
@@ -221,6 +229,11 @@ fn replace_chars(c: char, count: usize, line: &mut String, cursor: &mut usize) {
         line.replace_range(*cursor..end, &c.to_string().repeat(width));
         *cursor += c.len_utf8() * (width - 1);
     }
+}
+
+/// The character in the other case.
+fn toggle_case(c: char) -> String {
+    if c.is_lowercase() { c.to_uppercase().collect() } else { c.to_lowercase().collect() }
 }
 
 /// The end of the `count` characters from `at`, at most the end of the line.

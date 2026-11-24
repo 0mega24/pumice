@@ -344,6 +344,9 @@ const VI_ROWS: &[Row] = &[
     // Backspace moves left as h, alone and after an operator.
     ("", &[("", "$ "), ("set -o vi\recho abc\x1b\x7f\x08iX\r", "\r\nXabc\r\n")], 0),
     ("", &[("", "$ "), ("set -o vi\recho abc\x1bd\x7f\r", "\r\nac\r\n")], 0),
+    // ~ toggles the case and moves right, with a count and past the end.
+    ("", &[("", "$ "), ("set -o vi\recho aBc\x1b0w~~iX\r", "\r\nAbXc\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho aB-\u{e9}\x1b0w9~iX\r", "\r\nAb-X\u{c9}\r\n")], 0),
     // `set -o emacs` gives the emacs keys back: ESC b is Alt-B.
     ("", &[("", "$ "), ("set -o vi\rset -o emacs\recho a\x1bbX\r", "\r\nXa\r\n")], 0),
 ];
