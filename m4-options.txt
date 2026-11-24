@@ -1,0 +1,2027 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+psh>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+psh>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+psh> pwd
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+psh> pwd
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+psh> pwd
+/usr
+psh>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+psh> pwd
+/usr
+psh>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+psh> pwd
+/usr
+psh> / < /nonexistent
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+psh> pwd
+/usr
+psh> / < /nonexistent
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+psh> pwd
+/usr
+psh> / < /nonexistent
+psh: line 6: /nonexistent: No such file or directory
+psh>
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+psh> pwd
+/usr
+psh> / < /nonexistent
+psh: line 6: /nonexistent: No such file or directory
+psh>
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+psh> pwd
+/usr
+psh> / < /nonexistent
+psh: line 6: /nonexistent: No such file or directory
+psh> pwd
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+psh> pwd
+/usr
+psh> / < /nonexistent
+psh: line 6: /nonexistent: No such file or directory
+psh> pwd
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+psh> pwd
+/usr
+psh> / < /nonexistent
+psh: line 6: /nonexistent: No such file or directory
+psh> pwd
+/usr
+psh>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+psh> pwd
+/usr
+psh> / < /nonexistent
+psh: line 6: /nonexistent: No such file or directory
+psh> pwd
+/usr
+psh>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+psh> pwd
+/usr
+psh> / < /nonexistent
+psh: line 6: /nonexistent: No such file or directory
+psh> pwd
+/usr
+psh> setopt nosuchoption
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+psh> pwd
+/usr
+psh> / < /nonexistent
+psh: line 6: /nonexistent: No such file or directory
+psh> pwd
+/usr
+psh> setopt nosuchoption
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+psh> pwd
+/usr
+psh> / < /nonexistent
+psh: line 6: /nonexistent: No such file or directory
+psh> pwd
+/usr
+psh> setopt nosuchoption
+psh: line 8: setopt: no such option: nosuchoption
+psh>
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+psh> pwd
+/usr
+psh> / < /nonexistent
+psh: line 6: /nonexistent: No such file or directory
+psh> pwd
+/usr
+psh> setopt nosuchoption
+psh: line 8: setopt: no such option: nosuchoption
+psh>
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+psh> pwd
+/usr
+psh> / < /nonexistent
+psh: line 6: /nonexistent: No such file or directory
+psh> pwd
+/usr
+psh> setopt nosuchoption
+psh: line 8: setopt: no such option: nosuchoption
+psh> clear
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> setopt AUTO_CD
+psh> setopt AUTO_CD
+unset
+glob
+clobber
+exec
+autocd
+psh> /usr
+psh> pwd
+/usr
+psh> / < /nonexistent
+psh: line 6: /nonexistent: No such file or directory
+psh> pwd
+/usr
+psh> setopt nosuchoption
+psh: line 8: setopt: no such option: nosuchoption
+psh> clear
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh> print ${(q)a}
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh> print ${(q)a}
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh> print ${(q)a}
+a\ b c d\ e
+psh>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh> print ${(q)a}
+a\ b c d\ e
+psh>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh> print ${(q)a}
+a\ b c d\ e
+psh> q=${(q)a}; print ${(Q)q}
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh> print ${(q)a}
+a\ b c d\ e
+psh> q=${(q)a}; print ${(Q)q}
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh> print ${(q)a}
+a\ b c d\ e
+psh> q=${(q)a}; print ${(Q)q}
+a b c d e
+psh>
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh> print ${(q)a}
+a\ b c d\ e
+psh> q=${(q)a}; print ${(Q)q}
+a b c d e
+psh>
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh> print ${(q)a}
+a\ b c d\ e
+psh> q=${(q)a}; print ${(Q)q}
+a b c d e
+psh> print -P '%F{red}red%f %B%n%b %U%~%u'
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh> print ${(q)a}
+a\ b c d\ e
+psh> q=${(q)a}; print ${(Q)q}
+a b c d e
+psh> print -P '%F{red}red%f %B%n%b %U%~%u'
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh> print ${(q)a}
+a\ b c d\ e
+psh> q=${(q)a}; print ${(Q)q}
+a b c d e
+psh> print -P '%F{red}red%f %B%n%b %U%~%u'
+red omega24 /usr
+psh>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh> print ${(q)a}
+a\ b c d\ e
+psh> q=${(q)a}; print ${(Q)q}
+a b c d e
+psh> print -P '%F{red}red%f %B%n%b %U%~%u'
+red omega24 /usr
+psh>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh> print ${(q)a}
+a\ b c d\ e
+psh> q=${(q)a}; print ${(Q)q}
+a b c d e
+psh> print -P '%F{red}red%f %B%n%b %U%~%u'
+red omega24 /usr
+psh> print -l one two
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh> print ${(q)a}
+a\ b c d\ e
+psh> q=${(q)a}; print ${(Q)q}
+a b c d e
+psh> print -P '%F{red}red%f %B%n%b %U%~%u'
+red omega24 /usr
+psh> print -l one two
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh> print ${(q)a}
+a\ b c d\ e
+psh> q=${(q)a}; print ${(Q)q}
+a b c d e
+psh> print -P '%F{red}red%f %B%n%b %U%~%u'
+red omega24 /usr
+psh> print -l one two
+one
+two
+psh>
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh> print ${(q)a}
+a\ b c d\ e
+psh> q=${(q)a}; print ${(Q)q}
+a b c d e
+psh> print -P '%F{red}red%f %B%n%b %U%~%u'
+red omega24 /usr
+psh> print -l one two
+one
+two
+psh>
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh> print ${(q)a}
+a\ b c d\ e
+psh> q=${(q)a}; print ${(Q)q}
+a b c d e
+psh> print -P '%F{red}red%f %B%n%b %U%~%u'
+red omega24 /usr
+psh> print -l one two
+one
+two
+psh> bye=1
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh> print ${(q)a}
+a\ b c d\ e
+psh> q=${(q)a}; print ${(Q)q}
+a b c d e
+psh> print -P '%F{red}red%f %B%n%b %U%~%u'
+red omega24 /usr
+psh> print -l one two
+one
+two
+psh> bye=1
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh> print ${(q)a}
+a\ b c d\ e
+psh> q=${(q)a}; print ${(Q)q}
+a b c d e
+psh> print -P '%F{red}red%f %B%n%b %U%~%u'
+red omega24 /usr
+psh> print -l one two
+one
+two
+psh> bye=1
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> a=('a b' c 'd e')
+psh> print -l ${(U)a}
+A B
+C
+D E
+psh> print ${(j:,:)a}
+a b,c,d e
+psh> print -l ${(s:,:)${(j:,:)a}}
+psh: line 13: syntax error: expected `}` or a parameter operator, fou
+nd `{`
+psh> print ${(q)a}
+a\ b c d\ e
+psh> q=${(q)a}; print ${(Q)q}
+a b c d e
+psh> print -P '%F{red}red%f %B%n%b %U%~%u'
+red omega24 /usr
+psh> print -l one two
+one
+two
+psh> bye=1
+
+
+────────────────────────────────────────────────────────────────────────────────
