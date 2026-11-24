@@ -335,6 +335,15 @@ const VI_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // r, with a count (the cursor ends on the last character changed) and past the end; a digit and
+    // a command letter after it are text, and Backspace ends it.
+    ("", &[("", "$ "), ("set -o vi\recho abc\x1bhrX\r", "\r\naXc\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho abcd\x1b0w2r5iY\r", "\r\n5Y5cd\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho abc\x1bh9ru\r", "\r\nauu\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho abc\x1br\x7fhiX\r", "\r\naXbc\r\n")], 0),
+    // Backspace moves left as h, alone and after an operator.
+    ("", &[("", "$ "), ("set -o vi\recho abc\x1b\x7f\x08iX\r", "\r\nXabc\r\n")], 0),
+    ("", &[("", "$ "), ("set -o vi\recho abc\x1bd\x7f\r", "\r\nac\r\n")], 0),
     // `set -o emacs` gives the emacs keys back: ESC b is Alt-B.
     ("", &[("", "$ "), ("set -o vi\rset -o emacs\recho a\x1bbX\r", "\r\nXa\r\n")], 0),
 ];

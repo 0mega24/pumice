@@ -189,6 +189,13 @@ fn decode(
         (Key::Text(text), Some(vi)) if vi.in_command_mode() => {
             text.chars().next().and_then(|c| vi.command(c, line, cursor, kill))
         }
+        // Backspace is a command, not the key of the emacs table that deletes.
+        (Key::Seq(bytes), Some(vi))
+            if let [byte @ (0x08 | 0x7f)] = *bytes.as_slice()
+                && vi.in_command_mode() =>
+        {
+            vi.command(char::from(byte), line, cursor, kill)
+        }
         (Key::Text(text), _) => {
             line.insert_str(*cursor, &text);
             *cursor += text.len();

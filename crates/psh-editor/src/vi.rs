@@ -5,14 +5,16 @@ use crate::keymap::{Action, after, before, cut, line_end, line_start};
 
 use Action::{
     BackwardChar, BackwardDeleteChar, BeginningOfLine, DeleteChar, DownLineOrHistory, EndOfLine,
-    ForwardChar, KillLine, UpLineOrHistory, ViAppendEol, ViAppendMode, ViChange, ViChangeEol,
-    ViDelete, ViEndWord, ViFirstNonBlank, ViInsertBeg, ViInsertionMode, ViNextWord, ViPrevWord,
-    ViPut, ViPutBefore, ViSearch, ViUndo, ViYank,
+    ForwardChar, KillLine, UpLineOrHistory, ViAppendEol, ViAppendMode, ViChange, ViChangeChar,
+    ViChangeEol, ViDelete, ViEndWord, ViFirstNonBlank, ViInsertBeg, ViInsertionMode, ViNextWord,
+    ViPrevWord, ViPut, ViPutBefore, ViSearch, ViUndo, ViYank,
 };
 
 /// The command mode keymap.
 const COMMAND: &[(char, Action)] = &[
     ('h', BackwardChar),
+    ('\x08', BackwardChar),
+    ('\x7f', BackwardChar),
     ('l', ForwardChar),
     (' ', ForwardChar),
     ('w', ViNextWord),
@@ -40,6 +42,7 @@ const COMMAND: &[(char, Action)] = &[
     ('p', ViPut),
     ('P', ViPutBefore),
     ('u', ViUndo),
+    ('r', ViChangeChar),
 ];
 
 /// The largest count: more repeats nothing useful, and a product of two counts stays in range.
@@ -54,7 +57,8 @@ pub(crate) struct Vi {
     /// The digits typed before a command.
     count: Option<usize>,
 
-    /// The operator that waits for its motion, and the count typed before it.
+    /// The operator that waits for its motion, or the `r` that waits for its character, and the
+    /// count typed before it.
     operator: Option<(Action, usize)>,
 
     /// The line and cursor before the last change, which `u` swaps with the present ones.
@@ -84,29 +88,33 @@ impl Vi {
     ) -> Option<Action> {
         // A 0 after a digit is part of the count; alone it moves to the start of the line.
         let digit = key.to_digit(10).and_then(|d| usize::try_from(d).ok());
-        if let Some(digit) = digit.filter(|&d| d > 0 || self.count.is_some()) {
+        // After `r` each key is text.
+        let replace = matches!(self.operator, Some((ViChangeChar, _)));
+        if let Some(digit) = digit.filter(|&d| !replace && (d > 0 || self.count.is_some())) {
             self.count = Some((self.count.unwrap_or(0) * 10 + digit).min(MAX_COUNT));
             return None;
         }
-        let count = self.count.take().unwrap_or(1);
+        let operator = self.operator.take();
+        let count = self.count.take().unwrap_or(1) * operator.map_or(1, |(_, first)| first);
+        let count = count.min(MAX_COUNT);
         let before_change = (line.clone(), *cursor);
-        let action = COMMAND.iter().find(|&&(k, _)| k == key).map(|&(_, a)| a);
-        let Some(action) = action else {
-            self.operator = None;
-            return None;
-        };
-        if let Some((operator, first)) = self.operator.take() {
-            self.operate(operator, action, (first * count).min(MAX_COUNT), line, cursor, kill);
+        let action = if replace {
+            ViChangeChar
         } else {
-            match action {
-                ViDelete | ViChange | ViYank => self.operator = Some((action, count)),
-                ViUndo => {
-                    let (old, at) = std::mem::replace(&mut self.undo, before_change.clone());
-                    (*line, *cursor) = (old, at);
-                }
-                UpLineOrHistory | DownLineOrHistory | ViSearch => return Some(action),
-                _ => self.simple(action, count, line, cursor, kill),
+            COMMAND.iter().find(|&&(k, _)| k == key).map(|&(_, action)| action)?
+        };
+        match (operator, action) {
+            (Some((ViChangeChar, _)), _) => replace_chars(key, count, line, cursor),
+            (Some((operator, _)), _) => self.operate(operator, action, count, line, cursor, kill),
+            (None, ViDelete | ViChange | ViYank | ViChangeChar) => {
+                self.operator = Some((action, count));
             }
+            (None, ViUndo) => {
+                let (old, at) = std::mem::replace(&mut self.undo, before_change.clone());
+                (*line, *cursor) = (old, at);
+            }
+            (None, UpLineOrHistory | DownLineOrHistory | ViSearch) => return Some(action),
+            (None, _) => self.simple(action, count, line, cursor, kill),
         }
         if matches!(action, ViInsertionMode | ViAppendMode | ViAppendEol | ViInsertBeg)
             || (*line != before_change.0 && action != ViUndo)
@@ -136,8 +144,7 @@ impl Vi {
             ViAppendEol => (self.command, *cursor) = (false, line_end(line, here)),
             ViInsertBeg => (self.command, *cursor) = (false, line_start(line, here)),
             DeleteChar => {
-                let end = repeat(count, here, |at| after(line, at).min(line_end(line, here)));
-                cut(line, cursor, kill, here, end);
+                cut(line, cursor, kill, here, chars_end(count, line, here));
             }
             BackwardDeleteChar => {
                 let start = repeat(count, here, |at| before(line, at).max(line_start(line, here)));
@@ -203,6 +210,22 @@ impl Vi {
             self.command = operator != ViChange;
         }
     }
+}
+
+/// `r`: changes `count` characters to `c`, with the cursor on the last one. A control key that is
+/// not text ends the command.
+fn replace_chars(c: char, count: usize, line: &mut String, cursor: &mut usize) {
+    let end = chars_end(count, line, *cursor);
+    let width = line.get(*cursor..end).map_or(0, |old| old.chars().count());
+    if !c.is_control() && width > 0 {
+        line.replace_range(*cursor..end, &c.to_string().repeat(width));
+        *cursor += c.len_utf8() * (width - 1);
+    }
+}
+
+/// The end of the `count` characters from `at`, at most the end of the line.
+fn chars_end(count: usize, line: &str, at: usize) -> usize {
+    repeat(count, at, |place| after(line, place).min(line_end(line, at)))
 }
 
 /// The place that `count` times the motion `action` goes to from `at`, and whether an operator takes
