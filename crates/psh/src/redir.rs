@@ -180,10 +180,12 @@ pub(crate) fn capture(
 
 /// A file with no name, at a descriptor number that scripts do not use.
 fn high_file() -> io::Result<File> {
-    let file = sys::tmpfile()?;
-    let high = sys::dup_above(file.as_raw_fd(), SAVE_BASE)
-        .or_else(|_| sys::dup_above(file.as_raw_fd(), SAVE_LOW))?;
-    Ok(high.into())
+    Ok(high(sys::tmpfile()?.as_raw_fd())?.into())
+}
+
+/// A copy of `fd` at a descriptor number that scripts do not use.
+pub(crate) fn high(fd: RawFd) -> io::Result<OwnedFd> {
+    sys::dup_above(fd, SAVE_BASE).or_else(|_| sys::dup_above(fd, SAVE_LOW))
 }
 
 /// The descriptor that `redirect` changes.

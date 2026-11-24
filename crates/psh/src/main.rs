@@ -12,6 +12,7 @@ mod history;
 mod lua;
 mod param;
 mod pattern;
+mod prompt;
 mod redir;
 mod script;
 mod shell;

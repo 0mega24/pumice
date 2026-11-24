@@ -3,14 +3,17 @@
 
 use std::collections::HashMap;
 use std::ffi::OsStr;
+use std::io::{self, Write};
 use std::ops::Range;
+use std::os::fd::{AsFd, BorrowedFd};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
-use psh_editor::{Host, Style};
+use psh_editor::{Host, Prompt, Style, Theme};
 use psh_syntax::{ErrorKind, TokenKind};
 
 use crate::builtin::{Builtin, is_command, jobs, trap};
+use crate::prompt;
 use crate::shell::{Flow, Shell};
 use crate::sys;
 
@@ -23,11 +26,19 @@ pub(crate) struct Assist<'a> {
     pub(crate) flow: Result<(), Flow>,
 
     known: HashMap<Vec<u8>, bool>,
+
+    prompt: Prompt,
+
+    /// Whether the line continues a command: its `PS2` stays.
+    more: bool,
+
+    /// The message of a segment that failed, which `signal` writes.
+    message: Option<String>,
 }
 
 impl<'a> Assist<'a> {
-    pub(crate) fn new(sh: &'a mut Shell) -> Self {
-        Self { sh, flow: Ok(()), known: HashMap::new() }
+    pub(crate) fn new(sh: &'a mut Shell, prompt: Prompt, more: bool) -> Self {
+        Self { sh, flow: Ok(()), known: HashMap::new(), prompt, more, message: None }
     }
 
     fn is_command(&mut self, name: &str) -> bool {
@@ -60,7 +71,42 @@ impl<'a> Assist<'a> {
 }
 
 impl Host for Assist<'_> {
+    fn prompt(&self) -> &Prompt {
+        &self.prompt
+    }
+
+    fn theme(&self) -> Theme {
+        self.sh.theme.clone()
+    }
+
+    fn sources(&self) -> Vec<BorrowedFd<'_>> {
+        if self.more {
+            return Vec::new();
+        }
+        self.sh.prompt.running.iter().map(|command| command.pipe.as_fd()).collect()
+    }
+
+    fn ready(&mut self, n: usize) -> bool {
+        match prompt::ready(self.sh, n) {
+            Ok(None) => {}
+            Ok(Some(Ok(prompt))) => self.prompt = prompt,
+            Ok(Some(Err(message))) => {
+                self.message = Some(message);
+                self.prompt = prompt::ps1(self.sh, true);
+            }
+            Err(flow) => self.flow = Err(flow),
+        }
+        self.message.is_none() && self.flow.is_ok()
+    }
+
     fn signal(&mut self) -> bool {
+        if let Some(message) = self.message.take() {
+            // A diagnostic that can not be written has nowhere else to go.
+            drop(writeln!(io::stderr(), "{message}"));
+        }
+        if self.flow.is_err() {
+            return false;
+        }
         self.flow = trap::run_pending(self.sh);
         jobs::notify(self.sh);
         self.flow.is_ok()
@@ -292,7 +338,7 @@ mod tests {
         let mut sh = Shell::default();
         let line = "echo 'a b' $HOME | zzqq # note\n".repeat(32);
         let start = std::time::Instant::now();
-        let mut assist = Assist::new(&mut sh);
+        let mut assist = Assist::new(&mut sh, Prompt::default(), false);
         for _ in 0..100 {
             assert!(assist.highlight(&line).len() > 100);
         }

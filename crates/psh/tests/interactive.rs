@@ -622,9 +622,120 @@ const LUA_ROWS: &[Row] = &[
     ),
 ];
 
+/// The rows of `psh.prompt` and the errors of `psh.theme`, as in `LUA_ROWS`.
+const PROMPT_ROWS: &[Row] = &[
+    // The prompt: a string, a function (it sees `$?` also after another one ran code), a list.
+    ("psh.prompt { left = 'L> ' }", &[("", "L> "), ("echo hi\r", "\r\nhi\r\nL> ")], 0),
+    (
+        "local function status() return (select(2, psh.run('printf %s $?'))) end\n\
+         psh.prompt { left = { function() psh.run('true') end, status, { '> ' } } }",
+        &[("", "0> "), ("(exit 3)\r", "\r\n3> "), ("echo s$?\r", "\r\ns3\r\n0> ")],
+        0,
+    ),
+    // The right prompt ends at the edge of the 80 columns, with a blank before it or not at all.
+    (
+        "psh.prompt { left = 'L> ', right = { ('R'):rep(70), '\\27[0m' } }",
+        &[("", "L>        RRR"), ("abcdefg", "L> abcdefg\r\x1b[10C"), ("\x15", "L>        RRR")],
+        0,
+    ),
+    ("psh.prompt { left = 'L> ', right = ('R'):rep(77) }", &[("", "L> \r\x1b[3C")], 0),
+    // After Enter the transient prompt takes the place of the left and the right one.
+    (
+        "psh.prompt { left = 'dir\\nL> ', right = 'R', transient = 'T> ' }",
+        &[("", "L> "), ("echo hi\r", "\x1b[KT> echo hi\x1b[J"), ("", "\r\nhi\r\ndir")],
+        0,
+    ),
+    // An async segment: the placeholder, then the text when the command ends, with no key typed;
+    // the line typed stays. The next prompt starts with the last text.
+    (
+        "psh.prompt { left = { {\n\
+         async = { 'sh', '-c', 'sleep 0.2; echo X; read x || echo $x-; echo no >&2; exit 4' },\n\
+         placeholder = 'P',\n\
+         render = function(out, status) return out:gsub('\\n', '') .. status end,\n\
+         }, '> ' } }",
+        &[("", "P> "), ("echo a", "X-4> echo a"), ("\r", "\r\na\r\nX-4> ")],
+        0,
+    ),
+    // A new prompt ends the command of the old one, and the next one reaps it.
+    (
+        "psh.prompt { left = { '> ', { async = { 'sh', '-c', 'echo $$ >>p; exec sleep 9' }, \n\
+         render = tostring } } }",
+        &[
+            ("", "> "),
+            ("until test -s p; do :; done; read x <p\r", "\r\n> "),
+            ("sleep 0.2\r", "\r\n> "),
+            ("kill -0 $x\r", "No such process\r\n"),
+        ],
+        1,
+    ),
+    // A command that closes its output and runs on does not hold the prompt.
+    (
+        "psh.prompt { left = { { async = { 'sh', '-c', 'exec >&-; exec sleep 9' }, \n\
+         render = function(out, status) return 'S' .. status end }, '> ' } }",
+        &[("", "> "), ("", "S143> "), ("echo hi\r", "\r\nhi\r\n")],
+        0,
+    ),
+    // A segment that fails prints its error once, and the prompt is `PS1`: at the prompt, when the
+    // command of an async segment ends (the line comes back), and after Ctrl-C.
+    (
+        "psh.prompt { left = function()\nerror('boom') end }",
+        &[("", "config.lua:2: boom\r\n$ "), ("echo hi\r", "\r\nhi\r\n$ ")],
+        0,
+    ),
+    (
+        "psh.prompt { left = { { async = { 'sleep', '0.2' }, \n\
+         render = function() error('boom') end }, '> ' } }",
+        &[("", "> "), ("echo a", "config.lua:2: boom\r\n$ echo a"), ("\r", "\r\na\r\n$ ")],
+        0,
+    ),
+    (
+        "psh.prompt { left = function() print(1 + 1) while true do end end }",
+        &[("", "2\r\n"), ("\x03", "config.lua:1: interrupted\r\n"), ("", "$ ")],
+        130,
+    ),
+    // `os.exit` in a segment ends the shell.
+    ("psh.prompt { left = function() os.exit(3) end }", &[], 3),
+    (
+        "psh.prompt { left = { { async = { 'true' }, render = function() os.exit(4) end } } }",
+        &[],
+        4,
+    ),
+    // The prompt that was set last is in effect; an assignment for one command does not set it.
+    (
+        "psh.prompt { left = 'L> ' }; local rc = io.open(psh.var.HOME .. '/.pshrc', 'w')\n\
+         rc:write(\"PS1='$ '\"); rc:close()",
+        &[("", "$ "), ("lua 'psh.prompt { left = \"L> \" }'\r", "L> "), ("PS1=x true\r", "\nL> ")],
+        0,
+    ),
+    // A wrong prompt or theme is an error at its line.
+    (
+        "\npsh.prompt { lft = '' }",
+        &[("", "config.lua:2: lft: no such part of the prompt\r\n$ ")],
+        0,
+    ),
+    ("\npsh.prompt { left = { 1 } }", &[("", "config.lua:2: a segment can not be a number")], 0),
+    ("psh.prompt { left = { async = {} } }", &[("", "config.lua:1: async: a list of strings")], 0),
+    (
+        "psh.prompt { left = { async = { 'a' } } }",
+        &[("", "config.lua:1: render: a function expected")],
+        0,
+    ),
+    ("\npsh.theme { nope = '' }", &[("", "config.lua:2: nope: no such color\r\n$ ")], 0),
+    ("psh.theme { error = 'red' }", &[("", "config.lua:1: error: not a color sequence")], 0),
+];
+
 #[test]
 fn lua_rows() {
-    for &(config, steps, want_status) in LUA_ROWS {
+    run_lua_rows(LUA_ROWS);
+}
+
+#[test]
+fn prompt_rows() {
+    run_lua_rows(PROMPT_ROWS);
+}
+
+fn run_lua_rows(rows: &[Row]) {
+    for &(config, steps, want_status) in rows {
         eprintln!("row: {config:?} {steps:?}");
         let dir = TempDir::new();
         if !config.is_empty() {
@@ -853,6 +964,11 @@ const ASSIST_ROWS: &[(&str, &str)] = &[
     ("\x15ls 'odd/a\t", "'odd/a b"),
     ("\x15ls 'odd/q\t", "'odd/q'\x1b[0m\\'\x1b[33m'r"),
     ("\x15ls \"odd/d\t", "\x1b[0m\\$\x1b[33mx"),
+    // A theme: of `config.lua`, and one set later.
+    ("\x15: | :", "\x1b[1m\x1b[45m|\x1b[0m"),
+    ("\x15lua 'psh.theme { command = \"\", suggestion = \"\\27[7m\" }'\r", "$ "),
+    ("echo sug", "\x1b[7mgested"),
+    ("\x15: x", "\x1b]133;B\x07: x"),
 ];
 
 #[test]
@@ -866,6 +982,7 @@ fn highlight_suggestion_and_completion() {
     for name in ["x;id", "a b", "q'r", "d$x"] {
         fs::write(dir.0.join("odd").join(name), "").expect("file");
     }
+    config_lua(&dir, "config", "psh.theme { operator = '\\27[1m\\27[45m' }");
     let mut pty = Pty::start_as(&dir, PSH, &[("TERM", "xterm"), ("PSHZVAR", "1")]);
     type_(&mut pty, "", "$ ");
     for &(keys, want) in ASSIST_ROWS {

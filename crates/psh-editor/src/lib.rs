@@ -7,18 +7,30 @@ mod vi;
 
 use std::io;
 use std::ops::Range;
-use std::os::fd::AsFd;
+use std::os::fd::{AsFd, BorrowedFd};
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use nix::sys::termios::{OutputFlags, SetArg, Termios, cfmakeraw, tcgetattr, tcsetattr};
 
 use keymap::{Action, apply, lookup, vertical, word_end};
 use screen::{Screen, watch_resize};
-pub use screen::{Style, wake};
+pub use screen::{Style, Theme, is_sgr, wake};
 use vi::Vi;
 
 /// What the editor asks of the shell while a line is typed.
 pub trait Host {
+    /// The prompt to draw now.
+    fn prompt(&self) -> &Prompt;
+
+    fn theme(&self) -> Theme;
+
+    /// The descriptors that the wait for a key also polls.
+    fn sources(&self) -> Vec<BorrowedFd<'_>>;
+
+    /// `sources()[n]` can be read or is at its end. True: the prompt may be another one. False: it
+    /// ends the wait as a signal does, so `signal` is called.
+    fn ready(&mut self, n: usize) -> bool;
+
     /// A signal that the shell catches came in, with the terminal in its old mode and after a
     /// newline. True: the prompt and the line come back. False: the line is discarded.
     fn signal(&mut self) -> bool;
@@ -30,14 +42,41 @@ pub trait Host {
     fn complete(&mut self, line: &str, cursor: usize) -> (usize, Vec<String>);
 }
 
-/// What one call of `read` holds: the prompt, the older commands, the keys, the shell, and whether
-/// the terminal takes colors (not `dumb`).
+/// The prompt of one line. Escape sequences in it take no column.
+#[derive(Debug, Default)]
+pub struct Prompt {
+    pub left: String,
+
+    /// Drawn at the right edge of the first row, when there is room.
+    pub right: String,
+
+    /// After Enter, takes the place of both.
+    pub transient: Option<String>,
+}
+
+/// What one call of `read` holds: the older commands, the keys, the shell, and whether the terminal
+/// takes colors (not `dumb`).
 struct Session<'a> {
-    prompt: &'a str,
     history: &'a [String],
     keymap: Keymap,
     host: &'a mut dyn Host,
     styled: bool,
+}
+
+impl Session<'_> {
+    /// The left and the right prompt of the shell, or the prompt `other` of a search.
+    fn prompt<'a>(&'a self, other: Option<&'a str>) -> (&'a str, &'a str) {
+        let Prompt { left, right, .. } = self.host.prompt();
+        other.map_or((left, right), |other| (other, ""))
+    }
+
+    /// Draws `line` with the transient prompt, if there is one, and goes below it.
+    fn accept(&self, screen: &mut Screen, line: &str) -> io::Result<()> {
+        if let Some(transient) = &self.host.prompt().transient {
+            screen.draw((transient, ""), line, line.len())?;
+        }
+        screen.finish(b"\n")
+    }
 }
 
 /// What the user gave at the prompt.
@@ -77,9 +116,9 @@ pub struct Editor {
 }
 
 impl Editor {
-    /// Writes `prompt` and reads one line. The terminal is in raw mode only while this waits for a
-    /// key. `host` gets the signals, and gives the colors and the completions. `history` is the
-    /// older commands, oldest first, for Up, Down, Ctrl-R and the suggestion. `keymap` gives the
+    /// Writes the prompt and reads one line. The terminal is in raw mode only while this waits for a
+    /// key. `host` gets the signals, and gives the prompt, the colors and the completions. `history`
+    /// is the older commands, oldest first, for Up, Down, Ctrl-R and the suggestion. `keymap` gives the
     /// keys for this line.
     ///
     /// # Errors
@@ -87,7 +126,6 @@ impl Editor {
     /// The terminal can not be read, written or put in raw mode.
     pub fn read(
         &mut self,
-        prompt: &str,
         history: &[String],
         keymap: Keymap,
         host: &mut dyn Host,
@@ -101,14 +139,14 @@ impl Editor {
             let _raw = Raw::enter(false)?;
             *self.kitty.insert(styled && query_kitty()?)
         };
-        let mut session = Session { prompt, history, keymap, host, styled };
+        let mut session = Session { history, keymap, host, styled };
         let Self { kill, vi, .. } = self;
         let (mut line, mut cursor) = (String::new(), 0);
         loop {
             // The prompt goes out in raw mode: a key typed after it is never echoed or taken by
             // the old mode.
             let raw = Raw::enter(kitty)?;
-            let mut screen = Screen::default();
+            let mut screen = Screen::new(session.host.theme());
             match edit(&mut screen, &mut session, (&mut line, &mut cursor), kill, vi) {
                 Err(err) if err.kind() == io::ErrorKind::Interrupted => {
                     screen.finish(b"\n")?;
@@ -156,7 +194,7 @@ fn show(
         let hint = hint(session.history, line, cursor);
         screen.look(session.host.highlight(line), hint);
     }
-    screen.draw(session.prompt, line, cursor)
+    screen.draw(session.prompt(None), line, cursor)
 }
 
 /// Tab: replaces the word before the cursor by the longest text that all completions share. When
@@ -246,7 +284,7 @@ fn edit(
     loop {
         let key = match pending.take() {
             Some(key) => key,
-            None => next_key(screen, session.prompt, line, *cursor)?,
+            None => next_key(screen, session, None, line, *cursor)?,
         };
         let action = decode(key, vi.as_deref_mut(), &mut pending, (line, cursor), kill);
         let hint = if session.styled { hint(history, line, *cursor) } else { "" };
@@ -257,7 +295,7 @@ fn edit(
                 if let Some(vi) = vi {
                     vi.escape(line, cursor);
                 }
-                screen.finish(b"\n")?;
+                session.accept(screen, line)?;
                 return Ok(Input::Line(std::mem::take(line)));
             }
             Some(Action::Interrupt) => {
@@ -275,14 +313,13 @@ fn edit(
                 accept(action, hint, line, cursor);
             }
             Some(Action::ReverseSearch) => {
-                if let Some(text) = search(screen, history, line, cursor)? {
-                    screen.finish(b"\n")?;
+                if let Some(text) = search(screen, session, line, cursor)? {
+                    session.accept(screen, &text)?;
                     return Ok(Input::Line(text));
                 }
             }
             Some(Action::ClearScreen) => {
-                screen::write_err(b"\x1b[H\x1b[2J")?;
-                *screen = Screen::default();
+                screen.finish(b"\x1b[H\x1b[2J")?;
             }
             Some(Action::UpLineOrHistory) => match vertical(line, *cursor, true) {
                 Some(to) => *cursor = to,
@@ -307,7 +344,7 @@ fn edit(
                 action @ (Action::ViSearch | Action::ViSearchAgain | Action::ViRevSearchAgain),
             ) => {
                 if let Some(vi) = vi.as_deref_mut()
-                    && (action != Action::ViSearch || vi_search(screen, &mut vi.query)?)
+                    && (action != Action::ViSearch || vi_search(screen, session, &mut vi.query)?)
                     && let Some(found) =
                         find(history, at, &vi.query, action == Action::ViRevSearchAgain)
                 {
@@ -336,12 +373,16 @@ fn edit(
 
 /// `/` of vi mode: reads a text into `query`; an empty one leaves the old. Enter ends the text and
 /// gives true; any other control key gives false.
-fn vi_search(screen: &mut Screen, query: &mut String) -> io::Result<bool> {
+fn vi_search(
+    screen: &mut Screen,
+    session: &mut Session<'_>,
+    query: &mut String,
+) -> io::Result<bool> {
     let mut typed = String::new();
     screen.look(Vec::new(), "");
     loop {
-        screen.draw("/", &typed, typed.len())?;
-        match next_key(screen, "/", &typed, typed.len())? {
+        screen.draw(("/", ""), &typed, typed.len())?;
+        match next_key(screen, session, Some("/"), &typed, typed.len())? {
             Key::Text(text) => typed.push_str(&text),
             Key::Seq(key) => match key.as_slice() {
                 [0x08 | 0x7f] => drop(typed.pop()),
@@ -376,19 +417,20 @@ fn recall(text: Option<&String>, line: &mut String, cursor: &mut usize) {
 /// Ctrl-C leave the search and keep `line`; another control key keeps the match in `line`.
 fn search(
     screen: &mut Screen,
-    history: &[String],
+    session: &mut Session<'_>,
     line: &mut String,
     cursor: &mut usize,
 ) -> io::Result<Option<String>> {
+    let history = session.history;
     let (saved, mut query, mut found) = ((line.clone(), *cursor), String::new(), history.len());
     screen.look(Vec::new(), "");
     loop {
         let shown = history.get(found).map_or("", String::as_str);
         let prompt = format!("(reverse-i-search)`{query}': ");
-        screen.draw(&prompt, shown, shown.len())?;
+        screen.draw((&prompt, ""), shown, shown.len())?;
         // The search goes back from here: after the match for a typed key, before it for Ctrl-R.
         let mut from = history.len();
-        match next_key(screen, &prompt, shown, shown.len())? {
+        match next_key(screen, session, Some(&prompt), shown, shown.len())? {
             Key::Text(text) => {
                 query.push_str(&text);
                 from = if found < history.len() { found + 1 } else { from };
@@ -458,31 +500,48 @@ enum Key {
 /// How long a lone ESC waits for the rest of a sequence, in milliseconds.
 const ESC_WAIT: u8 = 50;
 
-/// Reads a key. A resize of the terminal draws `prompt`, `line` and `cursor` again and waits for
-/// the key. A signal that the shell catches gives `Interrupted`.
-fn next_key(screen: &mut Screen, prompt: &str, line: &str, cursor: usize) -> io::Result<Key> {
+/// Reads a key. A resize of the terminal or a new prompt draws the prompt (`other`, if given),
+/// `line` and `cursor` again and waits for the key. A signal that the shell catches gives
+/// `Interrupted`.
+fn next_key(
+    screen: &mut Screen,
+    session: &mut Session<'_>,
+    other: Option<&str>,
+    line: &str,
+    cursor: usize,
+) -> io::Result<Key> {
     let pipe = screen::wake_fd().ok_or_else(|| io::Error::other("the wake-up pipe is not set"))?;
     loop {
         if screen::take_resize() {
-            screen.resize(prompt, line, cursor)?;
+            screen.resize(session.prompt(other), line, cursor)?;
         }
         let stdin = io::stdin();
-        let mut fds =
-            [PollFd::new(stdin.as_fd(), PollFlags::POLLIN), PollFd::new(pipe, PollFlags::POLLIN)];
+        let fds = [stdin.as_fd(), pipe].into_iter().chain(session.host.sources());
+        let mut fds: Vec<_> = fds.map(|fd| PollFd::new(fd, PollFlags::POLLIN)).collect();
         // A signal during the wait leaves a byte in the pipe, which the next round sees.
         match poll(&mut fds, PollTimeout::NONE) {
             Ok(_) | Err(nix::errno::Errno::EINTR) => {}
             Err(err) => return Err(err.into()),
         }
-        let [key, woke] = &fds;
-        let ready = |fd: &PollFd<'_>| fd.revents().is_some_and(|r| !r.is_empty());
-        if ready(woke) {
-            screen::drain();
-            if screen::take_signal() {
-                return Err(io::ErrorKind::Interrupted.into());
+        let ready: Vec<bool> =
+            fds.iter().map(|fd| fd.revents().is_some_and(|r| !r.is_empty())).collect();
+        match *ready.as_slice() {
+            [_, true, ..] => {
+                screen::drain();
+                if screen::take_signal() {
+                    return Err(io::ErrorKind::Interrupted.into());
+                }
             }
-        } else if ready(key) {
-            return read_key();
+            [true, ..] => return read_key(),
+            [_, _, ref sources @ ..] => {
+                if let Some(n) = sources.iter().position(|&source| source) {
+                    if !session.host.ready(n) {
+                        return Err(io::ErrorKind::Interrupted.into());
+                    }
+                    screen.draw(session.prompt(other), line, cursor)?;
+                }
+            }
+            _ => {}
         }
     }
 }
