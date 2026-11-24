@@ -303,7 +303,7 @@ fn to_json(value: &Value, depth: usize) -> Done<serde_json::Value> {
 }
 
 /// The Lua value of JSON: `null` is `nil`. A whole number that Lua can not hold is an error.
-fn from_json(lua: &Lua, json: &serde_json::Value) -> Done<Value> {
+pub(crate) fn from_json(lua: &Lua, json: &serde_json::Value) -> Done<Value> {
     let lua_error = |err: Error| err.to_string();
     Ok(match json {
         serde_json::Value::Null => Value::Nil,

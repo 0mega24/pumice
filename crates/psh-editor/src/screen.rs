@@ -145,7 +145,8 @@ pub(crate) fn take_resize() -> bool {
 }
 
 /// The columns and the rows of the terminal; 80 and 24 when they are not known.
-fn size() -> (usize, usize) {
+#[must_use]
+pub fn size() -> (usize, usize) {
     use std::os::fd::AsRawFd;
 
     let mut size = nix::libc::winsize { ws_row: 0, ws_col: 0, ws_xpixel: 0, ws_ypixel: 0 };

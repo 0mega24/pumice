@@ -20,7 +20,7 @@ pub use keymap::Action;
 use keymap::{apply, lookup, vertical, word_end};
 use menu::Menu;
 use screen::{Screen, watch_resize};
-pub use screen::{Style, Theme, is_sgr, wake};
+pub use screen::{Style, Theme, is_sgr, size, wake};
 use vi::Vi;
 
 /// The completions of the word that starts at the byte `start` of the line.

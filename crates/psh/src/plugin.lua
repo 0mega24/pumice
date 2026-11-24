@@ -22,8 +22,9 @@ local function start(plugin)
     if #missing > 0 then
         lines[1] = head .. "not found: " .. table.concat(missing, " ")
     end
-    local base = plugin.dir .. "/lua/"
-    local paths = base .. "?.lua;" .. base .. "?/init.lua;"
+    -- A built-in integration has its code and no folder.
+    local base = (plugin.dir or "") .. "/lua/"
+    local paths = plugin.dir and base .. "?.lua;" .. base .. "?/init.lua;" or ""
     package.path = paths .. package.path
     -- Its commands wait for the end of its code, so that a plugin that fails has none.
     local outer, staged = host.staged, {}
@@ -33,6 +34,9 @@ local function start(plugin)
     package.loaded[plugin.name] = true
     local file = base .. plugin.name .. "/init.lua"
     local ok, result = pcall(function()
+        if plugin.code then
+            return assert(load(plugin.code, "=" .. plugin.name, "t"))()
+        end
         return assert(loadfile(file, "t"))()
     end)
     host.staged = outer
@@ -41,7 +45,7 @@ local function start(plugin)
         package.loaded[plugin.name] = result == nil or result
         -- A command that had no spec can have one now.
         host.found = {}
-        loaded[#loaded + 1] = plugin
+        loaded[#loaded + 1] = plugin.dir and plugin or nil
         for _, command in ipairs(staged) do
             host.command(table.unpack(command, 1, 3))
         end
@@ -122,6 +126,16 @@ function psh.plugin(source, opts)
         error("psh.plugin: a source and options expected", 2)
     end
     table.insert(host.plugins, { source = source, tag = tag })
+end
+
+-- `psh.use(name)` turns on a built-in integration now, when its program is on `PATH`.
+function psh.use(name)
+    local ok, code = host.call("integration", name)
+    if not (ok and code) then
+        error(tostring(name) .. ": no such integration", 2)
+    elseif select(2, host.call("program", name)) then
+        report(start({ name = name, code = code, requires = {} }))
+    end
 end
 
 function host.load()
