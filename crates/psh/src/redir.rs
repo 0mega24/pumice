@@ -9,7 +9,7 @@ use std::path::Path;
 
 use psh_syntax::{Redirect, RedirectKind, RedirectOp, SimpleItem};
 
-use crate::expand::{expand_body, expand_single};
+use crate::expand::{Mode, expand as word_expand, expand_body, expand_single};
 use crate::shell::{Exec, Flow, Shell, report};
 use crate::sys::{self, Open};
 
@@ -56,7 +56,9 @@ pub(crate) fn expand<'a>(
                     return Err(Flow::Fatal(2));
                 }
                 RedirectKind::HereString(word) => {
-                    [expand_single(sh, src, word)?.into_bytes(), b"\n".to_vec()].concat()
+                    // The mode that joins `"$@"` with spaces.
+                    let field = word_expand(sh, src, word, Mode::Test)?.pop().unwrap_or_default();
+                    [field.into_bytes(), b"\n".to_vec()].concat()
                 }
             };
             Ok(Expanded { redirect, bytes })

@@ -110,13 +110,7 @@ fn expand_target(
                 check_nounset(sh, src, param)?;
             }
             let one = values.first().map_or(0, |value| value.len());
-            let name = param.name.as_bytes();
-            let array = param.flags.is_some()
-                && matches!(
-                    sh.vars.get(name).and_then(|var| var.value.as_ref()),
-                    Some(Value::Indexed(_) | Value::Assoc(_))
-                );
-            let length = if is_list(param) || array { values.len() } else { one };
+            let length = if is_whole(sh, param) { values.len() } else { one };
             words.field.push(length.to_string().as_bytes(), origin);
             return Ok(());
         }
@@ -198,8 +192,9 @@ fn changed(
     let found = match &param.modifier {
         _ if found.is_empty() => found,
         Modifier::Case { upper, all, pattern } => {
-            let matcher = Pattern::new(&expand_single(sh, src, pattern)?);
-            found.iter().map(|value| change_case(&matcher, value, *upper, *all)).collect()
+            let pattern = expand_single(sh, src, pattern)?;
+            let matcher = (pattern != Field::default()).then(|| Pattern::new(&pattern));
+            found.iter().map(|value| change_case(matcher.as_ref(), value, *upper, *all)).collect()
         }
         Modifier::Replace { place, pattern, text } => {
             let matcher = Pattern::new(&expand_single(sh, src, pattern)?);
@@ -219,6 +214,13 @@ fn changed(
 fn is_list(param: &Parameter) -> bool {
     matches!(param.subscript, Some(Subscript::At | Subscript::Star))
         || (matches!(param.name.as_str(), "@" | "*") && is_each(&param.modifier))
+}
+
+/// True for a list, and for the name of an array with flags, which is its elements (zsh).
+fn is_whole(sh: &Shell, param: &Parameter) -> bool {
+    let var = sh.vars.get(param.name.as_bytes()).and_then(|var| var.value.as_ref());
+    let array = matches!(var, Some(Value::Indexed(_) | Value::Assoc(_)));
+    is_list(param) || (array && param.subscript.is_none() && !param.flags().is_empty())
 }
 
 /// True for a form of `${a[@]}` that gives the result for each element.
@@ -466,10 +468,10 @@ fn cut<'a>(pattern: &Pattern, value: &'a [u8], op: ParamOp) -> &'a [u8] {
     rest.unwrap_or(value)
 }
 
-/// Changes the case of the first byte or of `all`, where an empty `pattern` matches each byte.
-fn change_case(pattern: &Pattern, value: &[u8], upper: bool, all: bool) -> Vec<u8> {
+/// Changes the case of the first byte or of `all`, where no `pattern` matches each byte.
+fn change_case(pattern: Option<&Pattern>, value: &[u8], upper: bool, all: bool) -> Vec<u8> {
     let convert = |(index, &byte): (usize, &u8)| match byte {
-        _ if (index > 0 && !all) || pattern.longest(&[byte]).is_none() => byte,
+        _ if (index > 0 && !all) || pattern.is_some_and(|p| !p.matches(&[byte])) => byte,
         _ if upper => byte.to_ascii_uppercase(),
         _ => byte.to_ascii_lowercase(),
     };
@@ -532,8 +534,8 @@ fn slice(
     (param, found): (&Parameter, Vec<Vec<u8>>),
     (offset, length): (&Word, Option<&Word>),
 ) -> Result<Vec<Vec<u8>>, Flow> {
-    let list = is_list(param);
-    let positional = list && param.subscript.is_none();
+    let list = is_whole(sh, param);
+    let positional = is_list(param) && param.subscript.is_none();
     let indexes: Vec<usize> = match sh.vars.get(param.name.as_bytes()).map(|var| &var.value) {
         Some(Some(Value::Indexed(items))) if list => items.keys().copied().collect(),
         // As in bash, the first item of an associative array is also at 0.

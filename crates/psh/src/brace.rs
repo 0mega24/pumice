@@ -140,7 +140,8 @@ fn range(units: &[WordPart], limit: usize) -> Option<Words> {
     };
     let numbers = first.parse::<i64>().ok().zip(last.parse::<i64>().ok());
     let ends = numbers.or_else(|| letter(first).zip(letter(last)));
-    let (Some((from, to)), Ok(step)) = (ends, items.next().unwrap_or("1").parse::<i64>()) else {
+    let step = items.next().unwrap_or("1").parse().ok().and_then(i64::checked_abs);
+    let (Some((from, to)), Some(step)) = (ends, step) else {
         return Some(Vec::new());
     };
     let step = step.unsigned_abs().max(1);

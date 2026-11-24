@@ -373,11 +373,13 @@ impl<'a> Parser<'a> {
     /// The digits of an `IO_NUMBER` at the position (XCU 2.10.1 rule 2).
     pub(crate) fn peek_io_number(&self) -> Option<String> {
         let mut digits = String::new();
-        for c in self.cooked() {
+        let mut ahead = self.cooked();
+        while let Some(c) = ahead.next() {
             if c.is_ascii_digit() {
                 digits.push(c);
             } else {
-                return (!digits.is_empty() && matches!(c, '<' | '>')).then_some(digits);
+                let number = matches!(c, '<' | '>') && ahead.next() != Some('(');
+                return (number && !digits.is_empty()).then_some(digits);
             }
         }
         None
