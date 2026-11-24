@@ -13,6 +13,8 @@ use nix::fcntl::OFlag;
 use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction};
 use unicode_width::UnicodeWidthChar;
 
+use crate::menu::Menu;
+
 /// The look of a part of the line: one for each kind of token, and one for the suggestion.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Style {
@@ -67,7 +69,7 @@ pub fn is_sgr(text: &str) -> bool {
 }
 
 /// Ends the colors of a row.
-const RESET: &str = "\x1b[0m";
+pub(crate) const RESET: &str = "\x1b[0m";
 
 /// Set by the `SIGWINCH` handler; `take_resize` reads and clears it.
 static RESIZED: AtomicBool = AtomicBool::new(false);
@@ -138,8 +140,8 @@ pub(crate) fn take_resize() -> bool {
     RESIZED.swap(false, Ordering::Relaxed)
 }
 
-/// The width of the terminal in columns; 80 when it is not known.
-fn columns() -> usize {
+/// The columns and the rows of the terminal; 80 and 24 when they are not known.
+fn size() -> (usize, usize) {
     use std::os::fd::AsRawFd;
 
     let mut size = nix::libc::winsize { ws_row: 0, ws_col: 0, ws_xpixel: 0, ws_ypixel: 0 };
@@ -147,11 +149,8 @@ fn columns() -> usize {
     // SAFETY: TIOCGWINSZ writes one `winsize` through a valid pointer.
     let status =
         unsafe { nix::libc::ioctl(io::stdin().as_raw_fd(), nix::libc::TIOCGWINSZ, &mut size) };
-    match usize::from(size.ws_col) {
-        0 => 80,
-        _ if status == -1 => 80,
-        cols => cols,
-    }
+    let known = |n: u16, other| if status == -1 || n == 0 { other } else { usize::from(n) };
+    (known(size.ws_col, 80), known(size.ws_row, 24))
 }
 
 /// The columns of a character; a control character has none.
@@ -310,6 +309,9 @@ pub(crate) struct Screen {
     spans: Vec<(Range<usize>, Style)>,
     hint: String,
 
+    /// The menu below the line, when it is open.
+    pub(crate) menu: Option<Menu>,
+
     /// The colors that are not the default ones.
     theme: Theme,
 }
@@ -328,7 +330,7 @@ impl Screen {
     /// Draws the prompt (the left and the right one) and the line again, and puts the terminal
     /// cursor at the byte `cursor`.
     pub(crate) fn draw(&mut self, prompt: Pair<'_>, line: &str, cursor: usize) -> io::Result<()> {
-        write_err(self.render(prompt, line, cursor, columns()).as_bytes())
+        write_err(self.render(prompt, line, cursor, size()).as_bytes())
     }
 
     /// The terminal has another width and wraps the old text again: goes to the top of it, where
@@ -336,7 +338,7 @@ impl Screen {
     pub(crate) fn resize(&mut self, prompt: Pair<'_>, line: &str, cursor: usize) -> io::Result<()> {
         let mut out = String::new();
         let look = (&*self.spans, &self.theme);
-        let frame = layout((prompt, line, &self.hint), cursor, columns(), look);
+        let frame = layout((prompt, line, &self.hint), cursor, size().0, look);
         move_rows(&mut out, frame.cursor.0, 0);
         out.push_str("\r\x1b[J");
         write_err(out.as_bytes())?;
@@ -359,9 +361,19 @@ impl Screen {
     /// The bytes that change the terminal from `self.rows` to the new rows: they start at the first
     /// row that differs and end with the cursor in place. The work is the size of the buffer for the
     /// layout and the size of the changed rows for the output.
-    fn render(&mut self, prompt: Pair<'_>, line: &str, cursor: usize, width: usize) -> String {
+    fn render(
+        &mut self,
+        prompt: Pair<'_>,
+        line: &str,
+        cursor: usize,
+        (width, height): (usize, usize),
+    ) -> String {
         let look = (&*self.spans, &self.theme);
-        let new = layout((prompt, line, &self.hint), cursor, width, look);
+        let mut new = layout((prompt, line, &self.hint), cursor, width, look);
+        if let Some(menu) = &self.menu {
+            let room = height.saturating_sub(new.rows.len());
+            new.rows.extend(menu.rows(width, room));
+        }
         let old = &self.rows;
         let first = old.iter().zip(&new.rows).take_while(|(a, b)| a == b).count();
         let start = first.min(old.len().saturating_sub(1));
@@ -414,11 +426,11 @@ mod tests {
         // A color on every fifth character, and a suggestion after the line.
         let spans = (0..line.len()).step_by(5).map(|at| (at..at + 1, Style::Command)).collect();
         screen.look(spans, "suggestion");
-        drop(screen.render(("$ ", "right"), &line, 500, 80));
+        drop(screen.render(("$ ", "right"), &line, 500, (80, 24)));
         let start = std::time::Instant::now();
         for _ in 0..100 {
             line.insert(500, 'k');
-            drop(screen.render(("$ ", "right"), &line, 501, 80));
+            drop(screen.render(("$ ", "right"), &line, 501, (80, 24)));
         }
         let each = start.elapsed() / 100;
         eprintln!("redraw of a key press, 1,100 characters: {each:?}");

@@ -14,6 +14,7 @@ use crate::prompt;
 use crate::redir::capture;
 use crate::script::run_text;
 use crate::shell::{Exec, Flow, Shell, is_name};
+use crate::subst;
 use crate::sys;
 
 /// The name in the Lua registry of the table that holds the function `call` of the current entry.
@@ -57,11 +58,29 @@ psh = {
     opt = view("opt"),
     alias = call("alias"),
     run = call("run"),
+    args = {
+        from = function(command)
+            return function()
+                local found = {}
+                for line in check(host.call("output", command)):gmatch("[^\n]+") do
+                    found[#found + 1] = { line:match("^([^\t]*)\t?(.*)$") }
+                end
+                return found
+            end
+        end,
+    },
+    complete = function(command, spec)
+        if type(command) ~= "string" or type(spec) ~= "table" then
+            error("psh.complete: a command and a spec expected", 2)
+        end
+        host.specs[command] = spec
+    end,
     theme = call("theme"),
     abbr = function(name, text, opts)
         return check(host.call(opts and opts.anywhere and "abbr anywhere" or "abbr", name, text))
     end,
 }
+host.specs = {}
 
 -- The functions stay here; the shell knows the names.
 local commands = {}
@@ -161,6 +180,17 @@ io.stdin:setvbuf("no")
 io.stdout:setvbuf("no")
 "#;
 
+/// Makes the function that completes with the specs, at the first use.
+const COMPLETE: &str = include_str!("complete.lua");
+
+/// The specs of `psh.complete` that ship in psh, by command.
+const SPECS: [(&[u8], &str); 4] = [
+    (b"cargo", include_str!("../completions/cargo.lua")),
+    (b"git", include_str!("../completions/git.lua")),
+    (b"make", include_str!("../completions/make.lua")),
+    (b"ssh", include_str!("../completions/ssh.lua")),
+];
+
 /// Runs `config.lua`. A file that can not be read is passed over, as the other startup files.
 pub(crate) fn config(sh: &mut Shell) -> Exec {
     let Some(dir) = sh.xdg_dir(b"XDG_CONFIG_HOME", ".config") else {
@@ -243,6 +273,25 @@ fn attempt<T>(
         // The `@` or `=` of a chunk name is not part of the file.
         format!("psh: {}: {text}", name.trim_start_matches(['@', '=']))
     }))
+}
+
+/// The words that a spec has, each with its description, which can be empty. Then, when a file can
+/// come there, the number of bytes before its name.
+type Words = (Vec<[String; 2]>, Option<usize>);
+
+/// The words that the spec of the command `words[0]` has for `current`, the word after `words`.
+pub(crate) fn complete(sh: &mut Shell, words: &[String], current: &str) -> Outcome<Words> {
+    attempt(sh, "psh.complete", |lua, host| {
+        let ready: Option<Function> = host.raw_get("complete")?;
+        let complete = if let Some(complete) = ready {
+            complete
+        } else {
+            let made: Function = lua.load(COMPLETE).set_name("=psh.complete").call(host)?;
+            host.raw_set("complete", &made)?;
+            made
+        };
+        complete.call((words, current))
+    })
 }
 
 /// Lua reaches the shell only through `call`, which lives as long as the scope. An entry inside an
@@ -381,6 +430,17 @@ fn call(
         }
         "theme" => set_theme(sh, &Table::from_lua(key, lua)?),
         "run" => run_code(sh, lua, leave, key),
+        "output" => {
+            // The terminal is the editor's.
+            let code = format!("exec </dev/null 2>/dev/null\n{}", code(lua, key)?);
+            let out = subst::helper(sh, code);
+            let out = out.map_err(|err| Error::runtime(sys::error_text(&err)))?;
+            lua.create_string(out)?.into_lua_multi(lua)
+        }
+        "spec" => {
+            let name = text(lua, key)?;
+            SPECS.iter().find(|spec| spec.0 == name).map(|spec| spec.1).into_lua_multi(lua)
+        }
         "command" => {
             let name = text(lua, key)?;
             if !value.is_nil() {
@@ -414,10 +474,9 @@ fn run_code(
     sh: &mut Shell,
     lua: &Lua,
     leave: &Cell<Option<Flow>>,
-    code: Value,
+    key: Value,
 ) -> Result<MultiValue> {
-    let code =
-        String::from_utf8(text(lua, code)?).map_err(|_| Error::runtime("not valid UTF-8"))?;
+    let code = code(lua, key)?;
     let (result, [out, err]) = capture(sh, |sh| {
         // A `break` does not reach the loops around the chunk.
         let depth = std::mem::take(&mut sh.loop_depth);
@@ -507,6 +566,11 @@ fn set_theme(sh: &mut Shell, theme: &Table) -> Result<MultiValue> {
 fn text(lua: &Lua, value: Value) -> Result<Vec<u8>> {
     let text = LuaString::from_lua(value, lua)?.as_bytes().to_vec();
     if text.contains(&0) { Err(Error::runtime("a NUL byte in the text")) } else { Ok(text) }
+}
+
+/// Shell code.
+fn code(lua: &Lua, value: Value) -> Result<String> {
+    String::from_utf8(text(lua, value)?).map_err(|_| Error::runtime("not valid UTF-8"))
 }
 
 fn no_option(name: &[u8]) -> Error {

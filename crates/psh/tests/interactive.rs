@@ -869,9 +869,305 @@ const PROMPT_COMMAND_ROWS: &[Row] = &[
     ),
 ];
 
+/// The rows of completion (0010): the text of `config.lua`, then as in `Row`.
+const COMPLETION_ROWS: &[Row] = &[
+    // Short, long and old-style flags with descriptions; a typed key closes the menu.
+    (
+        "psh.complete('echo', { flags = {\n\
+           { short = 'v', long = 'verbose', desc = 'Be verbose' }, { old = 'name', desc = 'Old' } } })",
+        &[
+            ("", "$ "),
+            (
+                "echo -\t",
+                "\r\n--verbose  \x1b[2mBe verbose\x1b[0m  -name      \x1b[2mOld\x1b[0m         \
+                 -v         \x1b[2mBe verbose\x1b[0m",
+            ),
+            ("v\r", "\r\n-v\r\n$ "),
+            ("echo --ver\t -n\t\r", "\r\n--verbose -name\r\n"),
+            // After `--` a word is not a flag.
+            ("echo -- --ver\t\r", "\r\n-- --ver\r\n"),
+        ],
+        0,
+    ),
+    // The argument of a flag: the next word, after `=`, or joined to short flags. A file only there.
+    (
+        "psh.run('>zfile')\n\
+         psh.complete('echo', { files = false, flags = { { short = 'q' }, { long = 'in', arg = {} },\n\
+           { short = 'c', long = 'color', arg = { 'always', 'never' }, files = false } } })",
+        &[
+            ("", "$ "),
+            ("echo --color al\t --color=ne\t -qcne\t\r", "always --color=never -qcnever\r\n$ "),
+            ("echo -c zf\t --in zf\t --in=zf\t zf\t\r", "\r\n-c zf --in zfile --in=zfile zf\r\n"),
+        ],
+        0,
+    ),
+    // A subcommand with its flags; none after another operand.
+    (
+        "psh.complete('echo', { flags = { { short = 'C', arg = {} } }, files = false,\n\
+           subcommands = { remote = { desc = 'Manage', flags = { { long = 'prune' } } } } })",
+        &[
+            ("", "$ "),
+            ("echo -C x rem\t --pr\t\r", "\r\n-C x remote --prune\r\n$ "),
+            ("echo x rem\t --pr\t\r", "\r\nx rem --pr\r\n"),
+        ],
+        0,
+    ),
+    // Arguments: a list with files after it, a command in a subshell, and a function.
+    (
+        "psh.run('>tfile'); psh.complete('echo', { args = { 'one', { 'two', 'Second' } } })",
+        &[("", "$ "), ("echo tw\t tf\t\r", "\r\ntwo tfile\r\n")],
+        0,
+    ),
+    (
+        "psh.complete('echo', { args = psh.args.from([[X=1; printf 'alpha\\tFirst\\nally\\n']]) })",
+        &[
+            ("", "$ "),
+            ("echo a\t", "echo al"),
+            ("", "\r\nally          alpha  \x1b[2mFirst\x1b[0m"),
+            ("p\t $X.\r", "\r\nalpha .\r\n"),
+        ],
+        0,
+    ),
+    (
+        "psh.complete('echo', { args = function(words, current) return { current .. words[2] } end })",
+        &[("", "$ "), ("x=$(echo no); >f y=2 echo w q\t 2>f; cat f\r", "\r\nw qw\r\n")],
+        0,
+    ),
+    // The words are those of the command that holds the cursor.
+    (
+        "psh.complete('echo', { args = function(words) return { 'w' .. table.concat(words, '.') } end })",
+        &[
+            ("", "$ "),
+            ("a=1 echo $(false; echo 'a b' w\t)\r", "\r\na b wecho.a b\r\n$ "),
+            ("echo >f $(false) w\t; cat f\r", "wecho.$()\r\n"),
+        ],
+        0,
+    ),
+    // A condition of a flag, of a subcommand and of a whole spec.
+    (
+        "local function on(words) return words[2] == 'on' end\n\
+         psh.complete('echo', { flags = { { long = 'yes', condition = on } } })\n\
+         psh.complete('printf', { condition = on, args = { '%sarg' } })",
+        &[
+            ("", "$ "),
+            ("echo --y\t\r", "\r\n--y\r\n$ "),
+            ("echo on --y\t\r", "\r\non --yes\r\n$ "),
+            ("printf %sa\t\r", "\r\na$ "),
+        ],
+        0,
+    ),
+    // `files = false`, and files with no spec.
+    (
+        "psh.run('>zfile'); psh.complete('echo', { files = false })",
+        &[("", "$ "), ("echo zf\t\r", "\r\nzf\r\n$ "), ("ls zf\t\r", "\r\nzfile\r\n")],
+        0,
+    ),
+    // `wraps` uses the spec of another command too, also in a ring.
+    (
+        "psh.complete('other', { wraps = 'echo', flags = { { long = 'theirs' } } })\n\
+         psh.complete('echo', { wraps = 'other', flags = { { long = 'ours' } } })",
+        &[("", "$ "), ("echo --o\t --t\t\r", "\r\n--ours --theirs\r\n")],
+        0,
+    ),
+    // The menu: Tab and Shift-Tab move and wrap around, Enter takes one, Esc and Ctrl-U close it, and
+    // Enter with nothing chosen runs the line.
+    (
+        "psh.complete('echo', { files = false, args = { '30', '10', '20' } })",
+        &[
+            ("", "$ "),
+            ("echo \t", "\r\n10  20  30"),
+            ("\t", "\x1b[7m10\x1b[0m  20  30"),
+            ("\x1b[Z", "10  20  \x1b[7m30\x1b[0m"),
+            ("\t\t", "10  \x1b[7m20\x1b[0m  30"),
+            ("\r", "$ echo 20\x1b[J"),
+            ("\r", "\r\n20\r\n$ "),
+            ("echo \t", "30"),
+            ("\t", "\x1b[7m10"),
+            ("\x1b", "\x1b[J"),
+            ("x\r", "\r\nx\r\n$ "),
+            ("echo y \t", "30"),
+            ("\x15echo \t", "30"),
+            ("\r", "\x1b[J"),
+            ("", "\r\n\r\n$ "),
+        ],
+        0,
+    ),
+    // A completed word is quoted; a control character of a description does not reach the terminal.
+    (
+        "psh.complete('echo', { files = false, args = { 'a b', 'c;d', { 'e1', '\\27[31m' }, 'e2' } })",
+        &[
+            ("", "$ "),
+            ("echo a\t c\t\r", "\r\na b c;d\r\n$ "),
+            ("echo e\t", "\r\ne1  \x1b[2m[31m\x1b[0m  e2"),
+            ("\x15", "\x1b[J"),
+        ],
+        0,
+    ),
+    // A newline of a match, from a spec or a file, never ends the command: in a quote, in a quote that
+    // a line before opened, in a comment, in backquotes and in a here-document.
+    (
+        "psh.run('pwn() { echo ran; }')\n\
+         psh.complete('echo', { files = false, args = { 'a b\\npwn', 'b\\npwn' } })",
+        &[
+            ("", "$ "),
+            ("echo 'a b\t'\r", "\r\na b\r\npwn\r\n$ "),
+            ("echo \"a b\t\"\r", "\r\na b\r\npwn\r\n$ "),
+            ("echo a\\ b\t\r", "\r\na b\r\npwn\r\n$ "),
+        ],
+        0,
+    ),
+    (
+        "psh.run([[pwn() { echo ran; }; >'a b\npwn'; >'b\npwn']])",
+        &[("", "$ "), ("echo 'a b\t'\r", "\r\na b\r\npwn\r\n$ ")],
+        0,
+    ),
+    (
+        "psh.run([[pwn() { echo ran; }; >'k\npwn\nk']])",
+        &[("", "$ "), ("echo 'q\r", "> "), ("x k\t'\r", "\r\nq\r\nx k\r\n$ ")],
+        0,
+    ),
+    (
+        "psh.run([[pwn() { echo ran; }; >'k\npwn\nk']])",
+        &[("", "$ "), (": # k\t\r", "# k\r\x1b[7C\r\x1b[7C\r\n$ ")],
+        0,
+    ),
+    (
+        "psh.run([[pwn() { echo ran; }; >'k\\;pwn'; >lmn]])",
+        &[("", "$ "), ("echo `echo k\t`\r", "\r\nk\r\n$ "), ("echo `echo l\t`\r", "\r\nlmn\r\n")],
+        0,
+    ),
+    ("psh.run('>kfile')", &[("", "$ "), ("cat <<E\r", "> "), ("k\t\rE\r", "\r\nk\r\n$ ")], 0),
+    // The words before the cursor in a command of two lines.
+    (
+        "psh.complete('echo', { args = function(words) return { 'w' .. words[2] } end })",
+        &[("", "$ "), ("echo a\\\r", "> "), ("b w\t\r", "\r\nab wab\r\n")],
+        0,
+    ),
+    // The common prefix does not end in the middle of an escape.
+    (
+        "psh.complete('echo', { files = false, args = { 'a b', 'a;c' } })",
+        &[("", "$ "), ("echo a\t", "a\\ b  a\\;c"), ("\r", "\r\na\r\n$ ")],
+        0,
+    ),
+    // A line continuation does not split the word at the cursor.
+    (
+        "psh.complete('echo', { files = false, args = { 'wabc' } })",
+        &[
+            ("", "$ "),
+            ("echo w\\\r", "> "),
+            ("ab\r", "\r\nwab\r\n$ "),
+            ("\x1b[A\t\r", "\r\nwabc\r\n$ "),
+        ],
+        0,
+    ),
+    // More matches than rows of the terminal: a page, and the place in the list.
+    (
+        "local all = {}; for n = 100, 160 do all[#all + 1] = n .. ('x'):rep(60) end\n\
+         psh.complete('echo', { files = false, args = all })",
+        &[
+            ("", "$ "),
+            ("echo \t", "100x"),
+            ("", "\r\n\x1b[2mrows 1-22 of 61\x1b[0m"),
+            ("\x1b[Z", "\x1b[7m160x"),
+            ("", "\x1b[2mrows 45-61 of 61\x1b[0m"),
+            ("\x15", "\x1b[J"),
+        ],
+        0,
+    ),
+    // An error shows below the line with its place. `$?` stays, and `os.exit` ends the shell.
+    (
+        "psh.complete('x')",
+        &[("", "config.lua:1: psh.complete: a command and a spec expected\r\n$ ")],
+        0,
+    ),
+    (
+        "psh.complete('echo', { args = function() psh.run('false'); return { 'kk' } end })\n\
+         psh.complete('ls', { args = function() error('boom') end })\n\
+         psh.complete('cat', { args = function() os.exit(4) end })",
+        &[
+            ("", "$ "),
+            ("(exit 3)\r", "$ "),
+            ("echo k\t $?\r", "\r\nkk 3\r\n$ "),
+            ("ls \t", "\r\npsh: "),
+            ("", "config.lua:2: boom\r\n$ ls "),
+            ("\x15cat \t", "\r\n"),
+        ],
+        4,
+    ),
+    // Ctrl-C stops a function that loops and discards the line.
+    (
+        "psh.complete('echo', { args = function() io.stderr:write('go') while true do end end })",
+        &[("", "$ "), ("echo \t", "go"), ("\x03", "config.lua:1: interrupted\r\n"), ("", "$ ")],
+        130,
+    ),
+    // Ctrl-C ends the command of `psh.args.from` that ignores it, and one that its shell left behind.
+    (
+        "psh.complete('echo', { args = psh.args.from([[trap '' INT; echo $$ >pid; echo go >/dev/tty\n\
+           sleep 30]]) })",
+        &[("", "$ "), ("echo \t", "go"), ("\x03", "\r\n$ "), ("echo o''k\r", "\r\nok\r\n")],
+        0,
+    ),
+    (
+        "psh.complete('echo', { args = psh.args.from([[sleep 30 & echo $! >pid; echo go >/dev/tty]]) })",
+        &[
+            ("", "$ "),
+            ("echo \t", "go"),
+            ("\x03", "\r\n$ "),
+            ("while kill -0 $(cat pid) 2>/dev/null; do :; done; echo go''ne\r", "\r\ngone\r\n"),
+        ],
+        0,
+    ),
+    // The specs that ship in psh; one of the user replaces it.
+    (
+        "psh.run([[printf 'all: x\\n\\nclean: ## Remove output\\nX := 1\\n\\techo a: b\\n' >Makefile\n\
+         mkdir .ssh; printf 'Host box \"qbox\" \"my host\" *.x # note\\n  HostName a\\n' >.ssh/config]])",
+        &[
+            ("", "$ "),
+            ("make \t", "\r\nall    "),
+            ("", "clean  \x1b[2mRemove output\x1b[0m"),
+            ("\x15ssh \t", "\r\nbox   qbox\x1b"),
+            ("\x15cargo clip\t", "cargo clippy"),
+            ("\x15git sta\tg", "git stag"),
+            ("\x15", "$ "),
+        ],
+        0,
+    ),
+    (
+        "psh.complete('git', { files = false, subcommands = { zap = {} } })",
+        &[("", "$ "), ("git z\t", "git zap"), (" \x15git sw\t", "git sw"), ("\x15", "$ ")],
+        0,
+    ),
+];
+
 #[test]
 fn lua_rows() {
     run_lua_rows(LUA_ROWS);
+}
+
+#[test]
+fn completion_rows() {
+    run_lua_rows(COMPLETION_ROWS);
+}
+
+/// The branches of a scratch repository. The sandbox of the nix build has no git.
+#[test]
+fn git_checkout_completes_the_branches() {
+    if Command::new("git").arg("--version").output().is_err() {
+        eprintln!("skipped: no git");
+        return;
+    }
+    run_lua_rows(&[(
+        "psh.run([[git init -q -b main && git -c user.name=t -c user.email=t@example.invalid \
+         commit -q --allow-empty -m t && git branch feature]])",
+        &[
+            ("", "$ "),
+            ("git checkout fe\t", "git checkout feature"),
+            ("\x15git switch \t", "\r\nfeature"),
+            ("", "main"),
+            ("\x15", "\x1b[J"),
+        ],
+        0,
+    )]);
 }
 
 #[test]
@@ -940,7 +1236,7 @@ fn type_(pty: &mut Pty, keys: &str, want: &str) {
 
 /// The kitty protocol: the shell asks, the terminal answers, the flags are pushed at the prompt
 /// and popped before the command runs. Ctrl-A, Ctrl-E, Alt-B and Esc come as `CSI code;mods u`.
-/// Ctrl-I has its own key, not the one of Tab.
+/// Ctrl-I has its own key, not the one of Tab, and Shift-Tab too.
 #[test]
 fn kitty_keys_decode_to_the_keys_of_the_tables() {
     const ROWS: &[&[(&str, &str)]] = &[
@@ -952,6 +1248,14 @@ fn kitty_keys_decode_to_the_keys_of_the_tables() {
             ("", "\x1b[>1u$ "),
             ("echo a\x1b[105;5ub\r", "\r\n\x1b[<u"),
             ("", "ab\r\n"),
+            // Shift-Tab takes the last one of the menu.
+            ("PSHQA=1; PSHQB=2\r", "\x1b[>1u$ "),
+            // While a completion runs, the keys have no encoding, so Ctrl-C is a signal.
+            ("echo $PSHQ\t", "\x1b[>0u\x1b[<u"),
+            ("", "$PSHQA  $PSHQB"),
+            ("\x1b[9;2u", "\x1b[7m$PSHQB"),
+            ("\r\r", "\r\n\x1b[<u"),
+            ("", "2\r\n"),
         ],
         &[
             ("", "\x1b[?u"),
@@ -1082,6 +1386,28 @@ fn a_long_line_wraps_and_a_resize_draws_it_again() {
     pty.finish();
 }
 
+#[test]
+fn a_menu_fits_a_narrow_terminal() {
+    let dir = TempDir::new();
+    config_lua(
+        &dir,
+        "config",
+        "psh.complete('e', { files = false, args = { 'ab', 'cd' } }); psh.run('e() { echo run $1; }')\n\
+         local all = {}; for n = 100, 160 do all[#all + 1] = n .. 'xxxxx' end\n\
+         psh.complete('f', { files = false, args = all })",
+    );
+    let mut pty = Pty::start(&dir);
+    type_(&mut pty, "", "$ ");
+    pty.resize(1);
+    pty.expect("\r\x1b[J");
+    pty.send("e \t\t\r\r");
+    pty.expect("run ab\r\n");
+    pty.resize(10);
+    type_(&mut pty, "\x15f \t", "\x1b[2mrows 1-22\x1b[0m");
+    type_(&mut pty, "\x15", "\x1b[J");
+    assert_eq!(pty.finish(), 0);
+}
+
 /// Highlighting, the suggestion and Tab (I5), on a terminal that is not `dumb`. Each row is the keys
 /// to type and a text that the terminal then shows. Ctrl-U clears the line between the rows.
 const ASSIST_ROWS: &[(&str, &str)] = &[
@@ -1103,9 +1429,9 @@ const ASSIST_ROWS: &[(&str, &str)] = &[
     ("\x15ls do\t", "\x1b[0m docs/"),
     ("\x15ls docs/rea\t", "docs/readme.txt"),
     ("\x15echo $PSHZ\t", "$PSHZVAR"),
-    // Many matches: the common prefix, then the list on a second Tab.
+    // Many matches: the common prefix, and the menu.
     ("\x15ls docs/x\t", "docs/xa"),
-    ("\t", "docs/xa1  docs/xa2\r\n$ "),
+    ("", "\r\ndocs/xa1  docs/xa2"),
     // A completed name is quoted for its word: `;`, a blank and a quote are not syntax. The row that
     // runs the line shows that `x;id` is one file name.
     ("\x15ls odd/x\t", "odd/x\\;id"),
