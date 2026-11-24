@@ -345,12 +345,10 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
         CompoundKind::BraceGroup(list) => {
             redir::with_saved(sh, src, &redirects, false, |sh| run_list(sh, src, list))
         }
-        CompoundKind::Arithmetic(text) => {
-            redir::with_saved(sh, src, &redirects, false, |sh| {
-                let value = arith::command(sh, src, offset, text)?;
-                Ok(u8::from(value.unwrap_or(0) == 0))
-            })
-        }
+        CompoundKind::Arithmetic(text) => redir::with_saved(sh, src, &redirects, false, |sh| {
+            let value = arith::command(sh, src, offset, text)?;
+            Ok(u8::from(value.unwrap_or(0) == 0))
+        }),
         CompoundKind::Subshell(list) => {
             // A child that has only this subshell to run is the subshell, so that its ID is the
             // one that `$!` and `kill` use.
