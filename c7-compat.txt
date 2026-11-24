@@ -1,0 +1,1245 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ htop -d 5
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ htop -d 5
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+
+    0[4.0]  4[9.1]  8[3.8] 12[3.8]  16[5.9] 20[5.8] 24[3.9] 28[2.0]
+    1[7.7]  5[7.7]  9[2.0] 13[5.8]  17[100] 21[5.8] 25[63.] 29[5.7]
+    2[7.4]  6[5.8] 10[3.8] 14[5.7]  18[5.8] 22[7.7] 26[9.4] 30[7.5]
+    3[3.8]  7[7.7] 11[3.8] 15[5.8]  19[13.] 23[3.9] 27[3.8] 31[3.8]
+  Mem[||||||||||||     2.02G/126G] Tasks: 124, 309 thr, 384 kthr; 3
+  Swp[                      0K/0K] Load average: 3.12 3.05 2.60
+                                   Uptime: 17:06:45
+
+  [Main] [I/O]
+    PID USER       PRI  NI  VIRT   RES  PRIV S  CPU%▽MEM%   TIME+  Co
+2519789 omega24     39  19  7772  5816   392 R 100.3  0.0 10h07:07 /t
+ 784178 omega24     20   0 1448G  226M 86856 S  63.7  0.2  0:06.81 /n
+ 784005 omega24     20   0 1857M 30916     0 S  11.6  0.0  0:00.11 vh
+ 784014 omega24     20   0 52.6G  259M 67376 S   7.7  0.2  0:01.17 /n
+ 790141 omega24     20   0 11428  6028  2080 R   5.8  0.0  0:00.11 ht
+ 609488 omega24     20   0 5647M  459M  319M S   3.9  0.4  0:31.91 /h
+ 783988 omega24     20   0 1857M 30916     0 S   3.9  0.0  0:00.08 vh
+ 783990 omega24     20   0 1857M 30916     0 S   3.9  0.0  0:00.10 vh
+ 783991 omega24     20   0 1857M 30916     0 S   3.9  0.0  0:00.04 vh
+ 784006 omega24     20   0 1857M 30916     0 S   3.9  0.0  0:00.09 vh
+F1Help  F2Setup F3SearchF4FilterF5Tree  F6SortByF7Nice -F8Nice +F9Kil
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
+Environment of process 2519789 - /tmp/nix-shell.syvHYS/cargo-mutan...
+
+AI_AGENT=claude-code_2-1-329_agent
+AR=ar
+AR_FOR_BUILD=ar
+AS=as
+AS_FOR_BUILD=as
+CARGO=/nix/store/79ysgx6f1jkwqql068fk94vnzzp69q5s-cargo-1.100.0-x86_6
+CARGO_BIN_EXE_psh=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.t
+CARGO_ENCODED_RUSTFLAGS=--cap-lints=warn
+CARGO_MAKEFLAGS=-j --jobserver-fds=10,12 --jobserver-auth=10,12
+CARGO_MANIFEST_DIR=/tmp/nix-shell.syvHYS/cargo-mutants-pumice-RP7ar9.
+CARGO_PKG_AUTHORS=
+CARGO_PKG_DESCRIPTION=The pumice shell: a POSIX-like shell with Lua c
+CARGO_PKG_HOMEPAGE=
+CARGO_PKG_LICENSE=MIT OR Apache-2.0
+CARGO_PKG_LICENSE_FILE=
+CARGO_PKG_NAME=psh
+CARGO_PKG_REPOSITORY=https://github.com/0mega24/pumice
+CARGO_PKG_RUST_VERSION=
+CARGO_PKG_VERSION=0.1.0
+F3Search F4Filter F5RefreshEscDone
+────────────────────────────────────────────────────────────────────────────────
