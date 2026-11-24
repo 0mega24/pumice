@@ -1,0 +1,1038 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ deploy -
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ deploy -
+-n  --dry-run  (Show what would run)
+-v  --verbose  (Be verbose)
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ deploy -
+-n  --dry-run  (Show what would run)
+-v  --verbose  (Be verbose)
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ deploy -
+-n  --dry-run  (Show what would run)
+-v  --verbose  (Be verbose)
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ deploy -
+-n  --dry-run  (Show what would run)
+-v  --verbose  (Be verbose)
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ deploy -n
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ deploy -n
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ deploy --
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ deploy --
+--dry-run  (Show what would run)  --verbose  (Be verbose)
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ deploy --
+--dry-run  (Show what would run)  --verbose  (Be verbose)
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ lua 'psh.theme { description = "\27[35m", chosen = "\27[4m" }'
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ lua 'psh.theme { description = "\27[35m", chosen = "\27[4m" }'
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ lua 'psh.theme { description = "\27[35m", chosen = "\27[4m" }'
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ lua 'psh.theme { description = "\27[35m", chosen = "\27[4m" }'
+$ deploy -
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ lua 'psh.theme { description = "\27[35m", chosen = "\27[4m" }'
+$ deploy -
+-n  --dry-run  (Show what would run)
+-v  --verbose  (Be verbose)
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ lua 'psh.theme { description = "\27[35m", chosen = "\27[4m" }'
+$ deploy -
+-n  --dry-run  (Show what would run)
+-v  --verbose  (Be verbose)
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ lua 'psh.theme { description = "\27[35m", chosen = "\27[4m" }'
+$ deploy -
+-n  --dry-run  (Show what would run)
+-v  --verbose  (Be verbose)
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ lua 'psh.theme { description = "\27[35m", chosen = "\27[4m" }'
+$ deploy -
+-n  --dry-run  (Show what would run)
+-v  --verbose  (Be verbose)
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ lua 'psh.theme { description = "\27[35m", chosen = "\27[4m" }'
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ lua 'psh.theme { description = "\27[35m", chosen = "\27[4m" }'
+$ broken
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ lua 'psh.theme { description = "\27[35m", chosen = "\27[4m" }'
+$ broken
+psh: /tmp/psh-menu-fish/config/pumice/config.lua:5: boom
+$ broken
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ lua 'psh.theme { description = "\27[35m", chosen = "\27[4m" }'
+$ broken
+psh: /tmp/psh-menu-fish/config/pumice/config.lua:5: boom
+$ broken
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    files = false,
+     3    flags = { { short = "n", long = "dry-run", desc = "Show wha
+t would run" }, { short = "v", long = "verbose", desc = "Be verbose"
+} },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ lua 'psh.theme { description = "\27[35m", chosen = "\27[4m" }'
+$ broken
+psh: /tmp/psh-menu-fish/config/pumice/config.lua:5: boom
+$
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
