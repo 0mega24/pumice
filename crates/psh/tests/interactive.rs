@@ -652,6 +652,12 @@ const LUA_ROWS: &[Row] = &[
         ],
         3,
     ),
+    // The exit hook runs once, in the shell that owns it, not in a command substitution.
+    (
+        "psh.hook('exit', function() io.write('H') end)",
+        &[("", "$ "), ("echo \"$(printf x)\"\r", "\r\nx\r\n$ ")],
+        0,
+    ),
     // A hook that gives `false` keeps the line out of the history.
     (
         "psh.hook('history_add', function(l) return not l:find('secret') end)",

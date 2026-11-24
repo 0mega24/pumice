@@ -2,7 +2,6 @@
 
 use crate::builtin::vars::quote;
 use crate::builtin::write_out;
-use crate::lua;
 use crate::script;
 use crate::shell::{Exec, Flow, Shell, child_status, report};
 use crate::sys::{self, Disposition};
@@ -165,8 +164,6 @@ pub(crate) fn in_child(sh: &mut Shell, body: impl FnOnce(&mut Shell) -> Exec) ->
 /// action `$?` is that status; an `exit` in the action gives a new one.
 pub(crate) fn exit(sh: &mut Shell, result: Exec) -> u8 {
     let status = child_status(result);
-    // An `os.exit` of the hook has no way to change the end of the shell.
-    let _ = lua::fire(sh, "exit", status);
     let Some(action) = sh.traps.remove(&0).filter(|action| !action.is_empty()) else {
         return status;
     };

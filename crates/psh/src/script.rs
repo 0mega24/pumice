@@ -16,7 +16,7 @@ use crate::builtin::{fc, jobs, trap};
 use crate::exec::{expand_var, run_list};
 use crate::history::History;
 use crate::lua;
-use crate::shell::{Exec, Flow, Shell, report, report_line};
+use crate::shell::{Exec, Flow, Shell, child_status, report, report_line};
 use crate::sys::{self, Disposition};
 
 /// Runs the script `src`. Gives the exit status of the shell. A syntax error stops the script
@@ -89,13 +89,21 @@ pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
         match result {
             Err(Flow::Error(status) | Flow::Fatal(status)) if interactive => sh.status = status,
             Ok(_) => {}
-            flow => return trap::exit(sh, flow),
+            flow => return leave(sh, flow),
         }
         result = run_loop(sh, &mut Cow::Owned(String::new()), false, true, false, editor.as_mut());
         if result.is_ok() && !jobs::warn_stopped(sh) {
-            return trap::exit(sh, Ok(sh.status));
+            return leave(sh, Ok(sh.status));
         }
     }
+}
+
+/// Ends the interactive shell that owns the hooks: the `exit` hooks run, then the `EXIT` trap. A child
+/// shell, such as a command substitution, ends through `trap::exit` alone.
+fn leave(sh: &mut Shell, result: Exec) -> u8 {
+    // An `os.exit` of the hook does not change the status (it is applied at once).
+    let _ = lua::fire(sh, "exit", child_status(result));
+    trap::exit(sh, result)
 }
 
 /// Runs the startup files (0003). An interactive login shell runs `~/.profile`; an interactive
