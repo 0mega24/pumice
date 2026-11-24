@@ -4,9 +4,31 @@
 
 use crate::screen::char_width;
 
-/// What a key does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Action {
+/// Makes `Action` and `Action::named`, which finds an action by its name.
+macro_rules! actions {
+    ($($name:ident),* $(,)?) => {
+        /// What a key does.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub enum Action {
+            $($name),*
+        }
+
+        impl Action {
+            /// The action with this name, as written in the enum. The `Vi` actions have no name: they
+            /// work through the state of vi mode, which a key bound by the user does not have.
+            #[must_use]
+            pub fn named(name: &str) -> Option<Self> {
+                match name {
+                    _ if name.starts_with("Vi") => None,
+                    $(stringify!($name) => Some(Self::$name),)*
+                    _ => None,
+                }
+            }
+        }
+    };
+}
+
+actions! {
     AcceptLine,
     Interrupt,
     EndOfFile,

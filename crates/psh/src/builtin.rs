@@ -190,7 +190,7 @@ impl Builtin {
             Self::Unset => vars::unset(sh, src, offset, operands),
             Self::Alias => Ok(alias::alias(sh, src, offset, operands)),
             Self::Unalias => Ok(alias::unalias(sh, src, offset, operands)),
-            Self::Cd => Ok(cd::cd(sh, src, offset, operands)),
+            Self::Cd => cd::cd(sh, src, offset, operands),
             Self::Command => command(sh, src, offset, operands),
             Self::Hash => Ok(search::hash(sh, src, offset, operands)),
             Self::Pwd => Ok(cd::pwd(sh, src, offset, operands)),

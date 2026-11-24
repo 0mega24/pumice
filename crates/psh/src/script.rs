@@ -17,7 +17,7 @@ use crate::exec::{expand_var, run_list};
 use crate::history::History;
 use crate::lua;
 use crate::prompt;
-use crate::shell::{Exec, Flow, Shell, report, report_line};
+use crate::shell::{Exec, Flow, Shell, child_status, report, report_line};
 use crate::sys::{self, Disposition};
 
 /// Runs the script `src`. Gives the exit status of the shell. A syntax error stops the script
@@ -98,17 +98,28 @@ pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
         // After the startup files, so that they can set `HISTSIZE`.
         sh.history = History::open(sh);
     }
+    if interactive && result.is_ok() {
+        result = lua::fire(sh, "startup", ()).map(|_| 0);
+    }
     loop {
         match result {
             Err(Flow::Error(status) | Flow::Fatal(status)) if interactive => sh.status = status,
             Ok(_) => {}
-            flow => return trap::exit(sh, flow),
+            flow => return leave(sh, flow),
         }
         result = run_loop(sh, &mut Cow::Owned(String::new()), false, true, false, editor.as_mut());
         if result.is_ok() && !jobs::warn_stopped(sh) {
-            return trap::exit(sh, Ok(sh.status));
+            return leave(sh, Ok(sh.status));
         }
     }
+}
+
+/// Ends the interactive shell that owns the hooks: the `exit` hooks run, then the `EXIT` trap. A child
+/// shell, such as a command substitution, ends through `trap::exit` alone.
+fn leave(sh: &mut Shell, result: Exec) -> u8 {
+    // An `os.exit` of a hook gives the status of the shell, before the trap runs.
+    let result = lua::fire(sh, "exit", child_status(result)).map_or_else(Err, |_| result);
+    trap::exit(sh, result)
 }
 
 /// Runs the startup files (0003). An interactive login shell runs `~/.profile`; an interactive
@@ -215,6 +226,8 @@ fn run_loop(
     script: bool,
     mut editor: Option<&mut Editor>,
 ) -> Exec {
+    // The loop of the prompt, not the one of a script, of `eval` or of a sourced file.
+    let top = !eof && sh.options.interactive;
     let mut offset = 0;
     let mut shown = 0;
     let mut status = 0;
@@ -245,10 +258,24 @@ fn run_loop(
                 if !sh.options.noexec {
                     let marks = marks(editor.is_some());
                     mark(marks, "\x1b]133;C\x07");
+                    let command = src.get(offset..next.end).unwrap_or_default().trim();
+                    if top {
+                        lua::fire(sh, "pre_exec", command)?;
+                    }
                     let started = Instant::now();
                     let result = run_list(sh, src, &list);
                     let code = *result.as_ref().unwrap_or(&sh.status);
-                    sh.history.add(code, started.elapsed());
+                    let took = started.elapsed();
+                    if top {
+                        lua::fire(sh, "post_exec", (command, code, took.as_secs_f64()))?;
+                        let line = sh.history.pending.trim_end().to_owned();
+                        if !line.is_empty() && !lua::fire(sh, "history_add", line)? {
+                            sh.history.pending.clear();
+                        }
+                    }
+                    if top {
+                        sh.history.add(code, took);
+                    }
                     mark(marks, &format!("\x1b]133;D;{code}\x07"));
                     let go_on = script && sh.options.interactive;
                     status = match result {
@@ -323,6 +350,8 @@ fn read_next(
         sh.exit_warning = sh.exit_warning.saturating_sub(1);
         sh.history.pending.clear();
         sh.history.sync();
+        let status = sh.status;
+        lua::fire(sh, "prompt", status)?;
     }
     if !more && marks(editor.is_some()) {
         mark(true, &format!("{}\x1b]133;A\x07", folder_mark()));
@@ -347,8 +376,9 @@ fn read_next(
             let keymap = if sh.options.vi { Keymap::Vi } else { Keymap::Emacs };
             let mut assist = Assist::new(sh, prompt::shown(prompt, more), more);
             let input = editor.read(&cmds, keymap, &mut assist);
-            let flow = assist.flow;
+            let (flow, added) = (assist.flow, assist.added);
             sh.history.cmds = cmds;
+            sh.history.cmds.extend(added);
             if notify {
                 sys::set_disposition(sys::SIGCHLD, Disposition::Default);
             }

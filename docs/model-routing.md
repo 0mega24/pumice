@@ -90,3 +90,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-24 | PR 23 review | Codex sol medium | 10 findings in one pass (5 marked high; 1 high in fact), 1 withdrawn (budget), fixed | - |
 | 2026-11-24 | 0039 C5 completion, dev-02 | Claude Opus high | accepted after review fixes; +632 src (budget 600) | 1 (review: 1 critical, 1 high) |
 | 2026-11-24 | PR 25 review | Codex sol medium | 11 findings in one pass: 1 critical, 1 high, 6 medium, 3 low; 1 deferred | - |
+| 2026-11-24 | 0037 C3 binds and hooks, dev-02 | Claude Sonnet medium | accepted after review fixes; +409 src (budget 350); no red run in the first pass | 1 (review: 4 high, 6 medium) |
+| 2026-11-24 | PR 24 review | Codex sol medium | 12 findings in one pass: 3 marked critical (medium/high in fact), 4 high, 6 medium, 2 low | - |
