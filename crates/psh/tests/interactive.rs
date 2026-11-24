@@ -195,7 +195,7 @@ const ROWS: &[Row] = &[
     // that is not a folder still gives the message.
     (
         "setopt AUTO_CD",
-        &[("", "$ "), ("/usr\r", "\r\n$ "), ("pwd\r", "\r\n/usr\r\n"), ("/nosuch\r", "No such")],
+        &[("", "$ "), ("/\r", "\r\n$ "), ("pwd\r", "\r\n/\r\n"), ("/nosuch\r", "No such")],
         127,
     ),
     ("x=from-env PS1='env> '", &[("", "env> "), ("echo $x\r", "from-env")], 0),
