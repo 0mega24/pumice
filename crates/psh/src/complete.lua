@@ -1,0 +1,169 @@
+-- Completes a word with the specs of `psh.complete`.
+
+local host = ...
+
+-- The spec of the user for `command`, or the one that ships in psh, loaded at its first use.
+local function lookup(command)
+    local spec = host.specs[command]
+    if spec == nil then
+        local _, source = host.call("spec", command)
+        spec = source and load(source, "=" .. command .. ".lua")() or false
+        host.specs[command] = spec
+    end
+    return spec
+end
+
+-- The texts that stand for a flag.
+local function forms(flag)
+    local texts = {}
+    for key, dash in pairs({ short = "-", old = "-", long = "--" }) do
+        if flag[key] then
+            texts[#texts + 1] = dash .. flag[key]
+        end
+    end
+    return texts
+end
+
+-- The flag of `word` that takes an argument, and where the argument starts in `word`: nil when it is
+-- the next word.
+local function taker(flags, word)
+    local name, start = word:match("^(%-[^=]+)=()")
+    for _, flag in ipairs(flags) do
+        for _, form in ipairs(forms(flag)) do
+            if form == word or form == name then
+                return flag.arg and flag, form == name and start or nil
+            end
+        end
+    end
+    if not word:find("^%-[^-]") then
+        return nil
+    end
+    -- Short flags in one word, where an argument can be joined to the last one.
+    for at = 2, #word do
+        local hit
+        for _, flag in ipairs(flags) do
+            hit = hit or flag.short == word:sub(at, at) and flag
+        end
+        if not hit or hit.arg then
+            return hit, hit and at < #word and at + 1 or nil
+        end
+    end
+end
+
+-- `words` are the words of the command before `current`, the word to complete. Gives the matches as
+-- `{ word, description }`, and the number of bytes before the name of a file in `current`: nil when
+-- no file can come.
+return function(words, current)
+    local function holds(part)
+        return not part.condition or part.condition(words)
+    end
+
+    -- `spec` and the ones that it wraps.
+    local function chain(spec)
+        local parts, seen = {}, {}
+        while spec and not seen[spec] and holds(spec) do
+            seen[spec] = true
+            parts[#parts + 1] = spec
+            spec = spec.wraps and lookup(spec.wraps)
+        end
+        return parts
+    end
+
+    local function flags_of(parts)
+        local flags = {}
+        for _, part in ipairs(parts) do
+            for _, flag in ipairs(part.flags or {}) do
+                if holds(flag) then
+                    flags[#flags + 1] = flag
+                end
+            end
+        end
+        return flags
+    end
+
+    local function subcommand(parts, word)
+        for _, part in ipairs(parts) do
+            local sub = (part.subcommands or {})[word]
+            if sub and holds(sub) then
+                return sub
+            end
+        end
+    end
+
+    local parts = chain(lookup(words[1]))
+    local flags = flags_of(parts)
+    -- The flag whose argument comes next, whether `--` came, and whether a subcommand can come.
+    local waiting, plain, first = nil, false, true
+    for at = 2, #words do
+        local word = words[at]
+        if waiting then
+            waiting = nil
+        elseif plain or not word:find("^%-.") then
+            local sub = first and not plain and subcommand(parts, word)
+            if sub then
+                parts = chain(sub)
+                flags = flags_of(parts)
+            else
+                first = false
+            end
+        elseif word == "--" then
+            plain = true
+        else
+            local flag, start = taker(flags, word)
+            waiting = flag and not start and flag or nil
+        end
+    end
+
+    local found = {}
+    local function add(word, desc)
+        desc = tostring(desc or "")
+        if word:sub(1, #current) == current and utf8.len(word) then
+            found[#found + 1] = { word, utf8.len(desc) and desc or "" }
+        end
+    end
+
+    -- `skip` is the number of bytes of `current` before the argument.
+    local function add_args(args, skip)
+        if type(args) == "function" then
+            args = args(words, current:sub(skip + 1))
+        end
+        for _, item in ipairs(args or {}) do
+            local word, desc = item, nil
+            if type(item) == "table" then
+                word, desc = item[1], item[2]
+            end
+            add(current:sub(1, skip) .. word, desc)
+        end
+    end
+
+    local skip = 0
+    if not waiting and not plain then
+        local flag, start = taker(flags, current)
+        if flag and start then
+            waiting, skip = flag, start - 1
+        end
+    end
+    if waiting then
+        add_args(waiting.arg, skip)
+        return found, waiting.files ~= false and skip or nil
+    end
+
+    local files = true
+    for _, part in ipairs(parts) do
+        for name, sub in pairs(first and not plain and part.subcommands or {}) do
+            if holds(sub) then
+                add(name, sub.desc)
+            end
+        end
+        add_args(part.args, 0)
+        files = files and part.files ~= false
+    end
+    if not plain and current:find("^%-") then
+        for _, flag in ipairs(flags) do
+            for _, form in ipairs(forms(flag)) do
+                add(form, flag.desc)
+            end
+        end
+    end
+    return found, files and 0 or nil
+end

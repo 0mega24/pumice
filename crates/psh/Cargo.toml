@@ -13,7 +13,7 @@ publish.workspace = true
 [dependencies]
 psh-syntax = { path = "../psh-syntax", version = "0.1.0" }
 psh-editor = { path = "../psh-editor", version = "0.1.0" }
-nix = { version = "0.32", default-features = false, features = ["process", "signal", "fs", "term", "resource", "user", "hostname"] }
+nix = { version = "0.32", default-features = false, features = ["process", "signal", "fs", "term", "resource", "user", "hostname", "poll"] }
 serde_json = "1"
 mlua = { version = "0.12.3", features = ["lua54", "vendored"] }
 

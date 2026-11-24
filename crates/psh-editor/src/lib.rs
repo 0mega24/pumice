@@ -2,6 +2,7 @@
 //! be a terminal, and draws on standard error, where the prompt goes (XCU 2.5.3).
 
 mod keymap;
+mod menu;
 mod screen;
 mod vi;
 
@@ -11,13 +12,28 @@ use std::os::fd::{AsFd, BorrowedFd};
 use std::time::Duration;
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
-use nix::sys::termios::{OutputFlags, SetArg, Termios, cfmakeraw, tcgetattr, tcsetattr};
+use nix::sys::termios::{
+    LocalFlags, OutputFlags, SetArg, Termios, cfmakeraw, tcgetattr, tcsetattr,
+};
 
 pub use keymap::Action;
 use keymap::{apply, lookup, vertical, word_end};
+use menu::Menu;
 use screen::{Screen, watch_resize};
 pub use screen::{Style, Theme, is_sgr, wake};
 use vi::Vi;
+
+/// The completions of the word that starts at the byte `start` of the line.
+#[derive(Debug, Default)]
+pub struct Found {
+    pub start: usize,
+
+    /// The text for the word that all of `words` start with; empty when it adds nothing.
+    pub shared: String,
+
+    /// The sorted words, each with its description, which can be empty.
+    pub words: Vec<(String, String)>,
+}
 
 /// What the editor asks of the shell while a line is typed.
 pub trait Host {
@@ -43,8 +59,12 @@ pub trait Host {
     /// The colors of `line`: byte ranges in order, with no overlap. A part with no range has no color.
     fn highlight(&mut self, line: &str) -> Vec<(Range<usize>, Style)>;
 
-    /// The words that can replace `line[start..cursor]`, as the start and the sorted list.
-    fn complete(&mut self, line: &str, cursor: usize) -> (usize, Vec<String>);
+    /// The words that can replace `line[start..cursor]`.
+    ///
+    /// # Errors
+    ///
+    /// A message for the user, in place of the words.
+    fn complete(&mut self, line: &str, cursor: usize) -> Result<Found, String>;
 
     /// What the user bound to the key with these bytes, `None` when nothing.
     fn bound(&mut self, key: &[u8]) -> Option<Bound>;
@@ -93,13 +113,14 @@ pub struct Prompt {
     pub transient: Option<String>,
 }
 
-/// What one call of `read` holds: the older commands, the keys, the shell, and whether the terminal
-/// takes colors (not `dumb`).
+/// What one call of `read` holds: the older commands, the keys, the shell, whether the terminal
+/// takes colors (not `dumb`), and whether it has the kitty keyboard protocol.
 struct Session<'a> {
     history: &'a [String],
     keymap: Keymap,
     host: &'a mut dyn Host,
     styled: bool,
+    kitty: bool,
 }
 
 impl Session<'_> {
@@ -178,7 +199,7 @@ impl Editor {
             let _raw = Raw::enter(false)?;
             *self.kitty.insert(styled && query_kitty()?)
         };
-        let mut session = Session { history, keymap, host, styled };
+        let mut session = Session { history, keymap, host, styled, kitty };
         let Self { kill, vi, .. } = self;
         let (mut line, mut cursor) = (String::new(), 0);
         loop {
@@ -244,28 +265,58 @@ fn abbreviate(host: &mut dyn Host, line: &mut String, cursor: &mut usize, end: u
     }
 }
 
-/// Tab: replaces the word before the cursor by the longest text that all completions share. When
-/// that adds nothing and `listing` (the key before was a Tab with many completions), it lists them.
-/// Gives true when there are many completions.
+/// Tab: replaces the word before the cursor by the longest text that all completions share, and
+/// opens the menu when there are many.
 fn complete(
     screen: &mut Screen,
     session: &mut Session<'_>,
     (line, cursor): (&mut String, &mut usize),
-    listing: bool,
-) -> io::Result<bool> {
-    let (start, found) = session.host.complete(line, *cursor);
-    let Some(first) = found.first() else { return Ok(false) };
-    let shared = found.iter().fold(first.as_str(), |a, b| {
-        let same = a.chars().zip(b.chars()).take_while(|(x, y)| x == y).map(|(x, _)| x.len_utf8());
-        a.get(..same.sum()).unwrap_or_default()
-    });
-    if shared.len() > *cursor - start {
-        line.replace_range(start..*cursor, shared);
+) -> io::Result<()> {
+    let found = {
+        let _signals = Signals::enter(session.kitty)?;
+        session.host.complete(line, *cursor)
+    };
+    let Found { start, shared, words } = match found {
+        Ok(found) => found,
+        Err(message) => return screen.finish(format!("\n{message}\n").as_bytes()),
+    };
+    if !shared.is_empty() {
+        line.replace_range(start..*cursor, &shared);
         *cursor = start + shared.len();
-    } else if listing {
-        screen.finish(format!("\n{}\n", found.join("  ")).as_bytes())?;
     }
-    Ok(found.len() > 1)
+    if words.len() > 1 {
+        screen.menu = Some(Menu { place: start..*cursor, found: words, chosen: None });
+    }
+    Ok(())
+}
+
+/// Gives `key` to the menu, if it is open: Tab and Shift-Tab choose a match, Enter puts the chosen
+/// one in the line, ESC closes the menu. Any other key closes it too and is given back.
+fn menu_key(
+    screen: &mut Screen,
+    session: &mut Session<'_>,
+    key: Key,
+    (line, cursor): (&mut String, &mut usize),
+) -> io::Result<Option<Key>> {
+    let Some(mut menu) = screen.menu.take() else { return Ok(Some(key)) };
+    let bytes = if let Key::Seq(bytes) = &key { bytes.as_slice() } else { b"" };
+    let chosen = menu.chosen.and_then(|at| menu.found.get(at));
+    let rest = match (bytes, chosen) {
+        (b"\t" | b"\x1b[Z", _) => {
+            menu.step(bytes == b"\t");
+            screen.menu = Some(menu);
+            None
+        }
+        (b"\r" | b"\n", Some((word, _))) => {
+            *cursor = menu.place.start + word.len();
+            line.replace_range(menu.place.clone(), word);
+            None
+        }
+        (b"\x1b", _) => None,
+        _ => Some(key),
+    };
+    show(screen, session, line, *cursor)?;
+    Ok(rest)
 }
 
 /// The action of `key`; text and vi commands change `line` here. In vi mode, ESC and the key typed at
@@ -401,8 +452,6 @@ fn edit(
     let history = session.history;
     vi.start();
     let mut vi = (session.keymap == Keymap::Vi).then_some(vi);
-    // Whether the last key was a Tab that found many completions.
-    let mut listing = false;
     show(screen, session, line, *cursor)?;
     // The key after an ESC that vi mode took apart.
     let mut pending = None;
@@ -411,6 +460,7 @@ fn edit(
     loop {
         let key =
             pending.take().map_or_else(|| next_key(screen, session, None, line, *cursor), Ok)?;
+        let Some(key) = menu_key(screen, session, key, (line, cursor))? else { continue };
         let action = match press(screen, session, raw, key, (line, cursor))? {
             Pressed::Plain(key) => {
                 let typing = vi.as_ref().is_none_or(|vi| !vi.in_command_mode());
@@ -424,7 +474,6 @@ fn edit(
             Pressed::Leave => return Ok(Input::Interrupt),
         };
         let hint = if session.styled { hint(history, line, *cursor) } else { "" };
-        let tabbed = std::mem::take(&mut listing);
         match action {
             Some(Action::AcceptLine) => {
                 abbreviate(session.host, line, cursor, line.len());
@@ -443,7 +492,7 @@ fn edit(
                 screen.finish(b"\n")?;
                 return Ok(Input::Eof);
             }
-            Some(Action::Complete) => listing = complete(screen, session, (line, cursor), tabbed)?,
+            Some(Action::Complete) => complete(screen, session, (line, cursor))?,
             Some(action @ (Action::ForwardChar | Action::EndOfLine | Action::ForwardWord))
                 if !hint.is_empty() =>
             {
@@ -627,6 +676,35 @@ impl Drop for Raw {
     }
 }
 
+/// The terminal in raw mode where Ctrl-C gives SIGINT: a completion can wait for a command or loop.
+/// Raw mode comes back on drop.
+struct Signals(Termios, bool);
+
+impl Signals {
+    fn enter(kitty: bool) -> io::Result<Self> {
+        let raw = tcgetattr(io::stdin())?;
+        let mut mode = raw.clone();
+        mode.local_flags.insert(LocalFlags::ISIG);
+        if kitty {
+            // Flags 0: the terminal sends the byte of Ctrl-C, whatever the flags were before.
+            screen::write_err(b"\x1b[>0u")?;
+        }
+        let signals = Self(raw, kitty);
+        tcsetattr(io::stdin(), SetArg::TCSADRAIN, &mode)?;
+        Ok(signals)
+    }
+}
+
+impl Drop for Signals {
+    fn drop(&mut self) {
+        // A terminal that can not be set back has nothing else to try.
+        let _ = tcsetattr(io::stdin(), SetArg::TCSADRAIN, &self.0);
+        if self.1 {
+            drop(screen::write_err(b"\x1b[<u"));
+        }
+    }
+}
+
 /// A key as the terminal sends it.
 enum Key {
     /// Characters to insert.
@@ -699,6 +777,9 @@ fn kitty_key(seq: &[u8]) -> Option<Key> {
     let (code, mods) = params.split_once(';').unwrap_or((params, "1"));
     let c = char::from_u32(code.split(':').next()?.parse().ok()?)?;
     let mods = mods.split(':').next()?.parse::<u32>().ok()?.saturating_sub(1);
+    if (c, mods) == ('\t', 1) {
+        return Some(Key::Seq(b"\x1b[Z".to_vec()));
+    }
     let mut bytes = Vec::new();
     if mods & 2 != 0 {
         bytes.push(0x1b);
