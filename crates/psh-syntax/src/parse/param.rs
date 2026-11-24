@@ -33,7 +33,7 @@ impl Parser<'_> {
             name,
             subscript: None,
             modifier: Modifier::Plain,
-            flags: Vec::new(),
+            flags: None,
         })
     }
 
@@ -69,10 +69,10 @@ impl Parser<'_> {
     }
 
     /// The `(flags)` after `${` (zsh); none when there is no `(`.
-    fn param_flags(&mut self) -> PResult<Vec<ParamFlag>> {
+    fn param_flags(&mut self) -> PResult<Option<Vec<ParamFlag>>> {
         let mut flags = Vec::new();
         if self.cooked().next() != Some('(') {
-            return Ok(flags);
+            return Ok(None);
         }
         self.consume(TokenKind::Parameter, 1);
         loop {
@@ -81,7 +81,7 @@ impl Parser<'_> {
             };
             self.consume(TokenKind::Parameter, 1);
             flags.push(match c {
-                ')' => return Ok(flags),
+                ')' => return Ok(Some(flags)),
                 'j' => ParamFlag::Join(self.flag_argument()?),
                 's' => ParamFlag::Split(self.flag_argument()?),
                 'f' => ParamFlag::Split("\n".to_owned()),

@@ -139,6 +139,13 @@ impl Builtin {
         (b"print", Self::Print),
     ];
 
+    /// The built-in for `name` in the shell `sh`. The ones from zsh are off in posix mode, and a
+    /// command that a Lua config gave the same name keeps its place.
+    pub(crate) fn find_in(sh: &Shell, name: &[u8]) -> Option<Self> {
+        Self::find(name)
+            .filter(|b| !b.is_zsh() || !(sh.options.posix || sh.commands.contains(name)))
+    }
+
     pub(crate) fn find(name: &[u8]) -> Option<Self> {
         Self::ALL.iter().find(|(known, _)| *known == name).map(|&(_, builtin)| builtin)
     }
@@ -408,7 +415,7 @@ fn command(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
             search::describe(sh, std::slice::from_ref(name), verbose, default_path);
         return Ok(status.max(write_out(src, offset, "command", &text)));
     }
-    if let Some(builtin) = Builtin::find(name) {
+    if let Some(builtin) = Builtin::find_in(sh, name) {
         return match builtin.run(sh, src, offset, args) {
             Err(Flow::Error(status)) => Ok(status),
             result => result,

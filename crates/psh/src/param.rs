@@ -22,7 +22,7 @@ pub(crate) fn expand_param(
     words: &mut Words,
 ) -> Result<(), Flow> {
     let origin = if quoted { Origin::Quoted } else { Origin::Expanded };
-    if !param.flags.is_empty() && sh.options.posix {
+    if param.flags.is_some() && sh.options.posix {
         return fail(src, param, "parameter flags are off in posix mode");
     }
     let key = match &param.subscript {
@@ -43,7 +43,7 @@ pub(crate) fn expand_param(
         Some(Subscript::At | Subscript::Star) | None => None,
     };
     let values = match &param.modifier {
-        Modifier::Plain if param.subscript.is_none() && param.flags.is_empty() => {
+        Modifier::Plain if param.subscript.is_none() && param.flags().is_empty() => {
             let Some(value) = sh.param(&param.name) else {
                 return check_nounset(sh, src, param);
             };
@@ -81,13 +81,13 @@ pub(crate) fn expand_param(
             match (op, missing) {
                 (ParamOp::Alternative, true) => return Ok(()),
                 (ParamOp::Alternative, false) | (ParamOp::Default, true) => {
-                    if param.flags.is_empty() {
+                    if param.flags().is_empty() {
                         return append_pieces(sh, src, word, (quoted, mode), words);
                     }
                     // The flags apply to the word, as to a value.
                     vec![Cow::Owned(expand_single(sh, src, word)?.into_bytes())]
                 }
-                (ParamOp::Assign, true) if param.flags.is_empty() => {
+                (ParamOp::Assign, true) if param.flags().is_empty() => {
                     return assign(sh, src, (param, key), word, quoted, &mut words.field);
                 }
                 (ParamOp::Assign, true) => {
@@ -102,7 +102,7 @@ pub(crate) fn expand_param(
     if values.is_empty() {
         return check_nounset(sh, src, param);
     }
-    let flags = &param.flags;
+    let flags = param.flags();
     // zsh does not split or glob the result of flags, so the bytes are as if quoted.
     let at = if flags.is_empty() {
         param.subscript != Some(Subscript::Star)
@@ -127,10 +127,11 @@ const fn is_list(param: &Parameter) -> bool {
 /// the list of its elements.
 fn values<'a>(sh: &'a Shell, param: &Parameter, key: Option<&Key>) -> Vec<Cow<'a, [u8]>> {
     let name = param.name.as_bytes();
-    if !param.flags.is_empty() && matches!(name, b"@" | b"*") {
+    if !param.flags().is_empty() && matches!(name, b"@" | b"*") {
         return sh.positional.iter().map(|arg| Cow::Borrowed(arg.as_slice())).collect();
     }
-    let array = param.subscript.is_none() && !param.flags.is_empty() && sh.vars.contains_key(name);
+    let array =
+        param.subscript.is_none() && !param.flags().is_empty() && sh.vars.contains_key(name);
     if param.subscript.is_none() && !array {
         return sh.param(&param.name).into_iter().collect();
     }
@@ -140,7 +141,7 @@ fn values<'a>(sh: &'a Shell, param: &Parameter, key: Option<&Key>) -> Vec<Cow<'a
     let Some(value) = sh.vars.get(name).and_then(|var| var.value.as_ref()) else {
         return Vec::new();
     };
-    let has = |flag| param.flags.contains(&flag);
+    let has = |flag| param.flags().contains(&flag);
     let (keys, all) = (has(ParamFlag::Keys), has(ParamFlag::Values));
     let keys_only = matches!(param.modifier, Modifier::Keys) || (keys && !all);
     if keys_only {

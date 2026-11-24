@@ -616,7 +616,7 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         return Ok(0);
     };
     let offset = simple.span.start;
-    let builtin = Builtin::find(name).filter(|b| !(sh.options.posix && b.is_zsh()));
+    let builtin = Builtin::find_in(sh, name);
     if let Some(builtin) = builtin.filter(|builtin| builtin.is_special()) {
         // The assignments before a special built-in stay in the shell (XCU 2.9.1.1), and a
         // redirection error ends the shell. With `exec` the redirections stay in the shell, and
@@ -670,6 +670,7 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
 fn auto_cd(sh: &Shell, argv: &[Vec<u8>], program: &Program) -> bool {
     let [name] = argv else { return false };
     sh.options.autocd
+        && !sh.options.posix
         && sh.options.interactive
         && (program.path.is_none() || name.contains(&b'/'))
         && Path::new(OsStr::from_bytes(name)).is_dir()

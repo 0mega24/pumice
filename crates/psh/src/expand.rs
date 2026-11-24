@@ -236,7 +236,8 @@ const fn origin(quoted: bool) -> Origin {
 
 /// True for `$@` (also `${@}`), and for `${a[@]}` in the forms that give each element.
 fn is_at(param: &Parameter) -> bool {
-    let elements = param.subscript == Some(Subscript::At) || param.flags.contains(&ParamFlag::Each);
+    let elements =
+        param.subscript == Some(Subscript::At) || param.flags().contains(&ParamFlag::Each);
     match param.modifier {
         Modifier::Plain => elements || param.name == "@",
         Modifier::Op { op, .. } => elements && op.is_pattern(),
@@ -249,7 +250,7 @@ fn is_at(param: &Parameter) -> bool {
 /// `Shell::param`.
 fn is_positional_list(param: &Parameter) -> bool {
     matches!(param.modifier, Modifier::Plain)
-        && param.flags.is_empty()
+        && param.flags().is_empty()
         && matches!(param.name.as_str(), "@" | "*")
 }
 
