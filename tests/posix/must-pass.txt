@@ -38,11 +38,13 @@
 2.14/dot-return
 2.14/dot-status
 2.14/dot-syntax-error
+2.14/dot-syntax-error-command
 2.14/eval
 2.14/eval-empty
 2.14/eval-flow
 2.14/eval-nested
 2.14/eval-syntax-error
+2.14/eval-syntax-error-command
 2.14/exec-command
 2.14/exec-directory
 2.14/exec-missing
