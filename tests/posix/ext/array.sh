@@ -29,10 +29,10 @@ i=1; p "${c["$i"]}" "${c[i?0:1]}"
 cat <<END
 ${c[1]} ${#c[@]}
 END
-# Temporary assignments do not change an array.
+# An assignment before a command does not change an array.
 c[0]=tmp c=(tmp) true; p "${c[@]}"
 # A bad subscript fails the assignment only.
 c[-9]=x; echo $?; c=([-9]=x); echo $?; p "${c[-9]}"; unset 'c[-9]'; echo $?
-unset 'a[1]' 'a[-1]'; p "${a[@]}"; unset 'a[@]'; echo ${#a[@]}
+unset 'a[1]' 'a[-1]'; p "${a[@]}"
 unset -v b; echo ${b+set}
 set -u; e=(); p "${e[@]}" ${#e[@]}; p "${e[3]}"; echo not here

@@ -14,7 +14,7 @@ use psh_syntax::{
     SimpleCommand, SimpleItem, Word, WordPart,
 };
 
-use crate::array::New;
+use crate::array::Item;
 use crate::builtin::{Builtin, jobs, trap};
 use crate::expand::{Mode, expand, expand_assignment, expand_body, expand_single};
 use crate::field::Field;
@@ -293,7 +293,7 @@ fn shared_src(sh: &Shell, src: &str) -> Rc<str> {
 }
 
 /// Calls `function` with the arguments `args`. The positional parameters and the loop depth are
-/// restored after the call, and a `return` ends it.
+/// restored after the call, as are the variables that it made local, and a `return` ends it.
 fn call(sh: &mut Shell, function: &Function, args: &[Vec<u8>]) -> Exec {
     let positional = std::mem::replace(&mut sh.positional, args.to_vec());
     let loop_depth = std::mem::replace(&mut sh.loop_depth, 0);
@@ -301,7 +301,10 @@ fn call(sh: &mut Shell, function: &Function, args: &[Vec<u8>]) -> Exec {
     // (XCU `return`). shortcut: `exit` in a function that a trap calls uses `$?` too; give it the
     // trap status when a test needs it.
     let trap_status = sh.trap_status.take();
+    sh.frames.push(Saved::new());
     let result = run_compound(sh, &function.src, &function.body);
+    let locals = sh.frames.pop().unwrap_or_default();
+    restore(sh, locals);
     sh.trap_status = trap_status;
     sh.positional = positional;
     sh.loop_depth = loop_depth;
@@ -576,13 +579,14 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
             SimpleItem::Assignment(assignment) if argv.is_empty() => assignments.push(assignment),
             SimpleItem::Assignment(assignment) => {
                 let name = assignment.name.as_bytes();
-                match array::expand_value(sh, src, assignment)? {
-                    New::Word(value) if assignment.subscript.is_none() && !assignment.append => {
-                        argv.push([name, b"=", &value].concat());
+                let items = array::expand_value(sh, src, assignment)?;
+                match items.as_slice() {
+                    [only] if assignment.is_scalar() && !assignment.append => {
+                        argv.push([name, b"=", &only.value].concat());
                     }
-                    value => {
+                    _ => {
                         argv.push(name.to_vec());
-                        arrays.push((assignment, value));
+                        arrays.push((assignment, items));
                     }
                 }
             }
@@ -659,9 +663,9 @@ fn declare(
     src: &str,
     (builtin, offset): (Builtin, usize),
     argv: &[Vec<u8>],
-    arrays: Vec<(&Assignment, New)>,
+    arrays: Vec<(&Assignment, Vec<Item>)>,
 ) -> Exec {
-    for (assignment, value) in arrays {
+    for (assignment, items) in arrays {
         if !builtin.is_special() {
             let options = argv.iter().skip(1).take_while(|arg| arg.starts_with(b"-"));
             let letters = options.flatten().filter(|letter| b"aAgi".contains(letter));
@@ -673,7 +677,7 @@ fn declare(
                 return Ok(status);
             }
         }
-        if !array::store(sh, src, assignment, value)? {
+        if !array::store(sh, src, assignment, items)? {
             return Ok(1);
         }
     }
@@ -697,12 +701,10 @@ fn trace(sh: &mut Shell, src: &str, assignments: &[&Assignment], argv: &[Vec<u8>
     let mut line = expand_var(sh, b"PS4");
     let assigned = assignments.iter().map(|a| {
         let name = a.name.as_bytes();
-        match (&a.subscript, &a.value) {
-            (None, AssignmentValue::Word(_)) => {
-                [name, b"=", sh.var(name).unwrap_or_default()].concat()
-            }
-            _ => src.get(a.span.start..a.span.end).unwrap_or_default().into(),
+        if a.is_scalar() {
+            return [name, b"=", sh.var(name).unwrap_or_default()].concat();
         }
+        src.get(a.span.start..a.span.end).unwrap_or_default().into()
     });
     let words = assigned.chain(argv.iter().cloned()).collect::<Vec<_>>().join(&b' ');
     line.extend_from_slice(&words);
@@ -769,35 +771,26 @@ fn not_found(sh: &mut Shell, program: &Program, status: u8) -> u8 {
 }
 
 /// Sets and exports the variables of `assignments` for one command (XCU 2.9.1.1). Gives the
-/// variables as they were before, to put back after the command. As in bash, an array literal goes
-/// to the command as its text, and an element is not assigned.
+/// variables as they were before, to put back after the command. Arrays and elements are not
+/// assigned, as they are not exported.
 fn assign_temporary(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> Result<Saved, Flow> {
     let mut saved = Vec::with_capacity(assignments.len());
     for assignment in assignments {
         array::check_posix(sh, src, assignment)?;
-        if assignment.subscript.is_some() {
+        let AssignmentValue::Word(word) = &assignment.value else { continue };
+        if !assignment.is_scalar() {
             continue;
         }
-        let (Assignment { span, append, .. }, name) = (assignment, assignment.name.as_bytes());
-        let value = match &assignment.value {
-            AssignmentValue::Word(word) => {
-                let value = expand_assignment(sh, src, word)?.into_bytes();
-                let old = append.then(|| sh.var(name).unwrap_or_default().to_vec());
-                array::evaluate(sh, src, span.start, &assignment.name, old, value)?
-            }
-            AssignmentValue::Array(_) => {
-                let text = src.get(span.start..span.end).unwrap_or_default();
-                text.split_once('=').unwrap_or_default().1.into()
-            }
-        };
+        let name = assignment.name.as_bytes();
+        let value = expand_assignment(sh, src, word)?.into_bytes();
+        let place = (assignment.span.start, assignment.name.as_str());
+        let value = array::evaluate(sh, src, place, (None, assignment.append), value)?;
         let old = sh.vars.get(name).cloned();
         // An array is hidden, not changed.
         if let Some(var) = sh.vars.get_mut(name).filter(|var| !var.readonly) {
             var.value = None;
         }
-        if sh.set_var(name, value).is_err() {
-            return array::read_only(src, assignment);
-        }
+        sh.set_var(name, value).map_err(|_| array::read_only(src, assignment))?;
         if let Some(var) = sh.vars.get_mut(name) {
             var.exported = true;
         }
@@ -810,8 +803,8 @@ fn assign_temporary(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> R
 /// variable ends the shell, as in dash. The status is 1 when a subscript is bad.
 fn assign(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> Exec {
     for assignment in assignments {
-        let value = array::expand_value(sh, src, assignment)?;
-        if !array::store(sh, src, assignment, value)? {
+        let items = array::expand_value(sh, src, assignment)?;
+        if !array::store(sh, src, assignment, items)? {
             return Ok(1);
         }
     }

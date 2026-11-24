@@ -22,39 +22,39 @@ pub(crate) fn expand_param(
 ) -> Result<(), Flow> {
     let origin = if quoted { Origin::Quoted } else { Origin::Expanded };
     let key = match &param.subscript {
-        None => None,
         Some(_) if sh.options.posix => return fail(src, param, "arrays are off in posix mode"),
         Some(Subscript::Word(word)) => match array::key(sh, src, &param.name, word)? {
             None => return Ok(()), // reported; as in bash, the expansion is empty
-            key => key,
+            found => found,
         },
-        Some(Subscript::At | Subscript::Star) => None,
+        Some(Subscript::At | Subscript::Star) | None => None,
     };
-    match &param.modifier {
-        Modifier::Plain if param.subscript.is_none() => match sh.param(&param.name) {
-            Some(value) => words.field.push(&value, origin),
-            None => check_nounset(sh, src, param)?,
-        },
-        Modifier::Plain | Modifier::Keys => {
-            push_values(sh, src, param, &values(sh, param, key.as_ref()), (quoted, mode), words)?;
+    let values = match &param.modifier {
+        Modifier::Plain if param.subscript.is_none() => {
+            let Some(value) = sh.param(&param.name) else {
+                return check_nounset(sh, src, param);
+            };
+            words.field.push(&value, origin);
+            return Ok(());
         }
+        Modifier::Plain | Modifier::Keys => values(sh, param, key.as_ref()),
         Modifier::Length => {
             let values = values(sh, param, key.as_ref());
-            let length = if is_list(param) {
-                values.len()
-            } else if let Some(value) = values.first() {
-                value.len()
-            } else {
+            if values.is_empty() {
                 check_nounset(sh, src, param)?;
-                0
-            };
+            }
+            let one = values.first().map_or(0, |value| value.len());
+            let length = if is_list(param) { values.len() } else { one };
             words.field.push(length.to_string().as_bytes(), origin);
+            return Ok(());
         }
         Modifier::Op { op, word, .. } if op.is_pattern() => {
             let pattern = Pattern::new(&expand_single(sh, src, word)?);
-            let values = values(sh, param, key.as_ref());
-            let cut: Vec<_> = values.iter().map(|v| Cow::from(cut(&pattern, v, *op))).collect();
-            push_values(sh, src, param, &cut, (quoted, mode), words)?;
+            let cut = |value| match value {
+                Cow::Borrowed(value) => Cow::Borrowed(cut(&pattern, value, *op)),
+                Cow::Owned(value) => Cow::Owned(cut(&pattern, &value, *op).to_vec()),
+            };
+            values(sh, param, key.as_ref()).into_iter().map(cut).collect()
         }
         Modifier::Op { op, colon, word } => {
             let values = values(sh, param, key.as_ref());
@@ -66,18 +66,23 @@ pub(crate) fn expand_param(
                 _ => false,
             };
             match (op, missing) {
-                (ParamOp::Alternative, true) => {}
+                (ParamOp::Alternative, true) => return Ok(()),
                 (ParamOp::Alternative, false) | (ParamOp::Default, true) => {
-                    append_pieces(sh, src, word, (quoted, mode), words)?;
+                    return append_pieces(sh, src, word, (quoted, mode), words);
                 }
                 (ParamOp::Assign, true) => {
-                    assign(sh, src, (param, key), word, quoted, &mut words.field)?;
+                    return assign(sh, src, (param, key), word, quoted, &mut words.field);
                 }
                 (ParamOp::Error, true) => return fail_unset(sh, src, param, word),
-                _ => push_values(sh, src, param, &values, (quoted, mode), words)?,
+                _ => values,
             }
         }
+    };
+    if values.is_empty() {
+        return check_nounset(sh, src, param);
     }
+    let at = param.subscript != Some(Subscript::Star);
+    push_list(sh, &values, at, (quoted, mode), words);
     Ok(())
 }
 
@@ -102,23 +107,6 @@ fn values<'a>(sh: &'a Shell, param: &Parameter, key: Option<&Key>) -> Vec<Cow<'a
         return value.keys().into_iter().map(Cow::from).collect();
     }
     value.values().into_iter().map(Cow::from).collect()
-}
-
-/// Appends `values`, the values of `param`; an error of `set -u` when there is none.
-fn push_values(
-    sh: &Shell,
-    src: &str,
-    param: &Parameter,
-    values: &[Cow<'_, [u8]>],
-    (quoted, mode): (bool, Mode),
-    words: &mut Words,
-) -> Result<(), Flow> {
-    if values.is_empty() {
-        return check_nounset(sh, src, param);
-    }
-    let at = param.subscript != Some(Subscript::Star);
-    push_list(sh, values, at, (quoted, mode), words);
-    Ok(())
 }
 
 /// Appends the expansion of the word of `${v-word}` or `${v+word}`. Where the result is not one
@@ -169,11 +157,7 @@ fn assign(
     }
     let value = expand_operand(sh, src, word, (Mode::Single, quoted))?.pop().unwrap_or_default();
     let (name, text) = (param.name.as_bytes(), value.parts().0.to_vec());
-    let set = match key {
-        Some(key) => sh.set_element(name, key, text),
-        None => sh.set_var(name, text),
-    };
-    if let Err(ReadOnly) = set {
+    if let Err(ReadOnly) = sh.set_element(name, key, text) {
         return fail(src, param, "is read only");
     }
     // The assigned text is the result of an expansion: quote removal is done, and the text is

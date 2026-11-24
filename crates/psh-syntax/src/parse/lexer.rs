@@ -75,7 +75,7 @@ pub(crate) fn is_name(s: &str) -> bool {
 }
 
 /// True when `ahead` has an optional subscript and then `=` or `+=`.
-fn is_assignment_end(ahead: impl Iterator<Item = char>) -> bool {
+pub(crate) fn is_assignment_end(ahead: impl Iterator<Item = char>) -> bool {
     let mut ahead = ahead.peekable();
     if ahead.next_if_eq(&'[').is_some() && !skip_subscript(&mut ahead) {
         return false;
@@ -359,11 +359,6 @@ impl<'a> Parser<'a> {
         let name: String =
             self.cooked().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
         (is_name(&name) && is_assignment_end(self.cooked().skip(name.len()))).then_some(name)
-    }
-
-    /// True for the `[key]=` of an array literal item at the position.
-    pub(crate) fn peek_item_key(&self) -> bool {
-        self.peek_raw() == Some('[') && is_assignment_end(self.cooked())
     }
 
     /// The digits of an `IO_NUMBER` at the position (XCU 2.10.1 rule 2).

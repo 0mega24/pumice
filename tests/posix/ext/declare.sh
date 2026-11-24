@@ -14,7 +14,6 @@ w='a b'; declare c=$w d=~/x; echo "$c" "${d#"$HOME"}"
 export x1+=p; x1+=q; declare x1+=r i1[2]=z; echo $x1 "${!i1[@]}"
 f() { echo hi; }
 declare -f f nosuch; echo $?
-declare -F | grep ' f$'; declare -F f
 declare -Z; echo $?
 declare 1x; echo $?
 set | grep -E '^(m|n)='

@@ -83,7 +83,7 @@ impl Parser<'_> {
     }
 
     /// The text of a subscript up to its `]`, which is left unconsumed.
-    pub(super) fn subscript(&mut self) -> PResult<Word> {
+    pub(crate) fn subscript(&mut self) -> PResult<Word> {
         let start = self.pos;
         let parts = self.word_parts(WordMode::Subscript)?;
         if parts.is_empty() || self.peek_raw() != Some(']') {

@@ -2,6 +2,7 @@
 
 mod alias;
 mod cd;
+mod declare;
 pub(crate) mod fc;
 mod getopts;
 mod history;
@@ -73,11 +74,15 @@ pub(crate) enum Builtin {
     Lua,
     Doc,
     Plugin,
+    Declare,
+    Local,
+    Typeset,
+    Source,
 }
 
 impl Builtin {
     /// Each built-in with its name.
-    pub(crate) const ALL: [(&[u8], Self); 43] = [
+    pub(crate) const ALL: [(&[u8], Self); 47] = [
         (b"break", Self::Break),
         (b":", Self::Colon),
         (b"continue", Self::Continue),
@@ -121,6 +126,10 @@ impl Builtin {
         (b"lua", Self::Lua),
         (b"doc", Self::Doc),
         (b"plugin", Self::Plugin),
+        (b"declare", Self::Declare),
+        (b"local", Self::Local),
+        (b"typeset", Self::Typeset),
+        (b"source", Self::Source),
     ];
 
     pub(crate) fn find(name: &[u8]) -> Option<Self> {
@@ -164,8 +173,9 @@ impl Builtin {
         };
         let operands = argv.get(1..).unwrap_or_default();
         // `.` and `exec` accept `--` (XBD 12.2); eval, exit, return and shift do not, as in dash.
+        let dashes = matches!(self, Self::Dot | Self::Source | Self::Exec);
         let operands = match operands.split_first() {
-            Some((first, rest)) if first == b"--" && matches!(self, Self::Dot | Self::Exec) => rest,
+            Some((first, rest)) if first == b"--" && dashes => rest,
             _ => operands,
         };
         match self {
@@ -173,6 +183,16 @@ impl Builtin {
             Self::Colon | Self::True => Ok(0),
             Self::Continue => leave(sh, src, offset, "continue", operands, Flow::Continue),
             Self::Dot => dot(sh, src, offset, operands),
+            Self::Declare | Self::Local | Self::Typeset => declare::declare(sh, src, offset, argv),
+            Self::Source if operands.is_empty() => {
+                report(src, offset, "source: usage: source file [argument...]");
+                Ok(2)
+            }
+            // `.` with no special properties: an error does not end the shell.
+            Self::Source => match dot(sh, src, offset, operands) {
+                Err(Flow::Error(_)) => Ok(1),
+                result => result,
+            },
             Self::Eval => eval(sh, src, offset, operands),
             Self::Exec => exec(sh, src, offset, operands),
             Self::Exit => exit(sh, src, offset, operands),
@@ -270,7 +290,8 @@ fn fail(src: &str, offset: usize, message: impl std::fmt::Display) -> Exec {
     Err(Flow::Error(2))
 }
 
-/// `. file`: runs the commands of `file` in the shell. A `file` with no `/` is searched in the
+/// `. file [argument...]`: runs the commands of `file` in the shell, with the arguments, if there
+/// are any, as the positional parameters (bash). A `file` with no `/` is searched in the
 /// folders of `PATH` only, as in dash, and a file that is not readable is passed over. A `return` ends
 /// the file.
 fn dot(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
@@ -300,7 +321,13 @@ fn dot(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
             return fail(src, offset, format_args!(".: cannot open {shown}: {err}"));
         }
     };
-    match script::run_sourced(sh, &path, text) {
+    let extra = args.get(1..).filter(|extra| !extra.is_empty()).map(<[_]>::to_vec);
+    let positional = extra.map(|extra| std::mem::replace(&mut sh.positional, extra));
+    let result = script::run_sourced(sh, &path, text);
+    if let Some(positional) = positional {
+        sh.positional = positional;
+    }
+    match result {
         Err(Flow::Return(status)) => Ok(status),
         result => result,
     }

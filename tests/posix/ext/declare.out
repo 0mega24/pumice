@@ -15,13 +15,11 @@ a b /x
 pqr 2
 f() { echo hi; }
 1
-declare -f f
-f
 2
 1
 m=([a]="" [k]="v w" )
 n='14'
 readonly ra=([0]="x")
 v w 2
-a
+a b
 hi

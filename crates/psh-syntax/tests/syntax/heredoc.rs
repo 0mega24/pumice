@@ -66,7 +66,7 @@ const SPANS: &[(&str, &str, &[&str])] = &[
     ("for i in $(cat <<E); do :; done\na\nE\n", "body", &["a\nE\n"]),
     ("case x in $(cat <<E)) :;; esac\na\nE\n", "body", &["a\nE\n"]),
     (
-        "a[$(cat <<E)]=($(cat <<E) [$(cat <<E)]=${b[$(cat <<E)]})\n1\nE\n2\nE\n3\nE\n4\nE\n",
+        "a[$(cat <<E)]= b=($(cat <<E) [$(cat <<E)]=${b[$(cat <<E)]})\n1\nE\n2\nE\n3\nE\n4\nE\n",
         "body",
         &["1\nE\n", "2\nE\n", "3\nE\n", "4\nE\n"],
     ),

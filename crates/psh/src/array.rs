@@ -8,48 +8,37 @@ use crate::arith;
 use crate::expand::{Mode, expand, expand_assignment, expand_operand};
 use crate::shell::{Flow, Key, Shell, Value, report};
 
-/// The expanded value of an assignment.
-pub(crate) enum New {
-    Word(Vec<u8>),
-    Items(Vec<Item>),
-}
-
-/// An expanded item of an array literal.
+/// An expanded item of an array literal, or the value of another assignment.
 pub(crate) struct Item {
     key: Option<Vec<u8>>,
     append: bool,
-    value: Vec<u8>,
+    pub(crate) value: Vec<u8>,
 }
 
 /// The error of an L2 form of `assignment` in posix mode (0034).
 pub(crate) fn check_posix(sh: &Shell, src: &str, assignment: &Assignment) -> Result<(), Flow> {
-    let array =
-        assignment.subscript.is_some() || matches!(assignment.value, AssignmentValue::Array(_));
-    if !sh.options.posix || !(array || assignment.append) {
-        return Ok(());
+    if sh.options.posix && (assignment.append || !assignment.is_scalar()) {
+        report(src, assignment.span.start, "arrays and `+=` are off in posix mode");
+        return Err(Flow::Fatal(2));
     }
-    let what = if array { "arrays are" } else { "`+=` is" };
-    report(src, assignment.span.start, format_args!("{what} off in posix mode"));
-    Err(Flow::Fatal(2))
+    Ok(())
 }
 
-/// Expands the value of `assignment`.
+/// Expands the value of `assignment`: one item, unless it is an array literal. An item of a literal
+/// with no key can give more than one value.
 pub(crate) fn expand_value(
     sh: &mut Shell,
     src: &str,
     assignment: &Assignment,
-) -> Result<New, Flow> {
+) -> Result<Vec<Item>, Flow> {
     check_posix(sh, src, assignment)?;
-    match &assignment.value {
+    let items = match &assignment.value {
         AssignmentValue::Word(word) => {
-            Ok(New::Word(expand_assignment(sh, src, word)?.into_bytes()))
+            let value = expand_assignment(sh, src, word)?.into_bytes();
+            return Ok(vec![Item { key: None, append: assignment.append, value }]);
         }
-        AssignmentValue::Array(items) => Ok(New::Items(expand_items(sh, src, items)?)),
-    }
-}
-
-/// Expands the items of an array literal. An item with no key can give more than one value.
-fn expand_items(sh: &mut Shell, src: &str, items: &[ArrayItem]) -> Result<Vec<Item>, Flow> {
+        AssignmentValue::Array(items) => items,
+    };
     let mut out = Vec::with_capacity(items.len());
     for ArrayItem { key, append, value } in items {
         if let Some(key) = key {
@@ -64,93 +53,79 @@ fn expand_items(sh: &mut Shell, src: &str, items: &[ArrayItem]) -> Result<Vec<It
     Ok(out)
 }
 
-/// Assigns `value`, the expanded value of `assignment`. False when a subscript or an item is not
+/// Assigns `items`, the expanded value of `assignment`. False when a subscript or an item is not
 /// valid: it is reported, and the status is 1.
 pub(crate) fn store(
     sh: &mut Shell,
     src: &str,
     assignment: &Assignment,
-    value: New,
+    mut items: Vec<Item>,
 ) -> Result<bool, Flow> {
-    let Assignment { span, name, subscript, append, .. } = assignment;
-    let items = match (subscript, value) {
-        (None, New::Word(value)) => {
-            let old = append.then(|| sh.var(name.as_bytes()).unwrap_or_default().to_vec());
-            let value = evaluate(sh, src, span.start, name, old, value)?;
-            if sh.set_var(name.as_bytes(), value).is_err() {
-                return read_only(src, assignment);
-            }
-            return Ok(true);
+    let Assignment { span, name, subscript, .. } = assignment;
+    let bytes = name.as_bytes();
+    let literal = matches!(assignment.value, AssignmentValue::Array(_));
+    if let Some(word) = subscript {
+        let key = subscript_text(sh, src, word)?;
+        if let [item] = items.as_mut_slice() {
+            item.key = Some(key);
         }
-        (Some(word), New::Word(value)) => {
-            let key = subscript_text(sh, src, word)?;
-            vec![Item { key: Some(key), append: *append, value }]
-        }
-        (None, New::Items(items)) => {
-            let current = sh.vars.get(name.as_bytes()).and_then(|var| var.value.as_ref());
-            if !append || current.is_none() {
-                let assoc = matches!(current, Some(Value::Assoc(_)));
-                let empty = if assoc {
-                    Value::Assoc(BTreeMap::new())
-                } else {
-                    Value::Indexed(BTreeMap::new())
-                };
-                if sh.set_array(name.as_bytes(), empty).is_err() {
-                    return read_only(src, assignment);
-                }
-            }
-            items
-        }
-        (Some(_), New::Items(_)) => {
-            report(src, span.start, format_args!("{name}: cannot assign a list to an element"));
-            return Ok(false);
-        }
-    };
+    }
+    if literal && !(assignment.append && sh.vars.get(bytes).is_some_and(|var| var.value.is_some()))
+    {
+        let empty = match length(sh, name) {
+            None => Value::Assoc(BTreeMap::new()),
+            Some(_) => Value::Indexed(BTreeMap::new()),
+        };
+        sh.set_array(bytes, empty).map_err(|_| read_only(src, assignment))?;
+    }
     let mut next = length(sh, name).unwrap_or(0);
     for Item { key, append, value } in items {
         let key = match key {
-            Some(text) => resolve(sh, src, span.start, name, text)?,
+            Some(text) => match resolve(sh, src, span.start, name, text)? {
+                None => return Ok(false),
+                found => found,
+            },
+            None if !literal => None,
             None if length(sh, name).is_none() => {
                 report(src, span.start, format_args!("{name}: an item has no key"));
-                None
+                return Ok(false);
             }
             None => Some(Key::Index(next)),
         };
-        let Some(key) = key else { return Ok(false) };
-        if let Key::Index(index) = key {
+        if let Some(Key::Index(index)) = key {
             next = index + 1;
         }
-        let old = append.then(|| sh.element(name.as_bytes(), &key).unwrap_or_default().to_vec());
-        let value = evaluate(sh, src, span.start, name, old, value)?;
-        if sh.set_element(name.as_bytes(), key, value).is_err() {
-            return read_only(src, assignment);
-        }
+        let value = evaluate(sh, src, (span.start, name), (key.as_ref(), append), value)?;
+        sh.set_element(bytes, key, value).map_err(|_| read_only(src, assignment))?;
     }
     Ok(true)
 }
 
-pub(crate) fn read_only<T>(src: &str, assignment: &Assignment) -> Result<T, Flow> {
+pub(crate) fn read_only(src: &str, assignment: &Assignment) -> Flow {
     report(src, assignment.span.start, format_args!("{}: is read only", assignment.name));
-    Err(Flow::Fatal(2))
+    Flow::Fatal(2)
 }
 
-/// The value to store for `value`: after `old` with `+=`, and for an integer variable the result of
-/// the expression (the sum with `+=`).
+/// What an assignment of `value` to the variable `name`, or to the element `key`, stores: for an
+/// integer variable the result of the expression; with `append` after (or added to) the old value.
 pub(crate) fn evaluate(
     sh: &mut Shell,
     src: &str,
-    offset: usize,
-    name: &str,
-    old: Option<Vec<u8>>,
+    (offset, name): (usize, &str),
+    (key, append): (Option<&Key>, bool),
     value: Vec<u8>,
 ) -> Result<Vec<u8>, Flow> {
-    if !sh.vars.get(name.as_bytes()).is_some_and(|var| var.integer) {
+    let Some(var) = sh.vars.get(name.as_bytes()) else { return Ok(value) };
+    let key = key.unwrap_or(&Key::Index(0));
+    let old = var.value.as_ref().filter(|_| append).and_then(|old| old.get(key));
+    if !var.integer {
         return Ok(match old {
-            Some(old) => [old, value].concat(),
+            Some(old) => [old, &value].concat(),
             None => value,
         });
     }
-    let old = arith::integer(sh, src, offset, &old.unwrap_or_default())?;
+    let old = old.unwrap_or_default().to_vec();
+    let old = arith::integer(sh, src, offset, &old)?;
     let sum = old.wrapping_add(arith::integer(sh, src, offset, &value)?);
     Ok(sum.to_string().into_bytes())
 }

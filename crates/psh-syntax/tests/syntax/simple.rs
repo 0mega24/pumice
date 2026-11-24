@@ -11,7 +11,7 @@ const TREES: &[(&str, &str)] = &[
     ("a[$(echo ])]=x", r#"[(w "a[" (cs [echo "]"]) "]=x")]"#),
     ("a[1] a[b =c a[1]x=c", r#"["a[1]" "a[b" =c "a[1]x=c"]"#),
     ("a[]=x a[\n]=x", r#"["a[]=x" "a["] ["]=x"]"#),
-    ("a\\\n[1\\\n]\\\n+=(x)", "[(+= a[1] (array x))]"),
+    ("a\\\n[1\\\n]\\\n+=x b\\\n+=\\\n(x)", "[(+= a[1] x) (+= b (array x))]"),
     (
         "declare -A m=([k]=v) a+=w c[1]=d e",
         "[declare -A (= m (array (= [k] v))) (+= a w) (= c[1] d) e]",
@@ -49,8 +49,8 @@ fn errors() {
 const TOKENS_OF_NAMES_AND_RESERVED_WORDS: &[(&str, &str)] = &[
     ("a_1=x", "AssignmentName:a_1= Word:x"),
     (
-        "a[1]+=([k]=x)",
-        "AssignmentName:a[ Word:1 AssignmentName:]+= AssignmentName:( AssignmentName:[ Word:k AssignmentName:]= Word:x AssignmentName:)",
+        "a[1]+=x b=([k]=x)",
+        "AssignmentName:a[ Word:1 AssignmentName:]+= Word:x _ AssignmentName:b= AssignmentName:( AssignmentName:[ Word:k AssignmentName:]= Word:x AssignmentName:)",
     ),
 ];
 

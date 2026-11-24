@@ -1,5 +1,5 @@
 use crate::error::ErrorKind;
-use crate::parse::lexer::{Op, PResult, Parser, RESERVED};
+use crate::parse::lexer::{Op, PResult, Parser, RESERVED, is_assignment_end};
 use crate::parse::span_of;
 use crate::parse::word::{WordMode, word_from_parts};
 use crate::token::{Span, TokenKind};
@@ -9,7 +9,7 @@ use crate::tree::{
 };
 
 /// The commands whose operands can be assignments (0008).
-const DECLARATIONS: [&str; 5] = ["declare", "typeset", "local", "export", "readonly"];
+const DECLARE: [&str; 5] = ["declare", "typeset", "local", "export", "readonly"];
 
 impl Parser<'_> {
     pub(super) fn simple_command(&mut self) -> PResult<Command> {
@@ -38,10 +38,8 @@ impl Parser<'_> {
                     return self.function_definition(word).map(Command::Function);
                 }
             }
-            if !command_name {
-                assignments = is_declaration(&word);
-                command_name = true;
-            }
+            assignments &= command_name || is_declaration(&word);
+            command_name = true;
             items.push(SimpleItem::Word(word));
             self.progress(before)?;
         }
@@ -59,7 +57,7 @@ impl Parser<'_> {
         self.skip_continuations();
         let start = self.pos;
         let (subscript, append) = self.assignment_target(name.len())?;
-        let (value, end) = if self.cooked().next() == Some('(') {
+        let (value, end) = if subscript.is_none() && self.cooked().next() == Some('(') {
             (AssignmentValue::Array(self.array_literal()?), self.pos)
         } else {
             let value_start = self.pos;
@@ -100,8 +98,12 @@ impl Parser<'_> {
                 self.consume(TokenKind::AssignmentName, 1);
                 return Ok(items);
             }
-            let (key, append) =
-                if self.peek_item_key() { self.assignment_target(0)? } else { (None, false) };
+            let (key, append) = if self.peek_raw() == Some('[') && is_assignment_end(self.cooked())
+            {
+                self.assignment_target(0)?
+            } else {
+                (None, false)
+            };
             let value_start = self.pos;
             let parts = self.word_parts(WordMode::Unquoted)?;
             if key.is_none() && parts.is_empty() {
@@ -156,7 +158,7 @@ impl Parser<'_> {
 }
 
 fn is_declaration(word: &Word) -> bool {
-    matches!(word.parts.as_slice(), [WordPart::Literal(_, name)] if DECLARATIONS.contains(&name.as_str()))
+    matches!(word.parts.as_slice(), [WordPart::Literal(_, t)] if DECLARE.contains(&t.as_str()))
 }
 
 const fn simple_item_span(item: &SimpleItem) -> Span {

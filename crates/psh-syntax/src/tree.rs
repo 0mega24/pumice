@@ -110,6 +110,14 @@ pub struct Assignment {
     pub value: AssignmentValue,
 }
 
+impl Assignment {
+    /// True for a word with no subscript before it.
+    #[must_use]
+    pub const fn is_scalar(&self) -> bool {
+        self.subscript.is_none() && matches!(self.value, AssignmentValue::Word(_))
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AssignmentValue {
     /// The text after `=`. It can have no parts.
