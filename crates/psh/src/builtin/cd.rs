@@ -13,7 +13,7 @@ use crate::sys;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Push {
     Never,
-    /// Only when the folder changed (AUTO_PUSHD).
+    /// Only when the folder changed (`AUTO_PUSHD`).
     IfMoved,
     Always,
 }
@@ -62,7 +62,7 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
     let push = if sh.options.autopushd && !sh.options.posix { Push::IfMoved } else { Push::Never };
     let go_args =
         Go { name: "cd", fail: 2, physical: letters.last() == Some(&b'P'), print_new, push };
-    go(sh, src, offset, dest, go_args).map(|(status, _)| status)
+    go(sh, src, offset, &dest, go_args).map(|(status, _)| status)
 }
 
 /// Changes the folder to `dest`, as `cd` does it: `CDPATH`, `PWD`, `OLDPWD`, the `cd` hook and the
@@ -72,7 +72,7 @@ pub(super) fn go(
     sh: &mut Shell,
     src: &str,
     offset: usize,
-    dest: Vec<u8>,
+    dest: &[u8],
     Go { name, fail, physical, print_new, push }: Go,
 ) -> Result<(u8, bool), Flow> {
     let rooted = dest.starts_with(b"/")
@@ -83,13 +83,13 @@ pub(super) fn go(
     if let Some(cdpath) = sh.var(b"CDPATH").filter(|_| !rooted) {
         for dir in cdpath.split(|&b| b == b':') {
             candidates.push(if dir.is_empty() {
-                (dest.clone(), false)
+                (dest.to_vec(), false)
             } else {
-                ([dir, b"/", &dest].concat(), true)
+                ([dir, b"/", dest].concat(), true)
             });
         }
     }
-    candidates.push((dest.clone(), false));
+    candidates.push((dest.to_vec(), false));
     // PWD is the logical folder, and after a link it differs from the physical one.
     let before = current(sh);
     let entered = candidates.into_iter().find_map(|(path, from_cdpath)| {
@@ -100,7 +100,7 @@ pub(super) fn go(
         sys::chdir(folder).then_some((target, from_cdpath))
     });
     let Some((target, from_cdpath)) = entered else {
-        report(src, offset, format_args!("{name}: can't cd to {}", String::from_utf8_lossy(&dest)));
+        report(src, offset, format_args!("{name}: can't cd to {}", String::from_utf8_lossy(dest)));
         return Ok((fail, false));
     };
     let new = if physical { sys::cwd().unwrap_or(target) } else { target };

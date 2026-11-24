@@ -75,7 +75,13 @@ fn named_dirs(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 
     let mut status = 0;
     for arg in args {
         match arg.iter().position(|&b| b == b'=') {
-            Some(at) => drop(sh.named_dirs.insert(arg[..at].to_vec(), arg[at + 1..].to_vec())),
+            Some(at) => {
+                let (name, value) = arg.split_at(at);
+                drop(
+                    sh.named_dirs
+                        .insert(name.to_vec(), value.get(1..).unwrap_or_default().to_vec()),
+                );
+            }
             None if sh.hash.remove(arg).is_some() => {}
             None => {
                 report(
