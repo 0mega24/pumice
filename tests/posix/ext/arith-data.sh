@@ -1,6 +1,7 @@
 # Data is never run as code: a substitution in the text of a variable or an operand is an error.
-bad='a[$(echo ran >&2; echo 0)]' bq='a[`echo ran >&2`]' pe='${x}' x=1; a=(7)
-t() { (eval "$1"; echo "$?") 2>err; grep -c ran err; rm err; }
+bad='a[$(: >ran; echo 0)]' bq='a[`: >ran`]' pe='${x}' x=1; a=(7)
+cd "$TMP" || exit
+t() { (eval "$1"; echo "$?") 2>err; [ -s err ] || echo no message; [ ! -e ran ] || { echo ran; rm ran; }; echo; }
 t 'echo $((bad))'
 t 'echo $((bq + 1))'
 t 'echo $((pe))'

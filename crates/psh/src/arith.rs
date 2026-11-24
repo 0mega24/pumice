@@ -1,7 +1,5 @@
 //! Arithmetic expansion (XCU 2.6.4), `(( ))` and `let`.
 
-use std::borrow::Cow;
-
 use crate::array;
 use crate::expand::expand_body;
 use crate::shell::{Flow, Key, Shell, Value, report};
@@ -20,28 +18,22 @@ pub(crate) fn expand(
 }
 
 /// The expression `text` after its expansions.
-fn expand_text<'a>(
-    sh: &mut Shell,
-    src: &str,
-    offset: usize,
-    text: &'a str,
-) -> Result<Cow<'a, [u8]>, Flow> {
+fn expand_text(sh: &mut Shell, src: &str, offset: usize, text: &str) -> Result<Vec<u8>, Flow> {
     if !text.contains(['$', '`', '\\']) {
-        return Ok(Cow::Borrowed(text.as_bytes()));
+        return Ok(text.into());
     }
     let word = psh_syntax::parse_arithmetic(text)
         .or_else(|err| fail(src, offset, &format!("arithmetic expression: {}", err.message)))?;
     // The spans of `word` are offsets into `text`. As in double quotes: no tilde expansion.
-    Ok(Cow::Owned(expand_body(sh, text, &word.parts)?))
+    expand_body(sh, text, &word.parts)
 }
 
-/// The value of the expression `text` of `(( ))` and `for (( ; ; ))`, as in [`checked`].
-pub(crate) fn command(
-    sh: &mut Shell,
-    src: &str,
-    offset: usize,
-    text: &str,
-) -> Result<Option<i64>, Flow> {
+/// The value of the expression of a command. An error is reported and gives `None`, because it fails
+/// only that command.
+type Checked = Result<Option<i64>, Flow>;
+
+/// The value of the expression `text` of `(( ))` and `for (( ; ; ))`.
+pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, text: &str) -> Checked {
     if sh.options.posix {
         return fail(src, offset, "`((` is off in posix mode");
     }
@@ -49,17 +41,11 @@ pub(crate) fn command(
     checked(sh, src, offset, &expr)
 }
 
-/// As [`integer`] for a command: an error is reported and gives `None`, because it fails only that
-/// command. The error of `set -u` ends the shell (XCU 2.14 `set`).
-pub(crate) fn checked(
-    sh: &mut Shell,
-    src: &str,
-    offset: usize,
-    expr: &[u8],
-) -> Result<Option<i64>, Flow> {
+/// As [`integer`], for a command. The error of `set -u` ends the shell (XCU 2.14 `set`).
+pub(crate) fn checked(sh: &mut Shell, src: &str, offset: usize, expr: &[u8]) -> Checked {
     match integer(sh, expr) {
         Ok(value) => Ok(Some(value)),
-        Err(message) if message.contains(NOT_SET) => fail(src, offset, &message),
+        Err(message) if message.split(": ").nth(1) == Some(NOT_SET) => fail(src, offset, &message),
         Err(message) => {
             report(src, offset, message);
             Ok(None)
@@ -106,7 +92,6 @@ const MAX_DEPTH: usize = 256;
 
 const NOT_SET: &str = "parameter not set";
 const OVERFLOW: &str = "arithmetic overflow";
-const BAD_SUBSCRIPT: &str = "bad array subscript";
 const NO_OPERAND: &str = "syntax error: operand expected";
 
 type Num = Result<i64, &'static str>;
@@ -366,10 +351,9 @@ impl<'a> Parser<'a> {
         let key = if matches!(value, Some(Value::Assoc(_))) {
             // shortcut: a key with an odd `]`, or in quotes that are data, is misread; upgrade when
             // an expression has the origin of its bytes, as a field has.
-            Some(Key::Name(match text {
-                [b'"', key @ .., b'"'] | [b'\'', key @ .., b'\''] => key.to_vec(),
-                key => key.to_vec(),
-            }))
+            let inner = |quote: &[u8]| text.strip_prefix(quote)?.strip_suffix(quote);
+            let key = inner(b"\"").or_else(|| inner(b"'")).unwrap_or(text);
+            Some(Key::Name(key.to_vec()))
         } else if text.is_empty() {
             return Err(NO_OPERAND);
         } else if self.live {
@@ -402,7 +386,10 @@ impl<'a> Parser<'a> {
         match constant(digits) {
             Ok(value) => Ok(if negative { -value } else { value }),
             Err(message) if self.sh.options.posix => Err(message),
-            Err(_) => nested(self.sh, &text.to_vec(), self.depth),
+            Err(_) => {
+                let text = text.to_vec();
+                nested(self.sh, &text, self.depth)
+            }
         }
     }
 
@@ -412,7 +399,7 @@ impl<'a> Parser<'a> {
             return Ok(0);
         }
         if matches!(&place.key, Some(Key::Name(name)) if name.is_empty()) {
-            return Err(BAD_SUBSCRIPT);
+            return Err("bad array subscript");
         }
         self.sh
             .set_element(place.name, place.key.clone(), false, value.to_string().into_bytes())
@@ -443,9 +430,10 @@ fn constant(word: &[u8]) -> Num {
 
 /// The constant `base#digits` (bash): the digits above 9 are the letters, then `@` and `_`. The
 /// case of a letter counts only in a base above 36.
-fn based(base: &[u8], digits: &[u8]) -> Num {
-    let base = std::str::from_utf8(base).ok().and_then(|text| text.parse().ok());
-    let base: i64 = base.filter(|b| (2..=64).contains(b)).ok_or("invalid arithmetic base")?;
+fn based(prefix: &[u8], digits: &[u8]) -> Num {
+    let text = std::str::from_utf8(prefix).ok().filter(|text| !text.starts_with('0'));
+    let base = text.and_then(|text| text.parse().ok()).filter(|b| (2..=64).contains(b));
+    let base: i64 = base.ok_or("invalid arithmetic base")?;
     let value = digits.iter().try_fold(0_i64, |value, &b| {
         let digit = i64::from(match b {
             b'0'..=b'9' => b - b'0',

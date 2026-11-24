@@ -49,19 +49,22 @@ impl Parser<'_> {
     /// is a command substitution that starts with a subshell (XCU 2.6.3). A `)` at the end of the
     /// input leaves it arithmetic, so that the missing `)` is a syntax error (XCU 2.6.3 rationale).
     pub(crate) fn arithmetic_or_substitution(&mut self) -> PResult<WordPart> {
-        if !self.closes_as_arithmetic(3) {
+        if !self.at_arithmetic(3) {
             return self.command_substitution();
         }
         self.skip_continuations();
         let start = self.pos;
-        let text = self.arithmetic(3, "unterminated arithmetic expansion")?;
+        let text = self.arithmetic(3)?;
         Ok(WordPart::Arithmetic(Span::new(start, self.pos), text))
     }
 
-    /// True when `))` closes the parentheses after the first `skip` characters, or nothing does.
-    pub(crate) fn closes_as_arithmetic(&self, skip: usize) -> bool {
+    /// True when a `((` ends the next `skip` characters, and `))` closes it, or nothing does.
+    pub(crate) fn at_arithmetic(&self, skip: usize) -> bool {
         let mut depth = 0_usize;
-        let mut ahead = self.cooked().skip(skip).peekable();
+        let mut ahead = self.cooked().skip(skip - 2).peekable();
+        if !ahead.by_ref().take(2).eq("((".chars()) {
+            return false;
+        }
         loop {
             match ahead.next() {
                 None => return true,
@@ -75,7 +78,7 @@ impl Parser<'_> {
 
     /// Consumes an opening of `skip` characters, the text of an arithmetic expression and its `))`.
     /// Gives the text.
-    pub(crate) fn arithmetic(&mut self, skip: usize, unclosed: &str) -> PResult<String> {
+    pub(crate) fn arithmetic(&mut self, skip: usize) -> PResult<String> {
         let start = self.pos;
         self.open(TokenKind::Arithmetic);
         for _ in 0..skip {
@@ -88,7 +91,7 @@ impl Parser<'_> {
             self.skip_continuations();
             let before = self.pos;
             match self.bump() {
-                None => return Err(self.unclosed(start, unclosed)),
+                None => return Err(self.unclosed(start, "unterminated arithmetic expansion")),
                 Some(')') if open == 0 => break,
                 Some(c) => {
                     match c {
@@ -103,7 +106,7 @@ impl Parser<'_> {
         }
         self.skip_continuations();
         if self.bump() != Some(')') {
-            return Err(self.unclosed(start, unclosed));
+            return Err(self.unclosed(start, "unterminated arithmetic expansion"));
         }
         self.close();
         Ok(text)

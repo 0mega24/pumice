@@ -13,7 +13,7 @@ mod printf;
 mod read;
 mod search;
 pub(crate) use search::is_command;
-mod test;
+pub(crate) mod test;
 pub(crate) mod trap;
 mod vars;
 
@@ -242,7 +242,7 @@ impl Builtin {
             Self::Printf => Ok(printf::printf(src, offset, operands)),
             Self::Read => Ok(read::read(sh, src, offset, operands)),
             Self::Let => let_(sh, src, offset, operands),
-            Self::Bracket | Self::Test => Ok(test::run(src, offset, argv)),
+            Self::Bracket | Self::Test => Ok(test::run(sh, src, offset, argv)),
         }
     }
 }
@@ -359,12 +359,11 @@ fn lua(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
 
 /// `let expression...`: the status is 0 when the value of the last one is not 0, as in `(( ))`.
 fn let_(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
-    let mut value = None;
-    if sh.options.posix || args.is_empty() {
-        let message = if sh.options.posix { "off in posix mode" } else { "expression expected" };
-        report(src, offset, format_args!("let: {message}"));
-        return Ok(if sh.options.posix { 2 } else { 1 });
+    if sh.options.posix {
+        report(src, offset, "let: off in posix mode");
+        return Ok(2);
     }
+    let mut value = Some(0);
     for arg in args {
         value = arith::checked(sh, src, offset, arg)?;
         if value.is_none() {

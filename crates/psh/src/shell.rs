@@ -629,6 +629,12 @@ impl Options {
         self.set_where(|opt| opt.name.as_bytes() == name, on)
     }
 
+    /// True when there is an option called `name` and it is on.
+    pub(crate) fn is_on(mut self, name: &[u8]) -> bool {
+        let opt = OPTS.iter().find(|opt| opt.name.as_bytes() == name);
+        opt.and_then(|opt| opt.flag).is_some_and(|flag| *flag(&mut self))
+    }
+
     fn set_where(&mut self, found: impl Fn(&Opt) -> bool, on: bool) -> bool {
         match OPTS.iter().find(|opt| found(opt)) {
             Some(Opt { flag: Some(flag), .. }) => {

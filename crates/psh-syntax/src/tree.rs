@@ -172,6 +172,28 @@ pub enum CompoundKind {
 
     /// `for ((init; condition; step)) do list; done`
     ArithmeticFor(ArithmeticFor),
+
+    /// `[[ test ]]`
+    Test(Test),
+}
+
+/// The expression of `[[ ]]`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Test {
+    /// Groups joined by `||` of tests joined by `&&`, each at least one.
+    List(Vec<Vec<Self>>),
+
+    /// `! test`
+    Not(Box<Self>),
+
+    /// One word: true when it is not empty.
+    Word(Word),
+
+    /// `-f word`: the letter of the operator and its operand.
+    Unary(char, Word),
+
+    /// `left op right`
+    Binary(Word, &'static str, Word),
 }
 
 /// A `for (( ; ; ))` loop: its three expressions as they are written, each of which can be empty.

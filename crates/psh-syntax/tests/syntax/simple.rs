@@ -62,7 +62,7 @@ const TOKENS_OF_NAMES_AND_RESERVED_WORDS: &[(&str, &str)] = &[
     ),
     (
         "[[ a == b || c<d ]];((1))",
-        "Reserved:[[ _ Word:a _ Operator:== _ Word:b _ Operator:|| _ Word:c Operator:< Word:d _ Reserved:]] Operator:; Arithmetic:((1))",
+        "Reserved:[[ _ Word:a _ Word:== _ Word:b _ Operator:|| _ Word:c Operator:< Word:d _ Reserved:]] Operator:; Arithmetic:((1))",
     ),
 ];
 

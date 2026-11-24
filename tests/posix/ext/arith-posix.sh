@@ -16,5 +16,4 @@ t 'for ((;;)); do break; done'
 t 'let 1'
 t 'test -v n'
 t 'test -o noglob'
-t 'test a == a'
 echo $((n + -1)) $((- -n))

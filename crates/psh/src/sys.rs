@@ -750,6 +750,36 @@ pub(crate) fn file_cmp(op: &[u8], left: &[u8], right: &[u8]) -> bool {
     }
 }
 
+/// The first match of the POSIX extended regular expression `pattern` in `text`: the whole match and
+/// then its `groups`, which are empty when they match nothing. Empty when there is no match, and
+/// `None` when `pattern` is bad.
+pub(crate) fn regex_match(pattern: &[u8], groups: usize, text: &[u8]) -> Option<Vec<Vec<u8>>> {
+    let (pattern, subject) = (CString::new(pattern).ok()?, CString::new(text).ok()?);
+    let mut regex = std::mem::MaybeUninit::uninit();
+    let mut matches = vec![nix::libc::regmatch_t { rm_so: -1, rm_eo: -1 }; groups + 1];
+    #[expect(unsafe_code, reason = "nix has no regular expressions")]
+    // SAFETY: both strings end with a NUL. `regex` is read only after regcomp has set it, and freed
+    // one time. regexec writes at most `matches.len()` items.
+    let status = unsafe {
+        let flags = nix::libc::REG_EXTENDED;
+        if nix::libc::regcomp(regex.as_mut_ptr(), pattern.as_ptr(), flags) != 0 {
+            return None;
+        }
+        let (len, out) = (matches.len(), matches.as_mut_ptr());
+        let status = nix::libc::regexec(regex.as_ptr(), subject.as_ptr(), len, out, 0);
+        nix::libc::regfree(regex.as_mut_ptr());
+        status
+    };
+    if status != 0 {
+        return Some(Vec::new());
+    }
+    let group = |m: &nix::libc::regmatch_t| {
+        let range = usize::try_from(m.rm_so).ok()?..usize::try_from(m.rm_eo).ok()?;
+        Some(text.get(range)?.to_vec())
+    };
+    Some(matches.iter().map(|m| group(m).unwrap_or_default()).collect())
+}
+
 /// True when descriptor `fd` is a terminal.
 pub(crate) fn is_tty(fd: RawFd) -> bool {
     #[expect(unsafe_code, reason = "borrows a descriptor by number")]

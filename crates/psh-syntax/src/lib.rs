@@ -12,7 +12,7 @@ pub use tree::{
     CaseItem, CaseTerminator, Command, CompoundCommand, CompoundKind, ForClause,
     FunctionDefinition, HereDoc, IfClause, List, ListItem, LoopClause, Modifier, ParamOp,
     Parameter, Pipeline, Program, Redirect, RedirectKind, RedirectOp, SimpleCommand, SimpleItem,
-    Subscript, Word, WordPart,
+    Subscript, Test, Word, WordPart,
 };
 
 use parse::{Parser, Step, word_from_parts};

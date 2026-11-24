@@ -15,6 +15,7 @@ use psh_syntax::{
 };
 
 use crate::array::Item;
+use crate::builtin::test::conditional;
 use crate::builtin::{Builtin, jobs, trap};
 use crate::expand::{Mode, expand, expand_assignment, expand_body, expand_single};
 use crate::field::Field;
@@ -140,7 +141,8 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> E
     // The other compound commands end with the status of a command inside them, which was checked.
     let checked = match pipeline.commands.as_slice() {
         [Command::Compound(compound)] => {
-            matches!(compound.kind, CompoundKind::Subshell(_) | CompoundKind::Arithmetic(_))
+            use CompoundKind::{Arithmetic, Subshell, Test};
+            matches!(compound.kind, Subshell(_) | Arithmetic(_) | Test(_))
         }
         _ => true,
     };
@@ -264,7 +266,7 @@ fn hash_commands(sh: &mut Shell, body: &CompoundCommand) {
             vec![&clause.condition, &clause.body]
         }
         CompoundKind::ArithmeticFor(clause) => vec![&clause.body],
-        CompoundKind::Arithmetic(_) => Vec::new(),
+        CompoundKind::Arithmetic(_) | CompoundKind::Test(_) => Vec::new(),
     };
     for item in lists.iter().flat_map(|list| &list.items) {
         let rest = item.and_or.rest.iter().map(|(_, pipeline)| pipeline);
@@ -373,6 +375,16 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
         CompoundKind::Arithmetic(text) => redir::with_saved(sh, src, &redirects, false, |sh| {
             let value = arith::command(sh, src, offset, text)?;
             Ok(u8::from(value.unwrap_or(0) == 0))
+        }),
+        CompoundKind::Test(test) => redir::with_saved(sh, src, &redirects, false, |sh| {
+            if sh.options.posix {
+                report(src, offset, "`[[` is off in posix mode");
+                return Err(Flow::Fatal(2));
+            }
+            match conditional(sh, src, offset, test) {
+                Err(Flow::Error(status)) => Ok(status),
+                result => result.map(|truth| u8::from(!truth)),
+            }
         }),
         CompoundKind::ArithmeticFor(clause) => {
             redir::with_saved(sh, src, &redirects, false, |sh| {

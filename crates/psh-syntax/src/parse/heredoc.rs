@@ -4,7 +4,7 @@ use crate::token::{Span, TokenKind};
 use crate::tree::{
     Assignment, AssignmentValue, CaseClause, Command, CompoundCommand, CompoundKind, ForClause,
     HereDoc, IfClause, List, LoopClause, Modifier, Pipeline, Program, Redirect, RedirectKind,
-    SimpleItem, Subscript, Word, WordPart,
+    SimpleItem, Subscript, Test, Word, WordPart,
 };
 
 /// A here-document whose body has not been read yet.
@@ -350,9 +350,22 @@ fn fill_compound(compound: &mut CompoundCommand, bodies: &mut Bodies) {
         }
         CompoundKind::Arithmetic(_) => {}
         CompoundKind::ArithmeticFor(clause) => fill_list(&mut clause.body, bodies),
+        CompoundKind::Test(test) => fill_test(test, bodies),
     }
     for redirect in &mut compound.redirects {
         fill_redirect(redirect, bodies);
+    }
+}
+
+fn fill_test(test: &mut Test, bodies: &mut Bodies) {
+    match test {
+        Test::List(groups) => groups.iter_mut().flatten().for_each(|t| fill_test(t, bodies)),
+        Test::Not(inner) => fill_test(inner, bodies),
+        Test::Word(word) | Test::Unary(_, word) => fill_word(word, bodies),
+        Test::Binary(left, _, right) => {
+            fill_word(left, bodies);
+            fill_word(right, bodies);
+        }
     }
 }
 

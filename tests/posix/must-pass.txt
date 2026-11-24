@@ -511,4 +511,11 @@ trap/subshell-lists-parent
 alias/continuation
 hash/stale-entry
 hash/hashall-function
+ext/arith
+ext/arith-data
+ext/arith-posix
+ext/dbracket
+ext/dbracket-test
+ext/dparen
 ext/plugin
+ext/regex

@@ -107,6 +107,32 @@ impl Pattern {
     }
 }
 
+/// The POSIX extended regular expression of `field`, the right side of `=~`, and the number of its
+/// groups. A quoted byte is literal; in a bracket expression it needs no backslash (bash).
+pub(crate) fn regex(field: &Field) -> (Vec<u8>, usize) {
+    let (bytes, origin) = field.parts();
+    let chars: Vec<(u8, bool)> =
+        bytes.iter().zip(origin).map(|(&b, &o)| (b, o != Origin::Quoted)).collect();
+    let (mut out, mut groups) = (Vec::new(), 0);
+    let mut i = 0;
+    while let Some(&(b, special)) = chars.get(i) {
+        let set = chars.get(i + 1..).filter(|_| special && b == b'[').and_then(parse_set);
+        // A set, or a backslash from an expansion and its byte, stay as they are.
+        let len = match set {
+            Some((_, used)) => 1 + used,
+            None if special && b == b'\\' => 2,
+            None => 1,
+        };
+        if !special && b".[]()*+?{}|^$\\".contains(&b) {
+            out.push(b'\\');
+        }
+        groups += usize::from(special && b == b'(');
+        out.extend(bytes.iter().skip(i).take(len));
+        i += len;
+    }
+    (out, groups)
+}
+
 /// Parses a bracket expression. `chars` starts after the `[`. Returns the set and the number of
 /// bytes used, up to and with the closing `]`; `None` when there is no closing `]`. Character
 /// classes are ranges of the POSIX locale; collating symbols and equivalence classes are one byte.
