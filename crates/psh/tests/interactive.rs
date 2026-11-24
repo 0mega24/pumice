@@ -645,8 +645,8 @@ const PROMPT_ROWS: &[Row] = &[
         &[("", "L> "), ("echo hi\r", "\x1b[KT> echo hi\x1b[J"), ("", "\r\nhi\r\ndir")],
         0,
     ),
-    // An async segment: the placeholder, then the text when the command ends, with no key typed;
-    // the line typed stays. The next prompt starts with the last text.
+    // An async segment: the placeholder, then the text when the command ends, with no key typed,
+    // and the line typed stays. The next prompt starts with the last text.
     (
         "psh.prompt { left = { {\n\
          async = { 'sh', '-c', 'sleep 0.2; echo X; read x || echo $x-; echo no >&2; exit 4' },\n\
