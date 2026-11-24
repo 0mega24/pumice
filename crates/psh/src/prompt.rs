@@ -16,6 +16,9 @@ use crate::script::marks;
 use crate::shell::{Flow, Shell};
 use crate::sys::{self, Change, Group, Open, Waited};
 
+/// The most output that a command of an async segment can have.
+const LIMIT: usize = 64 * 1024;
+
 /// The commands of the async segments.
 #[derive(Debug, Default)]
 pub(crate) struct Commands {
@@ -34,6 +37,7 @@ pub(crate) struct Commands {
 pub(crate) struct Command {
     /// The number of the segment in the Lua state.
     segment: usize,
+    name: String,
     pid: i32,
 
     /// The read end of the pipe on its standard output, and what came from it.
@@ -75,7 +79,13 @@ pub(crate) fn ready(sh: &mut Shell, n: usize) -> Result<Option<Result<Prompt, St
     match command.pipe.read(&mut buf) {
         Ok(len @ 1..) => {
             command.out.extend_from_slice(buf.get(..len).unwrap_or_default());
-            return Ok(None);
+            if command.out.len() <= LIMIT {
+                return Ok(None);
+            }
+            let name = &command.name;
+            let message = format!("psh: prompt: {name}: more than {} KiB of output", LIMIT / 1024);
+            fail(sh);
+            return Ok(Some(Err(message)));
         }
         Err(err) if err.kind() == io::ErrorKind::Interrupted => return Ok(None),
         Ok(_) | Err(_) => {}
@@ -97,12 +107,17 @@ fn draw(sh: &mut Shell, ended: Option<Ended<'_>>, editor: bool) -> Outcome<Promp
         ..prompt
     });
     if result.is_err() {
-        stop(sh);
-        if let Some(ps1) = sh.vars.get_mut(&b"PS1"[..]) {
-            ps1.lua = false;
-        }
+        fail(sh);
     }
     Ok(result)
+}
+
+/// From now on the prompt is `PS1`.
+fn fail(sh: &mut Shell) {
+    stop(sh);
+    if let Some(ps1) = sh.vars.get_mut(&b"PS1"[..]) {
+        ps1.lua = false;
+    }
 }
 
 pub(crate) fn ps1(sh: &mut Shell, editor: bool) -> Prompt {
@@ -133,6 +148,7 @@ pub(crate) fn start(sh: &mut Shell, segment: usize, argv: &[Vec<u8>]) -> io::Res
     let pipe = high(read.as_raw_fd())?;
     drop(read);
     let null = sys::open_file(b"/dev/null", Open::ReadWrite)?;
+    let name = String::from_utf8_lossy(argv.first().map_or(b"", |name| name)).into_owned();
     let program = program(sh, argv);
     let child = sys::spawn(Some(Group { id: 0, tty: None }), || {
         trap::set_interactive(sh, false);
@@ -144,7 +160,7 @@ pub(crate) fn start(sh: &mut Shell, segment: usize, argv: &[Vec<u8>]) -> io::Res
     // A script can not name the descriptor.
     sh.saved_fds.push(pipe.as_raw_fd());
     let (pid, pipe) = (child.id(), pipe.into());
-    sh.prompt.running.push(Command { segment, pid, pipe, out: Vec::new() });
+    sh.prompt.running.push(Command { segment, name, pid, pipe, out: Vec::new() });
     Ok(())
 }
 

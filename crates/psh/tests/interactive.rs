@@ -688,6 +688,16 @@ const PROMPT_ROWS: &[Row] = &[
         &[("", "> "), ("echo a", "config.lua:2: boom\r\n$ echo a"), ("\r", "\r\na\r\n$ ")],
         0,
     ),
+    // Output with no end is a failure too.
+    (
+        "psh.prompt { left = { { async = { 'yes' }, render = tostring }, '> ' } }",
+        &[
+            ("", "> "),
+            ("echo a", "psh: prompt: yes: more than 64 KiB of output\r\n$ echo a"),
+            ("\r", "\r\na\r\n$ "),
+        ],
+        0,
+    ),
     (
         "psh.prompt { left = function() print(1 + 1) while true do end end }",
         &[("", "2\r\n"), ("\x03", "config.lua:1: interrupted\r\n"), ("", "$ ")],
