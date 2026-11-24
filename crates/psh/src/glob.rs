@@ -176,12 +176,19 @@ fn matching(bytes: &[u8], origin: &[Origin], options: &Options) -> Vec<Vec<u8>> 
     // True when the last component was matched against a folder listing: its names exist, even in a
     // folder without search permission.
     let mut listed = false;
+    let mut after_recursion = false;
     for (index, component) in components.iter().enumerate() {
         let name = component.parts().0;
         let last = index + 1 == components.len() && !trailing_slash;
         let quoted = component.parts().1.contains(&Origin::Quoted);
         listed = is_pattern(component);
-        paths = if name == b"**" && !quoted && !options.posix && (!last || options.globstar) {
+        let recursive = name == b"**" && !quoted && !options.posix && (!last || options.globstar);
+        // `**/**/` is `**/`: a repeat only makes the same paths again.
+        if recursive && after_recursion && !last {
+            continue;
+        }
+        after_recursion = recursive && !last;
+        paths = if recursive {
             listed = true;
             paths.iter().flat_map(|dir| below(dir, options.dotglob, last)).collect()
         } else if listed {
@@ -190,6 +197,8 @@ fn matching(bytes: &[u8], origin: &[Origin], options: &Options) -> Vec<Vec<u8>> 
         } else {
             paths.into_iter().map(|dir| join(dir, name)).collect()
         };
+        paths.sort_unstable();
+        paths.dedup();
     }
     paths.retain(|path| {
         if listed && !trailing_slash {
