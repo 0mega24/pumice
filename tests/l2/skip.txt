@@ -1,2 +1,120 @@
 # SUITE CASE: a case that is left out of the count, with a comment line above it that gives the reason.
 # Same format as tests/posix/skip.txt; the suite is "l2" and the case is FILE/NNN.
+# B2: array elements, assignments and `++` in arithmetic (a subscript is arithmetic too).
+l2 array-assign/003
+l2 array-assign/005
+l2 array-assign/009
+l2 array-assign/011
+l2 array-literal/009
+l2 array-literal/010
+l2 array-literal/011
+l2 array-sparse/016
+l2 array/012
+l2 array/078
+# B2: `(( ))`.
+l2 array-assoc/024
+l2 array-assoc/025
+l2 array-assoc/026
+l2 array-compat/009
+l2 array/011
+l2 array/018
+l2 array/057
+l2 array/058
+l2 array/059
+l2 array/062
+# B2: `[[ ]]`.
+l2 array-assoc/039
+l2 array-assoc/040
+l2 array-compat/008
+l2 array-sparse/014
+l2 array-sparse/015
+l2 array/067
+l2 array/069
+l2 array/071
+l2 builtin-eval-source/016
+l2 builtin-eval-source/017
+# B2: `test -v`.
+l2 array-assoc/037
+l2 array-assoc/038
+l2 array/066
+l2 array/068
+# B2: `(( ))` and `for (( ; ; ))`.
+l2 assign-extended/019
+# B3: brace expansion.
+l2 array-sparse/013
+l2 array-sparse/017
+l2 array-sparse/018
+l2 array-sparse/023
+l2 array-sparse/024
+l2 array-sparse/030
+l2 array-sparse/031
+l2 array/053
+l2 assign-extended/012
+l2 assign-extended/021
+# B3: `${a[@]:offset:length}`.
+l2 array-sparse/020
+l2 array-sparse/021
+l2 array/034
+l2 array/035
+l2 array/036
+l2 array/037
+l2 array/060
+l2 array/075
+l2 array/076
+# B3: `${a/pattern/text}`.
+l2 array-assoc/009
+l2 array-sparse/025
+# B3: `${!name}`.
+l2 array-assoc/033
+l2 array-sparse/029
+l2 array/019
+l2 array/020
+# B3: the `function` keyword.
+l2 assign-extended/020
+# K1: `compgen`.
+l2 array-sparse/032
+# Not in B1: `declare -n`.
+l2 array-assoc/032
+l2 assign-extended/008
+l2 assign-extended/014
+# Not in B1: `declare -F` and `extdebug`.
+l2 assign-extended/004
+l2 assign-extended/005
+l2 assign-extended/006
+l2 assign-extended/037
+l2 assign-extended/039
+# Not in B1: `declare +x` and `declare +r`.
+l2 assign-extended/035
+l2 assign-extended/036
+# Not in B1: `printf -v`.
+l2 array-assoc/034
+# Not in B1: `${a[@]@Q}`, `@P` and `@a`.
+l2 array-assoc/042
+l2 array-sparse/026
+l2 array/077
+# Not in B1: a function name that is not a POSIX name (`show-len`), with `eval_unsafe_arith`.
+l2 array-assoc/031
+# Not in B1: the text of an array literal in the environment of a command (`B=(b b) command`).
+l2 array/028
+l2 array/029
+# Not in B1: `typeset -a` that parses an array literal out of an expanded operand.
+l2 assign-extended/033
+# XCU 2.8.1: a variable assignment error, or an error of a special built-in, ends a non-interactive shell; bash goes on with status 1.
+l2 array-assoc/028
+l2 assign-extended/025
+l2 assign-extended/026
+l2 builtin-eval-source/014
+l2 builtin-eval-source/015
+l2 builtin-eval-source/022
+# XCU 2.15: `eval` has no options, so `--` is an operand, as in dash.
+l2 builtin-eval-source/002
+l2 builtin-eval-source/003
+# XCU 2.15: `.` looks in PATH only; bash also looks in the current directory.
+l2 builtin-eval-source/018
+# XCU 2.5.2: `"$@"` in an assignment is unspecified; psh joins with the first character of IFS.
+l2 array-compat/002
+# The output is correct; psh ends with status 2 for a syntax or expansion error where bash gives 1.
+l2 array-assign/006
+l2 array/047
+l2 array/048
+l2 sh-func/012

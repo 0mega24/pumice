@@ -211,12 +211,9 @@ impl Printer {
     }
 
     fn array_item(&mut self, item: &ArrayItem) -> String {
-        let key = item.key.as_ref().map(|key| format!("[{}]", self.word(key)));
-        let value = self.word(&item.value);
-        match key {
-            Some(key) => group(if item.append { "+=" } else { "=" }, [key, value]),
-            None => value,
-        }
+        let Some(key) = &item.key else { return self.word(&item.value) };
+        let key = format!("[{}]", self.word(key));
+        group(if item.append { "+=" } else { "=" }, [key, self.word(&item.value)])
     }
 
     fn redirect(&mut self, redirect: &Redirect) -> String {
@@ -340,8 +337,8 @@ impl Printer {
                 self.mark("param", p.span);
                 let name = match &p.subscript {
                     None => p.name.clone(),
-                    Some(Subscript::At) => format!("{}[@]", p.name),
-                    Some(Subscript::Star) => format!("{}[*]", p.name),
+                    Some(Subscript::At) => format!("{}@", p.name),
+                    Some(Subscript::Star) => format!("{}*", p.name),
                     Some(Subscript::Word(word)) => format!("{}[{}]", p.name, self.word(word)),
                 };
                 match &p.modifier {
