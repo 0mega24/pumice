@@ -401,9 +401,10 @@ pub(crate) fn edit(
     result.map(|result| result.unwrap_or_else(|text| warn(&text)))
 }
 
-/// The words that a spec has, each with its description, which can be empty. Then, when a file can
+/// The words that a spec has, each with its description, which can be empty, and the text for the
+/// menu, which is empty when it is the word. Then, when a file can
 /// come there, the number of bytes before its name.
-type Words = (Vec<[String; 2]>, Option<usize>);
+type Words = (Vec<[String; 3]>, Option<usize>);
 
 /// The words that the spec of the command `words[0]` has for `current`, the word after `words`.
 pub(crate) fn complete(sh: &mut Shell, words: &[String], current: &str) -> Outcome<Words> {

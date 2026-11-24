@@ -31,8 +31,9 @@ pub struct Found {
     /// The text for the word that all of `words` start with; empty when it adds nothing.
     pub shared: String,
 
-    /// The sorted words, each with its description, which can be empty.
-    pub words: Vec<(String, String)>,
+    /// The sorted words, each with its description, which can be empty, and the text that the menu
+    /// shows in place of the word.
+    pub words: Vec<(String, String, Option<String>)>,
 }
 
 /// What the editor asks of the shell while a line is typed.
@@ -285,7 +286,8 @@ fn complete(
         *cursor = start + shared.len();
     }
     if words.len() > 1 {
-        screen.menu = Some(Menu { place: start..*cursor, found: words, chosen: None });
+        let typed = line.get(start..*cursor).unwrap_or_default().to_owned();
+        screen.menu = Some(Menu { place: start..*cursor, typed, found: words, chosen: None });
     }
     Ok(())
 }
@@ -307,7 +309,7 @@ fn menu_key(
             screen.menu = Some(menu);
             None
         }
-        (b"\r" | b"\n", Some((word, _))) => {
+        (b"\r" | b"\n", Some((word, ..))) => {
             *cursor = menu.place.start + word.len();
             line.replace_range(menu.place.clone(), word);
             None

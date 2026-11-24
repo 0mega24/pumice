@@ -40,7 +40,7 @@ exists and passes. Workers replace `-` with the test path.
 | M3 | Lua: commands, aliases, abbreviations, options, variables, `psh.run`, `psh.spawn` | `crates/psh/tests/interactive.rs`: `lua_rows` (`psh.spawn` is open) |
 | M3 | Lua errors print file and line; the shell continues | `crates/psh/tests/interactive.rs`: `lua_rows` |
 | M3 | Completion specs with all fish `complete` features; file fallback | `crates/psh/tests/interactive.rs` `completion_rows` (short, long and old flags, flag arguments, subcommands, argument lists, commands and functions, conditions, `files = false`, `wraps`, the fallback, quoting, errors, the shipped specs), `git_checkout_completes_the_branches` |
-| M3 | Completion menu with descriptions | `crates/psh/tests/interactive.rs` `completion_rows` (columns, Tab, Shift-Tab, Enter, Esc, a typed key, pages), `kitty_keys_decode_to_the_keys_of_the_tables` (Shift-Tab) |
+| M3 | Completion menu with descriptions | `crates/psh/tests/interactive.rs` `completion_rows` (fish style: one entry for the forms of a flag, typed part marked, description in parentheses, theme colors, columns, Tab, Shift-Tab, Enter, Esc, a typed key, pages), `kitty_keys_decode_to_the_keys_of_the_tables` (Shift-Tab) |
 | M3 | Plugin manager: add, update, remove, list; lock file; lazy load | - |
 | M3 | Integrations: starship, zoxide, fzf, direnv, atuin | - |
 | M3 | Self-documenting functions (`## name: text`) can be listed | `tests/posix/ext/doc.sh` |

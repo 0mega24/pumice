@@ -19,6 +19,9 @@ use crate::prompt;
 use crate::shell::{Flow, Shell};
 use crate::sys;
 
+/// A completion: the word, its description and the text that the menu shows in its place.
+type Match = (String, String, Option<String>);
+
 /// The shell while the editor reads a line. A name that is a command is looked up once for the
 /// line, so a key press does not search `PATH` again.
 pub(crate) struct Assist<'a> {
@@ -93,11 +96,7 @@ impl<'a> Assist<'a> {
 
     /// What can replace `value`, the word after `words`: what the spec of their command has (0010),
     /// and files unless it excludes them.
-    fn arguments(
-        &mut self,
-        words: &[String],
-        value: &str,
-    ) -> Result<Vec<(String, String)>, String> {
+    fn arguments(&mut self, words: &[String], value: &str) -> Result<Vec<Match>, String> {
         let (mut found, mut from) = (Vec::new(), Some(0));
         if !words.is_empty() {
             // The functions of a spec run in the middle of a command that is typed.
@@ -114,11 +113,16 @@ impl<'a> Assist<'a> {
                     return Ok(found);
                 }
             };
-            found = spec.into_iter().map(|[word, desc]| (word, desc)).collect();
+            found = spec
+                .into_iter()
+                .map(|[word, desc, shown]| (word, desc, Some(shown).filter(|s| !s.is_empty())))
+                .collect();
             from = files;
         }
         if let Some((kept, path)) = from.and_then(|from| value.split_at_checked(from)) {
-            found.extend(files(path).into_iter().map(|f| (format!("{kept}{f}"), String::new())));
+            found.extend(
+                files(path).into_iter().map(|f| (format!("{kept}{f}"), String::new(), None)),
+            );
         }
         Ok(found)
     }
@@ -320,13 +324,13 @@ impl Host for Assist<'_> {
             start += kept.len();
             let names = self.sh.vars.keys().filter(|name| name.starts_with(prefix.as_bytes()));
             let names = names.map(|name| format!("${}", String::from_utf8_lossy(name)));
-            (format!("${prefix}"), names.map(|name| (name, String::new())).collect())
+            (format!("${prefix}"), names.map(|name| (name, String::new(), None)).collect())
         } else {
             let command = self.in_command_position(&text);
             let found = if start < before {
                 Vec::new()
             } else if command && !value.contains('/') {
-                self.commands(&value).into_iter().map(|name| (name, String::new())).collect()
+                self.commands(&value).into_iter().map(|name| (name, String::new(), None)).collect()
             } else {
                 self.arguments(&words, &value)?
             };
@@ -337,18 +341,18 @@ impl Host for Assist<'_> {
         let apply =
             |name: &str| if variable.is_some() { name.to_owned() } else { quote.apply(name) };
         // Backquotes take these characters out before the shell reads the word (XCU 2.6.3).
-        words.retain(|(name, _)| !backquoted || !apply(name).contains(['\\', '`', '"']));
+        words.retain(|(name, ..)| !backquoted || !apply(name).contains(['\\', '`', '"']));
         // Stable: the word of a spec, with its description, is before the same name of a file.
         words.sort_by(|a, b| a.0.cmp(&b.0));
         words.dedup_by(|a, b| a.0 == b.0);
-        let first = words.first().map_or("", |(name, _)| name);
-        let shared = words.iter().fold(first, |a, (b, _)| {
+        let first = words.first().map_or("", |(name, ..)| name);
+        let shared = words.iter().fold(first, |a, (b, ..)| {
             let same =
                 a.chars().zip(b.chars()).take_while(|(x, y)| x == y).map(|(x, _)| x.len_utf8());
             a.get(..same.sum()).unwrap_or_default()
         });
         let shared = if shared.len() > value.len() { apply(shared) } else { String::new() };
-        for (name, _) in &mut words {
+        for (name, ..) in &mut words {
             *name = apply(name);
         }
         Ok(Found { start, shared, words })
