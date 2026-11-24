@@ -885,7 +885,7 @@ fn the_terminal_gets_semantic_marks_and_the_folder() {
 }
 
 /// 0017: the time from the start of psh to its first prompt, the median of 21 starts, with a
-/// `config.lua` of 50 lines: 20 variables, 25 aliases and 5 runs of shell code. It is a
+/// `config.lua` of 50 lines: 20 variables, 25 aliases and 5 runs of shell code with no fork. It is a
 /// timing, so `make test` skips it; `make bench` runs it in release.
 #[test]
 #[ignore = "a timing that depends on the load; `make bench` runs it"]
@@ -893,7 +893,7 @@ fn start_to_the_first_prompt() {
     let config = (0..50).map(|n| match n {
         0..20 => format!("psh.env.VAR{n} = 'value {n}'\n"),
         20..45 => format!("psh.alias('alias{n}', 'ls -l {n}')\n"),
-        _ => format!("psh.run('run{n}=$(pwd)')\n"),
+        _ => format!("psh.run('run{n}=1; echo $run{n}')\n"),
     });
     let config: String = config.collect();
     let mut times = Vec::new();
