@@ -26,6 +26,7 @@ arith/064
 arith/065
 arith/067
 arith/068
+array-compat/001
 bool-parse/001
 bool-parse/002
 bool-parse/005

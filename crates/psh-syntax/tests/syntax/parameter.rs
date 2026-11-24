@@ -33,6 +33,12 @@ const TREES: &[(&str, &str)] = &[
     (r#"echo "${x-\'}""#, r#"[echo (dq ($ x - "\\'"))]"#),
     (r#"echo "${x#\'}""#, r"[echo (dq ($ x # \'))]"),
     (r#"echo "${x#\a}""#, r#"[echo (dq ($ x # "\\a"))]"#),
+    ("echo $a[1] ${a[1]}", r#"[echo (w $a "[1]") $a[1]]"#),
+    ("echo ${a[@]} ${a[*]} ${a[@]%x}", "[echo $a[@] $a[*] ($ a[@] % x)]"),
+    ("echo ${!a[@]} ${!a[*]} ${#a[@]}", "[echo ($! a[@]) ($! a[*]) ($# a[@])]"),
+    (r#"echo "${a["]"b[0] ]:-x}""#, r#"[echo (dq ($ a[(w (dq "]") "b[0] ")] :- x))]"#),
+    ("echo ${a['@']} ${a[@x]}", r#"[echo $a[(sq "@")] $a[@x]]"#),
+    ("echo ${!-x}", "[echo ($ ! - x)]"),
 ];
 
 #[test]
@@ -50,6 +56,10 @@ const ERRORS: &[(&str, &str)] = &[
     ("echo ${x:-", "! 1:11 Incomplete expected `}`, found end of input"),
     ("echo ${x:-${y", "! 1:14 Incomplete expected `}` or a parameter operator, found end of input"),
     ("echo ${x-'a}", "! 1:10 Incomplete unterminated single quote"),
+    ("echo ${a[1", "! 1:11 Incomplete expected `]`, found end of input"),
+    ("echo ${1[0]}", "! 1:9 Unexpected expected `}` or a parameter operator, found `[0]}`"),
+    ("echo ${!a}", "! 1:9 Unexpected expected `}` or a parameter operator, found `a}`"),
+    ("echo ${!a[1]}", "! 1:9 Unexpected expected `}` or a parameter operator, found `a[1]}`"),
 ];
 
 #[test]

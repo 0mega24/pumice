@@ -1,0 +1,15 @@
+g:f
+f:changed 1 2 3 unset
+again:changed
+unset
+global 1 2 unset
+1:5
+2:5
+5 unset
+1
+1
+t:tmp
+global
+12351
+3
+free

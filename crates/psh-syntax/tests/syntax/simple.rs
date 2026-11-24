@@ -1,6 +1,28 @@
 use crate::common::{check, show, tokens};
 
-const TREES: &[(&str, &str)] = &[("_=x", "[(= _ x)]")];
+const TREES: &[(&str, &str)] = &[
+    ("_=x", "[(= _ x)]"),
+    ("a+=x b+c=d", r"[(+= a x) b+c=d]"),
+    ("a=(x 'y z')", r#"[(= a (array x (sq "y z")))]"#),
+    ("a+=( # c\n x\n)  cmd", "[(+= a (array x)) cmd]"),
+    ("a=([k]=v [1]+= w [x] [y]z)", r#"[(= a (array (= [k] v) (+= [1] (w)) w "[x]" "[y]z"))]"#),
+    ("a[1]=x b[ $i+1 ]+=y", r#"[(= a[1] x) (+= b[(w " " $i "+1 ")] y)]"#),
+    (r#"a['b]'c[0]"]"\]]=x"#, r#"[(= a[(w (sq "b]") "c[0]" (dq "]") \])] x)]"#),
+    ("a[$(echo ])]=x", r#"[(w a[ (cs [echo "]"]) "]=x")]"#),
+    ("a[1] a[b =c a[1]x=c", r#"["a[1]" "a[b" =c "a[1]x=c"]"#),
+    ("a[]=x a[\n]=x", r#"["a[]=x" "a["] ["]=x"]"#),
+    ("a\\\n[1\\\n]\\\n+=(x)", "[(+= a[1] (array x))]"),
+    (
+        "declare -A m=([k]=v) a+=w c[1]=d e",
+        "[declare -A (= m (array (= [k] v))) (+= a w) (= c[1] d) e]",
+    ),
+    ("export a=b", "[export (= a b)]"),
+    ("readonly a=b", "[readonly (= a b)]"),
+    ("local a=b", "[local (= a b)]"),
+    ("typeset a=b", "[typeset (= a b)]"),
+    ("echo a=b export c=d", "[echo a=b export c=d]"),
+    ("'local' a=b", r#"[(sq "local") a=b]"#),
+];
 
 #[test]
 fn trees() {
@@ -10,6 +32,12 @@ fn trees() {
 const ERRORS: &[(&str, &str)] = &[
     ("}", "! 1:1 Unexpected expected a command, found `}`"),
     ("echo )", "! 1:6 Unexpected expected a newline or `;`, found `)`"),
+    ("a=(x", "! 1:5 Incomplete expected `)`, found end of input"),
+    ("a=(\n", "! 2:1 Incomplete expected `)`, found end of input"),
+    ("a=(x;)", "! 1:5 Unexpected expected `)`, found `;`"),
+    ("a=([k]='", "! 1:8 Incomplete unterminated single quote"),
+    ("echo a=(x)", "! 1:8 Unexpected expected a newline or `;`, found `(`"),
+    ("a[$(echo \"]\")]=", "! 1:17 Incomplete expected `=`, found end of input"),
 ];
 
 #[test]
@@ -17,8 +45,13 @@ fn errors() {
     check(show, ERRORS);
 }
 
-const TOKENS_OF_NAMES_AND_RESERVED_WORDS: &[(&str, &str)] =
-    &[("a_1=x", "AssignmentName:a_1= Word:x")];
+const TOKENS_OF_NAMES_AND_RESERVED_WORDS: &[(&str, &str)] = &[
+    ("a_1=x", "AssignmentName:a_1= Word:x"),
+    (
+        "a[1]+=([k]=x)",
+        "AssignmentName:a[ Word:1 AssignmentName:]+=( AssignmentName:[ Word:k AssignmentName:]= Word:x AssignmentName:)",
+    ),
+];
 
 #[test]
 fn tokens_of_names_and_reserved_words() {

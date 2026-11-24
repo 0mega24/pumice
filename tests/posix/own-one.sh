@@ -11,7 +11,7 @@ rm -rf "$run"
 mkdir "$run"
 (
     cd "$run" || exit 1
-    env PSH_POSIX_CASE="$odir/$2" "$limit_bin" "$limit" "$psh" "$src" >"$run.out" 2>"$run.err" </dev/null
+    env PSH_POSIX_CASE="$odir/$2" TMP="$run" "$limit_bin" "$limit" "$psh" "$src" >"$run.out" 2>"$run.err" </dev/null
     echo $? >"$run.ec"
 )
 reap "$odir/$2"
