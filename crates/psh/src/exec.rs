@@ -611,7 +611,7 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         });
     }
     let function = sh.functions.get(name).map(Rc::clone);
-    let lua_command = function.is_none() && sh.commands.contains(name);
+    let lua_command = function.is_none() && builtin.is_none() && sh.commands.contains(name);
     if function.is_some() || lua_command || builtin.is_some() {
         // The redirections happen before the assignments of a function or built-in.
         return redir::with_saved(sh, src, &redirects, false, |sh| {

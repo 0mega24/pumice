@@ -626,7 +626,8 @@ const LUA_ROWS: &[Row] = &[
         "psh.command('hi', function(a) io.write('hi ', table.concat(a, ','), ' ', io.read('l'), '\\n') return 3 end)\n\
          psh.command('up', function() io.write(io.read('a'):upper()) end)\n\
          psh.command('bad', function() error('oops') end)\n\
-         psh.command('f', function() print('lua') end)",
+         psh.command('f', function() print('lua') end)\n\
+         psh.command('pwd', function() print('lua') end)",
         &[
             ("", "$ "),
             ("echo in | hi a b; echo s$?\r", "\r\nhi a,b in\r\ns3\r\n"),
@@ -634,6 +635,7 @@ const LUA_ROWS: &[Row] = &[
             ("echo in | command hi a; echo s$?\r", "\r\nhi a in\r\ns3\r\n"),
             ("bad; echo s$?\r", "config.lua:3: oops\r\ns1\r\n"),
             ("f() { echo func; }; f\r", "\r\nfunc\r\n"),
+            ("echo p$(pwd)\r", "\r\np/"),
         ],
         0,
     ),
@@ -648,6 +650,10 @@ const LUA_ROWS: &[Row] = &[
             ("echo gs\r", "\r\ngs\r\n"),
             ("echo X\r", "\r\nany\r\n"),
             ("fc -ln -1\r", "echo any"),
+            ("echo 'hello X world'\r", "\r\nhello X world\r\n"),
+            ("echo 'a\rgs\r'\r", "\r\na\r\ngs\r\n"),
+            (">o gs x\r", "$ "),
+            ("cat o\r", "\r\nstatus x\r\n"),
         ],
         0,
     ),

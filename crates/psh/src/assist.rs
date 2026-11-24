@@ -84,7 +84,19 @@ impl Host for Assist<'_> {
         let mut out = Vec::with_capacity(parse.tokens.len());
         // Whether a command name can come next, and whether the token is the value of an assignment.
         let (mut expect, mut assign) = (true, false);
+        // After a redirection operator: whether a command name could come before it. It comes
+        // again after the target.
+        let mut redirect = None;
         for (n, token) in parse.tokens.iter().enumerate() {
+            let target = redirect.take_if(|_| {
+                !matches!(
+                    token.kind,
+                    TokenKind::Blank
+                        | TokenKind::LineContinuation
+                        | TokenKind::Newline
+                        | TokenKind::Operator
+                )
+            });
             let range = token.span.start..token.span.end;
             let text = line.get(range.clone()).unwrap_or_default();
             let style =
@@ -99,6 +111,9 @@ impl Host for Assist<'_> {
                     }
                     TokenKind::Operator => {
                         // The word after a redirection is a file.
+                        if text.contains(['<', '>']) {
+                            redirect = Some(expect);
+                        }
                         (expect, assign) = (!text.contains(['<', '>']), false);
                         Some(Style::Operator)
                     }
@@ -142,6 +157,9 @@ impl Host for Assist<'_> {
                         kind_style(kind)
                     }
                 };
+            if let Some(before) = target {
+                expect = before;
+            }
             let bad = parse
                 .errors
                 .iter()
@@ -157,9 +175,19 @@ impl Host for Assist<'_> {
         let head = line.get(..cursor)?;
         let start = word_start(head);
         let (text, anywhere) = self.sh.abbrs.get(head.get(start..)?.as_bytes())?.clone();
-        // The word is in command position when `x` in its place would be a command name.
-        let command = self.in_command_position(head.get(..start)?);
-        (command || anywhere).then(|| (start, String::from_utf8_lossy(&text).into_owned()))
+        // The syntax of the whole command decides: the word must be a plain word, not text of a
+        // quote or a here-document, which an earlier line can open.
+        let all = format!("{}{head}", self.sh.history.pending);
+        let from = all.len() - (head.len() - start);
+        let plain = psh_syntax::parse(&all)
+            .tokens
+            .last()
+            .is_some_and(|t| t.kind == TokenKind::Word && t.span.start == from);
+        let command = self.highlight(&all).last().is_some_and(|(range, style)| {
+            range.start == from && matches!(style, Style::Command | Style::Unknown)
+        });
+        (plain && (command || anywhere))
+            .then(|| (start, String::from_utf8_lossy(&text).into_owned()))
     }
 
     fn complete(&mut self, line: &str, cursor: usize) -> (usize, Vec<String>) {
