@@ -365,6 +365,7 @@ pub(crate) struct Options {
     pub(crate) vi: bool,          // -o vi: interactive only
     pub(crate) login: bool,       // argv[0] starts with `-`: reads `~/.profile` (0003)
     pub(crate) pure: bool,        // --pure: reads no startup file (0003)
+    pub(crate) posix: bool,       // --posix, `-o posix`, argv0 `sh`: no L2, L3 or `|>` (0008, 0034)
 }
 
 /// One option of `set` (XCU 2.14).
@@ -411,6 +412,7 @@ const OPTS: &[Opt] = &[
     opt!("nolog", None, nolog),
     opt!("pipefail", None, pipefail),
     opt!("debug"),
+    opt!("posix", None, posix),
 ];
 
 impl Options {

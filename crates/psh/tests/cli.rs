@@ -74,7 +74,11 @@ fn invocation() {
 /// Run as `sh`, psh is in POSIX mode (0034); with any other name it is not.
 #[test]
 fn argv0_sh_turns_posix_on() {
-    for (name, want) in [("sh", "posix           on\n"), ("/bin/sh", "posix           on\n"), ("psh", "posix           off\n")] {
+    for (name, want) in [
+        ("sh", "posix           on\n"),
+        ("/bin/sh", "posix           on\n"),
+        ("psh", "posix           off\n"),
+    ] {
         let out = common::run_with(
             Command::new(common::PSH).arg0(name).args(["-c", "set -o | grep posix"]),
         );
