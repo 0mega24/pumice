@@ -31,3 +31,7 @@ trap/subshell-lists-parent
 2.9.4/subshell-break
 hash/hashall-function
 2.8/expansion-error-command
+2.14/eval-syntax-error
+2.14/eval-syntax-error-command
+2.14/dot-syntax-error
+2.14/dot-syntax-error-command
