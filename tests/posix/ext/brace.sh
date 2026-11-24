@@ -12,7 +12,7 @@ p {1..a} {1...3} {1..} {..3} {a..bc} {1..2..3..4} {1..2..x} {"1"..3} {a..1}
 # Where it applies: command words, `for` words and items of an array literal.
 for w in {a,b}{1..2}; do p "$w"; done
 a=({x,y} [5]={x,y} {1..3}); p "${a[@]}"
-v={a,b}; p "$v"; cat <<<{a,b}; case {a,b} in '{a,b}') echo literal;; esac; p ${nope-{a,b\}}
+v={a,b}; p "$v"; case {a,b} in '{a,b}') echo literal;; esac; p ${nope-{a,b\}}
 {ec,x}ho hi 2>/dev/null; e{ch,}o hi
 export {ba,bb}=3; p "$ba" "$bb"
 p {9223372036854775806..9223372036854775807}

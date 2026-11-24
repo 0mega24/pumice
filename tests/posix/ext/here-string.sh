@@ -1,5 +1,5 @@
 x='1  2' HOME=/h
-cat <<<word; cat <<< "a  b"; cat <<<$x; cat <<<$(echo hi); cat <<<~; cat <<<*; cat <<<""; cat <<<'a
+cat <<<word; cat <<<{a,b}; cat <<< "a  b"; cat <<<$x; cat <<<$(echo hi); cat <<<~; cat <<<*; cat <<<""; cat <<<'a
 b'
 cat 3<<<three <&3; read a b <<<"p q"; echo "$b"
 while read l; do echo "<$l>"; done <<<"$x"

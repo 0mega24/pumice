@@ -22,7 +22,7 @@ use crate::pattern::Pattern;
 use crate::shell::{
     Exec, Flow, Frame, Function, Saved, Shell, Value, child_status, is_name, report,
 };
-use crate::{array, lua, redir, script, sys};
+use crate::{array, brace, lua, redir, script, sys};
 
 /// Runs the and-or lists of `list` in order (XCU 2.9.3).
 pub(crate) fn run_list(sh: &mut Shell, src: &str, list: &List) -> Exec {
@@ -437,9 +437,7 @@ fn run_for(sh: &mut Shell, src: &str, clause: &ForClause) -> Exec {
         Some(words) => {
             let mut fields = Vec::new();
             for word in words {
-                fields.extend(
-                    expand(sh, src, word, Mode::Fields)?.into_iter().map(Field::into_bytes),
-                );
+                fields.extend(brace::fields(sh, src, word)?);
             }
             fields
         }
@@ -575,12 +573,14 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     for item in &simple.items {
         match item {
             SimpleItem::Word(word) => {
-                if let Some(operand) = declaration_operand(sh, src, word, &argv)? {
-                    argv.push(operand);
-                    continue;
+                for word in brace::words(sh, src, word)?.iter() {
+                    if let Some(operand) = declaration_operand(sh, src, word, &argv)? {
+                        argv.push(operand);
+                        continue;
+                    }
+                    let fields = expand(sh, src, word, Mode::Fields)?;
+                    argv.extend(fields.into_iter().map(Field::into_bytes));
                 }
-                let fields = expand(sh, src, word, Mode::Fields)?;
-                argv.extend(fields.into_iter().map(Field::into_bytes));
             }
             SimpleItem::Assignment(assignment) if argv.is_empty() => assignments.push(assignment),
             SimpleItem::Assignment(assignment) => {

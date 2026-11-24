@@ -2,9 +2,9 @@
 
 use psh_syntax::{ArrayItem, Assignment, AssignmentValue, Word};
 
-use crate::arith;
-use crate::expand::{Mode, expand, expand_assignment, expand_operand};
+use crate::expand::{Mode, expand_assignment, expand_operand};
 use crate::shell::{Flow, Key, Refused, Shell, Value, report};
+use crate::{arith, brace};
 
 /// An expanded item of an array literal, or the value of another assignment.
 pub(crate) struct Item {
@@ -44,8 +44,8 @@ pub(crate) fn expand_value(
             let value = expand_assignment(sh, src, value)?.into_bytes();
             out.push(Item { key, append: *append, value });
         } else {
-            let fields = expand(sh, src, value, Mode::Fields)?.into_iter();
-            out.extend(fields.map(|f| Item { key: None, append: false, value: f.into_bytes() }));
+            let fields = brace::fields(sh, src, value)?.into_iter();
+            out.extend(fields.map(|value| Item { key: None, append: false, value }));
         }
     }
     Ok(out)

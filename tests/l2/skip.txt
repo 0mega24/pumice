@@ -9,6 +9,7 @@ l2 array-literal/009
 l2 array-literal/010
 l2 array-literal/011
 l2 array-sparse/016
+l2 array-sparse/017
 l2 array/012
 l2 array/078
 # B2: `(( ))`.
@@ -40,17 +41,6 @@ l2 array/066
 l2 array/068
 # B2: `(( ))` and `for (( ; ; ))`.
 l2 assign-extended/019
-# B3: brace expansion.
-l2 array-sparse/013
-l2 array-sparse/017
-l2 array-sparse/018
-l2 array-sparse/023
-l2 array-sparse/024
-l2 array-sparse/030
-l2 array-sparse/031
-l2 array/053
-l2 assign-extended/012
-l2 assign-extended/021
 # B3: `${a[@]:offset:length}`.
 l2 array-sparse/020
 l2 array-sparse/021
@@ -107,6 +97,7 @@ l2 builtin-eval-source/014
 l2 builtin-eval-source/015
 l2 builtin-eval-source/022
 # XCU 2.15: `eval` has no options, so `--` is an operand, as in dash.
+l2 assign-extended/021
 l2 builtin-eval-source/002
 l2 builtin-eval-source/003
 # XCU 2.15: `.` looks in PATH only; bash also looks in the current directory.

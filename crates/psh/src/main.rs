@@ -3,6 +3,7 @@
 mod arith;
 mod array;
 mod assist;
+mod brace;
 mod builtin;
 mod dollar;
 mod exec;
