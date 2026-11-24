@@ -1,0 +1,1452 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ deploy -
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ deploy -
+--verbose  Be verbose  -v         Be verbose
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ deploy -
+--verbose  Be verbose  -v         Be verbose
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ deploy -
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ deploy st
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ deploy start
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ deploy start
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ deploy start tw
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ deploy start two\ words
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ deploy start two\ words
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ make
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ make
+build  Compile        test   Run the tests
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ make
+build  Compile        test   Run the tests
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ make
+build  Compile        test   Run the tests
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ make
+build  Compile        test   Run the tests
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ make
+build  Compile        test   Run the tests
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ make
+build  Compile        test   Run the tests
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ make test
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ make test
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ git checkout fe
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ git checkout feature-
+feature-menu   first commit  feature-specs  first commit
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ git checkout feature-
+feature-menu   first commit  feature-specs  first commit
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ git checkout feature-
+feature-menu   first commit  feature-specs  first commit
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ git checkout feature-
+feature-menu   first commit  feature-specs  first commit
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ git checkout feature-
+feature-menu   first commit  feature-specs  first commit
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ git checkout feature-
+feature-menu   first commit  feature-specs  first commit
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ git checkout feature-
+feature-menu   first commit  feature-specs  first commit
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ git checkout feature-
+feature-menu   first commit  feature-specs  first commit
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ git checkout feature-menu
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ git checkout feature-menu
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ git st
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ git sta
+stash   Put changes away        status  Show the changed files
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ git sta
+stash   Put changes away        status  Show the changed files
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ git sta
+stash   Put changes away        status  Show the changed files
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ git sta
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ broken
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ broken
+psh: /tmp/tmp.WlLz0veg7M/config/pumice/config.lua:5: boom
+$ broken
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ broken
+psh: /tmp/tmp.WlLz0veg7M/config/pumice/config.lua:5: boom
+$ broken
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat -n config/pumice/config.lua
+     1  psh.complete("deploy", {
+     2    flags = { { short = "v", long = "verbose", desc = "Be verbo
+se" } },
+     3    subcommands = { start = { desc = "Start it", args = { "two
+words", "web" }, files = false } },
+     4  })
+     5  psh.complete("broken", { args = function() error("boom") end
+})
+> env -u PS1 psh
+$ broken
+psh: /tmp/tmp.WlLz0veg7M/config/pumice/config.lua:5: boom
+$
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
