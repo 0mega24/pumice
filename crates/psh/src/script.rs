@@ -21,26 +21,28 @@ use crate::sys::{self, Disposition};
 /// Runs the script `src`. Gives the exit status of the shell. A syntax error stops the script
 /// with status 2 after the commands before it have run (XCU 2.8.1).
 pub(crate) fn run(sh: &mut Shell, src: &str) -> u8 {
-    let result = startup(sh).and_then(|_| run_loop(sh, &mut Cow::Borrowed(src), true, true, None));
+    let result =
+        startup(sh).and_then(|_| run_loop(sh, &mut Cow::Borrowed(src), true, true, true, None));
     trap::exit(sh, result)
 }
 
 /// Runs the text of `-c`, like [`run`]. `set -v` does not show it: dash shows only text that it
 /// reads from a file or from standard input.
 pub(crate) fn run_command_string(sh: &mut Shell, src: &str) -> u8 {
-    let result = startup(sh).and_then(|_| run_loop(sh, &mut Cow::Borrowed(src), true, false, None));
+    let result =
+        startup(sh).and_then(|_| run_loop(sh, &mut Cow::Borrowed(src), true, false, false, None));
     trap::exit(sh, result)
 }
 
 /// Runs the text of `eval` in the shell `sh`. Gives the status of the last command, or 0
 /// when there is none. A syntax error is an error of the built-in (XCU 2.8.1).
 pub(crate) fn run_text(sh: &mut Shell, text: String) -> Exec {
-    run_loop(sh, &mut Cow::Owned(text), true, false, None)
+    run_loop(sh, &mut Cow::Owned(text), true, false, false, None)
 }
 
 /// Runs the text of the file of `.`, like [`run_text`], but `set -v` shows it.
 pub(crate) fn run_sourced(sh: &mut Shell, text: String) -> Exec {
-    run_loop(sh, &mut Cow::Owned(text), true, true, None)
+    run_loop(sh, &mut Cow::Owned(text), true, true, false, None)
 }
 
 /// Runs the script file `path` in the new shell `sh`. Gives 127 when the file is not found, 126 when it
@@ -85,7 +87,7 @@ pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
             Ok(_) => {}
             flow => return trap::exit(sh, flow),
         }
-        result = run_loop(sh, &mut Cow::Owned(String::new()), false, true, editor.as_mut());
+        result = run_loop(sh, &mut Cow::Owned(String::new()), false, true, true, editor.as_mut());
         if result.is_ok() && !jobs::warn_stopped(sh) {
             return trap::exit(sh, Ok(sh.status));
         }
@@ -192,6 +194,7 @@ fn run_loop(
     src: &mut Cow<'_, str>,
     mut eof: bool,
     show: bool,
+    own_input: bool,
     mut editor: Option<&mut Editor>,
 ) -> Exec {
     let mut offset = 0;
@@ -229,7 +232,15 @@ fn run_loop(
                     let code = *result.as_ref().unwrap_or(&sh.status);
                     sh.history.add(code, started.elapsed());
                     mark(marks, &format!("\x1b]133;D;{code}\x07"));
-                    status = result?;
+                    status = match result {
+                        Err(Flow::Error(code) | Flow::Fatal(code))
+                            if own_input && sh.options.interactive =>
+                        {
+                            sh.status = code;
+                            code
+                        }
+                        result => result?,
+                    };
                 }
                 offset = next.end;
                 done.clear();
