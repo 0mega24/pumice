@@ -23,3 +23,13 @@ readonly ra=([0]="x")
 v w 2
 a b
 hi
+1
+1
+1
+1
+1
+declare -r rk="x"
+1
+declare -r ru
+1
+declare -arx rl=([0]="x")

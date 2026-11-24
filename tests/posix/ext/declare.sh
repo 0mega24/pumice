@@ -21,3 +21,7 @@ readonly -p | grep ' ra='
 eval "$(declare -p m | sed 's/ m=/ m2=/')"; echo "${m2[k]}" ${#m2[@]}
 command export y=$w; echo "$y"
 eval "$(declare -f f)"; f
+# A read-only variable keeps its value, its kind and its attributes.
+readonly rk=x; for o in -a -A -i -ax '-g -A'; do declare $o rk; echo $?; done; declare -p rk
+readonly ru; declare -A ru; echo $?; declare -p ru
+rl=(x); readonly rl; declare -A rl; echo $?; declare -x rl; declare -p rl
