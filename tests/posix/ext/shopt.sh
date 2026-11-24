@@ -16,3 +16,5 @@ shopt -s nullglob
 echo d/zz* end
 shopt bogus; echo "status $?"
 echo **
+shopt -su nullglob; echo "status $?"
+shopt nullglob

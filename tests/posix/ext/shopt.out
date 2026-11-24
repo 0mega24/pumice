@@ -20,3 +20,5 @@ d/Vis d/vis2 d/vis2
 end
 status 1
 d d/Vis d/vis2
+status 1
+nullglob            	on
