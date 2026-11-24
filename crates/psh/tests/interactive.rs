@@ -798,6 +798,12 @@ const LUA_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // A Lua command named like a zsh built-in (`print`, `setopt`) keeps its place.
+    (
+        "psh.command('print', function(a) io.write('lua ', table.concat(a, ','), '\\n') end)",
+        &[("", "$ "), ("print a b\r", "\r\nlua a,b\r\n")],
+        0,
+    ),
     // `psh.command`: operands, stdin, the status, a pipeline, a redirection, an error, and a function
     // of the same name wins.
     (
