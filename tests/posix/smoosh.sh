@@ -21,6 +21,7 @@ smoosh_setup() {
 # $1 = shell, $2 = test name. Returns 0 when the shell, run under the name "tsut", gives the
 # expected output and exit status.
 smoosh_one() {
+    . "$here/reap.sh"
     src=$PUMICE_SMOOSH_TESTS/shell/$2.test
     base=${src%.test}
     want_ec=0
@@ -35,8 +36,9 @@ smoosh_one() {
         cd "$tdir" || exit 1
         TEST_SHELL=tsut
         export TEST_SHELL
-        "$limit_bin" "$limit" "$1" "$src" >"$tdir.out" 2>"$tdir.err" </dev/null
+        env PSH_POSIX_CASE="$sdir/$2" "$limit_bin" "$limit" "$1" "$src" >"$tdir.out" 2>"$tdir.err" </dev/null
         echo $? >"$tdir.ec"
+        reap "$sdir/$2"
     )
     rm -rf "$tdir"
     [ "$(cat "$tdir.ec")" = "$want_ec" ] || return 1

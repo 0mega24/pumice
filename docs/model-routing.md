@@ -78,3 +78,4 @@ The orchestrator adds a row after each worker job.
 | 2026-11-23 | PR 14 review | Codex sol medium | 1 finding marked critical (operandless wait kept reported pids), medium in fact, fixed | - |
 | 2026-11-23 | 0032 eval syntax, dev-02 | Claude Sonnet medium | accepted; 1 src line, 4 own cases from yash | 0 |
 | 2026-11-23 | PR 15 review | Codex sol medium | 0 findings | - |
+| 2026-11-23 | 0031 harness leak, dev-02 | Claude Sonnet medium | accepted after 1 review fix; ~15 shell lines | 1 (orchestrator) |
