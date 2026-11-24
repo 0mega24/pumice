@@ -9,3 +9,7 @@ m=s; p "$m" "${m[0]}"
 m=(no key); echo $?
 m=([only]=1); p "${!m[@]}"
 eval 'declare -a m'; echo $?
+# An associative key is not empty.
+declare -A em=([k]=v); echo "[${em[""]}]"; unset 'em[""]'; echo $?; declare em[""]=x; echo $?
+(em[""]=x; echo not here); (em=([""]=x); echo not here); (em[$nosuch]=x; echo not here)
+echo "${!em[@]}"

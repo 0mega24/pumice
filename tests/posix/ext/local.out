@@ -13,3 +13,23 @@ global
 12351
 3
 free
+l
+G 3
+l
+h
+G3
+l
+1 2 3
+l
+unset
+ok
+declare -r gr="1"
+l
+unset
+l m
+b
+a
+b
+b
+c
+c

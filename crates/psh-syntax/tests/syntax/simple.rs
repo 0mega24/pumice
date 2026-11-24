@@ -8,7 +8,11 @@ const TREES: &[(&str, &str)] = &[
     ("a=([k]=v [1]+= w [x] [y]z)", r#"[(= a (array (= [k] v) (+= [1] (w)) w "[x]" "[y]z"))]"#),
     ("a[1]=x b[ $i+1 ]+=y", r#"[(= a[1] x) (+= b[(w " " $i "+1 ")] y)]"#),
     (r#"a['b]'c[0]"]"\]]=x"#, r#"[(= a[(w (sq "b]") "c[0]" (dq "]") \])] x)]"#),
-    ("a[$(echo ])]=x", r#"[(w "a[" (cs [echo "]"]) "]=x")]"#),
+    ("a[$(echo ])]=x", r#"[(= a[(cs [echo "]"])] x)]"#),
+    ("a[$(echo ')' \")\"; (b)\n)]=x", r#"[(= a[(cs [echo (sq ")") (dq ")")] (sub [b]))] x)]"#),
+    (r#"a["$(echo "]=")"]x"#, r#"[(w "a[" (dq (cs [echo (dq "]=")])) "]x")]"#),
+    ("a[`echo ]`]=x b[${b-]}]=x", r#"[(= a[(bq [echo "]"])] x) (= b[($ b - "]")] x)]"#),
+    (r#"a["${b-"]"}"]=x b[$((1))]=x"#, r#"[(= a[(dq ($ b - (dq "]")))] x) (= b[(arith "1")] x)]"#),
     ("a[1] a[b =c a[1]x=c", r#"["a[1]" "a[b" =c "a[1]x=c"]"#),
     ("a[]=x\na[\n]=x", r#"["a[]=x"] ["a["] ["]=x"]"#),
     ("a\\\n[1\\\n]\\\n+=x b\\\n+=\\\n(x)", "[(+= a[1] x) (+= b (array x))]"),
@@ -36,8 +40,12 @@ const ERRORS: &[(&str, &str)] = &[
     ("a=(x;)", "! 1:5 Unexpected expected `)`, found `;`"),
     ("a=([k]='", "! 1:8 Incomplete unterminated single quote"),
     ("echo a=(x)", "! 1:8 Unexpected expected a newline or `;`, found `(`"),
-    ("a[\"$(echo \"]=\")\"", "! 1:17 Incomplete expected a subscript and `]`, found end of input"),
-    ("a[\"$(echo \"]=\")\"]x", "! 1:17 Unexpected expected `]=`, found `]x`"),
+    ("a[$(echo ]", "! 1:11 Incomplete expected `)`, found end of input"),
+    (
+        "a[$(case x in x) ]=;; esac)",
+        "! 1:28 Incomplete expected a subscript and `]`, found end of input",
+    ),
+    ("a[$(case x in x) ]=;; esac)]x", "! 1:28 Unexpected expected `]=`, found `]x`"),
 ];
 
 #[test]

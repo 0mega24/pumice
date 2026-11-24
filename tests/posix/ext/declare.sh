@@ -34,3 +34,9 @@ iv=8; iv+=1+1; echo "$iv"; declare iv=5+6; echo "$iv"
 declare -ai ia=(1+1); : "${ia[2]:=2+2}"; ia[0]+=3; echo "${ia[@]}"
 declare -i go; getopts abc go -a; echo "$go"
 readonly iv=6+6; echo "$iv"
+# The operands are declared in source order.
+declare -i on=1 on+=2; echo "$on"
+declare ox=1 oy=(1) oy+=(2) ox+=2 1x oz+=3; echo "$? $ox ${oy[@]} $oz"
+export oe=1 oe+=2 oe+=3; echo "$oe"
+declare -r or=(1 2) os=3 ot+=4; declare -p or os ot
+ol() { local x=1 x+=2 y=(1) y+=(3); echo "$x ${y[@]}"; }; ol
