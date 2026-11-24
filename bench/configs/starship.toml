@@ -1,0 +1,3 @@
+# Only the marker of first-prompt.py, so that starship has little to do.
+format = "READY> "
+add_newline = false

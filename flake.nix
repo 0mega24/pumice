@@ -178,6 +178,7 @@
                 fish
                 fzf
                 python3
+                starship
                 zoxide
               ])
               {
