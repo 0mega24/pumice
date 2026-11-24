@@ -161,6 +161,7 @@ assign-extended/007
 assign-extended/012
 assign-extended/013
 assign-extended/015
+assign-extended/020
 assign-extended/022
 assign-extended/023
 assign-extended/024
@@ -244,7 +245,11 @@ func-parsing/006
 func-parsing/007
 func-parsing/014
 func-parsing/015
+here-doc/001
+here-doc/002
 here-doc/003
+here-doc/004
+here-doc/005
 here-doc/006
 here-doc/008
 here-doc/009
@@ -267,8 +272,15 @@ here-doc/027
 here-doc/029
 here-doc/031
 here-doc/032
+here-doc/033
+here-doc/034
 here-doc/035
 here-doc/036
+process-sub/001
+process-sub/002
+process-sub/003
+process-sub/004
+process-sub/009
 regex/013
 sh-func/001
 sh-func/002
@@ -329,6 +341,7 @@ var-ref/002
 var-ref/006
 var-ref/007
 var-ref/008
+var-ref/009
 var-ref/011
 var-ref/014
 var-ref/015
@@ -339,3 +352,5 @@ var-ref/020
 var-ref/025
 var-ref/026
 var-ref/028
+var-ref/029
+var-ref/030

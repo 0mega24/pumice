@@ -12,6 +12,7 @@ l2 array-sparse/016
 l2 array-sparse/017
 l2 array/012
 l2 array/078
+l2 brace-expansion/053
 # B2: `(( ))`.
 l2 array-assoc/024
 l2 array-assoc/025
@@ -22,6 +23,7 @@ l2 array/018
 l2 array/057
 l2 array/058
 l2 array/059
+l2 array/060
 l2 array/062
 # B2: `[[ ]]`.
 l2 array-assoc/039
@@ -34,6 +36,7 @@ l2 array/069
 l2 array/071
 l2 builtin-eval-source/016
 l2 builtin-eval-source/017
+l2 here-doc/030
 # B2: `test -v`.
 l2 array-assoc/037
 l2 array-assoc/038
@@ -41,8 +44,6 @@ l2 array/066
 l2 array/068
 # B2: `(( ))` and `for (( ; ; ))`.
 l2 assign-extended/019
-# B3: the `function` keyword.
-l2 assign-extended/020
 # K1: `compgen`.
 l2 array-sparse/032
 # Not in B1: `declare -n`.
@@ -60,12 +61,50 @@ l2 assign-extended/035
 l2 assign-extended/036
 # Not in B1: `printf -v`.
 l2 array-assoc/034
-# Not in B1: `${a[@]@Q}`, `@P` and `@a`.
+# Not in B1 and B3: `${a[@]@Q}`, `@P`, `@a` and the other `@` operators.
 l2 array-assoc/042
 l2 array-sparse/026
 l2 array/077
+l2 var-op-bash/008
+l2 var-op-bash/009
+l2 var-op-bash/010
+l2 var-op-bash/013
+l2 var-op-bash/014
+l2 var-op-bash/015
+l2 var-op-bash/016
+l2 var-op-bash/017
+l2 var-op-bash/021
+l2 var-op-bash/022
+l2 var-op-bash/023
+l2 var-op-bash/024
+l2 var-op-bash/025
+l2 var-op-bash/026
+l2 var-op-bash/027
+l2 var-ref/022
+l2 var-ref/031
+# Not in B3: `${!prefix*}` and `${!prefix@}`.
+l2 var-op-bash/011
+l2 var-op-bash/012
+# Not in B3: `$(<file)`.
+l2 process-sub/005
+# Not in B3: FUNCNAME.
+l2 var-ref/010
+# XCU 2.6.2: `${!#x}` is `$!` without a prefix; bash gives an error. Also `[[ ]]` (B2) and `@P`.
+l2 var-ref/013
 # Not in B1: a function name that is not a POSIX name (`show-len`), with `eval_unsafe_arith`.
 l2 array-assoc/031
+# Not in B3: a function name that is not a POSIX name, in `name()` without the `function` keyword.
+l2 array-assoc/033
+l2 func-parsing/008
+l2 func-parsing/009
+l2 var-op-slice/017
+l2 var-op-slice/018
+# 0023: a character is a byte, also in a UTF-8 locale.
+l2 var-op-bash/003
+l2 var-op-patsub/019
+l2 var-op-slice/006
+l2 var-op-slice/008
+l2 var-op-slice/011
 # Not in B1: the text of an array literal in the environment of a command (`B=(b b) command`).
 l2 array/028
 l2 array/029
@@ -78,6 +117,12 @@ l2 assign-extended/026
 l2 builtin-eval-source/014
 l2 builtin-eval-source/015
 l2 builtin-eval-source/022
+# XCU 2.13.1: a `]` that is first in a bracket expression is a member; bash does it in `case`, but not in `${v//$p}`.
+l2 var-op-patsub/024
+# XCU 2.8.1: an expansion error ends a non-interactive shell; bash goes on with status 1 after a bad indirect name.
+l2 var-ref/003
+l2 var-ref/023
+l2 var-ref/024
 # XCU 2.15: `eval` has no options, so `--` is an operand, as in dash.
 l2 assign-extended/021
 l2 builtin-eval-source/002
@@ -88,6 +133,13 @@ l2 builtin-eval-source/018
 l2 array-compat/002
 # The output is correct; psh ends with status 2 for a syntax or expansion error where bash gives 1.
 l2 array-assign/006
+l2 array/036
 l2 array/047
 l2 array/048
 l2 sh-func/012
+l2 var-op-patsub/002
+l2 var-op-slice/010
+l2 var-ref/005
+l2 var-ref/012
+# The runner gives the case file as `$0`; the case expects the path of the shell.
+l2 array-sparse/021
