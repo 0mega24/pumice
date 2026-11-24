@@ -1,6 +1,8 @@
 //! The built-ins that psh takes from zsh: `setopt`, `unsetopt` and `print`.
 
+use super::printf::unescape;
 use super::{options, write_out};
+use crate::promptfmt;
 use crate::shell::{Shell, report};
 
 /// A zsh option: its name (lower case, no `_`), the option of `set -o` that holds it, and whether
@@ -58,8 +60,35 @@ pub(super) fn setopt(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>],
     status
 }
 
-/// `print [-rnlP] [--] [string...]`.
-pub(super) fn print(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
-    let _ = (sh, src, offset, args, options);
-    0
+/// `print [-rnlP] [--] [string...]`: the strings joined with spaces (`-l`: one for each line) and
+/// a newline (`-n`: none). Escapes as `echo` makes them in zsh, unless `-r`; `-P` expands the
+/// prompt escapes first.
+pub(super) fn print(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
+    if sh.options.posix {
+        report(src, offset, "print: off in posix mode");
+        return 2;
+    }
+    let Some((letters, strings)) = options(src, offset, "print", args, b"rnlP") else {
+        return 1;
+    };
+    let has = |letter| letters.contains(&letter);
+    let mut out = Vec::new();
+    for (index, string) in strings.iter().enumerate() {
+        if index > 0 && !has(b'l') {
+            out.push(b' ');
+        }
+        let text = if has(b'P') { promptfmt::expand(sh, string) } else { string.clone() };
+        if has(b'r') {
+            out.extend_from_slice(&text);
+        } else if unescape(&text, &mut out, true) {
+            return write_out(src, offset, "print", &out);
+        }
+        if has(b'l') {
+            out.push(b'\n');
+        }
+    }
+    if !has(b'l') && !has(b'n') {
+        out.push(b'\n');
+    }
+    write_out(src, offset, "print", &out)
 }
