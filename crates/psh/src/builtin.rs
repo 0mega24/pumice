@@ -12,6 +12,7 @@ pub(crate) mod plugin;
 mod printf;
 mod read;
 mod search;
+mod shopt;
 pub(crate) use search::is_command;
 mod test;
 pub(crate) mod trap;
@@ -78,11 +79,12 @@ pub(crate) enum Builtin {
     Local,
     Typeset,
     Source,
+    Shopt,
 }
 
 impl Builtin {
     /// Each built-in with its name.
-    pub(crate) const ALL: [(&[u8], Self); 47] = [
+    pub(crate) const ALL: [(&[u8], Self); 48] = [
         (b"break", Self::Break),
         (b":", Self::Colon),
         (b"continue", Self::Continue),
@@ -130,6 +132,7 @@ impl Builtin {
         (b"local", Self::Local),
         (b"typeset", Self::Typeset),
         (b"source", Self::Source),
+        (b"shopt", Self::Shopt),
     ];
 
     pub(crate) fn find(name: &[u8]) -> Option<Self> {
@@ -213,6 +216,7 @@ impl Builtin {
             }
             Self::Shift => vars::shift(sh, src, offset, operands),
             Self::Unset => vars::unset(sh, src, offset, operands),
+            Self::Shopt => Ok(shopt::shopt(sh, src, offset, operands)),
             Self::Alias => Ok(alias::alias(sh, src, offset, operands)),
             Self::Unalias => Ok(alias::unalias(sh, src, offset, operands)),
             Self::Cd => cd::cd(sh, src, offset, operands),

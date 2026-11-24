@@ -39,6 +39,9 @@ impl Item {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Pattern {
     items: Vec<Item>,
+
+    /// True when a byte also matches the same letter in the other case.
+    fold: bool,
 }
 
 impl Pattern {
@@ -72,7 +75,13 @@ impl Pattern {
                 _ => Item::Byte(b),
             });
         }
-        Self { items }
+        Self { items, fold: false }
+    }
+
+    /// The same pattern, matching without case when `fold` is true.
+    pub(crate) const fn folded(mut self, fold: bool) -> Self {
+        self.fold = fold;
+        self
     }
 
     /// True when the whole of `text` matches.
@@ -87,7 +96,9 @@ impl Pattern {
                     star = Some((p, t));
                     continue;
                 }
-                (Some(item), Some(&c)) if item.accepts(c) => {
+                (Some(item), Some(&c))
+                    if item.accepts(c) || self.fold && item.accepts(swap_case(c)) =>
+                {
                     p += 1;
                     t += 1;
                     continue;
@@ -105,6 +116,11 @@ impl Pattern {
             }
         }
     }
+}
+
+/// `c` with its letter case changed.
+const fn swap_case(c: u8) -> u8 {
+    if c.is_ascii_uppercase() { c.to_ascii_lowercase() } else { c.to_ascii_uppercase() }
 }
 
 /// Parses a bracket expression. `chars` starts after the `[`. Returns the set and the number of

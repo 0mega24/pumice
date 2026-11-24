@@ -74,6 +74,18 @@ impl Literal {
     }
 }
 
+/// The length in characters of the glob qualifier `(..)` that starts `rest`, when the unquoted
+/// `before` of the word has a pattern character and the text in the parentheses is not empty and
+/// has no blank, quote or operator (zsh `*(.)`; in POSIX the `(` is a syntax error there).
+fn qualifier_len(rest: &str, before: &str) -> Option<usize> {
+    if !before.contains(['*', '?', ']']) {
+        return None;
+    }
+    let inner = rest.get(1..)?.split_once(')')?.0;
+    let plain = |c: char| c.is_ascii_alphanumeric() || ".@*/^-[],".contains(c);
+    (!inner.is_empty() && inner.chars().all(plain)).then(|| inner.chars().count() + 2)
+}
+
 impl Parser<'_> {
     /// Parses an unquoted word at the position, or gives `None` when no word starts there.
     pub(crate) fn word(&mut self) -> PResult<Option<Word>> {
@@ -94,6 +106,16 @@ impl Parser<'_> {
             self.skip_continuations();
             let before = self.pos;
             let Some(c) = self.peek_raw() else { break };
+            if mode == WordMode::Unquoted
+                && c == '('
+                && let Some(len) = qualifier_len(self.rest(), &literal.text)
+            {
+                for _ in 0..len {
+                    literal.push(self, literal_kind);
+                }
+                self.progress(before)?;
+                continue;
+            }
             let ends = match mode {
                 WordMode::Unquoted => is_delimiter(c),
                 WordMode::Subscript => c == ']' && depth == 0,

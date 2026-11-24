@@ -26,7 +26,10 @@ const TREES: &[(&str, &str)] = &[
     (r"a['\']=x", r#"[(= a[(sq "\\")] x)]"#),
     ("echo a=b export c=d", "[echo a=b export c=d]"),
     ("'local' a=b", r#"[(sq "local") a=b]"#),
-    ("echo *(.) a?(/) [a]*(N) x*(.om[1,3]) *(^.)", "[echo *(.) a?(/) [a]*(N) x*(.om[1,3]) *(^.)]"),
+    (
+        "echo *(.) a?(/) [a]*(N) x*(.om[1,3]) *(^.)",
+        r#"[echo "*(.)" "a?(/)" "[a]*(N)" "x*(.om[1,3])" "*(^.)"]"#,
+    ),
 ];
 
 #[test]
@@ -46,7 +49,7 @@ const ERRORS: &[(&str, &str)] = &[
     ("echo *()", "! 1:7 Unexpected expected a newline or `;`, found `(`"),
     ("echo *(. )", "! 1:7 Unexpected expected a newline or `;`, found `(`"),
     ("echo *(.", "! 1:7 Unexpected expected a newline or `;`, found `(`"),
-    (r#"echo "*"(.)"#, "! 1:10 Unexpected expected a newline or `;`, found `(`"),
+    (r#"echo "*"(.)"#, "! 1:9 Unexpected expected a newline or `;`, found `(`"),
     ("a[$(echo ]", "! 1:11 Incomplete expected `)`, found end of input"),
     (
         "a[$(case x in x) ]=;; esac)",

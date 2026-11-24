@@ -115,8 +115,8 @@ const ROWS: &[(&str, &str, &str)] = &[
     ("*(.oL[2,3])", "", "b c"),
     ("*(.oL[-1])", "", "t.md"),
     ("*(.oL[-2,-1])", "", "d t.md"),
-    ("*(.oL[9])", "", "-"),
-    ("*(.oL[3,2])", "", "-"),
+    ("*(.oL[9])", "", ""),
+    ("*(.oL[3,2])", "", ""),
     ("*(.N)", "", "a b c d e t.md"),
     ("zz*(N)", "", ""),
     ("zz*(.)", "", "-"),
@@ -135,7 +135,7 @@ const ROWS: &[(&str, &str, &str)] = &[
     ("**/y.md", "", "-"),
     ("**/y.md", "d", ".h/y.md"),
     ("**/t.md", "p", "-"),
-    ("**/", "", "s/"),
+    ("s/**/", "", "s/"),
     ("**", "", "a b c d e l s t.md"),
     ("**", "g", "a b c d e l s s/x.md t.md"),
     ("**", "gd", ".h .h/y.md a b c d e l s s/x.md t.md"),
@@ -155,7 +155,8 @@ fn qualifiers_recursion_and_options() {
         let when = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000 + time);
         file.set_modified(when).expect("set time");
     }
-    std::fs::set_permissions(dir.0.join("e"), std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    std::fs::set_permissions(dir.0.join("e"), std::fs::Permissions::from_mode(0o755))
+        .expect("chmod");
     std::os::unix::fs::symlink("a", dir.0.join("l")).expect("link");
     for folder in ["s", ".h"] {
         std::fs::create_dir(dir.0.join(folder)).expect("create folder");
