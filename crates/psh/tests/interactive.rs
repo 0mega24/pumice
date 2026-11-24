@@ -191,6 +191,13 @@ const ROWS: &[Row] = &[
     ),
     ("", &[("", "$ "), ("set +m; \"$PSH\" -c 'set -m'; echo back\r", "back\r\n$ ")], 0),
     // The file that ENV names, after expansion, runs before the first prompt.
+    // AUTO_CD: a lone word that is a folder runs `cd` and the `not_found` hook does not run; a word
+    // that is not a folder still gives the message.
+    (
+        "setopt AUTO_CD",
+        &[("", "$ "), ("/usr\r", "\r\n$ "), ("pwd\r", "\r\n/usr\r\n"), ("/nosuch\r", "No such")],
+        127,
+    ),
     ("x=from-env PS1='env> '", &[("", "env> "), ("echo $x\r", "from-env")], 0),
     // Up and Down walk the history; Down past the newest line gives the line being typed back.
     (

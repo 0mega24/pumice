@@ -561,6 +561,7 @@ pub(crate) struct Options {
     pub(crate) ignoreeof: bool,   // -o ignoreeof: interactive only
     pub(crate) nolog: bool,       // -o nolog: interactive only
     pub(crate) vi: bool,          // -o vi: interactive only
+    pub(crate) autocd: bool,      // AUTO_CD of zsh: interactive only
     pub(crate) login: bool,       // argv[0] starts with `-`: reads `~/.profile` (0003)
     pub(crate) pure: bool,        // --pure: reads no startup file (0003)
     pub(crate) posix: bool,       // --posix, `-o posix`, argv0 `sh`: no L2, L3 or `|>` (0008, 0034)
@@ -611,6 +612,7 @@ const OPTS: &[Opt] = &[
     opt!("pipefail", None, pipefail),
     opt!("debug"),
     opt!("posix", None, posix),
+    Opt { listed: false, ..opt!("autocd", None, autocd) },
 ];
 
 impl Options {
@@ -640,6 +642,14 @@ impl Options {
             Some(_) => !on,
             None => false,
         }
+    }
+
+    /// True when the option called `name` is on.
+    pub(crate) fn is_on(mut self, name: &str) -> bool {
+        OPTS.iter()
+            .find(|opt| opt.name == name)
+            .and_then(|opt| opt.flag)
+            .is_some_and(|flag| *flag(&mut self))
     }
 
     /// The lines of `set -o` (`commands` false) or of `set +o` (`commands` true).

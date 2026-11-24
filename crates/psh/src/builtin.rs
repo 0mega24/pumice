@@ -12,6 +12,7 @@ pub(crate) mod plugin;
 mod printf;
 mod read;
 mod search;
+mod zsh;
 pub(crate) use search::is_command;
 mod test;
 pub(crate) mod trap;
@@ -78,11 +79,14 @@ pub(crate) enum Builtin {
     Local,
     Typeset,
     Source,
+    Setopt,
+    Unsetopt,
+    Print,
 }
 
 impl Builtin {
     /// Each built-in with its name.
-    pub(crate) const ALL: [(&[u8], Self); 47] = [
+    pub(crate) const ALL: [(&[u8], Self); 50] = [
         (b"break", Self::Break),
         (b":", Self::Colon),
         (b"continue", Self::Continue),
@@ -130,6 +134,9 @@ impl Builtin {
         (b"local", Self::Local),
         (b"typeset", Self::Typeset),
         (b"source", Self::Source),
+        (b"setopt", Self::Setopt),
+        (b"unsetopt", Self::Unsetopt),
+        (b"print", Self::Print),
     ];
 
     pub(crate) fn find(name: &[u8]) -> Option<Self> {
@@ -235,6 +242,10 @@ impl Builtin {
             Self::Lua => lua(sh, src, offset, operands),
             Self::Doc => Ok(doc(sh, src, offset, operands)),
             Self::Plugin => Ok(plugin::plugin(sh, src, offset, operands)),
+            Self::Setopt | Self::Unsetopt => {
+                Ok(zsh::setopt(sh, src, offset, operands, self == Self::Setopt))
+            }
+            Self::Print => Ok(zsh::print(sh, src, offset, operands)),
             Self::Echo => Ok(printf::echo(src, offset, operands)),
             Self::Getopts => Ok(getopts::getopts(sh, src, offset, operands)),
             Self::Printf => Ok(printf::printf(src, offset, operands)),

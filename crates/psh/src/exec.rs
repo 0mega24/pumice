@@ -657,9 +657,22 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     let saved = assign_temporary(sh, src, &assignments)?;
     trace(sh, src, &assignments, &argv);
     let program = program(sh, &argv);
-    let result = Ok(run_program(sh, src, offset, &program, &redirects, last));
+    let result = if auto_cd(sh, &argv, &program) {
+        Builtin::Cd.run(sh, src, offset, &[b"cd".to_vec(), name.clone()])
+    } else {
+        Ok(run_program(sh, src, offset, &program, &redirects, last))
+    };
     restore(sh, saved);
     result
+}
+
+/// AUTO_CD: a line of one word that names no command and is a folder (before `not_found`).
+fn auto_cd(sh: &Shell, argv: &[Vec<u8>], program: &Program) -> bool {
+    let [name] = argv else { return false };
+    sh.options.autocd
+        && sh.options.interactive
+        && (program.path.is_none() || name.contains(&b'/'))
+        && Path::new(OsStr::from_bytes(name)).is_dir()
 }
 
 /// Runs `builtin`. The operands `arrays`, at their index in `argv`, are assigned first and it gets
