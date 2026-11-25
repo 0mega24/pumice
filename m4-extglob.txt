@@ -1,0 +1,1153 @@
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh> case a.h in *.@(c|h)) echo source;; esac
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh> case a.h in *.@(c|h)) echo source;; esac
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh> case a.h in *.@(c|h)) echo source;; esac
+source
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh> case a.h in *.@(c|h)) echo source;; esac
+source
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh> case a.h in *.@(c|h)) echo source;; esac
+source
+psh> [[ no-color == ?(no-)color ]] && echo flag
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh> case a.h in *.@(c|h)) echo source;; esac
+source
+psh> [[ no-color == ?(no-)color ]] && echo flag
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh> case a.h in *.@(c|h)) echo source;; esac
+source
+psh> [[ no-color == ?(no-)color ]] && echo flag
+flag
+psh>
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh> case a.h in *.@(c|h)) echo source;; esac
+source
+psh> [[ no-color == ?(no-)color ]] && echo flag
+flag
+psh>
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh> case a.h in *.@(c|h)) echo source;; esac
+source
+psh> [[ no-color == ?(no-)color ]] && echo flag
+flag
+psh> v='tail   '; echo "[${v%%+( )}]"
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh> case a.h in *.@(c|h)) echo source;; esac
+source
+psh> [[ no-color == ?(no-)color ]] && echo flag
+flag
+psh> v='tail   '; echo "[${v%%+( )}]"
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh> case a.h in *.@(c|h)) echo source;; esac
+source
+psh> [[ no-color == ?(no-)color ]] && echo flag
+flag
+psh> v='tail   '; echo "[${v%%+( )}]"
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh> case a.h in *.@(c|h)) echo source;; esac
+source
+psh> [[ no-color == ?(no-)color ]] && echo flag
+flag
+psh> v='tail   '; echo "[${v%%+( )}]"
+[tail]
+psh>
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh> case a.h in *.@(c|h)) echo source;; esac
+source
+psh> [[ no-color == ?(no-)color ]] && echo flag
+flag
+psh> v='tail   '; echo "[${v%%+( )}]"
+[tail]
+psh> psh --posix -c 'echo @(a|b)'
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh> case a.h in *.@(c|h)) echo source;; esac
+source
+psh> [[ no-color == ?(no-)color ]] && echo flag
+flag
+psh> v='tail   '; echo "[${v%%+( )}]"
+[tail]
+psh> psh --posix -c 'echo @(a|b)'
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh> case a.h in *.@(c|h)) echo source;; esac
+source
+psh> [[ no-color == ?(no-)color ]] && echo flag
+flag
+psh> v='tail   '; echo "[${v%%+( )}]"
+[tail]
+psh> psh --posix -c 'echo @(a|b)'
+psh: line 1: syntax error: expected a newline or `;`, found `(`
+psh>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh> case a.h in *.@(c|h)) echo source;; esac
+source
+psh> [[ no-color == ?(no-)color ]] && echo flag
+flag
+psh> v='tail   '; echo "[${v%%+( )}]"
+[tail]
+psh> psh --posix -c 'echo @(a|b)'
+psh: line 1: syntax error: expected a newline or `;`, found `(`
+psh>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh> case a.h in *.@(c|h)) echo source;; esac
+source
+psh> [[ no-color == ?(no-)color ]] && echo flag
+flag
+psh> v='tail   '; echo "[${v%%+( )}]"
+[tail]
+psh> psh --posix -c 'echo @(a|b)'
+psh: line 1: syntax error: expected a newline or `;`, found `(`
+psh>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh> case a.h in *.@(c|h)) echo source;; esac
+source
+psh> [[ no-color == ?(no-)color ]] && echo flag
+flag
+psh> v='tail   '; echo "[${v%%+( )}]"
+[tail]
+psh> psh --posix -c 'echo @(a|b)'
+psh: line 1: syntax error: expected a newline or `;`, found `(`
+psh>
+\[\]> \[\]
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
