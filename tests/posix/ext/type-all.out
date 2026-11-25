@@ -1,0 +1,10 @@
+al is an alias for echo hi
+cd is a shell function
+cd is a shell builtin
+if is a shell keyword
+tool is ./a/tool
+tool is ./b/tool
+nosuch: not found
+./a/tool is ./a/tool
+./b/tool is ./b/tool
+2

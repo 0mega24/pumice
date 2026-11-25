@@ -1,0 +1,3 @@
+3
+unsetopt: sharehistory: always on in psh
+setopt: nosharehistory: always on in psh

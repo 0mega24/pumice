@@ -1225,6 +1225,11 @@ const COMPLETION_ROWS: &[Row] = &[
             ("\x15echo \t", "30"),
             ("\r", "\x1b[J"),
             ("", "\r\n\r\n$ "),
+            // A late answer of the terminal to the kitty query is not a key: the menu stays open.
+            ("echo \t", "\r\n10  20  30"),
+            ("\t", "\x1b[7m10\x1b[0m"),
+            ("\x1b[?0u\r", "$ echo 10\x1b[J"),
+            ("\r", "\r\n10\r\n"),
         ],
         0,
     ),
@@ -2493,6 +2498,19 @@ fn a_terminal_that_answers_only_device_attributes_is_not_waited_for() {
     type_(&mut pty, "echo a\x1b[?62;4cb\r", "ab\r\n");
     type_(&mut pty, "\x1b[?62;4cecho c\r", "\x1b]133;C\x07c\r\n");
     assert_eq!(pty.finish(), 0);
+    // Keys typed in the wait are the first keys of the next lines too; an answer that is not complete
+    // does not hold the prompt.
+    let rows = [
+        ("echo ONE\recho TWO\r\x1b[?62;4c", "\x1b]133;C\x07TWO\r\n"),
+        ("\x03echo TWO\r\x1b[?62;4c", "\x1b]133;C\x07TWO\r\n"),
+        ("\x1b[?62", "$ "),
+    ];
+    for (keys, want) in rows {
+        let mut pty = Pty::start_as(&dir, PSH, &[("TERM", "xterm")]);
+        type_(&mut pty, "", "\x1b[?u\x1b[c");
+        type_(&mut pty, keys, want);
+        assert_eq!(pty.finish(), 0);
+    }
 }
 
 /// The history file of the session in `dir`.

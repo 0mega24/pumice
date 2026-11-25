@@ -442,10 +442,17 @@ mod tests {
             ("xxxxx\n", "", 3),
             ("$ ", "xx\nb", 2),
             ("$ ", "xx\n\nb", 3),
+            // An escape, a mark that takes no column, and a wide character that fills the row.
+            ("\x1b[0mxxxx\x1b[0m\n", "", 2),
+            ("xxxx\u{301}\n", "", 2),
+            ("xx\u{65e5}\n", "", 2),
         ];
         for (prompt, line, rows) in cases {
-            let frame = layout((((prompt), ""), line, ""), line.len(), 4, (&[], &theme));
+            let colored = [(0..line.len(), Style::Command)];
+            let frame = layout(((prompt, ""), line, ""), line.len(), 4, (&colored, &theme));
             assert_eq!(frame.rows.len(), rows, "{prompt:?} {line:?}: {:?}", frame.rows);
+            // The mark stays on the full row.
+            assert!(!frame.rows[1..].iter().any(|row| row.contains('\u{301}')), "{:?}", frame.rows);
         }
     }
 
