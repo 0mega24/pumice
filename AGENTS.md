@@ -26,6 +26,7 @@ command. Before a merge the orchestrator compares each new flake input with its 
 | Licenses and advisories; remove build output; prune worktrees and merged branches | `make deny`; `make clean`; `make prune` |
 | Mutation tests: of the diff (BASE=origin/main); full | `make mutants`; `make mutants-all` |
 | POSIX suites (yash, smoosh, own); record own expected output from dash | `make posix` (`PSH=path`); `make posix-record` |
+| Compat corpus (nvm, asdf, sdkman, conda) | `make compat` |
 | Nix builds | `nix build .#psh`, `.#psh-static-x86_64`, `.#psh-static-aarch64`; `nix flake check` |
 
 Fast tests for one area (briefs use these, not `make check`): `nix develop -c cargo nextest run -p <crate>`

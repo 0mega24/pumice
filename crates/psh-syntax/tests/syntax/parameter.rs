@@ -40,6 +40,8 @@ const TREES: &[(&str, &str)] = &[
         r#"[echo $[Join(",")]a $[Split("x y")]a $[Split("\n")]a $[Join("\n")]a ($ [Upper]a :- w) $[Keys, Values, Each]a@]"#,
     ),
     ("echo ${(qQL)a}", "[echo $[Quote, Unquote, Lower]a]"),
+    ("echo ${.sh.file%/*}", "[echo ($ .sh.file % /*)]"),
+    ("echo ${(%):-%x}", "[echo ($ [Unknown('%')] :- %x)]"),
     ("echo ${!a[@]} ${!a[*]} ${#a[@]}", "[echo ($! a@) ($! a*) ($# a@)]"),
     (r#"echo "${a["]"b[0] ]:-x}""#, r#"[echo (dq ($ a[(w (dq "]") "b[0] ")] :- x))]"#),
     ("echo ${a['@']} ${a[@x]}", r#"[echo $a[(sq "@")] $a[@x]]"#),
@@ -68,6 +70,10 @@ fn trees() {
 }
 
 const ERRORS: &[(&str, &str)] = &[
+    ("echo ${.}", "! 1:8 Unexpected expected a parameter name, found `.}`"),
+    ("echo ${...}", "! 1:8 Unexpected expected a parameter name, found `...}`"),
+    ("echo ${.a.}", "! 1:8 Unexpected expected a parameter name, found `.a.}`"),
+    ("echo ${.a..b}", "! 1:8 Unexpected expected a parameter name, found `.a..b}`"),
     ("echo ${x:}", "! 1:10 Unexpected expected an offset, `-`, `=`, `?` or `+` after `:`"),
     ("echo ${x:1", "! 1:11 Incomplete expected `}`, found end of input"),
     ("echo ${x:1:2:3}", "! 1:13 Unexpected expected `}`, found `:3}`"),
@@ -89,6 +95,14 @@ const ERRORS: &[(&str, &str)] = &[
 #[test]
 fn errors() {
     check(show, ERRORS);
+}
+
+#[test]
+fn ksh_names_are_off_in_posix_mode() {
+    for (posix, errors) in [(false, 0), (true, 1)] {
+        let next = psh_syntax::parse_next("echo ${.a.b}", 0, posix, &|_, _, _| false);
+        assert_eq!(next.errors.len(), errors, "posix={posix}");
+    }
 }
 
 const TOKENS_OF_PARAMETERS: &[(&str, &str)] =

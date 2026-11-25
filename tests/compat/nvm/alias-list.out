@@ -1,0 +1,5 @@
+mine -> v18.2.0 *
+iojs -> N/A (default)
+node -> stable (-> v20.1.0 *) (default)
+stable -> 20.1 (-> v20.1.0 *) (default)
+unstable -> N/A (default)

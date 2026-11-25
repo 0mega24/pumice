@@ -1,6 +1,6 @@
 #!/bin/sh
 # Writes the expected files of every own test from dash. A test listed in record-with-yash.txt is
-# recorded from yash. The L3 cases (tests/l3) are recorded from `zsh -f`. It also writes smoosh-ref.txt: the smoosh tests that dash or yash passes.
+# recorded from yash. The L3 cases (tests/l3) are recorded from `zsh -f`, the compat cases (tests/compat) from bash. It also writes smoosh-ref.txt: the smoosh tests that dash or yash passes.
 # Run it with dash through `make posix-record`.
 
 set -u
@@ -12,18 +12,22 @@ trap 'rm -rf "$work"' EXIT
 dash_bin=$(command -v dash) || { echo "record.sh: dash not found" >&2; exit 2; }
 yash_bin=$(command -v yash) || { echo "record.sh: yash not found" >&2; exit 2; }
 zsh_bin=$(command -v zsh) || { echo "record.sh: zsh not found" >&2; exit 2; }
+bash_bin=$(command -v bash) || { echo "record.sh: bash not found" >&2; exit 2; }
 
-for src in "$here"/*/*.sh "$here"/../l3/*/*.sh; do
+for src in "$here"/*/*.sh "$here"/../l3/*/*.sh "$here"/../compat/*/*.sh; do
     [ -f "$src" ] || continue
     base=${src%.sh}
     name=${base#"$here"/}
     shell=$dash_bin
-    case $src in */../l3/*) shell="$zsh_bin -f" ;; esac
+    case $src in
+    */../l3/*) shell="$zsh_bin -f" ;;
+    */../compat/*) shell=$bash_bin ;;
+    esac
     if grep -qx "$name" "$here/record-with-yash.txt" 2>/dev/null; then shell=$yash_bin; fi
     rm -rf "$work/run" && mkdir "$work/run"
     (
         cd "$work/run" || exit 1
-        timeout 10 $shell "$src" >"$work/out" 2>"$work/err" </dev/null
+        TMP=$work/run timeout 10 $shell "$src" >"$work/out" 2>"$work/err" </dev/null
         echo $? >"$work/status"
     )
     cp "$work/out" "$base.out"

@@ -1,0 +1,15 @@
+# Starts every compat case: a scratch HOME and no network. A fake curl, wget and git print `network`
+# and fail, and come first in PATH, as does a fake npm.
+# No colors: nvm asks tput, and the answer depends on the host.
+HOME=$TMP
+TERM=dumb
+export HOME TERM
+mkdir bin
+for tool in curl wget git; do
+    printf '#!/bin/sh\necho network\nexit 1\n' >bin/$tool
+    chmod +x bin/$tool
+done
+PATH=$PWD/bin:$PATH
+export PATH
+printf '#!/bin/sh\necho 1.0.0\n' >bin/npm
+chmod +x bin/npm

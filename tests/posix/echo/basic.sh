@@ -7,7 +7,10 @@ echo y
 echo -n
 echo -n -n z
 echo -nn z
+# `-e` is an option in the default mode (0035); dash prints it.
+(set -o posix) 2>&- && set -o posix
 echo -e z
+(set +o posix) 2>&- && set +o posix
 echo -- z
 echo a -n
 echo ''

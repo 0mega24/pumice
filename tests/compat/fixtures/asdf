@@ -1,0 +1,12 @@
+# asdf 0.15.0 with a fake plugin. `bin/asdf` runs under bash: only `asdf.sh` is read by the shell under test.
+. "${0%/*}/../fixtures/setup"
+ASDF_DIR=$HOME/asdf
+ASDF_DATA_DIR=$HOME/.asdf
+export ASDF_DIR ASDF_DATA_DIR
+# The build sandbox has no /usr/bin/env: the scripts get the path of bash.
+cp -r "$PUMICE_ASDF" "$ASDF_DIR"
+chmod -R u+w "$ASDF_DIR"
+find "$ASDF_DIR/bin" "$ASDF_DIR/lib" -type f -exec sed -i "1s|^#!/usr/bin/env bash|#!$(command -v bash)|" {} +
+mkdir -p "$ASDF_DATA_DIR/plugins/fake/bin" "$ASDF_DATA_DIR/installs/fake/1.0.0" "$ASDF_DATA_DIR/shims"
+printf '#!/bin/sh\necho 1.0.0\n' >"$ASDF_DATA_DIR/plugins/fake/bin/list-all"
+chmod +x "$ASDF_DATA_DIR/plugins/fake/bin/list-all"

@@ -1,0 +1,59 @@
+#!/bin/sh
+# Prints what `conda shell.posix` prints (conda 24.11.3, conda/activate.py) for the envs base and dev,
+# with the paths of $CONDA_ROOT: a nested activate replaces the prefix in PATH and the prompt
+# modifier, and a deactivate puts the previous ones back. No Python and no network.
+root=$CONDA_ROOT
+[ "$1" = shell.posix ] || { echo "conda $*"; exit 0; }
+level=${CONDA_SHLVL:-0}
+
+# Gives PATH with the bin of the prefix $1 replaced by the bin of $2, or removed when $2 is empty.
+swap() {
+    p=":$PATH:"
+    rep=:
+    [ -z "$2" ] || rep=:$2/bin:
+    p=$(printf '%s' "$p" | sed "s|:$1/bin:|$rep|")
+    p=${p#:}
+    printf '%s' "${p%:}"
+}
+# A script does not see PS1 (a shell that is not interactive drops it), so the line keeps the old
+# prompt by itself: the new modifier, and the prompt without the old modifier.
+prompt() { printf 'PS1="%s${PS1#"$CONDA_PROMPT_MODIFIER"}"\n' "$1"; }
+default_env() { [ "$1" = "$root" ] && echo base || echo "${1##*/}"; }
+
+case $2 in
+activate)
+    name=${3:-base}
+    case $name in
+    base) prefix=$root ;;
+    dev) prefix=$root/envs/dev ;;
+    *) echo "EnvironmentNameNotFound: Could not find conda environment: $name" >&2; exit 1 ;;
+    esac
+    [ "${CONDA_PREFIX:-}" = "$prefix" ] && [ "$level" -gt 0 ] && exit 0
+    if [ "$level" -eq 0 ]; then path=$prefix/bin:$PATH; else path=$(swap "$CONDA_PREFIX" "$prefix"); fi
+    prompt "($name) "
+    echo "export PATH='$path'"
+    echo "export CONDA_PREFIX='$prefix'"
+    echo "export CONDA_SHLVL='$((level + 1))'"
+    echo "export CONDA_DEFAULT_ENV='$name'"
+    echo "export CONDA_PROMPT_MODIFIER='($name) '"
+    [ "$level" -eq 0 ] || echo "export CONDA_PREFIX_$level='$CONDA_PREFIX'"
+    ;;
+deactivate)
+    [ "$level" -gt 0 ] || exit 0
+    if [ "$level" -eq 1 ]; then
+        prompt ""
+        echo "unset CONDA_PREFIX CONDA_DEFAULT_ENV CONDA_PROMPT_MODIFIER"
+        echo "export PATH='$(swap "$CONDA_PREFIX" "")'"
+    else
+        eval "prev=\${CONDA_PREFIX_$((level - 1))}"
+        name=$(default_env "$prev")
+        echo "unset CONDA_PREFIX_$((level - 1))"
+        prompt "($name) "
+        echo "export PATH='$(swap "$CONDA_PREFIX" "$prev")'"
+        echo "export CONDA_PREFIX='$prev'"
+        echo "export CONDA_DEFAULT_ENV='$name'"
+        echo "export CONDA_PROMPT_MODIFIER='($name) '"
+    fi
+    echo "export CONDA_SHLVL='$((level - 1))'"
+    ;;
+esac

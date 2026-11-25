@@ -230,6 +230,8 @@ impl Printer {
                     RedirectOp::ReadWrite => "<>",
                     RedirectOp::DupInput => "<&",
                     RedirectOp::DupOutput => ">&",
+                    RedirectOp::Both => "&>",
+                    RedirectOp::AppendBoth => "&>>",
                 };
                 group(&format!("{fd}{op}"), [self.word(target)])
             }

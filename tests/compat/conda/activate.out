@@ -1,0 +1,4 @@
+level=0 env=unset prefix=unset ps1=$ 
+level=1 env=base prefix=/conda ps1=(base) $ 
+path=/conda/bin:/conda/condabin:/bin
+level=0 env=unset prefix=unset ps1=$ 

@@ -535,3 +535,16 @@ ext/expand-order
 ext/process-sub-fd
 ext/compgen
 ext/complete-posix
+ext/test-eq
+ext/test-eq-posix
+ext/redir-both
+ext/redir-both-posix
+ext/param-flag-unknown
+ext/cmdsubst-file
+ext/cmdsubst-file-posix
+ext/read-array
+ext/read-array-posix
+ext/echo-e
+ext/echo-e-posix
+ext/local-readonly
+ext/cmdsubst-fifo

@@ -37,7 +37,7 @@ pub(super) fn run(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]) ->
 fn evaluate(sh: &mut Shell, args: &[Vec<u8>]) -> Truth {
     match args {
         // The rules of XCU test for up to four arguments, which the grammar below gets wrong.
-        [lhs, op, rhs] if BINARY.contains(&op.as_slice()) => binary(op, lhs, rhs),
+        [lhs, op, rhs] if is_binary(sh, op) => binary(op, lhs, rhs),
         [bang, rest @ ..] if bang == b"!" && rest.len() < 4 => Ok(!evaluate(sh, rest)?),
         [open, inner @ .., close]
             if open == b"(" && close == b")" && (1..3).contains(&inner.len()) =>
@@ -127,7 +127,7 @@ impl<'a> Parser<'a> {
             };
         }
         if let [op, rhs, ..] = operands
-            && BINARY.contains(&op.as_slice())
+            && is_binary(self.sh, op)
         {
             self.pos += 3;
             return binary(op, first, rhs);
@@ -144,6 +144,11 @@ impl<'a> Parser<'a> {
         self.pos += 1;
         Ok(!first.is_empty())
     }
+}
+
+/// `==` is `=` outside posix mode (0035).
+fn is_binary(sh: &Shell, op: &[u8]) -> bool {
+    BINARY.contains(&op) || (op == b"==" && !sh.options.posix)
 }
 
 const BINARY: [&[u8]; 13] = [
@@ -199,7 +204,7 @@ fn is_set(sh: &mut Shell, operand: &[u8], quoted: bool) -> Truth {
 
 fn binary(op: &[u8], lhs: &[u8], rhs: &[u8]) -> Truth {
     Ok(match op {
-        b"=" => lhs == rhs,
+        b"=" | b"==" => lhs == rhs,
         b"!=" => lhs != rhs,
         b"<" => lhs < rhs,
         b">" => lhs > rhs,

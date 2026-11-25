@@ -54,7 +54,8 @@ impl Parser<'_> {
             self.consume(TokenKind::Parameter, 1);
         }
         let name = self.parameter_name();
-        if name.is_empty() {
+        // zsh: `${(flags):-text}` has flags and no name.
+        if name.is_empty() && flags.is_none() {
             return Err(self.expected("a parameter name"));
         }
         let subscript = if is_name(&name) { self.parameter_subscript()? } else { None };
@@ -97,10 +98,7 @@ impl Parser<'_> {
                 '@' => ParamFlag::Each,
                 'q' => ParamFlag::Quote,
                 'Q' => ParamFlag::Unquote,
-                _ => {
-                    let message = format!("unknown parameter flag `{c}`");
-                    return Err(self.error(ErrorKind::Unexpected, self.pos, message));
-                }
+                _ => ParamFlag::Unknown(c),
             });
         }
     }
@@ -198,6 +196,14 @@ impl Parser<'_> {
             self.cooked().next().filter(|c| matches!(c, '@' | '*' | '#' | '?' | '-' | '$' | '!'))
         {
             c.to_string()
+        } else if !self.posix && self.cooked().next() == Some('.') {
+            // ksh: `${.sh.file}`, a name that psh never sets: `.name` and more `.name` parts.
+            let dotted: String = self
+                .cooked()
+                .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.'))
+                .collect();
+            let parts = dotted.split('.').skip(1);
+            if parts.clone().all(is_name) { dotted } else { String::new() }
         } else {
             String::new()
         };

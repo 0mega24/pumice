@@ -1,0 +1,11 @@
+[1;32mOffline mode enabled.[0m
+[1;33m
+[Deprecation Notice]:
+This legacy 'default' command is replaced by a native implementation
+and it will be removed in a future release.
+Please follow the discussion here:
+https://github.com/sdkman/sdkman-cli/discussions/1332[0m
+
+[1;32mDefault java version set to 21.0.2-tem[0m
+status 0
+21.0.2-tem

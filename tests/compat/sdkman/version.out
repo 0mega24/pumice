@@ -1,0 +1,8 @@
+[1;33m
+[Deprecation Notice]:
+This legacy 'version' command is replaced by a native implementation
+and it will be removed in a future release.
+Please follow the discussion here:
+https://github.com/sdkman/sdkman-cli/discussions/1332[0m
+
+[1;33mSDKMAN 5.19.0[0m

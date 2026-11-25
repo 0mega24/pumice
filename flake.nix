@@ -25,6 +25,18 @@
       url = "github:nvm-sh/nvm/v0.40.1";
       flake = false;
     };
+    asdf-src = {
+      url = "github:asdf-vm/asdf/v0.15.0";
+      flake = false;
+    };
+    sdkman-src = {
+      url = "github:sdkman/sdkman-cli/5.19.0";
+      flake = false;
+    };
+    conda-src = {
+      url = "github:conda/conda/24.11.3";
+      flake = false;
+    };
   };
 
   outputs =
@@ -36,6 +48,9 @@
       smoosh-src,
       oils-src,
       nvm-src,
+      asdf-src,
+      sdkman-src,
+      conda-src,
       ...
     }:
     let
@@ -57,6 +72,7 @@
             || (pkgs.lib.hasInfix "/tests/posix/" path)
             || (pkgs.lib.hasInfix "/tests/l2/" path)
             || (pkgs.lib.hasInfix "/tests/l3/" path)
+            || (pkgs.lib.hasInfix "/tests/compat/" path)
             || (pkgs.lib.hasSuffix ".lua" path);
           name = "source";
         };
@@ -86,6 +102,9 @@
             PUMICE_SMOOSH_TESTS = "${smoosh-src}/tests";
             PUMICE_OILS_TESTS = "${oils-src}/spec";
             PUMICE_NVM = "${nvm-src}";
+            PUMICE_ASDF = "${asdf-src}";
+            PUMICE_SDKMAN = "${sdkman-src}";
+            PUMICE_CONDA = "${conda-src}";
           };
 
           # pkgsCross supplies the C compiler and linker for the musl target.
@@ -128,6 +147,9 @@
                 PUMICE_SMOOSH_TESTS
                 PUMICE_OILS_TESTS
                 PUMICE_NVM
+                PUMICE_ASDF
+                PUMICE_SDKMAN
+                PUMICE_CONDA
                 ;
               meta.mainProgram = "psh";
             }
@@ -191,6 +213,9 @@
                   PUMICE_SMOOSH_TESTS
                   PUMICE_OILS_TESTS
                   PUMICE_NVM
+                  PUMICE_ASDF
+                  PUMICE_SDKMAN
+                  PUMICE_CONDA
                   ;
               }
             );

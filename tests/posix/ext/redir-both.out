@@ -1,0 +1,16 @@
+status 0
+out
+err
+out
+err
+out
+err
+out
+err
+out
+err
+d=[] e=[x]
+noclobber
+failed
+out
+err

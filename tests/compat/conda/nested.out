@@ -1,0 +1,5 @@
+level=2 env=dev prefix=/conda/envs/dev ps1=(dev) $ 
+path=/conda/envs/dev/bin:/conda/condabin:/bin
+level=1 env=base prefix=/conda ps1=(base) $ 
+path=/conda/bin:/conda/condabin:/bin
+level=0 env=unset prefix=unset ps1=$ 

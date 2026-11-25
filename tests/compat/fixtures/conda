@@ -1,0 +1,11 @@
+# The conda hook of conda 24.11.3 with a fake conda program, which prints what `conda shell.posix` prints.
+. "${0%/*}/../fixtures/setup"
+CONDA_ROOT=$HOME/conda
+CONDA_EXE=$CONDA_ROOT/bin/conda
+export CONDA_ROOT CONDA_EXE
+mkdir -p "$CONDA_ROOT/bin" "$CONDA_ROOT/condabin"
+cp "${0%/*}/../fixtures/fake-conda" "$CONDA_EXE"
+PS1='$ '
+. "$PUMICE_CONDA/conda/shell/etc/profile.d/conda.sh"
+show() { echo "level=$CONDA_SHLVL env=${CONDA_DEFAULT_ENV-unset} prefix=$(echo "${CONDA_PREFIX-unset}" | sed "s|$HOME||") ps1=$PS1"; }
+path() { echo "path=$(echo "$PATH" | sed "s|$HOME||g" | cut -d: -f1-3)"; }

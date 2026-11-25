@@ -1500,8 +1500,7 @@ fn git_checkout_completes_the_branches() {
     )]);
 }
 
-/// The completion of nvm v0.40.1, with a fake `nvm` (0019). `sed` changes the two forms that psh
-/// does not have: `&>`, and `==` in `[`.
+/// The completion of nvm v0.40.1, unmodified, with a fake `nvm` (0019).
 #[test]
 fn nvm_completes_its_commands_versions_and_aliases() {
     if std::env::var_os("PUMICE_NVM").is_none() {
@@ -1511,7 +1510,7 @@ fn nvm_completes_its_commands_versions_and_aliases() {
     run_lua_rows(&[(
         "psh.run([[nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$HOME/.nvm\n\
          mkdir -p .nvm/alias/lts; >.nvm/alias/default; >.nvm/alias/lts/argon\n\
-         sed 's/&>/>/; s/ == / = /' \"$PUMICE_NVM/bash_completion\" >nvm-copy; . ./nvm-copy]])",
+         . \"$PUMICE_NVM/bash_completion\"]])",
         &[
             ("", "$ "),
             ("nvm unin\t", "nvm uninstall"),

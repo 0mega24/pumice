@@ -1,6 +1,6 @@
 //! Runs the suite cases that psh passes: the `section/name` lines of `must-pass.txt` in tests/posix
-//! (own), tests/l2 (Oils, split by split.awk into a scratch folder) and tests/l3 (own, zsh). A case
-//! passes as in tests/posix/run.sh.
+//! (own), tests/l2 (Oils, split by split.awk into a scratch folder), tests/l3 (own, zsh) and
+//! tests/compat (nvm, sdkman, conda, asdf). A case passes as in tests/posix/run.sh.
 
 #![cfg(test)]
 
@@ -84,7 +84,7 @@ fn case_folder(dir: &Path, names: &[&str], scratch: &TempDir) -> PathBuf {
 
 #[test]
 fn the_must_pass_cases_pass() {
-    for dir in ["posix", "l2", "l3"] {
+    for dir in ["posix", "l2", "l3", "compat"] {
         must_pass(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests").join(dir));
     }
 }

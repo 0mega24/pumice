@@ -31,17 +31,36 @@ fn escape(s: &[u8], zero_prefix: bool) -> Option<(u8, usize)> {
     }
 }
 
-/// `\xHH` of zsh: the value of one or two hex digits at the start of `s`, and the length of the
-/// escape with its `x`. `None` when there is no digit.
+/// `\xHH` of zsh and bash: the value of one or two hex digits at the start of `s`, and the length
+/// of the escape with its `x`. `None` when there is no digit.
 fn hex(s: &[u8]) -> Option<(u8, usize)> {
     let digits: Vec<u32> = s.iter().take(2).map_while(|b| char::from(*b).to_digit(16)).collect();
     let value = digits.iter().fold(0, |acc, d| acc * 16 + d);
     (!digits.is_empty()).then(|| (u8::try_from(value).unwrap_or(0), digits.len() + 1))
 }
 
+/// `\uHHHH` and `\UHHHHHHHH` of bash: the UTF-8 of the code point that up to `max` hex digits at
+/// the start of `s` give, and the length of the escape with its letter. `None` for no digit or a
+/// value that is no character (bash writes surrogates and larger values as bytes).
+fn unicode(s: &[u8], max: usize) -> Option<(Vec<u8>, usize)> {
+    let digits: Vec<u32> = s.iter().take(max).map_while(|b| char::from(*b).to_digit(16)).collect();
+    let value = digits.iter().fold(0, |acc, d| acc * 16 + d);
+    let found = char::from_u32(value).filter(|_| !digits.is_empty())?;
+    Some((found.to_string().into_bytes(), digits.len() + 1))
+}
+
+/// The escapes that `echo` and `%b` read: `Dash` is XSI, `Zsh` adds `\e` and `\x`, `Bash` (`echo -e`)
+/// adds those and `\u` and `\U`, and takes `\0nnn` as octal but `\1` to `\7` as text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Style {
+    Dash,
+    Zsh,
+    Bash,
+}
+
 /// Appends `text` with its escapes made, as `echo` and `%b` read them. Gives true at `\c`, which
 /// ends all output.
-pub(super) fn unescape(text: &[u8], out: &mut Vec<u8>, zsh: bool) -> bool {
+pub(super) fn unescape(text: &[u8], out: &mut Vec<u8>, style: Style) -> bool {
     let mut at = 0;
     while let Some(&byte) = text.get(at) {
         at += 1;
@@ -53,14 +72,18 @@ pub(super) fn unescape(text: &[u8], out: &mut Vec<u8>, zsh: bool) -> bool {
         if rest.first() == Some(&b'c') {
             return true;
         }
+        let tail = rest.get(1..).unwrap_or_default();
         let found = match rest.first() {
-            Some(b'e' | b'E') if zsh => Some((27, 1)),
-            Some(b'x') if zsh => hex(rest.get(1..).unwrap_or_default()),
-            _ => escape(rest, !zsh),
+            Some(b'e' | b'E') if style != Style::Dash => Some((vec![27], 1)),
+            Some(b'x') if style != Style::Dash => hex(tail).map(|(value, len)| (vec![value], len)),
+            Some(b'u') if style == Style::Bash => unicode(tail, 4),
+            Some(b'U') if style == Style::Bash => unicode(tail, 8),
+            Some(b'1'..=b'7') if style == Style::Bash => None,
+            _ => escape(rest, style != Style::Zsh).map(|(value, len)| (vec![value], len)),
         };
         match found {
-            Some((value, len)) => {
-                out.push(value);
+            Some((bytes, len)) => {
+                out.extend(bytes);
                 at += len;
             }
             None => out.push(b'\\'),
@@ -69,19 +92,40 @@ pub(super) fn unescape(text: &[u8], out: &mut Vec<u8>, zsh: bool) -> bool {
     false
 }
 
-/// `echo [-n] [string...]`: only `-n` as the first argument is an option.
-pub(super) fn echo(src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
-    let (newline, strings) = match args.split_first() {
+/// `echo [-n] [string...]`: only `-n` as the first argument is an option. Outside posix mode `-e`,
+/// `-E` and the joined forms are options too, as in bash (0035); `-E` keeps backslashes.
+pub(super) fn echo(src: &str, offset: usize, args: &[Vec<u8>], posix: bool) -> u8 {
+    let (mut newline, mut strings) = match args.split_first() {
         Some((first, rest)) if first == b"-n" => (false, rest),
         _ => (true, args),
     };
+    let mut style = Some(Style::Dash);
+    while !posix && let Some((word, rest)) = strings.split_first() {
+        let flags = word.strip_prefix(b"-").unwrap_or_default();
+        // `-n` alone first is text here, as in dash; after `-e` or `-E` it is an option.
+        let known = !flags.is_empty() && flags.iter().all(|c| b"neE".contains(c));
+        if !known || (style == Some(Style::Dash) && !flags.iter().any(|c| b"eE".contains(c))) {
+            break;
+        }
+        newline &= !flags.contains(&b'n');
+        style = match flags.iter().rfind(|c| b"eE".contains(c)) {
+            Some(b'e') => Some(Style::Bash),
+            Some(_) => None,
+            None => style,
+        };
+        strings = rest;
+    }
     let mut out = Vec::new();
     for (index, string) in strings.iter().enumerate() {
         if index > 0 {
             out.push(b' ');
         }
-        if unescape(string, &mut out, false) {
-            return write_out(src, offset, "echo", &out);
+        match style {
+            Some(style) if unescape(string, &mut out, style) => {
+                return write_out(src, offset, "echo", &out);
+            }
+            Some(_) => {}
+            None => out.extend_from_slice(string),
         }
     }
     if newline {
@@ -366,7 +410,7 @@ fn convert(spec: &Spec, args: &[Vec<u8>], used: &mut usize, done: &mut Rendered)
         b's' => arg,
         b'b' => {
             let mut text = Vec::new();
-            stop = unescape(&arg, &mut text, false);
+            stop = unescape(&arg, &mut text, Style::Dash);
             text
         }
         _ => {
