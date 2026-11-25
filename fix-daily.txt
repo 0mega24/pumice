@@ -636,11 +636,11 @@ exec
 caseglob
 histignoredups
 histignorespace
+appendhistory
+incappendhistory
+sharehistory
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 >x
-
-
-
 
 
 
@@ -659,11 +659,11 @@ exec
 caseglob
 histignoredups
 histignorespace
+appendhistory
+incappendhistory
+sharehistory
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
->x
-
-
-
+>xunsetopt sharehistory
 
 
 
@@ -682,12 +682,104 @@ exec
 caseglob
 histignoredups
 histignorespace
+appendhistory
+incappendhistory
+sharehistory
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+>xunsetopt sharehistory
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1=$(printf "%$(tput cols)s\n> " | tr ' ' x)
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+>xtype -a sh
+sh is /run/current-system/sw/bin/sh
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+>xsetopt SHARE_HISTORY HIST_IGNORE_DUPS; setopt
+unset
+glob
+clobber
+exec
+caseglob
+histignoredups
+histignorespace
+appendhistory
+incappendhistory
+sharehistory
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+>xunsetopt sharehistory
+psh: line 4: unsetopt: sharehistory: always on in psh
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 >x
->
-
-
-
-
-
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1=$(printf "%$(tput cols)s\n> " | tr ' ' x)
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+>xtype -a sh
+sh is /run/current-system/sw/bin/sh
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+>xsetopt SHARE_HISTORY HIST_IGNORE_DUPS; setopt
+unset
+glob
+clobber
+exec
+caseglob
+histignoredups
+histignorespace
+appendhistory
+incappendhistory
+sharehistory
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+>xunsetopt sharehistory
+psh: line 4: unsetopt: sharehistory: always on in psh
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+>x
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1=$(printf "%$(tput cols)s\n> " | tr ' ' x)
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+>xtype -a sh
+sh is /run/current-system/sw/bin/sh
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+>xsetopt SHARE_HISTORY HIST_IGNORE_DUPS; setopt
+unset
+glob
+clobber
+exec
+caseglob
+histignoredups
+histignorespace
+appendhistory
+incappendhistory
+sharehistory
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+>xunsetopt sharehistory
+psh: line 4: unsetopt: sharehistory: always on in psh
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+>x
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1=$(printf "%$(tput cols)s\n> " | tr ' ' x)
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+>xtype -a sh
+sh is /run/current-system/sw/bin/sh
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+>xsetopt SHARE_HISTORY HIST_IGNORE_DUPS; setopt
+unset
+glob
+clobber
+exec
+caseglob
+histignoredups
+histignorespace
+appendhistory
+incappendhistory
+sharehistory
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+>xunsetopt sharehistory
+psh: line 4: unsetopt: sharehistory: always on in psh
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+>x
 ────────────────────────────────────────────────────────────────────────────────
