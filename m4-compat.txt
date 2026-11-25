@@ -258,7 +258,7 @@
 p -d)" && export TMP=$PWD && for f in sdkman conda; do sed "s|\${0%/\
 *}|$R/tests/compat/nvm|g" $R/tests/compat/fixtures/$f >$f.sh; done &&
  printf '%s\\n' 'nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NV
-M_DIR=$PWD/nvm; mkdir -p nvm/alias' >fake.sh && clea
+M_DIR=$PWD/nvm; mkdir -p nvm/alias' >fake.sh && clear
 
 
 
@@ -510,7 +510,7 @@ psh> . ./fake.sh
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
 psh> . ./fake.sh
-
+psh>
 
 
 
@@ -603,7 +603,7 @@ psh> . "$PUMICE_NVM/bash_completion"
 $ PS1='psh> '
 psh> . ./fake.sh
 psh> . "$PUMICE_NVM/bash_completion"
-psh>
+
 
 
 
@@ -1117,7 +1117,7 @@ Using:
 java: 17.0.1-tem
 psh> . ./conda.sh 2>/dev/null
 $ conda activate
-
+(base) $
 
 
 
@@ -1399,8 +1399,8 @@ e
 (base) $ [ a == a ] && echo same
 same
 (base) $ psh --posix -c 'echo -e x'
--e x
-(base) $
+
+
 
 
 ────────────────────────────────────────────────────────────────────────────────
@@ -1540,7 +1540,7 @@ same
 -e x
 (base) $ echo -e '\e[31mred\e[0m'
 red
-(base) $ echo end
+(base) $
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1563,97 +1563,5 @@ same
 -e x
 (base) $ echo -e '\e[31mred\e[0m'
 red
-(base) $ echo end
-────────────────────────────────────────────────────────────────────────────────
-\[\]> \[\]env -u PS1 psh
-$ PS1='psh> '
-psh> . ./fake.sh
-psh> . "$PUMICE_NVM/bash_completion"
-psh> . ./sdkman.sh
-psh> sdk current
-
-Using:
-
-java: 17.0.1-tem
-psh> . ./conda.sh 2>/dev/null
-$ conda activate
-(base) $ { echo o; echo e >&2; } &>both; cat both
-o
-e
-(base) $ [ a == a ] && echo same
-same
-(base) $ psh --posix -c 'echo -e x'
--e x
-(base) $ echo -e '\e[31mred\e[0m'
-red
-(base) $ echo end
-────────────────────────────────────────────────────────────────────────────────
-\[\]> \[\]env -u PS1 psh
-$ PS1='psh> '
-psh> . ./fake.sh
-psh> . "$PUMICE_NVM/bash_completion"
-psh> . ./sdkman.sh
-psh> sdk current
-
-Using:
-
-java: 17.0.1-tem
-psh> . ./conda.sh 2>/dev/null
-$ conda activate
-(base) $ { echo o; echo e >&2; } &>both; cat both
-o
-e
-(base) $ [ a == a ] && echo same
-same
-(base) $ psh --posix -c 'echo -e x'
--e x
-(base) $ echo -e '\e[31mred\e[0m'
-red
-(base) $ echo end
-────────────────────────────────────────────────────────────────────────────────
-\[\]> \[\]env -u PS1 psh
-$ PS1='psh> '
-psh> . ./fake.sh
-psh> . "$PUMICE_NVM/bash_completion"
-psh> . ./sdkman.sh
-psh> sdk current
-
-Using:
-
-java: 17.0.1-tem
-psh> . ./conda.sh 2>/dev/null
-$ conda activate
-(base) $ { echo o; echo e >&2; } &>both; cat both
-o
-e
-(base) $ [ a == a ] && echo same
-same
-(base) $ psh --posix -c 'echo -e x'
--e x
-(base) $ echo -e '\e[31mred\e[0m'
-red
-(base) $ echo end
-────────────────────────────────────────────────────────────────────────────────
-\[\]> \[\]env -u PS1 psh
-$ PS1='psh> '
-psh> . ./fake.sh
-psh> . "$PUMICE_NVM/bash_completion"
-psh> . ./sdkman.sh
-psh> sdk current
-
-Using:
-
-java: 17.0.1-tem
-psh> . ./conda.sh 2>/dev/null
-$ conda activate
-(base) $ { echo o; echo e >&2; } &>both; cat both
-o
-e
-(base) $ [ a == a ] && echo same
-same
-(base) $ psh --posix -c 'echo -e x'
--e x
-(base) $ echo -e '\e[31mred\e[0m'
-red
-(base) $ echo end
+(base) $
 ────────────────────────────────────────────────────────────────────────────────
