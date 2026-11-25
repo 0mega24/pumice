@@ -6,17 +6,8 @@ use std::path::Path;
 
 use super::{dirstack, options, write_out};
 use crate::lua;
-use crate::shell::{Exec, Flow, Shell, report};
+use crate::shell::{Exec, Shell, report};
 use crate::sys;
-
-/// What `go` does with the old folder.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum Push {
-    Never,
-    /// Only when the folder changed (`AUTO_PUSHD`).
-    IfMoved,
-    Always,
-}
 
 /// How `go` changes the folder: for which command, with which letter and which status on failure.
 #[derive(Clone, Copy)]
@@ -25,7 +16,6 @@ pub(super) struct Go {
     pub(super) fail: u8,
     pub(super) physical: bool,
     pub(super) print_new: bool,
-    pub(super) push: Push,
 }
 
 /// The logical current folder: `PWD` when it is a path, else the one that `getcwd` gives.
@@ -38,14 +28,15 @@ pub(super) fn current(sh: &Shell) -> Vec<u8> {
 /// that does not start with `/`, `.` or `..` is searched in the folders of `CDPATH` first. `-N` and
 /// `+N` are entries of the directory stack; `~N` that no folder has as a name is one too.
 pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
-    if let Some(index) = dirstack::entry_arg(sh, args) {
+    if let Some(index) = dirstack::entry_arg(sh, args, true) {
         return dirstack::cd_entry(sh, src, offset, index, args);
     }
     let Some((letters, operands)) = options(src, offset, "cd", args, b"LPe") else {
         return Ok(2);
     };
     let var = |name: &[u8]| sh.var(name).unwrap_or_default().to_vec();
-    let mut dest = operands.first().cloned().unwrap_or_else(|| var(b"HOME"));
+    let operand = operands.first().map(|operand| dirstack::tilde_operand(sh, operand.clone()));
+    let mut dest = operand.unwrap_or_else(|| var(b"HOME"));
     let print_new = dest == b"-";
     if print_new {
         dest = var(b"OLDPWD");
@@ -58,23 +49,70 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
     if dest.is_empty() {
         dest = b".".to_vec();
     }
-    let dest = dirstack::tilde_operand(sh, dest);
-    let push = if sh.options.autopushd && !sh.options.posix { Push::IfMoved } else { Push::Never };
-    let go_args =
-        Go { name: "cd", fail: 2, physical: letters.last() == Some(&b'P'), print_new, push };
-    go(sh, src, offset, &dest, go_args).map(|(status, _)| status)
+    let go_args = Go { name: "cd", fail: 2, physical: letters.last() == Some(&b'P'), print_new };
+    let autopushd = sh.options.autopushd && !sh.options.posix;
+    go(sh, src, offset, &dest, go_args, |sh, old| {
+        if autopushd && current(sh) != old {
+            dirstack::push_dir(sh, old);
+        }
+    })
 }
 
 /// Changes the folder to `dest`, as `cd` does it: `CDPATH`, `PWD`, `OLDPWD`, the `cd` hook and the
-/// errors have one source. Gives the status and whether the folder changed; a failure leaves the
-/// directory stack as it was.
+/// errors have one source. `commit` gets the old folder and runs, before the hook, only when the
+/// whole change worked, so a failure leaves the directory stack as it was.
 pub(super) fn go(
     sh: &mut Shell,
     src: &str,
     offset: usize,
     dest: &[u8],
-    Go { name, fail, physical, print_new, push }: Go,
-) -> Result<(u8, bool), Flow> {
+    Go { name, fail, physical, print_new }: Go,
+    commit: impl FnOnce(&mut Shell, Vec<u8>),
+) -> Exec {
+    let candidates = candidates(sh, dest);
+    // PWD is the logical folder, and after a link it differs from the physical one.
+    let before = current(sh);
+    let entered = candidates.into_iter().find_map(|(path, from_cdpath)| {
+        // With -L dash goes to the logical path, which can differ from the path that `..` gives
+        // after a link.
+        let target = if physical { Some(path) } else { logical(&before, &path) }?;
+        let folder = Path::new(OsStr::from_bytes(&target));
+        sys::chdir(folder).then_some((target, from_cdpath))
+    });
+    let Some((target, from_cdpath)) = entered else {
+        report(src, offset, format_args!("{name}: can't cd to {}", String::from_utf8_lossy(dest)));
+        return Ok(fail);
+    };
+    let new = if physical { sys::cwd().unwrap_or(target) } else { target };
+    let status = if print_new || from_cdpath {
+        write_out(src, offset, name, &[&new[..], b"\n"].concat())
+    } else {
+        0
+    };
+    let old = before.clone();
+    // A read-only `PWD` or `OLDPWD` makes `cd` fail (XBD 8.1).
+    let (mut status, mut worked) = (status, true);
+    for (var, value) in [(&b"OLDPWD"[..], before), (b"PWD", new)] {
+        if !set_exported(sh, var, value) {
+            let var = String::from_utf8_lossy(var);
+            report(src, offset, format_args!("{name}: {var}: is read only"));
+            (status, worked) = (1, false);
+        }
+    }
+    if worked {
+        commit(sh, old);
+    }
+    let (was, now) = (sh.var(b"OLDPWD"), sh.var(b"PWD"));
+    let dirs = (
+        String::from_utf8_lossy(was.unwrap_or_default()).into_owned(),
+        String::from_utf8_lossy(now.unwrap_or_default()).into_owned(),
+    );
+    lua::fire(sh, "cd", dirs)?;
+    Ok(status)
+}
+
+/// The paths that `cd dest` tries in order, each with whether it came from `CDPATH`.
+pub(super) fn candidates(sh: &Shell, dest: &[u8]) -> Vec<(Vec<u8>, bool)> {
     let rooted = dest.starts_with(b"/")
         || [&b"."[..], b"..", b"./", b"../"]
             .iter()
@@ -90,50 +128,7 @@ pub(super) fn go(
         }
     }
     candidates.push((dest.to_vec(), false));
-    // PWD is the logical folder, and after a link it differs from the physical one.
-    let before = current(sh);
-    let entered = candidates.into_iter().find_map(|(path, from_cdpath)| {
-        // With -L dash goes to the logical path, which can differ from the path that `..` gives
-        // after a link.
-        let target = if physical { Some(path) } else { logical(&before, &path) }?;
-        let folder = Path::new(OsStr::from_bytes(&target));
-        sys::chdir(folder).then_some((target, from_cdpath))
-    });
-    let Some((target, from_cdpath)) = entered else {
-        report(src, offset, format_args!("{name}: can't cd to {}", String::from_utf8_lossy(dest)));
-        return Ok((fail, false));
-    };
-    let new = if physical { sys::cwd().unwrap_or(target) } else { target };
-    let status = if print_new || from_cdpath {
-        write_out(src, offset, name, &[&new[..], b"\n"].concat())
-    } else {
-        0
-    };
-    let pushed = match push {
-        Push::Always => true,
-        Push::IfMoved => new != before,
-        Push::Never => false,
-    };
-    let pushed = pushed.then(|| before.clone());
-    // A read-only `PWD` or `OLDPWD` makes `cd` fail (XBD 8.1).
-    let mut status = status;
-    for (var, value) in [(&b"OLDPWD"[..], before), (b"PWD", new)] {
-        if !set_exported(sh, var, value) {
-            let var = String::from_utf8_lossy(var);
-            report(src, offset, format_args!("{name}: {var}: is read only"));
-            status = 1;
-        }
-    }
-    if let Some(old) = pushed {
-        dirstack::push_dir(sh, old);
-    }
-    let (was, now) = (sh.var(b"OLDPWD"), sh.var(b"PWD"));
-    let dirs = (
-        String::from_utf8_lossy(was.unwrap_or_default()).into_owned(),
-        String::from_utf8_lossy(now.unwrap_or_default()).into_owned(),
-    );
-    lua::fire(sh, "cd", dirs)?;
-    Ok((status, true))
+    candidates
 }
 
 /// Sets and exports `name`. False when the variable is read only.

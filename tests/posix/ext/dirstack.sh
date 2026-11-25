@@ -13,7 +13,7 @@ setup
 (readonly OLDPWD; popd; echo $?; st)
 # A folder that the search finds (also in CDPATH) wins over `cd +N`; `pushd +N` is always the stack.
 (CDPATH=$base/s; cd +1 >/dev/null; rel; st)
-(pushd +1; rel; st)
+(pushd +1 >/dev/null; rel; st)
 # Only an operand that is exactly ~ and digits is a stack entry or a named directory.
 cd "$base"
 (HOME='~x'; cd; echo $?)
@@ -25,7 +25,8 @@ cd "$base"
 cd "$base"; dirs -c
 (pushd ''; echo $?; st)
 cd p; cd ..
-(pushd - | sed "s|$base|B|"; rel; st)
+(pushd - | sed "s|$base|B|g")
+(pushd - >/dev/null; rel; st)
 setup
 (popd '~1'; echo $?)
 (dirs word; echo $?)
