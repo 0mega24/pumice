@@ -291,10 +291,8 @@ builtin-completion/007
 builtin-completion/009
 builtin-completion/011
 builtin-completion/012
-builtin-completion/013
 builtin-completion/014
 builtin-completion/015
-builtin-completion/016
 builtin-completion/017
 builtin-completion/018
 builtin-completion/019
