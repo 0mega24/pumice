@@ -217,6 +217,8 @@ fn layout(
 ) -> Frame {
     let mut rows = vec![String::new()];
     let (mut col, mut at, mut span) = (0, (0, 0), 0);
+    // The row was just started because the one before it is full: a newline now ends that row.
+    let mut wrapped = false;
     // The color that is on in the last row.
     let mut paint = "";
     let chars = escapes(prompt)
@@ -249,7 +251,10 @@ fn layout(
         let Some(row) = rows.last_mut() else { break };
         match c {
             '\n' => {
-                next_row(&mut rows, &mut paint);
+                if !wrapped {
+                    next_row(&mut rows, &mut paint);
+                }
+                wrapped = false;
                 col = 0;
             }
             // A control character that is not in an escape sequence has no shape.
@@ -266,11 +271,13 @@ fn layout(
                     row.push(c);
                 }
                 col += cols;
+                wrapped = false;
             }
         }
         if col >= width {
             next_row(&mut rows, &mut paint);
             col = 0;
+            wrapped = true;
         }
     }
     if cursor == line.len() && hint.is_empty() {
@@ -423,6 +430,24 @@ pub(crate) fn write_err(bytes: &[u8]) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A row that is full and then a newline is one row break, in the prompt and in the line.
+    #[test]
+    fn a_full_row_and_a_newline_make_one_break() {
+        let theme = Theme::default();
+        // (prompt, line, rows)
+        let cases = [
+            ("xxxx\n", "", 2),
+            ("xxx\n", "", 2),
+            ("xxxxx\n", "", 3),
+            ("$ ", "xx\nb", 2),
+            ("$ ", "xx\n\nb", 3),
+        ];
+        for (prompt, line, rows) in cases {
+            let frame = layout((((prompt), ""), line, ""), line.len(), 4, (&[], &theme));
+            assert_eq!(frame.rows.len(), rows, "{prompt:?} {line:?}: {:?}", frame.rows);
+        }
+    }
 
     /// 0017: a key press on a buffer of 1,000 characters redraws in less than 16 ms.
     #[test]
