@@ -20,7 +20,7 @@ Three levels, built in this order:
 Rules:
 
 - An L2 or L3 feature must not change the result of a valid POSIX script. The exceptions are `|>` (0004)
-  and, on by default, brace expansion and `**` (0034).
+  and, on by default, brace expansion and `**` (0034) and `&>` (0035).
 - L1 includes the POSIX.1-2024 additions to chapter 2, for example `$'..'` (2.2.4) and the `;&` case
   terminator (2.9.4.3). dash does not have them, so their expected output comes from yash.
 - `--posix` (also `set -o posix`, and psh run as `sh`) turns off L2, L3 and `|>`.
