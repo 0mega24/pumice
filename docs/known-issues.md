@@ -16,3 +16,4 @@ Gotchas and open problems. Remove an entry when it is fixed.
 - A script (file, `-c` or standard input) that is not valid UTF-8 is rejected, because `psh-syntax` takes
   `&str`.
 - Run `make posix-record` on dev-02 only. The smoosh test `semantics.errexit.carryover` needs `/bin/echo`: a host with it (the laptop) writes a different `tests/posix/smoosh-ref.txt`.
+- `setopt HIST_REDUCE_BLANKS` is accepted and does nothing (psh-2fa). `unsetopt` of `APPEND_HISTORY`, `INC_APPEND_HISTORY` or `SHARE_HISTORY` is an error: psh always has them (0011).

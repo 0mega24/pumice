@@ -1225,6 +1225,11 @@ const COMPLETION_ROWS: &[Row] = &[
             ("\x15echo \t", "30"),
             ("\r", "\x1b[J"),
             ("", "\r\n\r\n$ "),
+            // A late answer of the terminal to the kitty query is not a key: the menu stays open.
+            ("echo \t", "\r\n10  20  30"),
+            ("\t", "\x1b[7m10\x1b[0m"),
+            ("\x1b[?0u\r", "$ echo 10\x1b[J"),
+            ("\r", "\r\n10\r\n"),
         ],
         0,
     ),
@@ -2048,7 +2053,7 @@ fn integration_dir(config: &str) -> TempDir {
     let scripts = [
         (
             "bin/starship",
-            r#"case "$*" in *--right*) echo "$*" >"$HOME/right.log"; echo R;; *) echo "S[$*]";; esac"#,
+            r#"echo "$STARSHIP_SHELL" >"$HOME/shell.log"; case "$*" in *--right*) echo "$*" >"$HOME/right.log"; echo R;; *) echo "S[$*]";; esac"#,
         ),
         (
             "bin/zoxide",
@@ -2098,6 +2103,8 @@ const INTEGRATION_ROWS: &[(&str, &[(&str, &str)])] = &[
             ("false\r", "S[prompt --status=1 --cmd-duration="),
             ("sleep 1\r", "--status=0 --cmd-duration=1"),
             ("sleep 9 &\r", "--jobs=1"),
+            // Custom modules run with this program: `psh` may not be on the PATH.
+            ("cat shell.log\r", "\r\nsh\r\n"),
         ],
     ),
     (
@@ -2478,6 +2485,31 @@ fn kitty_keys_decode_to_the_keys_of_the_tables() {
             type_(&mut pty, keys, want);
         }
         assert_eq!(pty.finish(), 0);
+    }
+}
+
+/// A terminal that has no kitty protocol answers `CSI c` only. That ends the wait; a key typed in the
+/// wait is the first key of the line; an answer after the wait is not a key.
+#[test]
+fn a_terminal_that_answers_only_device_attributes_is_not_waited_for() {
+    let dir = TempDir::new();
+    let mut pty = Pty::start_as(&dir, PSH, &[("TERM", "xterm")]);
+    type_(&mut pty, "", "\x1b[?u\x1b[c");
+    type_(&mut pty, "echo a\x1b[?62;4cb\r", "ab\r\n");
+    type_(&mut pty, "\x1b[?62;4cecho c\r", "\x1b]133;C\x07c\r\n");
+    assert_eq!(pty.finish(), 0);
+    // Keys typed in the wait are the first keys of the next lines too; an answer that is not complete
+    // does not hold the prompt.
+    let rows = [
+        ("echo ONE\recho TWO\r\x1b[?62;4c", "\x1b]133;C\x07TWO\r\n"),
+        ("\x03echo TWO\r\x1b[?62;4c", "\x1b]133;C\x07TWO\r\n"),
+        ("\x1b[?62", "$ "),
+    ];
+    for (keys, want) in rows {
+        let mut fresh = Pty::start_as(&dir, PSH, &[("TERM", "xterm")]);
+        type_(&mut fresh, "", "\x1b[?u\x1b[c");
+        type_(&mut fresh, keys, want);
+        assert_eq!(fresh.finish(), 0);
     }
 }
 

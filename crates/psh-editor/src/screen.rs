@@ -217,6 +217,8 @@ fn layout(
 ) -> Frame {
     let mut rows = vec![String::new()];
     let (mut col, mut at, mut span) = (0, (0, 0), 0);
+    // The row was just started because the one before it is full: a newline now ends that row.
+    let mut wrapped = false;
     // The color that is on in the last row.
     let mut paint = "";
     let chars = escapes(prompt)
@@ -246,10 +248,20 @@ fn layout(
             }
             None => "",
         };
+        // A mark that takes no column goes on the row that is full, not on the row after it.
+        if wrapped && !hidden && c.width() == Some(0) {
+            if let Some(full) = rows.len().checked_sub(2).and_then(|n| rows.get_mut(n)) {
+                full.push(c);
+            }
+            continue;
+        }
         let Some(row) = rows.last_mut() else { break };
         match c {
             '\n' => {
-                next_row(&mut rows, &mut paint);
+                if !wrapped {
+                    next_row(&mut rows, &mut paint);
+                }
+                wrapped = false;
                 col = 0;
             }
             // A control character that is not in an escape sequence has no shape.
@@ -266,11 +278,14 @@ fn layout(
                     row.push(c);
                 }
                 col += cols;
+                // A hidden escape or a mark leaves the row as it is: a newline still ends it.
+                wrapped &= cols == 0;
             }
         }
         if col >= width {
             next_row(&mut rows, &mut paint);
             col = 0;
+            wrapped = true;
         }
     }
     if cursor == line.len() && hint.is_empty() {
@@ -423,6 +438,31 @@ pub(crate) fn write_err(bytes: &[u8]) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A row that is full and then a newline is one row break, in the prompt and in the line.
+    #[test]
+    fn a_full_row_and_a_newline_make_one_break() {
+        let theme = Theme::default();
+        // (prompt, line, rows)
+        let cases = [
+            ("xxxx\n", "", 2),
+            ("xxx\n", "", 2),
+            ("xxxxx\n", "", 3),
+            ("$ ", "xx\nb", 2),
+            ("$ ", "xx\n\nb", 3),
+            // An escape, a mark that takes no column, and a wide character that fills the row.
+            ("\x1b[0mxxxx\x1b[0m\n", "", 2),
+            ("xxxx\u{301}\n", "", 2),
+            ("xx\u{65e5}\n", "", 2),
+        ];
+        for (prompt, line, rows) in cases {
+            let colored = [(0..line.len(), Style::Command)];
+            let frame = layout(((prompt, ""), line, ""), line.len(), 4, (&colored, &theme));
+            assert_eq!(frame.rows.len(), rows, "{prompt:?} {line:?}: {:?}", frame.rows);
+            // The mark stays on the full row.
+            assert!(!frame.rows[1..].iter().any(|row| row.contains('\u{301}')), "{:?}", frame.rows);
+        }
+    }
 
     /// 0017: a key press on a buffer of 1,000 characters redraws in less than 16 ms.
     #[test]

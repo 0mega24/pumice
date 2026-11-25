@@ -9,7 +9,7 @@ mod vi;
 use std::io;
 use std::ops::Range;
 use std::os::fd::{AsFd, BorrowedFd};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use nix::sys::termios::{
@@ -122,6 +122,7 @@ struct Session<'a> {
     host: &'a mut dyn Host,
     styled: bool,
     kitty: bool,
+    typed: &'a mut Vec<Key>,
 }
 
 impl Session<'_> {
@@ -172,6 +173,10 @@ pub struct Editor {
     /// Whether the terminal has the kitty keyboard protocol; `None` until the first prompt asks.
     kitty: Option<bool>,
 
+    /// Keys typed while the terminal was asked for the protocol, the last one first: the next
+    /// reads take them.
+    typed: Vec<Key>,
+
     /// What the vi commands repeat on a later line.
     vi: Vi,
 }
@@ -198,10 +203,14 @@ impl Editor {
             kitty
         } else {
             let _raw = Raw::enter(false)?;
-            *self.kitty.insert(styled && query_kitty()?)
+            let (kitty, keys) = if styled { query_kitty()? } else { (false, Vec::new()) };
+            // shortcut: a key that a foreground command should read is read here, so a command that
+            // starts before the editor has read its keys never gets them; fix with a tty push-back.
+            self.typed = keys;
+            *self.kitty.insert(kitty)
         };
-        let mut session = Session { history, keymap, host, styled, kitty };
-        let Self { kill, vi, .. } = self;
+        let Self { kill, vi, typed, .. } = self;
+        let mut session = Session { history, keymap, host, styled, kitty, typed };
         let (mut line, mut cursor) = (String::new(), 0);
         loop {
             // The prompt goes out in raw mode: a key typed after it is never echoed or taken by
@@ -722,6 +731,7 @@ impl Drop for Signals {
 }
 
 /// A key as the terminal sends it.
+#[derive(Debug)]
 enum Key {
     /// Characters to insert.
     Text(String),
@@ -743,6 +753,9 @@ fn next_key(
     line: &str,
     cursor: usize,
 ) -> io::Result<Key> {
+    if let Some(key) = session.typed.pop() {
+        return Ok(key);
+    }
     let pipe = screen::wake_fd().ok_or_else(|| io::Error::other("the wake-up pipe is not set"))?;
     loop {
         if screen::take_resize() {
@@ -771,18 +784,51 @@ fn next_key(
                 return Err(io::ErrorKind::Interrupted.into());
             }
         } else if key {
-            return read_key();
+            let read = read_key(None)?;
+            // An answer of the terminal to `query_kitty` that came after its wait is not a key.
+            if answer(&read).is_none() {
+                return Ok(read);
+            }
         }
     }
 }
 
-/// Asks the terminal for the kitty keyboard flags (`CSI ? u`). Only a terminal that has the
-/// protocol answers. A key typed in the wait is taken for the answer: shortcut, it is lost, and
-/// only at the first prompt.
-fn query_kitty() -> io::Result<bool> {
-    screen::write_err(b"\x1b[?u")?;
-    Ok(poll_stdin(ESC_WAIT)?
-        && matches!(read_key()?, Key::Seq(key) if key.starts_with(b"\x1b[?") && key.ends_with(b"u")))
+/// The final byte of `key` when it is an answer of the terminal (`CSI ? ... final`), complete or not.
+fn answer(key: &Key) -> Option<u8> {
+    match key {
+        Key::Seq(bytes) if bytes.starts_with(b"\x1b[?") => bytes.last().copied(),
+        Key::Text(_) | Key::Seq(_) => None,
+    }
+}
+
+/// Asks the terminal for the kitty keyboard flags (`CSI ? u`), then for its device attributes
+/// (`CSI c`), which every common terminal answers: the answer of `CSI c` ends the wait, so a
+/// terminal without the protocol costs no time. The whole query has `ESC_WAIT` ms, for a terminal
+/// that answers nothing or part of an answer. Gives whether the protocol answered, and the keys
+/// typed in the wait, the last first.
+fn query_kitty() -> io::Result<(bool, Vec<Key>)> {
+    screen::write_err(b"\x1b[?u\x1b[c")?;
+    let deadline = Instant::now() + Duration::from_millis(ESC_WAIT.into());
+    let (mut kitty, mut typed) = (false, Vec::new());
+    while Instant::now() < deadline && poll_stdin(wait_ms(Some(deadline)))? {
+        let key = read_key(Some(deadline))?;
+        match answer(&key) {
+            Some(b'c') => break,
+            Some(b'u') => kitty = true,
+            Some(_) => {}
+            None => typed.push(key),
+        }
+    }
+    typed.reverse();
+    Ok((kitty, typed))
+}
+
+/// The milliseconds to wait for a byte: `ESC_WAIT`, or what is left until `deadline`.
+fn wait_ms(deadline: Option<Instant>) -> u8 {
+    deadline.map_or(ESC_WAIT, |at| {
+        u8::try_from(at.saturating_duration_since(Instant::now()).as_millis())
+            .map_or(ESC_WAIT, |ms| ms.min(ESC_WAIT))
+    })
 }
 
 /// Turns the kitty key `CSI code ; mods u` into the key that the legacy encoding gives, so that
@@ -813,8 +859,8 @@ fn kitty_key(seq: &[u8]) -> Option<Key> {
     Some(Key::Seq(bytes))
 }
 
-/// Reads the bytes of one key.
-fn read_key() -> io::Result<Key> {
+/// Reads the bytes of one key. After `deadline`, a sequence that is not complete is the key as it is.
+fn read_key(deadline: Option<Instant>) -> io::Result<Key> {
     let lead = read_byte()?;
     if lead != 0x1b {
         return Ok(match lead {
@@ -824,13 +870,16 @@ fn read_key() -> io::Result<Key> {
     }
     let mut key = vec![lead];
     // ESC alone is the key; Alt and the sequences of arrows send the next byte at once.
-    if !poll_stdin(ESC_WAIT)? {
+    if !poll_stdin(wait_ms(deadline))? {
         return Ok(Key::Seq(key));
     }
     key.push(read_byte()?);
     if matches!(key.last(), Some(b'[' | b'O')) {
         // The parameters, then the final byte.
         loop {
+            if deadline.is_some() && !poll_stdin(wait_ms(deadline))? {
+                return Ok(Key::Seq(key));
+            }
             let byte = read_byte()?;
             key.push(byte);
             if (0x40..=0x7e).contains(&byte) {

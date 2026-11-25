@@ -468,7 +468,7 @@ fn command(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     if letters.iter().any(|letter| matches!(letter, b'v' | b'V')) {
         let verbose = letters.contains(&b'V');
         let (text, status) =
-            search::describe(sh, std::slice::from_ref(name), verbose, default_path);
+            search::describe(sh, std::slice::from_ref(name), (verbose, false), default_path);
         return Ok(status.max(write_out(src, offset, "command", &text)));
     }
     if let Some(builtin) = Builtin::find_in(sh, name) {

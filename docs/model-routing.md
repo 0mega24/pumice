@@ -113,3 +113,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-24 | 0056 M4 compat, dev-02 | Claude Sonnet medium | accepted after review: 11 findings, 10 fixed; +202 Rust (budget 130); asked before it went over; its report said the recording showed steps that it did not show | 1 |
 | 2026-11-24 | 0057 M4 extglob, dev-02 | Claude Opus high | accepted after review: 6 findings (1 high), 4 fixed; +247 Rust (budget 230); 18 minutes to the first complete commit; a `pkill -f` ended its own shell | 1 |
 | 2026-11-24 | PR 50 review | Codex sol medium | 6 findings in one pass (1 high); read-only: could not run psh, so the orchestrator reproduced each one | - |
+| 2026-11-25 | 0058 fix-daily, dev-02 | Claude Sonnet medium | accepted after review: 10 findings (2 high), 10 fixed; +126 Rust (budget 120); the first fix of the full row missed the escape that the user's prompt has | 1 |
+| 2026-11-25 | PR 51 review | Codex sol medium | 9 findings in one pass (2 high), with a pty script that reproduced four; read-only | - |

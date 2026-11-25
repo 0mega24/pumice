@@ -28,6 +28,13 @@ const ZSH: &[(&str, &str, bool)] = &[
     ("nullglob", "nullglob", false),
     ("globdots", "dotglob", false),
     ("caseglob", "nocaseglob", true),
+    // The history options are not `set -o` options: `setopt` sets them in the history.
+    ("histignoredups", "histignoredups", false),
+    ("histignorespace", "histignorespace", false),
+    ("histreduceblanks", "histreduceblanks", false),
+    ("appendhistory", "appendhistory", false),
+    ("incappendhistory", "incappendhistory", false),
+    ("sharehistory", "sharehistory", false),
 ];
 
 /// The row for `name`, as zsh reads it: no case, no `_`, and a `no` prefix inverts the option.
@@ -47,15 +54,33 @@ fn lookup(name: &[u8]) -> Option<(&'static str, bool)> {
 pub(super) fn setopt(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>], on: bool) -> u8 {
     let command = if on { "setopt" } else { "unsetopt" };
     if args.is_empty() {
-        let names =
-            ZSH.iter().filter(|row| sh.options.is_on(row.1.as_bytes()) != row.2).map(|row| row.0);
+        // The history options are in the history, not in `set -o`; psh always has three of them.
+        let is_set = |opt: &str| match opt {
+            "histignoredups" => !sh.history.keep_dups,
+            "histignorespace" => !sh.history.keep_spaced,
+            "histreduceblanks" => false,
+            "appendhistory" | "incappendhistory" | "sharehistory" => true,
+            _ => sh.options.is_on(opt.as_bytes()),
+        };
+        let names = ZSH.iter().filter(|row| is_set(row.1) != row.2).map(|row| row.0);
         let list: String = names.flat_map(|name| [name, "\n"]).collect();
         return if on { write_out(src, offset, command, list.as_bytes()) } else { 0 };
     }
     let mut status = 0;
     for name in args {
         if let Some((opt, inverted)) = lookup(name) {
-            sh.options.set_named(opt.as_bytes(), on != inverted);
+            let value = on != inverted;
+            match opt {
+                "histignoredups" => sh.history.keep_dups = !value,
+                "histignorespace" => sh.history.keep_spaced = !value,
+                "appendhistory" | "incappendhistory" | "sharehistory" if !value => {
+                    let name = String::from_utf8_lossy(name);
+                    report(src, offset, format_args!("{command}: {name}: always on in psh"));
+                    status = 1;
+                }
+                "histreduceblanks" | "appendhistory" | "incappendhistory" | "sharehistory" => {}
+                _ => drop(sh.options.set_named(opt.as_bytes(), value)),
+            }
         } else {
             let name = String::from_utf8_lossy(name);
             report(src, offset, format_args!("{command}: no such option: {name}"));

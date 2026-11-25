@@ -28,6 +28,7 @@ print/prompt-escape
 setopt/basic
 setopt/errors
 setopt/globs
+setopt/history
 setopt/inverted
 dirs/basic
 dirs/cd-entry

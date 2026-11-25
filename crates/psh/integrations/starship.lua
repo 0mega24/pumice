@@ -1,5 +1,5 @@
 -- The prompt is `starship prompt`, in async segments so that a slow starship never holds a key.
-psh.env.STARSHIP_SHELL = "psh"
+psh.env.STARSHIP_SHELL = "sh"
 
 local took = 0
 psh.hook("post_exec", function(_, _, seconds)
