@@ -77,7 +77,7 @@ B0 comes first: it gives every other slice its suite and the `--posix` switch. B
 `local` change the variable store, and most other slices use them. Then B2, B3, Z1 and Z2 can run at
 the same time (four workers). B2 and B3 both change `psh-syntax`: the second one merges `main` before
 its parser work. Z3 comes after Z2 (it adds options to the `setopt` table), K1 after B2, K2 after all
-others, K3 last. L2 and L3 must not change the result of a valid POSIX script (0008). Brace expansion and `**`
+others, K3a and K3b last. L2 and L3 must not change the result of a valid POSIX script (0008). Brace expansion and `**`
 do: they are on by default, and off with `--posix` or when psh runs as `sh` (0034, written in B0).
 `--posix` turns off L2, L3 and `|>`. Each feature that `--posix`
 turns off has a suite case for the off state.
@@ -93,6 +93,7 @@ turns off has a suite case for the off state.
 | Z3 Dir stack | `pushd`, `popd`, `dirs` (`-v -c -l -p`); `cd -N` and `cd +N`; AUTO_PUSHD, PUSHD_IGNORE_DUPS, PUSHD_SILENT, PUSHD_MINUS, PUSHD_TO_HOME; `hash -d` and `~name`. | L3 cases; the dir stack file of the L2 list | Z2 |
 | K1 Bash completion | `complete` and `compgen` (`-F -W -C -A`, the `-o` subset that bash-completion uses); `COMP_WORDS`, `COMP_CWORD`, `COMP_LINE`, `COMP_POINT`, `COMPREPLY`; the menu calls a bash completion function for a command that has no Lua spec. | pty tests with nvm's completion | B2 |
 | K2 Compat corpus | nvm.sh, asdf, sdkman and the conda hook as pinned flake inputs (0019); each one loads, and its main commands run offline; `&>` and `==` in `test` (0035). Then the M4 exit check: the whole `.zshrc` (arrays, `[[ ]]`, `(( ))`, the dir stack functions) runs in psh with no workaround; the first prompt stays in the 0017 budget. | `make compat`; the bench | all others |
-| K3 bash-completion | `shopt -s extglob` (patterns in `[[ ]]`, `case`, globs and `${v#p}`); what bash-completion 2.16 needs more; it loads unmodified and completes. | `make compat`, L2 `builtin-completion` 036-038 | K2 |
+| K3a extglob | `shopt -s extglob` (0036): patterns in `[[ ]]`, `case`, globs, `${v#p}` and `compgen -X`. | L2 `extglob-match`, `extglob-files` and `builtin-completion` 036, 037 | K2 |
+| K3b bash-completion | What bash-completion 2.16 needs more (`FUNCNAME`, `COMP_WORDBREAKS`); it loads unmodified and completes. | `make compat`, pty test | K3a |
 
 Not in M4: `coproc`, `mapfile`, `select`, zsh modules, `zle` widgets.
