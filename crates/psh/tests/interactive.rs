@@ -2506,10 +2506,10 @@ fn a_terminal_that_answers_only_device_attributes_is_not_waited_for() {
         ("\x1b[?62", "$ "),
     ];
     for (keys, want) in rows {
-        let mut pty = Pty::start_as(&dir, PSH, &[("TERM", "xterm")]);
-        type_(&mut pty, "", "\x1b[?u\x1b[c");
-        type_(&mut pty, keys, want);
-        assert_eq!(pty.finish(), 0);
+        let mut fresh = Pty::start_as(&dir, PSH, &[("TERM", "xterm")]);
+        type_(&mut fresh, "", "\x1b[?u\x1b[c");
+        type_(&mut fresh, keys, want);
+        assert_eq!(fresh.finish(), 0);
     }
 }
 

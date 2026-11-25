@@ -248,6 +248,13 @@ fn layout(
             }
             None => "",
         };
+        // A mark that takes no column goes on the row that is full, not on the row after it.
+        if wrapped && !hidden && c.width() == Some(0) {
+            if let Some(full) = rows.len().checked_sub(2).and_then(|n| rows.get_mut(n)) {
+                full.push(c);
+            }
+            continue;
+        }
         let Some(row) = rows.last_mut() else { break };
         match c {
             '\n' => {
@@ -271,7 +278,8 @@ fn layout(
                     row.push(c);
                 }
                 col += cols;
-                wrapped = false;
+                // A hidden escape or a mark leaves the row as it is: a newline still ends it.
+                wrapped &= cols == 0;
             }
         }
         if col >= width {

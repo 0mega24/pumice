@@ -37,17 +37,6 @@ const ZSH: &[(&str, &str, bool)] = &[
     ("sharehistory", "sharehistory", false),
 ];
 
-/// Whether the option `opt` is on. The three history options that psh always has and
-/// `histreduceblanks`, which does nothing, are not listed.
-fn is_on(sh: &Shell, opt: &str) -> bool {
-    match opt {
-        "histignoredups" => !sh.history.keep_dups,
-        "histignorespace" => !sh.history.keep_spaced,
-        "histreduceblanks" | "appendhistory" | "incappendhistory" | "sharehistory" => false,
-        _ => sh.options.is_on(opt.as_bytes()),
-    }
-}
-
 /// The row for `name`, as zsh reads it: no case, no `_`, and a `no` prefix inverts the option.
 /// Gives the `set -o` name and whether turning the option on turns that one off.
 fn lookup(name: &[u8]) -> Option<(&'static str, bool)> {
@@ -65,7 +54,15 @@ fn lookup(name: &[u8]) -> Option<(&'static str, bool)> {
 pub(super) fn setopt(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>], on: bool) -> u8 {
     let command = if on { "setopt" } else { "unsetopt" };
     if args.is_empty() {
-        let names = ZSH.iter().filter(|row| is_on(sh, row.1) != row.2).map(|row| row.0);
+        // The history options are in the history, not in `set -o`; psh always has three of them.
+        let is_set = |opt: &str| match opt {
+            "histignoredups" => !sh.history.keep_dups,
+            "histignorespace" => !sh.history.keep_spaced,
+            "histreduceblanks" => false,
+            "appendhistory" | "incappendhistory" | "sharehistory" => true,
+            _ => sh.options.is_on(opt.as_bytes()),
+        };
+        let names = ZSH.iter().filter(|row| is_set(row.1) != row.2).map(|row| row.0);
         let list: String = names.flat_map(|name| [name, "\n"]).collect();
         return if on { write_out(src, offset, command, list.as_bytes()) } else { 0 };
     }
@@ -78,7 +75,7 @@ pub(super) fn setopt(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>],
                 "histignorespace" => sh.history.keep_spaced = !value,
                 "appendhistory" | "incappendhistory" | "sharehistory" if !value => {
                     let name = String::from_utf8_lossy(name);
-                    report(src, offset, format_args!("{command}: {name}: always on (0011)"));
+                    report(src, offset, format_args!("{command}: {name}: always on in psh"));
                     status = 1;
                 }
                 "histreduceblanks" | "appendhistory" | "incappendhistory" | "sharehistory" => {}

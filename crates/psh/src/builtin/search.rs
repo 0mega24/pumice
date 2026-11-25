@@ -1,5 +1,6 @@
 //! `hash`, `type` and the `-v` and `-V` output of `command` (XCU 2.9.1.4 and 3).
 
+use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
 
@@ -204,8 +205,14 @@ fn lookup(sh: &mut Shell, name: &[u8], default_path: bool, all: bool) -> Vec<Fou
         } else if builtin.is_some() || sh.commands.contains(name) {
             found.push(Found::Builtin(None));
         }
+        // A name with a slash is the path itself, not searched in `PATH`.
         let dirs = sh.var(b"PATH").unwrap_or(sys::default_path());
-        let programs = candidates(dirs, name).filter(|path| sys::is_executable(path));
+        let files: Vec<PathBuf> = if name.contains(&b'/') {
+            vec![PathBuf::from(OsStr::from_bytes(name))]
+        } else {
+            candidates(dirs, name).collect()
+        };
+        let programs = files.into_iter().filter(|path| sys::is_executable(path));
         found.extend(programs.map(|path| Found::Program { path, tracked: false }));
         return found;
     }

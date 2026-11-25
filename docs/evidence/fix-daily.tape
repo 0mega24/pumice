@@ -20,4 +20,5 @@ Type "env -u PS1 psh" Sleep 300ms Enter Sleep 800ms
 Type `PS1=$(printf "%$(tput cols)s\n> " | tr ' ' x)` Sleep 300ms Enter Sleep 1s
 Type "type -a sh" Sleep 300ms Enter Sleep 1s
 Type "setopt SHARE_HISTORY HIST_IGNORE_DUPS; setopt" Sleep 300ms Enter Sleep 1s
+Type "unsetopt sharehistory" Sleep 300ms Enter Sleep 1s
 Ctrl+D Sleep 1s
