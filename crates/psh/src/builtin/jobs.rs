@@ -182,6 +182,17 @@ fn state(job: &Job) -> Option<Change> {
     stopped.or_else(|| job.procs.last().and_then(|&(_, change)| change))
 }
 
+/// The first word of each job, for `compgen`: of the running or stopped ones, or of all (`job`).
+pub(super) fn names(sh: &Shell, which: &str) -> Vec<Vec<u8>> {
+    let listed = sh.jobs.iter().filter(|job| match state(job) {
+        None => which != "stopped",
+        Some(Change::Stopped(_)) => which != "running",
+        Some(_) => which == "job",
+    });
+    let word = |job: &Job| job.text.split_whitespace().next().unwrap_or_default().into();
+    listed.map(word).collect()
+}
+
 fn ended(job: &Job) -> bool {
     matches!(state(job), Some(Change::Exited(_) | Change::Killed(_)))
 }

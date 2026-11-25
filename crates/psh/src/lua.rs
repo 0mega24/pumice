@@ -11,7 +11,7 @@ use mlua::{
 };
 use psh_editor::{Action, Bound, Prompt, Style, is_sgr};
 
-use crate::builtin::plugin;
+use crate::builtin::{compgen, plugin};
 use crate::exec::search;
 use crate::helper;
 use crate::history;
@@ -482,11 +482,12 @@ pub(crate) fn edit(
 
 /// The words that a spec has, each with its description, which can be empty, and the text for the
 /// menu, which is empty when it is the word. Then, when a file can
-/// come there, the number of bytes before its name.
-type Words = (Vec<[String; 3]>, Option<usize>);
+/// come there, the number of bytes before its name. Then whether there is a spec.
+type Words = (Vec<[String; 3]>, Option<usize>, bool);
 
 /// The words that the spec of the command `words[0]` has for `current`, the word after `words`.
 pub(crate) fn complete(sh: &mut Shell, words: &[String], current: &str) -> Outcome<Words> {
+    let bash = compgen::has_spec(sh, words.first().map_or("", String::as_str));
     attempt(sh, "psh.complete", |lua, host| {
         let ready: Option<Function> = host.raw_get("complete")?;
         let complete = if let Some(complete) = ready {
@@ -496,7 +497,7 @@ pub(crate) fn complete(sh: &mut Shell, words: &[String], current: &str) -> Outco
             host.raw_set("complete", &made)?;
             made
         };
-        complete.call((words, current))
+        complete.call((words, current, bash))
     })
 }
 

@@ -60,8 +60,8 @@ end
 
 -- `words` are the words of the command before `current`, the word to complete. Gives the matches as
 -- `{ word, description }`, and the number of bytes before the name of a file in `current`: nil when
--- no file can come.
-return function(words, current)
+-- no file can come. Then whether a spec was found; with `bash`, `*` is not asked.
+return function(words, current, bash)
     local function holds(part)
         return not part.condition or part.condition(words)
     end
@@ -99,7 +99,7 @@ return function(words, current)
     end
 
     local spec = lookup(words[1])
-    if not spec and host.specs["*"] then
+    if not spec and not bash and host.specs["*"] then
         spec = host.specs["*"](words, current)
     end
     local parts = chain(spec)
@@ -158,7 +158,7 @@ return function(words, current)
     end
     if waiting then
         add_args(waiting.arg, skip)
-        return found, waiting.files ~= false and skip or nil
+        return found, waiting.files ~= false and skip or nil, true
     end
 
     local files = true
@@ -183,5 +183,5 @@ return function(words, current)
             add(matching[1] or "", flag.desc, table.concat(matching, "  "))
         end
     end
-    return found, files and 0 or nil
+    return found, files and 0 or nil, spec and true or false
 end

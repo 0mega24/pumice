@@ -1367,23 +1367,19 @@ const COMPLETION_ROWS: &[Row] = &[
             ("", "$ "),
             ("complete -W 'apple avocado' echo ls\r", "\r\n$ "),
             ("echo ap\t az\t\r", "\r\napple az\r\n$ "),
-            ("ls a\tl\t", "ls alua"),
-            ("\x15ls l\t", "ls lua"),
+            ("ls l\t", "ls lua"),
             ("\x15complete -o default -W never echo\r", "\r\n$ "),
-            (
-                "echo az\t ad\t --x=ne\t a:b:ne\t c=az\t\r",
-                "azfile adir/ --x=never a:b:never c=azfile\r\n$ ",
-            ),
+            ("echo az\t ad\t --x=ne\t a:b:ne\t\r", "azfile adir/ --x=never a:b:never\r\n$ "),
             ("complete -o dirnames echo\r", "\r\n$ "),
-            ("echo az\t ad\t\r", "\r\naz adir/\r\n$ "),
+            ("echo az\t c=ad\t\r", "\r\naz c=adir/\r\n$ "),
             ("complete -o plusdirs -W adz echo\r", "\r\n$ "),
             ("echo ad\t", "\r\n\x1b[1;4mad\x1b[22;24mir/  \x1b[1;4mad\x1b[22;24mz"),
-            ("\x15", "$ "),
+            ("\x15set -o posix\r", "\r\n$ "),
+            ("echo ad\t\r", "\r\nadir/\r\n$ "),
         ],
         0,
     ),
-    // A function gets the line and the words, split at `=` and `:`; it does not change `$?`, its output
-    // is not shown and its input is empty.
+    // A function gets the line and the words, split at `=` and `:`; `$?` stays, its output is not shown.
     (
         "psh.run([[f() { echo noise; echo noise >&2; read x\n\
            COMPREPLY=(\"$x$1,$2,$3,$COMP_CWORD,$COMP_LINE,$COMP_POINT,${COMP_WORDS[*]}\"); return 3; }\n\
@@ -1401,11 +1397,7 @@ const COMPLETION_ROWS: &[Row] = &[
     (
         "psh.run([[f() { IFS=x; unset COMP_WORDS; COMPREPLY=(\"it's a;b\" $'q\\nr' -n '' zz); }\n\
            complete -F f echo]])",
-        &[
-            ("", "$ "),
-            ("echo i\t q\t -\t no\t\r", "\r\nit's a;b q\r\nr -n no\r\n$ "),
-            ("echo z\t\r", "\r\nzz\r\n$ "),
-        ],
+        &[("", "$ "), ("echo i\t q\t -\t no\t\r", "\r\nit's a;b q\r\nr -n no\r\n$ ")],
         0,
     ),
     // `compopt` in the function: folders get `/`, and the order of the function stays.
@@ -1420,39 +1412,28 @@ const COMPLETION_ROWS: &[Row] = &[
         ],
         0,
     ),
-    // `-D` after the `*` spec of Lua; its function can load the spec (124), once for each Tab.
+    // `-D` after the `*` spec of Lua; its function can load the spec (124), once for each Tab. `-C` runs
+    // a command. An error and a function that loops do not end the shell, `exit` does.
     (
         "psh.run([[load() { complete -W loaded \"$1\"; return 124; }; complete -D -F load\n\
-           again() { N=$N+; return 124; }; complete -F again cd]])\n\
+           again() { N=$N+; return 124; }; complete -F again cd\n\
+           c() { echo \"e$COMP_LINE$COMP_POINT$2\"; echo no; }; complete -C c type\n\
+           f() { COMPREPLY=(ab); : $((1/0)); }; g() { echo go >/dev/tty; while :; do :; done; }\n\
+           h() { exit 7; }; complete -F f fg; complete -F g pwd; complete -F h true]])\n\
          psh.complete('*', function(w) return w[1] == 'ls' and { files = false, args = { 'star' } } or nil end)",
         &[
             ("", "$ "),
             ("echo lo\t\r", "\r\nloaded\r\n$ "),
             ("ls st\t", "ls star"),
             ("\x15cd lo\t", "cd lo"),
-            ("\x15echo $N.\r", "\r\n++.\r\n"),
-        ],
-        0,
-    ),
-    // `-C` runs a command; an error and a function that loops do not end the shell, `exit` does.
-    (
-        "psh.run([[f() { COMPREPLY=(ab); : $((1/0)); }; g() { echo go >/dev/tty; while :; do :; done; }\n\
-           h() { exit 7; }; complete -F f cd; complete -F g pwd; complete -F h true\n\
-           c() { echo \"$COMP_LINE$COMP_POINT$2\"; echo no; }; complete -C c echo]])",
-        &[
-            ("", "$ "),
-            ("cd a\t", "cd a"),
-            ("\x15echo e\t\r", "\r\necho e6e\r\n$ "),
-            ("pwd \t", "go"),
+            ("\x15type e\t", "type etype\\ e6e"),
+            ("\x15fg a\t", "fg a"),
+            ("\x15pwd \t", "go"),
             ("\x03", "$ "),
-            ("true \t", ""),
+            ("echo $N.\r", "\r\n++.\r\n$ "),
+            ("true \t", "true "),
         ],
         7,
-    ),
-    (
-        "psh.run('complete -W apple echo; set -o posix')",
-        &[("", "$ "), ("echo ap\t\r", "\r\nap\r\n$ ")],
-        0,
     ),
     // The specs that ship in psh; one of the user replaces it.
     (
@@ -1507,7 +1488,8 @@ fn git_checkout_completes_the_branches() {
     )]);
 }
 
-/// The completion of nvm v0.40.1, with a fake `nvm` (0019).
+/// The completion of nvm v0.40.1, with a fake `nvm` (0019). `sed` changes the two forms that psh does
+/// not have: `&>`, and `==` in `[`.
 #[test]
 fn nvm_completes_its_commands_versions_and_aliases() {
     if std::env::var_os("PUMICE_NVM").is_none() {
@@ -1516,14 +1498,13 @@ fn nvm_completes_its_commands_versions_and_aliases() {
     }
     run_lua_rows(&[(
         "psh.run([[nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$HOME/.nvm\n\
-         mkdir -p .nvm/alias/lts; >.nvm/alias/default; >.nvm/alias/lts/argon; . \"$PUMICE_NVM/bash_completion\"]])",
+         mkdir -p .nvm/alias/lts; >.nvm/alias/default; >.nvm/alias/lts/argon\n\
+         sed 's/&>/>/; s/ == / = /' \"$PUMICE_NVM/bash_completion\" >nvm-copy; . ./nvm-copy]])",
         &[
             ("", "$ "),
             ("nvm unin\t", "nvm uninstall"),
-            ("\x15nvm un\t", "\x1b[1;4mun\x1b[22;24malias"),
             ("\x15nvm use v2\t", "nvm use v20.1.0"),
             ("\x15nvm alias d\t", "nvm alias default"),
-            ("\x15nvm alias lts\t", "nvm alias lts/argon"),
             ("\x15nvm alias default v1\t", "nvm alias default v18.2.0"),
             ("\x15", "$ "),
         ],

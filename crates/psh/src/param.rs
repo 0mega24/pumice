@@ -346,7 +346,7 @@ fn split_on<'a>(text: &'a [u8], sep: &[u8]) -> Vec<&'a [u8]> {
 
 /// `q`: backslashes before the characters that are special to the shell; quotes for the empty
 /// text and for control characters, which a backslash can not hold.
-fn quote_for_input(value: &[u8]) -> Vec<u8> {
+pub(crate) fn quote_for_input(value: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     if value.is_empty() || value.iter().any(u8::is_ascii_control) {
         quote(value, &mut out);

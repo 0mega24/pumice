@@ -1,7 +1,7 @@
 //! What the shell gives the line editor: signals, the colors of the line from the tokens of
 //! the syntax crate, and the completions of the word before the cursor.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::io::{self, Write};
 use std::ops::Range;
@@ -13,7 +13,7 @@ use std::time::Duration;
 use psh_editor::{Bound, Found, Host, Prompt, Style, Theme, Woke};
 use psh_syntax::{ErrorKind, SyntaxError, TokenKind};
 
-use crate::builtin::{Builtin, is_command, jobs, trap};
+use crate::builtin::{Builtin, compgen, is_command, jobs, trap};
 use crate::lua;
 use crate::prompt;
 use crate::shell::{Flow, Shell};
@@ -72,45 +72,43 @@ impl<'a> Assist<'a> {
             .or_insert_with_key(|name| is_command(self.sh, name))
     }
 
-    /// The names that start with `prefix` and run as a command: built-ins, functions, aliases and
-    /// programs of `PATH`. Reserved words are not listed.
-    fn commands(&self, prefix: &str) -> Vec<String> {
-        let names = Builtin::ALL.iter().map(|(name, _)| *name);
-        let others =
-            self.sh.functions.keys().chain(self.sh.aliases.keys()).chain(&self.sh.commands);
-        let names = names.chain(others.map(|n| &n[..]));
-        let mut found: Vec<String> = names
-            .filter(|name| name.starts_with(prefix.as_bytes()))
-            .map(|name| String::from_utf8_lossy(name).into_owned())
-            .collect();
-        let dirs = self.sh.var(b"PATH").unwrap_or_default();
-        for dir in dirs.split(|&b| b == b':').filter(|dir| !dir.is_empty()) {
-            let entries = std::fs::read_dir(OsStr::from_bytes(dir)).into_iter().flatten().flatten();
-            found.extend(entries.filter_map(|entry| {
-                let name = entry.file_name().into_string().ok()?;
-                (name.starts_with(prefix) && sys::is_executable(&entry.path())).then_some(name)
-            }));
-        }
-        found
-    }
-
     /// What can replace `value`, the word after `words`: what the spec of their command has (0010),
-    /// and files unless it excludes them.
-    fn arguments(&mut self, words: &[String], value: &str) -> Result<Vec<Match>, String> {
+    /// and files unless it excludes them. A command with no such spec can have one of `complete`:
+    /// `line` is its text. Also whether they can be sorted.
+    fn arguments(
+        &mut self,
+        words: &[String],
+        value: &str,
+        line: &str,
+    ) -> Result<(Vec<Match>, bool), String> {
         let (mut found, mut from) = (Vec::new(), Some(0));
+        let mut sort = true;
         if !words.is_empty() {
             // The functions of a spec run in the middle of a command that is typed.
             let saved = (self.sh.status, self.sh.subst_status);
             let pending = std::mem::take(&mut self.sh.history.pending);
             let result = lua::complete(self.sh, words, value);
+            let result = match result {
+                Ok(Ok((_, _, false))) => match compgen::menu(self.sh, words, value, line) {
+                    Ok(Some((matches, sorted))) => {
+                        sort = sorted;
+                        let matches =
+                            matches.into_iter().map(|word| [word, String::new(), String::new()]);
+                        Ok(Ok((matches.collect(), None, true)))
+                    }
+                    Ok(None) => result,
+                    Err(flow) => Err(flow),
+                },
+                _ => result,
+            };
             self.sh.history.pending = pending;
             (self.sh.status, self.sh.subst_status) = saved;
-            let (spec, files) = match result {
+            let (spec, files, _) = match result {
                 Ok(result) => result?,
                 Err(flow) => {
                     self.flow = Err(flow);
                     psh_editor::wake();
-                    return Ok(found);
+                    return Ok((found, sort));
                 }
             };
             found = spec
@@ -124,7 +122,7 @@ impl<'a> Assist<'a> {
                 files(path).into_iter().map(|f| (format!("{kept}{f}"), String::new(), None)),
             );
         }
-        Ok(found)
+        Ok((found, sort))
     }
 }
 
@@ -313,7 +311,7 @@ impl Host for Assist<'_> {
         // The word, or a quote that holds it, can start on a line before (`PS2`).
         let before = self.sh.history.pending.len();
         let text = format!("{}{head}", self.sh.history.pending);
-        let Some(Typed { words, mut start, backquoted }) = typed(&text) else {
+        let Some(Typed { words, command: from, mut start, backquoted }) = typed(&text) else {
             return Ok(Found::default());
         };
         let word = text.get(start..).unwrap_or_default();
@@ -322,6 +320,7 @@ impl Host for Assist<'_> {
             .filter(|(_, name)| name.chars().all(|c| c.is_alphanumeric() || c == '_'));
         let (value, quote) = unquote(word);
         // The text that the matches start with, and the matches before they are quoted.
+        let mut sort = true;
         let (value, mut words) = if let Some((kept, prefix)) = variable {
             start += kept.len();
             let names = self.sh.vars.keys().filter(|name| name.starts_with(prefix.as_bytes()));
@@ -332,9 +331,15 @@ impl Host for Assist<'_> {
             let found = if start < before {
                 Vec::new()
             } else if command && !value.contains('/') {
-                self.commands(&value).into_iter().map(|name| (name, String::new(), None)).collect()
+                commands(self.sh, &value)
+                    .into_iter()
+                    .map(|name| (name, String::new(), None))
+                    .collect()
             } else {
-                self.arguments(&words, &value)?
+                let typed = text.get(from..).unwrap_or_default();
+                let (found, sorted) = self.arguments(&words, &value, typed)?;
+                sort = sorted;
+                found
             };
             (value, found)
         };
@@ -344,9 +349,12 @@ impl Host for Assist<'_> {
             |name: &str| if variable.is_some() { name.to_owned() } else { quote.apply(name) };
         // Backquotes take these characters out before the shell reads the word (XCU 2.6.3).
         words.retain(|(name, ..)| !backquoted || !apply(name).contains(['\\', '`', '"']));
-        // Stable: the word of a spec, with its description, is before the same name of a file.
-        words.sort_by(|a, b| a.0.cmp(&b.0));
-        words.dedup_by(|a, b| a.0 == b.0);
+        // The word of a spec, with its description, is before the same name of a file.
+        let mut seen = HashSet::new();
+        words.retain(|(name, ..)| seen.insert(name.clone()));
+        if sort {
+            words.sort_by(|a, b| a.0.cmp(&b.0));
+        }
         let first = words.first().map_or("", |(name, ..)| name);
         let shared = words.iter().fold(first, |a, (b, ..)| {
             let same =
@@ -359,6 +367,27 @@ impl Host for Assist<'_> {
         }
         Ok(Found { start, shared, words })
     }
+}
+
+/// The names that start with `prefix` and run as a command: built-ins, functions, aliases and
+/// programs of `PATH`. Reserved words are not listed.
+pub(crate) fn commands(sh: &Shell, prefix: &str) -> Vec<String> {
+    let names = Builtin::ALL.iter().map(|(name, _)| *name);
+    let others = sh.functions.keys().chain(sh.aliases.keys()).chain(&sh.commands);
+    let names = names.chain(others.map(|n| &n[..]));
+    let mut found: Vec<String> = names
+        .filter(|name| name.starts_with(prefix.as_bytes()))
+        .map(|name| String::from_utf8_lossy(name).into_owned())
+        .collect();
+    let dirs = sh.var(b"PATH").unwrap_or_default();
+    for dir in dirs.split(|&b| b == b':').filter(|dir| !dir.is_empty()) {
+        let entries = std::fs::read_dir(OsStr::from_bytes(dir)).into_iter().flatten().flatten();
+        found.extend(entries.filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            (name.starts_with(prefix) && sys::is_executable(&entry.path())).then_some(name)
+        }));
+    }
+    found
 }
 
 /// The start of the word that ends `head`.
@@ -462,6 +491,9 @@ struct Typed {
     /// assignments and redirections; none when that word is the file of a redirection.
     words: Vec<String>,
 
+    /// Where the first of `words` starts.
+    command: usize,
+
     /// Where the word at the cursor starts: no quote is open there.
     start: usize,
 
@@ -482,14 +514,19 @@ fn typed(text: &str) -> Option<Typed> {
             // A backslash in it can quote for the backquotes or for the command.
             let inner = text.get(at + 1..).filter(|inner| !inner.contains('\\'))?;
             let typed = typed(inner)?;
-            return Some(Typed { start: at + 1 + typed.start, backquoted: true, ..typed });
+            return Some(Typed {
+                command: at + 1 + typed.command,
+                start: at + 1 + typed.start,
+                backquoted: true,
+                ..typed
+            });
         }
     }
     // The words of the command, and of each command around its `$(`.
     let (mut words, mut outer) = (Vec::<String>::new(), Vec::new());
     // Whether a word is open, whether it is not part of the words, and whether the next one is not.
     let (mut open, mut skip, mut target) = (false, false, false);
-    let mut start = text.len();
+    let (mut start, mut command) = (text.len(), text.len());
     for token in parse.tokens {
         let part = text.get(token.span.start..token.span.end).unwrap_or_default();
         match token.kind {
@@ -517,13 +554,16 @@ fn typed(text: &str) -> Option<Typed> {
                     && part == ")"
                     && let Some(level) = outer.pop()
                 {
-                    (words, skip, start) = level;
+                    (words, skip, start, command) = level;
                     open = true;
                 }
                 if !open {
                     skip = target || token.kind == TokenKind::AssignmentName;
                     (open, target, start) = (true, false, token.span.start);
                     if !skip {
+                        if words.is_empty() {
+                            command = start;
+                        }
                         words.push(String::new());
                     }
                 }
@@ -531,7 +571,7 @@ fn typed(text: &str) -> Option<Typed> {
                     word.push_str(part);
                 }
                 if part == "$(" && token.kind == TokenKind::CommandSubstitution {
-                    outer.push((std::mem::take(&mut words), skip, start));
+                    outer.push((std::mem::take(&mut words), skip, start, command));
                     open = false;
                 }
             }
@@ -546,12 +586,12 @@ fn typed(text: &str) -> Option<Typed> {
         words.clear();
     }
     let words = words.iter().map(|word| unquote(word).0).collect();
-    Some(Typed { words, start, backquoted: false })
+    Some(Typed { words, command, start, backquoted: false })
 }
 
 /// The files that `word` starts: the folder part of it, then the names in that folder that start
 /// with the rest; a folder ends with `/`. `word` is the text after the shell reads it.
-fn files(word: &str) -> Vec<String> {
+pub(crate) fn files(word: &str) -> Vec<String> {
     let prefix = word.rsplit_once('/').map_or(word, |(_, rest)| rest);
     let folder = word.strip_suffix(prefix).unwrap_or_default();
     let entries =

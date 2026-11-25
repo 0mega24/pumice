@@ -14,6 +14,7 @@ use psh_editor::Theme;
 use psh_syntax::CompoundCommand;
 
 use crate::arith;
+use crate::builtin::compgen::Completions;
 use crate::helper::Live;
 use crate::history::History;
 use crate::prompt::Commands;
@@ -153,6 +154,9 @@ pub(crate) struct Shell {
 
     /// The commands of the async segments of `psh.prompt`.
     pub(crate) prompt: Commands,
+
+    /// The specs of `complete`.
+    pub(crate) completions: Completions,
 
     /// The helpers of `psh.spawn` that are open.
     pub(crate) helpers: Live,
@@ -685,6 +689,11 @@ impl Options {
     pub(crate) fn is_on(mut self, name: &[u8]) -> bool {
         let found = OPTS.iter().find(|opt| opt.name.as_bytes() == name);
         found.and_then(|opt| opt.flag).is_some_and(|flag| *flag(&mut self))
+    }
+
+    /// The names that `set -o` lists.
+    pub(crate) fn names() -> impl Iterator<Item = &'static str> {
+        OPTS.iter().filter(|opt| opt.listed).map(|opt| opt.name)
     }
 
     /// The lines of `set -o` (`commands` false) or of `set +o` (`commands` true).

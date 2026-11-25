@@ -10,7 +10,7 @@ use crate::shell::{Shell, report};
 use crate::sys;
 
 /// The reserved words (XCU 2.4); the syntax crate does not export its list.
-const KEYWORDS: [&str; 18] = [
+pub(super) const KEYWORDS: [&str; 18] = [
     "!", "{", "}", "[[", "]]", "case", "do", "done", "elif", "else", "esac", "fi", "for", "if",
     "in", "then", "until", "while",
 ];
