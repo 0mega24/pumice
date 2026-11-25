@@ -254,11 +254,11 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-
-
-
-
-
+\[\]> \[\]export PATH="$PWD/target/debug:$PATH" R=$PWD && cd "$(mktem
+p -d)" && export TMP=$PWD && for f in sdkman conda; do sed "s|\${0%/\
+*}|$R/tests/compat/nvm|g" $R/tests/compat/fixtures/$f >$f.sh; done &&
+ printf '%s\\n' 'nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NV
+M_DIR=$PWD/nvm; mkdir -p nvm/alias' >fake.sh && clea
 
 
 
@@ -649,7 +649,7 @@ psh>
 $ PS1='psh> '
 psh> . ./fake.sh
 psh> . "$PUMICE_NVM/bash_completion"
-psh> nvm uni
+psh> nvm unin
 
 
 
@@ -1117,30 +1117,7 @@ Using:
 java: 17.0.1-tem
 psh> . ./conda.sh 2>/dev/null
 $ conda activate
-(base) $
 
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-\[\]> \[\]env -u PS1 psh
-$ PS1='psh> '
-psh> . ./fake.sh
-psh> . "$PUMICE_NVM/bash_completion"
-psh> . ./sdkman.sh
-psh> sdk current
-
-Using:
-
-java: 17.0.1-tem
-psh> . ./conda.sh 2>/dev/null
-$ conda activate
-(base) $
 
 
 
@@ -1163,7 +1140,7 @@ Using:
 java: 17.0.1-tem
 psh> . ./conda.sh 2>/dev/null
 $ conda activate
-(base) $ { echo o; echo e >&2; } &>both; cat bot
+(base) $
 
 
 
@@ -1258,6 +1235,29 @@ $ conda activate
 (base) $ { echo o; echo e >&2; } &>both; cat both
 o
 e
+(base) $
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> . ./fake.sh
+psh> . "$PUMICE_NVM/bash_completion"
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ { echo o; echo e >&2; } &>both; cat both
+o
+e
 (base) $ [ a == a ] && echo same
 
 
@@ -1399,8 +1399,8 @@ e
 (base) $ [ a == a ] && echo same
 same
 (base) $ psh --posix -c 'echo -e x'
-
-
+-e x
+(base) $
 
 
 ────────────────────────────────────────────────────────────────────────────────
@@ -1446,7 +1446,7 @@ e
 same
 (base) $ psh --posix -c 'echo -e x'
 -e x
-(base) $ echo -e 'y\tz'
+(base) $ echo -e '\e[31mred\e[0m'
 
 
 ────────────────────────────────────────────────────────────────────────────────
@@ -1469,7 +1469,7 @@ e
 same
 (base) $ psh --posix -c 'echo -e x'
 -e x
-(base) $ echo -e 'y\tz'
+(base) $ echo -e '\e[31mred\e[0m'
 
 
 ────────────────────────────────────────────────────────────────────────────────
@@ -1492,8 +1492,8 @@ e
 same
 (base) $ psh --posix -c 'echo -e x'
 -e x
-(base) $ echo -e 'y\tz'
-y       z
+(base) $ echo -e '\e[31mred\e[0m'
+red
 (base) $
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
@@ -1515,8 +1515,8 @@ e
 same
 (base) $ psh --posix -c 'echo -e x'
 -e x
-(base) $ echo -e 'y\tz'
-y       z
+(base) $ echo -e '\e[31mred\e[0m'
+red
 (base) $
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
@@ -1538,9 +1538,9 @@ e
 same
 (base) $ psh --posix -c 'echo -e x'
 -e x
-(base) $ echo -e 'y\tz'
-y       z
 (base) $ echo -e '\e[31mred\e[0m'
+red
+(base) $ echo end
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1561,9 +1561,9 @@ e
 same
 (base) $ psh --posix -c 'echo -e x'
 -e x
-(base) $ echo -e 'y\tz'
-y       z
 (base) $ echo -e '\e[31mred\e[0m'
+red
+(base) $ echo end
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1584,9 +1584,9 @@ e
 same
 (base) $ psh --posix -c 'echo -e x'
 -e x
-(base) $ echo -e 'y\tz'
-y       z
 (base) $ echo -e '\e[31mred\e[0m'
+red
+(base) $ echo end
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1607,9 +1607,9 @@ e
 same
 (base) $ psh --posix -c 'echo -e x'
 -e x
-(base) $ echo -e 'y\tz'
-y       z
 (base) $ echo -e '\e[31mred\e[0m'
+red
+(base) $ echo end
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1630,9 +1630,9 @@ e
 same
 (base) $ psh --posix -c 'echo -e x'
 -e x
-(base) $ echo -e 'y\tz'
-y       z
 (base) $ echo -e '\e[31mred\e[0m'
+red
+(base) $ echo end
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1653,99 +1653,7 @@ e
 same
 (base) $ psh --posix -c 'echo -e x'
 -e x
-(base) $ echo -e 'y\tz'
-y       z
 (base) $ echo -e '\e[31mred\e[0m'
-────────────────────────────────────────────────────────────────────────────────
-\[\]> \[\]env -u PS1 psh
-$ PS1='psh> '
-psh> . ./fake.sh
-psh> . "$PUMICE_NVM/bash_completion"
-psh> . ./sdkman.sh
-psh> sdk current
-
-Using:
-
-java: 17.0.1-tem
-psh> . ./conda.sh 2>/dev/null
-$ conda activate
-(base) $ { echo o; echo e >&2; } &>both; cat both
-o
-e
-(base) $ [ a == a ] && echo same
-same
-(base) $ psh --posix -c 'echo -e x'
--e x
-(base) $ echo -e 'y\tz'
-y       z
-(base) $ echo -e '\e[31mred\e[0m'
-────────────────────────────────────────────────────────────────────────────────
-\[\]> \[\]env -u PS1 psh
-$ PS1='psh> '
-psh> . ./fake.sh
-psh> . "$PUMICE_NVM/bash_completion"
-psh> . ./sdkman.sh
-psh> sdk current
-
-Using:
-
-java: 17.0.1-tem
-psh> . ./conda.sh 2>/dev/null
-$ conda activate
-(base) $ { echo o; echo e >&2; } &>both; cat both
-o
-e
-(base) $ [ a == a ] && echo same
-same
-(base) $ psh --posix -c 'echo -e x'
--e x
-(base) $ echo -e 'y\tz'
-y       z
-(base) $ echo -e '\e[31mred\e[0m'
-────────────────────────────────────────────────────────────────────────────────
-\[\]> \[\]env -u PS1 psh
-$ PS1='psh> '
-psh> . ./fake.sh
-psh> . "$PUMICE_NVM/bash_completion"
-psh> . ./sdkman.sh
-psh> sdk current
-
-Using:
-
-java: 17.0.1-tem
-psh> . ./conda.sh 2>/dev/null
-$ conda activate
-(base) $ { echo o; echo e >&2; } &>both; cat both
-o
-e
-(base) $ [ a == a ] && echo same
-same
-(base) $ psh --posix -c 'echo -e x'
--e x
-(base) $ echo -e 'y\tz'
-y       z
-(base) $ echo -e '\e[31mred\e[0m'
-────────────────────────────────────────────────────────────────────────────────
-\[\]> \[\]env -u PS1 psh
-$ PS1='psh> '
-psh> . ./fake.sh
-psh> . "$PUMICE_NVM/bash_completion"
-psh> . ./sdkman.sh
-psh> sdk current
-
-Using:
-
-java: 17.0.1-tem
-psh> . ./conda.sh 2>/dev/null
-$ conda activate
-(base) $ { echo o; echo e >&2; } &>both; cat both
-o
-e
-(base) $ [ a == a ] && echo same
-same
-(base) $ psh --posix -c 'echo -e x'
--e x
-(base) $ echo -e 'y\tz'
-y       z
-(base) $ echo -e '\e[31mred\e[0m'
+red
+(base) $ echo end
 ────────────────────────────────────────────────────────────────────────────────
