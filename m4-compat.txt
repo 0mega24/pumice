@@ -254,10 +254,10 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-\[\]> \[\]
-
-
-
+\[\]> \[\]export PATH="$PWD/target/debug:$PATH" R=$PWD && cd "$(mktem
+p -d)" && export TMP=$PWD && for f in sdkman conda; do sed "s|\${0%/\
+*}|$R/tests/compat/nvm|g" $R/tests/compat/fixtures/$f >$f.sh; done &&
+ clear
 
 
 
@@ -1400,9 +1400,9 @@ err
 (base) $ [ a == a ] && echo same
 same
 (base) $ psh --posix -c '[ a == a ]; echo $?; echo -e x'
-psh: line 1: test: a: unexpected operator
-2
--e x
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
