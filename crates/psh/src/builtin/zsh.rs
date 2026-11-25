@@ -76,13 +76,12 @@ pub(super) fn setopt(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>],
             match opt {
                 "histignoredups" => sh.history.keep_dups = !value,
                 "histignorespace" => sh.history.keep_spaced = !value,
-                "histreduceblanks" => {}
                 "appendhistory" | "incappendhistory" | "sharehistory" if !value => {
                     let name = String::from_utf8_lossy(name);
                     report(src, offset, format_args!("{command}: {name}: always on (0011)"));
                     status = 1;
                 }
-                "appendhistory" | "incappendhistory" | "sharehistory" => {}
+                "histreduceblanks" | "appendhistory" | "incappendhistory" | "sharehistory" => {}
                 _ => drop(sh.options.set_named(opt.as_bytes(), value)),
             }
         } else {

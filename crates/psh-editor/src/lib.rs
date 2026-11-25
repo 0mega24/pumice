@@ -779,10 +779,10 @@ fn next_key(
                 return Err(io::ErrorKind::Interrupted.into());
             }
         } else if key {
-            let key = read_key()?;
+            let read = read_key()?;
             // The answer of a terminal to `query_kitty` that came after its wait is not a key.
-            if !is_answer(&key, b'c') {
-                return Ok(key);
+            if !is_answer(&read, b'c') {
+                return Ok(read);
             }
         }
     }

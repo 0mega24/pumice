@@ -142,7 +142,7 @@ pub(super) fn describe(
                 match &found {
                     Found::Alias(value) => out.extend_from_slice(value),
                     Found::Program { path, .. } => {
-                        out.extend_from_slice(path.as_os_str().as_bytes())
+                        out.extend_from_slice(path.as_os_str().as_bytes());
                     }
                     Found::Builtin(Some(path)) => {
                         out.extend_from_slice(b" (");
@@ -205,7 +205,7 @@ fn lookup(sh: &mut Shell, name: &[u8], default_path: bool, all: bool) -> Vec<Fou
             found.push(Found::Builtin(None));
         }
         let dirs = sh.var(b"PATH").unwrap_or(sys::default_path());
-        let programs = candidates(&dirs, name).filter(|path| sys::is_executable(path));
+        let programs = candidates(dirs, name).filter(|path| sys::is_executable(path));
         found.extend(programs.map(|path| Found::Program { path, tracked: false }));
         return found;
     }

@@ -1020,7 +1020,7 @@ pub(crate) fn search(sh: &mut Shell, name: &[u8]) -> Option<PathBuf> {
     let dirs = sh.var(b"PATH").unwrap_or(sys::default_path());
     let mut found = None;
     let mut not_executable = None;
-    for candidate in candidates(&dirs, name) {
+    for candidate in candidates(dirs, name) {
         if sys::is_executable(&candidate) {
             found = Some(candidate);
             break;
