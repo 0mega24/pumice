@@ -2,6 +2,6 @@
 ASDF_DIR=$PUMICE_ASDF
 . "$PUMICE_ASDF/asdf.sh"
 echo "status $?"
-type asdf | head -1
+type asdf >/dev/null && echo asdf-defined
 echo "$PATH" | tr : '\n' | sed "s|$HOME|~|; s|^$ASDF_DIR|asdf|" | head -2
 asdf --version

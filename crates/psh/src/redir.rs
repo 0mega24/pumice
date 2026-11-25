@@ -228,7 +228,9 @@ fn target(redirect: &Redirect) -> Result<RawFd, ()> {
                 RedirectOp::Output
                 | RedirectOp::Append
                 | RedirectOp::Clobber
-                | RedirectOp::DupOutput,
+                | RedirectOp::DupOutput
+                | RedirectOp::Both
+                | RedirectOp::AppendBoth,
                 _,
             ) => 1,
             RedirectKind::File(..) | RedirectKind::HereDoc(_) | RedirectKind::HereString(_) => 0,
@@ -304,10 +306,19 @@ fn perform(
                 | RedirectOp::Output
                 | RedirectOp::Append
                 | RedirectOp::Clobber
-                | RedirectOp::ReadWrite => {
-                    save(saver, src, offset, fd)?;
+                | RedirectOp::ReadWrite
+                | RedirectOp::Both
+                | RedirectOp::AppendBoth => {
+                    // `&>file` is `>file 2>&1`, so noclobber and the saved descriptors have one source.
+                    let both = matches!(op, RedirectOp::Both | RedirectOp::AppendBoth);
+                    let mut saver = saver;
+                    save(saver.as_deref_mut(), src, offset, fd)?;
+                    if both {
+                        save(saver, src, offset, 2)?;
+                    }
                     open_target(sh.options.noclobber, *op, name)
                         .and_then(|file| sys::move_fd(file, fd))
+                        .and_then(|()| if both { sys::dup_to(fd, 2) } else { Ok(()) })
                 }
             };
             place(src, offset, &shown, result)
@@ -360,8 +371,8 @@ fn open_target(noclobber: bool, op: RedirectOp, name: &[u8]) -> io::Result<Owned
             sys::open_file(name, Open::Read)
         }
         RedirectOp::ReadWrite => sys::open_file(name, Open::ReadWrite),
-        RedirectOp::Append => sys::open_file(name, Open::Append),
-        RedirectOp::Output if noclobber => {
+        RedirectOp::Append | RedirectOp::AppendBoth => sys::open_file(name, Open::Append),
+        RedirectOp::Output | RedirectOp::Both if noclobber => {
             // Creating the file with O_EXCL leaves no gap between the test and the create.
             match sys::open_file(name, Open::Exclusive) {
                 Err(err)
@@ -373,7 +384,9 @@ fn open_target(noclobber: bool, op: RedirectOp, name: &[u8]) -> io::Result<Owned
                 other => other,
             }
         }
-        RedirectOp::Clobber | RedirectOp::Output => sys::open_file(name, Open::Truncate),
+        RedirectOp::Clobber | RedirectOp::Output | RedirectOp::Both => {
+            sys::open_file(name, Open::Truncate)
+        }
     }
 }
 

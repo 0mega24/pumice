@@ -325,6 +325,12 @@ pub enum RedirectOp {
 
     /// `>&`
     DupOutput,
+
+    /// `&>`: standard output and standard error to the file (0035).
+    Both,
+
+    /// `&>>`
+    AppendBoth,
 }
 
 /// A here-document (XCU 2.7.4). `delimiter` is the delimiter after quote removal. `quoted` is true
@@ -426,6 +432,10 @@ pub enum ParamFlag {
 
     /// `Q`: removes one level of quotes.
     Unquote,
+
+    /// A flag that psh does not know: an error when the expansion runs, so that zsh code in a
+    /// branch that does not run still parses.
+    Unknown(char),
 }
 
 /// The subscript of a [`Parameter`].

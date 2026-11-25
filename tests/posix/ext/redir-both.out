@@ -10,7 +10,7 @@ err
 out
 err
 d=[] e=[x]
-noclobber 1
-bad 1
+noclobber
+failed
 out
 err

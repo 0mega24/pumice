@@ -94,6 +94,11 @@ fn expand_target(
     words: &mut Words,
 ) -> Result<(), Flow> {
     let origin = if quoted { Origin::Quoted } else { Origin::Expanded };
+    if let Some(ParamFlag::Unknown(flag)) =
+        param.flags().iter().find(|flag| matches!(flag, ParamFlag::Unknown(_)))
+    {
+        return fail(src, param, format!("unknown parameter flag `{flag}`"));
+    }
     let values = match &param.modifier {
         Modifier::Plain
             if param.subscript.is_none() && param.flags().is_empty() && !is_list(param) =>

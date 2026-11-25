@@ -6,6 +6,6 @@ f &>>a; cat a
 &>b f; cat b
 f 2&>c; cat c
 echo x >d &>e; echo "d=[$(cat d)] e=[$(cat e)]"
-set -C; f &>a; echo "noclobber $?"; set +C
-f &>/nonexistent/x; echo "bad $?"
+set -C; f &>a || echo noclobber; set +C
+f &>/nonexistent/x || echo failed
 { f; } &>g; cat g

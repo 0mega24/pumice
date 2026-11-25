@@ -150,6 +150,8 @@ impl Parser<'_> {
             Some(Op::LessGreat) => Some(RedirectOp::ReadWrite),
             Some(Op::LessAnd) => Some(RedirectOp::DupInput),
             Some(Op::GreatAnd) => Some(RedirectOp::DupOutput),
+            Some(Op::AmpGreat) => Some(RedirectOp::Both),
+            Some(Op::AmpDGreat) => Some(RedirectOp::AppendBoth),
             Some(Op::DLess | Op::DLessDash | Op::TLess) => None,
             _ => return Ok(None),
         };
