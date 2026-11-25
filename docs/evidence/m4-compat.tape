@@ -36,7 +36,7 @@ Type "clear" Sleep 300ms Enter Sleep 600ms
 Type "{ echo out; echo err >&2; } &>both; cat both" Sleep 300ms Enter Sleep 1s
 Type "[ a == a ] && echo same" Sleep 300ms Enter Sleep 1s
 Type "set -o posix; [ a == a ]; echo $?" Sleep 300ms Enter Sleep 1s
-Type "echo out &>f; echo -e x" Sleep 300ms Enter Sleep 1s
+Type "echo out &>f; echo -e x" Sleep 300ms Enter Sleep 2500ms
 Type "set +o posix; echo -e 'y\tz'" Sleep 300ms Enter Sleep 1s
 Ctrl+D Sleep 1s
 
