@@ -550,3 +550,4 @@ ext/local-readonly
 ext/cmdsubst-fifo
 ext/extglob
 ext/extglob-posix
+ext/extglob-empty

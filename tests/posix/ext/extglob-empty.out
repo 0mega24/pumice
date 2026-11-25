@@ -1,0 +1,49 @@
+abc ?(x) Yabc YaYbYc -a-b-c Yabc abc
+abc *(x) Yabc YaYbYc -a-b-c Yabc abc
+abc *([a]) Ybc YYbYc --b-c Ybc bc
+abc +(x|) Yabc YaYbYc -a-b-c Yabc abc
+abc !(x) Y Y - Y 
+abc x abc abc abc abc abc
+abc * Y Y - Y 
+abc b?(q) aYc aYc a-c abc ac
+abc @() Yabc YaYbYc -a-b-c Yabc abc
+abc @(b|) Yabc YaYYc -a--c Yabc ac
+abc !(*) abc abc abc abc abc
+axbx ?(x) Yaxbx YaYYbY -a--b- Yaxbx ab
+axbx *(x) Yaxbx YaYYbY -a--b- Yaxbx ab
+axbx *([a]) Yxbx YYxYbYx --x-b-x Yxbx xbx
+axbx +(x|) Yaxbx YaYYbY -a--b- Yaxbx ab
+axbx !(x) Y Y - Y 
+axbx x aYbx aYbY a-b- axbx ab
+axbx * Y Y - Y 
+axbx b?(q) axYx axYx ax-x axbx axx
+axbx @() Yaxbx YaYxYbYx -a-x-b-x Yaxbx axbx
+axbx @(b|) Yaxbx YaYxYYx -a-x--x Yaxbx axx
+axbx !(*) axbx axbx axbx axbx axbx
+xa ?(x) Ya YYa --a Ya a
+xa *(x) Ya YYa --a Ya a
+xa *([a]) Yxa YxY -x- Yxa x
+xa +(x|) Ya YYa --a Ya a
+xa !(x) Y Y - Y 
+xa x Ya Ya -a Ya a
+xa * Y Y - Y 
+xa b?(q) xa xa xa xa xa
+xa @() Yxa YxYa -x-a Yxa xa
+xa @(b|) Yxa YxYa -x-a Yxa xa
+xa !(*) xa xa xa xa xa
+ ?(x)     
+ *(x) Y Y - Y 
+ *([a]) Y Y - Y 
+ +(x|)     
+ !(x)     
+ x     
+ * Y Y - Y 
+ b?(q)     
+ @()     
+ @(b|)     
+ !(*)     
+Yab  Y YaYb Y Y
+abcY <>a<>b<>c
+docs/r.md
+docs/r.md
+docs/r.md
