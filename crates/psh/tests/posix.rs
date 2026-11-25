@@ -19,8 +19,10 @@ use std::process::Command;
 fn run_case(suite: &Path, name: &str, path: &str) -> Option<String> {
     let base = suite.join(name);
     let dir = TempDir::new();
+    // The compat cases start tools such as nvm and conda, which are slower on a loaded host.
+    let limit = if suite.file_name() == Some("compat".as_ref()) { "10" } else { "2" };
     let out = Command::new("timeout")
-        .args(["-s", "KILL", "2", PSH])
+        .args(["-s", "KILL", limit, PSH])
         .arg(base.with_extension("sh"))
         .env("PATH", path)
         .env("SH", PSH)
@@ -35,7 +37,7 @@ fn run_case(suite: &Path, name: &str, path: &str) -> Option<String> {
     let mut diff = String::new();
     // `timeout -s KILL` exits with 137 when it kills the case.
     if out.status.code() == Some(137) && want_status.trim() != "137" {
-        diff += "\n  timed out after 2 s";
+        write!(diff, "\n  timed out after {limit} s").expect("write to String");
     } else if out.status.code().map(|c| c.to_string()) != Some(want_status.trim().to_owned()) {
         write!(diff, "\n  status: want {}, got {:?}", want_status.trim(), out.status)
             .expect("write to String");
