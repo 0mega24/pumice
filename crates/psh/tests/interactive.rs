@@ -2483,6 +2483,18 @@ fn kitty_keys_decode_to_the_keys_of_the_tables() {
     }
 }
 
+/// A terminal that has no kitty protocol answers `CSI c` only. That ends the wait; a key typed in the
+/// wait is the first key of the line; an answer after the wait is not a key.
+#[test]
+fn a_terminal_that_answers_only_device_attributes_is_not_waited_for() {
+    let dir = TempDir::new();
+    let mut pty = Pty::start_as(&dir, PSH, &[("TERM", "xterm")]);
+    type_(&mut pty, "", "\x1b[?u\x1b[c");
+    type_(&mut pty, "echo a\x1b[?62;4cb\r", "ab\r\n");
+    type_(&mut pty, "\x1b[?62;4cecho c\r", "\x1b]133;C\x07c\r\n");
+    assert_eq!(pty.finish(), 0);
+}
+
 /// The history file of the session in `dir`.
 fn history_file(dir: &TempDir) -> std::path::PathBuf {
     dir.0.join("data/pumice/history")

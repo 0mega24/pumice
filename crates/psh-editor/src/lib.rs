@@ -122,6 +122,8 @@ struct Session<'a> {
     host: &'a mut dyn Host,
     styled: bool,
     kitty: bool,
+    /// Keys typed while the terminal was asked for the protocol, the last one first.
+    typed: Vec<Key>,
 }
 
 impl Session<'_> {
@@ -194,13 +196,16 @@ impl Editor {
         watch_resize()?;
         // `dumb` is a terminal that has no escape sequences.
         let styled = std::env::var_os("TERM").is_some_and(|term| term != "dumb");
+        let mut typed = Vec::new();
         let kitty = if let Some(kitty) = self.kitty {
             kitty
         } else {
             let _raw = Raw::enter(false)?;
-            *self.kitty.insert(styled && query_kitty()?)
+            let (kitty, keys) = if styled { query_kitty()? } else { (false, Vec::new()) };
+            typed = keys;
+            *self.kitty.insert(kitty)
         };
-        let mut session = Session { history, keymap, host, styled, kitty };
+        let mut session = Session { history, keymap, host, styled, kitty, typed };
         let Self { kill, vi, .. } = self;
         let (mut line, mut cursor) = (String::new(), 0);
         loop {
@@ -743,6 +748,9 @@ fn next_key(
     line: &str,
     cursor: usize,
 ) -> io::Result<Key> {
+    if let Some(key) = session.typed.pop() {
+        return Ok(key);
+    }
     let pipe = screen::wake_fd().ok_or_else(|| io::Error::other("the wake-up pipe is not set"))?;
     loop {
         if screen::take_resize() {
@@ -771,18 +779,40 @@ fn next_key(
                 return Err(io::ErrorKind::Interrupted.into());
             }
         } else if key {
-            return read_key();
+            let key = read_key()?;
+            // The answer of a terminal to `query_kitty` that came after its wait is not a key.
+            if !is_answer(&key, b'c') {
+                return Ok(key);
+            }
         }
     }
 }
 
-/// Asks the terminal for the kitty keyboard flags (`CSI ? u`). Only a terminal that has the
-/// protocol answers. A key typed in the wait is taken for the answer: shortcut, it is lost, and
-/// only at the first prompt.
-fn query_kitty() -> io::Result<bool> {
-    screen::write_err(b"\x1b[?u")?;
-    Ok(poll_stdin(ESC_WAIT)?
-        && matches!(read_key()?, Key::Seq(key) if key.starts_with(b"\x1b[?") && key.ends_with(b"u")))
+/// Is `key` an answer of the terminal (`CSI ? ... final`) to the query?
+fn is_answer(key: &Key, final_byte: u8) -> bool {
+    matches!(key, Key::Seq(key) if key.starts_with(b"\x1b[?") && key.last() == Some(&final_byte))
+}
+
+/// Asks the terminal for the kitty keyboard flags (`CSI ? u`), then for its device attributes
+/// (`CSI c`), which every common terminal answers: the answer of `CSI c` ends the wait, so a
+/// terminal without the protocol costs no time. A terminal that answers nothing is waited for
+/// `ESC_WAIT`. Gives whether the protocol answered, and the keys typed in the wait, the last first.
+fn query_kitty() -> io::Result<(bool, Vec<Key>)> {
+    screen::write_err(b"\x1b[?u\x1b[c")?;
+    let (mut kitty, mut typed) = (false, Vec::new());
+    while poll_stdin(ESC_WAIT)? {
+        let key = read_key()?;
+        if is_answer(&key, b'c') {
+            break;
+        }
+        if is_answer(&key, b'u') {
+            kitty = true;
+        } else {
+            typed.push(key);
+        }
+    }
+    typed.reverse();
+    Ok((kitty, typed))
 }
 
 /// Turns the kitty key `CSI code ; mods u` into the key that the legacy encoding gives, so that
