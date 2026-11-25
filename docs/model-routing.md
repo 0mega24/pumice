@@ -109,3 +109,4 @@ The orchestrator adds a row after each worker job.
 | 2026-11-24 | 0050 M4 expansions, dev-02 | Claude Opus high | accepted after review: 17 findings (1 critical, 7 high), 11 fixed; +639 Rust (budget 560, raised to 645); gate failed twice (own slow case, one mutant) | 1 |
 | 2026-11-24 | 0054 posix parentheses, dev-02 | Claude Sonnet medium | accepted after review: 4 findings, 2 fixed; -1 Rust (budget 20); red run skipped (the orchestrator ran it), one regression found by a dash probe | 1 |
 | 2026-11-24 | 0053 M4 dirstack, dev-02 | Claude Sonnet medium | accepted after review: 12 findings, 10 fixed; +386 Rust (budget 240, raised to 390); line count reported 80 too low; one regression in its fixes | 1 |
+| 2026-11-24 | 0055 M4 completion, dev-02 | Claude Opus high | accepted after review: 7 findings (3 high), 5 fixed; +749 Rust (budget 450, raised to 730 and 760); asked before it went on; red commits first; mutants all unviable | 1 |

@@ -13,10 +13,11 @@ LOWPRIO ?= 1
 ifeq ($(LOWPRIO),1)
 $(shell renice -n 19 -p $$PPID >/dev/null 2>&1; ionice -c 3 -p $$PPID >/dev/null 2>&1)
 endif
-# Use the dev shell when not in it already.
+# Use the dev shell when not in it already. A flake.lock that does not match flake.nix is an error:
+# without the flag nix writes a new one.
 IN_NIX_SHELL ?=
 ifeq ($(IN_NIX_SHELL),)
-DEV ?= nix develop -c
+DEV ?= nix develop --no-update-lock-file -c
 else
 DEV ?=
 endif
@@ -124,10 +125,10 @@ mutants-all: ## Mutants of the whole workspace
 ##@ Nix and POSIX suites
 .PHONY: flake-check static posix posix-record l2 l3 prune
 flake-check: ## nix flake check
-	nix flake check
+	nix flake check --no-update-lock-file
 
 static: ## Static musl builds for x86_64 and aarch64
-	nix build .#psh-static-x86_64 .#psh-static-aarch64 --no-link
+	nix build --no-update-lock-file .#psh-static-x86_64 .#psh-static-aarch64 --no-link
 
 PSH ?= $(or $(CARGO_TARGET_DIR),target)/debug/psh
 posix: ## POSIX suites against PSH
@@ -146,7 +147,7 @@ l3: ## L3 suite (own zsh cases)
 .PHONY: bench bench-check
 # Release build and benchmarks at full priority.
 # The bench dev shell adds fish, zoxide, fzf and the zsh plugins of bench/configs.
-BENCH_DEV ?= nix develop .\#bench -c
+BENCH_DEV ?= nix develop --no-update-lock-file .\#bench -c
 bench: ## Measure the budgets of 0017 against dash, bash, zsh and fish (LOWPRIO=0 for exact numbers)
 	$(BENCH_DEV) cargo build --release -p psh --locked
 	$(BENCH_DEV) bench/bench.sh run
