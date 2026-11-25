@@ -710,14 +710,15 @@ const LUA_ROWS: &[Row] = &[
         ],
         3,
     ),
-    // A `cd` hook that reads the stack sees the finished change.
+    // A `cd` hook that reads the stack sees the finished change of `pushd` and `popd`.
     (
-        "psh.hook('cd', function(_, d) if d == '/tmp' then psh.run('dirs -p | head -2') end end)",
+        "psh.hook('cd', function() io.write(select(2, psh.run('dirs -p | wc -l'))) end)",
         &[
             ("", "$ "),
-            ("setopt autopushd\r", "\r\n$ "),
-            ("cd /\r", "\r\n$ "),
-            ("cd /tmp\r", "\r\n/tmp\r\n/\r\n$ "),
+            ("setopt pushd_silent\r", "\r\n$ "),
+            ("cd /\r", "\r\n1\r\n$ "),
+            ("pushd /tmp\r", "\r\n2\r\n$ "),
+            ("popd\r", "\r\n1\r\n$ "),
         ],
         0,
     ),
