@@ -9,12 +9,13 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use psh_syntax::{
-    AndOr, AndOrOp, Assignment, AssignmentValue, CaseClause, CaseTerminator, Command,
-    CompoundCommand, CompoundKind, ForClause, IfClause, List, LoopClause, Pipeline, Redirect,
-    SimpleCommand, SimpleItem, Word, WordPart,
+    AndOr, AndOrOp, ArithmeticFor, Assignment, AssignmentValue, CaseClause, CaseTerminator,
+    Command, CompoundCommand, CompoundKind, ForClause, IfClause, List, LoopClause, Pipeline,
+    Redirect, SimpleCommand, SimpleItem, Word, WordPart,
 };
 
 use crate::array::Item;
+use crate::builtin::test::conditional;
 use crate::builtin::{Builtin, jobs, trap};
 use crate::expand::{Mode, expand, expand_assignment, expand_body, expand_single};
 use crate::field::Field;
@@ -22,7 +23,7 @@ use crate::pattern::Pattern;
 use crate::shell::{
     Exec, Flow, Frame, Function, Saved, Shell, Value, child_status, is_name, report,
 };
-use crate::{array, lua, redir, script, sys};
+use crate::{arith, array, brace, lua, redir, script, sys};
 
 /// Runs the and-or lists of `list` in order (XCU 2.9.3).
 pub(crate) fn run_list(sh: &mut Shell, src: &str, list: &List) -> Exec {
@@ -131,15 +132,23 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> E
         let text = src.get(pipeline.span.start..pipeline.span.end).unwrap_or_default();
         text.clone_into(&mut sh.job_text);
     }
-    let status = with_errexit_ignored(sh, ignored, |sh| match pipeline.commands.as_slice() {
+    let outer = sh.process_fds.len();
+    let result = with_errexit_ignored(sh, ignored, |sh| match pipeline.commands.as_slice() {
         [command] => run_command(sh, src, command),
         commands => Ok(run_children(sh, src, commands)),
-    })?;
+    });
+    // The names of process substitutions end with their command.
+    sh.process_fds.drain(outer..).for_each(sys::close);
+    sh.process_pids.retain(|&pid| sys::wait_pid(pid, false, false) == sys::Waited::Running);
+    let status = result?;
     sh.status = if pipeline.negated { u8::from(status == 0) } else { status };
     trap::run_pending(sh)?;
     // The other compound commands end with the status of a command inside them, which was checked.
     let checked = match pipeline.commands.as_slice() {
-        [Command::Compound(compound)] => matches!(compound.kind, CompoundKind::Subshell(_)),
+        [Command::Compound(compound)] => {
+            use CompoundKind::{Arithmetic, Subshell, Test};
+            matches!(compound.kind, Subshell(_) | Arithmetic(_) | Test(_))
+        }
         _ => true,
     };
     if sh.options.errexit && !ignored && !sh.errexit_ignored && checked && sh.status != 0 {
@@ -228,8 +237,13 @@ fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
         Command::Simple(simple) => run_simple(sh, src, simple),
         Command::Compound(compound) => run_compound(sh, src, compound),
         Command::Function(definition) => {
+            let name = definition.name.as_bytes();
+            if sh.options.posix && (definition.keyword || !is_name(name)) {
+                report(src, definition.span.start, "this function definition is off in posix mode");
+                return Err(Flow::Fatal(2));
+            }
             // dash rejects these names when it parses the definition.
-            if Builtin::find(definition.name.as_bytes()).is_some_and(Builtin::is_special) {
+            if Builtin::find(name).is_some_and(Builtin::is_special) {
                 report(src, definition.span.start, "syntax error: Bad function name");
                 return Err(Flow::Fatal(2));
             }
@@ -237,7 +251,7 @@ fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
                 hash_commands(sh, &definition.body);
             }
             let function = Function { body: (*definition.body).clone(), src: shared_src(sh, src) };
-            drop(sh.functions.insert(definition.name.as_bytes().to_vec(), Rc::new(function)));
+            drop(sh.functions.insert(name.to_vec(), Rc::new(function)));
             Ok(0)
         }
     }
@@ -261,6 +275,8 @@ fn hash_commands(sh: &mut Shell, body: &CompoundCommand) {
         CompoundKind::While(clause) | CompoundKind::Until(clause) => {
             vec![&clause.condition, &clause.body]
         }
+        CompoundKind::ArithmeticFor(clause) => vec![&clause.body],
+        CompoundKind::Arithmetic(_) | CompoundKind::Test(_) => Vec::new(),
     };
     for item in lists.iter().flat_map(|list| &list.items) {
         let rest = item.and_or.rest.iter().map(|(_, pipeline)| pipeline);
@@ -329,6 +345,10 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
         CompoundKind::BraceGroup(list) => {
             redir::with_saved(sh, src, &redirects, false, |sh| run_list(sh, src, list))
         }
+        CompoundKind::Arithmetic(text) => redir::with_saved(sh, src, &redirects, false, |sh| {
+            let value = arith::command(sh, src, offset, text)?;
+            Ok(u8::from(value.unwrap_or(0) == 0))
+        }),
         CompoundKind::Subshell(list) => {
             // A child that has only this subshell to run is the subshell, so that its ID is the
             // one that `$!` and `kill` use.
@@ -366,6 +386,21 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
         CompoundKind::Until(clause) => redir::with_saved(sh, src, &redirects, false, |sh| {
             in_loop(sh, |sh| run_while(sh, src, clause, false))
         }),
+        CompoundKind::Test(test) => redir::with_saved(sh, src, &redirects, false, |sh| {
+            if sh.options.posix {
+                report(src, offset, "`[[` is off in posix mode");
+                return Err(Flow::Fatal(2));
+            }
+            match conditional(sh, src, offset, test) {
+                Err(Flow::Error(status)) => Ok(status),
+                result => result.map(|truth| u8::from(!truth)),
+            }
+        }),
+        CompoundKind::ArithmeticFor(clause) => {
+            redir::with_saved(sh, src, &redirects, false, |sh| {
+                in_loop(sh, |sh| run_arithmetic_for(sh, src, offset, clause))
+            })
+        }
     }
 }
 
@@ -437,9 +472,7 @@ fn run_for(sh: &mut Shell, src: &str, clause: &ForClause) -> Exec {
         Some(words) => {
             let mut fields = Vec::new();
             for word in words {
-                fields.extend(
-                    expand(sh, src, word, Mode::Fields)?.into_iter().map(Field::into_bytes),
-                );
+                fields.extend(brace::fields(sh, src, word)?);
             }
             fields
         }
@@ -458,6 +491,32 @@ fn run_for(sh: &mut Shell, src: &str, clause: &ForClause) -> Exec {
         }
     }
     Ok(status)
+}
+
+/// Runs the body while the condition is not 0; an empty one is true. The status is as for
+/// [`run_for`], or 1 when an expression is bad, which ends the loop (bash).
+fn run_arithmetic_for(sh: &mut Shell, src: &str, offset: usize, clause: &ArithmeticFor) -> Exec {
+    let ArithmeticFor { init, condition, step, body } = clause;
+    let mut status = 0;
+    let mut before = init;
+    loop {
+        if arith::command(sh, src, offset, before)?.is_none() {
+            return Ok(1);
+        }
+        before = step;
+        if !condition.trim().is_empty() {
+            match arith::command(sh, src, offset, condition)? {
+                None => return Ok(1),
+                Some(0) => return Ok(status),
+                Some(_) => {}
+            }
+        }
+        match pass(run_list(sh, src, body))? {
+            Pass::Done(done) => status = done,
+            Pass::Continue => status = 0,
+            Pass::Break => return Ok(0),
+        }
+    }
 }
 
 /// Runs the loop `run` one loop deeper, for `break` and `continue`.
@@ -494,34 +553,33 @@ pub(crate) fn pass(result: Exec) -> Result<Pass, Flow> {
     }
 }
 
-/// An operand `name=value` of `export` or `readonly`, also behind `command`, expands as an
-/// assignment: one field, with no splitting or pathname expansion (XCU 2.9.1.1).
-fn declaration_operand(
+/// The fields of a word. An operand `name=value` of `export` or `readonly`, also behind `command`,
+/// expands as an assignment: one field, with no splitting or pathname expansion (XCU 2.9.1.1).
+fn operand_fields(
     sh: &mut Shell,
     src: &str,
     word: &Word,
     argv: &[Vec<u8>],
-) -> Result<Option<Vec<u8>>, Flow> {
+) -> Result<Vec<Vec<u8>>, Flow> {
     let declares = argv
         .iter()
         .find(|arg| *arg != b"command")
         .is_some_and(|arg| matches!(arg.as_slice(), b"export" | b"readonly"));
-    let Some(WordPart::Literal(span, text)) = word.parts.first() else {
-        return Ok(None);
+    let operand = match word.parts.first() {
+        Some(WordPart::Literal(span, text)) => text.split_once('=').map(|pair| (*span, pair)),
+        _ => None,
     };
-    let Some((name, value)) =
-        text.split_once('=').filter(|(name, _)| declares && is_name(name.as_bytes()))
-    else {
-        return Ok(None);
+    let assigns = operand.filter(|(_, (name, _))| declares && is_name(name.as_bytes()));
+    let Some((span, (name, value))) = assigns else {
+        let fields = expand(sh, src, word, Mode::Fields)?;
+        return Ok(fields.into_iter().map(Field::into_bytes).collect());
     };
     let mut parts = word.parts.clone();
     if let Some(first) = parts.first_mut() {
-        *first = WordPart::Literal(*span, value.to_owned());
+        *first = WordPart::Literal(span, value.to_owned());
     }
     let expanded = expand_assignment(sh, src, &Word { span: word.span, parts })?;
-    let mut operand = [name.as_bytes(), b"="].concat();
-    operand.extend(expanded.into_bytes());
-    Ok(Some(operand))
+    Ok(vec![[name.as_bytes(), b"=", &expanded.into_bytes()].concat()])
 }
 
 /// A simple command with no name: the assignments stay in the shell, and the redirections are
@@ -560,9 +618,10 @@ fn run_nameless(
 fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     let last = std::mem::take(&mut sh.exec_last);
     sh.subst_status = 0;
-    // Counting lines only for a command that names LINENO keeps the run loop linear.
+    redir::avoid(sh, &simple.items);
+    // Only a command that can read LINENO counts lines, which keeps the run loop linear.
     if let Some(text) = src.get(simple.span.start..simple.span.end)
-        && text.contains("LINENO")
+        && (text.contains("LINENO") || text.contains("${!"))
     {
         let line = src.get(..simple.span.start).unwrap_or_default().matches('\n').count() + 1;
         // Not read-only: the assignment can not fail.
@@ -575,12 +634,9 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     for item in &simple.items {
         match item {
             SimpleItem::Word(word) => {
-                if let Some(operand) = declaration_operand(sh, src, word, &argv)? {
-                    argv.push(operand);
-                    continue;
+                for one in brace::words(sh, src, word)?.iter() {
+                    argv.extend(operand_fields(sh, src, one, &argv)?);
                 }
-                let fields = expand(sh, src, word, Mode::Fields)?;
-                argv.extend(fields.into_iter().map(Field::into_bytes));
             }
             SimpleItem::Assignment(assignment) if argv.is_empty() => assignments.push(assignment),
             SimpleItem::Assignment(assignment) => {
@@ -589,6 +645,9 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
                 match items.as_slice() {
                     [only] if assignment.is_scalar() && !assignment.append => {
                         argv.push([name, b"=", &only.value].concat());
+                    }
+                    _ if argv.first().is_some_and(|command| command == b"let") => {
+                        argv.push(array::let_operand(assignment, &items));
                     }
                     _ => {
                         arrays.push((argv.len(), assignment, items));
@@ -758,7 +817,7 @@ fn trace(sh: &mut Shell, src: &str, assignments: &[&Assignment], argv: &[Vec<u8>
 /// in `PS4` does not trace itself.
 pub(crate) fn expand_var(sh: &mut Shell, name: &[u8]) -> Vec<u8> {
     let text = String::from_utf8_lossy(sh.var(name).unwrap_or_default()).into_owned();
-    let Ok(word) = psh_syntax::parse_arithmetic(&text) else {
+    let Ok(word) = psh_syntax::parse_arithmetic(&text, sh.options.posix) else {
         return text.into_bytes();
     };
     let trace = std::mem::replace(&mut sh.options.xtrace, false);

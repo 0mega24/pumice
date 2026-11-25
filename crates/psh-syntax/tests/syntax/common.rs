@@ -1,8 +1,8 @@
 use psh_syntax::{
     AndOr, AndOrOp, ArrayItem, AssignmentValue, CaseItem, CaseTerminator, Command, CompoundCommand,
     CompoundKind, List, ListItem, Modifier, ParamOp, Pipeline, Program, Redirect, RedirectKind,
-    RedirectOp, SimpleCommand, SimpleItem, Span, Subscript, SyntaxError, Token, TokenKind, Word,
-    WordPart, parse, parse_arithmetic,
+    RedirectOp, ReplacePlace, SimpleCommand, SimpleItem, Span, Subscript, SyntaxError, Test, Token,
+    TokenKind, Word, WordPart, parse, parse_arithmetic,
 };
 
 /// The text of `span` in `src`.
@@ -41,7 +41,7 @@ pub(crate) fn show(src: &str) -> String {
 
 /// The word of the arithmetic text `text`, or its error.
 pub(crate) fn show_arithmetic(text: &str) -> String {
-    match parse_arithmetic(text) {
+    match parse_arithmetic(text, false) {
         Ok(word) => Printer::default().word(&word),
         Err(e) => error(&e),
     }
@@ -178,7 +178,8 @@ impl Printer {
             Command::Function(f) => {
                 self.mark("fn", f.span);
                 self.mark("name", f.name_span);
-                group("fn", [f.name.clone(), self.compound(&f.body)])
+                let label = if f.keyword { "function" } else { "fn" };
+                group(label, [f.name.clone(), self.compound(&f.body)])
             }
         }
     }
@@ -232,6 +233,7 @@ impl Printer {
                 };
                 group(&format!("{fd}{op}"), [self.word(target)])
             }
+            RedirectKind::HereString(word) => group(&format!("{fd}<<<"), [self.word(word)]),
             RedirectKind::HereDoc(doc) => {
                 self.mark("delim", doc.delimiter_span);
                 self.mark("body", doc.body_span);
@@ -276,9 +278,33 @@ impl Printer {
             }
             CompoundKind::While(l) => ("while", vec![self.list(&l.condition), self.list(&l.body)]),
             CompoundKind::Until(l) => ("until", vec![self.list(&l.condition), self.list(&l.body)]),
+            CompoundKind::Arithmetic(text) => ("arith", vec![format!("{text:?}")]),
+            CompoundKind::ArithmeticFor(f) => {
+                let parts = [&f.init, &f.condition, &f.step].map(|part| format!("{part:?}"));
+                ("arith-for", [parts.to_vec(), vec![self.list(&f.body)]].concat())
+            }
+            CompoundKind::Test(test) => ("cond", vec![self.test(test)]),
         };
         items.extend(compound.redirects.iter().map(|r| self.redirect(r)));
         group(head, items)
+    }
+
+    fn test(&mut self, test: &Test) -> String {
+        match test {
+            Test::List(groups) => {
+                let one = |op, mut tests: Vec<_>| match tests.len() {
+                    1 => tests.remove(0),
+                    _ => group(op, tests),
+                };
+                let all =
+                    groups.iter().map(|g| one("&&", g.iter().map(|t| self.test(t)).collect()));
+                one("||", all.collect())
+            }
+            Test::Not(inner) => group("!", [self.test(inner)]),
+            Test::Word(word) => self.word(word),
+            Test::Unary(letter, word) => group(&format!("-{letter}"), [self.word(word)]),
+            Test::Binary(left, op, right) => group(op, [self.word(left), self.word(right)]),
+        }
     }
 
     /// `((pattern ..) body terminator)`.
@@ -335,11 +361,12 @@ impl Printer {
             }
             WordPart::Parameter(p) => {
                 self.mark("param", p.span);
+                let name = format!("{}{}", if p.indirect { "!" } else { "" }, p.name);
                 let name = match &p.subscript {
-                    None => p.name.clone(),
-                    Some(Subscript::At) => format!("{}@", p.name),
-                    Some(Subscript::Star) => format!("{}*", p.name),
-                    Some(Subscript::Word(word)) => format!("{}[{}]", p.name, self.word(word)),
+                    None => name,
+                    Some(Subscript::At) => format!("{name}@"),
+                    Some(Subscript::Star) => format!("{name}*"),
+                    Some(Subscript::Word(word)) => format!("{name}[{}]", self.word(word)),
                 };
                 let name = if p.flags.is_none() { name } else { format!("{:?}{name}", p.flags()) };
                 match &p.modifier {
@@ -360,11 +387,33 @@ impl Printer {
                         };
                         group("$", [name, format!("{colon}{op}"), self.word(word)])
                     }
+                    Modifier::Case { upper, all, pattern } => {
+                        let op = if *upper { "^" } else { "," }.repeat(1 + usize::from(*all));
+                        group("$", [name, op, self.word(pattern)])
+                    }
+                    Modifier::Replace { place, pattern, text } => {
+                        let place = match place {
+                            ReplacePlace::First => "$/",
+                            ReplacePlace::All => "$//",
+                            ReplacePlace::Start => "$/#",
+                            ReplacePlace::End => "$/%",
+                        };
+                        group(place, [name, self.word(pattern), self.word(text)])
+                    }
+                    Modifier::Slice { offset, length } => {
+                        let words = std::iter::once(offset).chain(length).map(|w| self.word(w));
+                        group("$:", std::iter::once(name).chain(words.collect::<Vec<_>>()))
+                    }
                 }
             }
             WordPart::CommandSubstitution(span, program) => {
                 self.mark("cs", *span);
                 group("cs", Some(self.program(program)).filter(|p| !p.is_empty()))
+            }
+            WordPart::ProcessSubstitution(span, op, program) => {
+                self.mark("ps", *span);
+                let head = if *op == RedirectOp::Input { "ps<" } else { "ps>" };
+                group(head, [self.program(program)])
             }
             WordPart::Backquoted(b) => {
                 self.mark("bq", b.span);

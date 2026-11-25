@@ -197,7 +197,8 @@ pub(super) fn unset(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
             && let Ok(text) = std::str::from_utf8(name)
             && let Some((base, subscript)) = text.split_once('[')
             && is_name(base.as_bytes())
-            && let Some(word) = psh_syntax::parse_subscript(subscript)
+            && let Some((_, len)) = psh_syntax::parse_subscript(subscript)
+            && len == subscript.len()
         {
             let value = sh.vars.get(base.as_bytes()).and_then(|var| var.value.as_ref());
             if matches!(subscript, "@]" | "*]") && !matches!(value, Some(Value::Assoc(_))) {
@@ -209,7 +210,7 @@ pub(super) fn unset(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
                 }
                 continue;
             }
-            match array::key(sh, subscript, base, &word)? {
+            match array::data_key(sh, src, (offset, base), name)? {
                 Some(key) if sh.unset_element(base.as_bytes(), &key).is_err() => {
                     return fail(src, offset, format_args!("unset: {base}: is read only"));
                 }

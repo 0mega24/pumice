@@ -17,6 +17,7 @@ impl Parser<'_> {
         let mut items = Vec::new();
         let mut command_name = false;
         let mut assignments = true;
+        let mut literal = false;
         loop {
             self.skip_space();
             let before = self.pos;
@@ -25,7 +26,7 @@ impl Parser<'_> {
                 self.progress(before)?;
                 continue;
             }
-            if assignments && let Some(assignment) = self.assignment()? {
+            if assignments && let Some(assignment) = self.assignment(literal)? {
                 items.push(SimpleItem::Assignment(assignment));
                 self.progress(before)?;
                 continue;
@@ -35,10 +36,15 @@ impl Parser<'_> {
             if items.is_empty() {
                 self.skip_space();
                 if self.peek_operator() == Some(Op::LParen) {
-                    return self.function_definition(word).map(Command::Function);
+                    return self.function_definition(Some(word), None).map(Command::Function);
                 }
             }
-            assignments &= command_name || is_declaration(&word);
+            let text = match word.parts.as_slice() {
+                [WordPart::Literal(_, text)] => text.as_str(),
+                _ => "",
+            };
+            literal |= !command_name && text == "let";
+            assignments &= command_name || literal || DECLARE.contains(&text);
             command_name = true;
             items.push(SimpleItem::Word(word));
             self.progress(before)?;
@@ -50,10 +56,15 @@ impl Parser<'_> {
         Ok(Command::Simple(SimpleCommand { span: span_of(start, end), items }))
     }
 
-    fn assignment(&mut self) -> PResult<Option<Assignment>> {
+    /// An assignment at the position; with `literal` only `name=(items)`, as after `let`.
+    fn assignment(&mut self, literal: bool) -> PResult<Option<Assignment>> {
         let Some(name) = self.peek_assignment_name() else {
             return Ok(None);
         };
+        let mut ahead = self.cooked().skip(name.len()).skip_while(|&c| c == '+');
+        if literal && !(ahead.next() == Some('=') && ahead.next() == Some('(')) {
+            return Ok(None);
+        }
         self.skip_continuations();
         let start = self.pos;
         let (subscript, append) = self.assignment_target(name.len())?;
@@ -116,6 +127,9 @@ impl Parser<'_> {
 
     /// A redirection at the position, or `None` when none starts there (XCU 2.7).
     pub(super) fn redirect(&mut self) -> PResult<Option<Redirect>> {
+        if self.at_process_substitution() {
+            return Ok(None);
+        }
         let start = self.pos;
         let fd = match self.peek_io_number() {
             Some(digits) => {
@@ -136,29 +150,31 @@ impl Parser<'_> {
             Some(Op::LessGreat) => Some(RedirectOp::ReadWrite),
             Some(Op::LessAnd) => Some(RedirectOp::DupInput),
             Some(Op::GreatAnd) => Some(RedirectOp::DupOutput),
-            Some(Op::DLess | Op::DLessDash) => None,
+            Some(Op::DLess | Op::DLessDash | Op::TLess) => None,
             _ => return Ok(None),
         };
         let strip_tabs = self.peek_operator() == Some(Op::DLessDash);
+        let here_string = self.peek_operator() == Some(Op::TLess);
         if let Some(operator) = self.peek_operator() {
             self.eat_operator(operator);
         }
         self.alias_word(false, &[])?;
         let Some(target) = self.word()? else {
-            let what = if op.is_some() { "a file name" } else { "a here-document delimiter" };
+            let what = match op {
+                Some(_) => "a file name",
+                None if here_string => "a here-string",
+                None => "a here-document delimiter",
+            };
             return Err(self.expected(what));
         };
         let span = span_of(start, target.span.end);
         let kind = match op {
             Some(op) => RedirectKind::File(op, target),
+            None if here_string => RedirectKind::HereString(target),
             None => RedirectKind::HereDoc(self.here_doc(&target, strip_tabs)),
         };
         Ok(Some(Redirect { span, fd, kind }))
     }
-}
-
-fn is_declaration(word: &Word) -> bool {
-    matches!(word.parts.as_slice(), [WordPart::Literal(_, t)] if DECLARE.contains(&t.as_str()))
 }
 
 const fn simple_item_span(item: &SimpleItem) -> Span {

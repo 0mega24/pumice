@@ -16,7 +16,7 @@ mod search;
 mod shopt;
 mod zsh;
 pub(crate) use search::is_command;
-mod test;
+pub(crate) mod test;
 pub(crate) mod trap;
 pub(crate) mod vars;
 
@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 
 use crate::exec::{exec_external, program, program_at, run_program};
 use crate::shell::{Exec, Flow, Shell, report};
-use crate::{script, sys};
+use crate::{arith, script, sys};
 use vars::Attribute;
 
 /// A built-in utility. The special built-ins (XCU 2.15) come first: the command search finds them
@@ -81,6 +81,7 @@ pub(crate) enum Builtin {
     Local,
     Typeset,
     Source,
+    Let,
     Setopt,
     Unsetopt,
     Print,
@@ -92,7 +93,7 @@ pub(crate) enum Builtin {
 
 impl Builtin {
     /// Each built-in with its name.
-    pub(crate) const ALL: [(&[u8], Self); 54] = [
+    pub(crate) const ALL: [(&[u8], Self); 55] = [
         (b"break", Self::Break),
         (b":", Self::Colon),
         (b"continue", Self::Continue),
@@ -140,6 +141,7 @@ impl Builtin {
         (b"local", Self::Local),
         (b"typeset", Self::Typeset),
         (b"source", Self::Source),
+        (b"let", Self::Let),
         (b"setopt", Self::Setopt),
         (b"unsetopt", Self::Unsetopt),
         (b"print", Self::Print),
@@ -204,8 +206,8 @@ impl Builtin {
             argv
         };
         let operands = argv.get(1..).unwrap_or_default();
-        // `.` and `exec` accept `--` (XBD 12.2); eval, exit, return and shift do not, as in dash.
-        let dashes = matches!(self, Self::Dot | Self::Source | Self::Exec);
+        // `.`, `exec` and `let` accept `--` (XBD 12.2); eval, exit, return and shift do not, as in dash.
+        let dashes = matches!(self, Self::Dot | Self::Source | Self::Exec | Self::Let);
         let operands = match operands.split_first() {
             Some((first, rest)) if first == b"--" && dashes => rest,
             _ => operands,
@@ -279,7 +281,8 @@ impl Builtin {
             Self::Getopts => Ok(getopts::getopts(sh, src, offset, operands)),
             Self::Printf => Ok(printf::printf(src, offset, operands)),
             Self::Read => Ok(read::read(sh, src, offset, operands)),
-            Self::Bracket | Self::Test => Ok(test::run(src, offset, argv)),
+            Self::Let => let_(sh, src, offset, operands),
+            Self::Bracket | Self::Test => Ok(test::run(sh, src, offset, argv)),
         }
     }
 }
@@ -392,6 +395,23 @@ fn lua(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     };
     report(src, offset, format_args!("lua: {message}"));
     Ok(2)
+}
+
+/// `let expression...`: the status is 0 when the value of the last one is not 0, as in `(( ))`.
+fn let_(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
+    if sh.options.posix {
+        report(src, offset, "let: off in posix mode");
+        return Ok(2);
+    }
+    let mut value = Some(0);
+    for arg in args {
+        let result = arith::integer(sh, arg, true);
+        value = arith::checked(src, offset, result)?;
+        if value.is_none() {
+            break;
+        }
+    }
+    Ok(u8::from(value.unwrap_or(0) == 0))
 }
 
 /// `doc [name]`: the `## name: text` lines of the files that were read and the `desc` of the Lua

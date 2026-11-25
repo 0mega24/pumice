@@ -1,14 +1,20 @@
 use crate::error::ErrorKind;
 use crate::parse::lexer::{Op, PResult, Parser, is_name};
 use crate::parse::span_of;
-use crate::token::Span;
+use crate::parse::subst::Nesting;
+use crate::parse::word::{WordMode, word_from_parts};
+use crate::token::{Span, TokenKind};
 use crate::tree::{
-    CaseClause, CaseItem, CaseTerminator, CompoundCommand, CompoundKind, ForClause,
-    FunctionDefinition, IfClause, List, LoopClause, Word, WordPart,
+    ArithmeticFor, CaseClause, CaseItem, CaseTerminator, CompoundCommand, CompoundKind, ForClause,
+    FunctionDefinition, IfClause, List, LoopClause, Test, Word, WordPart,
 };
 
 /// Reserved words that start a compound command.
-pub(super) const COMPOUND_STARTS: [&str; 6] = ["{", "if", "while", "until", "for", "case"];
+pub(super) const COMPOUND_STARTS: [&str; 7] = ["{", "[[", "if", "while", "until", "for", "case"];
+
+/// The operators of `[[ ]]` that are words and have two operands.
+const BINARY_TESTS: [&str; 13] =
+    ["==", "=", "!=", "=~", "-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-nt", "-ot", "-ef"];
 
 fn literal_text(word: &Word) -> Option<&str> {
     match word.parts.as_slice() {
@@ -21,7 +27,9 @@ impl Parser<'_> {
     /// A compound command at the position and the redirections after it.
     pub(super) fn compound_command(&mut self) -> PResult<CompoundCommand> {
         let start = self.pos;
-        let kind = if self.eat_operator(Op::LParen) {
+        let kind = if !self.posix && self.at_arithmetic(2) {
+            CompoundKind::Arithmetic(self.arithmetic(2)?)
+        } else if self.eat_operator(Op::LParen) {
             let list = self.compound_list()?;
             self.expect_operator(Op::RParen, "`)`")?;
             CompoundKind::Subshell(list)
@@ -36,9 +44,18 @@ impl Parser<'_> {
         } else if self.eat_reserved("until") {
             CompoundKind::Until(self.loop_clause()?)
         } else if self.eat_reserved("for") {
-            CompoundKind::For(self.for_clause()?)
+            self.skip_space();
+            if !self.posix && self.at_arithmetic(2) {
+                CompoundKind::ArithmeticFor(self.arithmetic_for()?)
+            } else {
+                CompoundKind::For(self.for_clause()?)
+            }
         } else if self.eat_reserved("case") {
             CompoundKind::Case(self.case_clause()?)
+        } else if self.eat_reserved("[[") {
+            let test = self.test_list()?;
+            self.expect_reserved("]]")?;
+            CompoundKind::Test(test)
         } else {
             return Err(self.expected("a compound command"));
         };
@@ -91,13 +108,14 @@ impl Parser<'_> {
         Ok(body)
     }
 
-    /// A name for `for` or a function definition (XCU 2.10.2 rules 5 and 8).
-    fn name(&mut self, word: Option<Word>, what: &str) -> PResult<(String, Span)> {
+    /// A name for `for` or a function definition (XCU 2.10.2 rules 5 and 8), or with `any` another
+    /// text that is not quoted.
+    fn name(&mut self, word: Option<Word>, what: &str, any: bool) -> PResult<(String, Span)> {
         let Some(word) = word else {
             return Err(self.expected(what));
         };
         match literal_text(&word) {
-            Some(text) if is_name(text) => Ok((text.to_owned(), word.span)),
+            Some(text) if any || is_name(text) => Ok((text.to_owned(), word.span)),
             _ => Err(self.error(ErrorKind::Unexpected, word.span.start, format!("invalid {what}"))),
         }
     }
@@ -105,7 +123,7 @@ impl Parser<'_> {
     fn for_clause(&mut self) -> PResult<ForClause> {
         self.alias_word(false, &[])?;
         let word = self.word()?;
-        let (name, name_span) = self.name(word, "loop variable name")?;
+        let (name, name_span) = self.name(word, "loop variable name", false)?;
         let words = if self.eat_operator(Op::Semi) {
             None
         } else {
@@ -131,6 +149,100 @@ impl Parser<'_> {
         self.linebreak()?;
         let body = self.do_group()?;
         Ok(ForClause { name, name_span, words, body })
+    }
+
+    /// The part of `for ((init; condition; step)) do list; done` after `for`. As in bash, the body
+    /// can also be a brace group.
+    fn arithmetic_for(&mut self) -> PResult<ArithmeticFor> {
+        let start = self.pos;
+        let text = self.arithmetic(2)?;
+        let mut nesting = Nesting::default();
+        let mut parts = text.split(|c| nesting.outside(c) && c == ';').map(str::to_owned);
+        let (Some(init), Some(condition), Some(step), None) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
+            let message = "expected `((init; condition; step))`".to_owned();
+            return Err(self.error(ErrorKind::Unexpected, start, message));
+        };
+        self.eat_operator(Op::Semi);
+        self.linebreak()?;
+        let body = if self.eat_reserved("{") {
+            let body = self.compound_list()?;
+            self.expect_reserved("}")?;
+            body
+        } else {
+            self.do_group()?
+        };
+        Ok(ArithmeticFor { init, condition, step, body })
+    }
+
+    /// Tests with `&&` and `||` between them.
+    fn test_list(&mut self) -> PResult<Test> {
+        let (mut groups, mut group) = (Vec::new(), Vec::new());
+        loop {
+            let before = self.pos;
+            group.push(self.test_term()?);
+            if self.eat_operator(Op::OrIf) {
+                groups.push(std::mem::take(&mut group));
+            } else if !self.eat_operator(Op::AndIf) {
+                groups.push(group);
+                return Ok(Test::List(groups));
+            }
+            self.progress(before)?;
+        }
+    }
+
+    /// A `! test`, a `( test )` or a test of words, and the newlines around it.
+    fn test_term(&mut self) -> PResult<Test> {
+        self.linebreak()?;
+        self.enter()?;
+        let test = if self.eat_reserved("!") {
+            Test::Not(Box::new(self.test_term()?))
+        } else if self.eat_operator(Op::LParen) {
+            let test = self.test_list()?;
+            self.expect_operator(Op::RParen, "`)`")?;
+            test
+        } else {
+            self.test_words()?
+        };
+        self.leave();
+        self.linebreak()?;
+        Ok(test)
+    }
+
+    fn test_words(&mut self) -> PResult<Test> {
+        let unary = self.peek_short_literal().and_then(|text| {
+            let letter = text.strip_prefix('-')?.parse().ok()?;
+            "bcdefghkLnoOGprsStuvwxz".contains(letter).then_some(letter)
+        });
+        if let Some(letter) = unary {
+            self.consume(TokenKind::Word, 2);
+            return Ok(Test::Unary(letter, self.test_operand(WordMode::Unquoted)?));
+        }
+        let left = self.test_operand(WordMode::Unquoted)?;
+        self.skip_space();
+        let text = self.peek_short_literal();
+        let op = match self.peek_operator() {
+            Some(Op::Less) => Some("<"),
+            Some(Op::Great) => Some(">"),
+            _ => BINARY_TESTS.into_iter().find(|op| text.as_deref() == Some(op)),
+        };
+        let Some(op) = op else { return Ok(Test::Word(left)) };
+        self.consume(if op.len() > 1 { TokenKind::Word } else { TokenKind::Operator }, op.len());
+        let mode = if op == "=~" { WordMode::Regex } else { WordMode::Unquoted };
+        Ok(Test::Binary(left, op, self.test_operand(mode)?))
+    }
+
+    fn test_operand(&mut self, mode: WordMode) -> PResult<Word> {
+        self.skip_space();
+        let start = self.pos;
+        if self.peek_reserved() != Some("]]") {
+            let parts = self.word_parts(mode)?;
+            if !parts.is_empty() {
+                return Ok(word_from_parts(start, parts));
+            }
+        }
+        Err(self.expected("an operand"))
     }
 
     fn case_clause(&mut self) -> PResult<CaseClause> {
@@ -196,11 +308,21 @@ impl Parser<'_> {
         Ok(CaseItem { span: span_of(start, end), patterns, body, terminator })
     }
 
-    pub(super) fn function_definition(&mut self, word: Word) -> PResult<FunctionDefinition> {
-        let (name, name_span) = self.name(Some(word), "function name")?;
-        self.expect_operator(Op::LParen, "`(`")?;
-        self.alias_word(false, &[])?;
-        self.expect_operator(Op::RParen, "`)`")?;
+    /// The definition of the function `word`, after the `function` that starts at `keyword` (0008) or
+    /// with no keyword. With it the `()` is optional, and a `(` before other text starts the body.
+    pub(super) fn function_definition(
+        &mut self,
+        word: Option<Word>,
+        keyword: Option<usize>,
+    ) -> PResult<FunctionDefinition> {
+        let (name, name_span) = self.name(word, "function name", true)?;
+        self.skip_space();
+        let mut ahead = self.cooked().filter(|c| !matches!(c, ' ' | '\t'));
+        if keyword.is_none() || (ahead.next(), ahead.next()) == (Some('('), Some(')')) {
+            self.expect_operator(Op::LParen, "`(`")?;
+            self.alias_word(false, &[])?;
+            self.expect_operator(Op::RParen, "`)`")?;
+        }
         self.alias_word(false, &[])?;
         self.linebreak()?;
         let compound = self.peek_reserved().is_some_and(|w| COMPOUND_STARTS.contains(&w))
@@ -212,7 +334,8 @@ impl Parser<'_> {
         let body = self.compound_command()?;
         self.leave();
         Ok(FunctionDefinition {
-            span: span_of(name_span.start, body.span.end),
+            span: span_of(keyword.unwrap_or(name_span.start), body.span.end),
+            keyword: keyword.is_some(),
             name,
             name_span,
             body: Box::new(body),

@@ -22,6 +22,7 @@ pub(crate) enum Op {
     DSemi,
     SemiAnd,
     DLessDash,
+    TLess,
     DLess,
     DGreat,
     LessAnd,
@@ -38,8 +39,9 @@ pub(crate) enum Op {
 }
 
 /// Longest operators first, so that the first match is the longest one (XCU 2.3 rule 2).
-const OPERATORS: [(&str, Op); 18] = [
+const OPERATORS: [(&str, Op); 19] = [
     ("<<-", Op::DLessDash),
+    ("<<<", Op::TLess),
     ("&&", Op::AndIf),
     ("||", Op::OrIf),
     (";;", Op::DSemi),
@@ -59,9 +61,9 @@ const OPERATORS: [(&str, Op); 18] = [
     (")", Op::RParen),
 ];
 
-pub(super) const RESERVED: [&str; 16] = [
-    "!", "{", "}", "case", "do", "done", "elif", "else", "esac", "fi", "for", "if", "in", "then",
-    "until", "while",
+pub(super) const RESERVED: [&str; 19] = [
+    "!", "{", "}", "[[", "]]", "case", "do", "done", "elif", "else", "esac", "fi", "for",
+    "function", "if", "in", "then", "until", "while",
 ];
 
 /// Characters that end an unquoted word (XCU 2.3 rules 6 and 7).
@@ -130,6 +132,7 @@ pub(crate) struct Parser<'a> {
     pub(crate) eof_incomplete: bool,
     pub(crate) here_docs: HereDocs,
     pub(crate) alias: Option<AliasLookup<'a>>,
+    pub(crate) posix: bool,
 
     /// The word that the lookup took as an alias. The parser stopped there.
     pub(crate) alias_hit: Option<Span>,
@@ -147,6 +150,7 @@ impl<'a> Parser<'a> {
             eof_incomplete: true,
             here_docs: HereDocs::default(),
             alias: None,
+            posix: false,
             alias_hit: None,
         }
     }
@@ -291,9 +295,9 @@ impl<'a> Parser<'a> {
         if self.eat_operator(op) { Ok(()) } else { Err(self.expected(what)) }
     }
 
-    /// The word at the position when it is unquoted literal text of at most 5 characters, the
+    /// The word at the position when it is unquoted literal text of at most 8 characters, the
     /// length of the longest reserved word.
-    fn peek_short_literal(&self) -> Option<String> {
+    pub(super) fn peek_short_literal(&self) -> Option<String> {
         let mut text = String::new();
         for c in self.cooked() {
             if is_delimiter(c) {
@@ -303,7 +307,7 @@ impl<'a> Parser<'a> {
                 return None;
             }
             text.push(c);
-            if text.len() > 5 {
+            if text.len() > 8 {
                 return None;
             }
         }
@@ -371,11 +375,13 @@ impl<'a> Parser<'a> {
     /// The digits of an `IO_NUMBER` at the position (XCU 2.10.1 rule 2).
     pub(crate) fn peek_io_number(&self) -> Option<String> {
         let mut digits = String::new();
-        for c in self.cooked() {
+        let mut ahead = self.cooked();
+        while let Some(c) = ahead.next() {
             if c.is_ascii_digit() {
                 digits.push(c);
             } else {
-                return (!digits.is_empty() && matches!(c, '<' | '>')).then_some(digits);
+                let number = matches!(c, '<' | '>') && ahead.next() != Some('(');
+                return (number && !digits.is_empty()).then_some(digits);
             }
         }
         None

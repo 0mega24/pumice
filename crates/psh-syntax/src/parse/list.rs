@@ -233,6 +233,12 @@ impl Parser<'_> {
             Some(word) if COMPOUND_STARTS.contains(&word) => {
                 self.compound_command().map(Command::Compound)
             }
+            Some("function") => {
+                let start = self.consume(TokenKind::Reserved, 8).start;
+                self.skip_space();
+                let name = self.word()?;
+                self.function_definition(name, Some(start)).map(Command::Function)
+            }
             Some(word) => Err(self.error(
                 ErrorKind::Unexpected,
                 self.pos,

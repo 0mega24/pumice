@@ -43,6 +43,15 @@ pub(crate) struct Shell {
     /// The descriptors that hold saved copies while a command with redirections runs.
     pub(crate) saved_fds: Vec<RawFd>,
 
+    /// The pipe ends of the process substitutions of the commands that run.
+    pub(crate) process_fds: Vec<RawFd>,
+
+    /// The numbers that the redirections of the command that expands now change.
+    pub(crate) redirect_fds: Vec<RawFd>,
+
+    /// The processes of process substitutions that are not reaped.
+    pub(crate) process_pids: Vec<i32>,
+
     /// The variables by name (XCU 2.5.3).
     pub(crate) vars: HashMap<Vec<u8>, Var>,
 
@@ -335,8 +344,8 @@ impl Shell {
     }
 
     /// Sets the element `key` of the variable `name`; with no key, as [`Self::set_var`]. Each value
-    /// comes through here: an integer variable gets the result of the expression, and `append` adds
-    /// to the old value.
+    /// that the attributes apply to comes through here: an integer variable gets the result of the
+    /// expression, and `append` adds to the old value.
     pub(crate) fn set_element(
         &mut self,
         name: &[u8],
@@ -352,8 +361,8 @@ impl Shell {
             let old = var.value.as_ref().filter(|_| append).and_then(|old| old.get(place));
             let old = old.unwrap_or_default().to_vec();
             value = if var.integer {
-                let old = arith::integer(self, &old).map_err(Refused)?;
-                let new = arith::integer(self, &value).map_err(Refused)?;
+                let old = arith::integer(self, &old, true).map_err(Refused)?;
+                let new = arith::integer(self, &value, true).map_err(Refused)?;
                 old.wrapping_add(new).to_string().into_bytes()
             } else {
                 [old, value].concat()
@@ -403,7 +412,11 @@ impl Shell {
         })
     }
 
-    fn change(&mut self, name: &[u8], set: impl FnOnce(&mut Var)) -> Result<(), Refused> {
+    pub(crate) fn change(
+        &mut self,
+        name: &[u8],
+        set: impl FnOnce(&mut Var),
+    ) -> Result<(), Refused> {
         let exported = self.options.allexport;
         if let Some(var) = self.vars.get_mut(name) {
             if var.readonly {

@@ -102,3 +102,28 @@ fn matcher_cases() {
         assert_eq!(got, want, "pattern {pattern:?} on text {text:?}");
     }
 }
+
+#[test]
+fn longest_cases() {
+    let cases: [(&str, &str, Option<usize>); 15] = [
+        ("ab", "abc", Some(2)),
+        ("ab", "ac", None),
+        ("abc", "ab", None),
+        ("", "ab", Some(0)),
+        ("*", "abc", Some(3)),
+        ("*", "", Some(0)),
+        ("a*", "abc", Some(3)),
+        ("*b", "abbc", Some(3)),
+        ("a*b", "axbxbx", Some(5)),
+        ("a*b", "axx", None),
+        ("ab*b", "ab", None),
+        ("a*b*c", "abcbcx", Some(5)),
+        ("a*bc*c", "abc", None),
+        ("a*\\*", "ab*c", Some(3)),
+        ("?**[b]", "bbab!", Some(4)),
+    ];
+    for (pattern, text, want) in cases {
+        let got = Pattern::new(&field(pattern)).longest(text.as_bytes());
+        assert_eq!(got, want, "pattern {pattern:?} on text {text:?}");
+    }
+}
