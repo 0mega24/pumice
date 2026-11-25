@@ -34,6 +34,12 @@ pub(crate) struct Shell {
     /// Paths found by the command search, by command name (XCU 2.9.1.4).
     pub(crate) hash: HashMap<Vec<u8>, PathBuf>,
 
+    /// The folders under the stack: entry 1 is the last. The current folder is not in it.
+    pub(crate) dirstack: Vec<Vec<u8>>,
+
+    /// The named directories of `hash -d`, by name: `~name` is the folder.
+    pub(crate) named_dirs: BTreeMap<Vec<u8>, Vec<u8>>,
+
     /// The descriptors that hold saved copies while a command with redirections runs.
     pub(crate) saved_fds: Vec<RawFd>,
 
@@ -558,30 +564,35 @@ impl Shell {
 #[derive(Debug, Default, Clone, Copy)]
 #[expect(clippy::struct_excessive_bools, reason = "one flag per option of `set`")]
 pub(crate) struct Options {
-    pub(crate) allexport: bool,   // -a: each assigned variable is exported
-    pub(crate) notify: bool,      // -b
-    pub(crate) noclobber: bool,   // -C: `>` does not overwrite a file
-    pub(crate) errexit: bool,     // -e
-    pub(crate) noglob: bool,      // -f
-    pub(crate) hashall: bool,     // -h
-    pub(crate) interactive: bool, // -i
-    pub(crate) monitor: bool,     // -m
-    pub(crate) noexec: bool,      // -n
-    pub(crate) nounset: bool,     // -u: the expansion of an unset parameter is an error
-    pub(crate) verbose: bool,     // -v
-    pub(crate) xtrace: bool,      // -x
-    pub(crate) pipefail: bool,    // -o pipefail: has no letter, as in dash
-    pub(crate) ignoreeof: bool,   // -o ignoreeof: interactive only
-    pub(crate) nolog: bool,       // -o nolog: interactive only
-    pub(crate) vi: bool,          // -o vi: interactive only
-    pub(crate) autocd: bool,      // AUTO_CD of zsh: interactive only
-    pub(crate) login: bool,       // argv[0] starts with `-`: reads `~/.profile` (0003)
-    pub(crate) pure: bool,        // --pure: reads no startup file (0003)
-    pub(crate) posix: bool,       // --posix, `-o posix`, argv0 `sh`: no L2, L3 or `|>` (0008, 0034)
-    pub(crate) nullglob: bool,    // shopt: a pattern with no match expands to nothing
-    pub(crate) dotglob: bool,     // shopt: patterns also match names that start with `.`
-    pub(crate) nocaseglob: bool,  // shopt: pattern components match without case
-    pub(crate) globstar: bool,    // shopt: a last `**` matches all names below
+    pub(crate) allexport: bool,       // -a: each assigned variable is exported
+    pub(crate) notify: bool,          // -b
+    pub(crate) noclobber: bool,       // -C: `>` does not overwrite a file
+    pub(crate) errexit: bool,         // -e
+    pub(crate) noglob: bool,          // -f
+    pub(crate) hashall: bool,         // -h
+    pub(crate) interactive: bool,     // -i
+    pub(crate) monitor: bool,         // -m
+    pub(crate) noexec: bool,          // -n
+    pub(crate) nounset: bool,         // -u: the expansion of an unset parameter is an error
+    pub(crate) verbose: bool,         // -v
+    pub(crate) xtrace: bool,          // -x
+    pub(crate) pipefail: bool,        // -o pipefail: has no letter, as in dash
+    pub(crate) ignoreeof: bool,       // -o ignoreeof: interactive only
+    pub(crate) nolog: bool,           // -o nolog: interactive only
+    pub(crate) vi: bool,              // -o vi: interactive only
+    pub(crate) autocd: bool,          // AUTO_CD of zsh: interactive only
+    pub(crate) autopushd: bool,       // AUTO_PUSHD of zsh: `cd` pushes the old folder
+    pub(crate) pushdignoredups: bool, // PUSHD_IGNORE_DUPS of zsh
+    pub(crate) pushdsilent: bool,     // PUSHD_SILENT of zsh: `pushd` and `popd` write nothing
+    pub(crate) pushdminus: bool,      // PUSHD_MINUS of zsh: `-N` counts from the left
+    pub(crate) pushdtohome: bool,     // PUSHD_TO_HOME of zsh: `pushd` alone goes to `HOME`
+    pub(crate) login: bool,           // argv[0] starts with `-`: reads `~/.profile` (0003)
+    pub(crate) pure: bool,            // --pure: reads no startup file (0003)
+    pub(crate) posix: bool, // --posix, `-o posix`, argv0 `sh`: no L2, L3 or `|>` (0008, 0034)
+    pub(crate) nullglob: bool, // shopt: a pattern with no match expands to nothing
+    pub(crate) dotglob: bool, // shopt: patterns also match names that start with `.`
+    pub(crate) nocaseglob: bool, // shopt: pattern components match without case
+    pub(crate) globstar: bool, // shopt: a last `**` matches all names below
 }
 
 /// One option of `set` (XCU 2.14).
@@ -630,6 +641,11 @@ const OPTS: &[Opt] = &[
     opt!("debug"),
     opt!("posix", None, posix),
     Opt { listed: false, ..opt!("autocd", None, autocd) },
+    Opt { listed: false, ..opt!("autopushd", None, autopushd) },
+    Opt { listed: false, ..opt!("pushdignoredups", None, pushdignoredups) },
+    Opt { listed: false, ..opt!("pushdsilent", None, pushdsilent) },
+    Opt { listed: false, ..opt!("pushdminus", None, pushdminus) },
+    Opt { listed: false, ..opt!("pushdtohome", None, pushdtohome) },
     Opt { listed: false, ..opt!("nullglob", None, nullglob) },
     Opt { listed: false, ..opt!("dotglob", None, dotglob) },
     Opt { listed: false, ..opt!("nocaseglob", None, nocaseglob) },

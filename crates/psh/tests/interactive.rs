@@ -710,6 +710,18 @@ const LUA_ROWS: &[Row] = &[
         ],
         3,
     ),
+    // A `cd` hook that reads the stack sees the finished change of `pushd` and `popd`.
+    (
+        "psh.hook('cd', function() io.write(select(2, psh.run('dirs -p | wc -l'))) end)",
+        &[
+            ("", "$ "),
+            ("setopt pushd_silent\r", "\r\n$ "),
+            ("cd /\r", "\r\n1\r\n$ "),
+            ("pushd /tmp\r", "\r\n2\r\n$ "),
+            ("popd\r", "\r\n1\r\n$ "),
+        ],
+        0,
+    ),
     // The exit hook runs once, in the shell that owns it, not in a command substitution.
     (
         "psh.hook('exit', function() io.write('H') end)",

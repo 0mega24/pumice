@@ -3,6 +3,7 @@
 mod alias;
 mod cd;
 mod declare;
+pub(crate) mod dirstack;
 pub(crate) mod fc;
 mod getopts;
 mod history;
@@ -85,11 +86,14 @@ pub(crate) enum Builtin {
     Unsetopt,
     Print,
     Shopt,
+    Pushd,
+    Popd,
+    Dirs,
 }
 
 impl Builtin {
     /// Each built-in with its name.
-    pub(crate) const ALL: [(&[u8], Self); 52] = [
+    pub(crate) const ALL: [(&[u8], Self); 55] = [
         (b"break", Self::Break),
         (b":", Self::Colon),
         (b"continue", Self::Continue),
@@ -142,6 +146,9 @@ impl Builtin {
         (b"unsetopt", Self::Unsetopt),
         (b"print", Self::Print),
         (b"shopt", Self::Shopt),
+        (b"pushd", Self::Pushd),
+        (b"popd", Self::Popd),
+        (b"dirs", Self::Dirs),
     ];
 
     /// The built-in for `name` in the shell `sh`. The ones from zsh are off in posix mode, and a
@@ -157,7 +164,10 @@ impl Builtin {
 
     /// True for a built-in that zsh has and POSIX does not: posix mode does not find it.
     pub(crate) const fn is_zsh(self) -> bool {
-        matches!(self, Self::Setopt | Self::Unsetopt | Self::Print)
+        matches!(
+            self,
+            Self::Setopt | Self::Unsetopt | Self::Print | Self::Pushd | Self::Popd | Self::Dirs
+        )
     }
 
     /// True for a special built-in (XCU 2.15).
@@ -264,6 +274,9 @@ impl Builtin {
                 Ok(zsh::setopt(sh, src, offset, operands, self == Self::Setopt))
             }
             Self::Print => Ok(zsh::print(sh, src, offset, operands)),
+            Self::Pushd => dirstack::pushd(sh, src, offset, operands),
+            Self::Popd => dirstack::popd(sh, src, offset, operands),
+            Self::Dirs => Ok(dirstack::dirs(sh, src, offset, operands)),
             Self::Echo => Ok(printf::echo(src, offset, operands)),
             Self::Getopts => Ok(getopts::getopts(sh, src, offset, operands)),
             Self::Printf => Ok(printf::printf(src, offset, operands)),

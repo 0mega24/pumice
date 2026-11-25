@@ -29,3 +29,9 @@ setopt/basic
 setopt/errors
 setopt/globs
 setopt/inverted
+dirs/basic
+dirs/cd-entry
+dirs/named
+dirs/options
+dirs/subshell
+dirs/tilde

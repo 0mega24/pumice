@@ -1,0 +1,5 @@
+x=/tmp
+y=/dev
+/tmp /dev/null
+/tmp
+/proc

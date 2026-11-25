@@ -15,16 +15,20 @@ fn colour(name: &[u8], base: u8) -> Option<String> {
     Some(if n < 8 { format!("{}", usize::from(base) + n) } else { format!("{};5;{n}", base + 8) })
 }
 
-/// `text` with its `%` escapes made. An unknown escape stays as typed.
-pub(crate) fn expand(sh: &Shell, text: &[u8]) -> Vec<u8> {
-    let pwd = sh.var(b"PWD").map(<[u8]>::to_vec).or_else(sys::cwd).unwrap_or_default();
-    let home = sh.var(b"HOME").unwrap_or_default();
-    let tilde = match pwd.strip_prefix(home) {
+/// `path` with a leading `home` folder written as `~` (`%~`, `dirs`).
+pub(crate) fn tilde(home: &[u8], path: &[u8]) -> Vec<u8> {
+    match path.strip_prefix(home) {
         Some(rest) if home.len() > 1 && (rest.is_empty() || rest.starts_with(b"/")) => {
             [b"~", rest].concat()
         }
-        _ => pwd.clone(),
-    };
+        _ => path.to_vec(),
+    }
+}
+
+/// `text` with its `%` escapes made. An unknown escape stays as typed.
+pub(crate) fn expand(sh: &Shell, text: &[u8]) -> Vec<u8> {
+    let pwd = sh.var(b"PWD").map(<[u8]>::to_vec).or_else(sys::cwd).unwrap_or_default();
+    let tilde = tilde(sh.var(b"HOME").unwrap_or_default(), &pwd);
     let (user, root) = sys::user();
     let mut out = Vec::new();
     let mut at = 0;
