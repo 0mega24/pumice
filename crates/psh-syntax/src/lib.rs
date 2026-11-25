@@ -56,15 +56,18 @@ pub fn parse(src: &str) -> Parse {
 
 /// Parses the next complete command of `src` from byte offset `offset` (XCU 2.10). Blank lines
 /// and comments before the command are skipped. `alias` is called with the text and offset of each
-/// unquoted literal word of a simple command, and true for the command name (0026).
+/// unquoted literal word of a simple command, and true for the command name (0026). With `posix`,
+/// `((` is two subshells, not arithmetic (0034).
 #[must_use]
 pub fn parse_next(
     src: &str,
     offset: usize,
+    posix: bool,
     alias: &dyn Fn(&str, usize, bool) -> bool,
 ) -> NextCommand {
     let mut parser = Parser::new(src, offset.min(src.len()));
     parser.alias = Some(alias);
+    parser.posix = posix;
     let command = match parser.step() {
         Step::Command(list) => Some(list),
         Step::Error | Step::End => None,
@@ -78,15 +81,16 @@ pub fn parse_next(
     }
 }
 
-/// Parses the text of `$((..))` (0021). The text is read as the body of an unquoted
-/// here-document: `$`, `` ` `` and `\` are special, `"` and `'` are literal, as in dash. Spans are
-/// offsets into `text`.
+/// Parses the text of `$((..))` (0021); `posix` is as for [`parse_next`]. The text is read as the
+/// body of an unquoted here-document: `$`, `` ` `` and `\` are special, `"` and `'` are literal, as
+/// in dash. Spans are offsets into `text`.
 ///
 /// # Errors
 ///
 /// The first syntax error, for example an unclosed `${`.
-pub fn parse_arithmetic(text: &str) -> Result<Word, SyntaxError> {
+pub fn parse_arithmetic(text: &str, posix: bool) -> Result<Word, SyntaxError> {
     let mut parser = Parser::new(text, 0);
+    parser.posix = posix;
     parser.eof_incomplete = false;
     let parts = parser.body_parts(false);
     if let Some(error) = parser.errors.into_iter().next() {

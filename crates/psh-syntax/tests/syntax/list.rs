@@ -1,4 +1,4 @@
-use psh_syntax::{Program, Span, parse, parse_next};
+use psh_syntax::{ErrorKind, Program, Span, parse, parse_next};
 
 use crate::common::{
     assert_lossless, check, check_spans, error, parse_ok, print, show, text, tokens,
@@ -55,7 +55,7 @@ fn many_commands_in_a_row_do_not_reach_the_depth_limit() {
 /// `parse_next(src, offset)` as the end offset, the command text and tree, and the errors.
 /// Asserts that the tokens cover the input from `offset` to the end offset.
 fn next(src: &str, offset: usize) -> String {
-    let next = parse_next(src, offset, &|_, _, _| false);
+    let next = parse_next(src, offset, false, &|_, _, _| false);
     let mut pos = offset.min(src.len());
     for token in &next.tokens {
         assert_eq!(token.span.start, pos, "no gap before {token:?}");
@@ -99,7 +99,7 @@ fn parse_next_loop_gives_the_same_result_as_parse() {
     let mut errors = Vec::new();
     let mut offset = 0;
     while offset < src.len() {
-        let next = parse_next(src, offset, &|_, _, _| false);
+        let next = parse_next(src, offset, false, &|_, _, _| false);
         assert!(next.end > offset, "each call makes progress at {offset}");
         commands.extend(next.command);
         tokens.extend(next.tokens);
@@ -115,7 +115,7 @@ fn parse_next_loop_gives_the_same_result_as_parse() {
 /// The calls of the lookup for `src`: word, offset, command name. The lookup takes `take`.
 fn alias_calls(src: &str, take: &str) -> (Vec<(String, usize, bool)>, Option<Span>) {
     let calls = std::cell::RefCell::new(Vec::new());
-    let next = parse_next(src, 0, &|word, at, command| {
+    let next = parse_next(src, 0, false, &|word, at, command| {
         calls.borrow_mut().push((word.to_owned(), at, command));
         word == take
     });
@@ -169,4 +169,20 @@ fn alias_lookups() {
 fn parse_has_no_lookup() {
     assert!(parse("ll -a\n").errors.is_empty(), "no stop and no error without a lookup");
     assert_eq!(parse("ll -a\n").program.commands.len(), 1);
+}
+
+#[test]
+fn posix_reads_double_parentheses_as_two_subshells() {
+    for (src, posix, want) in [
+        ("((echo a))", true, None),
+        ("((echo a))", false, None),
+        ("((cat <<E))\nx\nE\n", true, None),
+        ("for ((i=0;;)) do :; done", true, Some(ErrorKind::Unexpected)),
+        ("for ((i=0;;)) do :; done", false, None),
+        (&format!("{}a{}", "(".repeat(400), ")".repeat(400)), true, Some(ErrorKind::TooDeep)),
+    ] {
+        let next = parse_next(src, 0, posix, &|_, _, _| false);
+        let got = next.errors.first().map(|e| e.kind);
+        assert_eq!(got, want, "{src:?} posix={posix}");
+    }
 }

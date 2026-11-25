@@ -32,7 +32,7 @@ pub(crate) fn expand_param(
     }
     let name = values(sh, param, key.as_ref()).join(&b' ');
     let text = format!("${{{}}}", String::from_utf8_lossy(&name));
-    let word = psh_syntax::parse_arithmetic(&text).unwrap_or_default();
+    let word = psh_syntax::parse_arithmetic(&text, sh.options.posix).unwrap_or_default();
     let target = match word.parts.as_slice() {
         [WordPart::Parameter(target)] if is_plain(target) => target,
         _ => return fail(src, param, "invalid indirect expansion"),

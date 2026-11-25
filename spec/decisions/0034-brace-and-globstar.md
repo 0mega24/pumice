@@ -19,6 +19,10 @@ replaces zsh needs both on, because the scripts and the interactive habits of it
 - The POSIX suites run psh in its default mode, because that is the daily shell. A case that fails
   only because of brace expansion or `**` goes in `tests/posix/skip.txt` with the reason "0034", and
   must pass with `--posix`.
+- The mode when a complete command is parsed decides how `((` is read: in posix mode it is two
+  subshells. A `(( ))` that was read in the default mode and runs in posix mode (the same line as
+  `set -o posix`, a function defined before) is the error "is off in posix mode". After
+  `set +o posix` on the same line, `((` is still two subshells.
 - The switch is the field `posix` of `sh.options`. B3 (brace expansion) and Z1 (`**`) read it, and
   each one has a suite case for the off state.
 

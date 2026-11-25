@@ -220,6 +220,7 @@ impl Parser<'_> {
         let mut inner = Parser::new(&text, 0);
         inner.eof_incomplete = false;
         inner.depth = self.depth + 1;
+        inner.posix = self.posix;
         let program = inner.program();
         if !inner.errors.is_empty() {
             for error in inner.errors {

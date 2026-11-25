@@ -345,13 +345,11 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
         CompoundKind::BraceGroup(list) => {
             redir::with_saved(sh, src, &redirects, false, |sh| run_list(sh, src, list))
         }
-        CompoundKind::Arithmetic(text) if !sh.options.posix => {
-            redir::with_saved(sh, src, &redirects, false, |sh| {
-                let value = arith::command(sh, src, offset, text)?;
-                Ok(u8::from(value.unwrap_or(0) == 0))
-            })
-        }
-        CompoundKind::Subshell(_) | CompoundKind::Arithmetic(_) => {
+        CompoundKind::Arithmetic(text) => redir::with_saved(sh, src, &redirects, false, |sh| {
+            let value = arith::command(sh, src, offset, text)?;
+            Ok(u8::from(value.unwrap_or(0) == 0))
+        }),
+        CompoundKind::Subshell(list) => {
             // A child that has only this subshell to run is the subshell, so that its ID is the
             // one that `$!` and `kill` use.
             let direct = std::mem::take(&mut sh.exec_last);
@@ -361,13 +359,6 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
                     return child_status(result);
                 }
                 trap::in_child(sh, |sh| {
-                    let CompoundKind::Subshell(list) = &compound.kind else {
-                        // POSIX has no `(( ))`: its source is a subshell in a subshell (dash).
-                        let end =
-                            compound.redirects.first().map_or(compound.span.end, |r| r.span.start);
-                        let text = src.get(offset + 1..end).and_then(|text| text.rsplit_once(')'));
-                        return script::run_text(sh, text.unwrap_or_default().0.to_owned());
-                    };
                     sh.exec_last = is_lone_list(list);
                     run_list(sh, src, list)
                 })
@@ -826,7 +817,7 @@ fn trace(sh: &mut Shell, src: &str, assignments: &[&Assignment], argv: &[Vec<u8>
 /// in `PS4` does not trace itself.
 pub(crate) fn expand_var(sh: &mut Shell, name: &[u8]) -> Vec<u8> {
     let text = String::from_utf8_lossy(sh.var(name).unwrap_or_default()).into_owned();
-    let Ok(word) = psh_syntax::parse_arithmetic(&text) else {
+    let Ok(word) = psh_syntax::parse_arithmetic(&text, sh.options.posix) else {
         return text.into_bytes();
     };
     let trace = std::mem::replace(&mut sh.options.xtrace, false);

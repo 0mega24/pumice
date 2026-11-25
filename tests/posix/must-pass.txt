@@ -514,11 +514,13 @@ hash/stale-entry
 hash/hashall-function
 ext/arith
 ext/arith-data
+ext/unset-data
 ext/arith-posix
 ext/dbracket
 ext/dbracket-test
 ext/dparen
 ext/paren-posix
+ext/paren-posix-parse
 ext/plugin
 ext/brace
 ext/brace-limit

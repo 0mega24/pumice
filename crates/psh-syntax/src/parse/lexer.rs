@@ -132,6 +132,7 @@ pub(crate) struct Parser<'a> {
     pub(crate) eof_incomplete: bool,
     pub(crate) here_docs: HereDocs,
     pub(crate) alias: Option<AliasLookup<'a>>,
+    pub(crate) posix: bool,
 
     /// The word that the lookup took as an alias. The parser stopped there.
     pub(crate) alias_hit: Option<Span>,
@@ -149,6 +150,7 @@ impl<'a> Parser<'a> {
             eof_incomplete: true,
             here_docs: HereDocs::default(),
             alias: None,
+            posix: false,
             alias_hit: None,
         }
     }
