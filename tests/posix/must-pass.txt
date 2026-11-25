@@ -533,3 +533,5 @@ ext/regex
 ext/indirect-data
 ext/expand-order
 ext/process-sub-fd
+ext/compgen
+ext/complete-posix

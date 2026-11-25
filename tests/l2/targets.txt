@@ -28,3 +28,4 @@ B3 var-op-patsub
 B3 var-op-slice
 B3 var-ref
 Z3 builtin-dirs
+K1 builtin-completion

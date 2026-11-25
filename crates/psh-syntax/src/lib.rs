@@ -15,7 +15,7 @@ pub use tree::{
     SimpleCommand, SimpleItem, Subscript, Test, Word, WordPart,
 };
 
-use parse::{Parser, Step, word_from_parts};
+use parse::{Parser, Step, WordMode, word_from_parts};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Parse {
@@ -97,6 +97,15 @@ pub fn parse_arithmetic(text: &str, posix: bool) -> Result<Word, SyntaxError> {
         return Err(error.locate(text));
     }
     Ok(word_from_parts(0, parts.unwrap_or_default()))
+}
+
+/// Parses `text` as one word, where blanks, newlines and operators are plain text (`compgen -W`).
+/// Spans are offsets into `text`.
+#[must_use]
+pub fn parse_word_list(text: &str) -> Option<Word> {
+    let mut parser = Parser::new(text, 0);
+    let parts = parser.word_parts(WordMode::List).ok()?;
+    parser.errors.is_empty().then(|| word_from_parts(0, parts))
 }
 
 /// Parses `subscript]` at the start of `text`, after the `[` of an operand such as `name[subscript]`.

@@ -11,7 +11,7 @@ mod word;
 
 pub(crate) use lexer::Parser;
 pub(crate) use list::Step;
-pub(crate) use word::word_from_parts;
+pub(crate) use word::{WordMode, word_from_parts};
 
 use crate::token::Span;
 

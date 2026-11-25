@@ -312,7 +312,7 @@ fn shared_src(sh: &Shell, src: &str) -> Rc<str> {
 
 /// Calls `function` with the arguments `args`. The positional parameters and the loop depth are
 /// restored after the call, as are the variables that it made local, and a `return` ends it.
-fn call(sh: &mut Shell, function: &Function, args: &[Vec<u8>]) -> Exec {
+pub(crate) fn call(sh: &mut Shell, function: &Function, args: &[Vec<u8>]) -> Exec {
     let positional = std::mem::replace(&mut sh.positional, args.to_vec());
     let loop_depth = std::mem::replace(&mut sh.loop_depth, 0);
     // A `return` in a function ends the function, not the trap action, so it keeps `$?`

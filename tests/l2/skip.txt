@@ -7,8 +7,6 @@ l2 glob-bash/004
 l2 glob-bash/007
 # 0034: `**/` recurses with `globstar` off too, as in zsh.
 l2 globstar/001
-# K1: `compgen`.
-l2 array-sparse/032
 # Not in B1: `declare -n`.
 l2 array-assoc/032
 l2 assign-extended/008
@@ -124,3 +122,11 @@ l2 dparen/011
 l2 for-expr/007
 # Not in 0008: `$"..."`.
 l2 regex/033
+# K1: the case lists the variables of the environment that start with PA, so `PAGER` too.
+l2 builtin-completion/020
+# Not in K1: `compgen -k` lists the reserved words of psh, which has no `time`.
+l2 builtin-completion/030
+# Not in K1: `extglob` in `-X`.
+l2 builtin-completion/036
+l2 builtin-completion/037
+l2 builtin-completion/038

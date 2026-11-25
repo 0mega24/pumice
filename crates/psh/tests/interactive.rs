@@ -1360,6 +1360,93 @@ const COMPLETION_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // `complete` of bash for a command with no Lua spec: its words, and files only as `-o` says.
+    (
+        "psh.run('mkdir adir; >azfile'); psh.complete('ls', { files = false, args = { 'lua' } })",
+        &[
+            ("", "$ "),
+            ("complete -W 'apple avocado' echo ls\r", "\r\n$ "),
+            ("echo ap\t az\t\r", "\r\napple az\r\n$ "),
+            ("ls l\t", "ls lua"),
+            ("\x15complete -o default -W never echo\r", "\r\n$ "),
+            ("echo az\t ad\t --x=ne\t a:b:ne\t\r", "azfile adir/ --x=never a:b:never\r\n$ "),
+            ("complete -o dirnames echo\r", "\r\n$ "),
+            ("echo az\t c=ad\t\r", "\r\naz c=adir/\r\n$ "),
+            ("complete -o plusdirs -W adz echo\r", "\r\n$ "),
+            ("echo ad\t", "\r\n\x1b[1;4mad\x1b[22;24mir/  \x1b[1;4mad\x1b[22;24mz"),
+            ("\x15set -o posix\r", "\r\n$ "),
+            ("echo ad\t\r", "\r\nadir/\r\n$ "),
+        ],
+        0,
+    ),
+    // A function gets the line and the words, split at `=` and `:`; `$?` stays, no output is shown.
+    (
+        "psh.run([[f() { echo noise; echo noise >&2; read x\n\
+           COMPREPLY=(\"$x$1,$2,$3,$COMP_CWORD,$COMP_LINE,$COMP_POINT,${COMP_WORDS[*]}\"); return 3; }\n\
+           complete -F f echo]])",
+        &[
+            ("", "$ "),
+            ("./echo \t", "./echo ./echo,,./echo,1,./echo\\ ,7,./echo\\ "),
+            ("\x15false; echo $? \t\r", "\r\n1 echo,,$?,2,echo $? ,8,echo $? \r\n$ "),
+            ("X=1 echo  a=b:\t\r", "\r\na=b:echo,,b,4,echo  a=b:,10,echo a = b :\r\n$ "),
+        ],
+        0,
+    ),
+    // Matches with special characters are quoted; one that does not start with the word is out.
+    (
+        "psh.run([[f() { IFS=x; unset COMP_WORDS; COMPREPLY=(\"it's a;b\" $'q\\nr' -n '' zz); }\n\
+           complete -F f echo]])",
+        &[("", "$ "), ("echo i\t q\t -\t no\t\r", "\r\nit's a;b q\r\nr -n no\r\n$ ")],
+        0,
+    ),
+    // `compopt` in a function, which can not close the copies of the shell. One `/` for a folder.
+    (
+        "psh.run([[mkdir ad be; f() { compopt -o filenames -o nosort +o default; COMPREPLY=(zz ad be/ zz)\n\
+           exec 0<&- 1>&- 2>&-; for n in 0 1 2 3 4 5; do command eval \"command exec 10$n<&-\"; done; }\n\
+           complete -o default -F f echo]])",
+        &[
+            ("", "$ "),
+            ("echo \t", "\r\nzz   ad/  be/"),
+            ("\x15echo a\t b\t no\t\r", "\r\nad/ be/ no\r\n$ "),
+        ],
+        0,
+    ),
+    // `-D` after the `*` spec of Lua; its function can load the spec (124), once for each Tab. `-C`
+    // runs a command. An error, a loop and `set -e` do not end the shell, `exit` does.
+    (
+        "psh.run([[load() { complete -W loaded \"$1\"; return 124; }; complete -D -F load\n\
+           again() { N=$N+; return 124; }; complete -F again cd\n\
+           c() { echo \"e$COMP_LINE$COMP_POINT$2\"; echo no; }; complete -C c type\n\
+           f() { COMPREPLY=(ab); : $((1/0)); }; g() { echo go >/dev/tty; while :; do :; done; }\n\
+           k() { false; COMPREPLY=(k); }; h() { k; false; exit 7; }\n\
+           complete -F f fg; complete -F g pwd; complete -F h true]])\n\
+         psh.complete('*', function(w) return w[1] == 'ls' and { files = false, args = { 'star' } } or nil end)",
+        &[
+            ("", "$ "),
+            ("echo lo\t\r", "\r\nloaded\r\n$ "),
+            ("ls st\t", "ls star"),
+            ("\x15cd lo\t", "cd lo"),
+            ("\x15type e\t", "type etype\\ e6e"),
+            ("\x15fg a\t", "fg a"),
+            ("\x15pwd \t", "go"),
+            ("\x03", "$ "),
+            ("set -e; compgen -F k || :; echo $N.\r", "\r\nk\r\n++.\r\n$ "),
+            ("true \t", "true "),
+        ],
+        7,
+    ),
+    // A quoted separator does not split. A job does not give back the mode of the editor.
+    (
+        "psh.run([[f() { sh -c :; COMPREPLY=(\"$2=$COMP_CWORD\"); }; complete -F f echo]])\n\
+         psh.complete('ls', { args = function() psh.run('sh -c :') end })",
+        &[
+            ("", "$ "),
+            ("echo 'a:b\t' a\\=b\t a:b\t\r", "\r\na:b=1 a=b=2 a:b=9\r\n$ "),
+            ("ls q\t\x15sh -c 'echo go; exec sleep 30'\r", "\r\ngo\r\n"),
+            ("\x03stty -a\r", " icanon"),
+        ],
+        0,
+    ),
     // The specs that ship in psh; one of the user replaces it.
     (
         "psh.run([[printf 'all: x\\n\\nclean: ## Remove output\\nX := 1\\n\\techo a: b\\n' >Makefile\n\
@@ -1408,6 +1495,29 @@ fn git_checkout_completes_the_branches() {
             ("\x15git switch \t", "\r\nfeature"),
             ("", "main"),
             ("\x15", "\x1b[J"),
+        ],
+        0,
+    )]);
+}
+
+/// The completion of nvm v0.40.1, with a fake `nvm` (0019). `sed` changes the two forms that psh
+/// does not have: `&>`, and `==` in `[`.
+#[test]
+fn nvm_completes_its_commands_versions_and_aliases() {
+    if std::env::var_os("PUMICE_NVM").is_none() {
+        eprintln!("skipped: PUMICE_NVM is not set");
+        return;
+    }
+    run_lua_rows(&[(
+        "psh.run([[nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$HOME/.nvm\n\
+         mkdir -p .nvm/alias/lts; >.nvm/alias/default; >.nvm/alias/lts/argon\n\
+         sed 's/&>/>/; s/ == / = /' \"$PUMICE_NVM/bash_completion\" >nvm-copy; . ./nvm-copy]])",
+        &[
+            ("", "$ "),
+            ("nvm unin\t", "nvm uninstall"),
+            ("\x15nvm use v2\t", "nvm use v20.1.0"),
+            ("\x15nvm alias d\t", "nvm alias default"),
+            ("\x15nvm alias default v1\t\r", "default v18.2.0\r\x1b[27C\r\n$ "),
         ],
         0,
     )]);

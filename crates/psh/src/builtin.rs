@@ -2,6 +2,7 @@
 
 mod alias;
 mod cd;
+pub(crate) mod compgen;
 mod declare;
 pub(crate) mod dirstack;
 pub(crate) mod fc;
@@ -89,11 +90,14 @@ pub(crate) enum Builtin {
     Pushd,
     Popd,
     Dirs,
+    Complete,
+    Compgen,
+    Compopt,
 }
 
 impl Builtin {
     /// Each built-in with its name.
-    pub(crate) const ALL: [(&[u8], Self); 55] = [
+    pub(crate) const ALL: [(&[u8], Self); 58] = [
         (b"break", Self::Break),
         (b":", Self::Colon),
         (b"continue", Self::Continue),
@@ -149,10 +153,13 @@ impl Builtin {
         (b"pushd", Self::Pushd),
         (b"popd", Self::Popd),
         (b"dirs", Self::Dirs),
+        (b"complete", Self::Complete),
+        (b"compgen", Self::Compgen),
+        (b"compopt", Self::Compopt),
     ];
 
-    /// The built-in for `name` in the shell `sh`. The ones from zsh are off in posix mode, and a
-    /// command that a Lua config gave the same name keeps its place.
+    /// The built-in for `name` in the shell `sh`. The ones from zsh, and completion, are off in
+    /// posix mode, and a command that a Lua config gave the same name keeps its place.
     pub(crate) fn find_in(sh: &Shell, name: &[u8]) -> Option<Self> {
         Self::find(name)
             .filter(|b| !b.is_zsh() || !(sh.options.posix || sh.commands.contains(name)))
@@ -162,11 +169,20 @@ impl Builtin {
         Self::ALL.iter().find(|(known, _)| *known == name).map(|&(_, builtin)| builtin)
     }
 
-    /// True for a built-in that zsh has and POSIX does not: posix mode does not find it.
+    /// True for a built-in that zsh has and POSIX does not, and for the completion of bash: posix
+    /// mode does not find it.
     pub(crate) const fn is_zsh(self) -> bool {
         matches!(
             self,
-            Self::Setopt | Self::Unsetopt | Self::Print | Self::Pushd | Self::Popd | Self::Dirs
+            Self::Setopt
+                | Self::Unsetopt
+                | Self::Print
+                | Self::Pushd
+                | Self::Popd
+                | Self::Dirs
+                | Self::Complete
+                | Self::Compgen
+                | Self::Compopt
         )
     }
 
@@ -277,6 +293,9 @@ impl Builtin {
             Self::Pushd => dirstack::pushd(sh, src, offset, operands),
             Self::Popd => dirstack::popd(sh, src, offset, operands),
             Self::Dirs => Ok(dirstack::dirs(sh, src, offset, operands)),
+            Self::Complete => Ok(compgen::complete(sh, src, offset, operands)),
+            Self::Compgen => compgen::compgen(sh, src, offset, operands),
+            Self::Compopt => Ok(compgen::compopt(sh, src, offset, operands)),
             Self::Echo => Ok(printf::echo(src, offset, operands)),
             Self::Getopts => Ok(getopts::getopts(sh, src, offset, operands)),
             Self::Printf => Ok(printf::printf(src, offset, operands)),

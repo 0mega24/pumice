@@ -31,6 +31,9 @@ pub(crate) enum WordMode {
     /// The right side of `=~`: as [`Self::Unquoted`], but `|` and what is in parentheses, also
     /// blanks and operators, belong to it.
     Regex,
+
+    /// The text of `compgen -W`: nothing ends it.
+    List,
 }
 
 impl WordMode {
@@ -160,6 +163,7 @@ impl Parser<'_> {
                 WordMode::ReplacePattern => c == '}' || (c == '/' && before > start),
                 WordMode::Slice => c == '}' || (c == ':' && depth == 0),
                 WordMode::Regex => is_delimiter(c) && !matches!(c, '(' | '|') && depth == 0,
+                WordMode::List => false,
                 WordMode::Brace | WordMode::QuotedBrace | WordMode::QuotedPatternBrace => c == '}',
             };
             if ends {
