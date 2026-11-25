@@ -710,6 +710,17 @@ const LUA_ROWS: &[Row] = &[
         ],
         3,
     ),
+    // A `cd` hook that reads the stack sees the finished change.
+    (
+        "psh.hook('cd', function(_, d) if d == '/tmp' then psh.run('dirs -p | head -2') end end)",
+        &[
+            ("", "$ "),
+            ("setopt autopushd\r", "\r\n$ "),
+            ("cd /\r", "\r\n$ "),
+            ("cd /tmp\r", "\r\n/tmp\r\n/\r\n$ "),
+        ],
+        0,
+    ),
     // The exit hook runs once, in the shell that owns it, not in a command substitution.
     (
         "psh.hook('exit', function() io.write('H') end)",
