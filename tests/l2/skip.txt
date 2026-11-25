@@ -126,7 +126,3 @@ l2 regex/033
 l2 builtin-completion/020
 # Not in K1: `compgen -k` lists the reserved words of psh, which has no `time`.
 l2 builtin-completion/030
-# Not in K1: `extglob` in `-X`.
-l2 builtin-completion/036
-l2 builtin-completion/037
-l2 builtin-completion/038

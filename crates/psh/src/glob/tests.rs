@@ -30,14 +30,14 @@ impl Scratch {
 
     /// The result of `pattern` as one line: names with a space between, `-` when the pattern
     /// stays as it is, `!` for an error. `flags`: n nullglob, d dotglob, c nocaseglob,
-    /// g globstar, p posix.
+    /// g globstar, p posix, e extglob.
     fn show(&self, pattern: &str, flags: &str) -> String {
         let mut field = Field::default();
         field.push(self.0.as_os_str().as_bytes(), Origin::Quoted);
         field.push(b"/", Origin::Literal);
         field.push(pattern.as_bytes(), Origin::Literal);
         let on = |c| flags.contains(c);
-        let options = Options {
+        let mut options = Options {
             nullglob: on('n'),
             dotglob: on('d'),
             nocaseglob: on('c'),
@@ -45,6 +45,7 @@ impl Scratch {
             posix: on('p'),
             ..Options::default()
         };
+        options.set_named(b"extglob", on('e'));
         let skip = self.0.as_os_str().len() + 1;
         match expand(&field, &options) {
             Err(_) => "!".to_owned(),
@@ -153,6 +154,16 @@ const ROWS: &[(&str, &str, &str)] = &[
     ("A*", "", "-"),
     ("A*", "c", "a"),
     ("[A-B]", "c", "a b"),
+    ("@(a|t.md|.h|.x)", "e", ".h a t.md"),
+    (".!(x)", "e", ".h"),
+    ("@(.*|b)", "e", ".h b"),
+    ("!(a|s)", "e", "b c d e l t.md"),
+    ("!(a|s)", "ed", ".h b c d e l t.md"),
+    ("?(.)h", "e", ".h"),
+    ("@([.]h|*h|?h)", "e", "-"),
+    ("*.md(.)", "e", "t.md"),
+    ("*(a(b))", "e", "-"),
+    ("s/@(x.md|(a)/b|*/x)", "e", "s/x.md"),
 ];
 
 #[test]

@@ -29,3 +29,5 @@ B3 var-op-slice
 B3 var-ref
 Z3 builtin-dirs
 K1 builtin-completion
+K3 extglob-match
+K3 extglob-files

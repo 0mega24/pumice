@@ -8,6 +8,8 @@ const TREES: &[(&str, &str)] = &[
     ("function f(\\\n )\n\nif a; then b; fi", "(function f (if [a] [b]))"),
     ("echo function; 'function' f", "(; [echo function] [(sq \"function\") f])"),
     ("a-b() { :; }; f?() { :; }", "(; (fn a-b (brace [:])) (fn f? (brace [:])))"),
+    ("+() { :; }; function f@()\n(a)", "(; (fn + (brace [:])) (function f@ (sub [a])))"),
+    ("a=1 +()", r#"[(= a 1) "+()"]"#),
     ("f() { :; }; f\ng() ( : )\n", "(; (fn f (brace [:])) [f]) (fn g (sub [:]))"),
 ];
 
