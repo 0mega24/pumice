@@ -929,9 +929,9 @@ psh> . "$PUMICE_NVM/bash_completion"
 psh> . ./sdkman.sh
 psh> sdk current
 
-Using:
 
-java: 17.0.1-tem
+
+
 
 
 
@@ -1025,6 +1025,29 @@ Using:
 
 java: 17.0.1-tem
 psh> . ./conda.sh 2>/dev/null
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh> . "$PUMICE_NVM/bash_completion"
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> . ./conda.sh 2>/dev/null
 $
 
 
@@ -1048,29 +1071,6 @@ Using:
 
 java: 17.0.1-tem
 psh> . ./conda.sh 2>/dev/null
-$
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-\[\]> \[\]env -u PS1 psh
-$ PS1='psh> '
-psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
-vm; mkdir -p nvm/alias
-psh> . "$PUMICE_NVM/bash_completion"
-psh> . ./sdkman.sh
-psh> sdk current
-
-Using:
-
-java: 17.0.1-tem
-psh> . ./conda.sh 2>/dev/null
 $ conda activate
 
 
@@ -1353,7 +1353,7 @@ out
 err
 (base) $ [ a == a ] && echo same
 same
-(base) $ set -o posix; [ a == a ]; echo $?
+(base) $ psh --posix -c '[ a == a ]; echo $?; echo -e x'
 
 
 
@@ -1376,7 +1376,7 @@ out
 err
 (base) $ [ a == a ] && echo same
 same
-(base) $ set -o posix; [ a == a ]; echo $?
+(base) $ psh --posix -c '[ a == a ]; echo $?; echo -e x'
 
 
 
@@ -1399,10 +1399,10 @@ out
 err
 (base) $ [ a == a ] && echo same
 same
-(base) $ set -o posix; [ a == a ]; echo $?
-psh: line 10: test: a: unexpected operator
+(base) $ psh --posix -c '[ a == a ]; echo $?; echo -e x'
+psh: line 1: test: a: unexpected operator
 2
-(base) $
+-e x
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1422,10 +1422,10 @@ out
 err
 (base) $ [ a == a ] && echo same
 same
-(base) $ set -o posix; [ a == a ]; echo $?
-psh: line 10: test: a: unexpected operator
+(base) $ psh --posix -c '[ a == a ]; echo $?; echo -e x'
+psh: line 1: test: a: unexpected operator
 2
-(base) $
+-e x
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1445,10 +1445,10 @@ out
 err
 (base) $ [ a == a ] && echo same
 same
-(base) $ set -o posix; [ a == a ]; echo $?
-psh: line 10: test: a: unexpected operator
+(base) $ psh --posix -c '[ a == a ]; echo $?; echo -e x'
+psh: line 1: test: a: unexpected operator
 2
-(base) $ echo -e x
+-e x
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1468,10 +1468,10 @@ out
 err
 (base) $ [ a == a ] && echo same
 same
-(base) $ set -o posix; [ a == a ]; echo $?
-psh: line 10: test: a: unexpected operator
+(base) $ psh --posix -c '[ a == a ]; echo $?; echo -e x'
+psh: line 1: test: a: unexpected operator
 2
-(base) $ echo -e x
+-e x
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1491,10 +1491,10 @@ out
 err
 (base) $ [ a == a ] && echo same
 same
-(base) $ set -o posix; [ a == a ]; echo $?
-psh: line 10: test: a: unexpected operator
+(base) $ psh --posix -c '[ a == a ]; echo $?; echo -e x'
+psh: line 1: test: a: unexpected operator
 2
-(base) $ echo -e x
+-e x
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1514,10 +1514,10 @@ out
 err
 (base) $ [ a == a ] && echo same
 same
-(base) $ set -o posix; [ a == a ]; echo $?
-psh: line 10: test: a: unexpected operator
+(base) $ psh --posix -c '[ a == a ]; echo $?; echo -e x'
+psh: line 1: test: a: unexpected operator
 2
-(base) $ echo -e x
+-e x
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1537,10 +1537,10 @@ out
 err
 (base) $ [ a == a ] && echo same
 same
-(base) $ set -o posix; [ a == a ]; echo $?
-psh: line 10: test: a: unexpected operator
+(base) $ psh --posix -c '[ a == a ]; echo $?; echo -e x'
+psh: line 1: test: a: unexpected operator
 2
-(base) $ echo -e x
+-e x
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1560,10 +1560,10 @@ out
 err
 (base) $ [ a == a ] && echo same
 same
-(base) $ set -o posix; [ a == a ]; echo $?
-psh: line 10: test: a: unexpected operator
+(base) $ psh --posix -c '[ a == a ]; echo $?; echo -e x'
+psh: line 1: test: a: unexpected operator
 2
-(base) $ echo -e x
+-e x
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1583,10 +1583,10 @@ out
 err
 (base) $ [ a == a ] && echo same
 same
-(base) $ set -o posix; [ a == a ]; echo $?
-psh: line 10: test: a: unexpected operator
+(base) $ psh --posix -c '[ a == a ]; echo $?; echo -e x'
+psh: line 1: test: a: unexpected operator
 2
-(base) $ echo -e x
+-e x
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1606,10 +1606,10 @@ out
 err
 (base) $ [ a == a ] && echo same
 same
-(base) $ set -o posix; [ a == a ]; echo $?
-psh: line 10: test: a: unexpected operator
+(base) $ psh --posix -c '[ a == a ]; echo $?; echo -e x'
+psh: line 1: test: a: unexpected operator
 2
-(base) $ echo -e x
+-e x
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1629,10 +1629,10 @@ out
 err
 (base) $ [ a == a ] && echo same
 same
-(base) $ set -o posix; [ a == a ]; echo $?
-psh: line 10: test: a: unexpected operator
+(base) $ psh --posix -c '[ a == a ]; echo $?; echo -e x'
+psh: line 1: test: a: unexpected operator
 2
-(base) $ echo -e x
+-e x
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1652,10 +1652,10 @@ out
 err
 (base) $ [ a == a ] && echo same
 same
-(base) $ set -o posix; [ a == a ]; echo $?
-psh: line 10: test: a: unexpected operator
+(base) $ psh --posix -c '[ a == a ]; echo $?; echo -e x'
+psh: line 1: test: a: unexpected operator
 2
-(base) $ echo -e x
+-e x
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1675,10 +1675,10 @@ out
 err
 (base) $ [ a == a ] && echo same
 same
-(base) $ set -o posix; [ a == a ]; echo $?
-psh: line 10: test: a: unexpected operator
+(base) $ psh --posix -c '[ a == a ]; echo $?; echo -e x'
+psh: line 1: test: a: unexpected operator
 2
-(base) $ echo -e x
+-e x
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1698,10 +1698,10 @@ out
 err
 (base) $ [ a == a ] && echo same
 same
-(base) $ set -o posix; [ a == a ]; echo $?
-psh: line 10: test: a: unexpected operator
+(base) $ psh --posix -c '[ a == a ]; echo $?; echo -e x'
+psh: line 1: test: a: unexpected operator
 2
-(base) $ echo -e x
+-e x
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1721,10 +1721,10 @@ out
 err
 (base) $ [ a == a ] && echo same
 same
-(base) $ set -o posix; [ a == a ]; echo $?
-psh: line 10: test: a: unexpected operator
+(base) $ psh --posix -c '[ a == a ]; echo $?; echo -e x'
+psh: line 1: test: a: unexpected operator
 2
-(base) $ echo -e x
+-e x
 ────────────────────────────────────────────────────────────────────────────────
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
@@ -1744,100 +1744,8 @@ out
 err
 (base) $ [ a == a ] && echo same
 same
-(base) $ set -o posix; [ a == a ]; echo $?
-psh: line 10: test: a: unexpected operator
+(base) $ psh --posix -c '[ a == a ]; echo $?; echo -e x'
+psh: line 1: test: a: unexpected operator
 2
-(base) $ echo -e x
-────────────────────────────────────────────────────────────────────────────────
-\[\]> \[\]env -u PS1 psh
-$ PS1='psh> '
-psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
-vm; mkdir -p nvm/alias
-psh> . "$PUMICE_NVM/bash_completion"
-psh> . ./sdkman.sh
-psh> sdk current
-
-Using:
-
-java: 17.0.1-tem
-psh> . ./conda.sh 2>/dev/null
-$ conda activate
-(base) $ { echo out; echo err >&2; } &>both; cat both
-out
-err
-(base) $ [ a == a ] && echo same
-same
-(base) $ set -o posix; [ a == a ]; echo $?
-psh: line 10: test: a: unexpected operator
-2
-(base) $ echo -e x
-────────────────────────────────────────────────────────────────────────────────
-\[\]> \[\]env -u PS1 psh
-$ PS1='psh> '
-psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
-vm; mkdir -p nvm/alias
-psh> . "$PUMICE_NVM/bash_completion"
-psh> . ./sdkman.sh
-psh> sdk current
-
-Using:
-
-java: 17.0.1-tem
-psh> . ./conda.sh 2>/dev/null
-$ conda activate
-(base) $ { echo out; echo err >&2; } &>both; cat both
-out
-err
-(base) $ [ a == a ] && echo same
-same
-(base) $ set -o posix; [ a == a ]; echo $?
-psh: line 10: test: a: unexpected operator
-2
-(base) $ echo -e x
-────────────────────────────────────────────────────────────────────────────────
-\[\]> \[\]env -u PS1 psh
-$ PS1='psh> '
-psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
-vm; mkdir -p nvm/alias
-psh> . "$PUMICE_NVM/bash_completion"
-psh> . ./sdkman.sh
-psh> sdk current
-
-Using:
-
-java: 17.0.1-tem
-psh> . ./conda.sh 2>/dev/null
-$ conda activate
-(base) $ { echo out; echo err >&2; } &>both; cat both
-out
-err
-(base) $ [ a == a ] && echo same
-same
-(base) $ set -o posix; [ a == a ]; echo $?
-psh: line 10: test: a: unexpected operator
-2
-(base) $ echo -e x
-────────────────────────────────────────────────────────────────────────────────
-\[\]> \[\]env -u PS1 psh
-$ PS1='psh> '
-psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
-vm; mkdir -p nvm/alias
-psh> . "$PUMICE_NVM/bash_completion"
-psh> . ./sdkman.sh
-psh> sdk current
-
-Using:
-
-java: 17.0.1-tem
-psh> . ./conda.sh 2>/dev/null
-$ conda activate
-(base) $ { echo out; echo err >&2; } &>both; cat both
-out
-err
-(base) $ [ a == a ] && echo same
-same
-(base) $ set -o posix; [ a == a ]; echo $?
-psh: line 10: test: a: unexpected operator
-2
-(base) $ echo -e x
+-e x
 ────────────────────────────────────────────────────────────────────────────────
