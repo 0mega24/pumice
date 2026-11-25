@@ -1,4 +1,4 @@
-use psh_syntax::{Program, Span, parse, parse_next};
+use psh_syntax::{ErrorKind, Program, Span, parse, parse_next};
 
 use crate::common::{
     assert_lossless, check, check_spans, error, parse_ok, print, show, text, tokens,
@@ -174,15 +174,15 @@ fn parse_has_no_lookup() {
 #[test]
 fn posix_reads_double_parentheses_as_two_subshells() {
     for (src, posix, want) in [
-        ("((echo a))", true, "ok"),
-        ("((echo a))", false, "ok"),
-        ("((cat <<E))\nx\nE\n", true, "ok"),
-        ("for ((i=0;;)) do :; done", true, "err"),
-        ("for ((i=0;;)) do :; done", false, "ok"),
-        (&format!("{}a{}", "(".repeat(400), ")".repeat(400)), true, "err"),
+        ("((echo a))", true, None),
+        ("((echo a))", false, None),
+        ("((cat <<E))\nx\nE\n", true, None),
+        ("for ((i=0;;)) do :; done", true, Some(ErrorKind::Unexpected)),
+        ("for ((i=0;;)) do :; done", false, None),
+        (&format!("{}a{}", "(".repeat(400), ")".repeat(400)), true, Some(ErrorKind::TooDeep)),
     ] {
         let next = parse_next(src, 0, posix, &|_, _, _| false);
-        let got = if next.errors.is_empty() { "ok" } else { "err" };
+        let got = next.errors.first().map(|e| e.kind);
         assert_eq!(got, want, "{src:?} posix={posix}");
     }
 }

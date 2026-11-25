@@ -7,4 +7,5 @@ for ref in 'a[$(: >ran)]' 'a[`: >ran`]' 'a[$((1+1))]' 'a[${x:=$(: >ran)}]' 'a["$
   t 'unset "$ref"'
 done
 t 'unset "a[$x]"; echo ${a[@]}'
+t "unset 'a[\$x]'; echo \${a[@]}"
 declare -A m=([k]=1 [j]=2); t 'unset "m[k]"; echo ${m[@]}'

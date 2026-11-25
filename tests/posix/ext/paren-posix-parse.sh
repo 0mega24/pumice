@@ -1,5 +1,6 @@
 # In posix mode the parser reads `((` as two subshells: a here-document body after the `))` line is
-# a body, and the text is not run again, also in `$(( ))`, a here-document and `PS4`. The output is that of dash.
+# a body, and the text is not run again, also in `$(( ))`, a here-document and `PS4`. The output is
+# that of dash.
 (set -o posix) 2>&- && set -o posix
 ((cat <<E))
 after

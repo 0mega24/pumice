@@ -81,9 +81,9 @@ pub fn parse_next(
     }
 }
 
-/// Parses the text of `$((..))` (0021); `posix` is as for [`parse_next`]. The text is read as the body of an unquoted
-/// here-document: `$`, `` ` `` and `\` are special, `"` and `'` are literal, as in dash. Spans are
-/// offsets into `text`.
+/// Parses the text of `$((..))` (0021); `posix` is as for [`parse_next`]. The text is read as the
+/// body of an unquoted here-document: `$`, `` ` `` and `\` are special, `"` and `'` are literal, as
+/// in dash. Spans are offsets into `text`.
 ///
 /// # Errors
 ///
