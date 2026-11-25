@@ -2048,7 +2048,7 @@ fn integration_dir(config: &str) -> TempDir {
     let scripts = [
         (
             "bin/starship",
-            r#"case "$*" in *--right*) echo "$*" >"$HOME/right.log"; echo R;; *) echo "S[$*]";; esac"#,
+            r#"echo "$STARSHIP_SHELL" >"$HOME/shell.log"; case "$*" in *--right*) echo "$*" >"$HOME/right.log"; echo R;; *) echo "S[$*]";; esac"#,
         ),
         (
             "bin/zoxide",
@@ -2098,6 +2098,8 @@ const INTEGRATION_ROWS: &[(&str, &[(&str, &str)])] = &[
             ("false\r", "S[prompt --status=1 --cmd-duration="),
             ("sleep 1\r", "--status=0 --cmd-duration=1"),
             ("sleep 9 &\r", "--jobs=1"),
+            // Custom modules run with this program: `psh` may not be on the PATH.
+            ("cat shell.log\r", "\r\nsh\r\n"),
         ],
     ),
     (
