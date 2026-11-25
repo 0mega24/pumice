@@ -1401,13 +1401,13 @@ const COMPLETION_ROWS: &[Row] = &[
     ),
     // `compopt` in a function, which can not close the copies of the shell. One `/` for a folder.
     (
-        "psh.run([[mkdir ad ba; f() { compopt -o filenames -o nosort +o default; COMPREPLY=(zz ad ba/ zz)\n\
+        "psh.run([[mkdir ad be; f() { compopt -o filenames -o nosort +o default; COMPREPLY=(zz ad be/ zz)\n\
            exec 0<&- 1>&- 2>&-; for n in 0 1 2 3 4 5; do command eval \"command exec 10$n<&-\"; done; }\n\
            complete -o default -F f echo]])",
         &[
             ("", "$ "),
-            ("echo \t", "\r\nzz   ad/  ba/"),
-            ("\x15echo a\t b\t no\t\r", "\r\nad/ ba/ no\r\n$ "),
+            ("echo \t", "\r\nzz   ad/  be/"),
+            ("\x15echo a\t b\t no\t\r", "\r\nad/ be/ no\r\n$ "),
         ],
         0,
     ),
