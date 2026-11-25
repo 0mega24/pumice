@@ -196,22 +196,11 @@ show_fails() {
     grep '^fail ' "$work/$1/res" | sed "s/^fail /fail: $1 /" | sort >&2
 }
 
-run_own() {
-    set -- $(run_cases "$here" own)
-    show_fails own
-    report_counts "$1" "$2"
-}
-
-run_l3() {
-    set -- $(run_cases "$here/../l3" l3)
-    show_fails l3
-    report_counts "$1" "$2"
-}
-
-run_compat() {
-    set -- $(run_cases "$here/../compat" compat)
-    show_fails compat
-    report_counts "$1" "$2"
+# $1 = folder with the cases, $2 = suite: runs them and prints "pass total".
+run_suite() {
+    set -- "$2" $(run_cases "$1" "$2")
+    show_fails "$1"
+    report_counts "$2" "$3"
 }
 
 # Splits the target files of the Oils suite into cases and runs them. Prints "slice pass total" for
@@ -244,9 +233,9 @@ suites=${PSH_POSIX_SUITES:-yash smoosh own}
 y1p=0 y1t=0 y2p=0 y2t=0 sp=0 st=0 rp=0 rt=0 r2p=0 r2t=0 op=0 ot=0 l3p=0 l3t=0 cp=0 ct=0
 case " $suites " in *" yash "*) echo "run.sh: yash (jobs $jobs)" >&2; set -- $(run_yash); y1p=$1 y1t=$2 y2p=$3 y2t=$4 ;; esac
 case " $suites " in *" smoosh "*) echo "run.sh: smoosh (jobs $jobs)" >&2; set -- $(run_smoosh); sp=$1 st=$2 rp=$3 rt=$4 r2p=$5 r2t=$6 ;; esac
-case " $suites " in *" own "*) echo "run.sh: own (jobs $jobs)" >&2; set -- $(run_own); op=$1 ot=$2 ;; esac
-case " $suites " in *" l3 "*) echo "run.sh: l3 (jobs $jobs)" >&2; set -- $(run_l3); l3p=$1 l3t=$2 ;; esac
-case " $suites " in *" compat "*) echo "run.sh: compat (jobs $jobs)" >&2; set -- $(run_compat); cp=$1 ct=$2 ;; esac
+case " $suites " in *" own "*) echo "run.sh: own (jobs $jobs)" >&2; set -- $(run_suite "$here" own); op=$1 ot=$2 ;; esac
+case " $suites " in *" l3 "*) echo "run.sh: l3 (jobs $jobs)" >&2; set -- $(run_suite "$here/../l3" l3); l3p=$1 l3t=$2 ;; esac
+case " $suites " in *" compat "*) echo "run.sh: compat (jobs $jobs)" >&2; set -- $(run_suite "$here/../compat" compat); cp=$1 ct=$2 ;; esac
 case " $suites " in *" l2 "*) echo "run.sh: l2 (jobs $jobs)" >&2; l2rates=$(run_l2) ;; esac
 
 line yash-m1 "$y1p" "$y1t"

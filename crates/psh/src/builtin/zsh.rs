@@ -1,6 +1,6 @@
 //! The built-ins that psh takes from zsh: `setopt`, `unsetopt` and `print`.
 
-use super::printf::unescape;
+use super::printf::{Style, unescape};
 use super::{options, write_out};
 use crate::promptfmt;
 use crate::shell::{Shell, report};
@@ -89,7 +89,7 @@ pub(super) fn print(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u
             text.extend_from_slice(string);
             false
         } else {
-            unescape(string, &mut text, true)
+            unescape(string, &mut text, Style::Zsh)
         };
         out.extend_from_slice(&if has(b'P') { promptfmt::expand(sh, &text) } else { text });
         if stop {

@@ -1,18 +1,8 @@
 //! `read` (XCU 4 read).
 
 use crate::field::{Field, Origin};
-use crate::shell::{DEFAULT_IFS, Key, Shell, is_name, report};
+use crate::shell::{DEFAULT_IFS, Key, Shell, Value, is_name, report};
 use crate::sys;
-
-/// The value of an option letter: the rest of its word, or else the next word.
-fn option_value<'a>(letters: &'a [u8], at: usize, names: &mut &'a [Vec<u8>]) -> Option<&'a [u8]> {
-    letters.get(at + 1..).filter(|value| !value.is_empty()).or_else(|| {
-        names.split_first().map(|(value, tail)| {
-            *names = tail;
-            value.as_slice()
-        })
-    })
-}
 
 /// `read [-r] [-d delim] [-a array] var...`: reads a line from standard input, up to `delim` (the
 /// first byte of it, newline by default), and splits it into the variables, or with `-a` (not in
@@ -35,7 +25,13 @@ pub(super) fn read(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
             match letter {
                 b'r' => raw = true,
                 b'd' | b'a' if letter == b'd' || !sh.options.posix => {
-                    let Some(value) = option_value(letters, at, &mut names) else {
+                    let given = letters.get(at + 1..).filter(|value| !value.is_empty());
+                    let Some(value) = given.or_else(|| {
+                        names.split_first().map(|(v, t)| {
+                            names = t;
+                            v.as_slice()
+                        })
+                    }) else {
                         let option =
                             format_args!("read: No arg for -{} option", char::from(letter));
                         report(src, offset, option);
@@ -78,6 +74,11 @@ pub(super) fn read(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
     let (bytes, origin) = line.parts();
     let ifs = sh.var(b"IFS").unwrap_or(DEFAULT_IFS).to_vec();
     if let Some(array) = array {
+        if let Some(Value::Assoc(_)) = sh.vars.get(array).and_then(|var| var.value.as_ref()) {
+            let name = String::from_utf8_lossy(array);
+            report(src, offset, format_args!("read: {name}: not an indexed array"));
+            return 2;
+        }
         let fields = split(bytes, origin, &ifs, usize::MAX);
         let stored = sh.make_array(array, false).and_then(|()| {
             (0..).zip(fields).try_for_each(|(at, value)| {

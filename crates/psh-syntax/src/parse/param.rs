@@ -196,11 +196,14 @@ impl Parser<'_> {
             self.cooked().next().filter(|c| matches!(c, '@' | '*' | '#' | '?' | '-' | '$' | '!'))
         {
             c.to_string()
-        } else if self.cooked().next() == Some('.') {
-            // ksh: `${.sh.file}`, a name that psh never sets.
-            self.cooked()
+        } else if !self.posix && self.cooked().next() == Some('.') {
+            // ksh: `${.sh.file}`, a name that psh never sets: `.name` and more `.name` parts.
+            let dotted: String = self
+                .cooked()
                 .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.'))
-                .collect()
+                .collect();
+            let parts = dotted.split('.').skip(1);
+            if parts.clone().all(is_name) { dotted } else { String::new() }
         } else {
             String::new()
         };

@@ -8,3 +8,4 @@ cp "${0%/*}/../fixtures/fake-conda" "$CONDA_EXE"
 PS1='$ '
 . "$PUMICE_CONDA/conda/shell/etc/profile.d/conda.sh"
 show() { echo "level=$CONDA_SHLVL env=${CONDA_DEFAULT_ENV-unset} prefix=$(echo "${CONDA_PREFIX-unset}" | sed "s|$HOME||") ps1=$PS1"; }
+path() { echo "path=$(echo "$PATH" | sed "s|$HOME||g" | cut -d: -f1-3)"; }

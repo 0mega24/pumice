@@ -5,6 +5,7 @@ use std::fs::{self, File};
 use std::io::{self, Read};
 use std::os::fd::{AsFd, AsRawFd, OwnedFd, RawFd};
 use std::os::unix::ffi::OsStrExt;
+use std::path::Path;
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 
@@ -15,6 +16,7 @@ use psh_syntax::{
 use crate::builtin::trap;
 use crate::exec::{is_lone_list, run_list};
 use crate::expand::expand_single;
+use crate::field::Field;
 use crate::redir;
 use crate::script::run_text;
 use crate::shell::{Flow, Shell, report};
@@ -30,14 +32,19 @@ pub(crate) fn output(
     offset: usize,
     (program, again): (&Program, Option<&str>),
 ) -> Result<Vec<u8>, Flow> {
-    if !sh.options.posix
-        && let Some(word) = lone_input(program)
+    let word = lone_input(program).filter(|_| !sh.options.posix);
+    let name = word.map(|word| expand_single(sh, src, word)).transpose()?.map(Field::into_bytes);
+    // A regular file is read here, with no fork. Another kind can block: a child opens it, so that
+    // SIGINT stops it as it stops `$(cat file)`.
+    if let Some(name) = name.as_deref().filter(|n| sys::is_regular(Path::new(OsStr::from_bytes(n))))
     {
-        let name = expand_single(sh, src, word)?.into_bytes();
         sh.subst_status = 0;
-        let mut bytes = fs::read(OsStr::from_bytes(&name)).unwrap_or_else(|err| {
-            let shown = String::from_utf8_lossy(&name);
-            report(src, offset, format_args!("{shown}: {}", sys::error_text(&err)));
+        let mut bytes = fs::read(OsStr::from_bytes(name)).unwrap_or_else(|err| {
+            report(
+                src,
+                offset,
+                format_args!("{}: {}", String::from_utf8_lossy(name), sys::error_text(&err)),
+            );
             sh.subst_status = 1;
             Vec::new()
         });
@@ -45,7 +52,8 @@ pub(crate) fn output(
         return Ok(bytes);
     }
     let (read, write) = sys::pipe().or_else(|err| fail(src, offset, "pipe", &err))?;
-    let started = start(sh, src, offset, (program, again), (write, 1), read.as_raw_fd());
+    let started =
+        start(sh, src, offset, (program, again, name.as_deref()), (write, 1), read.as_raw_fd());
     let child = started.or_else(|err| fail(src, offset, "fork", &err))?;
     // The parent reads to the end before it waits: a child that fills the pipe would block.
     let mut bytes = Vec::new();
@@ -62,16 +70,43 @@ pub(crate) fn output(
 /// such a command unspecified.
 fn lone_input(program: &Program) -> Option<&Word> {
     let [list] = program.commands.as_slice() else { return None };
-    let [ListItem { and_or, .. }] = list.items.as_slice() else { return None };
+    let [ListItem { and_or, asynchronous: false, .. }] = list.items.as_slice() else { return None };
+    if and_or.first.negated {
+        return None;
+    }
     let [Command::Simple(command)] = and_or.first.commands.as_slice() else { return None };
     match command.items.as_slice() {
-        [SimpleItem::Redirect(Redirect { fd: None, kind: RedirectKind::File(op, word), .. })]
-            if *op == RedirectOp::Input && and_or.rest.is_empty() =>
-        {
-            Some(word)
-        }
+        [
+            SimpleItem::Redirect(Redirect {
+                fd: None | Some(0),
+                kind: RedirectKind::File(op, word),
+                ..
+            }),
+        ] if *op == RedirectOp::Input && and_or.rest.is_empty() => Some(word),
         _ => None,
     }
+}
+
+/// Writes the file `name` to standard output; the status of the child.
+fn copy_file(src: &str, offset: usize, name: &[u8]) -> u8 {
+    let copy = || {
+        let mut file = File::from(sys::open_file(name, sys::Open::Read)?);
+        let mut buf = [0; 8192];
+        loop {
+            match file.read(&mut buf)? {
+                0 => return Ok(()),
+                size => sys::write_stdout(buf.get(..size).unwrap_or_default())?,
+            }
+        }
+    };
+    copy().map_or_else(
+        |err: io::Error| {
+            let shown = String::from_utf8_lossy(name);
+            report(src, offset, format_args!("{shown}: {}", sys::error_text(&err)));
+            1
+        },
+        |()| 0,
+    )
 }
 
 /// Starts `program` in a child, as [`output`] does. The child has the pipe end `end` at the number
@@ -80,7 +115,7 @@ fn start(
     sh: &mut Shell,
     src: &str,
     offset: usize,
-    (program, again): (&Program, Option<&str>),
+    (program, again, file): (&Program, Option<&str>, Option<&[u8]>),
     (end, target): (OwnedFd, RawFd),
     other: RawFd,
 ) -> io::Result<sys::Child> {
@@ -93,6 +128,9 @@ fn start(
         trap::in_child(sh, |sh| {
             if let Some(text) = again {
                 return run_text(sh, text.to_owned());
+            }
+            if let Some(name) = file {
+                return Ok(copy_file(src, offset, name));
             }
             // One simple command is replaced by its program, so that its `$PPID` is the shell.
             sh.exec_last = matches!(program.commands.as_slice(), [list] if is_lone_list(list));
@@ -119,7 +157,7 @@ pub(crate) fn process(
     let started = redir::copy_above(own.as_raw_fd(), &sh.redirect_fds).and_then(|copy| {
         drop(own);
         let fd = copy.as_raw_fd();
-        let child = start(sh, src, offset, program, end, fd)?;
+        let child = start(sh, src, offset, (program.0, program.1, None), end, fd)?;
         sh.process_pids.push(child.id());
         // Not close-on-exec, so that the command can open the name.
         sys::move_fd(copy, fd)?;
