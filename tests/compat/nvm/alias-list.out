@@ -1,5 +1,5 @@
-[0;34mmine[0m [0;90m->[0m [0;34mv18.2.0[0m
-[0;31miojs[0m [0;90m->[0m [0;31mN/A[0m [0;37m(default)[0m
-[0;31munstable[0m [0;90m->[0m [0;31mN/A[0m [0;37m(default)[0m
-[0;34mnode[0m [0;90m->[0m [0;34mstable[0m ([0;90m->[0m [0;34mv20.1.0[0m) [0;37m(default)[0m
-[0;34mstable[0m [0;90m->[0m [0;34m20.1[0m ([0;90m->[0m [0;34mv20.1.0[0m) [0;37m(default)[0m
+mine -> v18.2.0 *
+iojs -> N/A (default)
+node -> stable (-> v20.1.0 *) (default)
+stable -> 20.1 (-> v20.1.0 *) (default)
+unstable -> N/A (default)

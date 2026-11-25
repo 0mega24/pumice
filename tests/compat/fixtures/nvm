@@ -8,4 +8,8 @@ for v in v18.2.0 v20.1.0; do
     chmod +x "$NVM_DIR/versions/node/$v/bin/node"
 done
 cp "$PUMICE_NVM/nvm.sh" "$PUMICE_NVM/nvm-exec" "$NVM_DIR"
+# The build sandbox has no /usr/bin/env, and `nvm current` needs a node outside nvm.
+sed -i "1s|^#!/usr/bin/env bash|#!$(command -v bash)|" "$NVM_DIR/nvm-exec"
+printf '#!/bin/sh\necho system\n' >bin/node
+chmod +x bin/node
 . "$NVM_DIR/nvm.sh" --no-use

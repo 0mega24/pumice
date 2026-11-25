@@ -72,6 +72,7 @@
             || (pkgs.lib.hasInfix "/tests/posix/" path)
             || (pkgs.lib.hasInfix "/tests/l2/" path)
             || (pkgs.lib.hasInfix "/tests/l3/" path)
+            || (pkgs.lib.hasInfix "/tests/compat/" path)
             || (pkgs.lib.hasSuffix ".lua" path);
           name = "source";
         };
