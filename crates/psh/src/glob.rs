@@ -175,19 +175,15 @@ fn matching(bytes: &[u8], origin: &[Origin], options: &Options) -> Vec<Vec<u8>> 
     let trailing_slash = bytes.last() == Some(&b'/');
     let mut paths = vec![bytes.iter().take(root).copied().collect::<Vec<u8>>()];
     let mut components = vec![Field::default()];
-    // The parentheses that are open in a group: a `/` there does not end the component (bash).
-    let mut open = 0_usize;
-    let mut mark = false;
-    for (&b, &o) in bytes.iter().zip(origin).skip(root) {
-        let special = o != Origin::Quoted && options.extended();
-        match b {
-            b'(' if special && (mark || open > 0) => open += 1,
-            b')' if special => open = open.saturating_sub(1),
-            _ => {}
-        }
-        mark = special && MARKS.contains(&b);
+    let mut field = Field::default();
+    for (&b, &o) in bytes.iter().zip(origin) {
+        field.push(&[b], o);
+    }
+    // A `/` in a group does not end the component (bash).
+    let whole = Pattern::new(&field, options);
+    for (index, (&b, &o)) in bytes.iter().zip(origin).enumerate().skip(root) {
         match (b, components.last_mut()) {
-            (b'/', _) if open == 0 => components.push(Field::default()),
+            (b'/', _) if !whole.in_group(index) => components.push(Field::default()),
             (_, Some(last)) => last.push(&[b], o),
             _ => {}
         }
@@ -273,8 +269,8 @@ fn children(dir: &[u8], name: &[u8], pattern: &Pattern, dotglob: bool) -> Vec<Ve
     let Ok(entries) = std::fs::read_dir(to_path(dir)) else {
         return Vec::new();
     };
-    let dot = name.first() == Some(&b'.') && !pattern.grouped;
-    let hidden = dot || dotglob || pattern.grouped;
+    let dot = name.first() == Some(&b'.') && !pattern.grouped();
+    let hidden = dot || dotglob || pattern.grouped();
     // `read_dir` omits these two, but a pattern with no group that starts with `.` can match them.
     let specials: &[&[u8]] = if dot { &[b".", b".."] } else { &[] };
     entries

@@ -13,7 +13,7 @@ Set Theme {"name":"ghostty","background":"#141126","foreground":"#e4dfe9","curso
 Set TypingSpeed 12ms
 
 Hide
-Type `export PATH="$PWD/target/debug:$PATH" && cd "$(mktemp -d)" && touch a.c b.c a.h notes.md && clear` Enter
+Type `export PATH="$PWD/target/debug:$PATH" && mkdir -p /tmp/psh-m4-extglob && cd /tmp/psh-m4-extglob && touch a.c b.c a.h notes.md && clear` Enter
 Show
 
 Type "env -u PS1 psh" Sleep 300ms Enter Sleep 800ms
@@ -28,4 +28,4 @@ Type "psh --posix -c 'echo @(a|b)'" Sleep 300ms Enter Sleep 1s
 Ctrl+D Sleep 1s
 
 Hide
-Type `cd /` Enter
+Type `cd / && rm -rf /tmp/psh-m4-extglob` Enter Sleep 500ms

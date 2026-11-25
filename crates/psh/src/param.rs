@@ -486,14 +486,18 @@ fn change_case(pattern: Option<&Pattern>, value: &[u8], upper: bool, all: bool) 
 fn replace(pattern: &Pattern, value: &[u8], place: ReplacePlace, text: &Field) -> Vec<u8> {
     let mut out = Vec::new();
     let mut at = 0;
+    if value.is_empty() && place != ReplacePlace::End && !pattern.takes_empty() {
+        return out;
+    }
     while let Some(rest) = value.get(at..) {
         let found = match place {
             ReplacePlace::End => pattern.matches(rest).then_some(rest.len()),
             ReplacePlace::Start => pattern.longest(rest),
-            // An empty pattern matches only at the start or the end.
-            ReplacePlace::First | ReplacePlace::All => {
-                pattern.longest(rest).filter(|length| *length > 0 || value.is_empty())
-            }
+            // An empty pattern matches only at the start or the end; a group that matches the empty
+            // text matches before each character.
+            ReplacePlace::First | ReplacePlace::All => pattern.longest(rest).filter(|length| {
+                *length > 0 || value.is_empty() || pattern.grouped() && !rest.is_empty()
+            }),
         };
         if let Some(length) = found {
             push_replacement(&mut out, text, rest.get(..length).unwrap_or_default());
@@ -504,7 +508,7 @@ fn replace(pattern: &Pattern, value: &[u8], place: ReplacePlace, text: &Field) -
         {
             break;
         }
-        if found.is_none() {
+        if found.is_none_or(|length| length == 0) {
             out.extend(rest.first());
             at += 1;
         }

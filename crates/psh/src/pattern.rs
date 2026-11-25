@@ -1,6 +1,7 @@
 //! Shell patterns (XCU 2.13.1) over bytes.
 
 use std::collections::BTreeSet;
+use std::ops::Range;
 
 use crate::field::{Field, Origin};
 use crate::shell::Options;
@@ -68,7 +69,11 @@ impl Item {
 
 /// A group that is open while a pattern compiles.
 struct Open {
+    /// The `kind` of its item.
     kind: u8,
+
+    /// Where it starts in the field.
+    start: usize,
 
     /// The items before the group.
     before: Vec<Item>,
@@ -86,8 +91,8 @@ struct Open {
 pub(crate) struct Pattern {
     items: Vec<Item>,
 
-    /// True when an item is a group.
-    pub(crate) grouped: bool,
+    /// Where the groups are in the field.
+    groups: Vec<Range<usize>>,
 
     /// True when a leading `.` of the text matches only a `.` of a pattern with groups.
     hides: bool,
@@ -113,6 +118,7 @@ impl Pattern {
             bytes.iter().zip(origin).map(|(&b, &o)| (b, o != Origin::Quoted)).collect();
         let mut items = Vec::new();
         let mut groups: Vec<Open> = Vec::new();
+        let mut closed = Vec::new();
         let mut i = 0;
         while let Some(&(b, special)) = chars.get(i) {
             i += 1;
@@ -124,7 +130,14 @@ impl Pattern {
                 (_, true, _) if group => {
                     i += 1;
                     let before = std::mem::take(&mut items);
-                    groups.push(Open { kind: b, before, alternatives: Vec::new(), plain: 0 });
+                    let start = i - 1;
+                    groups.push(Open {
+                        kind: b,
+                        start,
+                        before,
+                        alternatives: Vec::new(),
+                        plain: 0,
+                    });
                     continue;
                 }
                 (b'|', true, Some(open)) if open.plain == 0 => {
@@ -132,11 +145,12 @@ impl Pattern {
                     continue;
                 }
                 (b')', true, Some(Open { plain: 0, .. })) => {
-                    let closed = groups.pop().map(|mut open| {
+                    let item = groups.pop().map(|mut open| {
+                        closed.push(open.start..i);
                         open.alternatives.push(std::mem::replace(&mut items, open.before));
                         Item::Group { kind: open.kind, alternatives: open.alternatives }
                     });
-                    items.extend(closed);
+                    items.extend(item);
                     continue;
                 }
                 (b'(' | b')', true, Some(open)) => {
@@ -175,8 +189,23 @@ impl Pattern {
             }
             items.extend(last);
         }
-        let grouped = items.iter().any(|item| matches!(item, Item::Group { .. }));
-        Self { items, grouped, hides: false, fold: false }
+        Self { items, groups: closed, hides: false, fold: false }
+    }
+
+    /// True when the pattern has a group.
+    pub(crate) const fn grouped(&self) -> bool {
+        !self.groups.is_empty()
+    }
+
+    /// True when the byte `at` of the field is in a group.
+    pub(crate) fn in_group(&self, at: usize) -> bool {
+        self.groups.iter().any(|group| group.contains(&at))
+    }
+
+    /// True when `${v/pattern/}` can match in the empty text `v` (bash).
+    pub(crate) fn takes_empty(&self) -> bool {
+        !self.grouped()
+            || matches!(self.items.first(), Some(Item::Star | Item::Group { kind: b'*', .. }))
     }
 
     /// The same pattern, matching without case when `fold` is true.
@@ -252,7 +281,7 @@ impl Pattern {
 
     /// True when the whole of `text` matches.
     pub(crate) fn matches(&self, text: &[u8]) -> bool {
-        if self.grouped {
+        if self.grouped() {
             return self.ends(&self.items, text, BTreeSet::from([0])).contains(&text.len());
         }
         let (mut p, mut t) = (0, 0);
@@ -287,7 +316,7 @@ impl Pattern {
     /// The length of the longest start of `text` that matches. The parts between the stars match at
     /// the first place, and the last one at the last place.
     pub(crate) fn longest(&self, text: &[u8]) -> Option<usize> {
-        if self.grouped {
+        if self.grouped() {
             return self.ends(&self.items, text, BTreeSet::from([0])).pop_last();
         }
         let fits = |part: &[Item], at: usize| {

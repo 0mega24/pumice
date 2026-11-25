@@ -9,8 +9,8 @@ pub(crate) enum WordMode {
     /// A word of a command: blanks, newlines and operator characters end it.
     Unquoted,
 
-    /// The first word of a command: as [`Self::Unquoted`], but an empty `X()` is the name of a
-    /// function and not an extended pattern.
+    /// The first word of a command: as [`Self::Unquoted`], but an empty `X()`, also with blanks in
+    /// it, is the name of a function and not an extended pattern.
     Command,
 
     /// The word of a `${..}` operator outside double quotes: `}` ends it.
@@ -237,7 +237,7 @@ impl Parser<'_> {
         !self.posix
             && text.ends_with(['?', '*', '+', '@', '!'])
             && ahead.next() == Some('(')
-            && (mode == WordMode::Unquoted || ahead.next() != Some(')'))
+            && (mode == WordMode::Unquoted || ahead.find(|c| !matches!(c, ' ' | '\t')) != Some(')'))
     }
 
     /// A backslash outside quotes: it quotes the next character (XCU 2.2.1).
