@@ -31,3 +31,8 @@ setup
 (popd '~1'; echo $?)
 (dirs word; echo $?)
 (dirs -l word; echo $?)
+# `popd +N` and `popd -N` write the stack, too.
+setup
+pushd ../q >/dev/null
+(popd +1 | sed "s|$base|B|g")
+(popd -0 | sed "s|$base|B|g")
