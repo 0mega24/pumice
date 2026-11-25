@@ -31,6 +31,23 @@
         "type": "github"
       }
     },
+    "nvm-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1724791455,
+        "narHash": "sha256-PMeFHjJ3qcphXV8MceZwleOgJrDfEeS3m/ZGvKlWbeg=",
+        "owner": "nvm-sh",
+        "repo": "nvm",
+        "rev": "179d45050be0a71fd57591b0ed8aedf9b177ba10",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nvm-sh",
+        "ref": "v0.40.1",
+        "repo": "nvm",
+        "type": "github"
+      }
+    },
     "oils-src": {
       "flake": false,
       "locked": {
@@ -52,6 +69,7 @@
       "inputs": {
         "crane": "crane",
         "nixpkgs": "nixpkgs",
+        "nvm-src": "nvm-src",
         "oils-src": "oils-src",
         "rust-overlay": "rust-overlay",
         "smoosh-src": "smoosh-src",

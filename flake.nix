@@ -21,6 +21,10 @@
       url = "github:oils-for-unix/oils/a681da6c12a1f6280539e2e2a068720ace54db07";
       flake = false;
     };
+    nvm-src = {
+      url = "github:nvm-sh/nvm/v0.40.1";
+      flake = false;
+    };
   };
 
   outputs =
@@ -31,6 +35,7 @@
       yash-src,
       smoosh-src,
       oils-src,
+      nvm-src,
       ...
     }:
     let
@@ -80,6 +85,7 @@
             PUMICE_YASH_TESTS = "${yash-src}/tests";
             PUMICE_SMOOSH_TESTS = "${smoosh-src}/tests";
             PUMICE_OILS_TESTS = "${oils-src}/spec";
+            PUMICE_NVM = "${nvm-src}";
           };
 
           # pkgsCross supplies the C compiler and linker for the musl target.
@@ -117,7 +123,12 @@
             // {
               inherit cargoArtifacts;
               nativeCheckInputs = referenceShells;
-              inherit (corpus) PUMICE_YASH_TESTS PUMICE_SMOOSH_TESTS PUMICE_OILS_TESTS;
+              inherit (corpus)
+                PUMICE_YASH_TESTS
+                PUMICE_SMOOSH_TESTS
+                PUMICE_OILS_TESTS
+                PUMICE_NVM
+                ;
               meta.mainProgram = "psh";
             }
           );
@@ -175,7 +186,12 @@
               // {
                 inherit cargoArtifacts;
                 nativeCheckInputs = referenceShells;
-                inherit (corpus) PUMICE_YASH_TESTS PUMICE_SMOOSH_TESTS PUMICE_OILS_TESTS;
+                inherit (corpus)
+                  PUMICE_YASH_TESTS
+                  PUMICE_SMOOSH_TESTS
+                  PUMICE_OILS_TESTS
+                  PUMICE_NVM
+                  ;
               }
             );
           };

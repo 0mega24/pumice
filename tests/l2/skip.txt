@@ -7,8 +7,6 @@ l2 glob-bash/004
 l2 glob-bash/007
 # 0034: `**/` recurses with `globstar` off too, as in zsh.
 l2 globstar/001
-# K1: `compgen`.
-l2 array-sparse/032
 # Not in B1: `declare -n`.
 l2 array-assoc/032
 l2 assign-extended/008

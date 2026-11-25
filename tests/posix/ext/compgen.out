@@ -1,0 +1,83 @@
+a b
+it's
+"
+
+q
+r
+-n
+*
+$x
+b\c
+0
+x
+0
+1
+5
+got line
+a:b
+a b
+[:]
+x
+one
+one
+compgen
+word
+1
+1
+1
+unset unset unset unset unset
+a
+run
+a b
+c d
+val*
+x1
+x2
+y1
+y2
+q  r
+a
+p
+q
+p
+q
+r
+a
+b
+ c
+b
+a
+a
+-x
+1
+1
+<ab>
+aa
+a
+b c
+d
+0
+1
+2
+2
+2
+2
+2
+complete -W 'it is' a
+complete -o default -o nospace -d -f -u -A shopt -P 'p q' -S '' -X '*' -C 'cmd a' -F f b
+complete -W 'x' -c
+complete d
+complete -F g f
+complete -F f -D
+complete -F f -E
+complete -F f -I
+1
+2
+complete -o nospace -d -f -u -A shopt -P 'p q' -S '' -X '*' -C 'cmd a' -F f b
+1
+1
+2
+sub
+1
+1
+1
