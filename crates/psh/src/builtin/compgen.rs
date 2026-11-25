@@ -274,19 +274,16 @@ fn line(target: &Target, spec: &Spec) -> Vec<u8> {
 }
 
 /// `compgen [option...] [word]`: writes what the spec of the options gives for `word`.
-pub(super) fn compgen(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
-    let Some((spec, _, operands)) = parse(src, offset, "compgen", args, b"") else {
+pub(super) fn compgen(sh: &mut Shell, src: &str, offset: usize, given: &[Vec<u8>]) -> Exec {
+    let Some((spec, _, operands)) = parse(src, offset, "compgen", given, b"") else {
         return Ok(2);
     };
     let word = operands.first().cloned().unwrap_or_default();
-    let request = Request {
-        args: [b"compgen".to_vec(), word.clone(), Vec::new()],
-        words: Vec::new(),
-        line: Vec::new(),
-    };
+    let args = [b"compgen".to_vec(), word.clone(), Vec::new()];
+    let request = Request { args, words: Vec::new(), line: Vec::new() };
     let mut found = generate(sh, &spec, &request)?.unwrap_or_default();
     let extra = fallback(&spec.options, &String::from_utf8_lossy(&word), found.is_empty());
-    found.extend(extra.into_iter().map(no_slash));
+    found.extend(extra.into_iter().map(|file| no_slash(&file)));
     let text: Vec<u8> = found.iter().flat_map(|one| [one, &b"\n"[..]].concat()).collect();
     Ok(write_out(src, offset, "compgen", &text).max(u8::from(found.is_empty())))
 }
@@ -328,11 +325,10 @@ pub(super) fn compopt(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]
     status
 }
 
-/// Keeps a flow that ends the shell or the line; another one is an error that gives no matches.
+/// Keeps a flow that ends the shell, or the line (130); another one only gives no matches.
 const fn fatal(flow: Flow) -> Result<(), Flow> {
     match flow {
         Flow::Return(_) | Flow::Fatal(_) => Ok(()),
-        // An interrupt gives up the line (XCU 2.11).
         Flow::Error(status) if status != 130 => Ok(()),
         Flow::Error(_) | Flow::Exit(_) | Flow::Break(_) | Flow::Continue(_) => Err(flow),
     }
@@ -382,8 +378,7 @@ fn generate(sh: &mut Shell, spec: &Spec, request: &Request) -> Result<Found, Flo
         let pattern = Pattern::new(&pattern);
         found.retain(|one| pattern.matches(one) == keep);
     }
-    let affix = |letter| spec.values.get(&letter).map_or(&[][..], Vec::as_slice);
-    let (prefix, suffix) = (affix(b'P'), affix(b'S'));
+    let [prefix, suffix] = b"PS".map(|l| spec.values.get(&l).map_or(&[][..], Vec::as_slice));
     Ok(Some(found.iter().map(|one| [prefix, one, suffix].concat()).collect()))
 }
 
@@ -408,11 +403,13 @@ fn list(sh: &Shell, action: &str, word: &[u8]) -> Vec<Vec<u8>> {
         "command" => {
             commands(sh, &text).into_iter().map(String::into_bytes).chain(keywords()).collect()
         }
-        "directory" => {
-            files(&text).into_iter().filter(|file| file.ends_with('/')).map(no_slash).collect()
-        }
+        "directory" => files(&text)
+            .into_iter()
+            .filter(|file| file.ends_with('/'))
+            .map(|file| no_slash(&file))
+            .collect(),
         "export" => vars(&|_, exported| exported),
-        "file" => files(&text).into_iter().map(no_slash).collect(),
+        "file" => files(&text).into_iter().map(|file| no_slash(&file)).collect(),
         "function" => sh.functions.keys().cloned().collect(),
         "group" => column("/etc/group"),
         "job" | "running" | "stopped" => jobs::names(sh, action),
@@ -435,11 +432,8 @@ fn column(path: &str) -> Vec<Vec<u8>> {
 }
 
 /// A name of [`files`] as `compgen` writes it.
-fn no_slash(mut file: String) -> Vec<u8> {
-    if file.ends_with('/') && file.len() > 1 {
-        let _slash = file.pop();
-    }
-    file.into_bytes()
+fn no_slash(file: &str) -> Vec<u8> {
+    file.strip_suffix('/').unwrap_or(file).into()
 }
 
 /// The files that the options add: folders, or files when the spec has no matches (`empty`).
@@ -582,12 +576,12 @@ pub(crate) fn menu(
     line: &str,
 ) -> Result<Option<(Vec<String>, bool)>, Flow> {
     let Some(name) = words.first() else { return Ok(None) };
-    let breaks = |piece: &str| piece.starts_with(['=', ':']);
     let mut pieces: Vec<&str> = vec![name];
-    pieces.extend(words.iter().skip(1).flat_map(|word| split_breaks(word)));
-    pieces.extend(split_breaks(value));
+    let rest = words.iter().skip(1).map(String::as_str);
+    pieces.extend(rest.chain([value]).flat_map(split_breaks));
     // A separator that ends the word is a word of its own; what comes after it is empty.
-    let current = pieces.last().copied().filter(|last| !breaks(last)).unwrap_or_default();
+    let last = pieces.last().copied().unwrap_or_default();
+    let current = if last.starts_with(['=', ':']) { "" } else { last };
     let kept = value.strip_suffix(current).unwrap_or_default();
     let previous = pieces.iter().rev().nth(1).copied().unwrap_or_default();
     let request = Request {
@@ -599,15 +593,16 @@ pub(crate) fn menu(
     // A function that gives 124 may have set the spec: it is looked up once more.
     for _ in 0..2 {
         let default = || sh.completions.specs.get(&Target::Special(b'D')).map(Rc::clone);
-        let posix = sh.options.posix;
-        let Some(spec) = find(sh, name).or_else(|| default().filter(|_| !posix)) else { break };
+        let Some(spec) = find(sh, name).or_else(|| default().filter(|_| !sh.options.posix)) else {
+            break;
+        };
         let (matches, options) = quietly(sh, &spec, &request)?;
-        let again = matches.is_none();
+        let done = matches.is_some();
         let names = matches.unwrap_or_default();
-        let folders = ["filenames", "file", "directory"];
-        let slash = folders.iter().any(|one| options.contains(one) || spec.actions.contains(one));
+        let slash = options.contains("filenames")
+            || ["file", "directory"].iter().any(|one| spec.actions.contains(one));
         let extra = fallback(&options, current, names.is_empty());
-        let mut all: Vec<String> = Vec::new();
+        let mut all = Vec::new();
         for one in names.into_iter().filter_map(|one| String::from_utf8(one).ok()) {
             if !one.is_empty() && one.starts_with(current) {
                 let end = if slash && Path::new(&one).is_dir() { "/" } else { "" };
@@ -616,7 +611,7 @@ pub(crate) fn menu(
         }
         all.extend(extra.iter().map(|file| format!("{kept}{file}")));
         found = Some((all, !options.contains("nosort")));
-        if !again {
+        if done {
             break;
         }
     }
