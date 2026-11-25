@@ -10,6 +10,8 @@ Plan: docs/roadmap.md. Feature list: docs/v1-checklist.md. Tasks: `bd ready`.
 ## Build and test
 
 The verbs enter the dev shell (`nix develop -c`) when you are not in it. Do not install tools globally.
+`flake.lock` and `Cargo.lock` change only through `nix flake lock` or `cargo`, never by hand: the report quotes the
+command. Before a merge the orchestrator compares each new flake input with its tag and `nix flake prefetch`.
 
 | Job | Command |
 |---|---|
