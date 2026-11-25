@@ -11,7 +11,7 @@ replaces zsh needs both on, because the scripts and the interactive habits of it
 
 ## Decision
 
-- Brace expansion and `**` are on by default, as in bash and zsh. They and `&>` (0035) are the only L2 or L3
+- Brace expansion and `**` are on by default, as in bash and zsh. They, `&>` and `echo -e` (0035) are the only L2 or L3
   features that change the result of a valid POSIX script.
 - They are off when `--posix` is given, when `set -o posix` is on, and when the base name of argv0
   is `sh`. `set +o posix` turns them on again. All other L2 and L3 features also stay off in

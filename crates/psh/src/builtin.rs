@@ -296,7 +296,7 @@ impl Builtin {
             Self::Complete => Ok(compgen::complete(sh, src, offset, operands)),
             Self::Compgen => compgen::compgen(sh, src, offset, operands),
             Self::Compopt => Ok(compgen::compopt(sh, src, offset, operands)),
-            Self::Echo => Ok(printf::echo(src, offset, operands)),
+            Self::Echo => Ok(printf::echo(src, offset, operands, sh.options.posix)),
             Self::Getopts => Ok(getopts::getopts(sh, src, offset, operands)),
             Self::Printf => Ok(printf::printf(src, offset, operands)),
             Self::Read => Ok(read::read(sh, src, offset, operands)),

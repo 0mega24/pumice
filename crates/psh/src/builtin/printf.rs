@@ -69,18 +69,32 @@ pub(super) fn unescape(text: &[u8], out: &mut Vec<u8>, zsh: bool) -> bool {
     false
 }
 
-/// `echo [-n] [string...]`: only `-n` as the first argument is an option.
-pub(super) fn echo(src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
-    let (newline, strings) = match args.split_first() {
+/// `echo [-n] [string...]`: only `-n` as the first argument is an option. Outside posix mode `-e`,
+/// `-E` and the joined forms are options too, as in bash (0035); `-E` keeps backslashes.
+pub(super) fn echo(src: &str, offset: usize, args: &[Vec<u8>], posix: bool) -> u8 {
+    let (mut newline, mut strings) = match args.split_first() {
         Some((first, rest)) if first == b"-n" => (false, rest),
         _ => (true, args),
     };
+    let mut escapes = true;
+    while !posix && let Some((word, rest)) = strings.split_first() {
+        let flags = word.strip_prefix(b"-").unwrap_or_default();
+        // `-n` alone is text here, as in dash; `-e` or `-E` in the word makes it options.
+        if !flags.iter().all(|c| b"neE".contains(c)) || !flags.iter().any(|c| b"eE".contains(c)) {
+            break;
+        }
+        newline &= !flags.contains(&b'n');
+        escapes = flags.iter().rfind(|c| b"eE".contains(c)) == Some(&b'e');
+        strings = rest;
+    }
     let mut out = Vec::new();
     for (index, string) in strings.iter().enumerate() {
         if index > 0 {
             out.push(b' ');
         }
-        if unescape(string, &mut out, false) {
+        if !escapes {
+            out.extend_from_slice(string);
+        } else if unescape(string, &mut out, false) {
             return write_out(src, offset, "echo", &out);
         }
     }

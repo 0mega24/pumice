@@ -198,7 +198,9 @@ impl Parser<'_> {
             c.to_string()
         } else if self.cooked().next() == Some('.') {
             // ksh: `${.sh.file}`, a name that psh never sets.
-            self.cooked().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.')).collect()
+            self.cooked()
+                .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.'))
+                .collect()
         } else {
             String::new()
         };

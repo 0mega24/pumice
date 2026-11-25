@@ -1,14 +1,26 @@
 //! `read` (XCU 4 read).
 
 use crate::field::{Field, Origin};
-use crate::shell::{DEFAULT_IFS, Shell, is_name, report};
+use crate::shell::{DEFAULT_IFS, Key, Shell, is_name, report};
 use crate::sys;
 
-/// `read [-r] [-d delim] var...`: reads a line from standard input, up to `delim` (the first byte
-/// of it, newline by default), and splits it into the variables. Gives 1 when the input ends
-/// before the delimiter; the variables are set anyway.
+/// The value of an option letter: the rest of its word, or else the next word.
+fn option_value<'a>(letters: &'a [u8], at: usize, names: &mut &'a [Vec<u8>]) -> Option<&'a [u8]> {
+    letters.get(at + 1..).filter(|value| !value.is_empty()).or_else(|| {
+        names.split_first().map(|(value, tail)| {
+            *names = tail;
+            value.as_slice()
+        })
+    })
+}
+
+/// `read [-r] [-d delim] [-a array] var...`: reads a line from standard input, up to `delim` (the
+/// first byte of it, newline by default), and splits it into the variables, or with `-a` (not in
+/// posix mode, 0035) into the elements of `array`. Gives 1 when the input ends before the
+/// delimiter; the variables are set anyway.
 pub(super) fn read(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
     let (mut raw, mut delim, mut names) = (false, b'\n', args);
+    let mut array: Option<&[u8]> = None;
     while let Some((arg, tail)) = names.split_first() {
         let letters = match arg.as_slice() {
             b"--" => {
@@ -22,18 +34,18 @@ pub(super) fn read(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
         for (at, &letter) in letters.iter().enumerate() {
             match letter {
                 b'r' => raw = true,
-                b'd' => {
-                    let given = letters.get(at + 1..).filter(|value| !value.is_empty());
-                    let Some(value) = given.or_else(|| {
-                        names.split_first().map(|(v, t)| {
-                            names = t;
-                            v.as_slice()
-                        })
-                    }) else {
-                        report(src, offset, "read: No arg for -d option");
+                b'd' | b'a' if letter == b'd' || !sh.options.posix => {
+                    let Some(value) = option_value(letters, at, &mut names) else {
+                        let option =
+                            format_args!("read: No arg for -{} option", char::from(letter));
+                        report(src, offset, option);
                         return 2;
                     };
-                    delim = value.first().copied().unwrap_or(0);
+                    if letter == b'd' {
+                        delim = value.first().copied().unwrap_or(0);
+                    } else {
+                        array = Some(value);
+                    }
                     break;
                 }
                 _ => {
@@ -47,11 +59,11 @@ pub(super) fn read(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
             }
         }
     }
-    if names.is_empty() {
+    if names.is_empty() && array.is_none() {
         report(src, offset, "read: arg count");
         return 2;
     }
-    if let Some(bad) = names.iter().find(|name| !is_name(name)) {
+    if let Some(bad) = names.iter().map(Vec::as_slice).chain(array).find(|name| !is_name(name)) {
         let bad = String::from_utf8_lossy(bad);
         report(src, offset, format_args!("read: {bad}: bad variable name"));
         return 2;
@@ -65,6 +77,20 @@ pub(super) fn read(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
     };
     let (bytes, origin) = line.parts();
     let ifs = sh.var(b"IFS").unwrap_or(DEFAULT_IFS).to_vec();
+    if let Some(array) = array {
+        let fields = split(bytes, origin, &ifs, usize::MAX);
+        let stored = sh.make_array(array, false).and_then(|()| {
+            (0..).zip(fields).try_for_each(|(at, value)| {
+                sh.set_element(array, Some(Key::Index(at)), false, value)
+            })
+        });
+        if let Err(err) = stored {
+            let name = String::from_utf8_lossy(array);
+            report(src, offset, format_args!("read: {name}: {err}"));
+            return 2;
+        }
+        return u8::from(!complete);
+    }
     for (name, value) in names.iter().zip(split(bytes, origin, &ifs, names.len())) {
         if let Err(err) = sh.set_var(name, value) {
             let name = String::from_utf8_lossy(name);
@@ -101,6 +127,7 @@ fn read_line(escapes: bool, delim: u8) -> std::io::Result<(Field, bool)> {
 
 /// Splits a line into `count` values as the shell does for `read` (XCU 2.6.5): the last value
 /// gets the rest of the line, with its inner separators and with no `IFS` white space at the end.
+/// With `usize::MAX` as count it gives every field.
 fn split(bytes: &[u8], origin: &[Origin], ifs: &[u8], count: usize) -> Vec<Vec<u8>> {
     let is_sep = |at: usize| {
         origin.get(at) != Some(&Origin::Quoted) && bytes.get(at).is_some_and(|b| ifs.contains(b))
@@ -108,9 +135,13 @@ fn split(bytes: &[u8], origin: &[Origin], ifs: &[u8], count: usize) -> Vec<Vec<u
     let is_space = |at: usize| is_sep(at) && bytes.get(at).is_some_and(|b| b" \t\n".contains(b));
     let skip_space =
         |from: usize| (from..bytes.len()).find(|&i| !is_space(i)).unwrap_or(bytes.len());
-    let mut values = Vec::with_capacity(count);
+    let mut values = Vec::with_capacity(count.min(16));
     let mut at = skip_space(0);
     for left in (0..count).rev() {
+        // With no count (`read -a`) the fields end with the line.
+        if count == usize::MAX && at >= bytes.len() {
+            break;
+        }
         let mut end = (at..bytes.len()).find(|&i| is_sep(i)).unwrap_or(bytes.len());
         // The separator after the field: white space, one other `IFS` byte, white space.
         let mut next = skip_space(end);

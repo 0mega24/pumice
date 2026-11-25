@@ -1,15 +1,20 @@
 //! Command substitution (XCU 2.6.3).
 
-use std::fs::File;
+use std::ffi::OsStr;
+use std::fs::{self, File};
 use std::io::{self, Read};
 use std::os::fd::{AsFd, AsRawFd, OwnedFd, RawFd};
+use std::os::unix::ffi::OsStrExt;
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 
-use psh_syntax::{Program, RedirectOp};
+use psh_syntax::{
+    Command, ListItem, Program, Redirect, RedirectKind, RedirectOp, SimpleItem, Word,
+};
 
 use crate::builtin::trap;
 use crate::exec::{is_lone_list, run_list};
+use crate::expand::expand_single;
 use crate::redir;
 use crate::script::run_text;
 use crate::shell::{Flow, Shell, report};
@@ -25,6 +30,20 @@ pub(crate) fn output(
     offset: usize,
     (program, again): (&Program, Option<&str>),
 ) -> Result<Vec<u8>, Flow> {
+    if !sh.options.posix
+        && let Some(word) = lone_input(program)
+    {
+        let name = expand_single(sh, src, word)?.into_bytes();
+        sh.subst_status = 0;
+        let mut bytes = fs::read(OsStr::from_bytes(&name)).unwrap_or_else(|err| {
+            let shown = String::from_utf8_lossy(&name);
+            report(src, offset, format_args!("{shown}: {}", sys::error_text(&err)));
+            sh.subst_status = 1;
+            Vec::new()
+        });
+        bytes.truncate(bytes.iter().rposition(|&b| b != b'\n').map_or(0, |last| last + 1));
+        return Ok(bytes);
+    }
     let (read, write) = sys::pipe().or_else(|err| fail(src, offset, "pipe", &err))?;
     let started = start(sh, src, offset, (program, again), (write, 1), read.as_raw_fd());
     let child = started.or_else(|err| fail(src, offset, "fork", &err))?;
@@ -37,6 +56,22 @@ pub(crate) fn output(
     let end = bytes.iter().rposition(|&b| b != b'\n').map_or(0, |last| last + 1);
     bytes.truncate(end);
     Ok(bytes)
+}
+
+/// The file of `$(<file)` (0035): a program that is one `<word` and nothing else. POSIX leaves
+/// such a command unspecified.
+fn lone_input(program: &Program) -> Option<&Word> {
+    let [list] = program.commands.as_slice() else { return None };
+    let [ListItem { and_or, .. }] = list.items.as_slice() else { return None };
+    let [Command::Simple(command)] = and_or.first.commands.as_slice() else { return None };
+    match command.items.as_slice() {
+        [SimpleItem::Redirect(Redirect { fd: None, kind: RedirectKind::File(op, word), .. })]
+            if *op == RedirectOp::Input && and_or.rest.is_empty() =>
+        {
+            Some(word)
+        }
+        _ => None,
+    }
 }
 
 /// Starts `program` in a child, as [`output`] does. The child has the pipe end `end` at the number

@@ -456,12 +456,15 @@ impl Shell {
     /// Makes the variable `name` local to the function that runs, if one does: not set, and exported
     /// when the hidden one is.
     pub(crate) fn make_local(&mut self, name: &[u8]) -> Result<(), Refused> {
+        // A read-only local of a caller is hidden by this function's own local, as in bash.
+        let caller_local =
+            self.frames.iter().any(|f| f.vars.iter().any(|(local, _)| local == name));
         let Some(frame) = self.frames.last_mut() else { return Ok(()) };
         if frame.vars.iter().any(|(local, _)| local == name) {
             return Ok(());
         }
         let old = self.vars.get(name);
-        if old.is_some_and(|var| var.readonly) {
+        if old.is_some_and(|var| var.readonly) && !caller_local {
             return Err(Refused::read_only());
         }
         let new = Var { exported: old.is_some_and(|var| var.exported), ..Var::default() };
