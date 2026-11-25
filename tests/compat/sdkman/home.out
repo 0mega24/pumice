@@ -1,0 +1,16 @@
+[1;32mOffline mode enabled.[0m
+[1;33m
+[Deprecation Notice]:
+This legacy 'home' command is replaced by a native implementation
+and it will be removed in a future release.
+Please follow the discussion here:
+https://github.com/sdkman/sdkman-cli/discussions/1332[0m
+/.sdkman/candidates/java/17.0.1-tem
+[1;33m
+[Deprecation Notice]:
+This legacy 'home' command is replaced by a native implementation
+and it will be removed in a future release.
+Please follow the discussion here:
+https://github.com/sdkman/sdkman-cli/discussions/1332[0m
+[1;31mStop! java 99 is not available while offline.[0m
+status 1

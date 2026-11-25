@@ -5,8 +5,11 @@ test -z ""; echo "z-true=$?"
 test -z x; echo "z-false=$?"
 test abc = abc; echo "eq-true=$?"
 test abc = abz; echo "eq-false=$?"
+# `==` is `=` in the default mode (0035); dash gives the error.
+(set -o posix) 2>&- && set -o posix
 test abc == abc; echo "eqeq-true=$?"
 test abc == abz; echo "eqeq-false=$?"
+(set +o posix) 2>&- && set +o posix
 test abc != abz; echo "ne-true=$?"
 test abc != abc; echo "ne-false=$?"
 test abc \< abz; echo "lt-true=$?"

@@ -7,6 +7,8 @@ const TREES: &[(&str, &str)] = &[
     ("cmd <> target", "[cmd (<> target)]"),
     ("cmd <& target", "[cmd (<& target)]"),
     ("cmd 0<x", "[cmd (0< x)]"),
+    ("cmd &>f &>>g", "[cmd (&> f) (&>> g)]"),
+    ("cmd 2&>f", "[cmd 2 (&> f)]"),
     ("cmd <<<w 3<<<\"$x y\" >z", "[cmd (<<< w) (3<<< (dq $x \" y\")) (> z)]"),
     ("cat <<< $(cat <<E\nx\nE\n)", "[cat (<<< (cs [cat (<< E \"x\\n\")]))]"),
     ("cat <(cat <<E\ny\nE\n)", "[cat (ps< [cat (<< E \"y\\n\")])]"),
@@ -24,6 +26,7 @@ const ERRORS: &[(&str, &str)] = &[
     ("cat <>", "! 1:7 Incomplete expected a file name, found end of input"),
     ("cat <<", "! 1:7 Incomplete expected a here-document delimiter, found end of input"),
     ("cat <<<", "! 1:8 Incomplete expected a here-string, found end of input"),
+    ("cat &>", "! 1:7 Incomplete expected a file name, found end of input"),
     ("cat >\n", "! 1:6 Unexpected expected a file name, found newline"),
     ("cat < )", "! 1:7 Unexpected expected a file name, found `)`"),
     ("cat <<\n", "! 1:7 Unexpected expected a here-document delimiter, found newline"),
@@ -34,6 +37,14 @@ const ERRORS: &[(&str, &str)] = &[
 #[test]
 fn errors() {
     check(show, ERRORS);
+}
+
+#[test]
+fn posix_reads_ampersand_great_as_background_and_output() {
+    for (posix, items) in [(false, 1), (true, 2)] {
+        let next = psh_syntax::parse_next("cmd &>f", 0, posix, &|_, _, _| false);
+        assert_eq!(next.command.map(|list| list.items.len()), Some(items), "posix={posix}");
+    }
 }
 
 const SPANS: &[(&str, &str, &[&str])] = &[("cmd <& target", "redir", &["<& target"])];

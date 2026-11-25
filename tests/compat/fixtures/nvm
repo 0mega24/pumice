@@ -1,0 +1,11 @@
+# nvm v0.40.1 with two fake node versions, loaded with --no-use. A node is a script that prints its version.
+. "${0%/*}/../fixtures/setup"
+NVM_DIR=$HOME/.nvm
+export NVM_DIR
+for v in v18.2.0 v20.1.0; do
+    mkdir -p "$NVM_DIR/versions/node/$v/bin"
+    printf '#!/bin/sh\necho node %s\n' "$v" >"$NVM_DIR/versions/node/$v/bin/node"
+    chmod +x "$NVM_DIR/versions/node/$v/bin/node"
+done
+cp "$PUMICE_NVM/nvm.sh" "$PUMICE_NVM/nvm-exec" "$NVM_DIR"
+. "$NVM_DIR/nvm.sh" --no-use

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Runs the yash, smoosh and own POSIX suites against one shell and prints a pass rate for each. The
-# suites l2 (Oils, bash; a rate for each slice) and l3 (own, zsh) run only when named.
+# suites l2 (Oils, bash; a rate for each slice), l3 (own, zsh) and compat (nvm, sdkman, conda, asdf; bash) run
+# only when named.
 # Usage: tests/posix/run.sh <shell>   (run it with dash)
 # Needs PUMICE_YASH_TESTS and PUMICE_SMOOSH_TESTS (and PUMICE_OILS_TESTS for l2), and cc and timeout.
 
@@ -207,6 +208,12 @@ run_l3() {
     report_counts "$1" "$2"
 }
 
+run_compat() {
+    set -- $(run_cases "$here/../compat" compat)
+    show_fails compat
+    report_counts "$1" "$2"
+}
+
 # Splits the target files of the Oils suite into cases and runs them. Prints "slice pass total" for
 # each slice. PSH_POSIX_PASSLIST=file writes the names of the passing cases there.
 run_l2() {
@@ -234,11 +241,12 @@ line() {
 
 # PSH_POSIX_SUITES picks the suites to run, for example "own"; "m2" adds the M2 yash files.
 suites=${PSH_POSIX_SUITES:-yash smoosh own}
-y1p=0 y1t=0 y2p=0 y2t=0 sp=0 st=0 rp=0 rt=0 r2p=0 r2t=0 op=0 ot=0 l3p=0 l3t=0
+y1p=0 y1t=0 y2p=0 y2t=0 sp=0 st=0 rp=0 rt=0 r2p=0 r2t=0 op=0 ot=0 l3p=0 l3t=0 cp=0 ct=0
 case " $suites " in *" yash "*) echo "run.sh: yash (jobs $jobs)" >&2; set -- $(run_yash); y1p=$1 y1t=$2 y2p=$3 y2t=$4 ;; esac
 case " $suites " in *" smoosh "*) echo "run.sh: smoosh (jobs $jobs)" >&2; set -- $(run_smoosh); sp=$1 st=$2 rp=$3 rt=$4 r2p=$5 r2t=$6 ;; esac
 case " $suites " in *" own "*) echo "run.sh: own (jobs $jobs)" >&2; set -- $(run_own); op=$1 ot=$2 ;; esac
 case " $suites " in *" l3 "*) echo "run.sh: l3 (jobs $jobs)" >&2; set -- $(run_l3); l3p=$1 l3t=$2 ;; esac
+case " $suites " in *" compat "*) echo "run.sh: compat (jobs $jobs)" >&2; set -- $(run_compat); cp=$1 ct=$2 ;; esac
 case " $suites " in *" l2 "*) echo "run.sh: l2 (jobs $jobs)" >&2; l2rates=$(run_l2) ;; esac
 
 line yash-m1 "$y1p" "$y1t"
@@ -251,8 +259,9 @@ line target "$rp" "$rt"
 line target-m2 "$r2p" "$r2t"
 line own "$op" "$ot"
 case " $suites " in *" l3 "*) line l3 "$l3p" "$l3t" ;; esac
+case " $suites " in *" compat "*) line compat "$cp" "$ct" ;; esac
 case " $suites " in *" l2 "*) echo "$l2rates" | while read -r slice p t; do line "l2-$slice" "$p" "$t"; done ;; esac
 line total $((y1p + y2p + sp + op)) $((y1t + y2t + st + ot))
 
 # The M1 exit check (0020): yash-m1, the smoosh target and own at 100%.
-[ "$y1p" -eq "$y1t" ] && [ "$rp" -eq "$rt" ] && [ "$op" -eq "$ot" ] && [ "$l3p" -eq "$l3t" ]
+[ "$y1p" -eq "$y1t" ] && [ "$rp" -eq "$rt" ] && [ "$op" -eq "$ot" ] && [ "$l3p" -eq "$l3t" ] && [ "$cp" -eq "$ct" ]

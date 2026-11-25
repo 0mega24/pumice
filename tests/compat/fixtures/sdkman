@@ -1,0 +1,14 @@
+# sdkman-cli 5.19.0 with a scratch SDKMAN_DIR: two java candidates by hand, no network. The scripts of the
+# repo are the `src` folder of an install; sdkman-init.sh is not one of them.
+. "${0%/*}/../fixtures/setup"
+SDKMAN_DIR=$HOME/.sdkman
+export SDKMAN_DIR
+mkdir -p "$SDKMAN_DIR/var" "$SDKMAN_DIR/etc" "$SDKMAN_DIR/ext" "$SDKMAN_DIR/candidates/java/17.0.1-tem/bin" "$SDKMAN_DIR/candidates/java/21.0.2-tem/bin"
+cp -r --no-preserve=mode "$PUMICE_SDKMAN/src/main/bash" "$SDKMAN_DIR/src"
+rm "$SDKMAN_DIR/src/sdkman-init.sh"
+echo x86_64 >"$SDKMAN_DIR/var/platform"
+echo 5.19.0 >"$SDKMAN_DIR/var/version"
+echo java,gradle >"$SDKMAN_DIR/var/candidates"
+printf 'sdkman_auto_answer=true\nsdkman_auto_env=false\nsdkman_auto_complete=false\n' >"$SDKMAN_DIR/etc/config"
+ln -s 17.0.1-tem "$SDKMAN_DIR/candidates/java/current"
+. "$PUMICE_SDKMAN/src/main/bash/sdkman-init.sh"

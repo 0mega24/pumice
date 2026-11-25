@@ -1,0 +1,44 @@
+#!/bin/sh
+# Prints what `conda shell.posix` prints (conda 24.11.3), for the envs base and dev, with the paths
+# of $CONDA_ROOT. No Python and no network.
+root=$CONDA_ROOT
+[ "$1" = shell.posix ] || { echo "conda $*"; exit 0; }
+cmd=$2 name=${3:-base}
+level=${CONDA_SHLVL:-0}
+case $cmd in
+activate)
+    case $name in
+    base) prefix=$root ;;
+    dev) prefix=$root/envs/dev ;;
+    *) echo "EnvironmentNameNotFound: Could not find conda environment: $name" >&2; exit 1 ;;
+    esac
+    level=$((level + 1))
+    [ "$name" = base ] && prompt='(base) ' || prompt="($name) "
+    if [ "$level" -gt 1 ]; then
+        echo "export CONDA_PREFIX_$((level - 1))='$CONDA_PREFIX'"
+    fi
+    echo "PS1='$prompt'\"\${PS1:-}\""
+    echo "export PATH='$prefix/bin:$root/condabin:$PATH'"
+    echo "export CONDA_PREFIX='$prefix'"
+    echo "export CONDA_SHLVL='$level'"
+    echo "export CONDA_DEFAULT_ENV='$name'"
+    echo "export CONDA_PROMPT_MODIFIER='$prompt'"
+    echo "export CONDA_EXE='$root/bin/conda'"
+    echo "export _CE_M=''"
+    echo "export _CE_CONDA=''"
+    echo "export CONDA_PYTHON_EXE='$root/bin/python'"
+    ;;
+deactivate)
+    [ "$level" -gt 0 ] || exit 0
+    echo "PS1=\"\${PS1#\"\$CONDA_PROMPT_MODIFIER\"}\""
+    echo "export PATH='${PATH#*:}'"
+    if [ "$level" -gt 1 ]; then
+        echo "export CONDA_PREFIX='$root'"
+        echo "export CONDA_DEFAULT_ENV='base'"
+        echo "export CONDA_PROMPT_MODIFIER='(base) '"
+    else
+        echo "unset CONDA_PREFIX CONDA_DEFAULT_ENV CONDA_PROMPT_MODIFIER"
+    fi
+    echo "export CONDA_SHLVL='$((level - 1))'"
+    ;;
+esac

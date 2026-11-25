@@ -123,7 +123,7 @@ mutants-all: ## Mutants of the whole workspace
 	$(DEV) sh -c 'ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --output target/mutants-all'
 
 ##@ Nix and POSIX suites
-.PHONY: flake-check static posix posix-record l2 l3 prune
+.PHONY: flake-check static posix posix-record l2 l3 compat prune
 flake-check: ## nix flake check
 	nix flake check --no-update-lock-file
 
@@ -142,6 +142,9 @@ l2: ## L2 suite (Oils, bash): a pass rate per slice; PSH_POSIX_PASSLIST=file wri
 
 l3: ## L3 suite (own zsh cases)
 	PSH_POSIX_SUITES=l3 $(MAKE) posix
+
+compat: ## Compat corpus (nvm, sdkman, conda, asdf; expected output from bash)
+	PSH_POSIX_SUITES=compat $(MAKE) posix
 
 ##@ Benchmarks
 .PHONY: bench bench-check

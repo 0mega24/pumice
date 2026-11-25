@@ -1,0 +1,4 @@
+status 1
+level=0 env=unset prefix=unset ps1=$ 
+conda info
+conda 
