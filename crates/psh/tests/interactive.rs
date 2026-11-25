@@ -1435,6 +1435,30 @@ const COMPLETION_ROWS: &[Row] = &[
         ],
         7,
     ),
+    // A function can not close the copies of the shell; `set -e` does not end it in the menu.
+    (
+        "psh.run([[mkdir ad; f() { exec 0<&- 1>&- 2>&- 100<&- 101<&- 102<&- 103<&-; COMPREPLY=(ad/); }\n\
+           set -e; g() { false; COMPREPLY=(abc); }; complete -o filenames -F f echo; complete -F g cd]])",
+        &[
+            ("", "$ "),
+            ("echo a\t\r", "\r\nad/\r\n$ "),
+            ("cd a\t", "cd abc"),
+            ("\x15compgen -F g || echo no; cat <<E\rin\rE\r", "\r\nabc\r\nin\r\n$ "),
+        ],
+        0,
+    ),
+    // A quoted separator does not split. The mode of the editor is not the one that a job gives back.
+    (
+        "psh.run([[f() { sh -c :; COMPREPLY=(\"$2=$COMP_CWORD\"); }; complete -F f echo]])\n\
+         psh.complete('ls', { args = function() psh.run('sh -c :') end })",
+        &[
+            ("", "$ "),
+            ("echo 'a:b\t' a\\=b\t a:b\t\r", "\r\na:b=1 a=b=2 a:b=9\r\n$ "),
+            ("ls q\t\x15sh -c 'echo go; exec sleep 30'\r", "\r\ngo\r\n"),
+            ("\x03stty -a\r", " icanon"),
+        ],
+        0,
+    ),
     // The specs that ship in psh; one of the user replaces it.
     (
         "psh.run([[printf 'all: x\\n\\nclean: ## Remove output\\nX := 1\\n\\techo a: b\\n' >Makefile\n\

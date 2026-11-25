@@ -7,6 +7,9 @@ compgen -F f; echo $?
 f() { COMPREPLY=(x); return 124; }
 compgen -F f; echo $?
 (f() { exit 5; }; compgen -F f; echo no); echo $?
+(set -e; f() { false; echo reached; }; compgen -F f; echo end); echo $?
+(set -e; f() { COMPREPLY=(x); return 3; }; compgen -F f; echo end); echo $?
+(set -e; compgen -W '$(false) a'; compgen -W ''; echo end); echo $?
 f() { read -r x; COMPREPLY=("got $x"); }
 echo line | compgen -F f
 f() { IFS=:; COMPREPLY=(a:b "a b"); }
