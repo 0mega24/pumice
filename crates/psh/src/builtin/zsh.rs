@@ -37,8 +37,8 @@ const ZSH: &[(&str, &str, bool)] = &[
     ("sharehistory", "sharehistory", false),
 ];
 
-/// Whether the history option `opt` is on. The three that psh always has (0011) and `histreduceblanks`
-/// (psh-2fa) are not listed.
+/// Whether the option `opt` is on. The three history options that psh always has and
+/// `histreduceblanks`, which does nothing, are not listed.
 fn is_on(sh: &Shell, opt: &str) -> bool {
     match opt {
         "histignoredups" => !sh.history.keep_dups,
