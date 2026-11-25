@@ -1,6 +1,16 @@
 //! Shell patterns (XCU 2.13.1) over bytes.
 
+use std::collections::BTreeSet;
+
 use crate::field::{Field, Origin};
+use crate::shell::Options;
+
+/// The characters that start a group before a `(`.
+pub(crate) const MARKS: &[u8] = b"?*+@!";
+
+/// How deep groups nest; the text of a deeper one is plain. Matching recurses once for each level,
+/// and a pattern can come from data: this many levels fit in a small part of a 2 MiB stack.
+const MAX_GROUPS: usize = 64;
 
 /// One element of a pattern.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,16 +28,31 @@ enum Item {
         negate: bool,
         ranges: Vec<(u8, u8)>,
     },
+
+    /// An extended pattern: the `?`, `*`, `+`, `@` or `!` before its `(`, and its alternatives.
+    Group {
+        kind: u8,
+        alternatives: Vec<Vec<Self>>,
+    },
 }
 
 impl Item {
+    /// What the unquoted byte `b` is outside brackets and groups.
+    const fn plain(b: u8) -> Self {
+        match b {
+            b'*' => Self::Star,
+            b'?' => Self::Any,
+            _ => Self::Byte(b),
+        }
+    }
+
     /// True when the single byte `c` matches, also as the other case of its letter when `fold`.
-    /// `Star` is handled by the caller.
+    /// `Star` and `Group` are handled by the caller.
     fn accepts(&self, c: u8, fold: bool) -> bool {
         let is = |byte: u8| match self {
             Self::Byte(b) => *b == byte,
             Self::Any => true,
-            Self::Star => false,
+            Self::Star | Self::Group { .. } => false,
             Self::Set { ranges, .. } => {
                 ranges.iter().any(|&(low, high)| low <= byte && byte <= high)
             }
@@ -36,9 +61,23 @@ impl Item {
         let found = is(c) || fold && is(swap_case(c));
         match self {
             Self::Set { negate, .. } => found != *negate,
-            Self::Byte(_) | Self::Any | Self::Star => found,
+            Self::Byte(_) | Self::Any | Self::Star | Self::Group { .. } => found,
         }
     }
+}
+
+/// A group that is open while a pattern compiles.
+struct Open {
+    kind: u8,
+
+    /// The items before the group.
+    before: Vec<Item>,
+
+    /// The alternatives before the last one.
+    alternatives: Vec<Vec<Item>>,
+
+    /// The `(` in it that start no group and are not closed.
+    plain: usize,
 }
 
 /// A compiled pattern. Compile once, then match many texts (prefix and suffix removal try each
@@ -47,33 +86,66 @@ impl Item {
 pub(crate) struct Pattern {
     items: Vec<Item>,
 
+    /// True when an item is a group.
+    pub(crate) grouped: bool,
+
+    /// True when a leading `.` of the text matches only a `.` of a pattern with groups.
+    hides: bool,
+
     /// True when a byte also matches the same letter in the other case.
     fold: bool,
 }
 
 impl Pattern {
     /// Compiles `field`. A byte with the origin `Quoted` is a plain byte.
-    pub(crate) fn new(field: &Field) -> Self {
-        Self::compile(field, false)
+    pub(crate) fn new(field: &Field, options: &Options) -> Self {
+        Self::compile(field, false, options.extended())
     }
 
-    /// As [`Self::new`], for `[[ ]]`.
+    /// As [`Self::new`], for `[[ ]]`, where the groups are always on.
     pub(crate) fn test(field: &Field) -> Self {
-        Self::compile(field, true)
+        Self::compile(field, true, true)
     }
 
-    fn compile(field: &Field, test: bool) -> Self {
+    fn compile(field: &Field, test: bool, extended: bool) -> Self {
         let (bytes, origin) = field.parts();
         let chars: Vec<(u8, bool)> =
             bytes.iter().zip(origin).map(|(&b, &o)| (b, o != Origin::Quoted)).collect();
         let mut items = Vec::new();
+        let mut groups: Vec<Open> = Vec::new();
         let mut i = 0;
         while let Some(&(b, special)) = chars.get(i) {
             i += 1;
-            items.push(match (b, special) {
+            let group = extended
+                && groups.len() < MAX_GROUPS
+                && MARKS.contains(&b)
+                && chars.get(i) == Some(&(b'(', true));
+            items.push(match (b, special, groups.last_mut()) {
+                (_, true, _) if group => {
+                    i += 1;
+                    let before = std::mem::take(&mut items);
+                    groups.push(Open { kind: b, before, alternatives: Vec::new(), plain: 0 });
+                    continue;
+                }
+                (b'|', true, Some(open)) if open.plain == 0 => {
+                    open.alternatives.push(std::mem::take(&mut items));
+                    continue;
+                }
+                (b')', true, Some(Open { plain: 0, .. })) => {
+                    let closed = groups.pop().map(|mut open| {
+                        open.alternatives.push(std::mem::replace(&mut items, open.before));
+                        Item::Group { kind: open.kind, alternatives: open.alternatives }
+                    });
+                    items.extend(closed);
+                    continue;
+                }
+                (b'(' | b')', true, Some(open)) => {
+                    open.plain = if b == b'(' { open.plain + 1 } else { open.plain - 1 };
+                    Item::Byte(b)
+                }
                 // A backslash that came from an expansion escapes the next byte (XCU 2.13.1), in
                 // `[[ ]]` not a quoted special one (bash).
-                (b'\\', true) => match chars.get(i) {
+                (b'\\', true, _) => match chars.get(i) {
                     Some(&(next, unquoted))
                         if unquoted || !test || !b"-.:=()*?[]|!^#%\\".contains(&next) =>
                     {
@@ -82,19 +154,29 @@ impl Pattern {
                     }
                     _ => Item::Byte(b),
                 },
-                (b'*', true) => Item::Star,
-                (b'?', true) => Item::Any,
-                (b'[', true) => match chars.get(i..).and_then(parse_set) {
+                (b'[', true, _) => match chars.get(i..).and_then(parse_set) {
                     Some((set, used)) => {
                         i += used;
                         set
                     }
                     None => Item::Byte(b),
                 },
+                (_, true, _) => Item::plain(b),
                 _ => Item::Byte(b),
             });
         }
-        Self { items, fold: false }
+        // A group that is not closed is plain text.
+        while let Some(open) = groups.pop() {
+            let last = std::mem::replace(&mut items, open.before);
+            items.extend([Item::plain(open.kind), Item::Byte(b'(')]);
+            for alternative in open.alternatives {
+                items.extend(alternative);
+                items.push(Item::Byte(b'|'));
+            }
+            items.extend(last);
+        }
+        let grouped = items.iter().any(|item| matches!(item, Item::Group { .. }));
+        Self { items, grouped, hides: false, fold: false }
     }
 
     /// The same pattern, matching without case when `fold` is true.
@@ -103,8 +185,76 @@ impl Pattern {
         self
     }
 
+    /// The same pattern, where a group gives no leading `.` to a wildcard when `hides` is true.
+    pub(crate) const fn hiding(mut self, hides: bool) -> Self {
+        self.hides = hides;
+        self
+    }
+
+    /// The offsets of `text` after `items` from each offset of `at`. A set and not backtracking: no
+    /// offset is tried twice for an item, so repeats in repeats stay polynomial.
+    fn ends(&self, items: &[Item], text: &[u8], mut at: BTreeSet<usize>) -> BTreeSet<usize> {
+        for item in items {
+            let wild = !matches!(
+                item,
+                Item::Byte(_) | Item::Group { kind: b'?' | b'*' | b'+' | b'@', .. }
+            );
+            if wild && self.hides && text.first() == Some(&b'.') {
+                at.remove(&0);
+            }
+            at = match item {
+                Item::Star => at.first().map_or(0..0, |&low| low..text.len() + 1).collect(),
+                Item::Group { kind, alternatives } => self.group(*kind, alternatives, text, at),
+                Item::Byte(_) | Item::Any | Item::Set { .. } => {
+                    let fits =
+                        |i: &usize| text.get(*i).is_some_and(|&c| item.accepts(c, self.fold));
+                    at.into_iter().filter(fits).map(|i| i + 1).collect()
+                }
+            };
+        }
+        at
+    }
+
+    /// As [`Self::ends`], for a group.
+    // shortcut: a nested repeat starts again at each new offset, so the degree of the cost grows with the
+    // nesting (`*(@(a|*(a)b))`); keep the ends of each group and offset when a real pattern needs it.
+    fn group(
+        &self,
+        kind: u8,
+        alternatives: &[Vec<Item>],
+        text: &[u8],
+        at: BTreeSet<usize>,
+    ) -> BTreeSet<usize> {
+        let once = |from: &BTreeSet<usize>| -> BTreeSet<usize> {
+            alternatives.iter().flat_map(|items| self.ends(items, text, from.clone())).collect()
+        };
+        match kind {
+            b'@' => once(&at),
+            b'?' => &once(&at) | &at,
+            b'!' => at
+                .into_iter()
+                .flat_map(|start| {
+                    let not = once(&BTreeSet::from([start]));
+                    (start..=text.len()).filter(move |end| !not.contains(end))
+                })
+                .collect(),
+            _ => {
+                let mut found = if kind == b'*' { at.clone() } else { BTreeSet::new() };
+                let mut new = at;
+                while !new.is_empty() {
+                    new = &once(&new) - &found;
+                    found.extend(&new);
+                }
+                found
+            }
+        }
+    }
+
     /// True when the whole of `text` matches.
     pub(crate) fn matches(&self, text: &[u8]) -> bool {
+        if self.grouped {
+            return self.ends(&self.items, text, BTreeSet::from([0])).contains(&text.len());
+        }
         let (mut p, mut t) = (0, 0);
         // The item after the last `*`, and the text index where that `*` ends its next try.
         let mut star: Option<(usize, usize)> = None;
@@ -137,6 +287,9 @@ impl Pattern {
     /// The length of the longest start of `text` that matches. The parts between the stars match at
     /// the first place, and the last one at the last place.
     pub(crate) fn longest(&self, text: &[u8]) -> Option<usize> {
+        if self.grouped {
+            return self.ends(&self.items, text, BTreeSet::from([0])).pop_last();
+        }
         let fits = |part: &[Item], at: usize| {
             let bytes = text.get(at..at + part.len());
             bytes.is_some_and(|bytes| {

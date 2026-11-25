@@ -1,6 +1,7 @@
 # SUITE CASE: a case that is left out of the count, with a comment line above it that gives the reason.
 # Same format as tests/posix/skip.txt; the suite is "l2" and the case is FILE/NNN.
-# Not in Z1: `failglob`.
+# Not in Z1 and K3: `failglob`.
+l2 extglob-files/023
 l2 glob-bash/002
 l2 glob-bash/003
 l2 glob-bash/004
@@ -60,6 +61,8 @@ l2 var-op-patsub/019
 l2 var-op-slice/006
 l2 var-op-slice/008
 l2 var-op-slice/011
+l2 extglob-match/026
+l2 extglob-match/027
 # Not in B1: the text of an array literal in the environment of a command (`B=(b b) command`).
 l2 array/028
 l2 array/029
@@ -126,3 +129,11 @@ l2 regex/033
 l2 builtin-completion/020
 # Not in K1: `compgen -k` lists the reserved words of psh, which has no `time`.
 l2 builtin-completion/030
+# The case does nothing unless the name of `$SH` ends in `bash` or `osh`.
+l2 builtin-completion/036
+l2 builtin-completion/037
+l2 builtin-completion/038
+# 0036: `!(` before an operand of `[[ ]]` is a negation, also with `extglob`.
+l2 extglob-match/022
+# Not in 0008: the options of YSH (`shopt -s ysh:all`).
+l2 extglob-files/019

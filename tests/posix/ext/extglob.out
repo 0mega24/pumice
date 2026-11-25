@@ -14,5 +14,9 @@ negated
 both
 Xb aa AAb .
 x*(y) x(y) @(a,b) @(a,z) x(y)
+one
+three
+two
+c.py
 extglob             	on
 d @(a)

@@ -1,5 +1,6 @@
 use super::Pattern;
 use crate::field::{Field, Origin};
+use crate::shell::Options;
 
 /// A pattern from `text`; a byte after `\` is quoted.
 fn field(text: &str) -> Field {
@@ -98,7 +99,7 @@ fn matcher_cases() {
         ("[[=a=]]", "a", true),
     ];
     for (pattern, text, want) in cases {
-        let got = Pattern::new(&field(pattern)).matches(text.as_bytes());
+        let got = Pattern::new(&field(pattern), &Options::default()).matches(text.as_bytes());
         assert_eq!(got, want, "pattern {pattern:?} on text {text:?}");
     }
 }
@@ -123,7 +124,7 @@ fn longest_cases() {
         ("?**[b]", "bbab!", Some(4)),
     ];
     for (pattern, text, want) in cases {
-        let got = Pattern::new(&field(pattern)).longest(text.as_bytes());
+        let got = Pattern::new(&field(pattern), &Options::default()).longest(text.as_bytes());
         assert_eq!(got, want, "pattern {pattern:?} on text {text:?}");
     }
 }

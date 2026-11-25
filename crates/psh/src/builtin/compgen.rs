@@ -375,7 +375,7 @@ fn generate(sh: &mut Shell, spec: &Spec, request: &Request) -> Result<Found, Flo
             }
             escaped = b == b'\\' && !escaped;
         }
-        let pattern = Pattern::new(&pattern);
+        let pattern = Pattern::new(&pattern, &sh.options);
         found.retain(|one| pattern.matches(one) == keep);
     }
     let [prefix, suffix] = b"PS".map(|l| spec.values.get(&l).map_or(&[][..], Vec::as_slice));

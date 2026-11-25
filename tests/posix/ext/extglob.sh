@@ -16,4 +16,5 @@ f() { shopt -s extglob; echo @(a|b) "${v##+(a)}"; case b in $g) echo case;; esac
 [[ !(a == b) && a != !(a) ]] && echo both
 echo "${v//+(a)/X}" "${v%%+(b)}" "${v^^@(a)}" "${v/%+(a|b)/}."
 p='x*(y)'; echo $p 'x('@(y)')' @(a,{b,z}) x@((y))
+compgen -X '@(two|bin)' -W 'one two three bin'; compgen -X '!@(two|bin)' -W 'one two'; touch c.py c.sh; compgen -f -X '!*.@(py)' -- c
 shopt extglob; shopt -u extglob; mkdir d; echo *(/) @(a)

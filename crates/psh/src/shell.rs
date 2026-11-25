@@ -599,6 +599,7 @@ pub(crate) struct Options {
     pub(crate) nullglob: bool, // shopt: a pattern with no match expands to nothing
     pub(crate) dotglob: bool, // shopt: patterns also match names that start with `.`
     pub(crate) nocaseglob: bool, // shopt: pattern components match without case
+    pub(crate) extglob: bool, // shopt: patterns have groups such as `@(a|b)` (0036)
     pub(crate) globstar: bool, // shopt: a last `**` matches all names below
 }
 
@@ -656,6 +657,7 @@ const OPTS: &[Opt] = &[
     Opt { listed: false, ..opt!("nullglob", None, nullglob) },
     Opt { listed: false, ..opt!("dotglob", None, dotglob) },
     Opt { listed: false, ..opt!("nocaseglob", None, nocaseglob) },
+    Opt { listed: false, ..opt!("extglob", None, extglob) },
     Opt { listed: false, ..opt!("globstar", None, globstar) },
 ];
 
@@ -692,6 +694,11 @@ impl Options {
     pub(crate) fn is_on(mut self, name: &[u8]) -> bool {
         let found = OPTS.iter().find(|opt| opt.name.as_bytes() == name);
         found.and_then(|opt| opt.flag).is_some_and(|flag| *flag(&mut self))
+    }
+
+    /// True when a pattern can have groups. Posix mode turns them off (0036).
+    pub(crate) const fn extended(&self) -> bool {
+        self.extglob && !self.posix
     }
 
     /// The names that `set -o` lists.

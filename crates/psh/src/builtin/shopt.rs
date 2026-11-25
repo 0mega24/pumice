@@ -4,7 +4,7 @@ use super::{options, write_out};
 use crate::shell::{Shell, report};
 
 /// The options of `shopt`, in the order that bash lists them.
-pub(super) const NAMES: [&str; 4] = ["dotglob", "globstar", "nocaseglob", "nullglob"];
+pub(super) const NAMES: [&str; 5] = ["dotglob", "extglob", "globstar", "nocaseglob", "nullglob"];
 
 /// `shopt [-pqsu] [name...]`: `-s` turns the options on and `-u` off. Otherwise it lists them, or
 /// with `-q` only gives the status; the status is 1 when a named option is off. `-s` or `-u` with

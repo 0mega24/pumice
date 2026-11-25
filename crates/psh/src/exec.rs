@@ -413,7 +413,7 @@ fn run_case(sh: &mut Shell, src: &str, clause: &CaseClause) -> Exec {
     'items: for (index, item) in clause.items.iter().enumerate() {
         for word in &item.patterns {
             let pattern = expand_single(sh, src, word)?;
-            if Pattern::new(&pattern).matches(text) {
+            if Pattern::new(&pattern, &sh.options).matches(text) {
                 start = Some(index);
                 break 'items;
             }

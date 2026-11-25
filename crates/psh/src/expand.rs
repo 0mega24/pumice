@@ -5,7 +5,8 @@ use std::borrow::Cow;
 use psh_syntax::{Word, WordPart};
 
 use crate::field::{Field, Origin};
-use crate::shell::{DEFAULT_IFS, Flow, Shell, report};
+use crate::pattern::MARKS;
+use crate::shell::{DEFAULT_IFS, Flow, Options, Shell, report};
 use crate::{arith, dollar, glob, param, subst, sys};
 
 /// The expansion steps that a word gets (0023).
@@ -84,7 +85,7 @@ fn expand_word(
     let mut fields = Vec::with_capacity(words.done.len());
     for field in &words.done {
         for piece in field.split(ifs) {
-            if !sh.options.noglob && is_pattern(&piece) {
+            if !sh.options.noglob && is_pattern(&piece, &sh.options) {
                 match glob::expand(&piece, &sh.options) {
                     Ok(Some(matches)) => {
                         fields.extend(matches);
@@ -278,20 +279,24 @@ pub(crate) fn join_separator(sh: &Shell) -> &[u8] {
 }
 
 /// True when `field` has a pattern character that is not quoted, so that pathname expansion
-/// applies (XCU 2.13): `*`, `?`, or `[` with a `]` after it.
-pub(crate) fn is_pattern(field: &Field) -> bool {
+/// applies (XCU 2.13): `*`, `?`, `[` with a `]` after it, or the start of a group.
+pub(crate) fn is_pattern(field: &Field, options: &Options) -> bool {
     let (bytes, origin) = field.parts();
     let mut open = false;
+    let mut group = false;
     for (&b, &o) in bytes.iter().zip(origin) {
         if o == Origin::Quoted {
+            group = false;
             continue;
         }
         match b {
+            b'(' if group => return true,
             b'*' | b'?' => return true,
             b'[' => open = true,
             b']' if open => return true,
             _ => {}
         }
+        group = options.extended() && MARKS.contains(&b);
     }
     false
 }

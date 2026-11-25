@@ -548,3 +548,5 @@ ext/echo-e
 ext/echo-e-posix
 ext/local-readonly
 ext/cmdsubst-fifo
+ext/extglob
+ext/extglob-posix

@@ -121,7 +121,7 @@ fn expand_target(
             return Ok(());
         }
         Modifier::Op { op, word, .. } if op.is_pattern() => {
-            let pattern = Pattern::new(&expand_single(sh, src, word)?);
+            let pattern = Pattern::new(&expand_single(sh, src, word)?, &sh.options);
             let cut = |value| match value {
                 Cow::Borrowed(value) => Cow::Borrowed(cut(&pattern, value, *op)),
                 Cow::Owned(value) => Cow::Owned(cut(&pattern, &value, *op).to_vec()),
@@ -199,11 +199,12 @@ fn changed(
         _ if found.is_empty() => found,
         Modifier::Case { upper, all, pattern } => {
             let pattern = expand_single(sh, src, pattern)?;
-            let matcher = (pattern != Field::default()).then(|| Pattern::new(&pattern));
+            let matcher =
+                (pattern != Field::default()).then(|| Pattern::new(&pattern, &sh.options));
             found.iter().map(|value| change_case(matcher.as_ref(), value, *upper, *all)).collect()
         }
         Modifier::Replace { place, pattern, text } => {
-            let matcher = Pattern::new(&expand_single(sh, src, pattern)?);
+            let matcher = Pattern::new(&expand_single(sh, src, pattern)?, &sh.options);
             let by = expand_single(sh, src, text)?;
             found.iter().map(|value| replace(&matcher, value, *place, &by)).collect()
         }
