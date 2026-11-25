@@ -995,6 +995,14 @@ fn c_string(bytes: &[u8]) -> CString {
     CString::new(bytes.get(..end).unwrap_or_default()).unwrap_or_default()
 }
 
+/// The file `name` in each folder of `dirs` (a `PATH` value); an empty entry is the current folder.
+pub(crate) fn candidates<'a>(dirs: &'a [u8], name: &'a [u8]) -> impl Iterator<Item = PathBuf> + 'a {
+    dirs.split(|&b| b == b':').map(move |dir| {
+        let dir = if dir.is_empty() { b".".as_slice() } else { dir };
+        Path::new(OsStr::from_bytes(dir)).join(OsStr::from_bytes(name))
+    })
+}
+
 /// Finds the program for the command `name` (XCU 2.9.1.4). A name with a slash is a path. Else
 /// the first executable file in a `PATH` folder, or the first file that is not executable, so
 /// that the exec gives status 126.
@@ -1012,9 +1020,7 @@ pub(crate) fn search(sh: &mut Shell, name: &[u8]) -> Option<PathBuf> {
     let dirs = sh.var(b"PATH").unwrap_or(sys::default_path());
     let mut found = None;
     let mut not_executable = None;
-    for dir in dirs.split(|&b| b == b':') {
-        let dir = if dir.is_empty() { b"." } else { dir };
-        let candidate = Path::new(OsStr::from_bytes(dir)).join(OsStr::from_bytes(name));
+    for candidate in candidates(&dirs, name) {
         if sys::is_executable(&candidate) {
             found = Some(candidate);
             break;

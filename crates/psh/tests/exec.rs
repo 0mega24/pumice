@@ -204,6 +204,24 @@ fn the_search_in_path() {
     assert_eq!(hashed.status.code(), Some(0), "and the next program runs");
 }
 
+/// `type -a` (bash): each definition, in the order alias, keyword, function, built-in, then every
+/// `PATH` folder that has the program.
+#[test]
+fn type_a_lists_every_definition() {
+    let (a, b) = (TempDir::new(), TempDir::new());
+    let (pa, pb) = (a.file("tool", b"#!/bin/sh\n", 0o755), b.file("tool", b"#!/bin/sh\n", 0o755));
+    let script = "alias t=x; t() { :; }; type -a t if nosuch cd tool; type -a tool; echo $?";
+    let out = run_in_path(script, &[&a.0, &b.0]);
+    let (pa, pb) = (pa.display(), pb.display());
+    let want = format!(
+        "t is an alias for x\nt is a shell function\nif is a shell keyword\nnosuch: not found\n\
+         cd is a shell builtin\ntool is {pa}\ntool is {pb}\ntool is {pa}\ntool is {pb}\n0\n"
+    );
+    assert_eq!(stdout(&out), want);
+    let rows: &[Row] = &[("set -o posix; type -a ls", "", 2, "Illegal option -a")];
+    check_rows(&[], rows);
+}
+
 #[test]
 fn an_empty_path_entry_is_the_current_folder() {
     let dir = TempDir::new();
