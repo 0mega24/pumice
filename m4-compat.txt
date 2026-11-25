@@ -1,0 +1,2165 @@
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh> . "$PUMICE_NVM/bash_completion"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh> . "$PUMICE_NVM/bash_completion"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh> . "$PUMICE_NVM/bash_completion"
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh> . "$PUMICE_NVM/bash_completion"
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh> . "$PUMICE_NVM/bash_completion"
+psh> nvm unin
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh> . "$PUMICE_NVM/bash_completion"
+psh> nvm unin
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh> . "$PUMICE_NVM/bash_completion"
+psh> nvm uninstall
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh> . "$PUMICE_NVM/bash_completion"
+psh> nvm uninstall
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh> . "$PUMICE_NVM/bash_completion"
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh> . "$PUMICE_NVM/bash_completion"
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh> . "$PUMICE_NVM/bash_completion"
+psh> nvm use v2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh> . "$PUMICE_NVM/bash_completion"
+psh> nvm use v2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh> . "$PUMICE_NVM/bash_completion"
+psh> nvm use v20.1.0
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh> . "$PUMICE_NVM/bash_completion"
+psh> nvm use v20.1.0
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh> . "$PUMICE_NVM/bash_completion"
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh> . "$PUMICE_NVM/bash_completion"
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh> . "$PUMICE_NVM/bash_completion"
+psh> clear
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm; mkdir -p nvm/alias
+psh> . "$PUMICE_NVM/bash_completion"
+psh> clear
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+out
+err
+(base) $
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+out
+err
+(base) $
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+out
+err
+(base) $ [ a == a ] && echo same
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+out
+err
+(base) $ [ a == a ] && echo same
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+out
+err
+(base) $ [ a == a ] && echo same
+same
+(base) $
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+out
+err
+(base) $ [ a == a ] && echo same
+same
+(base) $
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+out
+err
+(base) $ [ a == a ] && echo same
+same
+(base) $ set -o posix; [ a == a ]; echo $?
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+out
+err
+(base) $ [ a == a ] && echo same
+same
+(base) $ set -o posix; [ a == a ]; echo $?
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+out
+err
+(base) $ [ a == a ] && echo same
+same
+(base) $ set -o posix; [ a == a ]; echo $?
+psh: line 14: test: a: unexpected operator
+2
+(base) $
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+out
+err
+(base) $ [ a == a ] && echo same
+same
+(base) $ set -o posix; [ a == a ]; echo $?
+psh: line 14: test: a: unexpected operator
+2
+(base) $
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+out
+err
+(base) $ [ a == a ] && echo same
+same
+(base) $ set -o posix; [ a == a ]; echo $?
+psh: line 14: test: a: unexpected operator
+2
+(base) $ echo out &>f; echo -e x
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+out
+err
+(base) $ [ a == a ] && echo same
+same
+(base) $ set -o posix; [ a == a ]; echo $?
+psh: line 14: test: a: unexpected operator
+2
+(base) $ echo out &>f; echo -e x
+
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+out
+err
+(base) $ [ a == a ] && echo same
+same
+(base) $ set -o posix; [ a == a ]; echo $?
+psh: line 14: test: a: unexpected operator
+2
+(base) $ echo out &>f; echo -e x
+out
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+out
+err
+(base) $ [ a == a ] && echo same
+same
+(base) $ set -o posix; [ a == a ]; echo $?
+psh: line 14: test: a: unexpected operator
+2
+(base) $ echo out &>f; echo -e x
+out
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+out
+err
+(base) $ [ a == a ] && echo same
+same
+(base) $ set -o posix; [ a == a ]; echo $?
+psh: line 14: test: a: unexpected operator
+2
+(base) $ echo out &>f; echo -e x
+out
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+out
+err
+(base) $ [ a == a ] && echo same
+same
+(base) $ set -o posix; [ a == a ]; echo $?
+psh: line 14: test: a: unexpected operator
+2
+(base) $ echo out &>f; echo -e x
+out
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+out
+err
+(base) $ [ a == a ] && echo same
+same
+(base) $ set -o posix; [ a == a ]; echo $?
+psh: line 14: test: a: unexpected operator
+2
+(base) $ echo out &>f; echo -e x
+out
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+out
+err
+(base) $ [ a == a ] && echo same
+same
+(base) $ set -o posix; [ a == a ]; echo $?
+psh: line 14: test: a: unexpected operator
+2
+(base) $ echo out &>f; echo -e x
+out
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+out
+err
+(base) $ [ a == a ] && echo same
+same
+(base) $ set -o posix; [ a == a ]; echo $?
+psh: line 14: test: a: unexpected operator
+2
+(base) $ echo out &>f; echo -e x
+out
+────────────────────────────────────────────────────────────────────────────────
+psh> . ./sdkman.sh
+psh> sdk current
+
+Using:
+
+java: 17.0.1-tem
+psh> clear
+psh> . ./conda.sh 2>/dev/null
+$ conda activate
+(base) $ echo $CONDA_DEFAULT_ENV $CONDA_SHLVL
+base 1
+(base) $ clear
+(base) $ { echo out; echo err >&2; } &>both; cat both
+out
+err
+(base) $ [ a == a ] && echo same
+same
+(base) $ set -o posix; [ a == a ]; echo $?
+psh: line 14: test: a: unexpected operator
+2
+(base) $ echo out &>f; echo -e x
+out
+────────────────────────────────────────────────────────────────────────────────
