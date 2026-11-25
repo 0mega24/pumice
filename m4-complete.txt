@@ -1,0 +1,1797 @@
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh> nvm u
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh> nvm u
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh> nvm u
+unalias    uninstall  unload     use
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh> nvm u
+unalias    uninstall  unload     use
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh> nvm alias
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh> nvm alias
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh> nvm alias
+default    iojs       lts/argon  node       stable     unstable
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh> nvm alias
+default    iojs       lts/argon  node       stable     unstable
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh> nvm use v2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh> nvm use v2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh> nvm use v20.1.0
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh> nvm use v20.1.0
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh> clear
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> nvm() { :; }; nvm_ls() { echo v18.2.0 v20.1.0; }; NVM_DIR=$PWD/n
+vm
+psh> . ./nvm-copy; complete -p nvm
+complete -o default -F __nvm nvm
+psh> clear
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> fruit ap
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> fruit ap
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> fruit ap
+apple    apricot
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> fruit ap
+apple    apricot
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> complete -p
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> complete -p
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> complete -p
+complete -W 'apple apricot banana' fruit
+complete -o default -F __nvm nvm
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> complete -p
+complete -W 'apple apricot banana' fruit
+complete -o default -F __nvm nvm
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> complete -p
+complete -W 'apple apricot banana' fruit
+complete -o default -F __nvm nvm
+psh> compgen -W 'one two three' t
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> complete -p
+complete -W 'apple apricot banana' fruit
+complete -o default -F __nvm nvm
+psh> compgen -W 'one two three' t
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> complete -p
+complete -W 'apple apricot banana' fruit
+complete -o default -F __nvm nvm
+psh> compgen -W 'one two three' t
+two
+three
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> complete -p
+complete -W 'apple apricot banana' fruit
+complete -o default -F __nvm nvm
+psh> compgen -W 'one two three' t
+two
+three
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> complete -p
+complete -W 'apple apricot banana' fruit
+complete -o default -F __nvm nvm
+psh> compgen -W 'one two three' t
+two
+three
+psh> complete -p nosuch
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> complete -p
+complete -W 'apple apricot banana' fruit
+complete -o default -F __nvm nvm
+psh> compgen -W 'one two three' t
+two
+three
+psh> complete -p nosuch
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> complete -p
+complete -W 'apple apricot banana' fruit
+complete -o default -F __nvm nvm
+psh> compgen -W 'one two three' t
+two
+three
+psh> complete -p nosuch
+psh: line 8: complete: nosuch: no completion specification
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> complete -p
+complete -W 'apple apricot banana' fruit
+complete -o default -F __nvm nvm
+psh> compgen -W 'one two three' t
+two
+three
+psh> complete -p nosuch
+psh: line 8: complete: nosuch: no completion specification
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> complete -p
+complete -W 'apple apricot banana' fruit
+complete -o default -F __nvm nvm
+psh> compgen -W 'one two three' t
+two
+three
+psh> complete -p nosuch
+psh: line 8: complete: nosuch: no completion specification
+psh> compopt -o nospace
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> complete -p
+complete -W 'apple apricot banana' fruit
+complete -o default -F __nvm nvm
+psh> compgen -W 'one two three' t
+two
+three
+psh> complete -p nosuch
+psh: line 8: complete: nosuch: no completion specification
+psh> compopt -o nospace
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> complete -p
+complete -W 'apple apricot banana' fruit
+complete -o default -F __nvm nvm
+psh> compgen -W 'one two three' t
+two
+three
+psh> complete -p nosuch
+psh: line 8: complete: nosuch: no completion specification
+psh> compopt -o nospace
+psh: line 9: compopt: only in a completion function
+psh>
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> complete -p
+complete -W 'apple apricot banana' fruit
+complete -o default -F __nvm nvm
+psh> compgen -W 'one two three' t
+two
+three
+psh> complete -p nosuch
+psh: line 8: complete: nosuch: no completion specification
+psh> compopt -o nospace
+psh: line 9: compopt: only in a completion function
+psh>
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> complete -p
+complete -W 'apple apricot banana' fruit
+complete -o default -F __nvm nvm
+psh> compgen -W 'one two three' t
+two
+three
+psh> complete -p nosuch
+psh: line 8: complete: nosuch: no completion specification
+psh> compopt -o nospace
+psh: line 9: compopt: only in a completion function
+psh>
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> complete -W 'apple apricot banana' fruit
+psh> complete -p
+complete -W 'apple apricot banana' fruit
+complete -o default -F __nvm nvm
+psh> compgen -W 'one two three' t
+two
+three
+psh> complete -p nosuch
+psh: line 8: complete: nosuch: no completion specification
+psh> compopt -o nospace
+psh: line 9: compopt: only in a completion function
+psh>
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
