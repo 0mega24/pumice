@@ -75,11 +75,11 @@ pub(super) fn unescape(text: &[u8], out: &mut Vec<u8>, style: Style) -> bool {
         let tail = rest.get(1..).unwrap_or_default();
         let found = match rest.first() {
             Some(b'e' | b'E') if style != Style::Dash => Some((vec![27], 1)),
-            Some(b'x') if style != Style::Dash => hex(tail).map(|(byte, len)| (vec![byte], len)),
+            Some(b'x') if style != Style::Dash => hex(tail).map(|(value, len)| (vec![value], len)),
             Some(b'u') if style == Style::Bash => unicode(tail, 4),
             Some(b'U') if style == Style::Bash => unicode(tail, 8),
             Some(b'1'..=b'7') if style == Style::Bash => None,
-            _ => escape(rest, style != Style::Zsh).map(|(byte, len)| (vec![byte], len)),
+            _ => escape(rest, style != Style::Zsh).map(|(value, len)| (vec![value], len)),
         };
         match found {
             Some((bytes, len)) => {
