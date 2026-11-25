@@ -133,10 +133,15 @@ fn shift(
 ) -> Exec {
     let go = Go { name, fail: 1, physical: false, print_new: false };
     let status = cd::go(sh, src, offset, dest, go, commit)?;
+    Ok(write_stack(sh, src, offset, name, status))
+}
+
+/// Writes the stack after a `pushd` or `popd` that worked (`status` 0), unless `PUSHD_SILENT`.
+fn write_stack(sh: &Shell, src: &str, offset: usize, name: &str, status: u8) -> u8 {
     if status != 0 || sh.options.pushdsilent {
-        return Ok(status);
+        return status;
     }
-    Ok(write_out(src, offset, name, &show(sh, b"")))
+    write_out(src, offset, name, &show(sh, b""))
 }
 
 /// Changes the order of the list of the current folder and the stack with `order`, and goes to the
@@ -206,7 +211,7 @@ pub(super) fn popd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
         Some(Err(())) => Ok(out_of_range(src, offset, "popd", args)),
         Some(Ok(index)) if index > 0 => {
             sh.dirstack.remove(sh.dirstack.len() - index);
-            Ok(0)
+            Ok(write_stack(sh, src, offset, "popd", 0))
         }
         _ => {
             let Some(dir) = sh.dirstack.last().cloned() else {
