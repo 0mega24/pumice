@@ -158,8 +158,8 @@ impl Builtin {
         (b"compopt", Self::Compopt),
     ];
 
-    /// The built-in for `name` in the shell `sh`. The ones from zsh, and completion, are off in posix mode, and a
-    /// command that a Lua config gave the same name keeps its place.
+    /// The built-in for `name` in the shell `sh`. The ones from zsh, and completion, are off in
+    /// posix mode, and a command that a Lua config gave the same name keeps its place.
     pub(crate) fn find_in(sh: &Shell, name: &[u8]) -> Option<Self> {
         Self::find(name)
             .filter(|b| !b.is_zsh() || !(sh.options.posix || sh.commands.contains(name)))

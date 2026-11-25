@@ -1,4 +1,4 @@
-//! The completion of bash: `complete`, `compgen` and `compopt`, and their part of the menu (0008 L2).
+//! The completion of bash: `complete`, `compgen`, `compopt` and their part of the menu (0008 L2).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
@@ -11,12 +11,12 @@ use super::vars::quote;
 use super::{Builtin, jobs, search, shopt, write_out};
 use crate::assist::{commands, files};
 use crate::brace;
+use crate::exec;
 use crate::expand::{Mode, expand};
 use crate::field::{Field, Origin};
 use crate::param::quote_for_input;
 use crate::pattern::Pattern;
-use crate::redir::{capture, copy_above};
-use crate::script::run_text;
+use crate::redir::capture;
 use crate::shell::{DEFAULT_IFS, Exec, Flow, Key, Options, Shell, Value, report};
 use crate::{subst, sys};
 
@@ -494,15 +494,15 @@ fn with_args(mut code: Vec<u8>, request: &Request) -> String {
     String::from_utf8_lossy(&code).into_owned()
 }
 
-/// What `function` puts in `COMPREPLY`; `None` for the status 124.
-fn call(sh: &mut Shell, function: &[u8], request: &Request) -> Result<Found, Flow> {
-    if !sh.functions.contains_key(function) {
-        let shown = String::from_utf8_lossy(function);
-        report("", 0, format_args!("completion: function {shown} not found"));
+/// What the function `name` puts in `COMPREPLY`; `None` for the status 124.
+fn call(sh: &mut Shell, name: &[u8], request: &Request) -> Result<Found, Flow> {
+    let Some(function) = sh.functions.get(name).map(Rc::clone) else {
+        let name = String::from_utf8_lossy(name);
+        report("", 0, format_args!("completion: function {name} not found"));
         return Ok(Some(Vec::new()));
-    }
-    let names = [&b"COMP_WORDS"[..], b"COMP_CWORD", b"COMP_LINE", b"COMP_POINT", b"COMPREPLY"];
-    let saved = names.map(|name| (name.to_vec(), sh.vars.remove(name)));
+    };
+    let vars = [&b"COMP_WORDS"[..], b"COMP_CWORD", b"COMP_LINE", b"COMP_POINT", b"COMPREPLY"];
+    let saved = vars.map(|var| (var.to_vec(), sh.vars.remove(var)));
     // New variables are not read-only: the assignments can not fail.
     drop(sh.make_array(b"COMP_WORDS", false));
     for (index, word) in request.words.iter().enumerate() {
@@ -512,16 +512,12 @@ fn call(sh: &mut Shell, function: &[u8], request: &Request) -> Result<Found, Flo
     drop(sh.set_var(b"COMP_CWORD", last.into_bytes()));
     drop(sh.set_var(b"COMP_LINE", request.line.clone()));
     drop(sh.set_var(b"COMP_POINT", request.line.len().to_string().into_bytes()));
-    let mut code = Vec::new();
-    quote(function, &mut code);
-    let outer = std::mem::replace(&mut sh.errexit_ignored, true);
-    let result = run_text(sh, with_args(code, request));
-    sh.errexit_ignored = outer;
+    let result = exec::call(sh, &function, &request.args);
     let reply = sh.vars.get(&b"COMPREPLY"[..]).and_then(|var| var.value.as_ref());
     let reply =
         reply.map_or_else(Vec::new, |v| v.values().into_iter().map(<[u8]>::to_vec).collect());
-    for (name, old) in saved {
-        sh.restore_var(name, old);
+    for (var, old) in saved {
+        sh.restore_var(var, old);
     }
     match result {
         Ok(124) => Ok(None),
@@ -543,23 +539,18 @@ pub(crate) fn has_spec(sh: &Shell, name: &str) -> bool {
     find(sh, name).is_some()
 }
 
-/// Runs `spec` with its output not shown and an empty input: the terminal is the editor's. Gives the
-/// matches as [`generate`] does, and the options after `compopt`.
+/// Runs `spec` with its output not shown and an empty input: the terminal is the editor's. `set -e`
+/// has no effect, so that Tab does not end the shell. Gives the matches as [`generate`] does, and
+/// the options after `compopt`.
 fn quietly(sh: &mut Shell, spec: &Spec, request: &Request) -> Result<(Found, Names), Flow> {
     let outer = sh.completions.running.replace(spec.options.clone());
-    let input = copy_above(0, &[]).and_then(|copy| {
-        sys::move_fd(File::open("/dev/null")?.into(), 0)?;
-        Ok(copy)
-    });
+    let errexit = std::mem::replace(&mut sh.errexit_ignored, true);
     let mut found = Some(Vec::new());
-    let ran = capture(sh, |sh| {
+    let ran = capture(sh, File::open("/dev/null").ok(), |sh| {
         found = generate(sh, spec, request)?;
         Ok(0)
     });
-    if let Ok(copy) = input {
-        // The copy is ours; a failure leaves nothing else to try.
-        drop(sys::move_fd(copy, 0));
-    }
+    sh.errexit_ignored = errexit;
     let options = std::mem::replace(&mut sh.completions.running, outer).unwrap_or_default();
     if let Ok((Err(flow), _)) = ran {
         return Err(flow);
@@ -567,23 +558,27 @@ fn quietly(sh: &mut Shell, spec: &Spec, request: &Request) -> Result<(Found, Nam
     Ok((found, options))
 }
 
-/// The matches for `value`, the word after `words`, and whether they can be sorted. `line` is the
-/// text of the command. `None` when no spec is for the command.
+/// The line of a command as a completion function sees it.
+pub(crate) struct Line<'a> {
+    pub(crate) text: &'a str,
+
+    /// `COMP_WORDS`.
+    pub(crate) pieces: Vec<String>,
+
+    /// Where the last piece starts in the last word, or its end after a separator.
+    pub(crate) from: usize,
+}
+
+/// The matches for `value`, the last word of the command `line`, and whether they can be sorted.
+/// `None` when no spec is for the command.
 pub(crate) fn menu(
     sh: &mut Shell,
-    words: &[String],
     value: &str,
-    line: &str,
+    Line { text: line, pieces, from }: &Line<'_>,
 ) -> Result<Option<(Vec<String>, bool)>, Flow> {
-    let Some(name) = words.first() else { return Ok(None) };
-    let mut pieces: Vec<&str> = vec![name];
-    let rest = words.iter().skip(1).map(String::as_str);
-    pieces.extend(rest.chain([value]).flat_map(split_breaks));
-    // A separator that ends the word is a word of its own; what comes after it is empty.
-    let last = pieces.last().copied().unwrap_or_default();
-    let current = if last.starts_with(['=', ':']) { "" } else { last };
-    let kept = value.strip_suffix(current).unwrap_or_default();
-    let previous = pieces.iter().rev().nth(1).copied().unwrap_or_default();
+    let Some(name) = pieces.first() else { return Ok(None) };
+    let (kept, current) = value.split_at_checked(*from).unwrap_or_default();
+    let previous = pieces.iter().rev().nth(1).map_or("", String::as_str);
     let request = Request {
         args: [name, current, previous].map(|arg| arg.as_bytes().to_vec()),
         words: pieces.iter().map(|piece| piece.as_bytes().to_vec()).collect(),
@@ -605,7 +600,8 @@ pub(crate) fn menu(
         let mut all = Vec::new();
         for one in names.into_iter().filter_map(|one| String::from_utf8(one).ok()) {
             if !one.is_empty() && one.starts_with(current) {
-                let end = if slash && Path::new(&one).is_dir() { "/" } else { "" };
+                let end =
+                    if slash && !one.ends_with('/') && Path::new(&one).is_dir() { "/" } else { "" };
                 all.push(format!("{kept}{one}{end}"));
             }
         }
@@ -616,20 +612,4 @@ pub(crate) fn menu(
         }
     }
     Ok(found)
-}
-
-/// `word` at each change between the separators `=` and `:` and other text.
-fn split_breaks(word: &str) -> Vec<&str> {
-    let mut pieces = Vec::new();
-    let mut rest = word;
-    loop {
-        let first = rest.starts_with(['=', ':']);
-        let end = rest.find(|c| matches!(c, '=' | ':') != first).unwrap_or(rest.len());
-        let (piece, after) = rest.split_at(end);
-        pieces.push(piece);
-        if after.is_empty() {
-            return pieces;
-        }
-        rest = after;
-    }
 }

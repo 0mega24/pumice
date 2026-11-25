@@ -741,7 +741,7 @@ fn run_code(
     key: Value,
 ) -> Result<MultiValue> {
     let code = code(lua, key)?;
-    let (result, [out, err]) = capture(sh, |sh| {
+    let (result, [out, err]) = capture(sh, None, |sh| {
         // A `break` does not reach the loops around the chunk.
         let depth = std::mem::take(&mut sh.loop_depth);
         let result = run_text(sh, code);

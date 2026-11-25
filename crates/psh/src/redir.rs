@@ -151,19 +151,22 @@ fn holding(sh: &mut Shell, saver: &Saver, body: impl FnOnce(&mut Shell) -> Exec)
 }
 
 /// Runs `body` and gives its result and what it wrote to descriptors 1 and 2. They go to files: no
-/// one reads while `body` runs, so a pipe would block a large write.
+/// one reads while `body` runs, so a pipe would block a large write. `input` is its input, if any.
 pub(crate) fn capture(
     sh: &mut Shell,
+    input: Option<File>,
     body: impl FnOnce(&mut Shell) -> Exec,
 ) -> io::Result<(Exec, [Vec<u8>; 2])> {
-    let mut saver = Saver { targets: vec![1, 2], saved: Vec::new() };
+    let mut saver = Saver { targets: vec![0, 1, 2], saved: Vec::new() };
     let mut files = [high_file()?, high_file()?];
-    for fd in [1, 2] {
+    for fd in if input.is_some() { 0..3 } else { 1..3 } {
         // Nothing has changed yet, so there is nothing to put back.
         saver.save("", 0, fd).map_err(|Failure| io::Error::other("no free descriptor"))?;
     }
     let raw = [files[0].as_raw_fd(), files[1].as_raw_fd()];
-    let placed = sys::dup_to(raw[0], 1).and_then(|()| sys::dup_to(raw[1], 2));
+    let placed = input.map_or(Ok(()), |input| sys::move_fd(input.into(), 0));
+    let placed = placed.and_then(|()| sys::dup_to(raw[0], 1));
+    let placed = placed.and_then(|()| sys::dup_to(raw[1], 2));
     let result = placed.map(|()| {
         holding(sh, &saver, |sh| {
             sh.saved_fds.extend(raw);

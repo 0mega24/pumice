@@ -1379,47 +1379,47 @@ const COMPLETION_ROWS: &[Row] = &[
         ],
         0,
     ),
-    // A function gets the line and the words, split at `=` and `:`; `$?` stays, its output is not shown.
+    // A function gets the line and the words, split at `=` and `:`; `$?` stays, no output is shown.
     (
         "psh.run([[f() { echo noise; echo noise >&2; read x\n\
            COMPREPLY=(\"$x$1,$2,$3,$COMP_CWORD,$COMP_LINE,$COMP_POINT,${COMP_WORDS[*]}\"); return 3; }\n\
            complete -F f echo]])",
         &[
             ("", "$ "),
-            ("false; echo $? \t\r", "\r\n1 echo,,$?,2,echo $? ,8,echo $? \r\n$ "),
-            ("X=1 echo  a=b:\t\r", "\r\na=b:echo,,b,4,echo  a=b:,10,echo a = b :\r\n$ "),
             ("./echo \t", "./echo ./echo,,./echo,1,./echo\\ ,7,./echo\\ "),
-            ("\x15", "$ "),
+            ("\x15false; echo $? \t\r", "\r\n1 echo,,$?,2,echo $? ,8,echo $? \r\n$ "),
+            ("X=1 echo  a=b:\t\r", "\r\na=b:echo,,b,4,echo  a=b:,10,echo a = b :\r\n$ "),
         ],
         0,
     ),
-    // Matches with special characters are quoted; one that does not start with the word is left out.
+    // Matches with special characters are quoted; one that does not start with the word is out.
     (
         "psh.run([[f() { IFS=x; unset COMP_WORDS; COMPREPLY=(\"it's a;b\" $'q\\nr' -n '' zz); }\n\
            complete -F f echo]])",
         &[("", "$ "), ("echo i\t q\t -\t no\t\r", "\r\nit's a;b q\r\nr -n no\r\n$ ")],
         0,
     ),
-    // `compopt` in the function: folders get `/`, and the order of the function stays.
+    // `compopt` in a function, which can not close the copies of the shell. One `/` for a folder.
     (
-        "psh.run([[mkdir ad; f() { compopt -o filenames -o nosort +o default; COMPREPLY=(zz ad zz); }\n\
+        "psh.run([[mkdir ad ba; f() { compopt -o filenames -o nosort +o default; COMPREPLY=(zz ad ba/ zz)\n\
+           exec 0<&- 1>&- 2>&-; for n in 0 1 2 3 4 5; do command eval \"command exec 10$n<&-\"; done; }\n\
            complete -o default -F f echo]])",
         &[
             ("", "$ "),
-            ("echo a\t no\t\r", "\r\nad/ no\r\n$ "),
-            ("echo \t", "\r\nzz   ad/"),
-            ("\x15", "$ "),
+            ("echo \t", "\r\nzz   ad/  ba/"),
+            ("\x15echo a\t b\t no\t\r", "\r\nad/ ba/ no\r\n$ "),
         ],
         0,
     ),
-    // `-D` after the `*` spec of Lua; its function can load the spec (124), once for each Tab. `-C` runs
-    // a command. An error and a function that loops do not end the shell, `exit` does.
+    // `-D` after the `*` spec of Lua; its function can load the spec (124), once for each Tab. `-C`
+    // runs a command. An error, a loop and `set -e` do not end the shell, `exit` does.
     (
         "psh.run([[load() { complete -W loaded \"$1\"; return 124; }; complete -D -F load\n\
            again() { N=$N+; return 124; }; complete -F again cd\n\
            c() { echo \"e$COMP_LINE$COMP_POINT$2\"; echo no; }; complete -C c type\n\
            f() { COMPREPLY=(ab); : $((1/0)); }; g() { echo go >/dev/tty; while :; do :; done; }\n\
-           h() { exit 7; }; complete -F f fg; complete -F g pwd; complete -F h true]])\n\
+           k() { false; COMPREPLY=(k); }; h() { k; false; exit 7; }\n\
+           complete -F f fg; complete -F g pwd; complete -F h true]])\n\
          psh.complete('*', function(w) return w[1] == 'ls' and { files = false, args = { 'star' } } or nil end)",
         &[
             ("", "$ "),
@@ -1430,24 +1430,12 @@ const COMPLETION_ROWS: &[Row] = &[
             ("\x15fg a\t", "fg a"),
             ("\x15pwd \t", "go"),
             ("\x03", "$ "),
-            ("echo $N.\r", "\r\n++.\r\n$ "),
+            ("set -e; compgen -F k || :; echo $N.\r", "\r\nk\r\n++.\r\n$ "),
             ("true \t", "true "),
         ],
         7,
     ),
-    // A function can not close the copies of the shell; `set -e` does not end it in the menu.
-    (
-        "psh.run([[mkdir ad; f() { exec 0<&- 1>&- 2>&- 100<&- 101<&- 102<&- 103<&-; COMPREPLY=(ad/); }\n\
-           set -e; g() { false; COMPREPLY=(abc); }; complete -o filenames -F f echo; complete -F g cd]])",
-        &[
-            ("", "$ "),
-            ("echo a\t\r", "\r\nad/\r\n$ "),
-            ("cd a\t", "cd abc"),
-            ("\x15compgen -F g || echo no; cat <<E\rin\rE\r", "\r\nabc\r\nin\r\n$ "),
-        ],
-        0,
-    ),
-    // A quoted separator does not split. The mode of the editor is not the one that a job gives back.
+    // A quoted separator does not split. A job does not give back the mode of the editor.
     (
         "psh.run([[f() { sh -c :; COMPREPLY=(\"$2=$COMP_CWORD\"); }; complete -F f echo]])\n\
          psh.complete('ls', { args = function() psh.run('sh -c :') end })",
@@ -1512,8 +1500,8 @@ fn git_checkout_completes_the_branches() {
     )]);
 }
 
-/// The completion of nvm v0.40.1, with a fake `nvm` (0019). `sed` changes the two forms that psh does
-/// not have: `&>`, and `==` in `[`.
+/// The completion of nvm v0.40.1, with a fake `nvm` (0019). `sed` changes the two forms that psh
+/// does not have: `&>`, and `==` in `[`.
 #[test]
 fn nvm_completes_its_commands_versions_and_aliases() {
     if std::env::var_os("PUMICE_NVM").is_none() {
@@ -1529,8 +1517,7 @@ fn nvm_completes_its_commands_versions_and_aliases() {
             ("nvm unin\t", "nvm uninstall"),
             ("\x15nvm use v2\t", "nvm use v20.1.0"),
             ("\x15nvm alias d\t", "nvm alias default"),
-            ("\x15nvm alias default v1\t", "nvm alias default v18.2.0"),
-            ("\x15", "$ "),
+            ("\x15nvm alias default v1\t\r", "default v18.2.0\r\x1b[27C\r\n$ "),
         ],
         0,
     )]);

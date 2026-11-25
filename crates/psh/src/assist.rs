@@ -13,7 +13,8 @@ use std::time::Duration;
 use psh_editor::{Bound, Found, Host, Prompt, Style, Theme, Woke};
 use psh_syntax::{ErrorKind, SyntaxError, TokenKind};
 
-use crate::builtin::{Builtin, compgen, is_command, jobs, trap};
+use crate::builtin::compgen::{self, Line};
+use crate::builtin::{Builtin, is_command, jobs, trap};
 use crate::lua;
 use crate::prompt;
 use crate::shell::{Flow, Shell};
@@ -79,7 +80,7 @@ impl<'a> Assist<'a> {
         &mut self,
         words: &[String],
         value: &str,
-        line: &str,
+        line: &Line<'_>,
     ) -> Result<(Vec<Match>, bool), String> {
         let (mut found, mut from) = (Vec::new(), Some(0));
         let mut sort = true;
@@ -87,20 +88,18 @@ impl<'a> Assist<'a> {
             // The functions of a spec run in the middle of a command that is typed.
             let saved = (self.sh.status, self.sh.subst_status);
             let pending = std::mem::take(&mut self.sh.history.pending);
-            let result = lua::complete(self.sh, words, value);
-            let result = match result {
-                Ok(Ok((_, _, false))) => match compgen::menu(self.sh, words, value, line) {
-                    Ok(Some((matches, sorted))) => {
-                        sort = sorted;
-                        let matches =
-                            matches.into_iter().map(|word| [word, String::new(), String::new()]);
-                        Ok(Ok((matches.collect(), None, true)))
-                    }
-                    Ok(None) => result,
-                    Err(flow) => Err(flow),
-                },
-                _ => result,
-            };
+            let result = in_editor(self.sh, |sh| {
+                let result = lua::complete(sh, words, value)?;
+                if !matches!(result, Ok((_, _, false))) {
+                    return Ok(result);
+                }
+                let Some((matches, sorted)) = compgen::menu(sh, value, line)? else {
+                    return Ok(result);
+                };
+                sort = sorted;
+                let matches = matches.into_iter().map(|word| [word, String::new(), String::new()]);
+                Ok(Ok((matches.collect(), None, true)))
+            });
             self.sh.history.pending = pending;
             (self.sh.status, self.sh.subst_status) = saved;
             let (spec, files, _) = match result {
@@ -165,7 +164,7 @@ impl Host for Assist<'_> {
     }
 
     fn woke(&mut self, source: Option<usize>) -> Woke {
-        match prompt::woke(self.sh, source, self.more) {
+        match in_editor(self.sh, |sh| prompt::woke(sh, source, self.more)) {
             Ok(None) => return Woke::Same,
             Ok(Some((text, message))) => {
                 self.prompt = prompt::shown(text, self.more);
@@ -311,14 +310,14 @@ impl Host for Assist<'_> {
         // The word, or a quote that holds it, can start on a line before (`PS2`).
         let before = self.sh.history.pending.len();
         let text = format!("{}{head}", self.sh.history.pending);
-        let Some(Typed { words, command: from, mut start, backquoted }) = typed(&text) else {
+        let Some(Typed { words, mut pieces, command, mut start, backquoted }) = typed(&text) else {
             return Ok(Found::default());
         };
         let word = text.get(start..).unwrap_or_default();
         let variable = word
             .rsplit_once('$')
             .filter(|(_, name)| name.chars().all(|c| c.is_alphanumeric() || c == '_'));
-        let (value, quote) = unquote(word);
+        let (value, quote, breaks) = unquote(word);
         // The text that the matches start with, and the matches before they are quoted.
         let mut sort = true;
         let (value, mut words) = if let Some((kept, prefix)) = variable {
@@ -327,17 +326,19 @@ impl Host for Assist<'_> {
             let names = names.map(|name| format!("${}", String::from_utf8_lossy(name)));
             (format!("${prefix}"), names.map(|name| (name, String::new(), None)).collect())
         } else {
-            let command = self.in_command_position(&text);
+            let first = self.in_command_position(&text);
             let found = if start < before {
                 Vec::new()
-            } else if command && !value.contains('/') {
+            } else if first && !value.contains('/') {
                 commands(self.sh, &value)
                     .into_iter()
                     .map(|name| (name, String::new(), None))
                     .collect()
             } else {
-                let typed = text.get(from..).unwrap_or_default();
-                let (found, sorted) = self.arguments(&words, &value, typed)?;
+                pieces.extend(split(&value, &breaks));
+                let from = breaks.last().map_or(0, |at| at + 1);
+                let typed = Line { text: text.get(command..).unwrap_or_default(), pieces, from };
+                let (found, sorted) = self.arguments(&words, &value, &typed)?;
                 sort = sorted;
                 found
             };
@@ -457,9 +458,9 @@ impl Quote {
 }
 
 /// The text that the shell reads from `word` (the quotes and backslashes taken out), and the quote
-/// that is open at its end (XCU 2.2).
-fn unquote(word: &str) -> (String, Quote) {
-    let (mut value, mut quote) = (String::new(), Quote::None);
+/// that is open at its end (XCU 2.2). Also where `=` and `:` are in that text with no quote.
+fn unquote(word: &str) -> (String, Quote, Vec<usize>) {
+    let (mut value, mut quote, mut breaks) = (String::new(), Quote::None, Vec::new());
     let mut chars = word.chars();
     while let Some(c) = chars.next() {
         match (quote, c) {
@@ -479,10 +480,38 @@ fn unquote(word: &str) -> (String, Quote) {
                 }
                 _ => value.push(c),
             },
+            (Quote::None, '=' | ':') => {
+                breaks.push(value.len());
+                value.push(c);
+            }
             _ => value.push(c),
         }
     }
-    (value, quote)
+    (value, quote, breaks)
+}
+
+/// `value` at each change between the separators at `breaks` and other text.
+fn split(value: &str, breaks: &[usize]) -> Vec<String> {
+    let (mut pieces, mut before) = (vec![String::new()], breaks.first() == Some(&0));
+    for (at, c) in value.char_indices() {
+        let separator = breaks.contains(&at);
+        if std::mem::replace(&mut before, separator) != separator {
+            pieces.push(String::new());
+        }
+        pieces.last_mut().into_iter().for_each(|piece| piece.push(c));
+    }
+    pieces
+}
+
+/// Runs `body` while the terminal has the mode of the editor, which a job in it must not give to
+/// the shell.
+fn in_editor<T>(sh: &mut Shell, body: impl FnOnce(&mut Shell) -> T) -> T {
+    let mode = sh.terminal.as_mut().and_then(|terminal| terminal.mode.take());
+    let result = body(sh);
+    if let Some(terminal) = &mut sh.terminal {
+        terminal.mode = mode;
+    }
+    result
 }
 
 /// What is typed before the cursor.
@@ -490,6 +519,9 @@ struct Typed {
     /// The words of the command before the word at the cursor, as the shell reads them, with no
     /// assignments and redirections; none when that word is the file of a redirection.
     words: Vec<String>,
+
+    /// The `words`, split for `COMP_WORDS`.
+    pieces: Vec<String>,
 
     /// Where the first of `words` starts.
     command: usize,
@@ -585,8 +617,14 @@ fn typed(text: &str) -> Option<Typed> {
     if target || open && skip {
         words.clear();
     }
-    let words = words.iter().map(|word| unquote(word).0).collect();
-    Some(Typed { words, command, start, backquoted: false })
+    let mut pieces = Vec::new();
+    for word in &mut words {
+        let (value, _, breaks) = unquote(word);
+        // The name of the command is one word.
+        pieces.extend(split(&value, if pieces.is_empty() { &[] } else { &breaks }));
+        *word = value;
+    }
+    Some(Typed { words, pieces, command, start, backquoted: false })
 }
 
 /// The files that `word` starts: the folder part of it, then the names in that folder that start
