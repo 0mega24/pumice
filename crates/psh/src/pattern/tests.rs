@@ -1,5 +1,6 @@
 use super::Pattern;
 use crate::field::{Field, Origin};
+use crate::shell::Options;
 
 /// A pattern from `text`; a byte after `\` is quoted.
 fn field(text: &str) -> Field {
@@ -98,7 +99,7 @@ fn matcher_cases() {
         ("[[=a=]]", "a", true),
     ];
     for (pattern, text, want) in cases {
-        let got = Pattern::new(&field(pattern)).matches(text.as_bytes());
+        let got = Pattern::new(&field(pattern), &Options::default()).matches(text.as_bytes());
         assert_eq!(got, want, "pattern {pattern:?} on text {text:?}");
     }
 }
@@ -123,7 +124,41 @@ fn longest_cases() {
         ("?**[b]", "bbab!", Some(4)),
     ];
     for (pattern, text, want) in cases {
-        let got = Pattern::new(&field(pattern)).longest(text.as_bytes());
+        let got = Pattern::new(&field(pattern), &Options::default()).longest(text.as_bytes());
         assert_eq!(got, want, "pattern {pattern:?} on text {text:?}");
     }
+}
+
+/// Each text, the length of its longest start that matches. The whole matches when that is all.
+#[test]
+fn extended_cases() {
+    for (pattern, text, want) in [
+        ("*(ab)", "ababa", Some(4)),
+        ("+(a|b)", "c", None),
+        ("+(a*)b", "aXaXb", Some(5)),
+        ("!(a|ab)", "ab", Some(0)),
+        ("@(a[)|]b)", "a)b", Some(3)),
+        ("@(a((b|))c)d", "a((b|))cd", Some(9)),
+        ("@(a|b", "@(a|b", Some(5)),
+        ("?(a|*(b", "x(a|yy(b", Some(8)),
+        ("@(a\\|b\\))", "a|b)", Some(4)),
+        ("\\@(a)", "@(a)", Some(4)),
+    ] {
+        let got = Pattern::test(&field(pattern));
+        assert_eq!(got.longest(text.as_bytes()), want, "pattern {pattern:?} on text {text:?}");
+        let whole = want == Some(text.len());
+        assert_eq!(got.matches(text.as_bytes()), whole, "pattern {pattern:?} on text {text:?}");
+    }
+    assert!(Pattern::test(&field("@(a|[b-c])")).folded(true).matches(b"B"));
+}
+
+#[test]
+fn nested_groups_are_bounded() {
+    let start = std::time::Instant::now();
+    let deep = |n| format!("{}a{}", "@(".repeat(n), ")".repeat(n));
+    assert!(Pattern::test(&field("+(+(+(a)))")).matches(&[b'a'; 5000]));
+    assert!(Pattern::test(&field(&deep(64))).matches(b"a"));
+    assert!(Pattern::test(&field(&deep(66))).matches(b"@(@(a))"));
+    assert!(!Pattern::test(&field(&deep(20_000))).matches(b"a"));
+    assert!(start.elapsed() < std::time::Duration::from_secs(1), "took {:?}", start.elapsed());
 }

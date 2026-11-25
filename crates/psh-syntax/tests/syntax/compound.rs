@@ -34,6 +34,7 @@ const TREES: &[(&str, &str)] = &[
     ("[[ -q -nt x ]]; [[ a -eq b ]]", "(; (cond (-nt -q x)) (cond (-eq a b)))"),
     ("[[ a =~ (b c|;<)$x[(]) ]]", r#"(cond (=~ a (w "(b c|;<)" $x "[(])")))"#),
     ("[[ (a =~ b|c) ]]", "(cond (=~ a b|c))"),
+    ("[[ !(a == b) && c != !(d|e f) ]]", r#"(cond (&& (! (== a b)) (!= c "!(d|e f)")))"#),
     ("echo [[ a ]] [ b ]", r#"[echo "[[" a "]]" "[" b "]"]"#),
     (
         "[[ $(a <<E\nx\nE\n) == $(b <<F\ny\nF\n) && -n $(c <<G\nz\nG\n) ]]",

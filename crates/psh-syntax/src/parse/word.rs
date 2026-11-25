@@ -9,6 +9,10 @@ pub(crate) enum WordMode {
     /// A word of a command: blanks, newlines and operator characters end it.
     Unquoted,
 
+    /// The first word of a command: as [`Self::Unquoted`], but an empty `X()`, also with blanks in
+    /// it, is the name of a function and not an extended pattern.
+    Command,
+
     /// The word of a `${..}` operator outside double quotes: `}` ends it.
     Brace,
 
@@ -121,9 +125,14 @@ fn qualifier_len(rest: &str, pattern: bool) -> Option<Qualifier> {
 impl Parser<'_> {
     /// Parses an unquoted word at the position, or gives `None` when no word starts there.
     pub(crate) fn word(&mut self) -> PResult<Option<Word>> {
+        self.word_in(WordMode::Unquoted)
+    }
+
+    /// As [`Self::word`], in `mode`.
+    pub(crate) fn word_in(&mut self, mode: WordMode) -> PResult<Option<Word>> {
         self.skip_continuations();
         let start = self.pos;
-        let parts = self.word_parts(WordMode::Unquoted)?;
+        let parts = self.word_parts(mode)?;
         Ok((!parts.is_empty()).then(|| word_from_parts(start, parts)))
     }
 
@@ -131,16 +140,17 @@ impl Parser<'_> {
     pub(crate) fn word_parts(&mut self, mode: WordMode) -> PResult<Vec<WordPart>> {
         let mut parts = Vec::new();
         let mut literal = Literal::default();
-        // What is open in a subscript, an operand of a slice or a regex.
+        // What is open in a subscript, an operand of a slice, a regex or an extended pattern.
         let mut depth = 0_usize;
         let start = self.pos;
+        let unquoted = matches!(mode, WordMode::Unquoted | WordMode::Command);
         let literal_kind =
             if mode.in_double_quotes() { TokenKind::QuotedText } else { TokenKind::Word };
         loop {
             self.skip_continuations();
             let before = self.pos;
             let Some(c) = self.peek_raw() else { break };
-            if mode == WordMode::Unquoted
+            if unquoted
                 && c == '('
                 && let Some(len) = qualifier_len(self.rest(), has_pattern(&literal.text, &parts))
             {
@@ -158,7 +168,13 @@ impl Parser<'_> {
                 continue;
             }
             let ends = match mode {
-                WordMode::Unquoted => is_delimiter(c) && !self.at_process_substitution(),
+                // What is in an extended pattern belongs to the word (0036).
+                WordMode::Unquoted | WordMode::Command => {
+                    depth == 0
+                        && is_delimiter(c)
+                        && !self.at_process_substitution()
+                        && !self.at_extended(mode, &literal.text)
+                }
                 WordMode::Subscript => c == ']' && depth == 0,
                 WordMode::ReplacePattern => c == '}' || (c == '/' && before > start),
                 WordMode::Slice => c == '}' || (c == ':' && depth == 0),
@@ -171,10 +187,10 @@ impl Parser<'_> {
             }
             match (mode, c) {
                 (WordMode::Subscript, '[')
-                | (WordMode::Regex, '(')
+                | (WordMode::Regex | WordMode::Unquoted | WordMode::Command, '(')
                 | (WordMode::Slice, '(' | '?') => depth += 1,
                 (WordMode::Subscript, ']')
-                | (WordMode::Regex, ')')
+                | (WordMode::Regex | WordMode::Unquoted | WordMode::Command, ')')
                 | (WordMode::Slice, ')' | ':') => depth = depth.saturating_sub(1),
                 _ => {}
             }
@@ -188,7 +204,7 @@ impl Parser<'_> {
                 '\'' => mode != WordMode::QuotedBrace,
                 '$' => self.peek_dollar(mode.in_double_quotes()).is_some(),
                 '"' | '`' => true,
-                '<' | '>' => mode == WordMode::Unquoted,
+                '<' | '>' => unquoted && depth == 0,
                 _ => false,
             };
             if !special {
@@ -209,7 +225,19 @@ impl Parser<'_> {
             self.progress(before)?;
         }
         literal.flush(self, &mut parts);
+        if unquoted && depth > 0 {
+            return Err(self.unclosed(start, "unterminated extended pattern"));
+        }
         Ok(parts)
+    }
+
+    /// True at the `(` of an extended pattern, after the open unquoted `text` (0036).
+    fn at_extended(&self, mode: WordMode, text: &str) -> bool {
+        let mut ahead = self.cooked();
+        !self.posix
+            && text.ends_with(['?', '*', '+', '@', '!'])
+            && ahead.next() == Some('(')
+            && (mode == WordMode::Unquoted || ahead.find(|c| !matches!(c, ' ' | '\t')) != Some(')'))
     }
 
     /// A backslash outside quotes: it quotes the next character (XCU 2.2.1).

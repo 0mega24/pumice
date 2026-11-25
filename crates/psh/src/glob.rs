@@ -8,7 +8,7 @@ use std::path::Path;
 
 use crate::expand::is_pattern;
 use crate::field::{Field, Origin};
-use crate::pattern::Pattern;
+use crate::pattern::{MARKS, Pattern};
 use crate::shell::Options;
 
 /// The qualifiers that end a pattern as `(..)`.
@@ -107,17 +107,26 @@ impl Qualifiers {
 }
 
 /// The qualifiers at the end of `bytes` and the length of the pattern before them. They are the
-/// text `(..)` of the word (not from an expansion) after a pattern character that is not quoted.
-fn split_qualifiers<'a>(bytes: &'a [u8], origin: &[Origin]) -> Option<(usize, &'a [u8])> {
+/// text `(..)` of the word (not from an expansion) after a pattern character that is not quoted,
+/// with the characters that the parser takes for it. With `extended`, a group is none.
+fn split_qualifiers<'a>(
+    bytes: &'a [u8],
+    origin: &[Origin],
+    extended: bool,
+) -> Option<(usize, &'a [u8])> {
     let open = bytes.iter().rposition(|&b| b == b'(')?;
     let inner = bytes.get(open + 1..)?.strip_suffix(b")")?;
+    let plain = |b: &u8| b.is_ascii_alphanumeric() || b".@*/^-[],!".contains(b);
+    let before = open.checked_sub(1).and_then(|at| bytes.get(at).zip(origin.get(at)));
+    let group = extended && before.is_some_and(|(b, &o)| o != Origin::Quoted && MARKS.contains(b));
     let literal = origin.get(open..)?.iter().all(|&o| o == Origin::Literal);
     let pattern = bytes
         .iter()
         .zip(origin)
         .take(open)
         .any(|(&b, &o)| o != Origin::Quoted && matches!(b, b'*' | b'?' | b']'));
-    (literal && pattern && !inner.is_empty()).then_some((open, inner))
+    let found = literal && pattern && !group && !inner.is_empty() && inner.iter().all(plain);
+    found.then_some((open, inner))
 }
 
 /// The fields for the paths that match `pattern`, sorted by bytes (or as the qualifiers say), each
@@ -129,7 +138,7 @@ pub(crate) fn expand(pattern: &Field, options: &Options) -> Result<Option<Vec<Fi
     let posix = Options { posix: true, ..Options::default() };
     let options = if options.posix { &posix } else { options };
     let (bytes, origin) = pattern.parts();
-    let split = split_qualifiers(bytes, origin).filter(|_| !options.posix);
+    let split = split_qualifiers(bytes, origin, options.extended()).filter(|_| !options.posix);
     let qualifiers = split.map(|(_, text)| Qualifiers::parse(text)).transpose()?;
     let cut = split.map_or(bytes.len(), |(open, _)| open);
     let trailing_slash = bytes.get(..cut).and_then(<[u8]>::last) == Some(&b'/');
@@ -166,9 +175,15 @@ fn matching(bytes: &[u8], origin: &[Origin], options: &Options) -> Vec<Vec<u8>> 
     let trailing_slash = bytes.last() == Some(&b'/');
     let mut paths = vec![bytes.iter().take(root).copied().collect::<Vec<u8>>()];
     let mut components = vec![Field::default()];
-    for (&b, &o) in bytes.iter().zip(origin).skip(root) {
+    let mut field = Field::default();
+    for (&b, &o) in bytes.iter().zip(origin) {
+        field.push(&[b], o);
+    }
+    // A `/` in a group does not end the component (bash).
+    let whole = Pattern::new(&field, options);
+    for (index, (&b, &o)) in bytes.iter().zip(origin).enumerate().skip(root) {
         match (b, components.last_mut()) {
-            (b'/', _) => components.push(Field::default()),
+            (b'/', _) if !whole.in_group(index) => components.push(Field::default()),
             (_, Some(last)) => last.push(&[b], o),
             _ => {}
         }
@@ -182,7 +197,7 @@ fn matching(bytes: &[u8], origin: &[Origin], options: &Options) -> Vec<Vec<u8>> 
         let name = component.parts().0;
         let last = index + 1 == components.len() && !trailing_slash;
         let quoted = component.parts().1.contains(&Origin::Quoted);
-        listed = is_pattern(component);
+        listed = is_pattern(component, options);
         let recursive = name == b"**" && !quoted && !options.posix && (!last || options.globstar);
         // `**/**/` is `**/`: a repeat only makes the same paths again.
         if recursive && after_recursion && !last {
@@ -193,7 +208,9 @@ fn matching(bytes: &[u8], origin: &[Origin], options: &Options) -> Vec<Vec<u8>> 
             listed = true;
             paths.iter().flat_map(|dir| below(dir, options.dotglob, last)).collect()
         } else if listed {
-            let matcher = Pattern::new(component).folded(options.nocaseglob);
+            let matcher = Pattern::new(component, options)
+                .folded(options.nocaseglob)
+                .hiding(!options.dotglob);
             paths.iter().flat_map(|dir| children(dir, name, &matcher, options.dotglob)).collect()
         } else {
             paths.into_iter().map(|dir| join(dir, name)).collect()
@@ -247,19 +264,20 @@ fn below(dir: &[u8], dotglob: bool, files: bool) -> Vec<Vec<u8>> {
 }
 
 /// The paths `dir/name` for each entry of `dir` that `pattern` matches. A leading `.` in a name
-/// needs a leading `.` in the component (`name`), or `dotglob`.
+/// needs a leading `.` in the component (`name`), or `dotglob`; a pattern with groups finds it itself.
 fn children(dir: &[u8], name: &[u8], pattern: &Pattern, dotglob: bool) -> Vec<Vec<u8>> {
     let Ok(entries) = std::fs::read_dir(to_path(dir)) else {
         return Vec::new();
     };
-    let dot = name.first() == Some(&b'.');
-    // `read_dir` omits these two, but a pattern that starts with `.` can match them.
+    let dot = name.first() == Some(&b'.') && !pattern.grouped();
+    let hidden = dot || dotglob || pattern.grouped();
+    // `read_dir` omits these two, but a pattern with no group that starts with `.` can match them.
     let specials: &[&[u8]] = if dot { &[b".", b".."] } else { &[] };
     entries
         .filter_map(Result::ok)
         .map(|entry| entry.file_name().as_bytes().to_vec())
         .chain(specials.iter().map(|s| s.to_vec()))
-        .filter(|entry| (dot || dotglob || entry.first() != Some(&b'.')) && pattern.matches(entry))
+        .filter(|entry| (hidden || entry.first() != Some(&b'.')) && pattern.matches(entry))
         .map(|entry| join(dir.to_vec(), &entry))
         .collect()
 }

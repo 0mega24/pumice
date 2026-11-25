@@ -2,6 +2,7 @@ use crate::error::ErrorKind;
 use crate::parse::compound::COMPOUND_STARTS;
 use crate::parse::lexer::{Op, PResult, Parser, Stop};
 use crate::parse::span_of;
+use crate::parse::word::WordMode;
 use crate::token::{Span, TokenKind};
 use crate::tree::{AndOr, AndOrOp, Command, List, ListItem, Pipeline, Program};
 
@@ -236,7 +237,7 @@ impl Parser<'_> {
             Some("function") => {
                 let start = self.consume(TokenKind::Reserved, 8).start;
                 self.skip_space();
-                let name = self.word()?;
+                let name = self.word_in(WordMode::Command)?;
                 self.function_definition(name, Some(start)).map(Command::Function)
             }
             Some(word) => Err(self.error(

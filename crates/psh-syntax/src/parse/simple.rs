@@ -32,7 +32,8 @@ impl Parser<'_> {
                 continue;
             }
             self.alias_word(!command_name, &RESERVED)?;
-            let Some(word) = self.word()? else { break };
+            let mode = if items.is_empty() { WordMode::Command } else { WordMode::Unquoted };
+            let Some(word) = self.word_in(mode)? else { break };
             if items.is_empty() {
                 self.skip_space();
                 if self.peek_operator() == Some(Op::LParen) {

@@ -1,0 +1,22 @@
+off
+@(a|b) *(a|b) x*(y|z) !(a) +(a)
+test
+aab aab
+a b b
+case
+quoted
+quoted bar
+bar
+substitution
+not empty
+not
+negated
+both
+Xb aa AAb .
+x*(y) x(y) @(a,b) @(a,z) x(y)
+one
+three
+two
+c.py
+extglob             	on
+d @(a)

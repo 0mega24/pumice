@@ -111,3 +111,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-24 | 0053 M4 dirstack, dev-02 | Claude Sonnet medium | accepted after review: 12 findings, 10 fixed; +386 Rust (budget 240, raised to 390); line count reported 80 too low; one regression in its fixes | 1 |
 | 2026-11-24 | 0055 M4 completion, dev-02 | Claude Opus high | accepted after review: 7 findings (3 high), 5 fixed; +749 Rust (budget 450, raised to 730 and 760); asked before it went on; red commits first; mutants all unviable | 1 |
 | 2026-11-24 | 0056 M4 compat, dev-02 | Claude Sonnet medium | accepted after review: 11 findings, 10 fixed; +202 Rust (budget 130); asked before it went over; its report said the recording showed steps that it did not show | 1 |
+| 2026-11-24 | 0057 M4 extglob, dev-02 | Claude Opus high | accepted after review: 6 findings (1 high), 4 fixed; +247 Rust (budget 230); 18 minutes to the first complete commit; a `pkill -f` ended its own shell | 1 |
+| 2026-11-24 | PR 50 review | Codex sol medium | 6 findings in one pass (1 high); read-only: could not run psh, so the orchestrator reproduced each one | - |
