@@ -254,9 +254,9 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-\[\]> \[\]
-
-
+\[\]> \[\]export PATH="$PWD/target/debug:$PATH" && mkdir -p /tmp/psh-
+m4-extglob && cd /tmp/psh-m4-extglob && touch a.c b.c a.h notes.md &&
+ clear
 
 
 
@@ -510,8 +510,8 @@ psh> echo !(*.h|*.md)
 \[\]> \[\]env -u PS1 psh
 $ PS1='psh> '
 psh> echo !(*.h|*.md)
-
-
+!(*.h|*.md)
+psh>
 
 
 
@@ -604,7 +604,7 @@ $ PS1='psh> '
 psh> echo !(*.h|*.md)
 !(*.h|*.md)
 psh> shopt -s extglob
-
+psh>
 
 
 
@@ -910,29 +910,6 @@ source
 psh> [[ no-color == ?(no-)color ]] && echo flag
 flag
 psh>
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-\[\]> \[\]env -u PS1 psh
-$ PS1='psh> '
-psh> echo !(*.h|*.md)
-!(*.h|*.md)
-psh> shopt -s extglob
-psh> echo !(*.h|*.md)
-a.c b.c
-psh> case a.h in *.@(c|h)) echo source;; esac
-source
-psh> [[ no-color == ?(no-)color ]] && echo flag
-flag
-psh> v='tail   '; echo "[${v%%+( )}]"
 
 
 
@@ -1026,7 +1003,7 @@ psh> [[ no-color == ?(no-)color ]] && echo flag
 flag
 psh> v='tail   '; echo "[${v%%+( )}]"
 [tail]
-psh> psh --posix -c 'echo @(a|b)'
+psh>
 
 
 
@@ -1073,8 +1050,8 @@ flag
 psh> v='tail   '; echo "[${v%%+( )}]"
 [tail]
 psh> psh --posix -c 'echo @(a|b)'
-psh: line 1: syntax error: expected a newline or `;`, found `(`
-psh>
+
+
 
 
 
@@ -1122,6 +1099,29 @@ psh> psh --posix -c 'echo @(a|b)'
 psh: line 1: syntax error: expected a newline or `;`, found `(`
 psh>
 
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+$ PS1='psh> '
+psh> echo !(*.h|*.md)
+!(*.h|*.md)
+psh> shopt -s extglob
+psh> echo !(*.h|*.md)
+a.c b.c
+psh> case a.h in *.@(c|h)) echo source;; esac
+source
+psh> [[ no-color == ?(no-)color ]] && echo flag
+flag
+psh> v='tail   '; echo "[${v%%+( )}]"
+[tail]
+psh> psh --posix -c 'echo @(a|b)'
+psh: line 1: syntax error: expected a newline or `;`, found `(`
+psh>
+\[\]> \[\]
 
 
 
