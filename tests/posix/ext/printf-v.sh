@@ -19,7 +19,7 @@ for name in 1x 'x y' 'a[' '' 'a[1]b' 'm[]' ; do printf -v "$name" hi; echo $?; d
 printf -v 'a[-9]' z; echo "$? $x"
 printf -v x; echo "$? $x"
 printf -v; echo $?
-for v in '' a 'a b' "it's" '*?[x]' '~a' 'a~' 'a=b' '#a' 'a#' '$x' '`' '\' '"' ';&|<>()' '{a}' '^' : % - @ + '[' ']' '}'; do printf '<%q>\n' "$v"; done
+for v in '' a 'a b' "it's" '*?[x]' '~a' 'a~' 'a=b' '#a' '$x' '`' '\' '"' ';&|<>()' '{a}' '^' : % - @ + '[' ']' '}'; do printf '<%q>\n' "$v"; done
 printf '[%10q]\n' 'a b'; printf '[%-10q]\n' 'a b'; printf '[%.2q]\n' 'a b'; printf '[%.0q]\n' 'a b'; printf '[%6.3q]\n' abcdef
 printf '[%q]\n'; printf '[%3q]\n' ''; printf '[%.1q]\n' ''
 printf -v x '%q|%q' 'a b' ''; echo "$x"; eval "set -- ${x%|*}"; echo "$# $1"

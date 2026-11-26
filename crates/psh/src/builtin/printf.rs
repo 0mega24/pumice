@@ -1,7 +1,9 @@
 //! `echo` and `printf`, with the output of dash.
 
 use super::{options, write_out};
-use crate::shell::report;
+use crate::array;
+use crate::param::quote_for_input;
+use crate::shell::{Exec, Shell, is_name, report};
 
 /// The byte that the escape at the start of `s` (the text after a backslash) stands for, and the
 /// length of the escape. `None` for an unknown escape, which stays as typed. With `zero_prefix`
@@ -180,8 +182,9 @@ fn count(format: &[u8], at: &mut usize) -> Option<Count> {
     digits(format, at).map(Count::Fixed)
 }
 
-/// Splits a `printf` format into text and conversions, with the escapes of the text made.
-fn parse(format: &[u8]) -> Vec<Piece> {
+/// Splits a `printf` format into text and conversions, with the escapes of the text made. `%q`
+/// is no conversion in posix mode.
+fn parse(format: &[u8], posix: bool) -> Vec<Piece> {
     let mut pieces = Vec::new();
     let mut text = Vec::new();
     let mut at = 0;
@@ -213,7 +216,9 @@ fn parse(format: &[u8]) -> Vec<Piece> {
                 }
                 let conversion = format.get(at).copied();
                 let piece = match conversion {
-                    Some(letter) if b"diouxXcsb".contains(&letter) => {
+                    Some(letter)
+                        if b"diouxXcsb".contains(&letter) || (letter == b'q' && !posix) =>
+                    {
                         at += 1;
                         Piece::Conversion(Spec { flags, width, precision, conversion: letter })
                     }
@@ -408,6 +413,7 @@ fn convert(spec: &Spec, args: &[Vec<u8>], used: &mut usize, done: &mut Rendered)
     let mut text = match spec.conversion {
         b'c' => vec![arg.first().copied().unwrap_or(0)],
         b's' => arg,
+        b'q' => quote_for_input(&arg),
         b'b' => {
             let mut text = Vec::new();
             stop = unescape(&arg, &mut text, Style::Dash);
@@ -419,26 +425,70 @@ fn convert(spec: &Spec, args: &[Vec<u8>], used: &mut usize, done: &mut Rendered)
             return false;
         }
     };
-    if let (b's' | b'b', Some(n)) = (spec.conversion, precision) {
+    if let (b's' | b'b' | b'q', Some(n)) = (spec.conversion, precision) {
         text.truncate(n);
     }
     done.out.extend(pad(text, width, left));
     stop
 }
 
-/// `printf format [argument...]`.
-pub(super) fn printf(src: &str, offset: usize, operands: &[Vec<u8>]) -> u8 {
-    let Some((_, operands)) = options(src, offset, "printf", operands, b"") else {
-        return 2;
+/// `printf [-v name] format [argument...]`: with `-v` the output goes to the variable or element
+/// `name` (bash). `-v` is off in posix mode.
+pub(super) fn printf(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
+    let (mut target, mut args) = (None, args);
+    // As in bash, `-v name` or `-vname` comes before `--`, and the last one counts.
+    while !sh.options.posix
+        && let Some((word, rest)) = args.split_first()
+        && let Some(joined) = word.strip_prefix(b"-v")
+    {
+        (target, args) = match rest.split_first() {
+            _ if !joined.is_empty() => (Some(joined), rest),
+            Some((name, rest)) => (Some(name.as_slice()), rest),
+            None => {
+                report(src, offset, "printf: -v: option requires an argument");
+                return Ok(2);
+            }
+        };
+    }
+    let Some((_, operands)) = options(src, offset, "printf", args, b"") else {
+        return Ok(2);
     };
     let Some((format, args)) = operands.split_first() else {
         report(src, offset, "printf: usage: printf format [arg ...]");
-        return 2;
+        return Ok(2);
     };
-    let done = render(&parse(format), args);
-    let written = write_out(src, offset, "printf", &done.out);
+    let mut done = render(&parse(format, sh.options.posix), args);
+    let written = match target {
+        None => write_out(src, offset, "printf", &done.out),
+        Some(target) => {
+            let element = array::split_element(target).filter(|(_, subscript)| *subscript != "]");
+            let name = element.map_or(target, |(name, _)| name.as_bytes());
+            let shown = String::from_utf8_lossy(target);
+            if !is_name(name) {
+                report(src, offset, format_args!("printf: {shown}: not a valid identifier"));
+                return Ok(2);
+            }
+            let key = match element {
+                Some((name, _)) => match array::data_key(sh, src, (offset, name), target)? {
+                    None => return Ok(1),
+                    key => key,
+                },
+                None => None,
+            };
+            // A variable holds no NUL: bash ends the value there.
+            let end = done.out.iter().position(|&b| b == 0).unwrap_or(done.out.len());
+            done.out.truncate(end);
+            match sh.set_element(name, key, false, done.out) {
+                Ok(()) => 0,
+                Err(err) => {
+                    report(src, offset, format_args!("printf: {shown}: {err}"));
+                    1
+                }
+            }
+        }
+    };
     for note in &done.notes {
         report(src, offset, format_args!("printf: {note}"));
     }
-    done.status.max(written)
+    Ok(done.status.max(written))
 }
