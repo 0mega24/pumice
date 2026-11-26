@@ -283,14 +283,15 @@ impl<'a> Parser<'a> {
     }
 
     pub(crate) fn peek_operator(&self) -> Option<Op> {
-        // Each operator starts with a delimiter. Most words do not, and need no search.
-        self.cooked().next().filter(|&c| is_delimiter(c))?;
+        // Most positions have none of the characters that start an operator: no search there.
+        self.cooked().next().filter(|c| matches!(c, ';' | '&' | '|' | '<' | '>' | '(' | ')'))?;
         // On the stack, as this runs several times for each command.
-        let mut ahead = [0; 3];
+        let mut ahead = ['\0'; 3];
         for (slot, c) in ahead.iter_mut().zip(self.cooked()) {
-            *slot = u8::try_from(c).unwrap_or(0);
+            *slot = c;
         }
-        let found = OPERATORS.iter().find(|(text, _)| ahead.starts_with(text.as_bytes()));
+        // Compared character by character: a `memcmp` call for each operator costs more.
+        let found = OPERATORS.iter().find(|(text, _)| text.chars().zip(ahead).all(|(a, b)| a == b));
         let found = found.map(|&(_, op)| op);
         // `&>` is POSIX `&` and then `>` (0035); `;;&` is `;;` and then `&` (0037).
         match found {
