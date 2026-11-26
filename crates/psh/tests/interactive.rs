@@ -2782,9 +2782,9 @@ fn start_to_the_first_prompt() {
         config_lua(&dir, "config", &config);
         let start = std::time::Instant::now();
         let mut pty = Pty::start_as(&dir, PSH, &[("TERM", "xterm")]);
-        // The answer of a terminal that has the kitty keyboard protocol, so that psh does not wait
-        // for it.
-        pty.send("\x1b[?0u");
+        // The answers of a terminal that has the kitty keyboard protocol: the flags, then the device
+        // attributes that end the query, so that psh does not wait for them.
+        pty.send("\x1b[?0u\x1b[?62;c");
         pty.expect("$ \x1b]133;B\x07");
         times.push(start.elapsed());
         pty.finish();
