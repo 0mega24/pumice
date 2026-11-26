@@ -135,7 +135,7 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> E
     let outer = sh.process_fds.len();
     let result = with_errexit_ignored(sh, ignored, |sh| match pipeline.commands.as_slice() {
         [command] => run_command(sh, src, command),
-        commands => Ok(run_children(sh, src, commands)),
+        commands => run_children(sh, src, commands),
     });
     // The names of process substitutions end with their command.
     sh.process_fds.drain(outer..).for_each(sys::close);
@@ -158,11 +158,13 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> E
 }
 
 /// Runs each command in a child, the output of each one connected to the input of the next.
-/// Gives the status of the last one, or 2 when a pipe or a child could not be made. When the shell
-/// is a child that has only this pipeline to run (`exec_last`), it runs the last command itself.
-fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
+/// Gives the status of the last one, or 2 when a pipe or a child could not be made. The shell runs
+/// the last command itself when it is a child that has only this pipeline to run (`exec_last`),
+/// and with `lastpipe` and no job control.
+fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> Exec {
     let own_last = std::mem::take(&mut sh.exec_last);
-    let mut own_status = None;
+    let lastpipe = sh.options.lastpipe && !sh.options.posix && !sh.job_control;
+    let mut own_result = None;
     let mut children = Vec::new();
     let mut input: Option<OwnedFd> = None;
     let mut failed = false;
@@ -190,7 +192,16 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
                 break;
             }
             sh.exec_last = is_lone(command);
-            own_status = Some(child_status(run_command(sh, src, command)));
+            own_result = Some(Ok(child_status(run_command(sh, src, command))));
+            break;
+        }
+        if lastpipe
+            && index + 1 == commands.len()
+            && let Some(fd) = stdin
+        {
+            let offset = command.span().start;
+            let result = redir::with_input(sh, src, offset, fd, |sh| run_command(sh, src, command));
+            own_result = Some(result);
             break;
         }
         let group = jobs::group(sh, children.first().map_or(0, sys::Child::id), true);
@@ -223,13 +234,14 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> u8 {
     }
     let offset = commands.last().map_or(0, |c| c.span().start);
     let mut status = 0;
-    let statuses = wait_foreground(sh, src, offset, children).into_iter().chain(own_status);
-    for child_status in statuses {
+    let waited = wait_foreground(sh, src, offset, children);
+    // A change of control flow in the last command goes on after the children end.
+    for child_status in waited.into_iter().chain(own_result.transpose()?) {
         if child_status != 0 || !sh.options.pipefail {
             status = child_status;
         }
     }
-    if failed { 2 } else { status }
+    Ok(if failed { 2 } else { status })
 }
 
 fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {

@@ -648,6 +648,7 @@ pub(crate) struct Options {
     pub(crate) globstar: bool, // shopt: a last `**` matches all names below
     pub(crate) failglob: bool, // shopt: a glob with no match is an error
     pub(crate) nocasematch: bool, // shopt: `case` and `[[` match without case
+    pub(crate) lastpipe: bool, // shopt: the last command of a pipeline runs in the shell
 }
 
 /// One option of `set` (XCU 2.14).
@@ -708,6 +709,7 @@ const OPTS: &[Opt] = &[
     Opt { listed: false, ..opt!("globstar", None, globstar) },
     Opt { listed: false, ..opt!("failglob", None, failglob) },
     Opt { listed: false, ..opt!("nocasematch", None, nocasematch) },
+    Opt { listed: false, ..opt!("lastpipe", None, lastpipe) },
 ];
 
 impl Options {
