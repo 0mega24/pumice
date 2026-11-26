@@ -482,23 +482,10 @@ impl Shell {
             .then(|| calls.map(move |(caller, file)| if files { &**file } else { &**caller }))
     }
 
-    /// Removes the variable `name`. An error when it is read-only. A local of a caller goes away,
-    /// and the variable that it hid is seen again (0038).
+    /// Removes the variable `name`. An error when it is read-only.
     pub(crate) fn unset_var(&mut self, name: &[u8]) -> Result<(), Refused> {
         if self.vars.get(name).is_some_and(|var| var.readonly) {
             return Err(Refused::read_only());
-        }
-        // The innermost function with a local of this name, and how many calls are above it.
-        let local = self.frames.iter_mut().rev().enumerate().find_map(|(above, frame)| {
-            let at = frame.vars.iter().position(|(local, _)| local == name)?;
-            Some((above, at, frame))
-        });
-        if !self.options.posix
-            && let Some((1.., at, frame)) = local
-        {
-            let (key, hidden) = frame.vars.remove(at);
-            self.restore_var(key, hidden);
-            return Ok(());
         }
         drop(self.vars.remove(name));
         self.path_changed(name);
