@@ -752,8 +752,8 @@ pub(crate) fn file_cmp(op: &[u8], left: &[u8], right: &[u8]) -> bool {
 
 /// The first match of the POSIX extended regular expression `pattern` in `text`: the whole match and
 /// then its groups, which are empty when they match nothing. Empty when there is no match, and
-/// `None` when `pattern` is bad. A NUL ends both.
-pub(crate) fn regex_match(pattern: &[u8], text: &[u8]) -> Option<Vec<Vec<u8>>> {
+/// `None` when `pattern` is bad. A NUL ends both. With `fold` it matches without case.
+pub(crate) fn regex_match(pattern: &[u8], text: &[u8], fold: bool) -> Option<Vec<Vec<u8>>> {
     let until_nul = |bytes: &[u8]| CString::new(bytes.split(|b| *b == 0).next()?).ok();
     let (pattern, subject) = (until_nul(pattern)?, until_nul(text)?);
     let mut regex = std::mem::MaybeUninit::<nix::libc::regex_t>::uninit();
@@ -765,7 +765,7 @@ pub(crate) fn regex_match(pattern: &[u8], text: &[u8]) -> Option<Vec<Vec<u8>>> {
     // `regex_t` of musl and the seventh of that of glibc, which both are part of the ABI. regexec
     // writes at most `matches.len()` items.
     let status = unsafe {
-        let flags = nix::libc::REG_EXTENDED;
+        let flags = nix::libc::REG_EXTENDED | if fold { nix::libc::REG_ICASE } else { 0 };
         if nix::libc::regcomp(regex.as_mut_ptr(), pattern.as_ptr(), flags) != 0 {
             return None;
         }

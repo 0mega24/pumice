@@ -328,7 +328,7 @@ pub(super) fn compopt(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]
 /// Keeps a flow that ends the shell, or the line (130); another one only gives no matches.
 const fn fatal(flow: Flow) -> Result<(), Flow> {
     match flow {
-        Flow::Return(_) | Flow::Fatal(_) => Ok(()),
+        Flow::Return(_) | Flow::Fatal(_) | Flow::Discard => Ok(()),
         Flow::Error(status) if status != 130 => Ok(()),
         Flow::Error(_) | Flow::Exit(_) | Flow::Break(_) | Flow::Continue(_) => Err(flow),
     }
@@ -415,7 +415,7 @@ fn list(sh: &Shell, action: &str, word: &[u8]) -> Vec<Vec<u8>> {
         "job" | "running" | "stopped" => jobs::names(sh, action),
         "keyword" => keywords().collect(),
         "setopt" => Options::names().map(bytes).collect(),
-        "shopt" => shopt::NAMES.into_iter().map(bytes).collect(),
+        "shopt" => shopt::NAMES.into_iter().map(|(name, _)| bytes(name)).collect(),
         "signal" => sys::signals().map(|(_, name)| format!("SIG{name}").into_bytes()).collect(),
         "user" => column("/etc/passwd"),
         "variable" => vars(&|_, _| true),

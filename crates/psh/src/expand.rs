@@ -87,6 +87,16 @@ fn expand_word(
         for piece in field.split(ifs) {
             if !sh.options.noglob && is_pattern(&piece, &sh.options) {
                 match glob::expand(&piece, &sh.options) {
+                    Ok(found)
+                        if sh.options.failglob
+                            && !sh.options.posix
+                            && found.as_ref().is_none_or(Vec::is_empty) =>
+                    {
+                        let shown = String::from_utf8_lossy(piece.parts().0);
+                        report(src, word.span.start, format_args!("no match: {shown}"));
+                        let exit = sh.options.errexit;
+                        return Err(if exit { Flow::Exit(1) } else { Flow::Discard });
+                    }
                     Ok(Some(matches)) => {
                         fields.extend(matches);
                         continue;

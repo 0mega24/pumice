@@ -431,7 +431,8 @@ fn run_case(sh: &mut Shell, src: &str, clause: &CaseClause) -> Exec {
                 break;
             }
             let pattern = expand_single(sh, src, word)?;
-            found = Pattern::new(&pattern, &sh.options).matches(text);
+            let fold = sh.options.nocasematch && !sh.options.posix;
+            found = Pattern::new(&pattern, &sh.options).folded(fold).matches(text);
         }
         if !found {
             continue;

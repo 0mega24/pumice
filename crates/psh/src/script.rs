@@ -304,6 +304,10 @@ fn run_loop(
                     mark(marks, &format!("\x1b]133;D;{code}\x07"));
                     let go_on = script && sh.options.interactive;
                     status = match result {
+                        Err(Flow::Discard) => {
+                            sh.status = 1;
+                            1
+                        }
                         Err(Flow::Error(failed) | Flow::Fatal(failed)) if go_on => {
                             sh.status = failed;
                             failed

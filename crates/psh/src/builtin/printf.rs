@@ -434,26 +434,26 @@ fn convert(spec: &Spec, args: &[Vec<u8>], used: &mut usize, done: &mut Rendered)
 
 /// `printf [-v name] format [argument...]`: with `-v` the output goes to the variable or element
 /// `name` (bash). `-v` is off in posix mode.
-pub(super) fn printf(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
-    let (mut target, mut args) = (None, args);
+pub(super) fn printf(sh: &mut Shell, src: &str, offset: usize, operands: &[Vec<u8>]) -> Exec {
+    let (mut target, mut rest) = (None, operands);
     // As in bash, `-v name` or `-vname` comes before `--`, and the last one counts.
     while !sh.options.posix
-        && let Some((word, rest)) = args.split_first()
+        && let Some((word, tail)) = rest.split_first()
         && let Some(joined) = word.strip_prefix(b"-v")
     {
-        (target, args) = match rest.split_first() {
-            _ if !joined.is_empty() => (Some(joined), rest),
-            Some((name, rest)) => (Some(name.as_slice()), rest),
+        (target, rest) = match tail.split_first() {
+            _ if !joined.is_empty() => (Some(joined), tail),
+            Some((name, tail)) => (Some(name.as_slice()), tail),
             None => {
                 report(src, offset, "printf: -v: option requires an argument");
                 return Ok(2);
             }
         };
     }
-    let Some((_, operands)) = options(src, offset, "printf", args, b"") else {
+    let Some((_, words)) = options(src, offset, "printf", rest, b"") else {
         return Ok(2);
     };
-    let Some((format, args)) = operands.split_first() else {
+    let Some((format, args)) = words.split_first() else {
         report(src, offset, "printf: usage: printf format [arg ...]");
         return Ok(2);
     };
@@ -469,7 +469,7 @@ pub(super) fn printf(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>])
                 return Ok(2);
             }
             let key = match element {
-                Some((name, _)) => match array::data_key(sh, src, (offset, name), target)? {
+                Some((array, _)) => match array::data_key(sh, src, (offset, array), target)? {
                     None => return Ok(1),
                     key => key,
                 },

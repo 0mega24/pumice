@@ -22,6 +22,7 @@ use crate::sys;
 
 /// The state of one shell execution environment (XCU 2.12). A subshell gets a copy.
 #[derive(Debug, Default)]
+#[expect(clippy::struct_excessive_bools, reason = "each is a state of its own")]
 pub(crate) struct Shell {
     /// The exit status of the last pipeline (`$?`).
     pub(crate) status: u8,
@@ -64,7 +65,7 @@ pub(crate) struct Shell {
 
     /// The name and the file of the script, and of each function call and sourced file that runs
     /// (0037). It is not [`Self::frames`]: a sourced file is no scope of `local`.
-    pub(crate) calls: Vec<(Rc<[u8]>, Rc<[u8]>)>,
+    pub(crate) calls: Vec<Call>,
 
     /// `unset FUNCNAME` ran: it is then a variable like each other one, as in bash.
     pub(crate) plain_funcname: bool,
@@ -168,6 +169,9 @@ pub(crate) struct Shell {
     /// The helpers of `psh.spawn` that are open.
     pub(crate) helpers: Live,
 }
+
+/// The name and the file of an entry of [`Shell::calls`].
+pub(crate) type Call = (Rc<[u8]>, Rc<[u8]>);
 
 /// A job: the processes of one pipeline or asynchronous list (XBD 3.204).
 #[derive(Debug)]
@@ -471,7 +475,7 @@ impl Shell {
         let shown = if files || !self.frames.is_empty() { self.calls.len() } else { 0 };
         let calls = self.calls.iter().rev().take(shown);
         (!self.options.posix)
-            .then(|| calls.map(move |(name, file)| if files { &**file } else { &**name }))
+            .then(|| calls.map(move |(caller, file)| if files { &**file } else { &**caller }))
     }
 
     /// Removes the variable `name`. An error when it is read-only.
@@ -632,6 +636,8 @@ pub(crate) struct Options {
     pub(crate) nocaseglob: bool, // shopt: pattern components match without case
     pub(crate) extglob: bool, // shopt: patterns have groups such as `@(a|b)` (0036)
     pub(crate) globstar: bool, // shopt: a last `**` matches all names below
+    pub(crate) failglob: bool, // shopt: a glob with no match is an error
+    pub(crate) nocasematch: bool, // shopt: `case` and `[[` match without case
 }
 
 /// One option of `set` (XCU 2.14).
@@ -690,6 +696,8 @@ const OPTS: &[Opt] = &[
     Opt { listed: false, ..opt!("nocaseglob", None, nocaseglob) },
     Opt { listed: false, ..opt!("extglob", None, extglob) },
     Opt { listed: false, ..opt!("globstar", None, globstar) },
+    Opt { listed: false, ..opt!("failglob", None, failglob) },
+    Opt { listed: false, ..opt!("nocasematch", None, nocasematch) },
 ];
 
 impl Options {
@@ -795,6 +803,10 @@ pub(crate) enum Flow {
     /// non-interactive shell exits with this status, also under `command`, which removes only the
     /// special built-in properties (XCU 2.8.1). An interactive shell reads the next command.
     Fatal(u8),
+
+    /// A glob with no match under `failglob`: the rest of the complete command does not run, and
+    /// the shell, also a script, goes on with the next one and status 1 (bash).
+    Discard,
 }
 
 /// The result of running a command: its exit status, or a change of control flow.
@@ -809,6 +821,7 @@ pub(crate) const fn child_status(result: Exec) -> u8 {
             Flow::Exit(status) | Flow::Return(status) | Flow::Error(status) | Flow::Fatal(status),
         ) => status,
         Err(Flow::Break(_) | Flow::Continue(_)) => 0,
+        Err(Flow::Discard) => 1,
     }
 }
 
