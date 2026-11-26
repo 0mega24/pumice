@@ -514,15 +514,31 @@ impl Shell {
     }
 
     /// Makes the variable `name` local to the function that runs, if one does: not set, and exported
-    /// when the hidden one is.
+    /// when the hidden one is. A local of a variable that an assignment before the command set keeps
+    /// its value and export (0038).
     pub(crate) fn make_local(&mut self, name: &[u8]) -> Result<(), Refused> {
         // A read-only local of a caller is hidden by this function's own local, as in bash.
         let caller_local =
             self.frames.iter().any(|f| f.vars.iter().any(|(local, _)| local == name));
-        let Some(frame) = self.frames.iter_mut().rfind(|frame| !frame.temporary) else {
+        let Some(at) = self.frames.iter().rposition(|frame| !frame.temporary) else {
+            return Ok(());
+        };
+        // The scopes above the function's are of assignments before this command. They give up the
+        // variable, so that they put nothing back over the local; the lowest has the oldest value.
+        let mut assigned = None;
+        for scope in self.frames.iter_mut().skip(at + 1).rev() {
+            if let Some(found) = scope.vars.iter().position(|(local, _)| local == name) {
+                assigned = Some(scope.vars.remove(found).1);
+            }
+        }
+        let Some(frame) = self.frames.get_mut(at) else {
             return Ok(());
         };
         if frame.vars.iter().any(|(local, _)| local == name) {
+            return Ok(());
+        }
+        if let Some(hidden) = assigned {
+            frame.vars.push((name.to_vec(), hidden));
             return Ok(());
         }
         let old = self.vars.get(name);
