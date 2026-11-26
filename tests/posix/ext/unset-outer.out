@@ -9,3 +9,6 @@ over over
 global global
 hidden unset
 global unset
+clear unset
+keep clear
+global global

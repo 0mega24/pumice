@@ -9,3 +9,7 @@ over() { local x=over; own2; echo "over $x"; }; own2() { local x=own2; unset x; 
 x=global; over; echo "global $x"
 none() { unset x; }; hidden() { local x=hidden; none; echo "hidden ${x-unset}"; }
 unset x; hidden; echo "global ${x-unset}"
+# `getopts` also removes `OPTARG`, but the local of a caller stays.
+clear() { getopts ab: o -a; echo "clear ${OPTARG-unset}"; OPTARG=clear; }
+keep() { local OPTARG=keep OPTIND=1; clear; echo "keep $OPTARG"; }
+OPTARG=global; keep; echo "global $OPTARG"
