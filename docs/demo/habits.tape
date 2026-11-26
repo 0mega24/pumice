@@ -20,10 +20,12 @@ Type `d=$(mktemp -d) && export PATH="$PWD/target/debug:$PATH" HOME="$d" && cd "$
 Type `printf '%s\n' '. "$PUMICE_BASH_COMPLETION/bash_completion"' "PS1='psh> '" > .pshrc && clear` Enter
 Type "psh" Enter
 Sleep 1500ms
+Type "clear" Enter
+Sleep 500ms
 Show
 
-# bash: arrays, [[ =~ ]] with BASH_REMATCH, and a parameter replace.
-Type `v=(1.2.3 2.0.1); [[ ${v[0]} =~ ^([0-9]+)\. ]] && echo "major ${BASH_REMATCH[1]}, ${v[1]//./-}"` Sleep 400ms Enter Sleep 1500ms
+# bash: an array, [[ =~ ]] with BASH_REMATCH, and a replace in an expansion.
+Type `v=(1.2.3 2.0.1); [[ ${v[1]} =~ ^([0-9]+) ]] && echo ${BASH_REMATCH[1]} ${v[0]//./-}` Sleep 400ms Enter Sleep 1500ms
 
 # zsh: a recursive glob with qualifiers: plain files, newest first, the first three.
 Type `print -l **/*.rs(.om[1,3])` Sleep 400ms Enter Sleep 1500ms
