@@ -97,3 +97,25 @@ turns off has a suite case for the off state.
 | K3b bash-completion | What bash-completion 2.16 needs more (`FUNCNAME`, `COMP_WORDBREAKS`); it loads unmodified and completes. | `make compat`, pty test | K3a |
 
 Not in M4: `coproc`, `select`, zsh modules, `zle` widgets.
+
+## M5 slices
+
+One slice at a time, each about 250 source lines, in this order. A slice that adds a crate writes its decision record first, and the
+user approves the crate. Each slice fills its Proof cell in docs/v1-checklist.md.
+
+| Slice | Scope | Proof | Decision |
+|---|---|---|---|
+| 0 Flake | psh-9tm: the `plugin_git_rows` timeout in CI. | CI green three times | |
+| A1 Agent core | `--agent`: no startup files and no plugins, `errexit`, `nounset`, `pipefail`; `--json-errors` (kinds `parse`, `exec`, `status`); `--clean-env` and `--env NAME`. | checklist: defaults, JSON errors; `--clean-env` | 0012 |
+| A2 Trace | `--trace FILE` and `--trace-fd N`: one JSON line for each command. | checklist: trace | 0012 |
+| A3a Timeouts and rlimits | `--timeout` and `--cmd-timeout` (`SIGTERM` to the process group, `SIGKILL` after 2 s, status 124, kind `timeout`); `--rlimit cpu=N,as=N,nofile=N`. | checklist: limits | 0012 |
+| A3b Output cap | `--max-output BYTES` for each command: the output is cut, a marker line is added, kind `limit`. | checklist: limits | 0012 |
+| G1 Footgun guard | Refuse deterministic destructive patterns (psh-0tq.3): fork bomb, `rm -r` of `/` and its forms, `chmod`/`chown -R` of `/`, writes to a block device, `rm -rf "$v"/` with `v` empty; an override. | a refusal test for each rule | 0040 (modes, override) |
+| R1 Policy | `--restricted`; the policy files with the ownership checks; profile selection (`--profile`, `rpsh-NAME`, `match`, else refuse); `set +r` is an error. | checklist: ownership, selection order | 0002, 0013; 0041 (TOML crate) |
+| R2a Forbidden constructs | Refuse functions, aliases, Lua, `exec`, `eval`, `source`, subshells, command substitution, redirections without listed paths, `cd` outside `paths.read`, changes to `PATH`, `ENV`, `SHELL`, `BASH_ENV`, `LD_*`, `IFS`, and `hash -p` (psh-z9v). | checklist: each forbidden action is refused | 0013 |
+| R2b Allowlist, ssh, syslog | Commands by absolute path and argument patterns; `env` keep and set; `SSH_ORIGINAL_COMMAND` as plain words; a syslog line for each command (profile, user, argv). | checklist: forbidden actions, `SSH_ORIGINAL_COMMAND`, syslog | 0013 |
+| R3a Landlock | File access only inside `paths`; `required` on a kernel without Landlock refuses to start. | checklist: layers (Landlock) | 0013; 0042 (`landlock` crate) |
+| R3b seccomp and namespaces | The `default` deny list; `net = false` and `tmp = "private"` through user, network and mount namespaces. | checklist: layers | 0013; 0043 (seccomp crate) |
+| X Close | The M5 exit check, the Rust line count, README. | all M5 lines | |
+
+Not in M5: the IPC socket and `|>` (M6), packaging of the policy files (M7, 0018).
