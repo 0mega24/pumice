@@ -96,4 +96,4 @@ turns off has a suite case for the off state.
 | K3a extglob | `shopt -s extglob` (0036): patterns in `[[ ]]`, `case`, globs, `${v#p}` and `compgen -X`. | L2 `extglob-match`, `extglob-files` and `builtin-completion` 036, 037 | K2 |
 | K3b bash-completion | What bash-completion 2.16 needs more (`FUNCNAME`, `COMP_WORDBREAKS`); it loads unmodified and completes. | `make compat`, pty test | K3a |
 
-Not in M4: `coproc`, `mapfile`, `select`, zsh modules, `zle` widgets.
+Not in M4: `coproc`, `select`, zsh modules, `zle` widgets.

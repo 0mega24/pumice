@@ -60,16 +60,17 @@ ships in psh lists the branches.
   <img alt="Configured psh: a completion menu of flags with descriptions, a zoxide jump under a starship prompt, the gco abbreviation and a menu of git branches" src="docs/demo/configured.gif" width="100%">
 </p>
 
+And your habits ([tape](docs/demo/habits.tape)): bash arrays and `[[ =~ ]]`, a zsh glob with qualifiers,
+and the unmodified bash-completion 2.16 in the menu. nvm, asdf, sdkman and the conda hook load as they are.
+
+<p align="center">
+  <img alt="psh running a bash array with a [[ =~ ]] test, a zsh recursive glob with qualifiers, and bash-completion completing ls --col and cd" src="docs/demo/habits.gif" width="100%">
+</p>
+
 ## Where it's going
 
 Mockups of the v1 output, rendered from [docs/demo/mockups.py](docs/demo/mockups.py). psh does not print
 these yet.
-
-**Your habits just work.** POSIX first, with the bash and zsh syntax you already type on top.
-
-<p align="center">
-  <img alt="Mockup: a POSIX for loop, a bash [[ =~ ]] test and a zsh glob qualifier" src="docs/demo/mockup-habits.png" width="100%">
-</p>
 
 **`|` stays a pipe, `|>` gives you tables.** Data commands exist only after `|>`, so `sort` is still
 `/usr/bin/sort` and no script breaks. SQLite runs on any table.
@@ -89,8 +90,8 @@ and seccomp underneath.
 | M1 POSIX core | Runs scripts | done |
 | M2 Interactive base | A prompt, line editor, history, job control | done |
 | M3 Config and extension | Lua config, completions, plugins | done |
-| M4 Extensions | bash and zsh features | next |
-| M5 Agent and restricted | `--agent`, sandboxed profiles | planned |
+| M4 Extensions | bash and zsh features | done |
+| M5 Agent and restricted | `--agent`, sandboxed profiles | next |
 | M6 IPC and data | `psh ctl`, `\|>` and SQL | planned |
 | M7 Packaging | Releases, distro packages, man page | planned |
 
@@ -103,7 +104,7 @@ Measured with `make posix` on every change, not claimed:
 | [yash](https://github.com/magicant/yash) POSIX tests, no job control or `-i` | 4009/4009 (dash: about 96%) |
 | yash POSIX tests with job control or `-i` | 7041/7041 |
 | [smoosh](https://github.com/mgree/smoosh) tests that dash or yash pass | 158/158 |
-| Own tests, by XCU section, recorded from dash | 524/524 |
+| Own tests, by XCU section, recorded from dash | 593/593 |
 
 The [roadmap](docs/roadmap.md) has the plan, and the
 [v1 checklist](docs/v1-checklist.md) lists every feature with the test that proves it.
