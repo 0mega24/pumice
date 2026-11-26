@@ -30,6 +30,31 @@ x=old; set -m; echo m | read x; echo "[$x]"; set +m
 echo m | read x; echo "[$x]"
 shopt -u lastpipe; echo z | read x; echo "[$x]"
 shopt -s lastpipe
+# `pipefail` counts as it is when the pipeline starts.
+false | set -o pipefail; echo $?
+false | set +o pipefail; echo $?
+# `exit`, `return` and a `set -e` failure in the last command leave the other commands running.
+# A fifo holds each of them: a shell that waits for it never ends.
+mkfifo go1 go2 go3 go4 go5 go6 back p
+(read l <go1 | exit 7); echo $?; echo >go1
+(read l <go2 | exit 7; echo no); echo $?; echo >go2
+f() { { read l <go3; echo ran >back; } | return 7; }; f; echo $?; echo >go3; read l <back; echo $l
+(set -e; read l <go4 | false; echo no); echo $?; echo >go4
+# `break`, `continue` and a failure that `set -e` does not test at once wait for them.
+for i in 1 2; do { sleep 0.05; : >w$i; } | continue; done; echo w?
+for i in 3; do { sleep 0.05; : >w$i; } | break; done; echo w?
+(set -e; { sleep 0.05; : >w4; } | { false && true; }; echo no); echo $? w4*
+(set -e; { sleep 0.05; : >w5; } | false || echo caught w5*)
+# A trapped signal runs its action while `read` waits, with the status from before.
+trap 'echo "trap $?"' USR1
+false || { sleep 0.05; kill -s USR1 $$; sleep 0.05; echo z; } | read x; echo "$? $x"
+trap 'return 9' USR1
+f() { { sleep 0.05; kill -s USR1 $$; read l <go5; } | read x; echo no; }
+{ f; echo $?; read y; echo $y; } <in; echo >go5
+# The same without `lastpipe`: the `read` of the script.
+{ sleep 0.05; kill -s USR1 $$; read l <go6; } >p &
+g() { read x <p; echo no; }; g; echo $?; echo >go6
+trap - USR1
 trap 'echo "trap $x"' EXIT
 echo last | { read x; exit 3; }
 echo no
