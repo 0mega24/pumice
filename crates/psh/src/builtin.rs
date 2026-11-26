@@ -269,10 +269,12 @@ impl Builtin {
                 .map_or_else(|flow| flow, Flow::Return)),
             Self::Set | Self::Shopt | Self::Setopt | Self::Unsetopt => {
                 let monitor = sh.options.monitor;
-                let result = match self {
-                    Self::Set => vars::set(sh, src, offset, operands),
-                    Self::Shopt => Ok(shopt::shopt(sh, src, offset, operands)),
-                    _ => Ok(zsh::setopt(sh, src, offset, operands, self == Self::Setopt)),
+                let result = if matches!(self, Self::Set) {
+                    vars::set(sh, src, offset, operands)
+                } else if matches!(self, Self::Shopt) {
+                    Ok(shopt::shopt(sh, src, offset, operands))
+                } else {
+                    Ok(zsh::setopt(sh, src, offset, operands, self == Self::Setopt))
                 };
                 if sh.options.monitor != monitor {
                     jobs::monitor(sh);
