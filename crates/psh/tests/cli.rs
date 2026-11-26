@@ -179,7 +179,7 @@ fn trace_lines() {
         ("--trace /dev/full", "echo a; echo b", "a\nb\n", 0, "line 1: trace: No space left", ""),
         ("", PIPE, "a\nb\n", 0, "trace: Broken pipe", ""),
         ("--trace /no/f", ":", "", 2, "--trace: /no/f: No such file or directory", ""),
-        ("--trace-fd 9", ":", "", 2, "--trace-fd: 9: Bad file descriptor", ""),
+        ("--trace-fd 9", ":", "", 2, "--trace-fd: 9: Bad file number", ""),
         ("--trace-fd x", ":", "", 2, "--trace-fd: x: not a descriptor", ""),
         ("--trace t --trace-fd 1", ":", "", 2, "--trace-fd: only one trace", ""),
     ];

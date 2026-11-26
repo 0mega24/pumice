@@ -10,6 +10,7 @@ use std::path::Path;
 use psh_syntax::{Redirect, RedirectKind, RedirectOp, SimpleItem};
 
 use crate::builtin::test::operand;
+use crate::exec;
 use crate::expand::{expand_body, expand_single};
 use crate::shell::{Exec, Flow, Shell, report};
 use crate::sys::{self, Open};
@@ -351,12 +352,13 @@ fn perform(
     }
 }
 
-/// True when `fd` is a saved copy, of this command (`copies`) or of a command around it, or a pipe of
-/// the prompt or of a helper.
+/// True when `fd` is a saved copy, of this command (`copies`) or of a command around it, a pipe of
+/// the prompt or of a helper, or the trace.
 fn held(sh: &Shell, fd: RawFd, copies: Option<&Saver>) -> bool {
     sh.saved_fds.contains(&fd)
         || sh.prompt.holds(fd)
         || sh.helpers.holds(fd)
+        || exec::TRACE.get().is_some_and(|trace| trace.as_raw_fd() == fd)
         || copies.is_some_and(|copies| copies.holds(fd))
 }
 

@@ -7,12 +7,16 @@ use std::os::fd::{AsRawFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use psh_syntax::{
     AndOr, AndOrOp, ArithmeticFor, Assignment, AssignmentValue, CaseClause, CaseTerminator,
     Command, CompoundCommand, CompoundKind, ForClause, IfClause, List, LoopClause, Pipeline,
     Redirect, SimpleCommand, SimpleItem, Word, WordPart,
 };
+use serde_json::json;
 
 use crate::arith::Number;
 use crate::array::Item;
@@ -25,6 +29,13 @@ use crate::shell::{
     Exec, Flow, Frame, Function, Key, Saved, Shell, Value, child_status, is_name, json_exit, report,
 };
 use crate::{arith, array, brace, lua, redir, script, sys};
+
+/// The file of `--trace` or `--trace-fd` (0012). A global, so that a script with no `#!` that the
+/// shell runs itself writes its lines too.
+pub(crate) static TRACE: OnceLock<File> = OnceLock::new();
+
+/// A trace line could not be written: no more lines follow, so that none joins a part of it.
+static TRACE_FAILED: AtomicBool = AtomicBool::new(false);
 
 /// Runs the and-or lists of `list` in order (XCU 2.9.3).
 pub(crate) fn run_list(sh: &mut Shell, src: &str, list: &List) -> Exec {
@@ -54,6 +65,7 @@ fn run_async(sh: &mut Shell, src: &str, and_or: &AndOr) -> u8 {
                 }
             }
             sh.exec_last = has_lone_end(and_or);
+            sh.async_pid = sys::pid();
             run_and_or(sh, src, and_or)
         })
     });
@@ -689,7 +701,7 @@ fn run_nameless(
 
 /// Runs a simple command (XCU 2.9.1).
 fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
-    let last = std::mem::take(&mut sh.exec_last);
+    let mut last = std::mem::take(&mut sh.exec_last);
     sh.subst_status = 0;
     redir::avoid(sh, &simple.items);
     // Only a command that can read LINENO counts lines, which keeps the run loop linear.
@@ -737,6 +749,8 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         return run_nameless(sh, src, simple.span.start, &assignments, &redirects);
     }
     let redirects = redir::expand(sh, src, &redirects)?;
+    let trace_file = TRACE.get().filter(|_| !TRACE_FAILED.load(Ordering::Relaxed));
+    let mut line = trace_file.map(|file| trace_line(sh, file, &argv));
     // `command exec` is `exec` without the special properties: its redirections stay, and an error
     // does not end the shell.
     let plain_exec = argv.first().is_some_and(|name| name == b"command")
@@ -749,39 +763,73 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     };
     let offset = simple.span.start;
     let builtin = Builtin::find_in(sh, name);
+    if line.is_some() {
+        // Only the process of `$!` becomes its program: each other child waits, for its line.
+        last &= sh.async_pid == sys::pid();
+        let replaces = match builtin {
+            Some(builtin) => builtin == Builtin::Exec && argv.len() > 1,
+            None => last && !sh.functions.contains_key(name) && !sh.commands.contains(name),
+        };
+        // No process is left to write the line after such a command.
+        if replaces && let Some(write) = line.take() {
+            write(src, offset, None);
+        }
+    }
+    let rest = (&assignments[..], &redirects[..]);
+    let result = run_named(sh, src, (builtin, offset), &argv, arrays, rest, (plain_exec, last));
+    if let Some(write) = line {
+        write(src, offset, Some(child_status(result)));
+    }
+    result
+}
+
+/// Runs a simple command with the name `argv[0]`, after the expansion of its words and of the
+/// targets of its redirections.
+fn run_named(
+    sh: &mut Shell,
+    src: &str,
+    (builtin, offset): (Option<Builtin>, usize),
+    argv: &[Vec<u8>],
+    arrays: Vec<(usize, &Assignment, Vec<Item>)>,
+    (assignments, redirects): (&[&Assignment], &[redir::Expanded<'_>]),
+    (plain_exec, last): (bool, bool),
+) -> Exec {
+    let Some(name) = argv.first() else {
+        return Ok(0);
+    };
     if let Some(builtin) = builtin.filter(|builtin| builtin.is_special()) {
         // The assignments before a special built-in stay in the shell (XCU 2.9.1.1), and a
         // redirection error ends the shell. With `exec` the redirections stay in the shell, and
         // the assignments go to the new program.
         if builtin == Builtin::Exec {
-            drop(assign_temporary(sh, src, &assignments)?);
-            trace(sh, src, &assignments, &argv);
-            if let Err(result) = redir::apply(sh, src, &redirects, !plain_exec) {
+            drop(assign_temporary(sh, src, assignments)?);
+            trace(sh, src, assignments, argv);
+            if let Err(result) = redir::apply(sh, src, redirects, !plain_exec) {
                 return result;
             }
-            return builtin.run(sh, src, offset, &argv);
+            return builtin.run(sh, src, offset, argv);
         }
-        assign(sh, src, &assignments)?;
-        trace(sh, src, &assignments, &argv);
-        return redir::with_saved(sh, src, &redirects, true, |sh| {
-            declare(sh, src, (builtin, offset), &argv, arrays)
+        assign(sh, src, assignments)?;
+        trace(sh, src, assignments, argv);
+        return redir::with_saved(sh, src, redirects, true, |sh| {
+            declare(sh, src, (builtin, offset), argv, arrays)
         });
     }
     let function = sh.functions.get(name).map(Rc::clone);
     let lua_command = function.is_none() && builtin.is_none() && sh.commands.contains(name);
     if function.is_some() || lua_command || builtin.is_some() {
         // The redirections happen before the assignments of a function or built-in.
-        return redir::with_saved(sh, src, &redirects, false, |sh| {
+        return redir::with_saved(sh, src, redirects, false, |sh| {
             let getopts = Some(sh.getopts);
-            let saved = assign_temporary(sh, src, &assignments)?;
-            trace(sh, src, &assignments, &argv);
+            let saved = assign_temporary(sh, src, assignments)?;
+            trace(sh, src, assignments, argv);
             // The assignments are a scope around the command (0038). It goes by its place: `exit`
             // leaves the frames of its functions above it.
             let depth = sh.frames.len();
             sh.frames.push(Frame { vars: saved, getopts, temporary: true });
             let result = match (&function, builtin) {
                 (Some(function), _) => call(sh, function, argv.get(1..).unwrap_or_default()),
-                (None, Some(builtin)) => declare(sh, src, (builtin, offset), &argv, arrays),
+                (None, Some(builtin)) => declare(sh, src, (builtin, offset), argv, arrays),
                 // Neither: a command of Lua.
                 (None, None) => lua::command(sh, name, argv.get(1..).unwrap_or_default()),
             };
@@ -790,14 +838,14 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
             result
         });
     }
-    let saved = assign_temporary(sh, src, &assignments)?;
-    trace(sh, src, &assignments, &argv);
-    let program = program(sh, &argv);
-    let result = if auto_cd(sh, &argv, &program) {
+    let saved = assign_temporary(sh, src, assignments)?;
+    trace(sh, src, assignments, argv);
+    let program = program(sh, argv);
+    let result = if auto_cd(sh, argv, &program) {
         let cd = [b"cd".to_vec(), b"--".to_vec(), name.clone()];
-        redir::with_saved(sh, src, &redirects, false, |sh| Builtin::Cd.run(sh, src, offset, &cd))
+        redir::with_saved(sh, src, redirects, false, |sh| Builtin::Cd.run(sh, src, offset, &cd))
     } else {
-        Ok(run_program(sh, src, offset, &program, &redirects, last))
+        Ok(run_program(sh, src, offset, &program, redirects, last))
     };
     restore(sh, saved);
     result
@@ -887,6 +935,34 @@ fn trace(sh: &mut Shell, src: &str, assignments: &[&Assignment], argv: &[Vec<u8>
     line.push(b'\n');
     // A trace line that can not be written has nowhere else to go.
     drop(io::stderr().write_all(&line));
+}
+
+/// Starts the trace line of the command `argv`. Gives the function that writes it to `file`, with
+/// the status of the command; `None` is a command that did not end yet: its status and duration
+/// are 0.
+fn trace_line(
+    sh: &Shell,
+    mut file: &'static File,
+    argv: &[Vec<u8>],
+) -> impl FnOnce(&str, usize, Option<u8>) + use<> {
+    let text = |bytes: &Vec<u8>| String::from_utf8_lossy(bytes).into_owned();
+    let argv: Vec<String> = argv.iter().map(text).collect();
+    let cwd = text(&sh.cwd);
+    let start = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
+    let clock = Instant::now();
+    move |src, offset, status| {
+        let dur = status.map_or(0, |_| clock.elapsed().as_millis());
+        let line = json!({"type": "cmd", "argv": argv, "cwd": cwd, "start": start, "dur_ms": dur,
+            "status": status.unwrap_or(0)});
+        // One write, so that the lines of the commands of a pipeline do not mix. A reader that is
+        // gone must not end the shell.
+        let line = format!("{line}\n");
+        let written = sys::ignoring(sys::SIGPIPE, || file.write_all(line.as_bytes()));
+        if let Err(err) = written {
+            TRACE_FAILED.store(true, Ordering::Relaxed);
+            report(src, offset, format_args!("trace: {}", sys::error_text(&err)));
+        }
+    }
 }
 
 /// The value of the variable `name` (`PS1`, `PS2`, `PS4`, `ENV`), expanded as in a here-document.
