@@ -24,10 +24,12 @@ enum Item {
     /// `*`.
     Star,
 
-    /// A bracket expression: inclusive byte ranges, and whether `!` or `^` reversed them.
+    /// A bracket expression: inclusive byte ranges, apart from them the ranges of its character
+    /// classes, which never fold (bash), and whether `!` or `^` reversed the set.
     Set {
         negate: bool,
         ranges: Vec<(u8, u8)>,
+        classes: Vec<(u8, u8)>,
     },
 
     /// An extended pattern: the `?`, `*`, `+`, `@` or `!` before its `(`, and its alternatives.
@@ -50,18 +52,19 @@ impl Item {
     /// True when the single byte `c` matches, also as the other case of its letter when `fold`.
     /// `Star` and `Group` are handled by the caller.
     fn accepts(&self, c: u8, fold: bool) -> bool {
+        let within = |ranges: &[(u8, u8)], byte| {
+            ranges.iter().any(|&(low, high)| low <= byte && byte <= high)
+        };
         let is = |byte: u8| match self {
             Self::Byte(b) => *b == byte,
             Self::Any => true,
             Self::Star | Self::Group { .. } => false,
-            Self::Set { ranges, .. } => {
-                ranges.iter().any(|&(low, high)| low <= byte && byte <= high)
-            }
+            Self::Set { ranges, .. } => within(ranges, byte),
         };
         // The set folds before it is negated.
         let found = is(c) || fold && is(swap_case(c));
         match self {
-            Self::Set { negate, .. } => found != *negate,
+            Self::Set { negate, classes, .. } => (found || within(classes, c)) != *negate,
             Self::Byte(_) | Self::Any | Self::Star | Self::Group { .. } => found,
         }
     }
@@ -378,14 +381,14 @@ fn parse_set(chars: &[(u8, bool)]) -> Option<(Item, usize)> {
         i += 1;
     }
     let first = i;
-    let mut ranges = Vec::new();
+    let (mut ranges, mut classes) = (Vec::new(), Vec::new());
     loop {
         let &(byte, special) = chars.get(i)?;
         if byte == b']' && special && i > first {
-            return Some((Item::Set { negate, ranges }, i + 1));
+            return Some((Item::Set { negate, ranges, classes }, i + 1));
         }
         if let Some((class, used)) = class(chars.get(i..)?) {
-            ranges.extend_from_slice(class);
+            classes.extend_from_slice(class);
             i += used;
             continue;
         }

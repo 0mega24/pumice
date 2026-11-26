@@ -261,6 +261,13 @@ fn values<'a>(sh: &'a Shell, param: &Parameter, key: Option<&Key>) -> Vec<Cow<'a
     if !is_list(param) && !array {
         return key.and_then(|key| sh.element(name, key)).map(Cow::from).into_iter().collect();
     }
+    if let Some(items) = sh.call_items(name) {
+        let items = items.map(Cow::from);
+        if matches!(param.modifier, Modifier::Keys) {
+            return (0..items.count()).map(|i| Cow::from(i.to_string().into_bytes())).collect();
+        }
+        return items.collect();
+    }
     let Some(value) = sh.vars.get(name).and_then(|var| var.value.as_ref()) else {
         return Vec::new();
     };
@@ -546,6 +553,7 @@ fn slice(
     let positional = is_list(param) && param.subscript.is_none();
     let indexes: Vec<usize> = match sh.vars.get(param.name.as_bytes()).map(|var| &var.value) {
         Some(Some(Value::Indexed(items))) if list => items.keys().copied().collect(),
+        _ if sh.call_items(param.name.as_bytes()).is_some() => (0..found.len()).collect(),
         // As in bash, the first item of an associative array is also at 0.
         _ => (usize::from(list && !positional)..).take(found.len()).collect(),
     };

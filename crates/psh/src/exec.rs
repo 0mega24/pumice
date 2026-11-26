@@ -21,7 +21,7 @@ use crate::expand::{Mode, expand, expand_assignment, expand_body, expand_single}
 use crate::field::Field;
 use crate::pattern::Pattern;
 use crate::shell::{
-    Exec, Flow, Frame, Function, Saved, Shell, Value, child_status, is_name, report,
+    Exec, Flow, Frame, Function, Key, Saved, Shell, Value, child_status, is_name, report,
 };
 use crate::{arith, array, brace, lua, redir, script, sys};
 
@@ -250,7 +250,18 @@ fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
             if sh.options.hashall {
                 hash_commands(sh, &definition.body);
             }
-            let function = Function { body: (*definition.body).clone(), src: shared_src(sh, src) };
+            // With no script and no sourced file, bash gives `main` or `$0`.
+            let file = match sh.calls.last() {
+                Some((_, file)) => Rc::clone(file),
+                None if sh.options.interactive => Rc::from(&b"main"[..]),
+                None => Rc::from(&*sh.name),
+            };
+            let function = Function {
+                body: (*definition.body).clone(),
+                src: shared_src(sh, src),
+                name: Rc::from(name),
+                file,
+            };
             drop(sh.functions.insert(name.to_vec(), Rc::new(function)));
             Ok(0)
         }
@@ -320,9 +331,11 @@ pub(crate) fn call(sh: &mut Shell, function: &Function, args: &[Vec<u8>]) -> Exe
     // trap status when a test needs it.
     let trap_status = sh.trap_status.take();
     sh.frames.push(Frame::default());
+    sh.calls.push((Rc::clone(&function.name), Rc::clone(&function.file)));
     let result = run_compound(sh, &function.src, &function.body);
-    // The EXIT trap sees the locals of the functions that `exit` ends.
+    // The EXIT trap sees the locals and the calls of the functions that `exit` ends.
     if !matches!(result, Err(Flow::Exit(_))) {
+        drop(sh.calls.pop());
         let Frame { vars, getopts } = sh.frames.pop().unwrap_or_default();
         restore(sh, vars);
         sh.getopts = getopts.unwrap_or(sh.getopts);
@@ -404,28 +417,35 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
     }
 }
 
-/// Runs the body of the first item with a pattern that matches the subject, and with `;&` the
-/// bodies after it. The patterns expand in order and only up to the match (XCU 2.9.4.3).
+/// Runs the body of the first item with a pattern that matches the subject, with `;&` the bodies
+/// after it, and with `;;&` goes on with the tests. The patterns expand in order and only up to a
+/// match (XCU 2.9.4.3).
 fn run_case(sh: &mut Shell, src: &str, clause: &CaseClause) -> Exec {
     let subject = expand_single(sh, src, &clause.subject)?;
     let text = subject.parts().0;
-    let mut start = None;
-    'items: for (index, item) in clause.items.iter().enumerate() {
+    let (mut status, mut falls) = (0, false);
+    for item in &clause.items {
+        let mut found = falls;
         for word in &item.patterns {
-            let pattern = expand_single(sh, src, word)?;
-            if Pattern::new(&pattern, &sh.options).matches(text) {
-                start = Some(index);
-                break 'items;
+            if found {
+                break;
             }
+            let pattern = expand_single(sh, src, word)?;
+            let fold = sh.options.nocasematch && !sh.options.posix;
+            found = Pattern::new(&pattern, &sh.options).folded(fold).matches(text);
         }
-    }
-    let mut status = 0;
-    for item in clause.items.iter().skip(start.unwrap_or(clause.items.len())) {
-        if let Some(body) = &item.body {
-            status = run_list(sh, src, body)?;
+        if !found {
+            continue;
         }
-        if item.terminator != Some(CaseTerminator::FallThrough) {
-            break;
+        // A matched item with no commands gives 0 (bash).
+        status = match &item.body {
+            Some(body) => run_list(sh, src, body)?,
+            None => 0,
+        };
+        match item.terminator {
+            Some(CaseTerminator::FallThrough) => falls = true,
+            Some(CaseTerminator::Continue) => falls = false,
+            Some(CaseTerminator::Break) | None => break,
         }
     }
     Ok(status)
@@ -883,10 +903,10 @@ fn assign_temporary(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> R
         let name = assignment.name.as_bytes();
         let value = expand_assignment(sh, src, word)?.into_bytes();
         let old = sh.vars.get(name).cloned();
-        // An array is hidden, not changed.
-        let first = sh.var(name).map(<[u8]>::to_vec);
+        // An array is hidden, not changed. Only the stored value: a computed one is never stored.
         if let Some(var) = sh.vars.get_mut(name).filter(|var| !var.readonly) {
-            var.value = first.map(Value::Scalar);
+            let first = var.value.as_ref().and_then(|stored| stored.get(&Key::Index(0)));
+            var.value = first.map(|first| Value::Scalar(first.to_vec()));
         }
         if let Err(err) = sh.set_element(name, None, assignment.append, value) {
             sh.restore_var(name.to_vec(), old);

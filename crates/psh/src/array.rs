@@ -6,7 +6,7 @@ use crate::arith::{self, BAD_SUBSCRIPT, NOT_SET, Num};
 use crate::brace;
 use crate::expand::{Mode, expand_assignment, expand_operand};
 use crate::param::is_plain;
-use crate::shell::{Flow, Key, Refused, Shell, Value, report};
+use crate::shell::{Flow, Key, Refused, Shell, Value, is_name, report};
 
 /// An expanded item of an array literal, or the value of another assignment.
 pub(crate) struct Item {
@@ -170,6 +170,14 @@ pub(crate) fn data_subscript(sh: &mut Shell, text: &[u8], live: bool) -> Num<(Ve
     Ok((key, len))
 }
 
+/// The name and the rest after `[` of `text`, or `None` when it is not of the form
+/// `name[subscript]`.
+pub(crate) fn split_element(text: &[u8]) -> Option<(&str, &str)> {
+    let (name, subscript) = std::str::from_utf8(text).ok()?.split_once('[')?;
+    let (_, len) = psh_syntax::parse_subscript(subscript)?;
+    (is_name(name.as_bytes()) && len == subscript.len()).then_some((name, subscript))
+}
+
 /// The element that `text`, data of the form `name[subscript]`, gives; `None` as for [`key`].
 pub(crate) fn data_key(
     sh: &mut Shell,
@@ -187,6 +195,9 @@ pub(crate) fn data_key(
 
 /// The index after the last element of `name`, or `None` for an associative array.
 fn length(sh: &Shell, name: &[u8]) -> Option<usize> {
+    if let Some(items) = sh.call_items(name) {
+        return Some(items.count());
+    }
     match sh.vars.get(name).and_then(|var| var.value.as_ref()) {
         Some(Value::Assoc(_)) => None,
         Some(Value::Indexed(items)) => Some(items.last_key_value().map_or(0, |(last, _)| last + 1)),

@@ -11,6 +11,10 @@ const TREES: &[(&str, &str)] = &[
         "{ a; } | (b) && if c; then d; fi || ! while e; do f; done &",
         "(& (|| (&& (| (brace [a]) (sub [b])) (if [c] [d])) (! (while [e] [f]))))",
     ),
+    (
+        "case x in a) b;;& c) ;;\\\n& d) e\n;;& esac",
+        "(case x ((a) [b] ;;&) ((c) ;;&) ((d) [e] ;;&))",
+    ),
     ("((i++ < (2))) >f", r#"(arith "i++ < (2)" (> f))"#),
     ("(\\\n(1)\\\n)", r#"(arith "1")"#),
     ("((a); (b))", "(sub (; (sub [a]) (sub [b])))"),
@@ -72,6 +76,8 @@ const ERRORS: &[(&str, &str)] = &[
     ("case x", "! 1:7 Incomplete expected `in`, found end of input"),
     ("case x in", "! 1:10 Incomplete expected a pattern, found end of input"),
     ("case x in a)", "! 1:13 Incomplete expected `esac`, found end of input"),
+    ("case x in a) ;;&", "! 1:17 Incomplete expected a pattern, found end of input"),
+    ("a ;;& b", "! 1:3 Unexpected expected a newline or `;`, found `;;&`"),
     ("((1", "! 1:1 Incomplete unterminated arithmetic expansion"),
     ("((1)", "! 1:1 Incomplete unterminated arithmetic expansion"),
     ("for ((1;2)) do", "! 1:5 Unexpected expected `((init; condition; step))`"),
@@ -95,4 +101,12 @@ const ERRORS: &[(&str, &str)] = &[
 #[test]
 fn errors() {
     check(show, ERRORS);
+}
+
+#[test]
+fn posix_has_no_test_next_terminator() {
+    for (posix, errors) in [(false, 0), (true, 1)] {
+        let next = psh_syntax::parse_next("case a in a) ;;& esac", 0, posix, &|_, _, _| false);
+        assert_eq!(next.errors.len(), errors, "posix={posix}");
+    }
 }

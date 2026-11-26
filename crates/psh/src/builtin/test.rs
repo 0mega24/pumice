@@ -268,9 +268,12 @@ pub(crate) fn conditional(
     let left = operand(sh, src, left)?.into_bytes();
     let right = operand(sh, src, right)?;
     match op {
-        "==" | "=" | "!=" => Ok(Pattern::test(&right).matches(&left) == (op != "!=")),
+        "==" | "=" | "!=" => {
+            let pattern = Pattern::test(&right).folded(sh.options.nocasematch);
+            Ok(pattern.matches(&left) == (op != "!="))
+        }
         "=~" => {
-            let found = sys::regex_match(&regex(&right), &left);
+            let found = sys::regex_match(&regex(&right), &left, sh.options.nocasematch);
             let found = found.ok_or_else(|| fail("bad regular expression"))?;
             let matched = !found.is_empty();
             let name = b"BASH_REMATCH";

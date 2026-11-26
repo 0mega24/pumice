@@ -43,6 +43,15 @@ fn statuses_and_messages() {
         ("true\n)", "", 2, "psh: line 2: syntax error: "),
         // A function keeps the text it was defined in, here the backquote, for its line numbers.
         ("f() { :; }\nx=`\n\ng() { exit x; }; g`", "", 2, "psh: line 3: exit: x: bad number\n"),
+        // A suite case runs a script file: no `main` without one, and `$0` names its functions.
+        (
+            "f() { echo \"${FUNCNAME[@]} ${#BASH_SOURCE[@]} ${BASH_SOURCE##*/}\"; }; f",
+            "f 1 psh\n",
+            0,
+            "",
+        ),
+        // A name with a fixed value, which bash can change (0037).
+        ("shopt -u progcomp; echo $?", "1\n", 0, "shopt: progcomp: cannot change"),
     ];
     check_rows(&[], rows);
 }

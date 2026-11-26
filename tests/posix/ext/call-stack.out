@@ -1,0 +1,35 @@
+top [u] [] 0 [call-stack.sh] 1
+f [f] [k] 3 [f k main] [f] [f k main]
+[f] [0 1 2] [k main] 1  main none
+dbracket
+arith
+0
+sub f
+subshell f k main
+lib [] 0 [lib.sh call-stack.sh]
+h [h source main] [lib.sh lib.sh call-stack.sh]
+3
+h [h main] [lib.sh call-stack.sh]
+0
+inner [lib.sh call-stack.sh]
+5 [] 1
+0 [u]
+0 a
+a main
+0 call-stack.sh
+trap [t main] [call-stack.sh call-stack.sh]
+trap [] [call-stack.sh]
+exit [x main]
+call-stack.sh
+q
+unbound
+1 call-stack.sh
+0
+[u]
+mine
+unset|unset
+unset|unset
+unset|unset
+unset|unset
+mine|unset
+0
