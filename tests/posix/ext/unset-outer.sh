@@ -13,7 +13,7 @@ unset x; hidden; echo "global ${x-unset}"
 clear() { getopts ab: o -a; echo "clear ${OPTARG-unset}"; OPTARG=clear; }
 keep() { local OPTARG=keep OPTIND=1; clear; echo "keep $OPTARG"; }
 OPTARG=global; keep; echo "global $OPTARG"
-# A temporary assignment is a scope between the caller and the function that it calls.
+# The assignments before a command are a scope between the caller and the function that it calls.
 inner() { unset x; echo "inner:$x"; x=changed; }
 temps() { local x=local; x=temp inner; echo "temps:$x"; }; x=global; temps; echo "global:$x"
 x=global; x=temp inner; echo "global:$x"

@@ -151,14 +151,26 @@ pub(super) fn mapfile(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]
     if let Err(err) = sh.make_array(array, false) {
         return fail(format_args!("{shown}: {err}"));
     }
-    let input = match &copy {
-        Some(copy) => read_lines(copy, delim, count, skip),
-        None => read_lines(std::io::stdin(), delim, count, skip),
+    let stdin = std::io::stdin();
+    let source = copy.as_ref().map_or_else(|| stdin.as_fd(), AsFd::as_fd);
+    // All of the input, or with a `count` the bytes to the end of the last line that is needed,
+    // read one at a time so that the rest stays for the next command.
+    let (mut input, mut buf) = (Vec::new(), [0_u8; 4096]);
+    let (size, mut left) = match count {
+        0 => (buf.len(), usize::MAX),
+        count => (1, count.saturating_add(skip)),
     };
-    let input = match input {
-        Ok(input) => input,
-        Err(err) => return fail(format_args!("{}", sys::error_text(&err))),
-    };
+    while left > 0 {
+        let chunk = buf.get_mut(..size).unwrap_or_default();
+        let read = match sys::read_fd(source, chunk) {
+            Ok(0) => break,
+            Ok(read) => read,
+            Err(err) => return fail(format_args!("{}", sys::error_text(&err))),
+        };
+        let chunk = chunk.get(..read).unwrap_or_default();
+        input.extend_from_slice(chunk);
+        left -= usize::from(count > 0 && chunk == [delim]);
+    }
     for (at, line) in input.split_inclusive(|&b| b == delim).skip(skip).enumerate() {
         let line = line.strip_suffix(&[delim]).filter(|_| trim).unwrap_or(line);
         // A NUL ends a value, as in bash.
@@ -168,27 +180,6 @@ pub(super) fn mapfile(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]
         }
     }
     0
-}
-
-/// The input of `mapfile`: all of it, or with a `count` the bytes to the end of the last line that
-/// is needed, read one at a time so that the rest stays.
-fn read_lines(fd: impl AsFd, delim: u8, count: usize, skip: usize) -> std::io::Result<Vec<u8>> {
-    let (mut input, mut buf) = (Vec::new(), [0_u8; 4096]);
-    let (size, mut left) = match count {
-        0 => (buf.len(), usize::MAX),
-        count => (1, count.saturating_add(skip)),
-    };
-    while left > 0 {
-        let chunk = buf.get_mut(..size).unwrap_or_default();
-        let read = sys::read_fd(&fd, chunk)?;
-        if read == 0 {
-            break;
-        }
-        let chunk = chunk.get(..read).unwrap_or_default();
-        input.extend_from_slice(chunk);
-        left -= usize::from(count > 0 && chunk == [delim]);
-    }
-    Ok(input)
 }
 
 /// Reads one line, a byte at a time, so that the bytes after it stay for the next command. With

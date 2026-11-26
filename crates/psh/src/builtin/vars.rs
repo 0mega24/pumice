@@ -228,20 +228,26 @@ pub(super) fn unset(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
             }
             sh.plain_funcname |= name == b"FUNCNAME";
         }
-        // The innermost function with a local of this name, and how many calls are above it.
-        let local = sh.frames.iter_mut().rev().enumerate().find_map(|(above, frame)| {
-            let at = frame.vars.iter().position(|(local, _)| local == name)?;
-            Some((above, at, frame))
+        // The innermost scope with a local of this name; `called` when a function runs above it.
+        let mut called = false;
+        let local = sh.frames.iter_mut().rev().find_map(|frame| {
+            let at = frame.vars.iter().position(|(local, _)| local == name);
+            called |= at.is_none() && !frame.temporary;
+            Some((at?, frame))
         });
         let writable = !sh.vars.get(name).is_some_and(|var| var.readonly);
         if functions {
             drop(sh.functions.remove(name));
         } else if !sh.options.posix
             && writable
-            && let Some((1.., at, frame)) = local
+            && called
+            && let Some((at, frame)) = local
         {
             // A local of a caller goes away, and the variable that it hid is seen again (0038).
             let (key, hidden) = frame.vars.remove(at);
+            if key == b"OPTIND" {
+                sh.getopts = frame.getopts.take().unwrap_or(sh.getopts);
+            }
             sh.restore_var(key, hidden);
         } else if sh.unset_var(name).is_err() {
             let name = String::from_utf8_lossy(name);

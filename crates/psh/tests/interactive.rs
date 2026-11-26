@@ -1075,7 +1075,9 @@ const PROMPT_COMMAND_ROWS: &[Row] = &[
 const COMPLETION_ROWS: &[Row] = &[
     // bash-completion 2.16, unmodified, completes through its loader (0019).
     (
-        "psh.run([[. \"$PUMICE_BASH_COMPLETION/bash_completion\"]])",
+        "psh.run([[BASH_COMPLETION_COMPAT_DIR=$PUMICE_BASH_COMPLETION/bash_completion.d\n\
+         unset BASH_COMPLETION_USER_DIR BASH_COMPLETION_USER_FILE\n\
+         . \"$PUMICE_BASH_COMPLETION/bash_completion\"]])",
         &[("", "$ "), ("ls --col\t", "ls --color"), ("\x15", "\x1b[J")],
         0,
     ),

@@ -14,7 +14,7 @@ yash_bin=$(command -v yash) || { echo "record.sh: yash not found" >&2; exit 2; }
 zsh_bin=$(command -v zsh) || { echo "record.sh: zsh not found" >&2; exit 2; }
 bash_bin=$(command -v bash) || { echo "record.sh: bash not found" >&2; exit 2; }
 # The bash of the dev shell has no programmable completion: the cases of bash-completion need one.
-full_bash=${PUMICE_BASH:-/run/current-system/sw/bin/bash}
+full_bash=$(command -v -- "${PUMICE_BASH:-/run/current-system/sw/bin/bash}") || { echo "record.sh: bash with completion not found: set PUMICE_BASH" >&2; exit 2; }
 
 for src in "$here"/*/*.sh "$here"/../l3/*/*.sh "$here"/../compat/*/*.sh; do
     [ -f "$src" ] || continue

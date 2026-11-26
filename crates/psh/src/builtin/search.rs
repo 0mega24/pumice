@@ -107,30 +107,23 @@ pub(super) fn type_(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
         return 2;
     };
     let all = letters.contains(&b'a');
-    let (text, status) = match letters.iter().rev().find(|&&letter| letter != b'a') {
-        Some(&last) => short(sh, names, (all, letters.contains(&b'P')), last == b't'),
-        None => describe(sh, names, (true, all), false),
+    // The last of `-t`, `-p` and `-P` says what is written.
+    let Some(&last) = letters.iter().rev().find(|&&letter| letter != b'a') else {
+        let (text, status) = describe(sh, names, (true, all), false);
+        return status.max(write_out(src, offset, "type", &text));
     };
-    status.max(write_out(src, offset, "type", &text))
-}
-
-/// The lines of `type -t` (`kind`), else of `-p` and `-P` (`force`).
-fn short(
-    sh: &mut Shell,
-    names: &[Vec<u8>],
-    (all, force): (bool, bool),
-    kind: bool,
-) -> (Vec<u8>, u8) {
+    let (kind, force) = (last == b't', letters.contains(&b'P'));
     let mut out = Vec::new();
     let mut status = 0;
     for name in names {
         let mut found = lookup(sh, name, false, all);
         let mut missing = found.is_empty();
         if force || !kind {
-            // `-p` says nothing for a name that is read as something else. The list of every
-            // definition has the paths, with a name that has a slash as it is given.
-            let search = force || all || matches!(found.first(), Some(Found::Program { .. }));
-            found = if search { lookup(sh, name, false, true) } else { Vec::new() };
+            // `-P` searches `PATH` for every kind of name. `-p` takes the path that `type` takes,
+            // which can be the remembered one; a name with a slash stays as it is given.
+            if force || name.contains(&b'/') {
+                found = lookup(sh, name, false, true);
+            }
             found.retain(|one| matches!(one, Found::Program { .. }));
             missing |= force && found.is_empty();
         }
@@ -150,7 +143,7 @@ fn short(
             out.extend([line, b"\n"].concat());
         }
     }
-    (out, status)
+    status.max(write_out(src, offset, "type", &out))
 }
 
 /// The text of `command -v` (the name, or the path) or of `command -V` and `type` for each of

@@ -11,7 +11,7 @@ use crate::shell::{Shell, Value, Var, is_name, report};
 /// local, unless `-g` is there. `local` is the same, but only in a function.
 pub(super) fn declare(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]) -> u8 {
     let command = String::from_utf8_lossy(argv.first().map_or(&[][..], Vec::as_slice));
-    if command == "local" && sh.frames.is_empty() {
+    if command == "local" && sh.frames.iter().all(|frame| frame.temporary) {
         report(src, offset, "local: only in a function");
         return 1;
     }
@@ -23,7 +23,8 @@ pub(super) fn declare(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
     let functions = names_only || letters.contains(&b'f');
     let mut names = operands.to_vec();
     if operands.is_empty() {
-        let frame = sh.frames.last().filter(|_| command == "local");
+        let function = sh.frames.iter().rfind(|frame| !frame.temporary);
+        let frame = function.filter(|_| command == "local");
         let here =
             |name: &Vec<u8>| frame.is_none_or(|f| f.vars.iter().any(|(local, _)| local == name));
         let vars = sh.vars.iter().filter(|(_, var)| letters.iter().all(|&l| has(var, l)));

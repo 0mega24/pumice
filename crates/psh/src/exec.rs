@@ -336,7 +336,7 @@ pub(crate) fn call(sh: &mut Shell, function: &Function, args: &[Vec<u8>]) -> Exe
     // The EXIT trap sees the locals and the calls of the functions that `exit` ends.
     if !matches!(result, Err(Flow::Exit(_))) {
         drop(sh.calls.pop());
-        let Frame { vars, getopts } = sh.frames.pop().unwrap_or_default();
+        let Frame { vars, getopts, .. } = sh.frames.pop().unwrap_or_default();
         restore(sh, vars);
         sh.getopts = getopts.unwrap_or(sh.getopts);
     }
@@ -721,15 +721,18 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         return redir::with_saved(sh, src, &redirects, false, |sh| {
             let saved = assign_temporary(sh, src, &assignments)?;
             trace(sh, src, &assignments, &argv);
+            // The assignments are a scope around the command (0038). It goes by its place: `exit`
+            // leaves the frames of its functions above it.
+            let depth = sh.frames.len();
+            sh.frames.push(Frame { vars: saved, temporary: true, ..Frame::default() });
             let result = match (&function, builtin) {
                 (Some(function), _) => call(sh, function, argv.get(1..).unwrap_or_default()),
-                (None, _) if lua_command => {
-                    lua::command(sh, name, argv.get(1..).unwrap_or_default())
-                }
                 (None, Some(builtin)) => declare(sh, src, (builtin, offset), &argv, arrays),
-                (None, None) => Ok(0),
+                // Neither: a command of Lua.
+                (None, None) => lua::command(sh, name, argv.get(1..).unwrap_or_default()),
             };
-            restore(sh, saved);
+            let scope = sh.frames.remove(depth);
+            restore(sh, scope.vars);
             result
         });
     }
@@ -915,7 +918,10 @@ fn assign_temporary(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> R
         if let Some(var) = sh.vars.get_mut(name) {
             var.exported = true;
         }
-        saved.push((name.to_vec(), old));
+        // One entry for a name, with what it was before the first assignment.
+        if saved.iter().all(|(seen, _)| seen != name) {
+            saved.push((name.to_vec(), old));
+        }
     }
     Ok(saved)
 }
