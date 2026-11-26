@@ -1,0 +1,11 @@
+0 3
+<after-x>
+<alpha->
+<beta->
+0 3
+<after-sub>
+<alpha-y>
+<beta-y>
+shopt -u lastpipe
+set +o monitor
+set +o noglob

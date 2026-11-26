@@ -1,0 +1,41 @@
+errexit             	off
+noglob              	off
+1
+set +o errexit
+set -o noglob
+1
+0
+1
+0
+set -o errexit
+0
+set +o errexit
+set +o noglob
+1
+noglob              	off
+1
+1
+1
+errexit        	off
+monitor        	off
+noglob         	off
+nounset        	on
+pipefail       	on
+posix          	off
+set +o errexit
+set +o monitor
+set +o noglob
+set +o posix
+set -o nounset
+set -o pipefail
+nounset        	on
+pipefail       	on
+errexit        	off
+monitor        	off
+noglob         	off
+posix          	off
+set -o nounset
+set -o pipefail
+set +o monitor 1
+old
+m

@@ -1,0 +1,41 @@
+[ ]
+0
+shopt -s lastpipe
+[a b]
+2 1 2
+2 q
+1
+0
+0
+1
+y 0
+a 1
+failed
+2
+5
+3
+1 4
+2 5
+c 0
+1
+1
+[old]
+[m]
+[m]
+0
+1
+7
+7
+7
+ran
+1
+w1 w2
+w1 w2 w3
+1 w4
+caught w5
+trap 1
+0 z
+9
+1
+9
+trap last

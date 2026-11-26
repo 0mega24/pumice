@@ -3,15 +3,16 @@
 use std::os::fd::AsFd;
 
 use super::compgen::given;
+use super::trap;
 use crate::field::{Field, Origin};
-use crate::shell::{DEFAULT_IFS, Key, Shell, Value, is_name, report};
+use crate::shell::{DEFAULT_IFS, Exec, Flow, Key, Shell, Value, is_name, report};
 use crate::sys;
 
 /// `read [-r] [-d delim] [-a array] var...`: reads a line from standard input, up to `delim` (the
 /// first byte of it, newline by default), and splits it into the variables, or with `-a` (not in
 /// posix mode, 0035) into the elements of `array`. Gives 1 when the input ends before the
 /// delimiter; the variables are set anyway.
-pub(super) fn read(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
+pub(super) fn read(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     let (mut raw, mut delim, mut names) = (false, b'\n', args);
     let mut array: Option<&[u8]> = None;
     while let Some((arg, tail)) = names.split_first() {
@@ -38,7 +39,7 @@ pub(super) fn read(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
                         let option =
                             format_args!("read: No arg for -{} option", char::from(letter));
                         report(src, offset, option);
-                        return 2;
+                        return Ok(2);
                     };
                     if letter == b'd' {
                         delim = value.first().copied().unwrap_or(0);
@@ -53,25 +54,25 @@ pub(super) fn read(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
                         offset,
                         format_args!("read: Illegal option -{}", char::from(letter)),
                     );
-                    return 2;
+                    return Ok(2);
                 }
             }
         }
     }
     if names.is_empty() && array.is_none() {
         report(src, offset, "read: arg count");
-        return 2;
+        return Ok(2);
     }
     if let Some(bad) = names.iter().map(Vec::as_slice).chain(array).find(|name| !is_name(name)) {
         let bad = String::from_utf8_lossy(bad);
         report(src, offset, format_args!("read: {bad}: bad variable name"));
-        return 2;
+        return Ok(2);
     }
-    let (line, complete) = match read_line(!raw, delim) {
+    let (line, complete) = match read_line(sh, !raw, delim)? {
         Ok(read) => read,
         Err(err) => {
             report(src, offset, format_args!("read: {}", sys::error_text(&err)));
-            return 1;
+            return Ok(1);
         }
     };
     let (bytes, origin) = line.parts();
@@ -80,7 +81,7 @@ pub(super) fn read(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
         if let Some(Value::Assoc(_)) = sh.vars.get(array).and_then(|var| var.value.as_ref()) {
             let name = String::from_utf8_lossy(array);
             report(src, offset, format_args!("read: {name}: not an indexed array"));
-            return 2;
+            return Ok(2);
         }
         let fields = split(bytes, origin, &ifs, usize::MAX);
         let stored = sh.make_array(array, false).and_then(|()| {
@@ -91,18 +92,18 @@ pub(super) fn read(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
         if let Err(err) = stored {
             let name = String::from_utf8_lossy(array);
             report(src, offset, format_args!("read: {name}: {err}"));
-            return 2;
+            return Ok(2);
         }
-        return u8::from(!complete);
+        return Ok(u8::from(!complete));
     }
     for (name, value) in names.iter().zip(split(bytes, origin, &ifs, names.len())) {
         if let Err(err) = sh.set_var(name, value) {
             let name = String::from_utf8_lossy(name);
             report(src, offset, format_args!("read: {name}: {err}"));
-            return 2;
+            return Ok(2);
         }
     }
-    u8::from(!complete)
+    Ok(u8::from(!complete))
 }
 
 /// `mapfile [-t] [-n count] [-s count] [-d delim] [-u fd] [array]`, also `readarray` (bash): the
@@ -184,14 +185,25 @@ pub(super) fn mapfile(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]
 
 /// Reads one line, a byte at a time, so that the bytes after it stay for the next command. With
 /// `escapes` a backslash quotes the next byte, and backslash-newline is removed. Gives the line,
-/// with the quoted bytes marked, and whether `delim` ended it.
-fn read_line(escapes: bool, delim: u8) -> std::io::Result<(Field, bool)> {
+/// with the quoted bytes marked, and whether `delim` ended it. A trap runs when its signal comes,
+/// and its `exit` or `return` ends the read.
+fn read_line(
+    sh: &mut Shell,
+    escapes: bool,
+    delim: u8,
+) -> Result<std::io::Result<(Field, bool)>, Flow> {
     let mut line = Field::default();
     let mut byte = [0_u8; 1];
     let mut quote = false;
     loop {
-        if sys::read_fd(std::io::stdin(), &mut byte)? == 0 {
-            return Ok((line, false));
+        // shortcut: a signal between this check and the system call waits for the next byte, as in
+        // `wait`; use `ppoll` if a script needs it.
+        trap::run_pending(sh)?;
+        match sys::read_once(std::io::stdin(), &mut byte) {
+            Ok(0) => return Ok(Ok((line, false))),
+            Ok(_) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(err) => return Ok(Err(err)),
         }
         match (quote, byte) {
             (true, [b'\n']) => quote = false,
@@ -199,7 +211,7 @@ fn read_line(escapes: bool, delim: u8) -> std::io::Result<(Field, bool)> {
                 line.push(&byte, Origin::Quoted);
                 quote = false;
             }
-            (false, [b]) if b == delim => return Ok((line, true)),
+            (false, [b]) if b == delim => return Ok(Ok((line, true))),
             (false, [b'\\']) if escapes => quote = true,
             (false, _) => line.push(&byte, Origin::Expanded),
         }

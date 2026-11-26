@@ -834,6 +834,11 @@ pub(crate) fn read_fd(fd: impl AsFd, buf: &mut [u8]) -> io::Result<usize> {
     }
 }
 
+/// As [`read_fd`], but a signal that stops the wait gives the error `Interrupted`.
+pub(crate) fn read_once(fd: impl AsFd, buf: &mut [u8]) -> io::Result<usize> {
+    read(fd, buf).map_err(io::Error::from)
+}
+
 /// Writes all of `buf` to descriptor 1. Unlike `io::stdout`, it reports a closed descriptor.
 pub(crate) fn write_stdout(mut buf: &[u8]) -> io::Result<()> {
     while !buf.is_empty() {

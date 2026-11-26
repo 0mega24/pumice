@@ -52,6 +52,8 @@ fn statuses_and_messages() {
         ),
         // A name with a fixed value, which bash can change (0037).
         ("shopt -u progcomp; echo $?", "1\n", 0, "shopt: progcomp: cannot change"),
+        ("shopt -so bogus; echo $?", "1\n", 0, "shopt: bogus: invalid option name"),
+        ("shopt -so debug; echo $?", "1\n", 0, "shopt: debug: cannot change, it is always off"),
     ];
     check_rows(&[], rows);
 }

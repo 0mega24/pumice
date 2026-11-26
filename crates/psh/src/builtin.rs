@@ -263,9 +263,13 @@ impl Builtin {
             Self::Readonly => vars::declare(sh, src, offset, Attribute::Readonly, operands),
             Self::Return => Err(status_operand(sh, src, offset, "return", operands)
                 .map_or_else(|flow| flow, Flow::Return)),
-            Self::Set => {
+            Self::Set | Self::Shopt => {
                 let monitor = sh.options.monitor;
-                let result = vars::set(sh, src, offset, operands);
+                let result = if matches!(self, Self::Set) {
+                    vars::set(sh, src, offset, operands)
+                } else {
+                    Ok(shopt::shopt(sh, src, offset, operands))
+                };
                 if sh.options.monitor != monitor {
                     jobs::monitor(sh);
                 }
@@ -273,7 +277,6 @@ impl Builtin {
             }
             Self::Shift => vars::shift(sh, src, offset, operands),
             Self::Unset => vars::unset(sh, src, offset, operands),
-            Self::Shopt => Ok(shopt::shopt(sh, src, offset, operands)),
             Self::Alias => Ok(alias::alias(sh, src, offset, operands)),
             Self::Unalias => Ok(alias::unalias(sh, src, offset, operands)),
             Self::Cd => cd::cd(sh, src, offset, operands),
@@ -309,7 +312,7 @@ impl Builtin {
             Self::Echo => Ok(printf::echo(src, offset, operands, sh.options.posix)),
             Self::Getopts => Ok(getopts::getopts(sh, src, offset, operands)),
             Self::Printf => printf::printf(sh, src, offset, operands),
-            Self::Read => Ok(read::read(sh, src, offset, operands)),
+            Self::Read => read::read(sh, src, offset, operands),
             Self::Mapfile | Self::Readarray => Ok(read::mapfile(sh, src, offset, operands)),
             Self::Bind => Ok(compgen::bind(src, offset, operands)),
             Self::Let => let_(sh, src, offset, operands),

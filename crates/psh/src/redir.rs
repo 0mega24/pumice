@@ -140,6 +140,31 @@ pub(crate) fn with_saved(
     result
 }
 
+/// Runs `body` with `input` as descriptor 0, and puts descriptor 0 back.
+pub(crate) fn with_input(
+    sh: &mut Shell,
+    src: &str,
+    offset: usize,
+    input: OwnedFd,
+    body: impl FnOnce(&mut Shell) -> Exec,
+) -> Exec {
+    let mut saver = Saver { targets: vec![0], saved: Vec::new() };
+    // When descriptor 0 is closed, `input` can have that number: it moves away before the save.
+    let placed = high(input).and_then(|input| {
+        saver.save(src, offset, 0).map_err(|Failure| io::Error::other("no free descriptor"))?;
+        sys::move_fd(input, 0)
+    });
+    let result = match placed {
+        Ok(()) => holding(sh, &saver, body),
+        Err(err) => {
+            report(src, offset, format_args!("pipe: {err}"));
+            Ok(2)
+        }
+    };
+    saver.restore();
+    result
+}
+
 /// Runs `body` while the script can not name the copies of `saver`.
 fn holding(sh: &mut Shell, saver: &Saver, body: impl FnOnce(&mut Shell) -> Exec) -> Exec {
     let outer = sh.saved_fds.len();
