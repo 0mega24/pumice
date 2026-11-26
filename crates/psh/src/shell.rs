@@ -919,7 +919,7 @@ fn write_report((line, column): (usize, usize), message: impl Display) {
 }
 
 /// The line and the column in bytes, both from 1, of the byte `offset` of `src`.
-fn position(src: &str, offset: usize) -> (usize, usize) {
+pub(crate) fn position(src: &str, offset: usize) -> (usize, usize) {
     let before = src.get(..offset).unwrap_or(src);
     let start = before.rfind('\n').map_or(0, |newline| newline + 1);
     (before.matches('\n').count() + 1, before.len() - start + 1)

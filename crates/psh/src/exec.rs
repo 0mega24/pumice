@@ -134,9 +134,11 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> E
         text.clone_into(&mut sh.job_text);
     }
     let outer = sh.process_fds.len();
+    // The command whose status the pipeline has.
+    let mut source = pipeline.commands.last();
     let result = with_errexit_ignored(sh, ignored, |sh| match pipeline.commands.as_slice() {
         [command] => run_command(sh, src, command),
-        commands => run_children(sh, src, commands),
+        commands => run_children(sh, src, commands, &mut source),
     });
     // The names of process substitutions end with their command.
     sh.process_fds.drain(outer..).for_each(sys::close);
@@ -147,30 +149,27 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> E
     if ignored {
         return Ok(sh.status);
     }
-    let lone = match pipeline.commands.as_slice() {
-        [command] => Some(command),
-        _ => None,
-    };
-    errexit(sh, src, pipeline.span.start, lone, sh.status)
+    errexit(sh, src, source, pipeline.commands.len() == 1, sh.status)
 }
 
-/// Ends the shell when `set -e` is on and `status` is a failure (XCU 2.8.1). `lone` is the command
-/// that has the status, `None` for a longer pipeline, and it or the pipeline starts at `offset`.
+/// Ends the shell when `set -e` is on and `status` is a failure (XCU 2.8.1). `command` has the
+/// status, and `lone` is true when the shell checks it alone, not as part of a longer pipeline.
 /// Most compound commands end with the status of a command inside them, which was checked.
-fn errexit(sh: &Shell, src: &str, offset: usize, lone: Option<&Command>, status: u8) -> Exec {
-    let checked = match lone {
-        Some(Command::Compound(compound)) => {
+fn errexit(sh: &Shell, src: &str, command: Option<&Command>, lone: bool, status: u8) -> Exec {
+    let checked = match command {
+        Some(Command::Compound(compound)) if lone => {
             use CompoundKind::{Arithmetic, Subshell, Test};
             matches!(compound.kind, Subshell(_) | Arithmetic(_) | Test(_))
         }
         _ => true,
     };
     if sh.options.errexit && !sh.errexit_ignored && checked && status != 0 {
-        let command = match lone {
+        let text = match command {
             Some(Command::Simple(simple)) => src.get(simple.span.start..simple.span.end),
             _ => None,
         };
-        json_exit(sh, src, offset, command.unwrap_or_default(), status);
+        let offset = command.map_or(0, |c| c.span().start);
+        json_exit(sh, src, offset, text.unwrap_or_default(), status);
         return Err(Flow::Exit(status));
     }
     Ok(status)
@@ -181,7 +180,12 @@ fn errexit(sh: &Shell, src: &str, offset: usize, lone: Option<&Command>, status:
 /// the last command itself when it is a child that has only this pipeline to run (`exec_last`),
 /// and with `lastpipe` and no job control. With `lastpipe`, an `exit`, a `return`, an error or a
 /// `set -e` failure of that command does not wait for the others, as in bash.
-fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> Exec {
+fn run_children<'a>(
+    sh: &mut Shell,
+    src: &str,
+    commands: &'a [Command],
+    source: &mut Option<&'a Command>,
+) -> Exec {
     let own_last = std::mem::take(&mut sh.exec_last);
     let lastpipe = sh.options.lastpipe && !sh.options.posix && !sh.job_control;
     // The last command can change it, for the pipelines after this one.
@@ -260,7 +264,7 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> Exec {
     let mut status = 0;
     if lastpipe {
         let last = commands.last();
-        own_result = own_result.map(|r| r.and_then(|code| errexit(sh, src, offset, last, code)));
+        own_result = own_result.map(|r| r.and_then(|code| errexit(sh, src, last, true, code)));
         if let Some(Err(flow)) = own_result
             && !matches!(flow, Flow::Break(_) | Flow::Continue(_))
         {
@@ -271,9 +275,11 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> Exec {
     }
     let waited = wait_foreground(sh, src, offset, children);
     // A `break` or `continue` in the last command goes on after the children end.
-    for child_status in waited.into_iter().chain(own_result.transpose()?) {
+    let statuses = waited.into_iter().chain(own_result.transpose()?);
+    for (command, child_status) in commands.iter().zip(statuses) {
         if child_status != 0 || !pipefail {
             status = child_status;
+            *source = Some(command);
         }
     }
     Ok(if failed { 2 } else { status })

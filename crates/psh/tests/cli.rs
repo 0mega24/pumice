@@ -16,6 +16,11 @@ type Case = (&'static [&'static str], &'static [u8], &'static str, i32, &'static
 
 #[test]
 fn invocation() {
+    const AGENT_TTY: &str = concat!(
+        r#"{"col":0,"command":"","kind":"exec","line":0,"#,
+        r#""message":"--agent: can not be interactive","status":2,"type":"error"}"#,
+        "\n",
+    );
     let cases: &[Case] = &[
         (&["--version"], b"", VERSION, 0, ""),
         (&["-V"], b"", VERSION, 0, ""),
@@ -61,7 +66,7 @@ fn invocation() {
         (&["-c"], b"", "", 2, "psh: -c: option requires an argument\n"),
         (&["/nonexistent/psh-script"], b"", "", 127, ""),
         (&["--agent"], b"set -o | grep -cE '(errexit|nounset|pipefail) +on'\n", "3\n", 0, ""),
-        (&["--agent", "-i", "-c", ":"], b"", "", 2, "psh: --agent: can not be interactive\n"),
+        (&["--agent", "-i", "-c", ":"], b"", "", 2, AGENT_TTY),
         (&["--env", "A", "-c", ":"], b"", "", 2, "psh: --env: needs --clean-env\n"),
         (&["--clean-env", "--env"], b"", "", 2, "psh: --env: needs a name\n"),
     ];

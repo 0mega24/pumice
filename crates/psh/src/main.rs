@@ -80,11 +80,24 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
         Ok(inv) => inv,
         Err(status) => return status,
     };
-    let kept = |name: &OsStr| {
-        ["PATH", "HOME", "LANG", "TERM"].iter().any(|own| name == *own) || inv.env.contains(&name)
-    };
+    if inv.clean_env {
+        let kept = |name: &OsStr| {
+            ["PATH", "HOME", "LANG", "TERM"].iter().any(|own| name == *own)
+                || inv.env.contains(&name)
+        };
+        // The process loses them too: `temp_dir` and Lua read its environment. A name with `=`
+        // can not be removed, and `remove_var` panics on it.
+        for (name, _) in
+            std::env::vars_os().filter(|(name, _)| !kept(name) && !name.as_bytes().contains(&b'='))
+        {
+            #[expect(unsafe_code, reason = "remove_var() is unsafe with more than one thread")]
+            // SAFETY: this is startup, and the process has a single thread.
+            unsafe {
+                std::env::remove_var(name);
+            }
+        }
+    }
     let environment: Vec<Vec<u8>> = std::env::vars_os()
-        .filter(|(name, _)| !inv.clean_env || kept(name))
         .map(|(name, value)| [name.as_bytes(), b"=", value.as_bytes()].concat())
         .collect();
     // The variables that the shell sets here are not exported by `-a`.
@@ -218,6 +231,12 @@ fn say(line: std::fmt::Arguments<'_>) -> u8 {
 }
 
 fn usage(message: std::fmt::Arguments<'_>) -> u8 {
-    drop(writeln!(io::stderr(), "psh: {message}"));
+    // The flags count wherever they are, also after the argument that is wrong.
+    if std::env::args_os().any(|arg| arg == "--agent" || arg == "--json-errors") {
+        shell::set_json_errors();
+    }
+    if !shell::json_error("exec", (0, 0), "", 2, message) {
+        drop(writeln!(io::stderr(), "psh: {message}"));
+    }
     2
 }
