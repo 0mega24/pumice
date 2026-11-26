@@ -52,6 +52,9 @@ pub(crate) fn expand(sh: &Shell, text: &[u8]) -> Vec<u8> {
     let (user, root) = sys::user();
     let mut out = Vec::new();
     let mut at = 0;
+    // The parameter of each attribute that is on: bold, standout, underline, the foreground and
+    // the background, the order in which zsh writes them again.
+    let mut on: [Option<String>; 5] = Default::default();
     while let Some(&byte) = text.get(at) {
         at += 1;
         if byte != b'%' {
@@ -79,7 +82,17 @@ pub(crate) fn expand(sh: &Shell, text: &[u8]) -> Vec<u8> {
         };
         at += 1;
         let typed = || text.get(start..at).unwrap_or_default().to_vec();
-        let sgr = |n: &str| format!("\x1b[{n}m").into_bytes();
+        // Writes `parameter` for the attribute `slot`, which `stays` on or not. As in zsh, `%B`,
+        // `%b`, `%u` and `%s` then write the others again: `%b` turns all of them off.
+        let mut sgr = |slot: usize, parameter: &str, stays: bool| {
+            if let Some(attribute) = on.get_mut(slot) {
+                *attribute = stays.then(|| parameter.to_owned());
+            }
+            let others = on.iter().enumerate().filter(|&(other, _)| other != slot);
+            let again = others.filter_map(|(_, kept)| kept.as_deref());
+            let all = std::iter::once(parameter).chain(again.filter(|_| b"Bbus".contains(&code)));
+            all.flat_map(|n| format!("\x1b[{n}m").into_bytes()).collect::<Vec<u8>>()
+        };
         let piece = match code {
             // Only the colour escapes take a number.
             _ if number.is_some() && !b"FKfk".contains(&code) => typed(),
@@ -104,16 +117,16 @@ pub(crate) fn expand(sh: &Shell, text: &[u8]) -> Vec<u8> {
                 }
             }
             b'?' => sh.status.to_string().into_bytes(),
-            b'B' => sgr("1"),
-            b'b' => sgr("0"),
-            b'U' => sgr("4"),
-            b'u' => sgr("24"),
-            b'S' => sgr("7"),
-            b's' => sgr("27"),
-            b'f' => sgr("39"),
-            b'k' => sgr("49"),
+            b'B' => sgr(0, "1", true),
+            b'b' => sgr(0, "0", false),
+            b'S' => sgr(1, "7", true),
+            b's' => sgr(1, "27", false),
+            b'U' => sgr(2, "4", true),
+            b'u' => sgr(2, "24", false),
+            b'f' => sgr(3, "39", false),
+            b'k' => sgr(4, "49", false),
             b'F' | b'K' => {
-                let base = if code == b'F' { 30 } else { 40 };
+                let (slot, base) = if code == b'F' { (3, 30) } else { (4, 40) };
                 match text.get(at..).and_then(|rest| rest.strip_prefix(b"{")) {
                     // shortcut: no `#rrggbb`, when a prompt needs true colour.
                     Some(spec) if spec.starts_with(b"#") => typed(),
@@ -121,11 +134,15 @@ pub(crate) fn expand(sh: &Shell, text: &[u8]) -> Vec<u8> {
                         let (n, length) = colour_number(spec);
                         let close = spec.iter().position(|&b| b == b'}');
                         at += 1 + close.map_or(length, |end| end + 1);
-                        sgr(&colour(n, base))
+                        sgr(slot, &colour(n, base), u8::try_from(n).is_ok())
                     }
                     None => match number.unwrap_or(0) {
-                        ..0 => Vec::new(),
-                        n => sgr(&colour(n, base)),
+                        // zsh writes nothing, and the colour is no longer one to write again.
+                        ..0 => {
+                            sgr(slot, "", false);
+                            Vec::new()
+                        }
+                        n => sgr(slot, &colour(n, base), u8::try_from(n).is_ok()),
                     },
                 }
             }
