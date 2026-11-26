@@ -254,9 +254,9 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> export PATH="$PWD/target/debug:$PATH" && mkdir -p /tmp/psh-m4-bashv
-ars && cd /tmp/psh-m4-bashvars && echo 'where() { echo "${BASH_SOURCE
-[@]}"; }' > lib.sh && clear
+> export PATH="$PWD/target/debug:$PATH" && d=$(mktemp -d) && cd "$d"
+&& echo 'where() { echo "${BASH_SOURCE[@]}"; }' > lib.sh && clear
+
 
 
 
@@ -699,8 +699,8 @@ starts with a
 psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
 f g
 psh> . ./lib.sh; where
-
-
+./lib.sh
+psh>
 
 
 
@@ -887,8 +887,8 @@ psh> . ./lib.sh; where
 psh> printf -v q %q "it's a file"; echo "$q"
 it\'s\ a\ file
 psh> shopt -s failglob nocasematch; [[ ABC == abc ]] && echo same
-same
-psh>
+
+
 
 
 
@@ -1075,8 +1075,8 @@ same
 psh> echo *.none
 psh: line 7: no match: *.none
 psh> shopt -u progcomp
-psh: line 8: shopt: progcomp: cannot change, it is always on
-psh>
+
+
 
 
 
