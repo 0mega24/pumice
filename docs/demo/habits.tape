@@ -16,7 +16,7 @@ Set Theme {"name":"ghostty","background":"#141126","foreground":"#e4dfe9","curso
 Set TypingSpeed 35ms
 
 Hide
-Type `export PATH="$PWD/target/debug:$PATH" HOME="$(mktemp -d)" && cd "$HOME" && mkdir -p src/lex && for f in main lib lex/token lex/span; do touch "src/$f.rs"; sleep 0.05; done` Enter
+Type `d=$(mktemp -d) && export PATH="$PWD/target/debug:$PATH" HOME="$d" && cd "$d" && mkdir -p src/lex && for f in main lib lex/token lex/span; do touch "src/$f.rs"; sleep 0.05; done` Enter
 Type `printf '%s\n' '. "$PUMICE_BASH_COMPLETION/bash_completion"' "PS1='psh> '" > .pshrc && clear` Enter
 Type "psh" Enter
 Sleep 1500ms
@@ -36,4 +36,4 @@ Ctrl+U Sleep 1500ms
 
 Ctrl+D
 Hide
-Type `cd / && rm -rf "${HOME:?}"` Enter
+Type `cd / && rm -rf "${d:?}"` Enter
