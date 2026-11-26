@@ -13,3 +13,9 @@ slow-timeout = { period = "10s", terminate-after = 2, grace-period = "1s" }
 [[profile.default.overrides]]
 filter = "binary(posix)"
 slow-timeout = { period = "10s", terminate-after = 2, grace-period = "1s" }
+
+# The plugin rows run git many times: about 2 s alone, but more than 5 s when the other checks
+# of `make check` load the machine.
+[[profile.default.overrides]]
+filter = "test(=plugin_git_rows)"
+slow-timeout = { period = "10s", terminate-after = 1, grace-period = "1s" }
