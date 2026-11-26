@@ -57,3 +57,11 @@ fn cpu_times_grow_with_work() {
     let [own, _] = cpu_times();
     assert!(own[0] + own[1] > 10_000, "cpu time {own:?}");
 }
+
+#[test]
+fn floats_are_read_and_written_as_c_does() {
+    assert_eq!(parse_float(b" 2.5x"), (2.5, 4, false), "the count has the blank");
+    assert_eq!(format_float(b"+'0", -8, 2, b'e', 2.5), b"+2.50e+00", "a bad flag is dropped");
+    assert_eq!(format_float(b"", -6, -1, b'g', 2.5), b"2.5   ", "a negative width fills right");
+    assert_eq!(format_float(b"", 0, 0, b's', 2.5), b"", "no float conversion");
+}

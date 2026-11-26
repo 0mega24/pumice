@@ -1,0 +1,8 @@
+error: 1.5
+error: .5
+error: 1.
+error: 1e3
+error: x+1
+unset unset
+7 8
+2.50 1e+06

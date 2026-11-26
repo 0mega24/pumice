@@ -1,9 +1,11 @@
 //! `echo` and `printf`, with the output of dash.
 
 use super::{options, write_out};
+use crate::arith;
 use crate::array;
 use crate::param::quote_for_input;
 use crate::shell::{Exec, Shell, Value, is_name, report};
+use crate::sys;
 
 /// The byte that the escape at the start of `s` (the text after a backslash) stands for, and the
 /// length of the escape. `None` for an unknown escape, which stays as typed. With `zero_prefix`
@@ -217,7 +219,7 @@ fn parse(format: &[u8], posix: bool) -> Vec<Piece> {
                 let conversion = format.get(at).copied();
                 let piece = match conversion {
                     Some(letter)
-                        if b"diouxXcsb".contains(&letter) || (letter == b'q' && !posix) =>
+                        if b"diouxXcsbeEfFgG".contains(&letter) || (letter == b'q' && !posix) =>
                     {
                         at += 1;
                         Piece::Conversion(Spec { flags, width, precision, conversion: letter })
@@ -282,6 +284,22 @@ fn number(arg: &[u8]) -> (i64, Option<String>) {
         None
     };
     (value.cast_signed(), note)
+}
+
+/// The value of a float argument as C `strtod` reads it, with the message of bash when the
+/// argument is not a number or is out of range. `'c` and `"c` give the code of `c`, a missing argument 0.
+fn float(arg: Option<&[u8]>) -> (f64, Option<String>) {
+    let Some(arg) = arg else { return (0.0, None) };
+    if matches!(arg.first(), Some(b'\'' | b'"')) {
+        return (arith::Number::Int(number(arg).0).float(), None);
+    }
+    let (value, used, range) = sys::parse_float(arg);
+    let note = if used == 0 || used < arg.len() {
+        Some("invalid number")
+    } else {
+        range.then_some("Numerical result out of range")
+    };
+    (value, note.map(|note| format!("{}: {note}", String::from_utf8_lossy(arg))))
 }
 
 /// The integer conversions (`d i o u x X`) of `value` with the flags, width and precision. `value`
@@ -349,6 +367,16 @@ struct Rendered {
     status: u8,
 }
 
+impl Rendered {
+    /// Takes the message of a bad argument, which makes the status 1.
+    fn note(&mut self, note: Option<String>) {
+        if let Some(note) = note {
+            self.notes.push(note);
+            self.status = self.status.max(1);
+        }
+    }
+}
+
 /// Runs the pieces of a format for `args`, and again while arguments are left and the last run
 /// used one.
 fn render(pieces: &[Piece], args: &[Vec<u8>]) -> Rendered {
@@ -386,10 +414,7 @@ fn convert(spec: &Spec, args: &[Vec<u8>], used: &mut usize, done: &mut Rendered)
     };
     let int = |arg: &[u8], run: &mut Rendered| {
         let (value, note) = number(arg);
-        if let Some(note) = note {
-            run.notes.push(note);
-            run.status = run.status.max(1);
-        }
+        run.note(note);
         value
     };
     let mut width = 0;
@@ -408,6 +433,17 @@ fn convert(spec: &Spec, args: &[Vec<u8>], used: &mut usize, done: &mut Rendered)
         Some(Count::Star) => usize::try_from(int(&next(), done)).ok(),
         None => None,
     };
+    if b"eEfFgG".contains(&spec.conversion) {
+        let (value, note) = float(args.get(*used).map(Vec::as_slice));
+        *used += 1;
+        done.note(note);
+        let limit = |n| i32::try_from(n).unwrap_or(i32::MAX);
+        let width = if left { -limit(width) } else { limit(width) };
+        let precision = precision.map_or(-1, limit);
+        let text = sys::format_float(&spec.flags, width, precision, spec.conversion, value);
+        done.out.extend(text);
+        return false;
+    }
     let arg = next();
     let mut stop = false;
     let mut text = match spec.conversion {

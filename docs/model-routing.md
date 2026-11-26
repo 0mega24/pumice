@@ -122,3 +122,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-26 | 0061 M4 perf, dev-02 | Claude Sonnet medium | accepted: goal met with +8 lines; found that the cost was in the parser, not in the places the brief named; careful timing (interleaved runs) | 1 |
 | 2026-11-26 | 0062 lastpipe, dev-02 | Claude Sonnet medium | accepted after review: 3 findings (2 high), 3 fixed; +98 Rust (budget 120); three permission prompts for `rm -rf $d` in its scratch scripts | 1 |
 | 2026-11-26 | PR 57 review | Codex sol medium | 3 findings in one pass (2 high), all reproduced; read-only | - |
+| 2026-11-26 | 0063 floats, dev-02 | Claude Sonnet medium | accepted after review: +223 Rust (budget 230); clear report with every zsh and bash difference; fix of 1 finding +8 lines | 1 |
+| 2026-11-26 | PR 58 review | Codex sol medium | 3 findings, all inferred; 1 reproduced, 2 already listed as deliberate differences | - |

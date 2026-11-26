@@ -14,6 +14,7 @@ use psh_syntax::{
     Redirect, SimpleCommand, SimpleItem, Word, WordPart,
 };
 
+use crate::arith::Number;
 use crate::array::Item;
 use crate::builtin::test::conditional;
 use crate::builtin::{Builtin, jobs, trap};
@@ -401,7 +402,7 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
         }
         CompoundKind::Arithmetic(text) => redir::with_saved(sh, src, &redirects, false, |sh| {
             let value = arith::command(sh, src, offset, text)?;
-            Ok(u8::from(value.unwrap_or(0) == 0))
+            Ok(u8::from(!value.is_some_and(Number::is_true)))
         }),
         CompoundKind::Subshell(list) => {
             // A child that has only this subshell to run is the subshell, so that its ID is the
@@ -568,7 +569,7 @@ fn run_arithmetic_for(sh: &mut Shell, src: &str, offset: usize, clause: &Arithme
         if !condition.trim().is_empty() {
             match arith::command(sh, src, offset, condition)? {
                 None => return Ok(1),
-                Some(0) => return Ok(status),
+                Some(value) if !value.is_true() => return Ok(status),
                 Some(_) => {}
             }
         }

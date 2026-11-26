@@ -568,3 +568,6 @@ ext/builtins-posix
 ext/unset-outer
 ext/unset-outer-lua
 ext/unset-outer-posix
+ext/epoch
+ext/float-posix
+ext/printf-float

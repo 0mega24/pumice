@@ -36,3 +36,6 @@ dirs/named
 dirs/options
 dirs/subshell
 dirs/tilde
+arith/float
+arith/float-error
+arith/float-var

@@ -5,6 +5,7 @@ use std::os::fd::RawFd;
 
 use psh_syntax::{Test, Word};
 
+use crate::arith::Number;
 use crate::expand::{Mode, expand};
 use crate::field::{Field, Origin};
 use crate::pattern::{Pattern, regex};
@@ -213,7 +214,7 @@ fn binary(op: &[u8], lhs: &[u8], rhs: &[u8]) -> Truth {
     })
 }
 
-fn compare(op: &[u8], lhs: i64, rhs: i64) -> bool {
+fn compare<T: PartialOrd + Copy>(op: &[u8], lhs: T, rhs: T) -> bool {
     match op {
         b"-eq" => lhs == rhs,
         b"-ne" => lhs != rhs,
@@ -288,11 +289,14 @@ pub(crate) fn conditional(
         }
         _ => {
             let mut value = |expr: &[u8]| {
-                let result = arith::integer(sh, expr, true);
+                let result = arith::number(sh, expr, true);
                 arith::checked(src, offset, result)?.ok_or(Flow::Error(1))
             };
             let (left, right) = (value(&left)?, value(right.parts().0)?);
-            Ok(compare(op.as_bytes(), left, right))
+            Ok(match (left, right) {
+                (Number::Int(left), Number::Int(right)) => compare(op.as_bytes(), left, right),
+                (left, right) => compare(op.as_bytes(), left.float(), right.float()),
+            })
         }
     }
 }
