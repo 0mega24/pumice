@@ -827,9 +827,9 @@ pub(crate) fn host_name() -> String {
 /// command that runs next gets the bytes that were not read. Gives 0 at the end of input.
 pub(crate) fn read_fd(fd: impl AsFd, buf: &mut [u8]) -> io::Result<usize> {
     loop {
-        match read_once(&fd, buf) {
-            Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
-            result => return result,
+        match read(&fd, buf) {
+            Err(Errno::EINTR) => {}
+            result => return result.map_err(io::Error::from),
         }
     }
 }
