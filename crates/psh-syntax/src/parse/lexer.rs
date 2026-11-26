@@ -314,10 +314,10 @@ impl<'a> Parser<'a> {
         if self.eat_operator(op) { Ok(()) } else { Err(self.expected(what)) }
     }
 
-    /// The word at the position when it is unquoted literal text of at most 8 characters, the
-    /// length of the longest reserved word.
-    pub(super) fn peek_short_literal(&self) -> Option<String> {
-        let mut text = String::new();
+    /// The word at the position when it is unquoted literal text that fits in `buffer`, which has
+    /// the length of the longest reserved word. The caller owns it, so that nothing is allocated.
+    pub(super) fn peek_short_literal<'b>(&self, buffer: &'b mut [u8; 8]) -> Option<&'b str> {
+        let mut len = 0;
         for c in self.cooked() {
             if is_delimiter(c) {
                 break;
@@ -325,12 +325,10 @@ impl<'a> Parser<'a> {
             if matches!(c, '\'' | '"' | '\\' | '$' | '`') {
                 return None;
             }
-            text.push(c);
-            if text.len() > 8 {
-                return None;
-            }
+            c.encode_utf8(buffer.get_mut(len..len + c.len_utf8())?);
+            len += c.len_utf8();
         }
-        Some(text)
+        std::str::from_utf8(buffer.get(..len)?).ok()
     }
 
     /// Gives the word at the position to the alias lookup when it is unquoted literal text and not
@@ -366,7 +364,8 @@ impl<'a> Parser<'a> {
 
     /// The reserved word at the position, if the word there is one (XCU 2.4).
     pub(crate) fn peek_reserved(&self) -> Option<&'static str> {
-        let text = self.peek_short_literal()?;
+        let mut buffer = [0; 8];
+        let text = self.peek_short_literal(&mut buffer)?;
         RESERVED.iter().copied().find(|r| *r == text)
     }
 
