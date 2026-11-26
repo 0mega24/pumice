@@ -60,7 +60,7 @@ fn invocation() {
         (&["-o", "posix", "-s"], b"set +o posix; set -o | grep -c posix\n", "0\n", 1, ""),
         (&["-c"], b"", "", 2, "psh: -c: option requires an argument\n"),
         (&["/nonexistent/psh-script"], b"", "", 127, ""),
-        (&["--agent"], b"echo $-; set -o | grep pipef\n", "ue\npipefail        on\n", 0, ""),
+        (&["--agent"], b"set -o | grep -cE '(errexit|nounset|pipefail) +on'\n", "3\n", 0, ""),
         (&["--agent", "-i", "-c", ":"], b"", "", 2, "psh: --agent: can not be interactive\n"),
         (&["--env", "A", "-c", ":"], b"", "", 2, "psh: --env: needs --clean-env\n"),
         (&["--clean-env", "--env"], b"", "", 2, "psh: --env: needs a name\n"),
@@ -77,8 +77,8 @@ fn invocation() {
     assert!(out.stderr.windows(3).any(|w| w == b"\xff> "), "{:?}", out.stderr);
     // With a terminal as input and no script, agent mode would read the commands of a person.
     let pty = nix::pty::openpty(None, None).expect("open a pseudo-terminal");
-    let out = Command::new(common::PSH).arg("--agent").stdin(pty.slave).output().expect("psh");
-    assert!(stderr(&out).contains("can not be interactive"), "{}", stderr(&out));
+    let tty = Command::new(common::PSH).arg("--agent").stdin(pty.slave).output().expect("psh");
+    assert!(stderr(&tty).contains("can not be interactive"), "{}", stderr(&tty));
 }
 
 /// Run as `sh`, psh is in POSIX mode (0034); with any other name it is not.
@@ -241,12 +241,12 @@ fn json_error_lines() {
         (J, ":\nfi", 2, &[("parse", 2, 0, "", 2, SYNTAX)]),
         (J, "echo fi >f; . ./f", 2, &[("parse", 1, 0, "", 2, SOURCED)]),
         (J, "true; nosuch", 127, &[("exec", 1, 7, "", 0, "nosuch: not found")]),
-        (J, ":\necho >/no/f", 2, &[("exec", 2, 1, "", 0, NO_FILE)]),
+        (J, ":\necho >/no/f", 2, &[("exec", 2, 6, "", 0, NO_FILE)]),
         (A, "echo $X", 2, &[("exec", 1, 6, "", 0, "X: parameter not set")]),
         (A, ":\n false", 1, &[("status", 2, 2, "false", 1, E)]),
         (A, "false | true", 1, &[("status", 1, 1, "", 1, E)]),
         (A, "(false); :", 1, &[("status", 1, 1, "", 1, E)]),
-        (A, "shopt -s lastpipe; :|false", 1, &[("status", 1, 23, "false", 1, E)]),
+        (A, "shopt -s lastpipe; :|false", 1, &[("status", 1, 22, "false", 1, E)]),
         (
             A,
             ": ; shopt -s failglob; /*/no/f",
@@ -260,9 +260,9 @@ fn json_error_lines() {
         assert_eq!(out.status.code(), Some(status), "{script}");
         let got = stderr(&out);
         let got = got.lines().map(|l| serde_json::from_str::<serde_json::Value>(l).expect(l));
-        let want = lines.iter().map(|&(kind, line, col, command, status, message)| {
+        let want = lines.iter().map(|&(kind, line, col, command, code, message)| {
             serde_json::json!({"type": "error", "kind": kind, "line": line, "col": col,
-                "command": command, "status": status, "message": message})
+                "command": command, "status": code, "message": message})
         });
         assert_eq!(got.collect::<Vec<_>>(), want.collect::<Vec<_>>(), "{script}");
     }

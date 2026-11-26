@@ -9,10 +9,12 @@ use std::os::fd::{OwnedFd, RawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use psh_editor::Theme;
 use psh_syntax::CompoundCommand;
+use serde_json::json;
 
 use crate::arith;
 use crate::builtin::compgen::Completions;
@@ -890,13 +892,64 @@ pub(crate) const fn child_status(result: Exec) -> u8 {
     }
 }
 
-/// Writes `psh: line N: message` to standard error. `offset` is a byte offset into `src`.
-pub(crate) fn report(src: &str, offset: usize, message: impl Display) {
-    let before = src.get(..offset).unwrap_or(src);
-    report_line(before.matches('\n').count() + 1, message);
+/// Set by `--json-errors`: the errors of the shell are JSON lines (0012). A global, because
+/// [`report`] has no shell.
+static JSON_ERRORS: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn set_json_errors() {
+    JSON_ERRORS.store(true, Ordering::Relaxed);
 }
 
+/// Writes `psh: line N: message`, or its JSON line, to standard error. `offset` is a byte offset
+/// into `src`.
+pub(crate) fn report(src: &str, offset: usize, message: impl Display) {
+    write_report(position(src, offset), message);
+}
+
+/// [`report`] for a caller that has no offset.
 pub(crate) fn report_line(line: usize, message: impl Display) {
-    // A diagnostic that can not be written has nowhere else to go.
-    drop(writeln!(io::stderr(), "psh: line {line}: {message}"));
+    write_report((line, 0), message);
+}
+
+fn write_report((line, column): (usize, usize), message: impl Display) {
+    if !json_error("exec", (line, column), "", 0, &message) {
+        // A diagnostic that can not be written has nowhere else to go.
+        drop(writeln!(io::stderr(), "psh: line {line}: {message}"));
+    }
+}
+
+/// The line and the column in bytes, both from 1, of the byte `offset` of `src`.
+fn position(src: &str, offset: usize) -> (usize, usize) {
+    let before = src.get(..offset).unwrap_or(src);
+    let start = before.rfind('\n').map_or(0, |newline| newline + 1);
+    (before.matches('\n').count() + 1, before.len() - start + 1)
+}
+
+/// With `--json-errors`, writes one error line (0012) and gives true. A column or a status of 0
+/// is not known.
+pub(crate) fn json_error(
+    kind: &str,
+    (line, column): (usize, usize),
+    command: &str,
+    status: u8,
+    message: impl Display,
+) -> bool {
+    let on = JSON_ERRORS.load(Ordering::Relaxed);
+    if on {
+        let message = message.to_string();
+        let error = json!({"type": "error", "kind": kind, "line": line, "col": column,
+            "command": command, "status": status, "message": message.trim_end()});
+        // One write, so that the lines of the commands of a pipeline do not mix.
+        drop(io::stderr().write_all(format!("{error}\n").as_bytes()));
+    }
+    on
+}
+
+/// The `status` line of a failure under `set -e` that ends the shell. The end of a subshell
+/// writes none.
+pub(crate) fn json_exit(sh: &Shell, src: &str, offset: usize, command: &str, status: u8) {
+    if sh.pid == sys::pid() {
+        let message = format_args!("exit status {status}");
+        json_error("status", position(src, offset), command, status, message);
+    }
 }

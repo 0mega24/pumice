@@ -22,7 +22,7 @@ use crate::expand::{Mode, expand, expand_assignment, expand_body, expand_single}
 use crate::field::Field;
 use crate::pattern::Pattern;
 use crate::shell::{
-    Exec, Flow, Frame, Function, Key, Saved, Shell, Value, child_status, is_name, report,
+    Exec, Flow, Frame, Function, Key, Saved, Shell, Value, child_status, is_name, json_exit, report,
 };
 use crate::{arith, array, brace, lua, redir, script, sys};
 
@@ -151,13 +151,13 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> E
         [command] => Some(command),
         _ => None,
     };
-    errexit(sh, lone, sh.status)
+    errexit(sh, src, pipeline.span.start, lone, sh.status)
 }
 
 /// Ends the shell when `set -e` is on and `status` is a failure (XCU 2.8.1). `lone` is the command
-/// that has the status, `None` for a longer pipeline. Most compound commands end with the status of
-/// a command inside them, which was checked.
-fn errexit(sh: &Shell, lone: Option<&Command>, status: u8) -> Exec {
+/// that has the status, `None` for a longer pipeline, and it or the pipeline starts at `offset`.
+/// Most compound commands end with the status of a command inside them, which was checked.
+fn errexit(sh: &Shell, src: &str, offset: usize, lone: Option<&Command>, status: u8) -> Exec {
     let checked = match lone {
         Some(Command::Compound(compound)) => {
             use CompoundKind::{Arithmetic, Subshell, Test};
@@ -166,6 +166,11 @@ fn errexit(sh: &Shell, lone: Option<&Command>, status: u8) -> Exec {
         _ => true,
     };
     if sh.options.errexit && !sh.errexit_ignored && checked && status != 0 {
+        let command = match lone {
+            Some(Command::Simple(simple)) => src.get(simple.span.start..simple.span.end),
+            _ => None,
+        };
+        json_exit(sh, src, offset, command.unwrap_or_default(), status);
         return Err(Flow::Exit(status));
     }
     Ok(status)
@@ -255,7 +260,7 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> Exec {
     let mut status = 0;
     if lastpipe {
         let last = commands.last();
-        own_result = own_result.map(|r| r.and_then(|code| errexit(sh, last, code)));
+        own_result = own_result.map(|r| r.and_then(|code| errexit(sh, src, offset, last, code)));
         if let Some(Err(flow)) = own_result
             && !matches!(flow, Flow::Break(_) | Flow::Continue(_))
         {

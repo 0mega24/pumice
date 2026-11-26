@@ -43,6 +43,7 @@ fn main() -> ExitCode {
 
 /// What the command line asks for, after the options.
 #[derive(Debug, Default)]
+#[expect(clippy::struct_excessive_bools, reason = "one flag per option of the command line")]
 struct Invocation<'a> {
     /// `-c`: the first operand is the script text.
     command: bool,
@@ -58,6 +59,15 @@ struct Invocation<'a> {
 
     /// The operands, after the options.
     operands: &'a [OsString],
+
+    /// `--agent`: the shell is never interactive (0012).
+    agent: bool,
+
+    /// `--clean-env`: the shell gets only a few variables of its environment.
+    clean_env: bool,
+
+    /// The names of `--env`, which `--clean-env` keeps too.
+    env: Vec<&'a OsStr>,
 }
 
 /// Runs the shell with the command-line arguments `args`; `shell_name` is `argv[0]` (XCU chapter
@@ -65,21 +75,31 @@ struct Invocation<'a> {
 fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     let mut sh =
         Shell { pid: sys::pid(), name: shell_name.as_bytes().to_vec(), ..Shell::default() };
-    let environment: Vec<Vec<u8>> = std::env::vars_os()
-        .map(|(name, value)| [name.as_bytes(), b"=", value.as_bytes()].concat())
-        .collect();
-    sh.import_env(environment.iter().map(Vec::as_slice));
     sh.options.posix = Path::new(shell_name).file_name() == Some(OsStr::new("sh"));
     let inv = match parse_options(args, &mut sh) {
         Ok(inv) => inv,
         Err(status) => return status,
     };
+    let kept = |name: &OsStr| {
+        ["PATH", "HOME", "LANG", "TERM"].iter().any(|own| name == *own) || inv.env.contains(&name)
+    };
+    let environment: Vec<Vec<u8>> = std::env::vars_os()
+        .filter(|(name, _)| !inv.clean_env || kept(name))
+        .map(|(name, value)| [name.as_bytes(), b"=", value.as_bytes()].concat())
+        .collect();
+    // The variables that the shell sets here are not exported by `-a`.
+    let options = std::mem::take(&mut sh.options);
+    sh.import_env(environment.iter().map(Vec::as_slice));
+    sh.options = options;
     if !sh.options.posix {
         sh.set_user_ids();
     }
     // With no `-i`, a shell that reads commands from a terminal and writes errors to a terminal
     // is interactive (XCU 3 `sh`).
     let reads_stdin = !inv.command && (inv.stdin || inv.operands.is_empty());
+    if inv.agent && (inv.interactive == Some(true) || reads_stdin && sys::is_tty(0)) {
+        return usage(format_args!("--agent: can not be interactive"));
+    }
     sh.options.interactive =
         inv.interactive.unwrap_or_else(|| reads_stdin && sys::is_tty(0) && sys::is_tty(2));
     sys::set_interactive_shell(sh.options.interactive);
@@ -126,46 +146,65 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
     let mut inv = Invocation::default();
     let mut index = 0;
     while let Some(text) = args.get(index).and_then(|arg| arg.to_str()) {
-        if matches!(text, "--version" | "-V") {
-            return Err(say(format_args!("psh (pumice) {VERSION}")));
-        }
-        if text == "--pure" || text == "--posix" {
-            *if text == "--pure" { &mut sh.options.pure } else { &mut sh.options.posix } = true;
-            index += 1;
-            continue;
-        }
-        if matches!(text, "--" | "-") {
-            index += 1;
-            break;
-        }
-        let (sign, letters) = match text.split_at_checked(1) {
-            Some((sign @ ("-" | "+"), letters)) if !letters.is_empty() => (sign, letters),
-            _ => break,
-        };
-        if letters.starts_with('-') {
-            return Err(usage(format_args!("{text}: option not supported yet")));
-        }
-        let set = sign == "-";
-        for letter in letters.chars() {
-            match (letter, set) {
-                ('c', true) => inv.command = true,
-                ('s', true) => inv.stdin = true,
-                ('i', _) => inv.interactive = Some(set),
-                ('m', _) => inv.monitor = Some(set),
-                ('o', _) => {
-                    index += 1;
-                    let name = args.get(index).map(|name| name.as_bytes());
-                    if !name.is_some_and(|name| sh.options.set_named(name, set)) {
-                        return Err(usage(format_args!("{sign}o: bad option name")));
-                    }
+        match text {
+            "--version" | "-V" => return Err(say(format_args!("psh (pumice) {VERSION}"))),
+            "--pure" => sh.options.pure = true,
+            "--posix" => sh.options.posix = true,
+            "--json-errors" => shell::set_json_errors(),
+            // The options after it can turn these off, as a script can.
+            "--agent" => {
+                inv.agent = true;
+                shell::set_json_errors();
+                let on = &mut sh.options;
+                (on.pure, on.errexit, on.nounset, on.pipefail) = (true, true, true, true);
+            }
+            "--clean-env" => inv.clean_env = true,
+            "--env" => {
+                index += 1;
+                let Some(name) = args.get(index) else {
+                    return Err(usage(format_args!("--env: needs a name")));
+                };
+                inv.env.push(name);
+            }
+            "--" | "-" => {
+                index += 1;
+                break;
+            }
+            _ => {
+                let (sign, letters) = match text.split_at_checked(1) {
+                    Some((sign @ ("-" | "+"), letters)) if !letters.is_empty() => (sign, letters),
+                    _ => break,
+                };
+                if letters.starts_with('-') {
+                    return Err(usage(format_args!("{text}: option not supported yet")));
                 }
-                _ if u8::try_from(letter).is_ok_and(|l| sh.options.set(l, set)) => {}
-                _ => {
-                    return Err(usage(format_args!("{sign}{letter}: option not supported yet")));
+                let set = sign == "-";
+                for letter in letters.chars() {
+                    match (letter, set) {
+                        ('c', true) => inv.command = true,
+                        ('s', true) => inv.stdin = true,
+                        ('i', _) => inv.interactive = Some(set),
+                        ('m', _) => inv.monitor = Some(set),
+                        ('o', _) => {
+                            index += 1;
+                            let name = args.get(index).map(|name| name.as_bytes());
+                            if !name.is_some_and(|name| sh.options.set_named(name, set)) {
+                                return Err(usage(format_args!("{sign}o: bad option name")));
+                            }
+                        }
+                        _ if u8::try_from(letter).is_ok_and(|l| sh.options.set(l, set)) => {}
+                        _ => {
+                            let message = format_args!("{sign}{letter}: option not supported yet");
+                            return Err(usage(message));
+                        }
+                    }
                 }
             }
         }
         index += 1;
+    }
+    if !inv.env.is_empty() && !inv.clean_env {
+        return Err(usage(format_args!("--env: needs --clean-env")));
     }
     inv.operands = args.get(index..).unwrap_or_default();
     Ok(inv)
