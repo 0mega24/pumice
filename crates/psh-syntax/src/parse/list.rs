@@ -153,7 +153,7 @@ impl Parser<'_> {
     fn at_list_end(&mut self) -> bool {
         self.skip_space();
         match self.peek_operator() {
-            Some(Op::RParen | Op::DSemi | Op::SemiAnd) => true,
+            Some(Op::RParen | Op::DSemi | Op::SemiAnd | Op::DSemiAnd) => true,
             Some(_) => false,
             None => self.at_eof() || self.peek_reserved().is_some_and(|w| LIST_ENDS.contains(&w)),
         }

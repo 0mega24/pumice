@@ -297,6 +297,8 @@ impl Parser<'_> {
             Some(CaseTerminator::Break)
         } else if self.eat_operator(Op::SemiAnd) {
             Some(CaseTerminator::FallThrough)
+        } else if self.eat_operator(Op::DSemiAnd) {
+            Some(CaseTerminator::Continue)
         } else {
             None
         };

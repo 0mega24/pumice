@@ -244,6 +244,9 @@ pub enum CaseTerminator {
 
     /// `;&`: also run the body of the next item.
     FallThrough,
+
+    /// `;;&` of bash: also test the patterns of the next items (0037).
+    Continue,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

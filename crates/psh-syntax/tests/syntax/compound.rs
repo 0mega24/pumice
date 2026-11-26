@@ -77,7 +77,7 @@ const ERRORS: &[(&str, &str)] = &[
     ("case x in", "! 1:10 Incomplete expected a pattern, found end of input"),
     ("case x in a)", "! 1:13 Incomplete expected `esac`, found end of input"),
     ("case x in a) ;;&", "! 1:17 Incomplete expected a pattern, found end of input"),
-    ("a ;;& b", "! 1:3 Unexpected expected a command, found `;;&`"),
+    ("a ;;& b", "! 1:3 Unexpected expected a newline or `;`, found `;;&`"),
     ("((1", "! 1:1 Incomplete unterminated arithmetic expansion"),
     ("((1)", "! 1:1 Incomplete unterminated arithmetic expansion"),
     ("for ((1;2)) do", "! 1:5 Unexpected expected `((init; condition; step))`"),
@@ -101,4 +101,12 @@ const ERRORS: &[(&str, &str)] = &[
 #[test]
 fn errors() {
     check(show, ERRORS);
+}
+
+#[test]
+fn posix_has_no_test_next_terminator() {
+    for (posix, errors) in [(false, 0), (true, 1)] {
+        let next = psh_syntax::parse_next("case a in a) ;;& esac", 0, posix, &|_, _, _| false);
+        assert_eq!(next.errors.len(), errors, "posix={posix}");
+    }
 }

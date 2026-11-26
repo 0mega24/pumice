@@ -404,28 +404,32 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
     }
 }
 
-/// Runs the body of the first item with a pattern that matches the subject, and with `;&` the
-/// bodies after it. The patterns expand in order and only up to the match (XCU 2.9.4.3).
+/// Runs the body of the first item with a pattern that matches the subject, with `;&` the bodies
+/// after it, and with `;;&` goes on with the tests. The patterns expand in order and only up to a
+/// match (XCU 2.9.4.3).
 fn run_case(sh: &mut Shell, src: &str, clause: &CaseClause) -> Exec {
     let subject = expand_single(sh, src, &clause.subject)?;
     let text = subject.parts().0;
-    let mut start = None;
-    'items: for (index, item) in clause.items.iter().enumerate() {
+    let (mut status, mut falls) = (0, false);
+    for item in &clause.items {
+        let mut found = falls;
         for word in &item.patterns {
-            let pattern = expand_single(sh, src, word)?;
-            if Pattern::new(&pattern, &sh.options).matches(text) {
-                start = Some(index);
-                break 'items;
+            if found {
+                break;
             }
+            let pattern = expand_single(sh, src, word)?;
+            found = Pattern::new(&pattern, &sh.options).matches(text);
         }
-    }
-    let mut status = 0;
-    for item in clause.items.iter().skip(start.unwrap_or(clause.items.len())) {
+        if !found {
+            continue;
+        }
         if let Some(body) = &item.body {
             status = run_list(sh, src, body)?;
         }
-        if item.terminator != Some(CaseTerminator::FallThrough) {
-            break;
+        match item.terminator {
+            Some(CaseTerminator::FallThrough) => falls = true,
+            Some(CaseTerminator::Continue) => falls = false,
+            Some(CaseTerminator::Break) | None => break,
         }
     }
     Ok(status)

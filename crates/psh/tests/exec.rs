@@ -58,6 +58,7 @@ fn statuses_and_messages() {
         ("set -o posix; f() { echo \"${FUNCNAME-u} ${BASH_SOURCE-u}\"; }; f", "u u\n", 0, ""),
         ("set -o posix; printf -v x a", "", 2, "Illegal option -v"),
         ("set -o posix; printf %q a", "", 2, "%q: invalid directive"),
+        ("set -o posix; eval 'case a in a) ;;& esac'; echo no", "", 2, "found `&`"),
     ];
     check_rows(&[], rows);
 }

@@ -320,6 +320,7 @@ impl Printer {
         match item.terminator {
             Some(CaseTerminator::Break) => out.push_str(" ;;"),
             Some(CaseTerminator::FallThrough) => out.push_str(" ;&"),
+            Some(CaseTerminator::Continue) => out.push_str(" ;;&"),
             None => {}
         }
         out + ")"

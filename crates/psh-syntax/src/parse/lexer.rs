@@ -20,6 +20,7 @@ pub(crate) enum Op {
     AndIf,
     OrIf,
     DSemi,
+    DSemiAnd,
     SemiAnd,
     DLessDash,
     TLess,
@@ -41,9 +42,10 @@ pub(crate) enum Op {
 }
 
 /// Longest operators first, so that the first match is the longest one (XCU 2.3 rule 2).
-const OPERATORS: [(&str, Op); 21] = [
+const OPERATORS: [(&str, Op); 22] = [
     ("<<-", Op::DLessDash),
     ("<<<", Op::TLess),
+    (";;&", Op::DSemiAnd),
     ("&>>", Op::AmpDGreat),
     ("&>", Op::AmpGreat),
     ("&&", Op::AndIf),
@@ -283,9 +285,10 @@ impl<'a> Parser<'a> {
     pub(crate) fn peek_operator(&self) -> Option<Op> {
         let ahead: String = self.cooked().take(3).collect();
         let found = OPERATORS.iter().find(|(text, _)| ahead.starts_with(text)).map(|&(_, op)| op);
-        // `&>` is POSIX `&` and then `>` (0035).
+        // `&>` is POSIX `&` and then `>` (0035); `;;&` is `;;` and then `&` (0037).
         match found {
             Some(Op::AmpGreat | Op::AmpDGreat) if self.posix => Some(Op::Amp),
+            Some(Op::DSemiAnd) if self.posix => Some(Op::DSemi),
             other => other,
         }
     }

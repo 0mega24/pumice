@@ -1,4 +1,4 @@
-# `;;&` of bash: the items after it are tested too. In posix mode it is a syntax error.
+# `;;&` of bash: the items after it are tested too.
 case a in a) echo 1;;& b) echo 2;;& [a]) echo 3;& z) echo 4;; a) echo 5;; esac; echo $?
 case a in a) false;;& b) echo no;; esac; echo $?
 case a in a) ;;& a) false;;& esac; echo $?
@@ -12,6 +12,3 @@ esac
 f() { case a in a) return 4;;& *) echo no;; esac; }; f; echo $?
 for i in 1 2; do case a in a) echo $i; continue;;& *) echo no;; esac; done
 declare -f f >/dev/null; echo $?
-set -o posix
-eval 'case a in a) echo no;;& esac'
-echo not reached
