@@ -1,5 +1,6 @@
 # The names of `shopt`: fixed ones, `failglob` and `nocasematch`.
 names='dotglob extglob failglob globstar lastpipe localvar_unset no_empty_cmd_completion nocaseglob nocasematch nullglob progcomp'
+shopt -p cdable_vars; shopt -q cdable_vars; echo $?
 shopt -p failglob nocasematch progcomp lastpipe localvar_unset; echo $?
 shopt progcomp; echo $?
 shopt -q lastpipe; echo $?

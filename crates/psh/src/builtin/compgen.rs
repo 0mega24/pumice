@@ -55,6 +55,14 @@ const ACTIONS: [(&str, u8); 24] = [
 /// The options that take a value, in the order that `complete -p` writes them after `-o` and `-A`.
 const VALUED: &[u8] = b"WPSXCF";
 
+/// The readline variables that bash-completion reads, with what the editor of psh does.
+const READLINE: &str = "set completion-ignore-case off
+set mark-directories on
+set mark-symlinked-directories on
+set match-hidden-files off
+set show-all-if-ambiguous on
+";
+
 /// Names of [`OPTIONS`] or [`ACTIONS`].
 type Names = BTreeSet<&'static str>;
 
@@ -106,13 +114,13 @@ struct Request {
 type Given = (u8, u8, Vec<u8>);
 
 /// The options of `args` with a letter in `valid`, and the operands. As [`super::options`], but
-/// with values, and with `+` as a sign.
-fn given<'a>(
+/// the letters in `valued` take a value, and `compopt` has `+` as a sign.
+pub(super) fn given<'a>(
     src: &str,
     offset: usize,
     name: &str,
     args: &'a [Vec<u8>],
-    valid: &[u8],
+    (valid, valued): (&[u8], &[u8]),
 ) -> Option<(Vec<Given>, &'a [Vec<u8>])> {
     let (mut found, mut rest) = (Vec::new(), args);
     while let Some((arg, tail)) = rest.split_first() {
@@ -131,7 +139,7 @@ fn given<'a>(
             }
             letters = more;
             let mut value = Vec::new();
-            if letter == b'o' || letter == b'A' || VALUED.contains(&letter) {
+            if valued.contains(&letter) {
                 if more.is_empty() {
                     let Some((next, after)) = rest.split_first() else {
                         report(src, offset, format_args!("{name}: -{shown} requires an argument"));
@@ -172,8 +180,9 @@ fn parse<'a>(
     args: &'a [Vec<u8>],
     other: &[u8],
 ) -> Option<Parsed<'a>> {
-    let valid = [b"abcdefgjksuvoA", VALUED, other].concat();
-    let (options, operands) = given(src, offset, command, args, &valid)?;
+    let valued = [b"oA", VALUED].concat();
+    let valid = [b"abcdefgjksuv", &valued[..], other].concat();
+    let (options, operands) = given(src, offset, command, args, (&valid, &valued))?;
     let (mut spec, mut letters) = (Spec::default(), Vec::new());
     for (_, letter, value) in options {
         let names = ACTIONS.iter().map(|action| action.0);
@@ -291,7 +300,7 @@ pub(super) fn compgen(sh: &mut Shell, src: &str, offset: usize, given: &[Vec<u8>
 /// `compopt [-o|+o option]... [name...]`: changes the options of the specs of the commands, or of
 /// the completion that runs.
 pub(super) fn compopt(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
-    let Some((given, names)) = given(src, offset, "compopt", args, b"o") else {
+    let Some((given, names)) = given(src, offset, "compopt", args, (b"o", b"o")) else {
         return 2;
     };
     let mut changes = Vec::new();
@@ -323,6 +332,19 @@ pub(super) fn compopt(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]
         }
     }
     status
+}
+
+/// `bind -v` and `bind -V`: the readline variables of [`READLINE`], as commands.
+pub(super) fn bind(src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
+    if let [form] = args
+        && (form == b"-v" || form == b"-V")
+    {
+        return write_out(src, offset, "bind", READLINE.as_bytes());
+    }
+    let form = args.iter().find(|arg| *arg != b"-v" && *arg != b"-V");
+    let form = form.map_or("this form".into(), |form| String::from_utf8_lossy(form));
+    report(src, offset, format_args!("bind: {form}: only `bind -v` and `bind -V` are supported"));
+    2
 }
 
 /// Keeps a flow that ends the shell, or the line (130); another one only gives no matches.

@@ -1,0 +1,13 @@
+declare -f B
+declare -f _c
+declare -f a
+declare -f b
+0
+b
+a
+0
+b
+a
+1
+1
+a

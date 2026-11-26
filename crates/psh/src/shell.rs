@@ -242,13 +242,16 @@ pub(crate) struct Var {
 /// Variables by name, as they were before a change that ends.
 pub(crate) type Saved = Vec<(Vec<u8>, Option<Var>)>;
 
-/// What `local` hides in a function call.
+/// What `local` hides in a function call, or the assignments before a command hide while it runs.
 #[derive(Debug, Default)]
 pub(crate) struct Frame {
     pub(crate) vars: Saved,
 
     /// `Shell::getopts` as it was before `OPTIND` became local.
     pub(crate) getopts: Option<(usize, usize)>,
+
+    /// Of the assignments before a command: no function, so `local` does not see it.
+    pub(crate) temporary: bool,
 }
 
 /// The value of a variable.
@@ -476,7 +479,8 @@ impl Shell {
             b"BASH_SOURCE" => true,
             _ => return None,
         };
-        let shown = if files || !self.frames.is_empty() { self.calls.len() } else { 0 };
+        let in_function = self.frames.iter().any(|frame| !frame.temporary);
+        let shown = if files || in_function { self.calls.len() } else { 0 };
         let calls = self.calls.iter().rev().take(shown);
         (!self.options.posix)
             .then(|| calls.map(move |(caller, file)| if files { &**file } else { &**caller }))
@@ -498,7 +502,9 @@ impl Shell {
         // A read-only local of a caller is hidden by this function's own local, as in bash.
         let caller_local =
             self.frames.iter().any(|f| f.vars.iter().any(|(local, _)| local == name));
-        let Some(frame) = self.frames.last_mut() else { return Ok(()) };
+        let Some(frame) = self.frames.iter_mut().rfind(|frame| !frame.temporary) else {
+            return Ok(());
+        };
         if frame.vars.iter().any(|(local, _)| local == name) {
             return Ok(());
         }

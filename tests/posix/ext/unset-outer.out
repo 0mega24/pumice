@@ -1,0 +1,39 @@
+mid inner
+global inner
+mid inner
+outer inner
+global global
+own unset
+global global
+over over
+global global
+hidden unset
+global unset
+clear unset
+keep clear
+global global
+inner:local
+temps:changed
+global:global
+inner:global
+global:changed
+inner:global
+global:changed
+direct:local
+global:global
+in in
+unset unset
+no function
+unset
+opts:x
+global:y
+reads:from-read
+global:from-read
+sub:global
+sub:sub
+after:global
+subs:global
+global:global
+act:global
+traps:trapped
+global:trapped

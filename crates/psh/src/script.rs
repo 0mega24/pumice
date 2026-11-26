@@ -467,7 +467,7 @@ fn read_line(src: &mut String) -> Result<usize, String> {
     let mut line = Vec::new();
     let mut byte = [0_u8; 1];
     loop {
-        match sys::read_stdin(&mut byte) {
+        match sys::read_fd(io::stdin(), &mut byte) {
             Ok(0) => break,
             Ok(_) => {
                 line.extend_from_slice(&byte);

@@ -17,6 +17,23 @@
         "type": "github"
       }
     },
+    "bash-completion-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1735122507,
+        "narHash": "sha256-A3OJbcc4lOaFafOReDnsJDqs1gIrscLWqhOvd+1oT+M=",
+        "owner": "scop",
+        "repo": "bash-completion",
+        "rev": "79d225bad8939a3833314b5af93509131c03f2f8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "scop",
+        "ref": "2.16.0",
+        "repo": "bash-completion",
+        "type": "github"
+      }
+    },
     "conda-src": {
       "flake": false,
       "locked": {
@@ -102,6 +119,7 @@
     "root": {
       "inputs": {
         "asdf-src": "asdf-src",
+        "bash-completion-src": "bash-completion-src",
         "conda-src": "conda-src",
         "crane": "crane",
         "nixpkgs": "nixpkgs",

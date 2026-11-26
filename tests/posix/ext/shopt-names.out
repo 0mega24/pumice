@@ -1,3 +1,5 @@
+shopt -u cdable_vars
+1
 shopt -u failglob
 shopt -u nocasematch
 shopt -s progcomp

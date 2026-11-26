@@ -6,23 +6,25 @@ use super::vars::{double_quote, show_value, split_operand};
 use super::{options, write_out};
 use crate::shell::{Shell, Value, Var, is_name, report};
 
-/// `declare [-aAfgiprx] [name[=value]...]`: gives the variables a type, attributes and values, or
-/// lists them (with `-f` the functions). In a function the variables are local, unless `-g` is
-/// there. `local` is the same, but only in a function.
+/// `declare [-aAfFgiprx] [name[=value]...]`: gives the variables a type, attributes and values, or
+/// lists them (with `-f` the functions, with `-F` only their names). In a function the variables are
+/// local, unless `-g` is there. `local` is the same, but only in a function.
 pub(super) fn declare(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]) -> u8 {
     let command = String::from_utf8_lossy(argv.first().map_or(&[][..], Vec::as_slice));
-    if command == "local" && sh.frames.is_empty() {
+    if command == "local" && sh.frames.iter().all(|frame| frame.temporary) {
         report(src, offset, "local: only in a function");
         return 1;
     }
     let rest = argv.get(1..).unwrap_or_default();
-    let Some((letters, operands)) = options(src, offset, &command, rest, b"aAfgiprx") else {
+    let Some((letters, operands)) = options(src, offset, &command, rest, b"aAfFgiprx") else {
         return 2;
     };
-    let functions = letters.contains(&b'f');
+    let names_only = letters.contains(&b'F');
+    let functions = names_only || letters.contains(&b'f');
     let mut names = operands.to_vec();
     if operands.is_empty() {
-        let frame = sh.frames.last().filter(|_| command == "local");
+        let function = sh.frames.iter().rfind(|frame| !frame.temporary);
+        let frame = function.filter(|_| command == "local");
         let here =
             |name: &Vec<u8>| frame.is_none_or(|f| f.vars.iter().any(|(local, _)| local == name));
         let vars = sh.vars.iter().filter(|(_, var)| letters.iter().all(|&l| has(var, l)));
@@ -36,7 +38,14 @@ pub(super) fn declare(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
     }
     let (mut text, mut status) = (Vec::new(), 0);
     for name in &names {
-        if !operands.is_empty() && !functions && !letters.contains(&b'p') {
+        if names_only {
+            if !sh.functions.contains_key(name) {
+                status = 1;
+                continue;
+            }
+            let prefix: &[u8] = if operands.is_empty() { b"declare -f " } else { b"" };
+            text.extend([prefix, name, b"\n"].concat());
+        } else if !operands.is_empty() && !functions && !letters.contains(&b'p') {
             let (variable, value) = split_operand(name);
             let global = letters.contains(&b'g');
             sh.swap_global(variable, global);

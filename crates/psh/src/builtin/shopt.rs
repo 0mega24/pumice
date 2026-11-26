@@ -5,7 +5,8 @@ use crate::shell::{Shell, report};
 
 /// The options of `shopt`, in the order that bash lists them. One with a value here is no option of
 /// psh, which always acts as that value says.
-pub(super) const NAMES: [(&str, Option<bool>); 12] = [
+pub(super) const NAMES: [(&str, Option<bool>); 13] = [
+    ("cdable_vars", Some(false)),
     ("dotglob", None),
     ("extglob", None),
     ("failglob", None),
