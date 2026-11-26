@@ -150,6 +150,66 @@ fn startup_variables() {
     assert_eq!(stdout(&out), "doc\n1 no no C x h p\n", "{}", stderr(&out));
 }
 
+/// Rows: flags, script, stdout, status, a text of the one line of standard error (empty: none) and
+/// the lines of the trace file `t` (0012) as `status cwd argv`, two spaces apart; `.` is the
+/// scratch folder.
+#[test]
+fn trace_lines() {
+    const T: &str = "--trace t";
+    const ALL: &str = r#"x=1; if :; then echo a; fi; env sleep 0.1; f() { sh -c 'exit 3'; }; f y
+        env echo p | env cat; : "$(printf '\377')"; cd /tmp; pwd"#;
+    const LINES: &str = r#"0 . [":"]  0 . ["echo","a"]  0 . ["env","sleep","0.1"]
+3 . ["sh","-c","exit 3"]  3 . ["f","y"]  0 . ["env","echo","p"]  0 . ["env","cat"]
+0 . ["printf","\\377"]  0 . [":","�"]  0 . ["cd","/tmp"]  0 /tmp ["pwd"]"#;
+    // The trace descriptor is not one of the script or of its programs.
+    const FD: &str =
+        r#""$0" --trace-fd 3 -c 'sh -c "readlink /proc/\$\$/fd/* | grep -c /t\$"' 3>t"#;
+    const UNSEEN: &str = r#"1 . ["sh","-c","readlink /proc/$$/fd/* | grep -c /t$"]"#;
+    // A command that can not be waited for has its line first, and `$!` stays its program.
+    const LAST: &str = "P=$$; export P; env sh -c '[ $PPID = $P ] && echo up; exit 4' & wait
+        command exec sh -c 'exit 6'";
+    const FIRST: &str = r#"0 . ["export","P"]  0 . ["env","sh","-c","[ $PPID = $P ] && echo up; exit 4"]
+0 . ["wait"]  0 . ["command","exec","sh","-c","exit 6"]"#;
+    const PIPE: &str = r#""$0" --trace-fd 3 -c 'sleep 0.2; echo a; echo b' 3> >(:)"#;
+    let rows: &[(&str, &str, &str, i32, &str, &str)] = &[
+        (T, ALL, "a\np\n/tmp\n", 0, "", LINES),
+        ("", FD, "0\n", 1, "", UNSEEN),
+        (T, "exec 100>x", "", 2, "bad fd number", r#"2 . ["exec"]"#),
+        (T, LAST, "up\n", 6, "", FIRST),
+        ("--trace /dev/full", "echo a; echo b", "a\nb\n", 0, "line 1: trace: No space left", ""),
+        ("", PIPE, "a\nb\n", 0, "trace: Broken pipe", ""),
+        ("--trace /no/f", ":", "", 2, "--trace: /no/f: No such file or directory", ""),
+        ("--trace-fd 9", ":", "", 2, "--trace-fd: 9: Bad file descriptor", ""),
+        ("--trace-fd x", ":", "", 2, "--trace-fd: x: not a descriptor", ""),
+        ("--trace t --trace-fd 1", ":", "", 2, "--trace-fd: only one trace", ""),
+    ];
+    for &(flags, script, want_out, status, want_err, lines) in rows {
+        let dir = common::TempDir::new();
+        let now = || std::time::UNIX_EPOCH.elapsed().expect("clock").as_millis();
+        let before = now();
+        let out = common::run_in(&dir, &flags.split_whitespace().collect::<Vec<_>>(), script);
+        let took = now() - before;
+        let err = stderr(&out);
+        assert_eq!(out.status.code(), Some(status), "{script}: {err}");
+        assert_eq!(stdout(&out), want_out, "{script}");
+        assert_eq!(err.lines().count(), usize::from(!want_err.is_empty()), "{script}: {err}");
+        assert!(err.contains(want_err), "{script}: {err}");
+        let trace = std::fs::read_to_string(dir.0.join("t")).unwrap_or_default();
+        let got = trace.lines().map(|text| {
+            let line: serde_json::Value = serde_json::from_str(text).expect(text);
+            let number = |key: &str| u128::from(line[key].as_u64().expect(text));
+            assert!((before..=before + took).contains(&number("start")), "{text}");
+            let least = if line["argv"][2] == "0.1" { 100 } else { 0 };
+            assert!((least..=took).contains(&number("dur_ms")), "{text}");
+            assert_eq!(line["type"], "cmd", "{text}");
+            let cwd = line["cwd"].as_str().expect(text);
+            let cwd = if std::path::Path::new(cwd) == dir.0 { "." } else { cwd };
+            format!("{} {cwd} {}", line["status"], line["argv"])
+        });
+        assert_eq!(got.collect::<Vec<_>>().join("\n"), lines.replace("]  ", "]\n"), "{script}");
+    }
+}
+
 /// `psh history import`: the format, the file text, and the (time in ms, command) entries that the
 /// history file then holds, in order. A line with no time takes the time before it.
 type Import = (&'static str, &'static [u8], &'static [(u64, &'static str)]);
