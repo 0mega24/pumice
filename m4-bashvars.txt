@@ -1,0 +1,1153 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> export PATH="$PWD/target/debug:$PATH" && mkdir -p /tmp/psh-m4-bashv
+ars && cd /tmp/psh-m4-bashvars && echo 'where() { echo "${BASH_SOURCE
+[@]}"; }' > lib.sh && clear
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+./lib.sh
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+./lib.sh
+psh> printf -v q %q "it's a file"; echo "$q"
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+./lib.sh
+psh> printf -v q %q "it's a file"; echo "$q"
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+./lib.sh
+psh> printf -v q %q "it's a file"; echo "$q"
+it\'s\ a\ file
+psh>
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+./lib.sh
+psh> printf -v q %q "it's a file"; echo "$q"
+it\'s\ a\ file
+psh>
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+./lib.sh
+psh> printf -v q %q "it's a file"; echo "$q"
+it\'s\ a\ file
+psh> shopt -s failglob nocasematch; [[ ABC == abc ]] && echo same
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+./lib.sh
+psh> printf -v q %q "it's a file"; echo "$q"
+it\'s\ a\ file
+psh> shopt -s failglob nocasematch; [[ ABC == abc ]] && echo same
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+./lib.sh
+psh> printf -v q %q "it's a file"; echo "$q"
+it\'s\ a\ file
+psh> shopt -s failglob nocasematch; [[ ABC == abc ]] && echo same
+same
+psh>
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+./lib.sh
+psh> printf -v q %q "it's a file"; echo "$q"
+it\'s\ a\ file
+psh> shopt -s failglob nocasematch; [[ ABC == abc ]] && echo same
+same
+psh>
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+./lib.sh
+psh> printf -v q %q "it's a file"; echo "$q"
+it\'s\ a\ file
+psh> shopt -s failglob nocasematch; [[ ABC == abc ]] && echo same
+same
+psh> echo *.none
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+./lib.sh
+psh> printf -v q %q "it's a file"; echo "$q"
+it\'s\ a\ file
+psh> shopt -s failglob nocasematch; [[ ABC == abc ]] && echo same
+same
+psh> echo *.none
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+./lib.sh
+psh> printf -v q %q "it's a file"; echo "$q"
+it\'s\ a\ file
+psh> shopt -s failglob nocasematch; [[ ABC == abc ]] && echo same
+same
+psh> echo *.none
+psh: line 7: no match: *.none
+psh>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+./lib.sh
+psh> printf -v q %q "it's a file"; echo "$q"
+it\'s\ a\ file
+psh> shopt -s failglob nocasematch; [[ ABC == abc ]] && echo same
+same
+psh> echo *.none
+psh: line 7: no match: *.none
+psh>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+./lib.sh
+psh> printf -v q %q "it's a file"; echo "$q"
+it\'s\ a\ file
+psh> shopt -s failglob nocasematch; [[ ABC == abc ]] && echo same
+same
+psh> echo *.none
+psh: line 7: no match: *.none
+psh> shopt -u progcomp
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+./lib.sh
+psh> printf -v q %q "it's a file"; echo "$q"
+it\'s\ a\ file
+psh> shopt -s failglob nocasematch; [[ ABC == abc ]] && echo same
+same
+psh> echo *.none
+psh: line 7: no match: *.none
+psh> shopt -u progcomp
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+./lib.sh
+psh> printf -v q %q "it's a file"; echo "$q"
+it\'s\ a\ file
+psh> shopt -s failglob nocasematch; [[ ABC == abc ]] && echo same
+same
+psh> echo *.none
+psh: line 7: no match: *.none
+psh> shopt -u progcomp
+psh: line 8: shopt: progcomp: cannot change, it is always on
+psh>
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+./lib.sh
+psh> printf -v q %q "it's a file"; echo "$q"
+it\'s\ a\ file
+psh> shopt -s failglob nocasematch; [[ ABC == abc ]] && echo same
+same
+psh> echo *.none
+psh: line 7: no match: *.none
+psh> shopt -u progcomp
+psh: line 8: shopt: progcomp: cannot change, it is always on
+psh>
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+./lib.sh
+psh> printf -v q %q "it's a file"; echo "$q"
+it\'s\ a\ file
+psh> shopt -s failglob nocasematch; [[ ABC == abc ]] && echo same
+same
+psh> echo *.none
+psh: line 7: no match: *.none
+psh> shopt -u progcomp
+psh: line 8: shopt: progcomp: cannot change, it is always on
+psh>
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> case a.c in *.c) echo C;;& a*) echo starts with a;; esac
+C
+starts with a
+psh> f() { echo "${FUNCNAME[@]}"; }; g() { f; }; g
+f g
+psh> . ./lib.sh; where
+./lib.sh
+psh> printf -v q %q "it's a file"; echo "$q"
+it\'s\ a\ file
+psh> shopt -s failglob nocasematch; [[ ABC == abc ]] && echo same
+same
+psh> echo *.none
+psh: line 7: no match: *.none
+psh> shopt -u progcomp
+psh: line 8: shopt: progcomp: cannot change, it is always on
+psh>
+>
+
+
+
+────────────────────────────────────────────────────────────────────────────────
