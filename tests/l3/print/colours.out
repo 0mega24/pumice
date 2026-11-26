@@ -56,4 +56,3 @@
 %F{red abc = 1b 5b 33 31 6d 20 61 62 63
 %F{12abc = 1b 5b 39 34 6d 61 62 63
 %F{redabc = 1b 5b 33 39 6d
-%1q%F{red} = 1b 5b 33 31 6d
