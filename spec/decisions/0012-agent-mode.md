@@ -26,7 +26,8 @@ LLM agents and tools need a shell that is reproducible, strict, machine-readable
     written.
   - `--rlimit cpu=N,as=N,nofile=N` through `setrlimit`.
 - Environment: inherited by default. `--clean-env` keeps only `PATH`, `HOME`, `LANG`, `TERM` and the variables
-  given with `--env NAME`.
+  given with `--env NAME`. The shell and its children lose the other variables; `/proc/<pid>/environ` of the shell still shows
+  the old ones. `--clean-env` is not a sandbox: restricted mode (0013) is.
 
 ## Consequences
 

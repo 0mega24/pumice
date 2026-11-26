@@ -85,17 +85,8 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
             ["PATH", "HOME", "LANG", "TERM"].iter().any(|own| name == *own)
                 || inv.env.contains(&name)
         };
-        // The process loses them too: `temp_dir` and Lua read its environment. A name with `=`
-        // can not be removed, and `remove_var` panics on it.
-        for (name, _) in
-            std::env::vars_os().filter(|(name, _)| !kept(name) && !name.as_bytes().contains(&b'='))
-        {
-            #[expect(unsafe_code, reason = "remove_var() is unsafe with more than one thread")]
-            // SAFETY: this is startup, and the process has a single thread.
-            unsafe {
-                std::env::remove_var(name);
-            }
-        }
+        // The process loses them too: `temp_dir` and Lua read its environment.
+        sys::keep_env(kept);
     }
     let environment: Vec<Vec<u8>> = std::env::vars_os()
         .map(|(name, value)| [name.as_bytes(), b"=", value.as_bytes()].concat())
