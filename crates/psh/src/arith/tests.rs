@@ -1,4 +1,4 @@
-use super::{OVERFLOW, nested};
+use super::{Number, OVERFLOW, nested};
 use crate::shell::Shell;
 
 #[test]
@@ -157,16 +157,18 @@ fn table() {
             sh.set_var(name.as_bytes(), value.as_bytes().to_vec()).expect("set");
         }
         sh.vars.get_mut(&b"ro"[..]).expect("ro").readonly = true;
-        assert_eq!(nested(&mut sh, expr.as_bytes(), 0, false), want, "{expr:?}");
+        let got = nested(&mut sh, expr.as_bytes(), 0, false).map(Number::int);
+        assert_eq!(got, want, "{expr:?}");
     }
 }
 
 #[test]
 fn a_side_that_is_not_taken_does_not_assign() {
     let mut sh = Shell::default();
-    assert_eq!(nested(&mut sh, b"0 && (x = 5)", 0, false), Ok(0));
+    let run = |shell: &mut Shell, expr: &[u8]| nested(shell, expr, 0, false).map(Number::int);
+    assert_eq!(run(&mut sh, b"0 && (x = 5)"), Ok(0));
     assert_eq!(sh.var(b"x"), None);
-    assert_eq!(nested(&mut sh, b"1 ? (y = 6) : (z = 7)", 0, false), Ok(6));
+    assert_eq!(run(&mut sh, b"1 ? (y = 6) : (z = 7)"), Ok(6));
     assert_eq!((sh.var(b"y"), sh.var(b"z")), (Some(&b"6"[..]), None));
 }
 
@@ -179,5 +181,35 @@ fn the_l2_forms_are_off_in_posix_mode() {
     for expr in ["n++", "1, 2", "(1, 2)", "2 ** 3", "16#f", "e", "n[0]", "\"1\""] {
         assert!(nested(&mut sh, expr.as_bytes(), 0, false).is_err(), "{expr}");
     }
-    assert_eq!(nested(&mut sh, b"--n + n--1", 0, false), Ok(11), "a sign and an operator");
+    let value = nested(&mut sh, b"--n + n--1", 0, false).map(Number::int);
+    assert_eq!(value, Ok(11), "a sign and an operator");
+}
+
+#[test]
+fn float_values_and_their_text() {
+    let rows: [(&str, Result<&str, &str>); 18] = [
+        ("1.5 + .5", Ok("2.")),
+        ("10 / 4. - 1e-1", Ok("2.3999999999999999")),
+        ("1.5e+2 * 2E1 % 7.", Ok("4.")),
+        ("2 ** -1. + (-2.) ** 2", Ok("4.5")),
+        ("-(1 / 0.)", Ok("-Inf")),
+        ("Inf - Inf", Ok("NaN")),
+        ("1e17", Ok("1e+17")),
+        ("(0.5 || 0) + (1.5 && 2) * 10 + !0.5 * 100", Ok("10")),
+        ("(1.5 < 2) + (2. <= 1) * 10", Ok("1")),
+        ("(x = 7.5) & 3 | x << 1", Ok("15")),
+        ("x = 1.5, x++, ++x + x--.5", Ok("7.5")),
+        ("0 && (-8) ** .5", Ok("0")),
+        ("a[1.9] = 4, a[1]", Ok("4")),
+        ("(-8) ** .5", Err("imaginary power")),
+        (". 5", Err("bad floating point constant")),
+        ("1e", Err("invalid number")),
+        ("e1.", Err("syntax error")),
+        ("1.5 = 2", Err("syntax error")),
+    ];
+    for (expr, want) in rows {
+        let got = nested(&mut Shell::default(), expr.as_bytes(), 0, false);
+        let got = got.map(|value| String::from_utf8_lossy(&value.text()).into_owned());
+        assert_eq!(got, want.map(str::to_owned), "{expr:?}");
+    }
 }

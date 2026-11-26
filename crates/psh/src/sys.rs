@@ -913,5 +913,46 @@ pub(crate) fn is_bad_fd(err: &io::Error) -> bool {
     err.raw_os_error().map(Errno::from_raw) == Some(Errno::EBADF)
 }
 
+/// `value` as C `printf` writes it with the conversion `%<flags>*.*<conversion>`. A negative
+/// `width` fills on the right, a negative `precision` is none. Empty for a letter that is no float
+/// conversion, and for a result too long for C.
+#[expect(unsafe_code, reason = "Rust formats `%e` and `%g` in another way than C")]
+pub(crate) fn format_float(
+    flags: &[u8],
+    width: i32,
+    precision: i32,
+    conversion: u8,
+    value: f64,
+) -> Vec<u8> {
+    let flags = flags.iter().copied().filter(|flag| b"-+ #0".contains(flag));
+    let format: Vec<u8> =
+        b"%".iter().copied().chain(flags).chain([b'*', b'.', b'*', conversion]).collect();
+    let (true, Ok(format)) = (b"eEfFgG".contains(&conversion), CString::new(format)) else {
+        return Vec::new();
+    };
+    let write = |buffer: &mut [u8]| {
+        let (start, size) = (buffer.as_mut_ptr().cast(), buffer.len());
+        // SAFETY: the format takes two ints and a double, as given: it holds `%`, flags, `*.*` and
+        // a float conversion. snprintf writes at most `size` bytes to `start`.
+        let len =
+            unsafe { nix::libc::snprintf(start, size, format.as_ptr(), width, precision, value) };
+        usize::try_from(len).unwrap_or(0)
+    };
+    let mut out = vec![0; write(&mut []) + 1];
+    let len = write(&mut out);
+    out.truncate(len);
+    out
+}
+
+/// The number at the start of `text` as C `strtod` reads it, and the count of the bytes it used.
+#[expect(unsafe_code, reason = "nix has no safe strtod")]
+pub(crate) fn parse_float(text: &[u8]) -> (f64, usize) {
+    let Ok(text) = CString::new(text) else { return (0.0, 0) };
+    let mut end = std::ptr::null_mut();
+    // SAFETY: `text` ends with a NUL; strtod sets `end` to a byte of `text`.
+    let value = unsafe { nix::libc::strtod(text.as_ptr(), &raw mut end) };
+    (value, end.addr().saturating_sub(text.as_ptr().addr()))
+}
+
 #[cfg(test)]
 mod tests;

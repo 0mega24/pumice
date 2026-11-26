@@ -25,6 +25,7 @@ use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
+use crate::arith::Number;
 use crate::exec::{exec_external, program, program_at, run_program};
 use crate::shell::{Exec, Flow, Shell, report};
 use crate::{arith, script, sys};
@@ -437,15 +438,15 @@ fn let_(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
         report(src, offset, "let: off in posix mode");
         return Ok(2);
     }
-    let mut value = Some(0);
+    let mut value = None;
     for arg in args {
-        let result = arith::integer(sh, arg, true);
+        let result = arith::number(sh, arg, true);
         value = arith::checked(src, offset, result)?;
         if value.is_none() {
             break;
         }
     }
-    Ok(u8::from(value.unwrap_or(0) == 0))
+    Ok(u8::from(!value.is_some_and(Number::is_true)))
 }
 
 /// `doc [name]`: the `## name: text` lines of the files that were read and the `desc` of the Lua

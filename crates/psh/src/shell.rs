@@ -9,6 +9,7 @@ use std::os::fd::{OwnedFd, RawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use psh_editor::Theme;
 use psh_syntax::CompoundCommand;
@@ -377,8 +378,8 @@ impl Shell {
         append: bool,
         mut value: Vec<u8>,
     ) -> Result<(), Refused> {
-        // A value that comes from the calls takes no assignment (0037).
-        if self.call_items(name).is_some() {
+        // A value that is computed when read takes no assignment (0037, 0039).
+        if self.call_items(name).is_some() || self.clock(name).is_some() {
             return Ok(());
         }
         if let Some(var) = self.vars.get(name)
@@ -484,6 +485,22 @@ impl Shell {
         let calls = self.calls.iter().rev().take(shown);
         (!self.options.posix)
             .then(|| calls.map(move |(caller, file)| if files { &**file } else { &**caller }))
+    }
+
+    /// The value of `EPOCHSECONDS` or `EPOCHREALTIME`, from the clock (0039). `None` for another
+    /// name.
+    pub(crate) fn clock(&self, name: &[u8]) -> Option<Vec<u8>> {
+        let real = match name {
+            b"EPOCHSECONDS" => false,
+            b"EPOCHREALTIME" => true,
+            _ => return None,
+        };
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+        let mut text = now.as_secs().to_string();
+        if real {
+            text = format!("{text}.{:06}", now.subsec_micros());
+        }
+        (!self.options.posix).then(|| text.into_bytes())
     }
 
     /// Removes the variable `name`. An error when it is read-only.
@@ -607,7 +624,10 @@ impl Shell {
                 let index = name.parse::<usize>().ok()?.checked_sub(1)?;
                 self.positional.get(index).map(|value| Cow::Borrowed(value.as_slice()))
             }
-            _ => self.var(name.as_bytes()).map(Cow::Borrowed),
+            _ => match self.clock(name.as_bytes()) {
+                Some(time) => Some(Cow::Owned(time)),
+                None => self.var(name.as_bytes()).map(Cow::Borrowed),
+            },
         }
     }
 }
