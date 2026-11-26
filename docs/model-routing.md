@@ -115,3 +115,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-24 | PR 50 review | Codex sol medium | 6 findings in one pass (1 high); read-only: could not run psh, so the orchestrator reproduced each one | - |
 | 2026-11-25 | 0058 fix-daily, dev-02 | Claude Sonnet medium | accepted after review: 10 findings (2 high), 10 fixed; +126 Rust (budget 120); the first fix of the full row missed the escape that the user's prompt has | 1 |
 | 2026-11-25 | PR 51 review | Codex sol medium | 9 findings in one pass (2 high), with a pty script that reproduced four; read-only | - |
+| 2026-11-26 | 0059 M4 bashvars, dev-02 | Claude Sonnet medium | accepted after review: 10 findings (3 high), 9 fixed, 1 deferred; +215 Rust (budget 230); under budget; the recording used a fixed /tmp folder and `rm -rf` | 1 |
+| 2026-11-26 | PR 52 review | Codex sol medium | 9 findings in one pass (3 high), 8 reproduced, 1 not (a slice that was right); read-only | - |
