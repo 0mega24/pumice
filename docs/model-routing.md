@@ -124,3 +124,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-26 | PR 57 review | Codex sol medium | 3 findings in one pass (2 high), all reproduced; read-only | - |
 | 2026-11-26 | 0063 floats, dev-02 | Claude Sonnet medium | accepted after review: +223 Rust (budget 230); clear report with every zsh and bash difference; fix of 1 finding +8 lines | 1 |
 | 2026-11-26 | PR 58 review | Codex sol medium | 3 findings, all inferred; 1 reproduced, 2 already listed as deliberate differences | - |
+| 2026-11-26 | 0064 bash gaps, dev-02 | Claude Sonnet medium | accepted after review: 7 items, +131 Rust (budget 150), one commit per item; asked one good question (read-only UID); fix of 3 findings +1 line | 1 |
+| 2026-11-26 | PR 59 review | Codex sol medium | 5 findings, all inferred; 3 reproduced, 2 were decisions | - |
