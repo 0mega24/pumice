@@ -761,12 +761,13 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     if function.is_some() || lua_command || builtin.is_some() {
         // The redirections happen before the assignments of a function or built-in.
         return redir::with_saved(sh, src, &redirects, false, |sh| {
+            let getopts = Some(sh.getopts);
             let saved = assign_temporary(sh, src, &assignments)?;
             trace(sh, src, &assignments, &argv);
             // The assignments are a scope around the command (0038). It goes by its place: `exit`
             // leaves the frames of its functions above it.
             let depth = sh.frames.len();
-            sh.frames.push(Frame { vars: saved, temporary: true, ..Frame::default() });
+            sh.frames.push(Frame { vars: saved, getopts, temporary: true });
             let result = match (&function, builtin) {
                 (Some(function), _) => call(sh, function, argv.get(1..).unwrap_or_default()),
                 (None, Some(builtin)) => declare(sh, src, (builtin, offset), &argv, arrays),

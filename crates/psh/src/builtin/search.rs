@@ -125,10 +125,9 @@ pub(super) fn type_(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
     let mut out = Vec::new();
     let mut status = 0;
     for name in names {
-        // Taken before the search, which drops a remembered file that is gone.
-        let hashed = sh.hash.get(name).filter(|_| force).cloned();
-        let mut found = lookup(sh, name, false, all);
-        let mut missing = found.is_empty();
+        // No command search with `-P`: it drops a remembered file that is gone.
+        let mut found = if force { Vec::new() } else { lookup(sh, name, false, all) };
+        let mut missing = !force && found.is_empty();
         if force || !kind {
             // `-P` takes a path for every kind of name. `-p` takes the path that `type` takes,
             // which can be the remembered one; a name with a slash stays as it is given.
@@ -137,7 +136,7 @@ pub(super) fn type_(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
             }
             found.retain(|one| matches!(one, Found::Program { .. }));
             // As in bash, the remembered path comes first, also when no file is there.
-            if let Some(path) = hashed {
+            if let Some(path) = sh.hash.get(name).filter(|_| force).cloned() {
                 found.insert(0, Found::Program { path, tracked: true });
             }
             missing |= force && found.is_empty();

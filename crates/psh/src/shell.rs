@@ -248,7 +248,7 @@ pub(crate) type Saved = Vec<(Vec<u8>, Option<Var>)>;
 pub(crate) struct Frame {
     pub(crate) vars: Saved,
 
-    /// `Shell::getopts` as it was before `OPTIND` became local.
+    /// `Shell::getopts` as it was before `OPTIND` became local, or before the assignments.
     pub(crate) getopts: Option<(usize, usize)>,
 
     /// Of the assignments before a command: no function, so `local` does not see it.
@@ -335,12 +335,6 @@ pub(crate) fn is_name(name: &[u8]) -> bool {
     name.first().is_some_and(|b| !b.is_ascii_digit()) && name.iter().all(valid)
 }
 
-/// `Shell::getopts` for the value `optind` of `OPTIND`.
-fn getopts_at(optind: &[u8]) -> (usize, usize) {
-    let word = std::str::from_utf8(optind).ok().and_then(|text| text.parse().ok());
-    (word.unwrap_or(1), 0)
-}
-
 /// Why a variable keeps its value: it is read-only, or an integer and the expression is bad.
 #[derive(Debug)]
 pub(crate) struct Refused(String);
@@ -404,7 +398,8 @@ impl Shell {
             };
         }
         if name == b"OPTIND" {
-            self.getopts = getopts_at(&value);
+            let word = std::str::from_utf8(&value).ok().and_then(|text| text.parse().ok());
+            self.getopts = (word.unwrap_or(1), 0);
         }
         self.change(name, |var| var.set(key, value))
     }
@@ -533,7 +528,7 @@ impl Shell {
         let mut assigned = None;
         for scope in self.frames.iter_mut().skip(at + 1).rev() {
             if let Some(found) = scope.vars.iter().position(|(local, _)| local == name) {
-                assigned = Some(scope.vars.remove(found).1);
+                assigned = Some((scope.vars.remove(found).1, scope.getopts));
             }
         }
         let Some(frame) = self.frames.get_mut(at) else {
@@ -542,11 +537,9 @@ impl Shell {
         if frame.vars.iter().any(|(local, _)| local == name) {
             return Ok(());
         }
-        if let Some(hidden) = assigned {
-            // The assignment moved the place of `getopts`: the hidden value says where it was.
+        if let Some((hidden, getopts)) = assigned {
             if name == b"OPTIND" {
-                let old = hidden.as_ref().and_then(|var| var.value.as_ref()?.get(&Key::Index(0)));
-                frame.getopts = Some(getopts_at(old.unwrap_or_default()));
+                frame.getopts = getopts;
             }
             frame.vars.push((name.to_vec(), hidden));
             return Ok(());
