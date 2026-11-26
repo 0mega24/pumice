@@ -1,0 +1,785 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> export PATH="$PWD/target/debug:$PATH" && d=$(mktemp -d) && cd "$d"
+&& clear
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent --trace-fd 3 -c 'echo hi; env true; env echo a | env
+ cat; false; echo no' 3>&1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent --trace-fd 3 -c 'echo hi; env true; env echo a | env
+ cat; false; echo no' 3>&1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent --trace-fd 3 -c 'echo hi; env true; env echo a | env
+ cat; false; echo no' 3>&1
+hi
+{"argv":["echo","hi"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":
+1795736772405,"status":0,"type":"cmd"}
+{"argv":["env","true"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":6,"start"
+:1795736772405,"status":0,"type":"cmd"}
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent --trace-fd 3 -c 'echo hi; env true; env echo a | env
+ cat; false; echo no' 3>&1
+hi
+{"argv":["echo","hi"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":
+1795736772405,"status":0,"type":"cmd"}
+{"argv":["env","true"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":6,"start"
+:1795736772405,"status":0,"type":"cmd"}
+a
+{"argv":["env","echo","a"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":8,"st
+art":1795736772413,"status":0,"type":"cmd"}
+{"argv":["env","cat"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":9,"start":
+1795736772413,"status":0,"type":"cmd"}
+{"argv":["false"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":1795
+736772423,"status":1,"type":"cmd"}
+{"col":42,"command":"false","kind":"status","line":1,"message":"exit
+status 1","status":1,"type":"error"}
+psh>
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent --trace-fd 3 -c 'echo hi; env true; env echo a | env
+ cat; false; echo no' 3>&1
+hi
+{"argv":["echo","hi"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":
+1795736772405,"status":0,"type":"cmd"}
+{"argv":["env","true"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":6,"start"
+:1795736772405,"status":0,"type":"cmd"}
+a
+{"argv":["env","echo","a"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":8,"st
+art":1795736772413,"status":0,"type":"cmd"}
+{"argv":["env","cat"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":9,"start":
+1795736772413,"status":0,"type":"cmd"}
+{"argv":["false"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":1795
+736772423,"status":1,"type":"cmd"}
+{"col":42,"command":"false","kind":"status","line":1,"message":"exit
+status 1","status":1,"type":"error"}
+psh> echo "status $?"
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent --trace-fd 3 -c 'echo hi; env true; env echo a | env
+ cat; false; echo no' 3>&1
+hi
+{"argv":["echo","hi"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":
+1795736772405,"status":0,"type":"cmd"}
+{"argv":["env","true"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":6,"start"
+:1795736772405,"status":0,"type":"cmd"}
+a
+{"argv":["env","echo","a"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":8,"st
+art":1795736772413,"status":0,"type":"cmd"}
+{"argv":["env","cat"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":9,"start":
+1795736772413,"status":0,"type":"cmd"}
+{"argv":["false"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":1795
+736772423,"status":1,"type":"cmd"}
+{"col":42,"command":"false","kind":"status","line":1,"message":"exit
+status 1","status":1,"type":"error"}
+psh> echo "status $?"
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent --trace-fd 3 -c 'echo hi; env true; env echo a | env
+ cat; false; echo no' 3>&1
+hi
+{"argv":["echo","hi"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":
+1795736772405,"status":0,"type":"cmd"}
+{"argv":["env","true"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":6,"start"
+:1795736772405,"status":0,"type":"cmd"}
+a
+{"argv":["env","echo","a"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":8,"st
+art":1795736772413,"status":0,"type":"cmd"}
+{"argv":["env","cat"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":9,"start":
+1795736772413,"status":0,"type":"cmd"}
+{"argv":["false"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":1795
+736772423,"status":1,"type":"cmd"}
+{"col":42,"command":"false","kind":"status","line":1,"message":"exit
+status 1","status":1,"type":"error"}
+psh> echo "status $?"
+status 1
+psh>
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent --trace-fd 3 -c 'echo hi; env true; env echo a | env
+ cat; false; echo no' 3>&1
+hi
+{"argv":["echo","hi"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":
+1795736772405,"status":0,"type":"cmd"}
+{"argv":["env","true"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":6,"start"
+:1795736772405,"status":0,"type":"cmd"}
+a
+{"argv":["env","echo","a"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":8,"st
+art":1795736772413,"status":0,"type":"cmd"}
+{"argv":["env","cat"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":9,"start":
+1795736772413,"status":0,"type":"cmd"}
+{"argv":["false"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":1795
+736772423,"status":1,"type":"cmd"}
+{"col":42,"command":"false","kind":"status","line":1,"message":"exit
+status 1","status":1,"type":"error"}
+psh> echo "status $?"
+status 1
+psh>
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent --trace-fd 3 -c 'echo hi; env true; env echo a | env
+ cat; false; echo no' 3>&1
+hi
+{"argv":["echo","hi"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":
+1795736772405,"status":0,"type":"cmd"}
+{"argv":["env","true"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":6,"start"
+:1795736772405,"status":0,"type":"cmd"}
+a
+{"argv":["env","echo","a"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":8,"st
+art":1795736772413,"status":0,"type":"cmd"}
+{"argv":["env","cat"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":9,"start":
+1795736772413,"status":0,"type":"cmd"}
+{"argv":["false"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":1795
+736772423,"status":1,"type":"cmd"}
+{"col":42,"command":"false","kind":"status","line":1,"message":"exit
+status 1","status":1,"type":"error"}
+psh> echo "status $?"
+status 1
+psh> psh --trace /no/file -c :
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent --trace-fd 3 -c 'echo hi; env true; env echo a | env
+ cat; false; echo no' 3>&1
+hi
+{"argv":["echo","hi"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":
+1795736772405,"status":0,"type":"cmd"}
+{"argv":["env","true"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":6,"start"
+:1795736772405,"status":0,"type":"cmd"}
+a
+{"argv":["env","echo","a"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":8,"st
+art":1795736772413,"status":0,"type":"cmd"}
+{"argv":["env","cat"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":9,"start":
+1795736772413,"status":0,"type":"cmd"}
+{"argv":["false"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":1795
+736772423,"status":1,"type":"cmd"}
+{"col":42,"command":"false","kind":"status","line":1,"message":"exit
+status 1","status":1,"type":"error"}
+psh> echo "status $?"
+status 1
+psh> psh --trace /no/file -c :
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent --trace-fd 3 -c 'echo hi; env true; env echo a | env
+ cat; false; echo no' 3>&1
+hi
+{"argv":["echo","hi"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":
+1795736772405,"status":0,"type":"cmd"}
+{"argv":["env","true"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":6,"start"
+:1795736772405,"status":0,"type":"cmd"}
+a
+{"argv":["env","echo","a"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":8,"st
+art":1795736772413,"status":0,"type":"cmd"}
+{"argv":["env","cat"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":9,"start":
+1795736772413,"status":0,"type":"cmd"}
+{"argv":["false"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":1795
+736772423,"status":1,"type":"cmd"}
+{"col":42,"command":"false","kind":"status","line":1,"message":"exit
+status 1","status":1,"type":"error"}
+psh> echo "status $?"
+status 1
+psh> psh --trace /no/file -c :
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent --trace-fd 3 -c 'echo hi; env true; env echo a | env
+ cat; false; echo no' 3>&1
+hi
+{"argv":["echo","hi"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":
+1795736772405,"status":0,"type":"cmd"}
+{"argv":["env","true"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":6,"start"
+:1795736772405,"status":0,"type":"cmd"}
+a
+{"argv":["env","echo","a"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":8,"st
+art":1795736772413,"status":0,"type":"cmd"}
+{"argv":["env","cat"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":9,"start":
+1795736772413,"status":0,"type":"cmd"}
+{"argv":["false"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":1795
+736772423,"status":1,"type":"cmd"}
+{"col":42,"command":"false","kind":"status","line":1,"message":"exit
+status 1","status":1,"type":"error"}
+psh> echo "status $?"
+status 1
+psh> psh --trace /no/file -c :
+psh: --trace: /no/file: No such file or directory
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent --trace-fd 3 -c 'echo hi; env true; env echo a | env
+ cat; false; echo no' 3>&1
+hi
+{"argv":["echo","hi"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":
+1795736772405,"status":0,"type":"cmd"}
+{"argv":["env","true"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":6,"start"
+:1795736772405,"status":0,"type":"cmd"}
+a
+{"argv":["env","echo","a"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":8,"st
+art":1795736772413,"status":0,"type":"cmd"}
+{"argv":["env","cat"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":9,"start":
+1795736772413,"status":0,"type":"cmd"}
+{"argv":["false"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":1795
+736772423,"status":1,"type":"cmd"}
+{"col":42,"command":"false","kind":"status","line":1,"message":"exit
+status 1","status":1,"type":"error"}
+psh> echo "status $?"
+status 1
+psh> psh --trace /no/file -c :
+psh: --trace: /no/file: No such file or directory
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent --trace-fd 3 -c 'echo hi; env true; env echo a | env
+ cat; false; echo no' 3>&1
+hi
+{"argv":["echo","hi"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":
+1795736772405,"status":0,"type":"cmd"}
+{"argv":["env","true"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":6,"start"
+:1795736772405,"status":0,"type":"cmd"}
+a
+{"argv":["env","echo","a"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":8,"st
+art":1795736772413,"status":0,"type":"cmd"}
+{"argv":["env","cat"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":9,"start":
+1795736772413,"status":0,"type":"cmd"}
+{"argv":["false"],"cwd":"/tmp/tmp.fbWu6sUcAS","dur_ms":0,"start":1795
+736772423,"status":1,"type":"cmd"}
+{"col":42,"command":"false","kind":"status","line":1,"message":"exit
+status 1","status":1,"type":"error"}
+psh> echo "status $?"
+status 1
+psh> psh --trace /no/file -c :
+psh: --trace: /no/file: No such file or directory
+────────────────────────────────────────────────────────────────────────────────
