@@ -1,0 +1,42 @@
+%F{red}x%b = 1b 5b 33 31 6d 78 1b 5b 30 6d 1b 5b 33 31 6d
+%B%F{red}x%b = 1b 5b 31 6d 1b 5b 33 31 6d 78 1b 5b 30 6d 1b 5b
+ 33 31 6d
+%K{blue}%F{208}%Bx%b = 1b 5b 34 34 6d 1b 5b 33 38 3b 35 3b 32 30 38 6d
+ 1b 5b 31 6d 1b 5b 33 38 3b 35 3b 32 30 38 6d 1b
+ 5b 34 34 6d 78 1b 5b 30 6d 1b 5b 33 38 3b 35 3b
+ 32 30 38 6d 1b 5b 34 34 6d
+%U%Bx%b = 1b 5b 34 6d 1b 5b 31 6d 1b 5b 34 6d 78 1b 5b 30
+ 6d 1b 5b 34 6d
+%S%Bx%b = 1b 5b 37 6d 1b 5b 31 6d 1b 5b 37 6d 78 1b 5b 30
+ 6d 1b 5b 37 6d
+%S%U%F{red}%K{blue}%B|%b = 1b 5b 37 6d 1b 5b 34 6d 1b 5b 33 31 6d 1b 5b 34
+ 34 6d 1b 5b 31 6d 1b 5b 37 6d 1b 5b 34 6d 1b 5b
+ 33 31 6d 1b 5b 34 34 6d 7c 1b 5b 30 6d 1b 5b 37
+ 6d 1b 5b 34 6d 1b 5b 33 31 6d 1b 5b 34 34 6d
+%U%F{red}|%u = 1b 5b 34 6d 1b 5b 33 31 6d 7c 1b 5b 32 34 6d 1b
+ 5b 33 31 6d
+%B%F{red}|%u = 1b 5b 31 6d 1b 5b 33 31 6d 7c 1b 5b 32 34 6d 1b
+ 5b 31 6d 1b 5b 33 31 6d
+%B%U|%s = 1b 5b 31 6d 1b 5b 34 6d 7c 1b 5b 32 37 6d 1b 5b
+ 31 6d 1b 5b 34 6d
+%B%S%F{red}|%s = 1b 5b 31 6d 1b 5b 37 6d 1b 5b 33 31 6d 7c 1b 5b
+ 32 37 6d 1b 5b 31 6d 1b 5b 33 31 6d
+%U%S%F{red}|%u = 1b 5b 34 6d 1b 5b 37 6d 1b 5b 33 31 6d 7c 1b 5b
+ 32 34 6d 1b 5b 37 6d 1b 5b 33 31 6d
+%B%U|%u = 1b 5b 31 6d 1b 5b 34 6d 7c 1b 5b 32 34 6d 1b 5b
+ 31 6d
+%B%S|%U|%b = 1b 5b 31 6d 1b 5b 37 6d 7c 1b 5b 34 6d 7c 1b 5b
+ 30 6d 1b 5b 37 6d 1b 5b 34 6d
+%F{red}%K{blue}|%S|%s = 1b 5b 33 31 6d 1b 5b 34 34 6d 7c 1b 5b 37 6d 7c
+ 1b 5b 32 37 6d 1b 5b 33 31 6d 1b 5b 34 34 6d
+%F{red}%f%B|%b = 1b 5b 33 31 6d 1b 5b 33 39 6d 1b 5b 31 6d 7c 1b
+ 5b 30 6d
+%K{red}%k%U%B|%b = 1b 5b 34 31 6d 1b 5b 34 39 6d 1b 5b 34 6d 1b 5b
+ 31 6d 1b 5b 34 6d 7c 1b 5b 30 6d 1b 5b 34 6d
+%F{red}%F{default}%B = 1b 5b 33 31 6d 1b 5b 33 39 6d 1b 5b 31 6d
+%F{red}%F{256}%B = 1b 5b 33 31 6d 1b 5b 33 39 6d 1b 5b 31 6d
+%F{nosuch}%B = 1b 5b 33 39 6d 1b 5b 31 6d
+%F{red}%-1F%B = 1b 5b 33 31 6d 1b 5b 31 6d
+%B%b%U = 1b 5b 31 6d 1b 5b 30 6d 1b 5b 34 6d
+%U%u%B = 1b 5b 34 6d 1b 5b 32 34 6d 1b 5b 31 6d
+%B|%F{red}|%U = 1b 5b 31 6d 7c 1b 5b 33 31 6d 7c 1b 5b 34 6d

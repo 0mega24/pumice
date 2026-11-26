@@ -52,6 +52,8 @@ fn invocation() {
         (&["-o", "errexit", "-o", "pipefail", "-c", "echo $-"], b"", "e\n", 0, ""),
         (&["+o", "monitor", "+m", "+i", "-c", "echo $-"], b"", "\n", 0, ""),
         (&["-m", "-o", "ignoreeof", "-c", "echo $-"], b"", "m\n", 0, ""),
+        // zsh refuses `monitor` in a script, so no L3 case: it is `set -m`, job control included.
+        (&["-c", "setopt monitor; true & fg >/dev/null; echo $?; echo $-"], b"", "0\nm\n", 0, ""),
         (&["-s", "+o", "vi"], b"set -o | grep -c ' off'\n", "18\n", 0, ""),
         (&["--posix", "-s"], b"set -o | grep posix\n", "posix           on\n", 0, ""),
         (&["-s"], b"set -o posix; set -o | grep posix\n", "posix           on\n", 0, ""),

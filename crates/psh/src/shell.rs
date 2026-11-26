@@ -37,6 +37,10 @@ pub(crate) struct Shell {
     /// Paths found by the command search, by command name (XCU 2.9.1.4).
     pub(crate) hash: HashMap<Vec<u8>, PathBuf>,
 
+    /// The folder that startup or the last `cd` set. The prompt escapes read it: as in zsh, an
+    /// assignment to `PWD` does not change it.
+    pub(crate) cwd: Vec<u8>,
+
     /// The folders under the stack: entry 1 is the last. The current folder is not in it.
     pub(crate) dirstack: Vec<Vec<u8>>,
 
@@ -594,6 +598,7 @@ impl Shell {
             Some(pwd) if sys::is_cwd(pwd) => pwd.to_vec(),
             _ => sys::cwd().unwrap_or_default(),
         };
+        self.cwd.clone_from(&pwd);
         let ppid = sys::ppid().to_string().into_bytes();
         for (name, value) in [
             (&b"IFS"[..], DEFAULT_IFS.to_vec()),

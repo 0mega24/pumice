@@ -289,6 +289,29 @@ fn values<'a>(sh: &'a Shell, param: &Parameter, key: Option<&Key>) -> Vec<Cow<'a
 /// A change of one value by a flag.
 type Change = fn(&[u8]) -> Vec<u8>;
 
+/// `value` in upper case, one character for each character as in zsh: `ß` has no single one and
+/// stays. A value that is not UTF-8 changes in ASCII only.
+fn upper(value: &[u8]) -> Vec<u8> {
+    let one = |c: char| {
+        let mut all = c.to_uppercase();
+        all.next().filter(|_| all.next().is_none()).unwrap_or(c)
+    };
+    std::str::from_utf8(value).map_or_else(
+        |_| value.to_ascii_uppercase(),
+        |text| text.chars().map(one).collect::<String>().into_bytes(),
+    )
+}
+
+/// `value` in lower case, as `upper` does it. The first character of a longer form is the single
+/// one (`İ` gives `i`).
+fn lower(value: &[u8]) -> Vec<u8> {
+    let one = |c: char| c.to_lowercase().next().unwrap_or(c);
+    std::str::from_utf8(value).map_or_else(
+        |_| value.to_ascii_lowercase(),
+        |text| text.chars().map(one).collect::<String>().into_bytes(),
+    )
+}
+
 /// The flags of `${(flags)name}` on `values`: join, then split, then case, then quotes.
 fn apply_flags<'a>(
     flags: &[ParamFlag],
@@ -322,9 +345,8 @@ fn apply_flags<'a>(
     }
     // The case and the quotes in a fixed order: `Qq` and `qQ` are the same, as in zsh.
     let passes: [(ParamFlag, Change); 4] = [
-        // shortcut: ASCII letters only, when a user needs more.
-        (ParamFlag::Upper, <[u8]>::to_ascii_uppercase),
-        (ParamFlag::Lower, <[u8]>::to_ascii_lowercase),
+        (ParamFlag::Upper, upper),
+        (ParamFlag::Lower, lower),
         (ParamFlag::Quote, quote_for_input),
         (ParamFlag::Unquote, unquote),
     ];

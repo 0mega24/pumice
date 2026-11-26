@@ -89,6 +89,7 @@ pub(super) fn go(
     } else {
         0
     };
+    sh.cwd.clone_from(&new);
     let old = before.clone();
     // A read-only `PWD` or `OLDPWD` makes `cd` fail (XBD 8.1).
     let (mut status, mut worked) = (status, true);
