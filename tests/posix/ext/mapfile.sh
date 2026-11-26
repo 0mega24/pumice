@@ -1,5 +1,5 @@
 # `mapfile` and `readarray` (bash): lines of standard input in an array.
-s() { echo "$? ${#a[@]}"; declare -p a; }
+s() { echo "$? ${#a[@]}"; printf '<%s>' "${a[@]}"; echo; }
 printf 'x\ny\nz\n' >f
 mapfile -t a <f; s
 mapfile a <f; s
@@ -14,7 +14,7 @@ mapfile -d: a <d; s
 printf 'a\0b c\0' >z; mapfile -t -d '' a <z; s
 printf 'a\0b\nc\n' >z; mapfile -t a <z; s
 a=(q); mapfile a </dev/null; s
-mapfile <f; declare -p MAPFILE
+mapfile <f; printf '<%s>' "${MAPFILE[@]}"; echo
 exec 3<f; mapfile -t -u 3 -s 2 a; s; exec 3<&-
 printf 'p\n' | { mapfile -tn1 a; s; }
 readarray -t -- a <f; s

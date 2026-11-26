@@ -1,5 +1,8 @@
-//! `read` (XCU 4 read).
+//! `read` (XCU 4 read), and `mapfile` of bash.
 
+use std::os::fd::AsFd;
+
+use super::compgen::given;
 use crate::field::{Field, Origin};
 use crate::shell::{DEFAULT_IFS, Key, Shell, Value, is_name, report};
 use crate::sys;
@@ -102,6 +105,92 @@ pub(super) fn read(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
     u8::from(!complete)
 }
 
+/// `mapfile [-t] [-n count] [-s count] [-d delim] [-u fd] [array]`, also `readarray` (bash): the
+/// lines of standard input, or of `fd`, become the elements of `array` (`MAPFILE`), which is empty
+/// first. A line ends with `delim` (newline), which `-t` removes. `-s` skips lines, and `-n` stops
+/// after that many (0: no limit), with the rest of the input left for the next command.
+pub(super) fn mapfile(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
+    let Some((found, names)) = given(src, offset, "mapfile", args, (b"tndsucCO", b"ndsucCO"))
+    else {
+        return 2;
+    };
+    let fail = |message: std::fmt::Arguments<'_>| {
+        report(src, offset, format_args!("mapfile: {message}"));
+        1
+    };
+    let (mut trim, mut delim, mut count, mut skip, mut fd) = (false, b'\n', 0, 0, None);
+    for (_, letter, value) in found {
+        let number = std::str::from_utf8(&value).ok().and_then(|text| text.parse::<usize>().ok());
+        match (letter, number) {
+            (b't', _) => trim = true,
+            (b'd', _) => delim = value.first().copied().unwrap_or(0),
+            (b'n', Some(number)) => count = number,
+            (b's', Some(number)) => skip = number,
+            (b'u', Some(number)) => fd = Some(i32::try_from(number).unwrap_or(i32::MAX)),
+            (b'n' | b's' | b'u', None) => {
+                let value = String::from_utf8_lossy(&value);
+                return fail(format_args!("{value}: invalid number"));
+            }
+            _ => return fail(format_args!("-{}: not supported", char::from(letter))),
+        }
+    }
+    let array = names.first().map_or(&b"MAPFILE"[..], Vec::as_slice);
+    let shown = String::from_utf8_lossy(array);
+    if !is_name(array) {
+        return fail(format_args!("{shown}: bad variable name"));
+    }
+    if let Some(Value::Assoc(_)) = sh.vars.get(array).and_then(|var| var.value.as_ref()) {
+        return fail(format_args!("{shown}: not an indexed array"));
+    }
+    // A copy of `fd` above the descriptors of the user: the check that it is open.
+    let copy = fd.map(|fd| sys::dup_above(fd, 10));
+    let copy = match copy.transpose() {
+        Ok(copy) => copy,
+        Err(err) => return fail(format_args!("bad fd: {}", sys::error_text(&err))),
+    };
+    if let Err(err) = sh.make_array(array, false) {
+        return fail(format_args!("{shown}: {err}"));
+    }
+    let input = match &copy {
+        Some(copy) => read_lines(copy, delim, count, skip),
+        None => read_lines(std::io::stdin(), delim, count, skip),
+    };
+    let input = match input {
+        Ok(input) => input,
+        Err(err) => return fail(format_args!("{}", sys::error_text(&err))),
+    };
+    for (at, line) in input.split_inclusive(|&b| b == delim).skip(skip).enumerate() {
+        let line = line.strip_suffix(&[delim]).filter(|_| trim).unwrap_or(line);
+        // A NUL ends a value, as in bash.
+        let value = line.split(|&b| b == 0).next().unwrap_or_default().to_vec();
+        if let Err(err) = sh.set_element(array, Some(Key::Index(at)), false, value) {
+            return fail(format_args!("{shown}: {err}"));
+        }
+    }
+    0
+}
+
+/// The input of `mapfile`: all of it, or with a `count` the bytes to the end of the last line that
+/// is needed, read one at a time so that the rest stays.
+fn read_lines(fd: impl AsFd, delim: u8, count: usize, skip: usize) -> std::io::Result<Vec<u8>> {
+    let (mut input, mut buf) = (Vec::new(), [0_u8; 4096]);
+    let (size, mut left) = match count {
+        0 => (buf.len(), usize::MAX),
+        count => (1, count.saturating_add(skip)),
+    };
+    while left > 0 {
+        let chunk = buf.get_mut(..size).unwrap_or_default();
+        let read = sys::read_fd(&fd, chunk)?;
+        if read == 0 {
+            break;
+        }
+        let chunk = chunk.get(..read).unwrap_or_default();
+        input.extend_from_slice(chunk);
+        left -= usize::from(count > 0 && chunk == [delim]);
+    }
+    Ok(input)
+}
+
 /// Reads one line, a byte at a time, so that the bytes after it stay for the next command. With
 /// `escapes` a backslash quotes the next byte, and backslash-newline is removed. Gives the line,
 /// with the quoted bytes marked, and whether `delim` ended it.
@@ -110,7 +199,7 @@ fn read_line(escapes: bool, delim: u8) -> std::io::Result<(Field, bool)> {
     let mut byte = [0_u8; 1];
     let mut quote = false;
     loop {
-        if sys::read_stdin(&mut byte)? == 0 {
+        if sys::read_fd(std::io::stdin(), &mut byte)? == 0 {
             return Ok((line, false));
         }
         match (quote, byte) {

@@ -93,11 +93,14 @@ pub(crate) enum Builtin {
     Complete,
     Compgen,
     Compopt,
+    Bind,
+    Mapfile,
+    Readarray,
 }
 
 impl Builtin {
     /// Each built-in with its name.
-    pub(crate) const ALL: [(&[u8], Self); 58] = [
+    pub(crate) const ALL: [(&[u8], Self); 61] = [
         (b"break", Self::Break),
         (b":", Self::Colon),
         (b"continue", Self::Continue),
@@ -156,6 +159,9 @@ impl Builtin {
         (b"complete", Self::Complete),
         (b"compgen", Self::Compgen),
         (b"compopt", Self::Compopt),
+        (b"bind", Self::Bind),
+        (b"mapfile", Self::Mapfile),
+        (b"readarray", Self::Readarray),
     ];
 
     /// The built-in for `name` in the shell `sh`. The ones from zsh, and completion, are off in
@@ -169,8 +175,7 @@ impl Builtin {
         Self::ALL.iter().find(|(known, _)| *known == name).map(|&(_, builtin)| builtin)
     }
 
-    /// True for a built-in that zsh has and POSIX does not, and for the completion of bash: posix
-    /// mode does not find it.
+    /// True for a built-in that zsh or bash has and POSIX does not: posix mode does not find it.
     pub(crate) const fn is_zsh(self) -> bool {
         matches!(
             self,
@@ -183,6 +188,9 @@ impl Builtin {
                 | Self::Complete
                 | Self::Compgen
                 | Self::Compopt
+                | Self::Bind
+                | Self::Mapfile
+                | Self::Readarray
         )
     }
 
@@ -222,8 +230,10 @@ impl Builtin {
             argv
         };
         let operands = argv.get(1..).unwrap_or_default();
-        // `.`, `exec` and `let` accept `--` (XBD 12.2); eval, exit, return and shift do not, as in dash.
-        let dashes = matches!(self, Self::Dot | Self::Source | Self::Exec | Self::Let);
+        // `.`, `exec` and `let` accept `--` (XBD 12.2); exit, return and shift do not, as in dash, and
+        // eval only outside posix mode (bash).
+        let dashes = matches!(self, Self::Dot | Self::Source | Self::Exec | Self::Let)
+            || self == Self::Eval && !sh.options.posix;
         let operands = match operands.split_first() {
             Some((first, rest)) if first == b"--" && dashes => rest,
             _ => operands,
@@ -300,6 +310,8 @@ impl Builtin {
             Self::Getopts => Ok(getopts::getopts(sh, src, offset, operands)),
             Self::Printf => printf::printf(sh, src, offset, operands),
             Self::Read => Ok(read::read(sh, src, offset, operands)),
+            Self::Mapfile | Self::Readarray => Ok(read::mapfile(sh, src, offset, operands)),
+            Self::Bind => Ok(compgen::bind(src, offset, operands)),
             Self::Let => let_(sh, src, offset, operands),
             Self::Bracket | Self::Test => Ok(test::run(sh, src, offset, argv)),
         }

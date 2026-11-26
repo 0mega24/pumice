@@ -97,15 +97,60 @@ fn named_dirs(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 
     status
 }
 
-/// `type [-a] name...`: writes how each name is read, as `command -V`; `-a` (not in posix mode)
-/// writes every definition. Gives 127 when a name is not found.
+/// `type [-aptP] name...`: writes how each name is read, as `command -V`. The options are those of
+/// bash, not in posix mode: `-a` writes every definition, `-t` one word for the kind, `-p` the path
+/// of a name that is a program, `-P` the path from `PATH` also for another kind. Gives 127 when a
+/// name is not found, and 1 with `-t`, `-p` or `-P`.
 pub(super) fn type_(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
-    let valid: &[u8] = if sh.options.posix { b"" } else { b"a" };
+    let valid: &[u8] = if sh.options.posix { b"" } else { b"aptP" };
     let Some((letters, names)) = options(src, offset, "type", args, valid) else {
         return 2;
     };
-    let (text, status) = describe(sh, names, (true, letters.contains(&b'a')), false);
+    let all = letters.contains(&b'a');
+    let (text, status) = match letters.iter().rev().find(|&&letter| letter != b'a') {
+        Some(&last) => short(sh, names, (all, letters.contains(&b'P')), last == b't'),
+        None => describe(sh, names, (true, all), false),
+    };
     status.max(write_out(src, offset, "type", &text))
+}
+
+/// The lines of `type -t` (`kind`), else of `-p` and `-P` (`force`).
+fn short(
+    sh: &mut Shell,
+    names: &[Vec<u8>],
+    (all, force): (bool, bool),
+    kind: bool,
+) -> (Vec<u8>, u8) {
+    let mut out = Vec::new();
+    let mut status = 0;
+    for name in names {
+        let mut found = lookup(sh, name, false, all);
+        let mut missing = found.is_empty();
+        if force || !kind {
+            // `-p` says nothing for a name that is read as something else. The list of every
+            // definition has the paths, with a name that has a slash as it is given.
+            let search = force || all || matches!(found.first(), Some(Found::Program { .. }));
+            found = if search { lookup(sh, name, false, true) } else { Vec::new() };
+            found.retain(|one| matches!(one, Found::Program { .. }));
+            missing |= force && found.is_empty();
+        }
+        if !all {
+            found.truncate(1);
+        }
+        status |= u8::from(missing);
+        for one in found {
+            let line: &[u8] = match &one {
+                Found::Program { path, .. } if !kind => path.as_os_str().as_bytes(),
+                Found::Alias(_) => b"alias",
+                Found::Keyword => b"keyword",
+                Found::Function => b"function",
+                Found::Special | Found::Builtin(_) => b"builtin",
+                Found::Program { .. } => b"file",
+            };
+            out.extend([line, b"\n"].concat());
+        }
+    }
+    (out, status)
 }
 
 /// The text of `command -v` (the name, or the path) or of `command -V` and `type` for each of
