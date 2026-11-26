@@ -1073,6 +1073,12 @@ const PROMPT_COMMAND_ROWS: &[Row] = &[
 
 /// The rows of completion (0010): the text of `config.lua`, then as in `Row`.
 const COMPLETION_ROWS: &[Row] = &[
+    // bash-completion 2.16, unmodified, completes through its loader (0019).
+    (
+        "psh.run([[. \"$PUMICE_BASH_COMPLETION/bash_completion\"]])",
+        &[("", "$ "), ("ls --col\t", "ls --color")],
+        0,
+    ),
     // Short, long and old-style flags with descriptions; a typed key closes the menu.
     (
         "psh.complete('echo', { flags = {\n\

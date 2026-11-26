@@ -13,6 +13,8 @@ dash_bin=$(command -v dash) || { echo "record.sh: dash not found" >&2; exit 2; }
 yash_bin=$(command -v yash) || { echo "record.sh: yash not found" >&2; exit 2; }
 zsh_bin=$(command -v zsh) || { echo "record.sh: zsh not found" >&2; exit 2; }
 bash_bin=$(command -v bash) || { echo "record.sh: bash not found" >&2; exit 2; }
+# The bash of the dev shell has no programmable completion: the cases of bash-completion need one.
+full_bash=${PUMICE_BASH:-/run/current-system/sw/bin/bash}
 
 for src in "$here"/*/*.sh "$here"/../l3/*/*.sh "$here"/../compat/*/*.sh; do
     [ -f "$src" ] || continue
@@ -21,6 +23,7 @@ for src in "$here"/*/*.sh "$here"/../l3/*/*.sh "$here"/../compat/*/*.sh; do
     shell=$dash_bin
     case $src in
     */../l3/*) shell="$zsh_bin -f" ;;
+    */../compat/bash-completion/*) shell=$full_bash ;;
     */../compat/*) shell=$bash_bin ;;
     esac
     if grep -qx "$name" "$here/record-with-yash.txt" 2>/dev/null; then shell=$yash_bin; fi

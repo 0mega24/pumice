@@ -37,6 +37,10 @@
       url = "github:conda/conda/24.11.3";
       flake = false;
     };
+    bash-completion-src = {
+      url = "github:scop/bash-completion/2.16.0";
+      flake = false;
+    };
   };
 
   outputs =
@@ -51,6 +55,7 @@
       asdf-src,
       sdkman-src,
       conda-src,
+      bash-completion-src,
       ...
     }:
     let
@@ -105,6 +110,7 @@
             PUMICE_ASDF = "${asdf-src}";
             PUMICE_SDKMAN = "${sdkman-src}";
             PUMICE_CONDA = "${conda-src}";
+            PUMICE_BASH_COMPLETION = "${bash-completion-src}";
           };
 
           # pkgsCross supplies the C compiler and linker for the musl target.
@@ -150,6 +156,7 @@
                 PUMICE_ASDF
                 PUMICE_SDKMAN
                 PUMICE_CONDA
+                PUMICE_BASH_COMPLETION
                 ;
               meta.mainProgram = "psh";
             }
@@ -216,6 +223,7 @@
                   PUMICE_ASDF
                   PUMICE_SDKMAN
                   PUMICE_CONDA
+                  PUMICE_BASH_COMPLETION
                   ;
               }
             );

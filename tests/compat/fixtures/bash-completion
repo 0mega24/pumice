@@ -1,0 +1,19 @@
+# bash-completion 2.16 as it is, in a scratch HOME, and `words`: what the completion of a command
+# gives for the last word of a line.
+LC_ALL=C
+export LC_ALL
+. "$PUMICE_BASH_COMPLETION/bash_completion"
+words() {
+    # As the default spec does: a command with no spec of its own loads its file.
+    complete -p -- "$1" >/dev/null 2>&1 || _comp_load -D -- "$1"
+    spec=$(complete -p -- "$1")
+    spec=${spec#* -F }
+    COMP_WORDS=("$@")
+    COMP_CWORD=$(($# - 1))
+    COMP_LINE="$*"
+    COMP_POINT=${#COMP_LINE}
+    COMPREPLY=()
+    "${spec%% *}" "$1" "${@: -1}" "${@: -2:1}"
+    echo "$? ${#COMPREPLY[@]}"
+    printf '<%s>\n' "${COMPREPLY[@]}" | sort
+}

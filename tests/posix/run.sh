@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs the yash, smoosh and own POSIX suites against one shell and prints a pass rate for each. The
-# suites l2 (Oils, bash; a rate for each slice), l3 (own, zsh) and compat (nvm, sdkman, conda, asdf; bash) run
+# suites l2 (Oils, bash; a rate for each slice), l3 (own, zsh) and compat (nvm, sdkman, conda, asdf, bash-completion; bash) run
 # only when named.
 # Usage: tests/posix/run.sh <shell>   (run it with dash)
 # Needs PUMICE_YASH_TESTS and PUMICE_SMOOSH_TESTS (and PUMICE_OILS_TESTS for l2), and cc and timeout.

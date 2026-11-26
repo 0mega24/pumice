@@ -2,6 +2,11 @@ asdf/load
 asdf/no-dir
 asdf/plugin
 asdf/shell
+bash-completion/cd
+bash-completion/grep
+bash-completion/load
+bash-completion/ls
+bash-completion/specs
 conda/activate
 conda/error
 conda/nested

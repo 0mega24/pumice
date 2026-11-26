@@ -557,3 +557,11 @@ ext/printf-v
 ext/shopt-names
 ext/shopt-fixed
 ext/bashvars-posix
+ext/eval-dashes
+ext/eval-posix
+ext/declare-functions
+ext/type-words
+ext/mapfile
+ext/mapfile-unsupported
+ext/bind
+ext/builtins-posix

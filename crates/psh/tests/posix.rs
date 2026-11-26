@@ -1,6 +1,6 @@
 //! Runs the suite cases that psh passes: the `section/name` lines of `must-pass.txt` in tests/posix
 //! (own), tests/l2 (Oils, split by split.awk into a scratch folder), tests/l3 (own, zsh) and
-//! tests/compat (nvm, sdkman, conda, asdf). A case passes as in tests/posix/run.sh.
+//! tests/compat (nvm, sdkman, conda, asdf, bash-completion). A case passes as in tests/posix/run.sh.
 
 #![cfg(test)]
 

@@ -1,0 +1,86 @@
+-t al = 0
+alias
+-p al = 0
+-P al = 1
+-t fn = 0
+function
+-p fn = 0
+-P fn = 1
+-t cd = 0
+builtin
+-p cd = 0
+-P cd = 0
+./b/cd
+-t : = 0
+builtin
+-p : = 0
+-P : = 1
+-t if = 0
+keyword
+-p if = 0
+-P if = 1
+-t tool = 0
+file
+-p tool = 0
+./a/tool
+-P tool = 0
+./a/tool
+-t nosuch = 1
+-p nosuch = 1
+-P nosuch = 1
+-t ./a/tool = 0
+file
+-p ./a/tool = 0
+./a/tool
+-P ./a/tool = 0
+./a/tool
+-t / = 1
+-p / = 1
+-P / = 1
+-t tool nosuch fn = 1
+file
+function
+-p tool nosuch fn = 1
+./a/tool
+-P tool nosuch fn = 1
+./a/tool
+-t = 0
+-at cd tool = 0
+builtin
+file
+file
+file
+-ap cd tool = 0
+./b/cd
+./a/tool
+./b/tool
+-aP cd tool = 0
+./b/cd
+./a/tool
+./b/tool
+-t tool = 0
+function
+-p tool = 0
+-P tool = 0
+./a/tool
+-at tool = 0
+function
+file
+file
+-ap tool = 0
+./a/tool
+./b/tool
+-aP tool = 0
+./a/tool
+./b/tool
+-tp tool = 0
+-pt tool = 0
+function
+-tP tool = 0
+./a/tool
+-Pt tool = 0
+file
+-pP tool = 0
+./a/tool
+-t -- tool = 0
+function
