@@ -1,0 +1,1153 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+psh> echo a b | read x y; echo "[$x $y]"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+psh> echo a b | read x y; echo "[$x $y]"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+psh> echo a b | read x y; echo "[$x $y]"
+[a b]
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+psh> echo a b | read x y; echo "[$x $y]"
+[a b]
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+psh> echo a b | read x y; echo "[$x $y]"
+[a b]
+psh> printf '1\n2\n' | mapfile -t n; echo "${#n[@]}: ${n[*]}"
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+psh> echo a b | read x y; echo "[$x $y]"
+[a b]
+psh> printf '1\n2\n' | mapfile -t n; echo "${#n[@]}: ${n[*]}"
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+psh> echo a b | read x y; echo "[$x $y]"
+[a b]
+psh> printf '1\n2\n' | mapfile -t n; echo "${#n[@]}: ${n[*]}"
+2: 1 2
+psh>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+psh> echo a b | read x y; echo "[$x $y]"
+[a b]
+psh> printf '1\n2\n' | mapfile -t n; echo "${#n[@]}: ${n[*]}"
+2: 1 2
+psh>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+psh> echo a b | read x y; echo "[$x $y]"
+[a b]
+psh> printf '1\n2\n' | mapfile -t n; echo "${#n[@]}: ${n[*]}"
+2: 1 2
+psh> shopt -po lastpipe
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+psh> echo a b | read x y; echo "[$x $y]"
+[a b]
+psh> printf '1\n2\n' | mapfile -t n; echo "${#n[@]}: ${n[*]}"
+2: 1 2
+psh> shopt -po lastpipe
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+psh> echo a b | read x y; echo "[$x $y]"
+[a b]
+psh> printf '1\n2\n' | mapfile -t n; echo "${#n[@]}: ${n[*]}"
+2: 1 2
+psh> shopt -po lastpipe
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+psh> echo a b | read x y; echo "[$x $y]"
+[a b]
+psh> printf '1\n2\n' | mapfile -t n; echo "${#n[@]}: ${n[*]}"
+2: 1 2
+psh> shopt -po lastpipe
+psh: line 7: shopt: lastpipe: invalid option name
+psh>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+psh> echo a b | read x y; echo "[$x $y]"
+[a b]
+psh> printf '1\n2\n' | mapfile -t n; echo "${#n[@]}: ${n[*]}"
+2: 1 2
+psh> shopt -po lastpipe
+psh: line 7: shopt: lastpipe: invalid option name
+psh> shopt -p lastpipe; shopt -po monitor
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+psh> echo a b | read x y; echo "[$x $y]"
+[a b]
+psh> printf '1\n2\n' | mapfile -t n; echo "${#n[@]}: ${n[*]}"
+2: 1 2
+psh> shopt -po lastpipe
+psh: line 7: shopt: lastpipe: invalid option name
+psh> shopt -p lastpipe; shopt -po monitor
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+psh> echo a b | read x y; echo "[$x $y]"
+[a b]
+psh> printf '1\n2\n' | mapfile -t n; echo "${#n[@]}: ${n[*]}"
+2: 1 2
+psh> shopt -po lastpipe
+psh: line 7: shopt: lastpipe: invalid option name
+psh> shopt -p lastpipe; shopt -po monitor
+shopt -s lastpipe
+set +o monitor
+psh>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+psh> echo a b | read x y; echo "[$x $y]"
+[a b]
+psh> printf '1\n2\n' | mapfile -t n; echo "${#n[@]}: ${n[*]}"
+2: 1 2
+psh> shopt -po lastpipe
+psh: line 7: shopt: lastpipe: invalid option name
+psh> shopt -p lastpipe; shopt -po monitor
+shopt -s lastpipe
+set +o monitor
+psh>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+psh> echo a b | read x y; echo "[$x $y]"
+[a b]
+psh> printf '1\n2\n' | mapfile -t n; echo "${#n[@]}: ${n[*]}"
+2: 1 2
+psh> shopt -po lastpipe
+psh: line 7: shopt: lastpipe: invalid option name
+psh> shopt -p lastpipe; shopt -po monitor
+shopt -s lastpipe
+set +o monitor
+psh>
+>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> set +m
+psh> echo a b | read x y; echo "[$x $y]"
+[ ]
+psh> shopt -s lastpipe
+psh> echo a b | read x y; echo "[$x $y]"
+[a b]
+psh> printf '1\n2\n' | mapfile -t n; echo "${#n[@]}: ${n[*]}"
+2: 1 2
+psh> shopt -po lastpipe
+psh: line 7: shopt: lastpipe: invalid option name
+psh> shopt -p lastpipe; shopt -po monitor
+shopt -s lastpipe
+set +o monitor
+psh>
+>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
