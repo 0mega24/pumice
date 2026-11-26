@@ -187,7 +187,7 @@ fn the_l2_forms_are_off_in_posix_mode() {
 
 #[test]
 fn float_values_and_their_text() {
-    let rows: [(&str, Result<&str, &str>); 18] = [
+    let rows: [(&str, Result<&str, &str>); 19] = [
         ("1.5 + .5", Ok("2.")),
         ("10 / 4. - 1e-1", Ok("2.3999999999999999")),
         ("1.5e+2 * 2E1 % 7.", Ok("4.")),
@@ -200,6 +200,7 @@ fn float_values_and_their_text() {
         ("(x = 7.5) & 3 | x << 1", Ok("15")),
         ("x = 1.5, x++, ++x + x--.5", Ok("7.5")),
         ("0 && (-8) ** .5", Ok("0")),
+        ("0. ** .5", Ok("0.")),
         ("a[1.9] = 4, a[1]", Ok("4")),
         ("(-8) ** .5", Err("imaginary power")),
         (". 5", Err("bad floating point constant")),
