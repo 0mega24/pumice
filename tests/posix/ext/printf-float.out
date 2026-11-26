@@ -51,3 +51,21 @@ NAN INF -INF
 1
 0.0 2.2
 1
+inf
+1
+1e9999: Numerical result out of range
+-inf
+1
+-1e9999: Numerical result out of range
+0
+1
+1e-9999: Numerical result out of range
+1e-320
+0
+
+0
+0
+
+inf
+1
+1e9999x: invalid number

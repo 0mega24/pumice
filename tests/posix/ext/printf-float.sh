@@ -13,3 +13,7 @@ printf '%.20f\n' 0.5; printf '%g %.18g\n' 9223372036854775807 0.25
 printf -v v '%.3f' 2; echo "$v"
 for a in abc 1.5abc '' ' ' '1.5 ' . 1e 1e+ --1 1,5; do printf '%.2f\n' "$a"; echo $?; done
 printf '%.1f %.1f\n' x 2.25; echo $?
+for a in 1e9999 -1e9999 1e-9999 1e-320 0e-9999 1e9999x; do
+    printf '%.3g\n' "$a" 2>/dev/null; echo $?
+    m=$(printf '%.0f' "$a" 2>&1 >/dev/null); echo "${m#*printf: }"
+done
