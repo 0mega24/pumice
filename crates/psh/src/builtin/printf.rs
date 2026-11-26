@@ -3,7 +3,7 @@
 use super::{options, write_out};
 use crate::array;
 use crate::param::quote_for_input;
-use crate::shell::{Exec, Shell, is_name, report};
+use crate::shell::{Exec, Shell, Value, is_name, report};
 
 /// The byte that the escape at the start of `s` (the text after a backslash) stands for, and the
 /// length of the escape. `None` for an unknown escape, which stays as typed. With `zero_prefix`
@@ -436,19 +436,27 @@ fn convert(spec: &Spec, args: &[Vec<u8>], used: &mut usize, done: &mut Rendered)
 /// `name` (bash). `-v` is off in posix mode.
 pub(super) fn printf(sh: &mut Shell, src: &str, offset: usize, operands: &[Vec<u8>]) -> Exec {
     let (mut target, mut rest) = (None, operands);
-    // As in bash, `-v name` or `-vname` comes before `--`, and the last one counts.
+    // As in bash, `-v name` or `-vname` comes before `--`; each name is checked, the last one counts.
     while !sh.options.posix
         && let Some((word, tail)) = rest.split_first()
         && let Some(joined) = word.strip_prefix(b"-v")
     {
-        (target, rest) = match tail.split_first() {
-            _ if !joined.is_empty() => (Some(joined), tail),
-            Some((name, tail)) => (Some(name.as_slice()), tail),
+        let (name, tail) = match tail.split_first() {
+            _ if !joined.is_empty() => (joined, tail),
+            Some((name, tail)) => (name.as_slice(), tail),
             None => {
                 report(src, offset, "printf: -v: option requires an argument");
                 return Ok(2);
             }
         };
+        let element = array::split_element(name).filter(|(_, subscript)| *subscript != "]");
+        let variable = element.map_or(name, |(variable, _)| variable.as_bytes());
+        if !is_name(variable) {
+            let shown = String::from_utf8_lossy(name);
+            report(src, offset, format_args!("printf: {shown}: not a valid identifier"));
+            return Ok(2);
+        }
+        (target, rest) = (Some((name, variable, element)), tail);
     }
     let Some((_, words)) = options(src, offset, "printf", rest, b"") else {
         return Ok(2);
@@ -460,15 +468,16 @@ pub(super) fn printf(sh: &mut Shell, src: &str, offset: usize, operands: &[Vec<u
     let mut done = render(&parse(format, sh.options.posix), args);
     let written = match target {
         None => write_out(src, offset, "printf", &done.out),
-        Some(target) => {
-            let element = array::split_element(target).filter(|(_, subscript)| *subscript != "]");
-            let name = element.map_or(target, |(name, _)| name.as_bytes());
+        Some((target, name, element)) => {
             let shown = String::from_utf8_lossy(target);
-            if !is_name(name) {
-                report(src, offset, format_args!("printf: {shown}: not a valid identifier"));
-                return Ok(2);
-            }
+            let value = sh.vars.get(name).and_then(|var| var.value.as_ref());
+            let assoc = matches!(value, Some(Value::Assoc(_)));
             let key = match element {
+                // `@` and `*` are keys of an associative array only.
+                Some((_, "@]" | "*]")) if !assoc => {
+                    report(src, offset, format_args!("printf: {shown}: bad array subscript"));
+                    return Ok(1);
+                }
                 Some((array, _)) => match array::data_key(sh, src, (offset, array), target)? {
                     None => return Ok(1),
                     key => key,

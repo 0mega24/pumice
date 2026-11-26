@@ -765,7 +765,7 @@ pub(crate) fn regex_match(pattern: &[u8], text: &[u8], fold: bool) -> Option<Vec
     // `regex_t` of musl and the seventh of that of glibc, which both are part of the ABI. regexec
     // writes at most `matches.len()` items.
     let status = unsafe {
-        // A sum of the two bits: `|` has a mutant (`^`) that no test can see.
+        // The two flags are separate bits, so their sum has both.
         let flags = nix::libc::REG_EXTENDED + if fold { nix::libc::REG_ICASE } else { 0 };
         if nix::libc::regcomp(regex.as_mut_ptr(), pattern.as_ptr(), flags) != 0 {
             return None;

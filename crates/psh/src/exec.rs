@@ -21,7 +21,7 @@ use crate::expand::{Mode, expand, expand_assignment, expand_body, expand_single}
 use crate::field::Field;
 use crate::pattern::Pattern;
 use crate::shell::{
-    Exec, Flow, Frame, Function, Saved, Shell, Value, child_status, is_name, report,
+    Exec, Flow, Frame, Function, Key, Saved, Shell, Value, child_status, is_name, report,
 };
 use crate::{arith, array, brace, lua, redir, script, sys};
 
@@ -437,9 +437,11 @@ fn run_case(sh: &mut Shell, src: &str, clause: &CaseClause) -> Exec {
         if !found {
             continue;
         }
-        if let Some(body) = &item.body {
-            status = run_list(sh, src, body)?;
-        }
+        // A matched item with no commands gives 0 (bash).
+        status = match &item.body {
+            Some(body) => run_list(sh, src, body)?,
+            None => 0,
+        };
         match item.terminator {
             Some(CaseTerminator::FallThrough) => falls = true,
             Some(CaseTerminator::Continue) => falls = false,
@@ -901,10 +903,10 @@ fn assign_temporary(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> R
         let name = assignment.name.as_bytes();
         let value = expand_assignment(sh, src, word)?.into_bytes();
         let old = sh.vars.get(name).cloned();
-        // An array is hidden, not changed.
-        let first = sh.var(name).map(<[u8]>::to_vec);
+        // An array is hidden, not changed. Only the stored value: a computed one is never stored.
         if let Some(var) = sh.vars.get_mut(name).filter(|var| !var.readonly) {
-            var.value = first.map(Value::Scalar);
+            let first = var.value.as_ref().and_then(|stored| stored.get(&Key::Index(0)));
+            var.value = first.map(|first| Value::Scalar(first.to_vec()));
         }
         if let Err(err) = sh.set_element(name, None, assignment.append, value) {
             sh.restore_var(name.to_vec(), old);

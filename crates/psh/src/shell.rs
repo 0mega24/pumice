@@ -374,6 +374,10 @@ impl Shell {
         append: bool,
         mut value: Vec<u8>,
     ) -> Result<(), Refused> {
+        // A value that comes from the calls takes no assignment (0037).
+        if self.call_items(name).is_some() {
+            return Ok(());
+        }
         if let Some(var) = self.vars.get(name)
             && !var.readonly
             && (append || var.integer)
