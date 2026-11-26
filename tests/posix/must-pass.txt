@@ -565,3 +565,5 @@ ext/mapfile
 ext/mapfile-unsupported
 ext/bind
 ext/builtins-posix
+ext/unset-outer
+ext/unset-outer-posix

@@ -50,3 +50,4 @@ trap 'echo zz*; echo same' USR1; kill -USR1 $$; echo "after trap $?"
 echo "nullglob $?"
 (set -e; echo zz* || echo caught; echo same); echo "errexit $?"
 echo zz*
+shopt -p cdable_vars; shopt -q cdable_vars; echo $?
