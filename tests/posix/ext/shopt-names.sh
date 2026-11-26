@@ -12,6 +12,10 @@ shopt -s nocasematch
 [[ ABC =~ ^a(B)c$ ]]; echo "$? ${BASH_REMATCH[@]}"
 [[ A == [a-z] && AB == @(ab) && x == "X" ]]; echo $?
 case ABC in abc) echo folded;; *) echo not;; esac
+# The letters and ranges of a set fold, its classes do not.
+for p in '[[:upper:]]' '[[:lower:]]' '[![:upper:]]' '[a[:digit:]]' '[![:digit:]a]' '[A-Z]'; do
+    for c in a A; do [[ $c == $p ]]; r=$?; case $c in $p) echo "$p $c $r in";; *) echo "$p $c $r out";; esac; done
+done
 v=ABC; echo ${v#a}
 touch Up; echo u*
 [ ABC = abc ]; echo $?

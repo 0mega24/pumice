@@ -149,7 +149,17 @@ fn extended_cases() {
         let whole = want == Some(text.len());
         assert_eq!(got.matches(text.as_bytes()), whole, "pattern {pattern:?} on text {text:?}");
     }
-    assert!(Pattern::test(&field("@(a|[b-c])")).folded(true).matches(b"B"));
+    // With no case, the bytes and ranges of a set fold, not its classes (bash).
+    for (pattern, text, want) in [
+        ("@(a|[b-c])", "B", true),
+        ("[[:upper:]]", "a", false),
+        ("[![:upper:]]", "a", true),
+        ("[a[:digit:]]", "A", true),
+        ("[![:digit:]a]", "A", false),
+    ] {
+        let got = Pattern::test(&field(pattern)).folded(true).matches(text.as_bytes());
+        assert_eq!(got, want, "pattern {pattern:?} on text {text:?}");
+    }
 }
 
 #[test]

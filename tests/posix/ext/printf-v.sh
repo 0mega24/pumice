@@ -23,3 +23,14 @@ for v in '' a 'a b' "it's" '*?[x]' '~a' 'a~' 'a=b' '#a' '$x' '`' '\' '"' ';&|<>(
 printf '[%10q]\n' 'a b'; printf '[%-10q]\n' 'a b'; printf '[%.2q]\n' 'a b'; printf '[%.0q]\n' 'a b'; printf '[%6.3q]\n' abcdef
 printf '[%q]\n'; printf '[%3q]\n' ''; printf '[%.1q]\n' ''
 printf -v x '%q|%q' 'a b' ''; echo "$x"; eval "set -- ${x%|*}"; echo "$# $1"
+# `a[@]` and `a[*]` are no element of an indexed array: status 1, and the script goes on.
+for name in 'a[@]' 'a[*]' 's[@]'; do if printf -v "$name" x; then echo yes; else echo "no $?"; fi; done
+echo "survived ${a[0]}"
+printf -v 'm[@]' at; echo "$? ${m[@]}" | grep -c at
+# Each `-v` name is checked when it is read; only the last one gets the value.
+unset x; printf -v invalid-name -v x hi; echo "$? ${x-unset}"
+printf -v x -v 1y hi; echo "$? ${x-unset}"
+printf -v 'a[@]' -v x hi; echo "$? $x"
+printf -v 1x; echo $?
+# `%q` of control characters gives the text back through `eval`.
+v=$(printf 'a\tb\nc\001 d\047e\177'); eval "r=$(printf %q "$v")"; [ "$r" = "$v" ] && echo same

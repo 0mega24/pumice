@@ -12,3 +12,8 @@ esac
 f() { case a in a) return 4;;& *) echo no;; esac; }; f; echo $?
 for i in 1 2; do case a in a) echo $i; continue;;& *) echo no;; esac; done
 declare -f f >/dev/null; echo $?
+# A matched item with no commands gives 0, also after `;&`.
+case a in a) false;;& a) ;; esac; echo $?
+case a in a) false;& b) ;; esac; echo $?
+case a in a) false;& b) esac; echo $?
+case a in a) false;;& b) ;; esac; echo $?

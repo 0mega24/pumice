@@ -1,0 +1,6 @@
+0
+1
+1
+shopt -u hostcomplete
+shopt -s progcomp
+1

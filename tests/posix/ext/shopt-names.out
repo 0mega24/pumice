@@ -21,6 +21,18 @@ progcomp
 0 ABC B
 0
 folded
+[[:upper:]] a 1 out
+[[:upper:]] A 0 in
+[[:lower:]] a 0 in
+[[:lower:]] A 1 out
+[![:upper:]] a 0 in
+[![:upper:]] A 1 out
+[a[:digit:]] a 0 in
+[a[:digit:]] A 0 in
+[![:digit:]a] a 1 out
+[![:digit:]a] A 1 out
+[A-Z] a 0 in
+[A-Z] A 0 in
 ABC
 u*
 1

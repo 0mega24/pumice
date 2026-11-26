@@ -32,4 +32,9 @@ t() { kill -USR1 $$; :; }; t; kill -USR1 $$
 (set -u; echo "$FUNCNAME") 2>/dev/null || echo "unbound"
 (unset BASH_SOURCE; echo "$? ${BASH_SOURCE##*/}")
 (unset FUNCNAME; echo $?; q() { echo "[${FUNCNAME-u}]"; }; q; FUNCNAME=mine; echo $FUNCNAME)
+child() { sh -c 'echo "${FUNCNAME-unset}|${BASH_SOURCE-unset}"'; }
+(FUNCNAME=hidden; BASH_SOURCE=hidden; export FUNCNAME BASH_SOURCE; child)
+(export FUNCNAME=a BASH_SOURCE=b; child; FUNCNAME=c BASH_SOURCE=d child)
+(set -a; FUNCNAME=e; BASH_SOURCE=(f g); printf -v BASH_SOURCE h; read FUNCNAME <<<i; child)
+(unset FUNCNAME; export FUNCNAME=mine; child)
 export -p | grep -c 'FUNCNAME\|BASH_SOURCE'

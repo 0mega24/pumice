@@ -52,13 +52,6 @@ fn statuses_and_messages() {
         ),
         // A name with a fixed value, which bash can change (0037).
         ("shopt -u progcomp; echo $?", "1\n", 0, "shopt: progcomp: cannot change"),
-        ("shopt -s hostcomplete; echo $?", "1\n", 0, "shopt: hostcomplete: cannot change"),
-        ("shopt -p hostcomplete", "shopt -u hostcomplete\n", 1, ""),
-        // Posix mode has no call stack variables, no `-v` and no `%q` (0037).
-        ("set -o posix; f() { echo \"${FUNCNAME-u} ${BASH_SOURCE-u}\"; }; f", "u u\n", 0, ""),
-        ("set -o posix; printf -v x a", "", 2, "Illegal option -v"),
-        ("set -o posix; printf %q a", "", 2, "%q: invalid directive"),
-        ("set -o posix; eval 'case a in a) ;;& esac'; echo no", "", 2, "found `&`"),
     ];
     check_rows(&[], rows);
 }

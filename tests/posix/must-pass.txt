@@ -555,3 +555,5 @@ ext/case-continue
 ext/call-stack
 ext/printf-v
 ext/shopt-names
+ext/shopt-fixed
+ext/bashvars-posix
