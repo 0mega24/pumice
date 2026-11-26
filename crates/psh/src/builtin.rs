@@ -314,7 +314,7 @@ impl Builtin {
             Self::Getopts => Ok(getopts::getopts(sh, src, offset, operands)),
             Self::Printf => printf::printf(sh, src, offset, operands),
             Self::Read => read::read(sh, src, offset, operands),
-            Self::Mapfile | Self::Readarray => Ok(read::mapfile(sh, src, offset, operands)),
+            Self::Mapfile | Self::Readarray => read::mapfile(sh, src, offset, operands),
             Self::Bind => Ok(compgen::bind(src, offset, operands)),
             Self::Let => let_(sh, src, offset, operands),
             Self::Bracket | Self::Test => Ok(test::run(sh, src, offset, argv)),
