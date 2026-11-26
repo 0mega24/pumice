@@ -267,12 +267,12 @@ impl Builtin {
             Self::Readonly => vars::declare(sh, src, offset, Attribute::Readonly, operands),
             Self::Return => Err(status_operand(sh, src, offset, "return", operands)
                 .map_or_else(|flow| flow, Flow::Return)),
-            Self::Set | Self::Shopt => {
+            Self::Set | Self::Shopt | Self::Setopt | Self::Unsetopt => {
                 let monitor = sh.options.monitor;
-                let result = if matches!(self, Self::Set) {
-                    vars::set(sh, src, offset, operands)
-                } else {
-                    Ok(shopt::shopt(sh, src, offset, operands))
+                let result = match self {
+                    Self::Set => vars::set(sh, src, offset, operands),
+                    Self::Shopt => Ok(shopt::shopt(sh, src, offset, operands)),
+                    _ => Ok(zsh::setopt(sh, src, offset, operands, self == Self::Setopt)),
                 };
                 if sh.options.monitor != monitor {
                     jobs::monitor(sh);
@@ -304,9 +304,6 @@ impl Builtin {
             Self::Doc => Ok(doc(sh, src, offset, operands)),
             Self::Help => Ok(help(src, offset, operands)),
             Self::Plugin => Ok(plugin::plugin(sh, src, offset, operands)),
-            Self::Setopt | Self::Unsetopt => {
-                Ok(zsh::setopt(sh, src, offset, operands, self == Self::Setopt))
-            }
             Self::Print => Ok(zsh::print(sh, src, offset, operands)),
             Self::Pushd => dirstack::pushd(sh, src, offset, operands),
             Self::Popd => dirstack::popd(sh, src, offset, operands),
