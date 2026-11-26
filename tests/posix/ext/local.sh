@@ -44,3 +44,7 @@ f() { x=t local y=1; echo $x; }; f; echo $x
 f() { x=t local x=in; unset x; echo "${x-unset}"; }; f; echo $x
 f() { x=a command command local x=in; x=b local x; echo $x; }; f; echo $x
 unset x; f() { x=t local x=in; echo $x; }; f; echo "${x-unset}"
+# Also for `OPTIND`: the place of `getopts` comes back with the value.
+OPTIND=1; getopts abc o -a -b
+h() { OPTIND=1 local OPTIND; getopts abc o -c -c; getopts abc o -c -c; }; h
+echo "$OPTIND"; getopts abc o -a -b; echo "$o $OPTIND"

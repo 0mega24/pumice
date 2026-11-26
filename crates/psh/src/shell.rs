@@ -335,6 +335,12 @@ pub(crate) fn is_name(name: &[u8]) -> bool {
     name.first().is_some_and(|b| !b.is_ascii_digit()) && name.iter().all(valid)
 }
 
+/// `Shell::getopts` for the value `optind` of `OPTIND`.
+fn getopts_at(optind: &[u8]) -> (usize, usize) {
+    let word = std::str::from_utf8(optind).ok().and_then(|text| text.parse().ok());
+    (word.unwrap_or(1), 0)
+}
+
 /// Why a variable keeps its value: it is read-only, or an integer and the expression is bad.
 #[derive(Debug)]
 pub(crate) struct Refused(String);
@@ -398,8 +404,7 @@ impl Shell {
             };
         }
         if name == b"OPTIND" {
-            let word = std::str::from_utf8(&value).ok().and_then(|text| text.parse().ok());
-            self.getopts = (word.unwrap_or(1), 0);
+            self.getopts = getopts_at(&value);
         }
         self.change(name, |var| var.set(key, value))
     }
@@ -538,6 +543,11 @@ impl Shell {
             return Ok(());
         }
         if let Some(hidden) = assigned {
+            // The assignment moved the place of `getopts`: the hidden value says where it was.
+            if name == b"OPTIND" {
+                let old = hidden.as_ref().and_then(|var| var.value.as_ref()?.get(&Key::Index(0)));
+                frame.getopts = Some(getopts_at(old.unwrap_or_default()));
+            }
             frame.vars.push((name.to_vec(), hidden));
             return Ok(());
         }
