@@ -6,6 +6,7 @@ use std::fmt::Write as _;
 use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::time::Instant;
 
 use psh_editor::{Editor, Input, Keymap};
@@ -45,7 +46,12 @@ pub(crate) fn run_text(sh: &mut Shell, text: String) -> Exec {
 /// Runs the text of the file `path` of `.`, like [`run_text`], but `set -v` shows it.
 pub(crate) fn run_sourced(sh: &mut Shell, path: &Path, text: String) -> Exec {
     let outer = sh.file.replace(path.display().to_string());
+    sh.calls.push((Rc::from(&b"source"[..]), Rc::from(path.as_os_str().as_bytes())));
     let result = run_file_text(sh, text);
+    // As for a function: the EXIT trap sees the files that `exit` ends.
+    if !matches!(result, Err(Flow::Exit(_))) {
+        drop(sh.calls.pop());
+    }
     sh.file = outer;
     result
 }
@@ -85,6 +91,7 @@ pub(crate) fn run_file(sh: &mut Shell, path: &Path) -> u8 {
         report_line(0, format_args!("{name}: the script is not valid UTF-8"));
         return 2;
     };
+    sh.calls.push((Rc::from(&b"main"[..]), Rc::from(path.as_os_str().as_bytes())));
     run(sh, &src)
 }
 

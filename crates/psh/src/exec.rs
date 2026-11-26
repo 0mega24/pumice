@@ -250,7 +250,18 @@ fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
             if sh.options.hashall {
                 hash_commands(sh, &definition.body);
             }
-            let function = Function { body: (*definition.body).clone(), src: shared_src(sh, src) };
+            // With no script and no sourced file, bash gives `main` or `$0`.
+            let file = match sh.calls.last() {
+                Some((_, file)) => Rc::clone(file),
+                None if sh.options.interactive => Rc::from(&b"main"[..]),
+                None => Rc::from(&*sh.name),
+            };
+            let function = Function {
+                body: (*definition.body).clone(),
+                src: shared_src(sh, src),
+                name: Rc::from(name),
+                file,
+            };
             drop(sh.functions.insert(name.to_vec(), Rc::new(function)));
             Ok(0)
         }
@@ -320,9 +331,11 @@ pub(crate) fn call(sh: &mut Shell, function: &Function, args: &[Vec<u8>]) -> Exe
     // trap status when a test needs it.
     let trap_status = sh.trap_status.take();
     sh.frames.push(Frame::default());
+    sh.calls.push((Rc::clone(&function.name), Rc::clone(&function.file)));
     let result = run_compound(sh, &function.src, &function.body);
-    // The EXIT trap sees the locals of the functions that `exit` ends.
+    // The EXIT trap sees the locals and the calls of the functions that `exit` ends.
     if !matches!(result, Err(Flow::Exit(_))) {
+        drop(sh.calls.pop());
         let Frame { vars, getopts } = sh.frames.pop().unwrap_or_default();
         restore(sh, vars);
         sh.getopts = getopts.unwrap_or(sh.getopts);

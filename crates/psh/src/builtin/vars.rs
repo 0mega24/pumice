@@ -223,6 +223,15 @@ pub(super) fn unset(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
             let name = String::from_utf8_lossy(name);
             return fail(src, offset, format_args!("unset: {name}: bad variable name"));
         }
+        // As in bash: `BASH_SOURCE` stays, and `FUNCNAME` is plain from then on.
+        if !functions && !sh.options.posix {
+            if name == b"BASH_SOURCE" {
+                report(src, offset, "unset: BASH_SOURCE: cannot unset");
+                status = 1;
+                continue;
+            }
+            sh.plain_funcname |= name == b"FUNCNAME";
+        }
         if functions {
             drop(sh.functions.remove(name));
         } else if sh.unset_var(name).is_err() {

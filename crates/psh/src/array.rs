@@ -187,6 +187,9 @@ pub(crate) fn data_key(
 
 /// The index after the last element of `name`, or `None` for an associative array.
 fn length(sh: &Shell, name: &[u8]) -> Option<usize> {
+    if let Some(items) = sh.call_items(name) {
+        return Some(items.count());
+    }
     match sh.vars.get(name).and_then(|var| var.value.as_ref()) {
         Some(Value::Assoc(_)) => None,
         Some(Value::Indexed(items)) => Some(items.last_key_value().map_or(0, |(last, _)| last + 1)),

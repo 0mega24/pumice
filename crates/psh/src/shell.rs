@@ -62,6 +62,13 @@ pub(crate) struct Shell {
     /// The function calls that run.
     pub(crate) frames: Vec<Frame>,
 
+    /// The name and the file of the script, and of each function call and sourced file that runs
+    /// (0037). It is not [`Self::frames`]: a sourced file is no scope of `local`.
+    pub(crate) calls: Vec<(Rc<[u8]>, Rc<[u8]>)>,
+
+    /// `unset FUNCNAME` ran: it is then a variable like each other one, as in bash.
+    pub(crate) plain_funcname: bool,
+
     /// The name of the shell or of the script (`$0`).
     pub(crate) name: Vec<u8>,
 
@@ -205,6 +212,12 @@ pub(crate) struct Function {
 
     /// The text that the spans of `body` point into: one copy for each source text.
     pub(crate) src: Rc<str>,
+
+    /// The name, for `FUNCNAME`.
+    pub(crate) name: Rc<[u8]>,
+
+    /// The file that defined it, for `BASH_SOURCE`.
+    pub(crate) file: Rc<[u8]>,
 }
 
 /// A variable. `value` is `None` for a variable that is exported or read-only but not set.
@@ -440,7 +453,25 @@ impl Shell {
 
     /// The element `key` of the variable `name`.
     pub(crate) fn element(&self, name: &[u8], key: &Key) -> Option<&[u8]> {
+        if let Some(mut items) = self.call_items(name) {
+            return if let Key::Index(index) = key { items.nth(*index) } else { None };
+        }
         self.vars.get(name)?.value.as_ref()?.get(key)
+    }
+
+    /// The elements of `FUNCNAME` or `BASH_SOURCE`, which come from the calls that run (0037):
+    /// the last call is element 0. `FUNCNAME` has none outside a function. `None` for another
+    /// name.
+    pub(crate) fn call_items(&self, name: &[u8]) -> Option<impl Iterator<Item = &[u8]>> {
+        let files = match name {
+            b"FUNCNAME" if !self.plain_funcname => false,
+            b"BASH_SOURCE" => true,
+            _ => return None,
+        };
+        let shown = if files || !self.frames.is_empty() { self.calls.len() } else { 0 };
+        let calls = self.calls.iter().rev().take(shown);
+        (!self.options.posix)
+            .then(|| calls.map(move |(name, file)| if files { &**file } else { &**name }))
     }
 
     /// Removes the variable `name`. An error when it is read-only.
