@@ -43,18 +43,20 @@ fn hex(s: &[u8]) -> Option<(u8, usize)> {
     (!digits.is_empty()).then(|| (u8::try_from(value).unwrap_or(0), digits.len() + 1))
 }
 
-/// `\uHHHH` and `\UHHHHHHHH` of bash: the UTF-8 of the code point that up to `max` hex digits at
-/// the start of `s` give, and the length of the escape with its letter. `None` for no digit or a
-/// value that is no character (bash writes surrogates and larger values as bytes).
-fn unicode(s: &[u8], max: usize) -> Option<(Vec<u8>, usize)> {
+/// `\uHHHH` and `\UHHHHHHHH` of bash and zsh: the UTF-8 of the code point that up to `max` hex
+/// digits at the start of `s` give, and the length of the escape with its letter. No digit is NUL
+/// in zsh and `None` in bash. `None` for a value that is no character (bash and zsh write bytes or
+/// an error).
+fn unicode(s: &[u8], max: usize, style: Style) -> Option<(Vec<u8>, usize)> {
     let digits: Vec<u32> = s.iter().take(max).map_while(|b| char::from(*b).to_digit(16)).collect();
     let value = digits.iter().fold(0, |acc, d| acc * 16 + d);
-    let found = char::from_u32(value).filter(|_| !digits.is_empty())?;
+    let found = char::from_u32(value).filter(|_| style == Style::Zsh || !digits.is_empty())?;
     Some((found.to_string().into_bytes(), digits.len() + 1))
 }
 
-/// The escapes that `echo` and `%b` read: `Dash` is XSI, `Zsh` adds `\e` and `\x`, `Bash` (`echo -e`)
-/// adds those and `\u` and `\U`, and takes `\0nnn` as octal but `\1` to `\7` as text.
+/// The escapes that `echo`, `%b` and zsh's `print` read: `Dash` is XSI. `Zsh` and `Bash`
+/// (`echo -e`) add `\e`, `\x`, `\u` and `\U`. `Zsh` also has `\C-x` and `\M-x`; `Bash` takes
+/// `\0nnn` as octal but `\1` to `\7` as text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Style {
     Dash,
@@ -66,31 +68,66 @@ pub(super) enum Style {
 /// ends all output.
 pub(super) fn unescape(text: &[u8], out: &mut Vec<u8>, style: Style) -> bool {
     let mut at = 0;
+    // The `\C` and `\M` of zsh wait for the next byte. `meta` is 2 for `\M` after `\C`: zsh then
+    // sets the high bit before it makes the control byte.
+    let (mut control, mut meta) = (false, 0_u8);
     while let Some(&byte) = text.get(at) {
         at += 1;
-        if byte != b'\\' {
-            out.push(byte);
-            continue;
-        }
-        let rest = text.get(at..).unwrap_or_default();
-        if rest.first() == Some(&b'c') {
-            return true;
-        }
-        let tail = rest.get(1..).unwrap_or_default();
-        let found = match rest.first() {
-            Some(b'e' | b'E') if style != Style::Dash => Some((vec![27], 1)),
-            Some(b'x') if style != Style::Dash => hex(tail).map(|(value, len)| (vec![value], len)),
-            Some(b'u') if style == Style::Bash => unicode(tail, 4),
-            Some(b'U') if style == Style::Bash => unicode(tail, 8),
-            Some(b'1'..=b'7') if style == Style::Bash => None,
-            _ => escape(rest, style != Style::Zsh).map(|(value, len)| (vec![value], len)),
-        };
-        match found {
-            Some((bytes, len)) => {
-                out.extend(bytes);
-                at += len;
+        let start = out.len();
+        if byte == b'\\' {
+            let rest = text.get(at..).unwrap_or_default();
+            if rest.first() == Some(&b'c') {
+                return true;
             }
-            None => out.push(b'\\'),
+            let tail = rest.get(1..).unwrap_or_default();
+            if style == Style::Zsh
+                && let Some(&letter @ (b'C' | b'M')) = rest.first()
+            {
+                if letter == b'C' {
+                    control = true;
+                } else {
+                    meta = 1 + u8::from(control);
+                }
+                at += 1 + usize::from(tail.first() == Some(&b'-'));
+                continue;
+            }
+            let found = match rest.first() {
+                Some(b'e' | b'E') if style != Style::Dash => Some((vec![27], 1)),
+                Some(b'x') if style != Style::Dash => {
+                    hex(tail).map(|(value, len)| (vec![value], len))
+                }
+                Some(b'u') if style != Style::Dash => unicode(tail, 4, style),
+                Some(b'U') if style != Style::Dash => unicode(tail, 8, style),
+                Some(b'1'..=b'7') if style == Style::Bash => None,
+                _ => escape(rest, style != Style::Zsh).map(|(value, len)| (vec![value], len)),
+            };
+            match found {
+                Some((bytes, len)) => {
+                    out.extend(bytes);
+                    at += len;
+                    // `\C` and `\M` pass over a `\u` character.
+                    if matches!(rest.first(), Some(b'u' | b'U')) {
+                        continue;
+                    }
+                }
+                // zsh drops the backslash of an unknown escape here, so they act on its letter.
+                None if control || meta > 0 => {}
+                None => out.push(b'\\'),
+            }
+        } else {
+            out.push(byte);
+        }
+        if let Some(first) = out.get_mut(start) {
+            if meta == 2 {
+                *first |= 0x80;
+            }
+            if control {
+                *first = if *first == b'?' { 0x7f } else { *first & 0x9f };
+            }
+            if meta == 1 {
+                *first |= 0x80;
+            }
+            (control, meta) = (false, 0);
         }
     }
     false
