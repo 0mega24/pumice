@@ -944,14 +944,18 @@ pub(crate) fn format_float(
     out
 }
 
-/// The number at the start of `text` as C `strtod` reads it, and the count of the bytes it used.
+/// The number at the start of `text` as C `strtod` reads it, the count of the bytes it used, and
+/// whether it is too large or too small for a double.
 #[expect(unsafe_code, reason = "nix has no safe strtod")]
-pub(crate) fn parse_float(text: &[u8]) -> (f64, usize) {
-    let Ok(text) = CString::new(text) else { return (0.0, 0) };
+pub(crate) fn parse_float(text: &[u8]) -> (f64, usize, bool) {
+    let Ok(text) = CString::new(text) else { return (0.0, 0, false) };
     let mut end = std::ptr::null_mut();
+    Errno::clear();
     // SAFETY: `text` ends with a NUL; strtod sets `end` to a byte of `text`.
     let value = unsafe { nix::libc::strtod(text.as_ptr(), &raw mut end) };
-    (value, end.addr().saturating_sub(text.as_ptr().addr()))
+    // A subnormal result sets ERANGE too, but it keeps a value: bash gives no error for it.
+    let range = Errno::last() == Errno::ERANGE && (value == 0.0 || value.is_infinite());
+    (value, end.addr().saturating_sub(text.as_ptr().addr()), range)
 }
 
 #[cfg(test)]

@@ -287,15 +287,19 @@ fn number(arg: &[u8]) -> (i64, Option<String>) {
 }
 
 /// The value of a float argument as C `strtod` reads it, with the message of bash when the
-/// argument is not a number. `'c` and `"c` give the code of `c`, a missing argument 0.
+/// argument is not a number or is out of range. `'c` and `"c` give the code of `c`, a missing argument 0.
 fn float(arg: Option<&[u8]>) -> (f64, Option<String>) {
     let Some(arg) = arg else { return (0.0, None) };
     if matches!(arg.first(), Some(b'\'' | b'"')) {
         return (arith::Number::Int(number(arg).0).float(), None);
     }
-    let (value, used) = sys::parse_float(arg);
-    let bad = used == 0 || used < arg.len();
-    (value, bad.then(|| format!("{}: invalid number", String::from_utf8_lossy(arg))))
+    let (value, used, range) = sys::parse_float(arg);
+    let note = if used == 0 || used < arg.len() {
+        Some("invalid number")
+    } else {
+        range.then_some("Numerical result out of range")
+    };
+    (value, note.map(|note| format!("{}: {note}", String::from_utf8_lossy(arg))))
 }
 
 /// The integer conversions (`d i o u x X`) of `value` with the flags, width and precision. `value`
