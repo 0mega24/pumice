@@ -248,9 +248,13 @@ fn parse(format: &[u8], posix: bool) -> Vec<Piece> {
     pieces
 }
 
-/// The value of a number argument as `strtoimax` reads it, with the message of dash when the
-/// argument is not a whole number. `'c` and `"c` give the code of `c`.
-fn number(arg: &[u8]) -> (i64, Option<String>) {
+/// The message of bash and dash for a number that does not fit.
+const RANGE: &str = "Numerical result out of range";
+
+/// The value of a number argument as `strtoimax` (`signed`) or `strtoumax` reads it, which gives
+/// the limit for a number out of range, with the message of dash when the argument is not a whole
+/// number in range. `'c` and `"c` give the code of `c`.
+fn number(arg: &[u8], signed: bool) -> (i64, Option<String>) {
     if let [b'\'' | b'"', rest @ ..] = arg {
         return (i64::from(rest.first().copied().unwrap_or(0)), None);
     }
@@ -268,11 +272,22 @@ fn number(arg: &[u8]) -> (i64, Option<String>) {
         _ => (10, text),
     };
     let used = body.iter().take_while(|b| char::from(**b).is_digit(radix)).count();
-    let magnitude = body.iter().take(used).fold(0_u64, |acc, &b| {
+    let magnitude = body.iter().take(used).try_fold(0_u64, |acc, &b| {
         let digit = u64::from(char::from(b).to_digit(radix).unwrap_or(0));
-        acc.saturating_mul(u64::from(radix)).saturating_add(digit)
+        acc.checked_mul(u64::from(radix))?.checked_add(digit)
     });
-    let value = if negative { magnitude.wrapping_neg() } else { magnitude };
+    let limit = match (signed, negative) {
+        (false, _) => u64::MAX,
+        (true, false) => i64::MAX.unsigned_abs(),
+        (true, true) => i64::MIN.unsigned_abs(),
+    };
+    let fits = magnitude.filter(|&magnitude| magnitude <= limit);
+    let value = match fits {
+        Some(size) if negative => size.wrapping_neg(),
+        Some(size) => size,
+        None if signed && negative => i64::MIN.cast_unsigned(),
+        None => limit,
+    };
     let shown = String::from_utf8_lossy(arg);
     let note = if arg.is_empty() {
         None
@@ -281,7 +296,7 @@ fn number(arg: &[u8]) -> (i64, Option<String>) {
     } else if used < body.len() {
         Some(format!("{shown}: not completely converted"))
     } else {
-        None
+        fits.is_none().then(|| format!("{shown}: {RANGE}"))
     };
     (value.cast_signed(), note)
 }
@@ -291,14 +306,11 @@ fn number(arg: &[u8]) -> (i64, Option<String>) {
 fn float(arg: Option<&[u8]>) -> (f64, Option<String>) {
     let Some(arg) = arg else { return (0.0, None) };
     if matches!(arg.first(), Some(b'\'' | b'"')) {
-        return (arith::Number::Int(number(arg).0).float(), None);
+        return (arith::Number::Int(number(arg, true).0).float(), None);
     }
     let (value, used, range) = sys::parse_float(arg);
-    let note = if used == 0 || used < arg.len() {
-        Some("invalid number")
-    } else {
-        range.then_some("Numerical result out of range")
-    };
+    let note =
+        if used == 0 || used < arg.len() { Some("invalid number") } else { range.then_some(RANGE) };
     (value, note.map(|note| format!("{}: {note}", String::from_utf8_lossy(arg))))
 }
 
@@ -412,17 +424,20 @@ fn convert(spec: &Spec, args: &[Vec<u8>], used: &mut usize, done: &mut Rendered)
         *used += 1;
         arg
     };
-    let int = |arg: &[u8], run: &mut Rendered| {
-        let (value, note) = number(arg);
-        run.note(note);
-        value
+    // A width or precision from an argument is a C `int`: another value is not used.
+    let star = |arg: &[u8], run: &mut Rendered| {
+        let (value, note) = number(arg, true);
+        let int = i32::try_from(value).ok();
+        let range = || Some(format!("{}: {RANGE}", String::from_utf8_lossy(arg)));
+        run.note(if int.is_some() { note } else { range() });
+        int
     };
     let mut width = 0;
     let mut left = spec.flags.contains(&b'-');
     match spec.width {
         Some(Count::Fixed(n)) => width = n,
         Some(Count::Star) => {
-            let value = int(&next(), done);
+            let value = star(&next(), done).unwrap_or(0);
             left |= value.is_negative();
             width = usize::try_from(value.unsigned_abs()).unwrap_or(usize::MAX);
         }
@@ -430,7 +445,7 @@ fn convert(spec: &Spec, args: &[Vec<u8>], used: &mut usize, done: &mut Rendered)
     }
     let precision = match spec.precision {
         Some(Count::Fixed(n)) => Some(n),
-        Some(Count::Star) => usize::try_from(int(&next(), done)).ok(),
+        Some(Count::Star) => star(&next(), done).and_then(|value| usize::try_from(value).ok()),
         None => None,
     };
     if b"eEfFgG".contains(&spec.conversion) {
@@ -456,7 +471,8 @@ fn convert(spec: &Spec, args: &[Vec<u8>], used: &mut usize, done: &mut Rendered)
             text
         }
         _ => {
-            let value = int(&arg, done);
+            let (value, note) = number(&arg, matches!(spec.conversion, b'd' | b'i'));
+            done.note(note);
             done.out.extend(integer(spec, width, left, precision, value));
             return false;
         }

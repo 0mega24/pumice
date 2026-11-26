@@ -10,3 +10,9 @@ for a in 99999999999999999999 -99999999999999999999 9223372036854775808 -9223372
 done
 printf '%d\n' 0xffffffffffffffffff 02000000000000000000000 2>/dev/null; echo $?
 printf -v v %d 99999999999999999999 2>/dev/null; echo "$? $v"
+# A width or precision from an argument that is no C `int` gives the message and is not used.
+for a in 99999999999999999999 -99999999999999999999 3000000000; do
+    printf '[%*d]' $a 1 2>/dev/null; echo " $?"
+    printf '[%.*s]' $a abc 2>/dev/null; echo " $?"
+    m=$(printf '%*d' $a 1 2>&1 >/dev/null); echo "${m#*printf: }"
+done

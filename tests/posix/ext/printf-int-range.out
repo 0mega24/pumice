@@ -82,3 +82,12 @@ u: -18446744073709551616: Numerical result out of range
 9223372036854775807
 1
 1 9223372036854775807
+[1] 1
+[abc] 1
+99999999999999999999: Numerical result out of range
+[1] 1
+[abc] 1
+-99999999999999999999: Numerical result out of range
+[1] 1
+[abc] 1
+3000000000: Numerical result out of range
