@@ -15,6 +15,8 @@ LLM agents and tools need a shell that is reproducible, strict, machine-readable
 - `--json-errors`: errors go to stderr as JSON lines:
   `{"type": "error", "kind": "parse|exec|status|timeout|limit", "line": n, "col": n, "command": "...",
   "status": n, "message": "..."}`.
+  `status` is 0 when the exit status is not known at the report; the kind `status` line has the exit status.
+  `col` and `line` are 0 for an error of the command line.
 - Trace: `--trace FILE` or `--trace-fd N` writes one JSON line for each command:
   `{"type": "cmd", "argv": [...], "cwd": "...", "start": <unix ms>, "dur_ms": n, "status": n}`.
 - Limits:
@@ -24,7 +26,8 @@ LLM agents and tools need a shell that is reproducible, strict, machine-readable
     written.
   - `--rlimit cpu=N,as=N,nofile=N` through `setrlimit`.
 - Environment: inherited by default. `--clean-env` keeps only `PATH`, `HOME`, `LANG`, `TERM` and the variables
-  given with `--env NAME`.
+  given with `--env NAME`. The shell and its children lose the other variables; `/proc/<pid>/environ` of the shell still shows
+  the old ones. `--clean-env` is not a sandbox: restricted mode (0013) is.
 
 ## Consequences
 

@@ -6,7 +6,7 @@ use psh_syntax::{Word, WordPart};
 
 use crate::field::{Field, Origin};
 use crate::pattern::MARKS;
-use crate::shell::{DEFAULT_IFS, Flow, Options, Shell, report};
+use crate::shell::{DEFAULT_IFS, Flow, Options, Shell, json_exit, report};
 use crate::{arith, dollar, glob, param, subst, sys};
 
 /// The expansion steps that a word gets (0023).
@@ -94,8 +94,11 @@ fn expand_word(
                     {
                         let shown = String::from_utf8_lossy(piece.parts().0);
                         report(src, word.span.start, format_args!("no match: {shown}"));
-                        let exit = sh.options.errexit;
-                        return Err(if exit { Flow::Exit(1) } else { Flow::Discard });
+                        if !sh.options.errexit {
+                            return Err(Flow::Discard);
+                        }
+                        json_exit(sh, src, word.span.start, "", 1);
+                        return Err(Flow::Exit(1));
                     }
                     Ok(Some(matches)) => {
                         fields.extend(matches);

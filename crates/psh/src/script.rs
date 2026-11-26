@@ -18,7 +18,7 @@ use crate::exec::{expand_var, run_list};
 use crate::history::History;
 use crate::lua;
 use crate::prompt;
-use crate::shell::{Exec, Flow, Shell, child_status, report, report_line};
+use crate::shell::{Exec, Flow, Shell, child_status, json_error, position, report, report_line};
 use crate::sys::{self, Disposition};
 
 /// Runs the script `src`. Gives the exit status of the shell. A syntax error stops the script
@@ -263,12 +263,11 @@ fn run_loop(
             _ if continued && !eof => true,
             (Some(err), _) if err.kind == ErrorKind::Incomplete && !eof => true,
             (Some(err), _) => {
-                let message = format_args!("syntax error: {}", err.message);
-                match &sh.file {
-                    Some(file) => {
-                        drop(writeln!(io::stderr(), "psh: {file}: line {}: {message}", err.line));
-                    }
-                    None => report_line(err.line, message),
+                let file = sh.file.as_ref().map_or_else(String::new, |file| format!("{file}: "));
+                let message = format!("syntax error: {}", err.message);
+                let named = format_args!("{file}{message}");
+                if !json_error("parse", position(src, err.offset), "", 2, named) {
+                    drop(writeln!(io::stderr(), "psh: {file}line {}: {message}", err.line));
                 }
                 return Err(Flow::Fatal(2));
             }

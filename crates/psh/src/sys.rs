@@ -47,6 +47,19 @@ pub(crate) fn ppid() -> i32 {
     nix::unistd::getppid().as_raw()
 }
 
+/// Removes from the environment of the process each variable that `kept` does not name. A name
+/// with `=` can not be removed: `remove_var` panics on it.
+pub(crate) fn keep_env(kept: impl Fn(&OsStr) -> bool) {
+    let dropped = std::env::vars_os().map(|(name, _)| name);
+    for name in dropped.filter(|name| !kept(name) && !name.as_bytes().contains(&b'=')) {
+        #[expect(unsafe_code, reason = "remove_var() is unsafe with more than one thread")]
+        // SAFETY: the shell calls this at startup, when the process has a single thread.
+        unsafe {
+            std::env::remove_var(name);
+        }
+    }
+}
+
 /// The real and the effective user ID of the shell.
 pub(crate) fn user_ids() -> [u32; 2] {
     [nix::unistd::getuid().as_raw(), nix::unistd::geteuid().as_raw()]
