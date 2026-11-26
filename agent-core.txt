@@ -1,0 +1,877 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent -c 'echo start; nosuch; echo not-reached'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent -c 'echo start; nosuch; echo not-reached'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent -c 'echo start; nosuch; echo not-reached'
+start
+{"col":13,"command":"","kind":"exec","line":1,"message":"nosuch: not
+found","status":0,"type":"error"}
+{"col":13,"command":"nosuch","kind":"status","line":1,"message":"exit
+ status 127","status":127,"type":"error"}
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent -c 'echo start; nosuch; echo not-reached'
+start
+{"col":13,"command":"","kind":"exec","line":1,"message":"nosuch: not
+found","status":0,"type":"error"}
+{"col":13,"command":"nosuch","kind":"status","line":1,"message":"exit
+ status 127","status":127,"type":"error"}
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent -c 'echo start; nosuch; echo not-reached'
+start
+{"col":13,"command":"","kind":"exec","line":1,"message":"nosuch: not
+found","status":0,"type":"error"}
+{"col":13,"command":"nosuch","kind":"status","line":1,"message":"exit
+ status 127","status":127,"type":"error"}
+psh> echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent -c 'echo start; nosuch; echo not-reached'
+start
+{"col":13,"command":"","kind":"exec","line":1,"message":"nosuch: not
+found","status":0,"type":"error"}
+{"col":13,"command":"nosuch","kind":"status","line":1,"message":"exit
+ status 127","status":127,"type":"error"}
+psh> echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent -c 'echo start; nosuch; echo not-reached'
+start
+{"col":13,"command":"","kind":"exec","line":1,"message":"nosuch: not
+found","status":0,"type":"error"}
+{"col":13,"command":"nosuch","kind":"status","line":1,"message":"exit
+ status 127","status":127,"type":"error"}
+psh> echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent -c 'echo start; nosuch; echo not-reached'
+start
+{"col":13,"command":"","kind":"exec","line":1,"message":"nosuch: not
+found","status":0,"type":"error"}
+{"col":13,"command":"nosuch","kind":"status","line":1,"message":"exit
+ status 127","status":127,"type":"error"}
+psh> echo "status $?"
+status 127
+psh>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent -c 'echo start; nosuch; echo not-reached'
+start
+{"col":13,"command":"","kind":"exec","line":1,"message":"nosuch: not
+found","status":0,"type":"error"}
+{"col":13,"command":"nosuch","kind":"status","line":1,"message":"exit
+ status 127","status":127,"type":"error"}
+psh> echo "status $?"
+status 127
+psh> env -i A=1 B=2 PATH="$PATH" psh --clean-env --env A -c 'echo "$A
+ ${B-unset}"'
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent -c 'echo start; nosuch; echo not-reached'
+start
+{"col":13,"command":"","kind":"exec","line":1,"message":"nosuch: not
+found","status":0,"type":"error"}
+{"col":13,"command":"nosuch","kind":"status","line":1,"message":"exit
+ status 127","status":127,"type":"error"}
+psh> echo "status $?"
+status 127
+psh> env -i A=1 B=2 PATH="$PATH" psh --clean-env --env A -c 'echo "$A
+ ${B-unset}"'
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent -c 'echo start; nosuch; echo not-reached'
+start
+{"col":13,"command":"","kind":"exec","line":1,"message":"nosuch: not
+found","status":0,"type":"error"}
+{"col":13,"command":"nosuch","kind":"status","line":1,"message":"exit
+ status 127","status":127,"type":"error"}
+psh> echo "status $?"
+status 127
+psh> env -i A=1 B=2 PATH="$PATH" psh --clean-env --env A -c 'echo "$A
+ ${B-unset}"'
+1 unset
+psh>
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent -c 'echo start; nosuch; echo not-reached'
+start
+{"col":13,"command":"","kind":"exec","line":1,"message":"nosuch: not
+found","status":0,"type":"error"}
+{"col":13,"command":"nosuch","kind":"status","line":1,"message":"exit
+ status 127","status":127,"type":"error"}
+psh> echo "status $?"
+status 127
+psh> env -i A=1 B=2 PATH="$PATH" psh --clean-env --env A -c 'echo "$A
+ ${B-unset}"'
+1 unset
+psh>
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent -c 'echo start; nosuch; echo not-reached'
+start
+{"col":13,"command":"","kind":"exec","line":1,"message":"nosuch: not
+found","status":0,"type":"error"}
+{"col":13,"command":"nosuch","kind":"status","line":1,"message":"exit
+ status 127","status":127,"type":"error"}
+psh> echo "status $?"
+status 127
+psh> env -i A=1 B=2 PATH="$PATH" psh --clean-env --env A -c 'echo "$A
+ ${B-unset}"'
+1 unset
+psh> psh --env A -c :
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent -c 'echo start; nosuch; echo not-reached'
+start
+{"col":13,"command":"","kind":"exec","line":1,"message":"nosuch: not
+found","status":0,"type":"error"}
+{"col":13,"command":"nosuch","kind":"status","line":1,"message":"exit
+ status 127","status":127,"type":"error"}
+psh> echo "status $?"
+status 127
+psh> env -i A=1 B=2 PATH="$PATH" psh --clean-env --env A -c 'echo "$A
+ ${B-unset}"'
+1 unset
+psh> psh --env A -c :
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent -c 'echo start; nosuch; echo not-reached'
+start
+{"col":13,"command":"","kind":"exec","line":1,"message":"nosuch: not
+found","status":0,"type":"error"}
+{"col":13,"command":"nosuch","kind":"status","line":1,"message":"exit
+ status 127","status":127,"type":"error"}
+psh> echo "status $?"
+status 127
+psh> env -i A=1 B=2 PATH="$PATH" psh --clean-env --env A -c 'echo "$A
+ ${B-unset}"'
+1 unset
+psh> psh --env A -c :
+psh: --env: needs --clean-env
+psh>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent -c 'echo start; nosuch; echo not-reached'
+start
+{"col":13,"command":"","kind":"exec","line":1,"message":"nosuch: not
+found","status":0,"type":"error"}
+{"col":13,"command":"nosuch","kind":"status","line":1,"message":"exit
+ status 127","status":127,"type":"error"}
+psh> echo "status $?"
+status 127
+psh> env -i A=1 B=2 PATH="$PATH" psh --clean-env --env A -c 'echo "$A
+ ${B-unset}"'
+1 unset
+psh> psh --env A -c :
+psh: --env: needs --clean-env
+psh>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent -c 'echo start; nosuch; echo not-reached'
+start
+{"col":13,"command":"","kind":"exec","line":1,"message":"nosuch: not
+found","status":0,"type":"error"}
+{"col":13,"command":"nosuch","kind":"status","line":1,"message":"exit
+ status 127","status":127,"type":"error"}
+psh> echo "status $?"
+status 127
+psh> env -i A=1 B=2 PATH="$PATH" psh --clean-env --env A -c 'echo "$A
+ ${B-unset}"'
+1 unset
+psh> psh --env A -c :
+psh: --env: needs --clean-env
+psh>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --agent -c 'echo start; nosuch; echo not-reached'
+start
+{"col":13,"command":"","kind":"exec","line":1,"message":"nosuch: not
+found","status":0,"type":"error"}
+{"col":13,"command":"nosuch","kind":"status","line":1,"message":"exit
+ status 127","status":127,"type":"error"}
+psh> echo "status $?"
+status 127
+psh> env -i A=1 B=2 PATH="$PATH" psh --clean-env --env A -c 'echo "$A
+ ${B-unset}"'
+1 unset
+psh> psh --env A -c :
+psh: --env: needs --clean-env
+psh>
+>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
