@@ -32,3 +32,5 @@ readonly r; mapfile r <f 2>/dev/null; echo $?
 mapfile -t a < <(echo p; sleep 0.1; kill -s USR1 $$; sleep 0.1; echo q); echo "$? ${a[*]}"'
 "$SH" -c 'trap "[ -e late ] && echo late || echo early; exit 9" USR1
 mapfile x < <(sleep 0.2; kill -s USR1 $$; sleep 1; : >late); echo no'; echo $?
+# A trap that ends the read keeps the complete lines that came before it.
+"$SH" -c 'f() { trap "return 9" USR1; mapfile -t x < <(printf "new\npart"; sleep 0.1; kill -s USR1 $$; sleep 0.1); }; f; echo "$? ${x[*]}"'

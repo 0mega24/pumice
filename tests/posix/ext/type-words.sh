@@ -42,3 +42,5 @@ for n in tool alone; do t -P $n; done
 t -p alone
 hash -p /bin/sh fn; t -P fn
 hash -p /nonexistent/x cd; t -P cd
+# `-P` keeps a remembered path with no file, also for a name that `PATH` does not have.
+hash -p /nonexistent/x alone; t -P alone; t -P alone; t -Pt alone

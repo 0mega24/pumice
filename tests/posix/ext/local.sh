@@ -48,3 +48,5 @@ unset x; f() { x=t local x=in; echo $x; }; f; echo "${x-unset}"
 OPTIND=1; getopts abc o -a -b
 h() { OPTIND=1 local OPTIND; getopts abc o -c -c; getopts abc o -c -c; }; h
 echo "$OPTIND"; getopts abc o -a -b; echo "$o $OPTIND"
+# The place inside a word comes back too.
+OPTIND=1; getopts abc o -abc; i() { OPTIND=1 local OPTIND; getopts abc o -c; }; i; getopts abc o -abc; echo "$o"

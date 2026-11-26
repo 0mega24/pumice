@@ -111,3 +111,9 @@ file
 /bin/sh
 -P cd = 0
 /nonexistent/x
+-P alone = 0
+/nonexistent/x
+-P alone = 0
+/nonexistent/x
+-Pt alone = 0
+file
