@@ -74,6 +74,9 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
         Ok(inv) => inv,
         Err(status) => return status,
     };
+    if !sh.options.posix {
+        sh.set_user_ids();
+    }
     // With no `-i`, a shell that reads commands from a terminal and writes errors to a terminal
     // is interactive (XCU 3 `sh`).
     let reads_stdin = !inv.command && (inv.stdin || inv.operands.is_empty());

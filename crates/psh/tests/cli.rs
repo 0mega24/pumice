@@ -90,6 +90,13 @@ fn startup_variables() {
     assert_eq!(stdout(&ppid), format!("{}\n", std::process::id()), "PPID");
 
     let dir = common::TempDir::new();
+    // The user that made the folder is the real and the effective one of the shell.
+    let uid = std::os::unix::fs::MetadataExt::uid(&dir.0.metadata().expect("metadata"));
+    for (flag, want) in [("+e", format!("{uid} {uid}\n")), ("--posix", "7 u\n".to_owned())] {
+        let mut psh = Command::new(common::PSH);
+        psh.env("UID", "7").env_remove("EUID").args([flag, "-c", "echo $UID ${EUID-u}"]);
+        assert_eq!(stdout(&common::run_with(&mut psh)), want, "UID with {flag}");
+    }
     let link = dir.0.join("link");
     std::os::unix::fs::symlink(&dir.0, &link).expect("symlink");
     let physical = dir.0.canonicalize().expect("canonical path");

@@ -1,6 +1,6 @@
 //! `read` (XCU 4 read), and `mapfile` of bash.
 
-use std::os::fd::AsFd;
+use std::os::fd::{AsFd, BorrowedFd};
 
 use super::compgen::given;
 use super::trap;
@@ -110,14 +110,14 @@ pub(super) fn read(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
 /// lines of standard input, or of `fd`, become the elements of `array` (`MAPFILE`), which is empty
 /// first. A line ends with `delim` (newline), which `-t` removes. `-s` skips lines, and `-n` stops
 /// after that many (0: no limit), with the rest of the input left for the next command.
-pub(super) fn mapfile(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
+pub(super) fn mapfile(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     let Some((found, names)) = given(src, offset, "mapfile", args, (b"tndsucCO", b"ndsucCO"))
     else {
-        return 2;
+        return Ok(2);
     };
     let fail = |message: std::fmt::Arguments<'_>| {
         report(src, offset, format_args!("mapfile: {message}"));
-        1
+        Ok(1)
     };
     let (mut trim, mut delim, mut count, mut skip, mut fd) = (false, b'\n', 0, 0, None);
     for (_, letter, value) in found {
@@ -161,12 +161,20 @@ pub(super) fn mapfile(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]
         0 => (buf.len(), usize::MAX),
         count => (1, count.saturating_add(skip)),
     };
+    let mut ended = Ok(0);
     while left > 0 {
         let chunk = buf.get_mut(..size).unwrap_or_default();
-        let read = match sys::read_fd(source, chunk) {
-            Ok(0) => break,
-            Ok(read) => read,
-            Err(err) => return fail(format_args!("{}", sys::error_text(&err))),
+        let read = match read_trapped(sh, source, chunk) {
+            Ok(Ok(0)) => break,
+            Ok(Ok(read)) => read,
+            Ok(Err(err)) => return fail(format_args!("{}", sys::error_text(&err))),
+            Err(flow) => {
+                // The complete lines are stored before the trap ends the builtin.
+                let lines = input.iter().rposition(|&b| b == delim).map_or(0, |at| at + 1);
+                input.truncate(lines);
+                ended = Err(flow);
+                break;
+            }
         };
         let chunk = chunk.get(..read).unwrap_or_default();
         input.extend_from_slice(chunk);
@@ -180,13 +188,30 @@ pub(super) fn mapfile(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]
             return fail(format_args!("{shown}: {err}"));
         }
     }
-    0
+    ended
+}
+
+/// Reads at most `buf.len()` bytes from `fd`. A trap runs when its signal comes, and its `exit`
+/// or `return` ends the read.
+fn read_trapped(
+    sh: &mut Shell,
+    fd: BorrowedFd<'_>,
+    buf: &mut [u8],
+) -> Result<std::io::Result<usize>, Flow> {
+    loop {
+        // shortcut: a signal between this check and the system call waits for the next byte, as in
+        // `wait`; use `ppoll` if a script needs it.
+        trap::run_pending(sh)?;
+        match sys::read_once(fd, buf) {
+            Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {}
+            result => return Ok(result),
+        }
+    }
 }
 
 /// Reads one line, a byte at a time, so that the bytes after it stay for the next command. With
 /// `escapes` a backslash quotes the next byte, and backslash-newline is removed. Gives the line,
-/// with the quoted bytes marked, and whether `delim` ended it. A trap runs when its signal comes,
-/// and its `exit` or `return` ends the read.
+/// with the quoted bytes marked, and whether `delim` ended it. Traps run as in [`read_trapped`].
 fn read_line(
     sh: &mut Shell,
     escapes: bool,
@@ -196,13 +221,9 @@ fn read_line(
     let mut byte = [0_u8; 1];
     let mut quote = false;
     loop {
-        // shortcut: a signal between this check and the system call waits for the next byte, as in
-        // `wait`; use `ppoll` if a script needs it.
-        trap::run_pending(sh)?;
-        match sys::read_once(std::io::stdin(), &mut byte) {
+        match read_trapped(sh, std::io::stdin().as_fd(), &mut byte)? {
             Ok(0) => return Ok(Ok((line, false))),
             Ok(_) => {}
-            Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
             Err(err) => return Ok(Err(err)),
         }
         match (quote, byte) {

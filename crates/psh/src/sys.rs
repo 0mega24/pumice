@@ -47,6 +47,11 @@ pub(crate) fn ppid() -> i32 {
     nix::unistd::getppid().as_raw()
 }
 
+/// The real and the effective user ID of the shell.
+pub(crate) fn user_ids() -> [u32; 2] {
+    [nix::unistd::getuid().as_raw(), nix::unistd::geteuid().as_raw()]
+}
+
 /// The path of the current folder, from `getcwd`.
 pub(crate) fn cwd() -> Option<Vec<u8>> {
     nix::unistd::getcwd().ok().map(|path| path.into_os_string().into_vec())

@@ -97,11 +97,12 @@ pub(crate) enum Builtin {
     Bind,
     Mapfile,
     Readarray,
+    Help,
 }
 
 impl Builtin {
     /// Each built-in with its name.
-    pub(crate) const ALL: [(&[u8], Self); 61] = [
+    pub(crate) const ALL: [(&[u8], Self); 62] = [
         (b"break", Self::Break),
         (b":", Self::Colon),
         (b"continue", Self::Continue),
@@ -163,6 +164,7 @@ impl Builtin {
         (b"bind", Self::Bind),
         (b"mapfile", Self::Mapfile),
         (b"readarray", Self::Readarray),
+        (b"help", Self::Help),
     ];
 
     /// The built-in for `name` in the shell `sh`. The ones from zsh and bash are off in posix
@@ -192,6 +194,7 @@ impl Builtin {
                 | Self::Bind
                 | Self::Mapfile
                 | Self::Readarray
+                | Self::Help
         )
     }
 
@@ -299,6 +302,7 @@ impl Builtin {
             Self::IsInteractive => Ok(u8::from(!sh.options.interactive)),
             Self::Lua => lua(sh, src, offset, operands),
             Self::Doc => Ok(doc(sh, src, offset, operands)),
+            Self::Help => Ok(help(src, offset, operands)),
             Self::Plugin => Ok(plugin::plugin(sh, src, offset, operands)),
             Self::Setopt | Self::Unsetopt => {
                 Ok(zsh::setopt(sh, src, offset, operands, self == Self::Setopt))
@@ -314,7 +318,7 @@ impl Builtin {
             Self::Getopts => Ok(getopts::getopts(sh, src, offset, operands)),
             Self::Printf => printf::printf(sh, src, offset, operands),
             Self::Read => read::read(sh, src, offset, operands),
-            Self::Mapfile | Self::Readarray => Ok(read::mapfile(sh, src, offset, operands)),
+            Self::Mapfile | Self::Readarray => read::mapfile(sh, src, offset, operands),
             Self::Bind => Ok(compgen::bind(src, offset, operands)),
             Self::Let => let_(sh, src, offset, operands),
             Self::Bracket | Self::Test => Ok(test::run(sh, src, offset, argv)),
@@ -468,6 +472,42 @@ fn doc(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
             2
         }
     }
+}
+
+/// The usage in psh of each built-in with options that bash-completion asks `help` about.
+const USAGES: [&str; 10] = [
+    "bind [-vV]",
+    "cd [-LPe] [dir]",
+    "complete [-abcdefgjksuvprDEI] [-o o] [-A a] [-W w] [-F f] [-C c] [-X x] [-P p] [-S s]",
+    "declare [-aAfFgiprx] [name[=value]...]",
+    "export [-p] [name[=value]...]",
+    "hash [-dpr] [name...]",
+    "help [-s] name...",
+    "kill [-ls] [signal] [pid|job]...",
+    "pwd [-LP]",
+    "ulimit [-HSacdflmnprstvw] [limit]",
+];
+
+/// `help [-s] name...` of bash for [`USAGES`]; without `-s` also a line for each option letter.
+fn help(src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
+    let Some((letters, names)) = options(src, offset, "help", args, b"s") else {
+        return 2;
+    };
+    let (mut text, mut status) = (String::new(), 0);
+    for name in names {
+        let name = String::from_utf8_lossy(name);
+        let mut usages = USAGES.iter().filter_map(|usage| usage.split_once(' '));
+        let Some((_, usage)) = usages.find(|(known, _)| *known == name) else {
+            report(src, offset, format_args!("help: {name}: no help text"));
+            status = 1;
+            continue;
+        };
+        text.extend([&*name, ": ", &name, " ", usage, "\n"]);
+        let flags = usage.strip_prefix("[-").and_then(|rest| rest.split_once(']'));
+        let flags = flags.filter(|_| letters.is_empty()).map_or("", |(flags, _)| flags);
+        text.extend(flags.chars().map(|flag| format!("  -{flag}\n")));
+    }
+    status.max(write_out(src, offset, "help", text.as_bytes()))
 }
 
 /// `command [-p] [-v|-V] name [argument...]`: runs the built-in or the program `name` with no

@@ -17,6 +17,8 @@ assignment goes there. yash does the same. bash-completion 2.16 returns every va
   `unset` in a function that the command calls removes that scope, and the caller's variable is seen again, as in bash. The scope is
   no function: `local`, `declare` and `FUNCNAME` do not see it. A special built-in has no such scope: its assignments stay (XCU
   2.9.1.1).
+- `local` of a variable that such a scope holds (`x=t local x`) makes the local in the function, with the value and the export of the
+  assignment. The scope then puts nothing back, as in bash.
 - The place of `getopts` goes with a caller's local `OPTIND` that `unset` removes.
 - In posix mode nothing changes: the local stays.
 - Only the `unset` built-in does this. `getopts`, which clears `OPTARG`, and Lua keep the local.

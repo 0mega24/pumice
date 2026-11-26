@@ -26,3 +26,21 @@ PATH=$PWD/c:$PWD/b
 tool
 "$cp" b/tool c/tool
 for o in -t -p -ap; do t $o tool; done
+# `-P` gives the path that the shell remembers, also when the file is gone; with `-a` it comes
+# before the ones of `PATH`.
+unset -f tool; PATH=$PWD/c:$PWD/b
+tool
+"$cp" b/tool c/tool
+t -P tool
+t -aP tool
+"${cp%cp}rm" b/tool
+t -P tool
+hash -r
+t -P tool
+hash -p /bin/sh tool alone
+for n in tool alone; do t -P $n; done
+t -p alone
+hash -p /bin/sh fn; t -P fn
+hash -p /nonexistent/x cd; t -P cd
+# `-P` keeps a remembered path with no file, also for a name that `PATH` does not have.
+hash -p /nonexistent/x alone; t -P alone; t -P alone; t -Pt alone

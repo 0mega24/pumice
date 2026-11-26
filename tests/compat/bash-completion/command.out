@@ -9,3 +9,15 @@
 shopt -u lastpipe
 set +o monitor
 set +o noglob
+1 0
+<>
+0 4
+<-SEGV>
+<-STKFLT>
+<-STOP>
+<-SYS>
+0 1
+<-s>
+0 2
+<-L>
+<-P>

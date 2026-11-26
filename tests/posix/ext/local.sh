@@ -32,3 +32,21 @@ o1() { local OPTIND=1; getopts abc o -a -b; getopts abc o -a -b; echo "$o"; }
 OPTIND=1; o1; getopts abc o -a -b -c; echo "$o"
 OPTIND=1; getopts abc o -abc; o1; getopts abc o -abc; echo "$o"
 o2() { local OPTIND; getopts abc o -c; echo "$o"; }; o2; getopts abc o -abc; echo "$o"
+# After an assignment before it, `local` makes the local of the function, which keeps the value of
+# the assignment (0038).
+x=g; f() { x=t local x=in; echo $x; }; f; echo $x
+f() { x=t local x; echo "${x-unset}"; "$SH" -c 'echo "env ${x-unset}"'; }; f; echo $x
+f() { local x=a; x=t local x=in; echo $x; }; f; echo $x
+f() { x=t command local x=in; echo $x; }; f; echo $x
+f() { x=t declare x=in; echo $x; }; f; echo $x
+f() { x+=t local x+=in; echo $x; }; f; echo $x
+f() { x=t local y=1; echo $x; }; f; echo $x
+f() { x=t local x=in; unset x; echo "${x-unset}"; }; f; echo $x
+f() { x=a command command local x=in; x=b local x; echo $x; }; f; echo $x
+unset x; f() { x=t local x=in; echo $x; }; f; echo "${x-unset}"
+# Also for `OPTIND`: the place of `getopts` comes back with the value.
+OPTIND=1; getopts abc o -a -b
+h() { OPTIND=1 local OPTIND; getopts abc o -c -c; getopts abc o -c -c; }; h
+echo "$OPTIND"; getopts abc o -a -b; echo "$o $OPTIND"
+# The place inside a word comes back too.
+OPTIND=1; getopts abc o -abc; i() { OPTIND=1 local OPTIND; getopts abc o -c; }; i; getopts abc o -abc; echo "$o"

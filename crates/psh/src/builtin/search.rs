@@ -33,8 +33,17 @@ enum Found {
 /// `hash [-r] [name...]`: `-r` forgets the paths that the shell found. A `name` is searched in
 /// `PATH`, and reported when it is not found. With no operand it lists the paths, as dash does.
 /// `-d name=dir` defines the named directory `~name`; `-d` alone lists them; `-d name` forgets the
-/// path of the command (bash). `-d` is off in posix mode.
+/// path of the command (bash). `-p path name...` remembers `path` for each name (bash). `-d` and
+/// `-p` are off in posix mode.
 pub(super) fn hash(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
+    if let [flag, path, names @ ..] = args
+        && flag == b"-p"
+        && !sh.options.posix
+    {
+        let path = PathBuf::from(OsStr::from_bytes(path));
+        sh.hash.extend(names.iter().map(|name| (name.clone(), path.clone())));
+        return 0;
+    }
     let valid: &[u8] = if sh.options.posix { b"r" } else { b"rd" };
     let Some((letters, names)) = options(src, offset, "hash", args, valid) else {
         return 2;
@@ -99,8 +108,8 @@ fn named_dirs(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 
 
 /// `type [-aptP] name...`: writes how each name is read, as `command -V`. The options are those of
 /// bash, not in posix mode: `-a` writes every definition, `-t` one word for the kind, `-p` the path
-/// of a name that is a program, `-P` the path from `PATH` also for another kind. Gives 127 when a
-/// name is not found, and 1 with `-t`, `-p` or `-P`.
+/// of a name that is a program, `-P` the remembered path or the one from `PATH`, also for another
+/// kind. Gives 127 when a name is not found, and 1 with `-t`, `-p` or `-P`.
 pub(super) fn type_(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
     let valid: &[u8] = if sh.options.posix { b"" } else { b"aptP" };
     let Some((letters, names)) = options(src, offset, "type", args, valid) else {
@@ -116,15 +125,20 @@ pub(super) fn type_(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
     let mut out = Vec::new();
     let mut status = 0;
     for name in names {
-        let mut found = lookup(sh, name, false, all);
-        let mut missing = found.is_empty();
+        // No command search with `-P`: it drops a remembered file that is gone.
+        let mut found = if force { Vec::new() } else { lookup(sh, name, false, all) };
+        let mut missing = !force && found.is_empty();
         if force || !kind {
-            // `-P` searches `PATH` for every kind of name. `-p` takes the path that `type` takes,
+            // `-P` takes a path for every kind of name. `-p` takes the path that `type` takes,
             // which can be the remembered one; a name with a slash stays as it is given.
             if force || name.contains(&b'/') {
                 found = lookup(sh, name, false, true);
             }
             found.retain(|one| matches!(one, Found::Program { .. }));
+            // As in bash, the remembered path comes first, also when no file is there.
+            if let Some(path) = sh.hash.get(name).filter(|_| force).cloned() {
+                found.insert(0, Found::Program { path, tracked: true });
+            }
             missing |= force && found.is_empty();
         }
         if !all {

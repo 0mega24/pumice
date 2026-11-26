@@ -7,8 +7,9 @@ use crate::shell::{Exec, Flow, Shell, child_status, report};
 use crate::sys::{self, Disposition};
 
 /// `trap [action condition...]`: with no operand, writes the traps as commands that set them
-/// again. An action of `-`, or a first operand that is a condition, resets the conditions; an
-/// empty action ignores them. A bad condition stops with status 1, as in dash.
+/// again. An action of `-`, a single operand, or a first operand that is the number of a condition
+/// (XCU `trap`) resets the conditions; an empty action ignores them. A bad condition stops with
+/// status 1, as in dash.
 pub(super) fn trap(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
     let (print, args) = match args.split_first() {
         Some((first, rest)) if first == b"-p" => (true, rest),
@@ -24,7 +25,9 @@ pub(super) fn trap(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
     if print {
         return list(sh, src, offset, print, args);
     }
-    let (action, conditions) = if rest.is_empty() || sys::signal_number(first).is_some() {
+    // A name is an action here, also the name of a condition.
+    let numbered = first.iter().all(u8::is_ascii_digit) && sys::signal_number(first).is_some();
+    let (action, conditions) = if rest.is_empty() || numbered {
         (None, args)
     } else {
         (Some(first).filter(|action| *action != b"-"), rest)
