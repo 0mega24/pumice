@@ -130,15 +130,19 @@ fn startup_variables() {
         );
         assert_eq!(stdout(&out), format!("{want}\n"), "PWD={given}");
     }
-    // `--agent` reads no `.pshrc`; `--clean-env` keeps four names and those of `--env`.
+    // `--agent` reads no `.pshrc`; `--clean-env` keeps four names and those of `--env`, also for
+    // the shell itself: the here-document does not read the `TMPDIR` that was dropped.
     let _rc = dir.file(".pshrc", b"echo rc\n", 0o644);
-    let child = "sh -c 'echo $A ${B-no} ${NO-no} $LANG $TERM ${HOME:+h} ${PATH:+p}'";
+    let child =
+        "cat <<E\ndoc\nE\nsh -c 'echo $A ${B-no} ${NO-no} $LANG $TERM ${HOME:+h} ${PATH:+p}'";
     let mut psh = Command::new(common::PSH);
     psh.env_clear().envs([("A", "1"), ("B", "2"), ("LANG", "C"), ("TERM", "x")]);
+    // A name that starts with `=` can not be removed from a process, and must not stop psh.
+    psh.envs([("TMPDIR", "/nonexistent"), ("=X", "1")]);
     psh.env("PATH", std::env::var_os("PATH").expect("PATH")).env("HOME", &dir.0);
     psh.args(["--agent", "--clean-env", "--env", "A", "--env", "NO", "-c", child]);
     let out = common::run_with(&mut psh);
-    assert_eq!(stdout(&out), "1 no no C x h p\n", "{}", stderr(&out));
+    assert_eq!(stdout(&out), "doc\n1 no no C x h p\n", "{}", stderr(&out));
 }
 
 /// `psh history import`: the format, the file text, and the (time in ms, command) entries that the
@@ -228,7 +232,7 @@ fn a_script_named_history_gets_its_operands() {
 
 type Line = (&'static str, u32, u32, &'static str, u8, &'static str);
 
-/// Rows: flag, script, status, and (kind, line, col, command, status, message) of each line (0012).
+/// Rows: flags, script, status, and (kind, line, col, command, status, message) of each line (0012).
 #[test]
 fn json_error_lines() {
     const A: &str = "--agent";
@@ -236,15 +240,26 @@ fn json_error_lines() {
     const E: &str = "exit status 1";
     const SYNTAX: &str = "syntax error: expected a command, found `fi`";
     const SOURCED: &str = "./f: syntax error: expected a command, found `fi`";
+    const NO_OPTION: &str = "--nosuch: option not supported yet";
     const NO_FILE: &str = "/no/f: No such file or directory";
     let rows: &[(&str, &str, i32, &[Line])] = &[
-        (J, ":\nfi", 2, &[("parse", 2, 0, "", 2, SYNTAX)]),
-        (J, "echo fi >f; . ./f", 2, &[("parse", 1, 0, "", 2, SOURCED)]),
+        (J, ":\nfi", 2, &[("parse", 2, 1, "", 2, SYNTAX)]),
+        (J, "echo fi >f; . ./f", 2, &[("parse", 1, 1, "", 2, SOURCED)]),
+        (J, "echo é; fi", 2, &[("parse", 1, 10, "", 2, SYNTAX)]),
+        ("--agent -i", ":", 2, &[("exec", 0, 0, "", 2, "--agent: can not be interactive")]),
+        ("--nosuch --json-errors", ":", 2, &[("exec", 0, 0, "", 2, NO_OPTION)]),
         (J, "true; nosuch", 127, &[("exec", 1, 7, "", 0, "nosuch: not found")]),
         (J, ":\necho >/no/f", 2, &[("exec", 2, 6, "", 0, NO_FILE)]),
         (A, "echo $X", 2, &[("exec", 1, 6, "", 0, "X: parameter not set")]),
         (A, ":\n false", 1, &[("status", 2, 2, "false", 1, E)]),
-        (A, "false | true", 1, &[("status", 1, 1, "", 1, E)]),
+        (A, "false | true", 1, &[("status", 1, 1, "false", 1, E)]),
+        (A, "true |\nfalse", 1, &[("status", 2, 1, "false", 1, E)]),
+        (
+            A,
+            "false |\n sh -c 'exit 3' | true",
+            3,
+            &[("status", 2, 2, "sh -c 'exit 3'", 3, "exit status 3")],
+        ),
         (A, "(false); :", 1, &[("status", 1, 1, "", 1, E)]),
         (A, "shopt -s lastpipe; :|false", 1, &[("status", 1, 22, "false", 1, E)]),
         (
@@ -256,7 +271,8 @@ fn json_error_lines() {
         (A, "set +e; false; :", 0, &[]),
     ];
     for &(flag, script, status, lines) in rows {
-        let out = common::run_in(&common::TempDir::new(), &[flag], script);
+        let out =
+            common::run_in(&common::TempDir::new(), &flag.split(' ').collect::<Vec<_>>(), script);
         assert_eq!(out.status.code(), Some(status), "{script}");
         let got = stderr(&out);
         let got = got.lines().map(|l| serde_json::from_str::<serde_json::Value>(l).expect(l));
