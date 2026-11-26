@@ -1042,6 +1042,7 @@ fn run_as_script(src: &str, offset: usize, path: &CStr, program: &Program) -> u8
                 ..Shell::default()
             };
             sh.import_env(program.envp.iter().map(|entry| entry.to_bytes()));
+            sh.set_user_ids();
             // The script replaces the process: it never returns to an interactive shell that
             // called `exec`.
             sys::exit(script::run(&mut sh, &text))

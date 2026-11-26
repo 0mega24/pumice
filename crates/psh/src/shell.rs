@@ -592,6 +592,15 @@ impl Shell {
         }
     }
 
+    /// Sets `UID` and `EUID` of bash to the users of the process, whatever the environment says.
+    /// Not read-only as in bash, so that a POSIX script can assign them. Not for posix mode.
+    pub(crate) fn set_user_ids(&mut self) {
+        for (name, id) in [&b"UID"[..], b"EUID"].into_iter().zip(sys::user_ids()) {
+            let value = Value::Scalar(id.to_string().into_bytes());
+            self.vars.entry(name.to_vec()).or_default().value = Some(value);
+        }
+    }
+
     /// The environment of a child: `name=value` for each exported scalar (not an array, as in bash).
     /// Made before the fork, so that the child allocates nothing.
     pub(crate) fn environment(&self) -> Vec<CString> {
