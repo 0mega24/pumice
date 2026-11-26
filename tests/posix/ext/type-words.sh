@@ -1,10 +1,11 @@
 # `type -t`, `-p` and `-P` (bash), also with `-a`.
-mkdir a b
+mkdir a b c
 printf '#!/bin/sh\n' >a/tool
 cp a/tool b/tool
 cp a/tool b/cd
 chmod +x a/tool b/tool b/cd
 sed=$(command -v sed)
+cp=$(command -v cp)
 PATH=$PWD/a:$PWD/b
 shopt -s expand_aliases 2>/dev/null
 alias al='echo hi'
@@ -19,3 +20,9 @@ for o in -at -ap -aP; do t $o cd tool; done
 tool() { :; }
 for o in -t -p -P -at -ap -aP -tp -pt -tP -Pt -pP; do t $o tool; done
 t -t -- tool
+# `-p` gives the path that the shell remembers, as `type` does.
+unset -f tool
+PATH=$PWD/c:$PWD/b
+tool
+"$cp" b/tool c/tool
+for o in -t -p -ap; do t $o tool; done

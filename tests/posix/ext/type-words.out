@@ -84,3 +84,10 @@ file
 ./a/tool
 -t -- tool = 0
 function
+-t tool = 0
+file
+-p tool = 0
+./b/tool
+-ap tool = 0
+./c/tool
+./b/tool
