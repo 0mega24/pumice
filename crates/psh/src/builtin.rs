@@ -312,7 +312,7 @@ impl Builtin {
             Self::Echo => Ok(printf::echo(src, offset, operands, sh.options.posix)),
             Self::Getopts => Ok(getopts::getopts(sh, src, offset, operands)),
             Self::Printf => printf::printf(sh, src, offset, operands),
-            Self::Read => Ok(read::read(sh, src, offset, operands)),
+            Self::Read => read::read(sh, src, offset, operands),
             Self::Mapfile | Self::Readarray => Ok(read::mapfile(sh, src, offset, operands)),
             Self::Bind => Ok(compgen::bind(src, offset, operands)),
             Self::Let => let_(sh, src, offset, operands),

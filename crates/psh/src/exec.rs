@@ -143,27 +143,43 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> E
     let status = result?;
     sh.status = if pipeline.negated { u8::from(status == 0) } else { status };
     trap::run_pending(sh)?;
-    // The other compound commands end with the status of a command inside them, which was checked.
-    let checked = match pipeline.commands.as_slice() {
-        [Command::Compound(compound)] => {
+    if ignored {
+        return Ok(sh.status);
+    }
+    let lone = match pipeline.commands.as_slice() {
+        [command] => Some(command),
+        _ => None,
+    };
+    errexit(sh, lone, sh.status)
+}
+
+/// Ends the shell when `set -e` is on and `status` is a failure (XCU 2.8.1). `lone` is the command
+/// that has the status, `None` for a longer pipeline. Most compound commands end with the status of
+/// a command inside them, which was checked.
+fn errexit(sh: &Shell, lone: Option<&Command>, status: u8) -> Exec {
+    let checked = match lone {
+        Some(Command::Compound(compound)) => {
             use CompoundKind::{Arithmetic, Subshell, Test};
             matches!(compound.kind, Subshell(_) | Arithmetic(_) | Test(_))
         }
         _ => true,
     };
-    if sh.options.errexit && !ignored && !sh.errexit_ignored && checked && sh.status != 0 {
-        return Err(Flow::Exit(sh.status));
+    if sh.options.errexit && !sh.errexit_ignored && checked && status != 0 {
+        return Err(Flow::Exit(status));
     }
-    Ok(sh.status)
+    Ok(status)
 }
 
 /// Runs each command in a child, the output of each one connected to the input of the next.
 /// Gives the status of the last one, or 2 when a pipe or a child could not be made. The shell runs
 /// the last command itself when it is a child that has only this pipeline to run (`exec_last`),
-/// and with `lastpipe` and no job control.
+/// and with `lastpipe` and no job control. With `lastpipe`, an `exit`, a `return`, an error or a
+/// `set -e` failure of that command does not wait for the others, as in bash.
 fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> Exec {
     let own_last = std::mem::take(&mut sh.exec_last);
     let lastpipe = sh.options.lastpipe && !sh.options.posix && !sh.job_control;
+    // The last command can change it, for the pipelines after this one.
+    let pipefail = sh.options.pipefail;
     let mut own_result = None;
     let mut children = Vec::new();
     let mut input: Option<OwnedFd> = None;
@@ -192,7 +208,9 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> Exec {
                 break;
             }
             sh.exec_last = is_lone(command);
-            own_result = Some(Ok(child_status(run_command(sh, src, command))));
+            let result = run_command(sh, src, command);
+            // Without `lastpipe`, the child waits for the others before it ends with this status.
+            own_result = Some(if lastpipe { result } else { Ok(child_status(result)) });
             break;
         }
         if lastpipe
@@ -234,10 +252,21 @@ fn run_children(sh: &mut Shell, src: &str, commands: &[Command]) -> Exec {
     }
     let offset = commands.last().map_or(0, |c| c.span().start);
     let mut status = 0;
+    if lastpipe {
+        let last = commands.last();
+        own_result = own_result.map(|r| r.and_then(|code| errexit(sh, last, code)));
+        if let Some(Err(flow)) = own_result
+            && !matches!(flow, Flow::Break(_) | Flow::Continue(_))
+        {
+            // The others run on; a later pipeline reaps the ones that ended.
+            sh.process_pids.extend(children.iter().map(sys::Child::id));
+            return Err(flow);
+        }
+    }
     let waited = wait_foreground(sh, src, offset, children);
-    // A change of control flow in the last command goes on after the children end.
+    // A `break` or `continue` in the last command goes on after the children end.
     for child_status in waited.into_iter().chain(own_result.transpose()?) {
-        if child_status != 0 || !sh.options.pipefail {
+        if child_status != 0 || !pipefail {
             status = child_status;
         }
     }

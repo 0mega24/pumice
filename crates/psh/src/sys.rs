@@ -827,11 +827,16 @@ pub(crate) fn host_name() -> String {
 /// command that runs next gets the bytes that were not read. Gives 0 at the end of input.
 pub(crate) fn read_fd(fd: impl AsFd, buf: &mut [u8]) -> io::Result<usize> {
     loop {
-        match read(&fd, buf) {
-            Err(Errno::EINTR) => {}
-            result => return result.map_err(io::Error::from),
+        match read_once(&fd, buf) {
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
+            result => return result,
         }
     }
+}
+
+/// As [`read_fd`], but a signal that stops the wait gives the error `Interrupted`.
+pub(crate) fn read_once(fd: impl AsFd, buf: &mut [u8]) -> io::Result<usize> {
+    read(fd, buf).map_err(io::Error::from)
 }
 
 /// Writes all of `buf` to descriptor 1. Unlike `io::stdout`, it reports a closed descriptor.
