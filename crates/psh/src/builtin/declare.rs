@@ -7,8 +7,8 @@ use super::{options, write_out};
 use crate::shell::{Shell, Value, Var, is_name, report};
 
 /// `declare [-aAfFgiprx] [name[=value]...]`: gives the variables a type, attributes and values, or
-/// lists them (with `-f` the functions, with `-F` only their names). In a function the variables are local, unless `-g` is
-/// there. `local` is the same, but only in a function.
+/// lists them (with `-f` the functions, with `-F` only their names). In a function the variables are
+/// local, unless `-g` is there. `local` is the same, but only in a function.
 pub(super) fn declare(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]) -> u8 {
     let command = String::from_utf8_lossy(argv.first().map_or(&[][..], Vec::as_slice));
     if command == "local" && sh.frames.is_empty() {

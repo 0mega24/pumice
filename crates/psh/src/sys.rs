@@ -823,8 +823,8 @@ pub(crate) fn host_name() -> String {
     nix::unistd::gethostname().unwrap_or_default().to_string_lossy().into_owned()
 }
 
-/// Reads at most `buf.len()` bytes from `fd`, with no buffer of the shell in between, so
-/// that a command that runs next gets the bytes that were not read. Gives 0 at the end of input.
+/// Reads at most `buf.len()` bytes from `fd`, with no buffer of the shell in between, so that a
+/// command that runs next gets the bytes that were not read. Gives 0 at the end of input.
 pub(crate) fn read_fd(fd: impl AsFd, buf: &mut [u8]) -> io::Result<usize> {
     loop {
         match read(&fd, buf) {
