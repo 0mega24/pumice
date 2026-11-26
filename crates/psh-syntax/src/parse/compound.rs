@@ -211,7 +211,8 @@ impl Parser<'_> {
     }
 
     fn test_words(&mut self) -> PResult<Test> {
-        let unary = self.peek_short_literal().and_then(|text| {
+        let mut buffer = [0; 8];
+        let unary = self.peek_short_literal(&mut buffer).and_then(|text| {
             let letter = text.strip_prefix('-')?.parse().ok()?;
             "bcdefghkLnoOGprsStuvwxz".contains(letter).then_some(letter)
         });
@@ -221,11 +222,11 @@ impl Parser<'_> {
         }
         let left = self.test_operand(WordMode::Unquoted)?;
         self.skip_space();
-        let text = self.peek_short_literal();
+        let text = self.peek_short_literal(&mut buffer);
         let op = match self.peek_operator() {
             Some(Op::Less) => Some("<"),
             Some(Op::Great) => Some(">"),
-            _ => BINARY_TESTS.into_iter().find(|op| text.as_deref() == Some(op)),
+            _ => BINARY_TESTS.into_iter().find(|op| text == Some(*op)),
         };
         let Some(op) = op else { return Ok(Test::Word(left)) };
         self.consume(if op.len() > 1 { TokenKind::Word } else { TokenKind::Operator }, op.len());
