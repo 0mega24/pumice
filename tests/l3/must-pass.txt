@@ -39,3 +39,9 @@ dirs/tilde
 arith/float
 arith/float-error
 arith/float-var
+param/case-unicode
+setopt/names
+print/modifiers
+print/prompt-pwd
+print/colours
+print/attributes
