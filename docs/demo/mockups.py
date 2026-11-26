@@ -68,21 +68,6 @@ MOCKUPS = {
             f"  {FG}stash{R}      {DIM}Stash the changes in a dirty working directory{R}",
         ]
     ),
-    "habits": "\n".join(
-        [
-            f'{prompt()}{CYAN}for{R} f {CYAN}in{R} *.log; {CYAN}do{R} gzip {OLIVE}"$f"{R}; {CYAN}done{R}'
-            f"             {DIM}# POSIX{R}",
-            f"{prompt()}branch={OLIVE}feat/lexer{R}",
-            f"{prompt()}{CYAN}[[{R} {TEAL}$branch{R} {AMBER}=~{R} {OLIVE}^feat/{R} {CYAN}]]{R} "
-            f'{AMBER}&&{R} {CYAN}echo{R} {OLIVE}"feature branch"{R}  {DIM}# bash{R}',
-            "feature branch",
-            f"{prompt()}{CYAN}print{R} {TEAL}-l{R} {OLIVE}**/*.rs(.om[1,3]){R}"
-            f"                     {DIM}# zsh{R}",
-            "crates/psh/src/exec.rs",
-            "crates/psh/src/sys.rs",
-            "crates/psh-syntax/src/word.rs",
-        ]
-    ),
     "tables": "\n".join(
         [
             f"{prompt()}{CYAN}ps{R} aux {AMBERB}|>{R} {CYAN}from{R} ssv {AMBERB}|>{R} {CYAN}where{R} cpu "
