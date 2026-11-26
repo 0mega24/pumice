@@ -137,7 +137,7 @@ pub(crate) fn expand(sh: &Shell, text: &[u8]) -> Vec<u8> {
                         sgr(slot, &colour(n, base), u8::try_from(n).is_ok())
                     }
                     None => match number.unwrap_or(0) {
-                        // zsh writes nothing, and the colour is no longer one to write again.
+                        // zsh writes nothing, and the colour is then off for `%B` and its like.
                         ..0 => {
                             sgr(slot, "", false);
                             Vec::new()
