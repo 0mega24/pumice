@@ -1,0 +1,46 @@
+shopt -u failglob
+shopt -u nocasematch
+shopt -s progcomp
+shopt -u lastpipe
+shopt -u localvar_unset
+1
+progcomp            	on
+0
+1
+0
+0
+dotglob
+failglob
+hostcomplete
+lastpipe
+localvar_unset
+nocasematch
+progcomp
+0
+1
+0 ABC B
+0
+folded
+ABC
+u*
+1
+1
+1
+1
+next 1
+zz* [ zz* zz*
+for 1
+not run
+[u] [u]
+sub 1
+cmdsubst 1 []
+second line 1
+eval 0
+second line 1
+source 0
+pipe 0
+[u]
+case is no glob
+after trap 0
+nullglob 1
+errexit 1

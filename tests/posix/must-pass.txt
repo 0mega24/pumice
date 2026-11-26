@@ -551,3 +551,7 @@ ext/cmdsubst-fifo
 ext/extglob
 ext/extglob-posix
 ext/extglob-empty
+ext/case-continue
+ext/call-stack
+ext/printf-v
+ext/shopt-names
