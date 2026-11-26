@@ -91,3 +91,23 @@ file
 -ap tool = 0
 ./c/tool
 ./b/tool
+-P tool = 0
+./c/tool
+-aP tool = 0
+./c/tool
+./c/tool
+./b/tool
+-P tool = 0
+./c/tool
+-P tool = 0
+./c/tool
+-P tool = 0
+/bin/sh
+-P alone = 0
+/bin/sh
+-p alone = 0
+/bin/sh
+-P fn = 0
+/bin/sh
+-P cd = 0
+/nonexistent/x

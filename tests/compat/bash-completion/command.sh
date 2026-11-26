@@ -8,3 +8,8 @@ words sudo wrapped x ''
 words sudo wrapped sub y
 shopt -p lastpipe
 shopt -po monitor noglob
+# For a normal user `chown` offers no other user. `help` gives the options of `kill` and `pwd`.
+words chown roo
+words kill -S
+words kill -s
+words pwd -
