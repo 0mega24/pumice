@@ -14,7 +14,7 @@ does not have (0019). Some of these names turn on behavior that psh does not hav
 - `FUNCNAME` and `BASH_SOURCE` are computed from the call stack when they are read. They are not stored, not exported and not
   in posix mode. An assignment to them has no effect, as in bash for `FUNCNAME`.
 - `shopt` has the names that psh can do (`dotglob`, `extglob`, `failglob`, `globstar`, `nocaseglob`, `nocasematch`, `nullglob`) and names
-  with a fixed value: `progcomp` on; `hostcomplete`, `lastpipe`, `localvar_unset`, `no_empty_cmd_completion` off. A change of a fixed name to
+  with a fixed value: `progcomp` on; `cdable_vars`, `hostcomplete`, `lastpipe`, `localvar_unset`, `no_empty_cmd_completion` off. A change of a fixed name to
   its own value succeeds. A change to the other value is an error that says so: a script must not believe that it has an
   effect.
 

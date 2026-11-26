@@ -1,5 +1,6 @@
 # The names of `shopt`: fixed ones, `failglob` and `nocasematch`.
 names='dotglob extglob failglob globstar lastpipe localvar_unset no_empty_cmd_completion nocaseglob nocasematch nullglob progcomp'
+shopt -p cdable_vars; shopt -q cdable_vars; echo $?
 shopt -p failglob nocasematch progcomp lastpipe localvar_unset; echo $?
 shopt progcomp; echo $?
 shopt -q lastpipe; echo $?
@@ -50,4 +51,3 @@ trap 'echo zz*; echo same' USR1; kill -USR1 $$; echo "after trap $?"
 echo "nullglob $?"
 (set -e; echo zz* || echo caught; echo same); echo "errexit $?"
 echo zz*
-shopt -p cdable_vars; shopt -q cdable_vars; echo $?

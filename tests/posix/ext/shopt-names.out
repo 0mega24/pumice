@@ -1,3 +1,5 @@
+shopt -u cdable_vars
+1
 shopt -u failglob
 shopt -u nocasematch
 shopt -s progcomp
@@ -56,5 +58,3 @@ case is no glob
 after trap 0
 nullglob 1
 errexit 1
-shopt -u cdable_vars
-1
