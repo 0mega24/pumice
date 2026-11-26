@@ -117,3 +117,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-25 | PR 51 review | Codex sol medium | 9 findings in one pass (2 high), with a pty script that reproduced four; read-only | - |
 | 2026-11-26 | 0059 M4 bashvars, dev-02 | Claude Sonnet medium | accepted after review: 10 findings (3 high), 9 fixed, 1 deferred; +215 Rust (budget 230); under budget; the recording used a fixed /tmp folder and `rm -rf` | 1 |
 | 2026-11-26 | PR 52 review | Codex sol medium | 9 findings in one pass (3 high), 8 reproduced, 1 not (a slice that was right); read-only | - |
+| 2026-11-26 | 0060 M4 bashcomp, dev-02 | Claude Sonnet medium | accepted after review: 7 findings (2 high), 7 fixed; +193 Rust (budget 230); asked before two parts the brief did not name; found its own getopts bug | 1 |
+| 2026-11-26 | PR 53 review | Codex sol medium | 7 findings in one pass (2 high), 3 runtime ones reproduced; read-only | - |
