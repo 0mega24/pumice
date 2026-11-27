@@ -167,16 +167,40 @@ fn trace_lines() {
     const UNSEEN: &str = r#"1 . ["sh","-c","readlink /proc/$$/fd/* | grep -c /t$"]"#;
     // A command that can not be waited for has its line first, and `$!` stays its program.
     const LAST: &str = "P=$$; export P; env sh -c '[ $PPID = $P ] && echo up; exit 4' & wait
-        command exec sh -c 'exit 6'";
+        (command -p exec true); f() { exec sh -c 'exit 6'; }; f";
     const FIRST: &str = r#"0 . ["export","P"]  0 . ["env","sh","-c","[ $PPID = $P ] && echo up; exit 4"]
-0 . ["wait"]  0 . ["command","exec","sh","-c","exit 6"]"#;
+0 . ["wait"]  0 . ["command","-p","exec","true"]  0 . ["exec","sh","-c","exit 6"]  0 . ["f"]"#;
+    // A shell that waits only for the line holds no pipe of its program.
+    const ENDS: &str = r#"sh -c 'exec 1>&-; until [ -e a ]; do sleep 0.01; done' | sh -c 'cat; : >a'
+        (sh -c 'exec 1>&- 3>&-; until [ -e b ]; do sleep 0.01; done') 3>&1 | sh -c 'cat; : >b'
+        sh -c 'yes 2>/dev/null; : >c' | sh -c 'exec <&-; until [ -e c ]; do sleep 0.01; done'"#;
+    // Nor does a signal to it end it before its program ends.
+    const SIGNALS: &str = r#"(sh -c 'for s in INT QUIT HUP TERM; do kill -$s $PPID; done; exit 7')
+        echo $?"#;
+    const IGNORED: &str = r#"7 . ["sh","-c","for s in INT QUIT HUP TERM; do kill -$s $PPID; done; exit 7"]
+0 . ["echo","7"]"#;
+    // A script can use the number of the trace.
+    const TAKEN: &str = "exec 100>x; echo a; cat x; exec 100>&-; echo b";
+    const MOVED: &str =
+        r#"0 . ["exec"]  0 . ["echo","a"]  0 . ["cat","x"]  0 . ["exec"]  0 . ["echo","b"]"#;
     const PIPE: &str = r#""$0" --trace-fd 3 -c 'sleep 0.2; echo a; echo b' 3> >(:)"#;
     let rows: &[(&str, &str, &str, i32, &str, &str)] = &[
         (T, ALL, "a\np\n/tmp\n", 0, "", LINES),
         ("", FD, "0\n", 1, "", UNSEEN),
-        (T, "exec 100>x", "", 2, "bad fd number", r#"2 . ["exec"]"#),
+        (T, TAKEN, "a\nb\n", 0, "", MOVED),
+        (T, "echo >&100", "", 2, "bad fd number", r#"2 . ["echo"]"#),
+        (T, ": >${t?gone}", "", 2, "gone", r#"2 . [":"]"#),
+        ("--trace /dev/null", ENDS, "", 0, "", ""),
+        (T, SIGNALS, "7\n", 0, "", IGNORED),
         (T, LAST, "up\n", 6, "", FIRST),
-        ("--trace /dev/full", "echo a; echo b", "a\nb\n", 0, "line 1: trace: No space left", ""),
+        (
+            "--trace /dev/full",
+            "f() { echo a; }; f; echo b",
+            "a\nb\n",
+            0,
+            "trace: No space left",
+            "",
+        ),
         ("", PIPE, "a\nb\n", 0, "trace: Broken pipe", ""),
         ("--trace /no/f", ":", "", 2, "--trace: /no/f: No such file or directory", ""),
         ("--trace-fd 9", ":", "", 2, "--trace-fd: 9: Bad file number", ""),
