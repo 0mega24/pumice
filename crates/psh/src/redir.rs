@@ -12,6 +12,7 @@ use psh_syntax::{Redirect, RedirectKind, RedirectOp, SimpleItem};
 use crate::builtin::test::operand;
 use crate::exec;
 use crate::expand::{expand_body, expand_single};
+use crate::guard;
 use crate::shell::{Exec, Flow, Shell, report};
 use crate::sys::{self, Open};
 
@@ -116,10 +117,18 @@ pub(crate) fn apply(
     redirects: &[Expanded<'_>],
     special: bool,
 ) -> Result<(), Exec> {
+    if refused(sh, src, redirects) {
+        return Err(Ok(1));
+    }
     for redirect in redirects {
         perform(sh, src, redirect, None).map_err(|Failure| failed(special))?;
     }
     Ok(())
+}
+
+/// True when the guard refuses one of `redirects`: none of them is performed.
+fn refused(sh: &Shell, src: &str, redirects: &[Expanded<'_>]) -> bool {
+    redirects.iter().any(|one| guard::redirect(sh, src, one.redirect, &one.bytes))
 }
 
 /// Performs `redirects`, runs `body`, and puts the descriptors back.
@@ -130,6 +139,9 @@ pub(crate) fn with_saved(
     special: bool,
     body: impl FnOnce(&mut Shell) -> Exec,
 ) -> Exec {
+    if refused(sh, src, redirects) {
+        return Ok(1);
+    }
     let mut saver = Saver {
         targets: redirects.iter().filter_map(|r| target(r.redirect).ok()).collect(),
         saved: Vec::new(),

@@ -30,7 +30,7 @@ use crate::shell::{
     Exec, Flow, Frame, Function, Key, Saved, Shell, Value, child_status, is_name, json_exit,
     position, report, report_limit, report_timeout,
 };
-use crate::{arith, array, brace, lua, redir, script, sys};
+use crate::{arith, array, brace, guard, lua, redir, script, sys};
 
 /// The trace of `--trace` or `--trace-fd` (0012). A global, so that a script with no `#!` that the
 /// shell runs itself writes its lines too, and so that the exec path can write them.
@@ -337,6 +337,9 @@ fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
                 report(src, definition.span.start, "this function definition is off in posix mode");
                 return Err(Flow::Fatal(2));
             }
+            if guard::definition(sh, src, definition) {
+                return Ok(1);
+            }
             // dash rejects these names when it parses the definition.
             if Builtin::find(name).is_some_and(Builtin::is_special) {
                 report(src, definition.span.start, "syntax error: Bad function name");
@@ -366,7 +369,41 @@ fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
 /// With `set -h`, looks up the programs that `body` names with a literal word when the function is
 /// defined, so that `hash` lists them (XCU `set`).
 fn hash_commands(sh: &mut Shell, body: &CompoundCommand) {
-    let lists: Vec<&List> = match &body.kind {
+    for item in lists(&body.kind).into_iter().flat_map(|list| &list.items) {
+        let rest = item.and_or.rest.iter().map(|(_, pipeline)| pipeline);
+        for command in std::iter::once(&item.and_or.first).chain(rest).flat_map(|p| &p.commands) {
+            match command {
+                Command::Simple(simple) => {
+                    if let Some(name) = literal_name(simple)
+                        && Builtin::find(name.as_bytes()).is_none()
+                        && !sh.functions.contains_key(name.as_bytes())
+                        && !sh.commands.contains(name.as_bytes())
+                    {
+                        drop(search(sh, name.as_bytes()));
+                    }
+                }
+                Command::Compound(compound) => hash_commands(sh, compound),
+                Command::Function(_) => {}
+            }
+        }
+    }
+}
+
+/// The name of the command `simple`, when its first word is one literal.
+pub(crate) fn literal_name(simple: &SimpleCommand) -> Option<&str> {
+    let word = simple.items.iter().find_map(|part| match part {
+        SimpleItem::Word(Word { parts, .. }) => Some(parts),
+        SimpleItem::Assignment(_) | SimpleItem::Redirect(_) => None,
+    });
+    match word.map(Vec::as_slice) {
+        Some([WordPart::Literal(_, name)]) => Some(name),
+        _ => None,
+    }
+}
+
+/// The command lists of a compound command.
+pub(crate) fn lists(kind: &CompoundKind) -> Vec<&List> {
+    match kind {
         CompoundKind::BraceGroup(list) | CompoundKind::Subshell(list) => vec![list],
         CompoundKind::For(clause) => vec![&clause.body],
         CompoundKind::Case(clause) => clause.items.iter().filter_map(|i| i.body.as_ref()).collect(),
@@ -383,28 +420,6 @@ fn hash_commands(sh: &mut Shell, body: &CompoundCommand) {
         }
         CompoundKind::ArithmeticFor(clause) => vec![&clause.body],
         CompoundKind::Arithmetic(_) | CompoundKind::Test(_) => Vec::new(),
-    };
-    for item in lists.iter().flat_map(|list| &list.items) {
-        let rest = item.and_or.rest.iter().map(|(_, pipeline)| pipeline);
-        for command in std::iter::once(&item.and_or.first).chain(rest).flat_map(|p| &p.commands) {
-            match command {
-                Command::Simple(simple) => {
-                    let name = simple.items.iter().find_map(|part| match part {
-                        SimpleItem::Word(Word { parts, .. }) => Some(parts),
-                        SimpleItem::Assignment(_) | SimpleItem::Redirect(_) => None,
-                    });
-                    if let Some([WordPart::Literal(_, name)]) = name.map(Vec::as_slice)
-                        && Builtin::find(name.as_bytes()).is_none()
-                        && !sh.functions.contains_key(name.as_bytes())
-                        && !sh.commands.contains(name.as_bytes())
-                    {
-                        drop(search(sh, name.as_bytes()));
-                    }
-                }
-                Command::Compound(compound) => hash_commands(sh, compound),
-                Command::Function(_) => {}
-            }
-        }
     }
 }
 
@@ -679,7 +694,7 @@ fn operand_fields(
 ) -> Result<Vec<Vec<u8>>, Flow> {
     let declares = argv
         .iter()
-        .find(|arg| *arg != b"command")
+        .find(|arg| !matches!(arg.as_slice(), b"command" | b"unguarded"))
         .is_some_and(|arg| matches!(arg.as_slice(), b"export" | b"readonly"));
     let operand = match word.parts.first() {
         Some(WordPart::Literal(span, text)) => text.split_once('=').map(|pair| (*span, pair)),
@@ -797,6 +812,10 @@ fn run_named(
     (assignments, redirects): (&[&Assignment], &[&Redirect]),
     last: bool,
 ) -> Exec {
+    let prefixed = argv.len() > 1 && argv.first().is_some_and(|name| name == b"unguarded");
+    if prefixed && !sh.functions.contains_key(b"unguarded".as_slice()) {
+        return unguarded(sh, src, offset, argv, (assignments, redirects), last);
+    }
     let redirects = redir::expand(sh, src, redirects)?;
     // `command exec` is `exec` without the special properties: its redirections stay, and an error
     // does not end the shell.
@@ -808,6 +827,9 @@ fn run_named(
     let Some(name) = argv.first() else {
         return Ok(0);
     };
+    if !sh.functions.contains_key(name) && guard::command(sh, src, offset, &argv) {
+        return Ok(1);
+    }
     let builtin = Builtin::find_in(sh, name);
     if let Some(builtin) = builtin.filter(|builtin| builtin.is_special()) {
         // The assignments before a special built-in stay in the shell (XCU 2.9.1.1), and a
@@ -860,6 +882,24 @@ fn run_named(
         Ok(run_program(sh, src, offset, &program, &redirects, last))
     };
     restore(sh, saved);
+    result
+}
+
+/// `unguarded [name [argument...]]`: runs the rest of the words as a command, and all that it
+/// runs, with no check of the guard, also for its redirections.
+pub(crate) fn unguarded(
+    sh: &mut Shell,
+    src: &str,
+    offset: usize,
+    mut argv: Vec<Vec<u8>>,
+    rest: (&[&Assignment], &[&Redirect]),
+    last: bool,
+) -> Exec {
+    argv.remove(0);
+    let before = std::mem::replace(&mut sh.unguarded, true);
+    // The parser reads an array operand only after a declaration command or `let` as first word.
+    let result = run_named(sh, src, offset, argv, Vec::new(), rest, last);
+    sh.unguarded = before;
     result
 }
 

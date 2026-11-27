@@ -26,7 +26,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use crate::arith::Number;
-use crate::exec::{exec_external, program, program_at, run_program};
+use crate::exec::{exec_external, program, program_at, run_program, unguarded};
 use crate::shell::{Exec, Flow, Shell, report};
 use crate::{arith, script, sys};
 use vars::Attribute;
@@ -98,11 +98,12 @@ pub(crate) enum Builtin {
     Mapfile,
     Readarray,
     Help,
+    Unguarded,
 }
 
 impl Builtin {
     /// Each built-in with its name.
-    pub(crate) const ALL: [(&[u8], Self); 62] = [
+    pub(crate) const ALL: [(&[u8], Self); 63] = [
         (b"break", Self::Break),
         (b":", Self::Colon),
         (b"continue", Self::Continue),
@@ -165,6 +166,7 @@ impl Builtin {
         (b"mapfile", Self::Mapfile),
         (b"readarray", Self::Readarray),
         (b"help", Self::Help),
+        (b"unguarded", Self::Unguarded),
     ];
 
     /// The built-in for `name` in the shell `sh`. The ones from zsh and bash are off in posix
@@ -287,6 +289,7 @@ impl Builtin {
             Self::Unalias => Ok(alias::unalias(sh, src, offset, operands)),
             Self::Cd => cd::cd(sh, src, offset, operands),
             Self::Command => command(sh, src, offset, operands),
+            Self::Unguarded => unguarded(sh, src, offset, argv.to_vec(), (&[], &[]), false),
             Self::Hash => Ok(search::hash(sh, src, offset, operands)),
             Self::Pwd => Ok(cd::pwd(sh, src, offset, operands)),
             Self::Times => Ok(limits::times(src, offset)),
