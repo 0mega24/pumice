@@ -1,0 +1,877 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> export PATH="$PWD/target/debug:$PATH" && d=$(mktemp -d) && cd "$d"
+&& clear
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --timeout 1 -c 'echo start; sleep 9; echo no'; echo "status
+$?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --timeout 1 -c 'echo start; sleep 9; echo no'; echo "status
+$?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --timeout 1 -c 'echo start; sleep 9; echo no'; echo "status
+$?"
+start
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --timeout 1 -c 'echo start; sleep 9; echo no'; echo "status
+$?"
+start
+psh: timeout
+status 124
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --timeout 1 -c 'echo start; sleep 9; echo no'; echo "status
+$?"
+start
+psh: timeout
+status 124
+psh> psh --cmd-timeout 1 -c 'sleep 9; echo "next command, status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --timeout 1 -c 'echo start; sleep 9; echo no'; echo "status
+$?"
+start
+psh: timeout
+status 124
+psh> psh --cmd-timeout 1 -c 'sleep 9; echo "next command, status $?"'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --timeout 1 -c 'echo start; sleep 9; echo no'; echo "status
+$?"
+start
+psh: timeout
+status 124
+psh> psh --cmd-timeout 1 -c 'sleep 9; echo "next command, status $?"'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --timeout 1 -c 'echo start; sleep 9; echo no'; echo "status
+$?"
+start
+psh: timeout
+status 124
+psh> psh --cmd-timeout 1 -c 'sleep 9; echo "next command, status $?"'
+
+psh: timeout
+next command, status 124
+psh>
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --timeout 1 -c 'echo start; sleep 9; echo no'; echo "status
+$?"
+start
+psh: timeout
+status 124
+psh> psh --cmd-timeout 1 -c 'sleep 9; echo "next command, status $?"'
+
+psh: timeout
+next command, status 124
+psh> psh --rlimit nofile=16 -c 'ulimit -n; exec 19<&0; echo no'; echo
+ "status $?"
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --timeout 1 -c 'echo start; sleep 9; echo no'; echo "status
+$?"
+start
+psh: timeout
+status 124
+psh> psh --cmd-timeout 1 -c 'sleep 9; echo "next command, status $?"'
+
+psh: timeout
+next command, status 124
+psh> psh --rlimit nofile=16 -c 'ulimit -n; exec 19<&0; echo no'; echo
+ "status $?"
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --timeout 1 -c 'echo start; sleep 9; echo no'; echo "status
+$?"
+start
+psh: timeout
+status 124
+psh> psh --cmd-timeout 1 -c 'sleep 9; echo "next command, status $?"'
+
+psh: timeout
+next command, status 124
+psh> psh --rlimit nofile=16 -c 'ulimit -n; exec 19<&0; echo no'; echo
+ "status $?"
+16
+psh: line 1: 0: Bad file number
+status 2
+psh>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --timeout 1 -c 'echo start; sleep 9; echo no'; echo "status
+$?"
+start
+psh: timeout
+status 124
+psh> psh --cmd-timeout 1 -c 'sleep 9; echo "next command, status $?"'
+
+psh: timeout
+next command, status 124
+psh> psh --rlimit nofile=16 -c 'ulimit -n; exec 19<&0; echo no'; echo
+ "status $?"
+16
+psh: line 1: 0: Bad file number
+status 2
+psh>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --timeout 1 -c 'echo start; sleep 9; echo no'; echo "status
+$?"
+start
+psh: timeout
+status 124
+psh> psh --cmd-timeout 1 -c 'sleep 9; echo "next command, status $?"'
+
+psh: timeout
+next command, status 124
+psh> psh --rlimit nofile=16 -c 'ulimit -n; exec 19<&0; echo no'; echo
+ "status $?"
+16
+psh: line 1: 0: Bad file number
+status 2
+psh> psh --timeout 0 -c :
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --timeout 1 -c 'echo start; sleep 9; echo no'; echo "status
+$?"
+start
+psh: timeout
+status 124
+psh> psh --cmd-timeout 1 -c 'sleep 9; echo "next command, status $?"'
+
+psh: timeout
+next command, status 124
+psh> psh --rlimit nofile=16 -c 'ulimit -n; exec 19<&0; echo no'; echo
+ "status $?"
+16
+psh: line 1: 0: Bad file number
+status 2
+psh> psh --timeout 0 -c :
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --timeout 1 -c 'echo start; sleep 9; echo no'; echo "status
+$?"
+start
+psh: timeout
+status 124
+psh> psh --cmd-timeout 1 -c 'sleep 9; echo "next command, status $?"'
+
+psh: timeout
+next command, status 124
+psh> psh --rlimit nofile=16 -c 'ulimit -n; exec 19<&0; echo no'; echo
+ "status $?"
+16
+psh: line 1: 0: Bad file number
+status 2
+psh> psh --timeout 0 -c :
+psh: --timeout: 0: not a positive number of seconds
+psh>
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --timeout 1 -c 'echo start; sleep 9; echo no'; echo "status
+$?"
+start
+psh: timeout
+status 124
+psh> psh --cmd-timeout 1 -c 'sleep 9; echo "next command, status $?"'
+
+psh: timeout
+next command, status 124
+psh> psh --rlimit nofile=16 -c 'ulimit -n; exec 19<&0; echo no'; echo
+ "status $?"
+16
+psh: line 1: 0: Bad file number
+status 2
+psh> psh --timeout 0 -c :
+psh: --timeout: 0: not a positive number of seconds
+psh>
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --timeout 1 -c 'echo start; sleep 9; echo no'; echo "status
+$?"
+start
+psh: timeout
+status 124
+psh> psh --cmd-timeout 1 -c 'sleep 9; echo "next command, status $?"'
+
+psh: timeout
+next command, status 124
+psh> psh --rlimit nofile=16 -c 'ulimit -n; exec 19<&0; echo no'; echo
+ "status $?"
+16
+psh: line 1: 0: Bad file number
+status 2
+psh> psh --timeout 0 -c :
+psh: --timeout: 0: not a positive number of seconds
+psh>
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --timeout 1 -c 'echo start; sleep 9; echo no'; echo "status
+$?"
+start
+psh: timeout
+status 124
+psh> psh --cmd-timeout 1 -c 'sleep 9; echo "next command, status $?"'
+
+psh: timeout
+next command, status 124
+psh> psh --rlimit nofile=16 -c 'ulimit -n; exec 19<&0; echo no'; echo
+ "status $?"
+16
+psh: line 1: 0: Bad file number
+status 2
+psh> psh --timeout 0 -c :
+psh: --timeout: 0: not a positive number of seconds
+psh>
+>
+
+
+────────────────────────────────────────────────────────────────────────────────
