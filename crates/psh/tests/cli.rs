@@ -433,6 +433,18 @@ fn limits_end_a_run_or_a_command() {
     // A timeout ends a program also when no one reads the output of the shell.
     const STALL: &str = r#""$0" --max-output 999999 --cmd-timeout 0.3 -c 'env sh -c "trap \"echo term >&2; exit\" TERM; yes"' |
         { sleep 1; echo read >&2; cat >/dev/null; }"#;
+    // A command that redirects its standard output is not capped, also back to the same file.
+    const MOVED: &str =
+        "exec 3>&1; env printf 1234 >&3; true | env printf 5678 >&3; command env printf abcd >&3
+        env printf efgh >>/dev/stdout; env printf ijkl 1<>/dev/stdout
+        { env printf mnop; } >&3; true | (env printf qrst) >&3; f() { env printf uvwx; }; f >&3";
+    const NULL: &str = r#""$0" --max-output 3 -c 'env printf 123456 >/dev/null' >/dev/null"#;
+    // The timeouts also end the copy to a reader that does not read, with or without the program.
+    // The trap keeps the script to reap its child: an orphan would hold the group in a test.
+    const UNREAD: &str = r#"for t in --cmd-timeout --timeout; do for n in 1048576 100000; do
+        { "$0" --max-output 1000000 $t 0.2 -c "trap : TERM; head -c $n /dev/zero"; echo $? >&2; } 2>>$t$n |
+        { sleep 0.6; echo read >>./$t$n; cat >/dev/null; } & done; done; wait; cat ./--* >&2"#;
+    let late = "psh: timeout\n124\nread\n".repeat(4);
     let rows: &[(&str, &str, &str, i32, &str)] = &[
         ("--timeout 9", PARENT, "0\n", 0, ""),
         (T, LATE, "done\n", 0, ""),
@@ -504,6 +516,9 @@ fn limits_end_a_run_or_a_command() {
         ("--max-output 0", ":", "", 2, "psh: --max-output: 0: not a positive"),
         ("--max-output 1 --max-output 1", ":", "", 2, "psh: --max-output: given twice"),
         ("--max-output 1 -i", ":", "", 2, "psh: --max-output: can not be interactive"),
+        ("--max-output 3", MOVED, "12345678abcdefghijklmnopqrstuvwx", 0, ""),
+        ("", NULL, "", 0, ""),
+        ("", UNREAD, "", 0, &late),
     ];
     // Its own for each run of this test, so that a search finds no sleep of another.
     let left = format!("29.{}", std::process::id());
