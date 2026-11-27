@@ -383,6 +383,7 @@ fn json_error_lines() {
 /// before its sleeps do, also when a program or its child ignores SIGTERM, and leaves no `sleep LEFT`
 /// of a group that it made.
 #[test]
+#[expect(clippy::too_many_lines, reason = "one table of rows")]
 fn limits_end_a_run_or_a_command() {
     const T: &str = "--timeout 0.3";
     const C: &str = "--cmd-timeout 0.3";
@@ -410,6 +411,40 @@ fn limits_end_a_run_or_a_command() {
     const PIPED: &str =
         r#"trap 'trap "" TERM; sleep 0.3; sleep LEFT 2>/dev/null >&2 | :' TERM; sleep 5"#;
     const LIST: &str = r#"exec 2>/dev/null; compgen -C 'sh -c "exec sleep LEFT"'"#;
+    // `--max-output`: `O` also caps a script that runs `yes`.
+    const O: &str = "--max-output 3 --rlimit cpu=5";
+    const OVER: &str = "psh: output cut at 3 bytes";
+    const CUT5: &str = "12345\npsh: output cut at 5 bytes\n";
+    const LIMIT: &str = r#"{"col":1,"command":"env printf 1234567890","kind":"limit","line":1,"message":"output cut at 5 bytes","status":0,"type":"error"}"#;
+    const Y: &str =
+        "y\ny\npsh: output cut at 3 bytes\n141\ny\ny\npsh: output cut at 3 bytes\n141\n2\n";
+    const YES: &str = "yes; echo $?; true | yes; echo $?; env grep -c ':141' t";
+    // Not counted: a file, an inner stage, a substitution, a builtin, a function, `exec`.
+    const FREE: &str = "env echo 1234 100>x >f; read a <f; env echo 5678 | { read b; echo $a $b; }
+        f() { echo $(env echo abcd); }; f; exec env echo efgh";
+    // A script with no `#!` runs in the child, which must not keep the read end.
+    const BARE: &str = "echo 'while :; do echo y; done' >s; chmod +x s; ./s";
+    const SLEEPS: &str =
+        "env sh -c 'printf 123456; sleep 5'; echo $?; env sh -c 'printf 12\\\\n; sleep 5'";
+    const SIZES: &str = r#"for n in 9000 99999; do "$0" --max-output $n -c 'head -c 70000 /dev/zero' | wc -c; done"#;
+    const GONE: &str =
+        r#""$0" --max-output 99999 --rlimit cpu=5 -c 'yes; echo $? >&2' | head -c 2"#;
+    const FULL: &str = r#""$0" --max-output 9 -c 'env echo' >/dev/full"#;
+    // A timeout ends a program also when no one reads the output of the shell.
+    const STALL: &str = r#""$0" --max-output 999999 --cmd-timeout 0.3 -c 'env sh -c "trap \"echo term >&2; exit\" TERM; yes"' |
+        { sleep 1; echo read >&2; cat >/dev/null; }"#;
+    // A command that redirects its standard output is not capped, also back to the same file.
+    const MOVED: &str =
+        "exec 3>&1; env printf 1234 >&3; true | env printf 5678 >&3; command env printf abcd >&3
+        env printf efgh >>/dev/stdout; env printf ijkl 1<>/dev/stdout
+        { env printf mnop; } >&3; true | (env printf qrst) >&3; f() { env printf uvwx; }; f >&3";
+    const NULL: &str = r#""$0" --max-output 3 -c 'env printf 123456 >/dev/null' >/dev/null"#;
+    // The timeouts also end the copy to a reader that does not read, with or without the program.
+    // The trap keeps the script to reap its child: an orphan would hold the group in a test.
+    const UNREAD: &str = r#"for t in --cmd-timeout --timeout; do for n in 1048576 100000; do
+        { "$0" --max-output 1000000 $t 0.2 -c "trap : TERM; head -c $n /dev/zero"; echo $? >&2; } 2>>$t$n |
+        { sleep 0.6; echo read >>./$t$n; cat >/dev/null; } & done; done; wait; cat ./--* >&2"#;
+    let late = "psh: timeout\n124\nread\n".repeat(4);
     let rows: &[(&str, &str, &str, i32, &str)] = &[
         ("--timeout 9", PARENT, "0\n", 0, ""),
         (T, LATE, "done\n", 0, ""),
@@ -455,6 +490,35 @@ fn limits_end_a_run_or_a_command() {
             2,
             r#"{"col":0,"command":"","kind":"exec","line":0,"message":"--rlimit: x: "#,
         ),
+        ("--max-output 5 --json-errors", "env printf 1234567890", CUT5, 0, LIMIT),
+        ("--max-output 3", "env printf 12; env printf '3\n'", "123\n", 0, ""),
+        ("--max-output 3", FREE, "1234 5678\nabcd\nefgh\n", 0, ""),
+        (
+            "--max-output 3",
+            "env sh -c 'echo err >&2'; env echo 1234 | cat",
+            "123\npsh: output cut at 3 bytes\n",
+            0,
+            "err\npsh: output cut",
+        ),
+        ("--max-output 3 --rlimit cpu=5 --trace t", YES, Y, 0, OVER),
+        (O, BARE, "y\ny\npsh: output cut at 3 bytes\n", 141, OVER),
+        (
+            "--max-output 3 --cmd-timeout 0.3",
+            SLEEPS,
+            "123\npsh: output cut at 3 bytes\n124\n12\n",
+            124,
+            OVER,
+        ),
+        ("", SIZES, "9031\n70000\n", 0, "psh: output cut at 9000 bytes"),
+        ("", GONE, "y\n", 0, "141"),
+        ("", FULL, "", 0, "psh: line 1: --max-output: No space"),
+        ("", STALL, "", 0, "term\n"),
+        ("--max-output 0", ":", "", 2, "psh: --max-output: 0: not a positive"),
+        ("--max-output 1 --max-output 1", ":", "", 2, "psh: --max-output: given twice"),
+        ("--max-output 1 -i", ":", "", 2, "psh: --max-output: can not be interactive"),
+        ("--max-output 3", MOVED, "12345678abcdefghijklmnopqrstuvwx", 0, ""),
+        ("", NULL, "", 0, ""),
+        ("", UNREAD, "", 0, &late),
     ];
     // Its own for each run of this test, so that a search finds no sleep of another.
     let left = format!("29.{}", std::process::id());

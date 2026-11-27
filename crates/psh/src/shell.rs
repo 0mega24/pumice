@@ -58,6 +58,9 @@ pub(crate) struct Shell {
     /// The numbers that the redirections of the command that expands now change.
     pub(crate) redirect_fds: Vec<RawFd>,
 
+    /// A command that runs now redirects its descriptor 1: its programs are not capped (0012).
+    pub(crate) stdout_moved: bool,
+
     /// The processes of process substitutions that are not reaped.
     pub(crate) process_pids: Vec<i32>,
 
@@ -950,8 +953,19 @@ pub(crate) fn json_error(
 
 /// The error of the run, or of a command, that `--timeout` or `--cmd-timeout` ended (0012).
 pub(crate) fn report_timeout(at: (usize, usize), command: &str) {
-    if !json_error("timeout", at, command, 124, "timeout") {
-        drop(writeln!(io::stderr(), "psh: timeout"));
+    report_limit("timeout", at, command, 124, "timeout");
+}
+
+/// The error of a limit (0012): a JSON line of the kind `kind`, or the message.
+pub(crate) fn report_limit(
+    kind: &str,
+    at: (usize, usize),
+    command: &str,
+    status: u8,
+    message: &str,
+) {
+    if !json_error(kind, at, command, status, message) {
+        drop(writeln!(io::stderr(), "psh: {message}"));
     }
 }
 

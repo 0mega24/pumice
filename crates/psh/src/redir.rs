@@ -136,7 +136,10 @@ pub(crate) fn with_saved(
     };
     let performed =
         redirects.iter().try_for_each(|redirect| perform(sh, src, redirect, Some(&mut saver)));
+    let moved = sh.stdout_moved;
+    sh.stdout_moved |= saver.targets.contains(&1);
     let result = if performed.is_err() { failed(special) } else { holding(sh, &saver, body) };
+    sh.stdout_moved = moved;
     saver.restore();
     result
 }

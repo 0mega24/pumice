@@ -121,6 +121,9 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     if sh.options.interactive && (run_end.is_some() || exec::CMD_TIMEOUT.get().is_some()) {
         return usage(format_args!("a timeout: can not be interactive"));
     }
+    if sh.options.interactive && exec::MAX_OUTPUT.get().is_some() {
+        return usage(format_args!("--max-output: can not be interactive"));
+    }
     let run = |shell: &mut Shell| {
         for &(resource, number) in inv.rlimits.iter().flatten() {
             if let Err(err) = sys::set_limits(resource, Some(number), Some(number)) {
@@ -166,7 +169,7 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
         drop(sh.set_var(b"PPID", sys::ppid().to_string().into_bytes()));
         run(&mut sh)
     };
-    match sys::run_until(end, exec::GRACE, body, || ()) {
+    match sys::run_until(end, exec::GRACE, body, || (), None) {
         Ok(Some(change)) => {
             if let sys::Change::Killed(number) = change {
                 sys::end_by(number);
@@ -210,6 +213,10 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
             "--timeout" | "--cmd-timeout" => {
                 index += 1;
                 set_timeout(text, args.get(index))?;
+            }
+            "--max-output" => {
+                index += 1;
+                set_max_output(args.get(index))?;
             }
             "--rlimit" => {
                 index += 1;
@@ -290,6 +297,17 @@ fn set_timeout(option: &str, value: Option<&OsString>) -> Result<(), u8> {
         exec::CMD_TIMEOUT.set(time).is_ok()
     };
     if first { Ok(()) } else { Err(usage(format_args!("{option}: given twice"))) }
+}
+
+/// Sets the cap of `--max-output BYTES`, with the standard output that the shell got (0012).
+fn set_max_output(value: Option<&OsString>) -> Result<(), u8> {
+    let value = value.map_or_default(|v| v.to_string_lossy());
+    let refused = |why| Err(usage(format_args!("--max-output: {why}")));
+    let Some(bytes) = value.parse().ok().filter(|&bytes: &u64| bytes > 0) else {
+        return refused(format_args!("{value}: not a positive number of bytes"));
+    };
+    let first = exec::MAX_OUTPUT.set((bytes, sys::file_id(1))).is_ok();
+    if first { Ok(()) } else { refused(format_args!("given twice")) }
 }
 
 /// Sets the trace of `--trace FILE` or `--trace-fd N` (0012). Its descriptor is high and

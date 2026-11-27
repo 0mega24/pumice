@@ -15,12 +15,12 @@ pub(crate) use nix::libc::{
     SIGCHLD, SIGCONT, SIGHUP, SIGINT, SIGKILL, SIGPIPE, SIGQUIT, SIGSTOP, SIGTERM, SIGTSTP,
     SIGTTIN, SIGTTOU,
 };
-use nix::poll::{PollTimeout, poll};
+use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 pub(crate) use nix::sys::resource::Resource;
 use nix::sys::resource::{RLIM_INFINITY, UsageWho, getrlimit, getrusage, setrlimit};
 use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction, signal};
 use nix::sys::stat::Mode;
-use nix::sys::stat::{SFlag, stat};
+use nix::sys::stat::{SFlag, fstat, stat};
 pub(crate) use nix::sys::termios::Termios;
 use nix::sys::termios::{SetArg, tcgetattr, tcsetattr};
 use nix::sys::wait::{WaitPidFlag, WaitStatus, waitpid};
@@ -540,11 +540,116 @@ pub(crate) fn wait_pid(pid: i32, block: bool, stops: bool) -> Waited {
     }
 }
 
+/// The standard output of a program under `--max-output`: the shell copies it from a pipe to its
+/// own standard output, up to the cap (0012).
+pub(crate) struct Capped {
+    /// The read end; `None` after the end of the output, the cut or a failed write.
+    pipe: Option<OwnedFd>,
+
+    cap: u64,
+    left: u64,
+
+    /// The output that passed does not end with a newline.
+    mid_line: bool,
+
+    /// The output was longer than the cap.
+    pub(crate) cut: bool,
+
+    /// Why the output could not be written, unless its reader is gone.
+    pub(crate) failed: Option<io::Error>,
+}
+
+impl Capped {
+    pub(crate) const fn new(pipe: OwnedFd, cap: u64) -> Self {
+        Self { pipe: Some(pipe), cap, left: cap, mid_line: false, cut: false, failed: None }
+    }
+
+    /// The descriptor of the read end.
+    pub(crate) fn fd(&self) -> Option<RawFd> {
+        self.pipe.as_ref().map(AsRawFd::as_raw_fd)
+    }
+
+    /// The text of the marker and of the error of a cut.
+    pub(crate) fn message(&self) -> String {
+        format!("output cut at {} bytes", self.cap)
+    }
+
+    /// Copies the output that the pipe holds after the program ended, until `deadline`. True when
+    /// some is left then: the caller drops it. A process that still has the other end gets
+    /// `SIGPIPE` on its next write after this value is dropped.
+    // shortcut: with no deadline, a fast writer that outlives the program holds the shell until
+    // the cap.
+    pub(crate) fn drain(&mut self, deadline: Option<Instant>) -> bool {
+        let holds = |pipe: &OwnedFd| {
+            let mut found = [PollFd::new(pipe.as_fd(), PollFlags::POLLIN)];
+            let _ = poll(&mut found, PollTimeout::ZERO);
+            // Not for the end of the output alone, which sets `POLLHUP`.
+            found.iter().any(|fd| fd.revents().is_some_and(|got| got.contains(PollFlags::POLLIN)))
+        };
+        while self.pipe.as_ref().is_some_and(holds) {
+            if deadline.is_some_and(|end| end <= Instant::now()) {
+                return true;
+            }
+            self.copy(PollTimeout::from(10_u8), PollTimeout::ZERO);
+        }
+        false
+    }
+
+    /// Copies one piece: waits at most `room` for standard output, so that a reader that stalls
+    /// does not stop a timeout, then at most `data` for the program.
+    fn copy(&mut self, room: PollTimeout, data: PollTimeout) {
+        let ready = |fd: BorrowedFd<'_>, events, wait| {
+            poll(&mut [PollFd::new(fd, events)], wait).is_ok_and(|found| found > 0)
+        };
+        let Some(pipe) = &self.pipe else {
+            let _ = poll(&mut [], data);
+            return;
+        };
+        if !ready(io::stdout().as_fd(), PollFlags::POLLOUT, room)
+            || !ready(pipe.as_fd(), PollFlags::POLLIN, data)
+        {
+            return;
+        }
+        // With the marker, one write of at most `PIPE_BUF` bytes: it does not block.
+        let mut piece = vec![0; 4000];
+        let read = read_fd(pipe, &mut piece).unwrap_or(0);
+        piece.truncate(read.min(usize::try_from(self.left).unwrap_or(usize::MAX)));
+        self.left -= u64::try_from(piece.len()).unwrap_or(self.left);
+        if let Some(&last) = piece.last() {
+            self.mid_line = last != b'\n';
+        }
+        self.cut = read > piece.len();
+        if self.cut {
+            let newline = if self.mid_line { "\n" } else { "" };
+            piece.extend(format!("{newline}psh: {}\n", self.message()).into_bytes());
+        }
+        let written = ignoring(&[SIGPIPE], || write_stdout(&piece));
+        if read == 0 || self.cut || written.is_err() {
+            self.pipe = None;
+        }
+        self.failed = written.err().filter(|err| err.kind() != io::ErrorKind::BrokenPipe);
+    }
+}
+
+/// Waits a moment for a child to change, and copies the output of a capped one meanwhile.
+fn pause(output: Option<&mut Capped>) {
+    // A signal that comes just before the sleep does not end it: the next round sees it.
+    let moment = PollTimeout::from(10_u8);
+    match output {
+        Some(output) => output.copy(moment, moment),
+        None => drop(poll(&mut [], moment)),
+    }
+}
+
 /// Starts `body` in a child, and waits for it in the place of a shell that its program would have
 /// replaced. The signals that a user sends to stop or end a job are the program's alone: this
 /// process ignores them, and stops and continues when the child does. `meanwhile` runs before the
-/// wait.
-pub(crate) fn stand_in(body: impl FnOnce() -> u8, meanwhile: impl FnOnce()) -> io::Result<Change> {
+/// wait, which copies `output`.
+pub(crate) fn stand_in(
+    body: impl FnOnce() -> u8,
+    meanwhile: impl FnOnce(),
+    mut output: Option<&mut Capped>,
+) -> io::Result<Change> {
     let numbers = [SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGTSTP, SIGTTIN, SIGTTOU];
     // Blocked over the fork, so that none arrives before this process ignores it.
     let blocked: SigSet =
@@ -559,7 +664,7 @@ pub(crate) fn stand_in(body: impl FnOnce() -> u8, meanwhile: impl FnOnce()) -> i
             unblock_signals();
             meanwhile();
             loop {
-                match wait_pid(child.id(), true, true) {
+                match wait_pid(child.id(), output.is_none(), true) {
                     Waited::Changed(Change::Stopped(_)) => {
                         // Stops here until a `SIGCONT`, which the child may not have got.
                         drop(kill(pid(), SIGSTOP));
@@ -567,7 +672,8 @@ pub(crate) fn stand_in(body: impl FnOnce() -> u8, meanwhile: impl FnOnce()) -> i
                     }
                     Waited::Changed(change) => break change,
                     Waited::NotChild => break Change::Exited(127),
-                    Waited::Running | Waited::Interrupted => {}
+                    Waited::Running => pause(output.as_deref_mut()),
+                    Waited::Interrupted => {}
                 }
             }
         })
@@ -579,12 +685,13 @@ pub(crate) fn stand_in(body: impl FnOnce() -> u8, meanwhile: impl FnOnce()) -> i
 /// Starts `body` in a child that leads a new process group, and waits for it until `deadline`.
 /// Then the group gets `SIGTERM`, and `SIGKILL` after `grace` if a process of it is left: gives
 /// `None`. A signal that ends this process goes to the group in its place. `meanwhile` runs before
-/// the wait. The caller must end soon after: its signals stay caught.
+/// the wait, which copies `output`. The caller must end soon after: its signals stay caught.
 pub(crate) fn run_until(
     deadline: Instant,
     grace: Duration,
     body: impl FnOnce() -> u8,
     meanwhile: impl FnOnce(),
+    mut output: Option<&mut Capped>,
 ) -> io::Result<Option<Change>> {
     let forwarded = [SIGHUP, SIGINT, SIGQUIT, SIGTERM];
     // Blocked over the fork, so that none arrives before this process catches it.
@@ -635,8 +742,7 @@ pub(crate) fn run_until(
                 drop(kill(group, number));
             }
         }
-        // A signal that comes just before the sleep does not end it: the next round sees it.
-        let _ = poll(&mut [], PollTimeout::from(10_u8));
+        pause(output.as_deref_mut());
     }
 }
 
@@ -925,6 +1031,14 @@ pub(crate) fn regex_match(pattern: &[u8], text: &[u8], fold: bool) -> Option<Vec
         Some(text.get(range)?.to_vec())
     };
     Some(matches.iter().map(|m| group(m).unwrap_or_default()).collect())
+}
+
+/// The device and inode of the file of the descriptor `fd`, or `None` when it is not open.
+pub(crate) fn file_id(fd: RawFd) -> Option<(u64, u64)> {
+    #[expect(unsafe_code, reason = "borrows a descriptor by number")]
+    // SAFETY: the borrow ends with this call; a closed `fd` makes fstat fail with EBADF.
+    let borrowed = unsafe { BorrowedFd::borrow_raw(fd) };
+    fstat(borrowed).ok().map(|found| (found.st_dev, found.st_ino))
 }
 
 /// True when descriptor `fd` is a terminal.
