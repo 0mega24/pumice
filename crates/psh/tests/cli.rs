@@ -383,6 +383,7 @@ fn json_error_lines() {
 /// before its sleeps do, also when a program or its child ignores SIGTERM, and leaves no `sleep LEFT`
 /// of a group that it made.
 #[test]
+#[expect(clippy::too_many_lines, reason = "one table of rows")]
 fn limits_end_a_run_or_a_command() {
     const T: &str = "--timeout 0.3";
     const C: &str = "--cmd-timeout 0.3";

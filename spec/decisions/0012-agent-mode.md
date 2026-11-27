@@ -1,6 +1,6 @@
 # 0012: Agent mode
 
-Status: accepted, 2026-11-15. Changed 2026-11-26: what the timeouts and `--rlimit` do not cover.
+Status: accepted, 2026-11-15. Changed 2026-11-26: what the timeouts, `--rlimit` and `--max-output` do not cover.
 
 ## Context
 
@@ -31,8 +31,19 @@ LLM agents and tools need a shell that is reproducible, strict, machine-readable
   - A builtin, a function, `exec` and the process of `$!` have no command timeout.
   - A program in the group of a timeout is not in the foreground of the terminal: one that reads the terminal
     stops until the timeout. An interactive shell refuses both options.
-  - `--max-output BYTES` for each command. The output is cut, a marker line is added, and an error is
-    written.
+  - `--max-output BYTES` for each command that runs a program. A builtin, a function, `exec` and the process of
+    `$!` are not capped. An interactive shell refuses the option.
+  - Only output that goes to the standard output that the shell got is counted: not output to another file, to
+    a pipe to the next stage of a pipeline or to a command substitution. After `exec >FILE`, no command is
+    capped, also not one that writes to a copy of the old output. Standard error is not capped, also not
+    with `2>&1`: the error lines go there.
+  - The shell copies the output of the program from a pipe, so the program does not see a terminal. After
+    `BYTES` bytes, when more output comes, the shell closes the pipe, adds a newline if the output did not end
+    with one, and the line `psh: output cut at BYTES bytes`. The program gets `SIGPIPE` on its next write; the
+    status is its own (141 for `SIGPIPE`).
+  - The error of a cut has the kind `limit` and comes when the program ends, with its status.
+  - When the program ends, the shell copies what the pipe holds and closes it: a process that the program
+    left behind gets `SIGPIPE` on a later write.
   - `--rlimit cpu=N,as=N,nofile=N` through `setrlimit`. The soft and the hard limit are both `N`, so Linux
     ends a process that is over its `cpu` limit with `SIGKILL` (status 137), not `SIGXCPU`.
 - Environment: inherited by default. `--clean-env` keeps only `PATH`, `HOME`, `LANG`, `TERM` and the variables
