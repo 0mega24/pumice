@@ -1,6 +1,6 @@
 # 0012: Agent mode
 
-Status: accepted, 2026-11-15
+Status: accepted, 2026-11-15. Changed 2026-11-26: what the timeouts and `--rlimit` do not cover.
 
 ## Context
 
@@ -24,9 +24,16 @@ LLM agents and tools need a shell that is reproducible, strict, machine-readable
 - Limits:
   - `--timeout SECS` for the whole run, `--cmd-timeout SECS` for each command. On timeout, the process group
     gets `SIGTERM`, then `SIGKILL` after 2 seconds. Exit status 124, as `timeout(1)`.
+  - With `--timeout`, the script runs in a child of the shell that leads a new process group, so `$$` is the
+    ID of that child. A job that has its own group (`set -m`) runs on after the end of the run. A command that
+    the shell itself runs in the foreground when the run ends has no trace line.
+  - A builtin, a function, `exec` and the process of `$!` have no command timeout.
+  - A program in the group of a timeout is not in the foreground of the terminal: one that reads the terminal
+    stops until the timeout. An interactive shell refuses both options.
   - `--max-output BYTES` for each command. The output is cut, a marker line is added, and an error is
     written.
-  - `--rlimit cpu=N,as=N,nofile=N` through `setrlimit`.
+  - `--rlimit cpu=N,as=N,nofile=N` through `setrlimit`. The soft and the hard limit are both `N`, so Linux
+    ends a process that is over its `cpu` limit with `SIGKILL` (status 137), not `SIGXCPU`.
 - Environment: inherited by default. `--clean-env` keeps only `PATH`, `HOME`, `LANG`, `TERM` and the variables
   given with `--env NAME`. The shell and its children lose the other variables; `/proc/<pid>/environ` of the shell still shows
   the old ones. `--clean-env` is not a sandbox: restricted mode (0013) is.
