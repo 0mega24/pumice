@@ -181,6 +181,7 @@ fn exec_of_a_script_without_shebang_ends_an_interactive_shell() {
 
 #[test]
 fn a_background_list_reads_dev_null() {
+    common::adopt_orphans();
     let mut child = Command::new(PSH)
         .env("HOME", "/nonexistent")
         .args(["-c", "cat &"])

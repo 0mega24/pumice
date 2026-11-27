@@ -43,8 +43,19 @@ pub(crate) fn stderr(out: &Output) -> String {
     String::from_utf8_lossy(&out.stderr).into_owned()
 }
 
+/// Makes the test process the reaper of its orphans, once; call it before a process starts. A
+/// script that runs `kill $PPID` after its parent ended then signals the test, never the user's
+/// session manager.
+pub(crate) fn adopt_orphans() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        nix::sys::prctl::set_child_subreaper(true).expect("become a child subreaper");
+    });
+}
+
 /// Runs `command` with no input.
 pub(crate) fn run_with(command: &mut Command) -> Output {
+    adopt_orphans();
     command.stdin(Stdio::null()).output().expect("command must start")
 }
 
@@ -62,6 +73,7 @@ pub(crate) fn run_in(dir: &TempDir, flags: &[&str], script: &str) -> Output {
 
 /// Runs `psh args` with `input` on standard input.
 pub(crate) fn psh_stdin(args: &[&str], input: &[u8]) -> Output {
+    adopt_orphans();
     let mut child = Command::new(PSH)
         .args(args)
         .env("HOME", "/nonexistent")
@@ -130,6 +142,7 @@ impl Pty {
     pub(crate) fn start_as(dir: &TempDir, arg0: &str, envs: &[(&str, &str)]) -> Self {
         use std::os::unix::process::CommandExt;
 
+        adopt_orphans();
         let pty = nix::pty::openpty(None, None).expect("open a pseudo-terminal");
         // psh must not get the master: after a test that panics, it would keep its own terminal open
         // and never get the hangup, so it would run on after the test.

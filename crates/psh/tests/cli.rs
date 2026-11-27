@@ -82,6 +82,7 @@ fn invocation() {
     assert!(out.stderr.windows(3).any(|w| w == b"\xff> "), "{:?}", out.stderr);
     // With a terminal as input and no script, agent mode would read the commands of a person.
     let pty = nix::pty::openpty(None, None).expect("open a pseudo-terminal");
+    common::adopt_orphans();
     let tty = Command::new(common::PSH).arg("--agent").stdin(pty.slave).output().expect("psh");
     assert!(stderr(&tty).contains("can not be interactive"), "{}", stderr(&tty));
 }
@@ -101,8 +102,13 @@ fn argv0_sh_turns_posix_on() {
 
 #[test]
 fn startup_variables() {
-    let ppid = psh_stdin(&["-c", "echo $PPID"], b"");
-    assert_eq!(stdout(&ppid), format!("{}\n", std::process::id()), "PPID");
+    // The test is the parent of the shell, and the new parent of an orphan: not the user's session
+    // manager, which a `kill $PPID` in an orphan would end.
+    const ORPHAN: &str = "sh -c 'sleep 0.2; read -r _ _ _ up _ </proc/$$/stat; echo $up' & exit";
+    for script in ["echo $PPID", ORPHAN] {
+        let out = psh_stdin(&["-c", script], b"");
+        assert_eq!(stdout(&out), format!("{}\n", std::process::id()), "{script}");
+    }
 
     let dir = common::TempDir::new();
     // The user that made the folder is the real and the effective one of the shell.
