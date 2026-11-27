@@ -1,0 +1,877 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> repo=$PWD && d=$(mktemp -d) && cd "$d" && printf '#!/bin/sh\necho "
+fake rm: $*"\n' >rm && chmod +x rm && clear
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+psh> command -v rm
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+psh> command -v rm
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+psh> command -v rm
+/tmp/tmp.8XEq70fK0C/rm
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+psh> command -v rm
+/tmp/tmp.8XEq70fK0C/rm
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+psh> command -v rm
+/tmp/tmp.8XEq70fK0C/rm
+psh> rm --no-preserve-root x
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+psh> command -v rm
+/tmp/tmp.8XEq70fK0C/rm
+psh> rm --no-preserve-root x
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+psh> command -v rm
+/tmp/tmp.8XEq70fK0C/rm
+psh> rm --no-preserve-root x
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+psh> command -v rm
+/tmp/tmp.8XEq70fK0C/rm
+psh> rm --no-preserve-root x
+psh: guard: rm-root: rm --no-preserve-root x; use 'unguarded' to run
+it
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+psh> command -v rm
+/tmp/tmp.8XEq70fK0C/rm
+psh> rm --no-preserve-root x
+psh: guard: rm-root: rm --no-preserve-root x; use 'unguarded' to run
+it
+psh> unguarded rm --no-preserve-root
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+psh> command -v rm
+/tmp/tmp.8XEq70fK0C/rm
+psh> rm --no-preserve-root x
+psh: guard: rm-root: rm --no-preserve-root x; use 'unguarded' to run
+it
+psh> unguarded rm --no-preserve-root x
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+psh> command -v rm
+/tmp/tmp.8XEq70fK0C/rm
+psh> rm --no-preserve-root x
+psh: guard: rm-root: rm --no-preserve-root x; use 'unguarded' to run
+it
+psh> unguarded rm --no-preserve-root x
+fake rm: --no-preserve-root x
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+psh> command -v rm
+/tmp/tmp.8XEq70fK0C/rm
+psh> rm --no-preserve-root x
+psh: guard: rm-root: rm --no-preserve-root x; use 'unguarded' to run
+it
+psh> unguarded rm --no-preserve-root x
+fake rm: --no-preserve-root x
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+psh> command -v rm
+/tmp/tmp.8XEq70fK0C/rm
+psh> rm --no-preserve-root x
+psh: guard: rm-root: rm --no-preserve-root x; use 'unguarded' to run
+it
+psh> unguarded rm --no-preserve-root x
+fake rm: --no-preserve-root x
+psh> psh --agent -c 'rm --no-preserve-root x; echo no'; echo "status
+$?"
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+psh> command -v rm
+/tmp/tmp.8XEq70fK0C/rm
+psh> rm --no-preserve-root x
+psh: guard: rm-root: rm --no-preserve-root x; use 'unguarded' to run
+it
+psh> unguarded rm --no-preserve-root x
+fake rm: --no-preserve-root x
+psh> psh --agent -c 'rm --no-preserve-root x; echo no'; echo "status
+$?"
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+psh> command -v rm
+/tmp/tmp.8XEq70fK0C/rm
+psh> rm --no-preserve-root x
+psh: guard: rm-root: rm --no-preserve-root x; use 'unguarded' to run
+it
+psh> unguarded rm --no-preserve-root x
+fake rm: --no-preserve-root x
+psh> psh --agent -c 'rm --no-preserve-root x; echo no'; echo "status
+$?"
+{"col":1,"command":"rm --no-preserve-root x","kind":"guard","line":1,
+"message":"rm-root","status":1,"type":"error"}
+{"col":1,"command":"rm --no-preserve-root x","kind":"status","line":1
+,"message":"exit status 1","status":1,"type":"error"}
+status 1
+psh>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+psh> command -v rm
+/tmp/tmp.8XEq70fK0C/rm
+psh> rm --no-preserve-root x
+psh: guard: rm-root: rm --no-preserve-root x; use 'unguarded' to run
+it
+psh> unguarded rm --no-preserve-root x
+fake rm: --no-preserve-root x
+psh> psh --agent -c 'rm --no-preserve-root x; echo no'; echo "status
+$?"
+{"col":1,"command":"rm --no-preserve-root x","kind":"guard","line":1,
+"message":"rm-root","status":1,"type":"error"}
+{"col":1,"command":"rm --no-preserve-root x","kind":"status","line":1
+,"message":"exit status 1","status":1,"type":"error"}
+status 1
+psh>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+psh> command -v rm
+/tmp/tmp.8XEq70fK0C/rm
+psh> rm --no-preserve-root x
+psh: guard: rm-root: rm --no-preserve-root x; use 'unguarded' to run
+it
+psh> unguarded rm --no-preserve-root x
+fake rm: --no-preserve-root x
+psh> psh --agent -c 'rm --no-preserve-root x; echo no'; echo "status
+$?"
+{"col":1,"command":"rm --no-preserve-root x","kind":"guard","line":1,
+"message":"rm-root","status":1,"type":"error"}
+{"col":1,"command":"rm --no-preserve-root x","kind":"status","line":1
+,"message":"exit status 1","status":1,"type":"error"}
+status 1
+psh>
+>
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 PATH="$d:$repo/target/debug" psh
+$ PS1='psh> '
+psh> command -v rm
+/tmp/tmp.8XEq70fK0C/rm
+psh> rm --no-preserve-root x
+psh: guard: rm-root: rm --no-preserve-root x; use 'unguarded' to run
+it
+psh> unguarded rm --no-preserve-root x
+fake rm: --no-preserve-root x
+psh> psh --agent -c 'rm --no-preserve-root x; echo no'; echo "status
+$?"
+{"col":1,"command":"rm --no-preserve-root x","kind":"guard","line":1,
+"message":"rm-root","status":1,"type":"error"}
+{"col":1,"command":"rm --no-preserve-root x","kind":"status","line":1
+,"message":"exit status 1","status":1,"type":"error"}
+status 1
+psh>
+>
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
