@@ -53,6 +53,30 @@ pub(crate) fn adopt_orphans() {
     });
 }
 
+/// Reaps the ended orphans in the session that `leader` leads, so that `kill -0` in a script sees
+/// that they are gone. The test reaps `leader` itself. Gives whether a process of the session is
+/// left.
+fn reap_session(leader: u32) -> bool {
+    let (test, session) = (std::process::id().to_string(), leader.to_string());
+    let mut left = false;
+    for entry in fs::read_dir("/proc").expect("/proc").flatten() {
+        let Ok(pid) = entry.file_name().to_string_lossy().parse::<i32>() else { continue };
+        let stat = fs::read_to_string(entry.path().join("stat")).unwrap_or_default();
+        // After the name: state, parent, process group, session.
+        let Some((_, rest)) = stat.rsplit_once(") ") else { continue };
+        let fields: Vec<&str> = rest.split(' ').take(4).collect();
+        let [state, parent, _, sid] = fields[..] else { continue };
+        if sid == session {
+            left = true;
+            if state == "Z" && parent == test && pid.cast_unsigned() != leader {
+                // The only error: the process is gone.
+                let _ = nix::sys::wait::waitpid(nix::unistd::Pid::from_raw(pid), None);
+            }
+        }
+    }
+    left
+}
+
 /// Runs `command` with no input.
 pub(crate) fn run_with(command: &mut Command) -> Output {
     adopt_orphans();
@@ -177,6 +201,13 @@ impl Pty {
             .env_remove("PS2")
             .spawn()
             .expect("psh must start");
+        // psh leads the session of all that it starts.
+        let leader = child.id();
+        drop(std::thread::spawn(move || {
+            while reap_session(leader) {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+        }));
         let master = fs::File::from(pty.master);
         let mut reader = master.try_clone().expect("copy the master");
         let (send, output) = std::sync::mpsc::channel();
