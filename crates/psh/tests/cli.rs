@@ -374,7 +374,8 @@ fn json_error_lines() {
 }
 
 /// Rows: flags, script, stdout, status and the start of standard error (empty: none). Each row ends
-/// before its sleeps do, also when a program or its child ignores SIGTERM.
+/// before its sleeps do, also when a program or its child ignores SIGTERM, and leaves no `sleep LEFT`
+/// of a group that it made.
 #[test]
 fn limits_end_a_run_or_a_command() {
     const T: &str = "--timeout 0.3";
@@ -393,7 +394,22 @@ fn limits_end_a_run_or_a_command() {
     // Not timed: a builtin, a function and the process of `$!`. Timed: a program of a list.
     const OWN: &str = "f() { sleep 0.5 & wait $!; }; f; echo $?; { sleep 5; echo $?; } & wait";
     const GROW: &str = r#""$0" --rlimit as=100000000 -c 'x=a; while :; do x=$x$x; done'; echo $?"#;
+    // `$PPID` is the parent of the script's process, and an end that is seen late is the script's.
+    const PARENT: &str = "read -r _ _ _ top _ </proc/$$/stat; echo $((top - PPID))";
+    const LATE: &str = "read -r _ _ _ top _ </proc/$$/stat
+        { sleep 0.5; kill -CONT $top; } >/dev/null 2>&1 & kill -STOP $top; echo done";
+    // After the end of the run, a trap starts programs, and `compgen -C` starts one at any time.
+    const AFTER: &str = r#"trap 'trap "" TERM; sleep LEFT >/dev/null 2>&1' TERM
+        sh -c 'trap "" TERM; sleep 5'"#;
+    const PIPED: &str =
+        r#"trap 'trap "" TERM; sleep 0.3; sleep LEFT 2>/dev/null >&2 | :' TERM; sleep 5"#;
+    const LIST: &str = r#"exec 2>/dev/null; compgen -C 'sh -c "exec sleep LEFT"'"#;
     let rows: &[(&str, &str, &str, i32, &str)] = &[
+        ("--timeout 9", PARENT, "0\n", 0, ""),
+        (T, LATE, "done\n", 0, ""),
+        ("--timeout 0.3 --cmd-timeout 9", AFTER, "", 124, TEXT),
+        ("--timeout 0.3 --trace t", PIPED, "", 124, TEXT),
+        (T, LIST, "", 124, TEXT),
         ("--timeout 0.3 --json-errors", "sleep 5", "", 124, RUN),
         (T, "sleep 5 | { read x; }", "", 124, TEXT),
         (T, "sleep 5 & wait", "", 124, TEXT),
@@ -434,13 +450,16 @@ fn limits_end_a_run_or_a_command() {
             r#"{"col":0,"command":"","kind":"exec","line":0,"message":"--rlimit: x: "#,
         ),
     ];
+    // Its own for each run of this test, so that a search finds no sleep of another.
+    let left = format!("29.{}", std::process::id());
     // The rows run at the same time: some of them sleep for seconds.
     std::thread::scope(|scope| {
         for &(flags, script, want_out, status, want_err) in rows {
+            let script = script.replace("LEFT", &left);
             scope.spawn(move || {
                 let args: Vec<_> = flags.split_whitespace().collect();
                 let clock = std::time::Instant::now();
-                let out = common::run_in(&common::TempDir::new(), &args, script);
+                let out = common::run_in(&common::TempDir::new(), &args, &script);
                 let (took, err) = (clock.elapsed(), stderr(&out));
                 assert!(took.as_secs() < 4, "{flags} {script}: {took:?} {err}");
                 assert_eq!(out.status.code(), Some(status), "{flags} {script}: {err}");
@@ -450,4 +469,16 @@ fn limits_end_a_run_or_a_command() {
             });
         }
     });
+    // A process that got `SIGKILL` can take a moment to go.
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    let cmdline = format!("sleep\0{left}\0").into_bytes();
+    let all = std::fs::read_dir("/proc").expect("/proc").flatten();
+    let alive: Vec<_> = all
+        .filter(|one| std::fs::read(one.path().join("cmdline")).is_ok_and(|line| line == cmdline))
+        .map(|one| one.file_name())
+        .collect();
+    if !alive.is_empty() {
+        drop(Command::new("kill").args(&alive).status());
+    }
+    assert!(alive.is_empty(), "still running: sleep {left}: {alive:?}");
 }
