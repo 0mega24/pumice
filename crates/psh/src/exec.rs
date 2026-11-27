@@ -463,6 +463,7 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
             let direct = std::mem::take(&mut sh.exec_last);
             let group = jobs::group(sh, 0, true);
             let mut child = || {
+                sh.stdout_moved |= sh.redirect_fds.contains(&1);
                 if let Err(result) = redir::apply(sh, src, &redirects, false) {
                     return child_status(result);
                 }
@@ -1055,15 +1056,10 @@ pub(crate) fn expand_var(sh: &mut Shell, name: &[u8]) -> Vec<u8> {
     value
 }
 
-/// The bytes of `--max-output` when standard output is the one that the shell got.
-fn cap() -> Option<u64> {
-    let &(bytes, start) = MAX_OUTPUT.get()?;
-    (sys::file_id(1) == start).then_some(bytes)
-}
-
 /// Runs `program` in a child with the redirections `redirects`, and waits for it. Gives its exit
 /// status. With `replace` the shell is a child shell that ends with this command, so the program
 /// replaces it and no second process is made; this returns only when the exec fails.
+#[expect(clippy::too_many_lines, reason = "one program from its fork to its status")]
 pub(crate) fn run_program(
     sh: &mut Shell,
     src: &str,
@@ -1084,8 +1080,8 @@ pub(crate) fn run_program(
         if let Err(result) = redir::apply(shell, src, redirects, false) {
             return child_status(result);
         }
-        let capped = write.filter(|_| cap().is_some());
-        if let Some(Err(err)) = capped.map(|pipe| sys::move_fd(pipe, 1)) {
+        // No redirection of a capped command changed descriptor 1.
+        if let Some(Err(err)) = write.map(|pipe| sys::move_fd(pipe, 1)) {
             report(src, offset, format_args!("pipe: {err}"));
             return 2;
         }
@@ -1097,14 +1093,18 @@ pub(crate) fn run_program(
     // After the end of the run no command gets a group: the `SIGKILL` of the run reaches it here.
     let over = RUN_END.get().is_some_and(|&run| run <= Instant::now());
     let limit = CMD_TIMEOUT.get().filter(|_| program.path.is_some() && !becomes && !over);
-    let cap = cap().filter(|_| program.path.is_some() && !becomes);
+    // A command that redirects its standard output is not capped (0012).
+    let moved = sh.stdout_moved || sh.redirect_fds.contains(&1);
+    let cap = MAX_OUTPUT.get().filter(|&&(_, start)| {
+        program.path.is_some() && !becomes && !moved && sys::file_id(1) == start
+    });
     let waits = limit.is_some() || cap.is_some();
     if replace && program.path.is_some() && !becomes && (waits || has_trace()) {
         let run = RUN_END.get().copied().filter(|_| !over);
         let own = limit.map(|&time| Instant::now() + time);
         let end = own.into_iter().chain(run).min();
         let by_run = end == run;
-        let piped = cap.map(|bytes| {
+        let piped = cap.map(|&(bytes, _)| {
             let (read, write) = sys::pipe()?;
             // A redirection of the command must not take the number of the write end.
             let write = redir::copy_above(write.as_raw_fd(), &sh.redirect_fds)?;
@@ -1119,7 +1119,7 @@ pub(crate) fn run_program(
         };
         let read = output.as_ref().and_then(sys::Capped::fd);
         let copy = write.map(|write| (read, write));
-        let ended = match end {
+        let mut ended = match end {
             None => {
                 let wait = || give_up_pipes(false, read);
                 sys::stand_in(|| child(sh, copy), wait, output.as_mut()).map(Some)
@@ -1138,7 +1138,10 @@ pub(crate) fn run_program(
             argv.join(" ")
         };
         if let Some(mut output) = output {
-            output.drain();
+            // Output that is left at the deadline is lost: the command timed out.
+            if output.drain(end) {
+                ended = Ok(None);
+            }
             if let Some(err) = &output.failed {
                 report(src, offset, format_args!("--max-output: {}", sys::error_text(err)));
             }
@@ -1157,8 +1160,11 @@ pub(crate) fn run_program(
                 change.status()
             }
             Ok(None) => {
-                // The shell that has the run timeout reports it.
-                if !by_run {
+                // The shell that has the run timeout reports it. It must see its end while this
+                // process runs: a script that ends first has ended in time.
+                if by_run {
+                    std::thread::sleep(Duration::from_millis(50));
+                } else {
                     report_timeout(position(src, offset), &command());
                 }
                 124

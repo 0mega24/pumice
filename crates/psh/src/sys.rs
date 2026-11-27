@@ -574,27 +574,41 @@ impl Capped {
         format!("output cut at {} bytes", self.cap)
     }
 
-    /// Copies the output that the pipe holds after the program ended. A process that still has
-    /// the other end gets `SIGPIPE` on its next write after this value is dropped.
-    // shortcut: a fast writer that outlives the program holds the shell until the cap.
-    pub(crate) fn drain(&mut self) {
-        while self.copy(PollTimeout::NONE, PollTimeout::ZERO) {}
+    /// Copies the output that the pipe holds after the program ended, until `deadline`. True when
+    /// some is left then: the caller drops it. A process that still has the other end gets
+    /// `SIGPIPE` on its next write after this value is dropped.
+    // shortcut: with no deadline, a fast writer that outlives the program holds the shell until
+    // the cap.
+    pub(crate) fn drain(&mut self, deadline: Option<Instant>) -> bool {
+        let holds = |pipe: &OwnedFd| {
+            let mut found = [PollFd::new(pipe.as_fd(), PollFlags::POLLIN)];
+            let _ = poll(&mut found, PollTimeout::ZERO);
+            // Not for the end of the output alone, which sets `POLLHUP`.
+            found.iter().any(|fd| fd.revents().is_some_and(|got| got.contains(PollFlags::POLLIN)))
+        };
+        while self.pipe.as_ref().is_some_and(holds) {
+            if deadline.is_some_and(|end| end <= Instant::now()) {
+                return true;
+            }
+            self.copy(PollTimeout::from(10_u8), PollTimeout::ZERO);
+        }
+        false
     }
 
     /// Copies one piece: waits at most `room` for standard output, so that a reader that stalls
-    /// does not stop a timeout, then at most `data` for the program. True when it copied one.
-    fn copy(&mut self, room: PollTimeout, data: PollTimeout) -> bool {
+    /// does not stop a timeout, then at most `data` for the program.
+    fn copy(&mut self, room: PollTimeout, data: PollTimeout) {
         let ready = |fd: BorrowedFd<'_>, events, wait| {
             poll(&mut [PollFd::new(fd, events)], wait).is_ok_and(|found| found > 0)
         };
         let Some(pipe) = &self.pipe else {
             let _ = poll(&mut [], data);
-            return false;
+            return;
         };
         if !ready(io::stdout().as_fd(), PollFlags::POLLOUT, room)
             || !ready(pipe.as_fd(), PollFlags::POLLIN, data)
         {
-            return false;
+            return;
         }
         // With the marker, one write of at most `PIPE_BUF` bytes: it does not block.
         let mut piece = vec![0; 4000];
@@ -614,7 +628,6 @@ impl Capped {
             self.pipe = None;
         }
         self.failed = written.err().filter(|err| err.kind() != io::ErrorKind::BrokenPipe);
-        true
     }
 }
 
@@ -623,7 +636,7 @@ fn pause(output: Option<&mut Capped>) {
     // A signal that comes just before the sleep does not end it: the next round sees it.
     let moment = PollTimeout::from(10_u8);
     match output {
-        Some(output) => drop(output.copy(moment, moment)),
+        Some(output) => output.copy(moment, moment),
         None => drop(poll(&mut [], moment)),
     }
 }

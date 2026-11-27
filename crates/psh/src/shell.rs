@@ -58,6 +58,9 @@ pub(crate) struct Shell {
     /// The numbers that the redirections of the command that expands now change.
     pub(crate) redirect_fds: Vec<RawFd>,
 
+    /// A command that runs now redirects its descriptor 1: its programs are not capped (0012).
+    pub(crate) stdout_moved: bool,
+
     /// The processes of process substitutions that are not reaped.
     pub(crate) process_pids: Vec<i32>,
 
