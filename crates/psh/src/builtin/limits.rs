@@ -118,6 +118,23 @@ const LIMITS: [(u8, &str, Resource, u64); 12] = [
     (b'r', "rtprio", Resource::RLIMIT_RTPRIO, 1),
 ];
 
+/// The resources and numbers of `--rlimit cpu=N,as=N,nofile=N` (0012): bytes for `as`, else the
+/// unit of the resource.
+pub(crate) fn rlimits(text: &str) -> Option<Vec<(Resource, u64)>> {
+    let one = |item: &str| {
+        let (name, number) = item.split_once('=')?;
+        let letter = match name {
+            "cpu" => b't',
+            "as" => b'v',
+            "nofile" => b'n',
+            _ => return None,
+        };
+        let limit = LIMITS.iter().find(|limit| limit.0 == letter)?;
+        Some((limit.2, number.parse().ok()?))
+    };
+    text.split(',').map(one).collect()
+}
+
 /// `ulimit [-H|-S] [-a | -t -f -d -s -c -m -l -p -n -v -w -r] [limit]`: writes or sets a limit.
 /// The last letter of a resource wins, and the default is `-f`. With neither `-H` nor `-S` a
 /// limit is set for both and written for the soft limit.

@@ -50,8 +50,8 @@ fn seconds_and_microseconds_make_microseconds() {
 
 #[test]
 fn cpu_times_grow_with_work() {
-    let start = std::time::Instant::now();
-    while start.elapsed() < std::time::Duration::from_millis(100) {
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_millis(100) {
         std::hint::black_box(0);
     }
     let [own, _] = cpu_times();

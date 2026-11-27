@@ -384,7 +384,7 @@ fn limits_end_a_run_or_a_command() {
     const RUN: &str = r#"{"col":0,"command":"","kind":"timeout","line":0,"message":"timeout","status":124,"type":"error"}"#;
     const ONE: &str = r#"{"col":1,"command":"sleep 5","kind":"timeout","line":1,"message":"timeout","status":124,"type":"error"}"#;
     // A command that a timeout ends has its trace line, also in a stage of a pipeline.
-    const SEEN: &str = r#"sleep 5 | cat; sleep 5; grep -c '"status":124' t"#;
+    const SEEN: &str = r#"sleep 5 | :; sleep 5; grep -c '"status":124' t"#;
     const STAGE: &str = r#""$0" --timeout 0.3 --trace t -c 'true | sh -c "trap \"\" TERM; sleep 5"'
         grep -c '"status":124' t"#;
     // A signal to the shell, or to the process that waits for a command, goes on to the group.
@@ -399,12 +399,12 @@ fn limits_end_a_run_or_a_command() {
         (T, "sleep 5 & wait", "", 124, TEXT),
         (T, "while :; do :; done", "", 124, TEXT),
         (T, TRAPS, "", 124, TEXT),
-        (T, "trap 'echo term' TERM; sleep 5; echo on", "term\non\n", 124, TEXT),
+        (T, "trap 'sleep 0.3; echo term' TERM; sleep 5; echo on", "term\non\n", 124, TEXT),
         ("--timeout 9 --cmd-timeout 9", "echo a | cat; sh -c 'exit 3'", "a\n", 3, ""),
         ("", KILL, "143\n", 0, ""),
         ("--cmd-timeout 9", WAITER, "143\n", 0, ""),
         (C, "sleep 5; echo next $?", "next 124\n", 0, TEXT),
-        (C, TRAPS, "", 124, TEXT),
+        (C, r#"sh -c '(trap "" TERM; sleep 5) & sleep 5'"#, "", 124, TEXT),
         (C, "x=$(sleep 5); echo $?; (sleep 5); echo $?", "124\n124\n", 0, TEXT),
         (C, OWN, "0\n124\n", 0, TEXT),
         ("--agent --cmd-timeout 0.3", "sleep 5; echo no", "", 124, ONE),
@@ -434,15 +434,20 @@ fn limits_end_a_run_or_a_command() {
             r#"{"col":0,"command":"","kind":"exec","line":0,"message":"--rlimit: x: "#,
         ),
     ];
-    for &(flags, script, want_out, status, want_err) in rows {
-        let flags: Vec<_> = flags.split_whitespace().collect();
-        let clock = std::time::Instant::now();
-        let out = common::run_in(&common::TempDir::new(), &flags, script);
-        let (took, err) = (clock.elapsed(), stderr(&out));
-        assert!(took.as_secs() < 4, "{flags:?} {script}: {took:?} {err}");
-        assert_eq!(out.status.code(), Some(status), "{flags:?} {script}: {err}");
-        assert_eq!(stdout(&out), want_out, "{flags:?} {script}");
-        assert!(err.starts_with(want_err), "{flags:?} {script}: {err}");
-        assert_eq!(err.is_empty(), want_err.is_empty(), "{flags:?} {script}: {err}");
-    }
+    // The rows run at the same time: some of them sleep for seconds.
+    std::thread::scope(|scope| {
+        for &(flags, script, want_out, status, want_err) in rows {
+            scope.spawn(move || {
+                let args: Vec<_> = flags.split_whitespace().collect();
+                let clock = std::time::Instant::now();
+                let out = common::run_in(&common::TempDir::new(), &args, script);
+                let (took, err) = (clock.elapsed(), stderr(&out));
+                assert!(took.as_secs() < 4, "{flags} {script}: {took:?} {err}");
+                assert_eq!(out.status.code(), Some(status), "{flags} {script}: {err}");
+                assert_eq!(stdout(&out), want_out, "{flags} {script}");
+                assert!(err.starts_with(want_err), "{flags} {script}: {err}");
+                assert_eq!(err.is_empty(), want_err.is_empty(), "{flags} {script}: {err}");
+            });
+        }
+    });
 }
