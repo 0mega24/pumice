@@ -612,6 +612,8 @@ pub(crate) fn run_until(
         }
         let now = Instant::now();
         match kill_at {
+            // Also an end that is seen late. The ID of a reaped leader can be of another group.
+            None if ended.is_some() => return Ok(ended),
             None if now >= deadline => {
                 // A stopped process gets the signal only after `SIGCONT`.
                 for number in [SIGTERM, SIGCONT] {
@@ -619,7 +621,6 @@ pub(crate) fn run_until(
                 }
                 kill_at = Some(now + grace);
             }
-            None if ended.is_some() => return Ok(ended),
             Some(_) if ended.is_some() && kill(group, 0).is_err() => return Ok(None),
             Some(at) if now >= at => {
                 drop(kill(group, SIGKILL));

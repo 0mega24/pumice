@@ -162,6 +162,8 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     // The script runs in a child, so that this process outlives the signals to its group.
     let body = || {
         sh.pid = sys::pid();
+        // No script has run, so `PPID` is not read-only.
+        drop(sh.set_var(b"PPID", sys::ppid().to_string().into_bytes()));
         run(&mut sh)
     };
     match sys::run_until(end, exec::GRACE, body, || ()) {

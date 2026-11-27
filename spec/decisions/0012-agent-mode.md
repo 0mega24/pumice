@@ -25,8 +25,9 @@ LLM agents and tools need a shell that is reproducible, strict, machine-readable
   - `--timeout SECS` for the whole run, `--cmd-timeout SECS` for each command. On timeout, the process group
     gets `SIGTERM`, then `SIGKILL` after 2 seconds. Exit status 124, as `timeout(1)`.
   - With `--timeout`, the script runs in a child of the shell that leads a new process group, so `$$` is the
-    ID of that child. A job that has its own group (`set -m`) runs on after the end of the run. A command that
-    the shell itself runs in the foreground when the run ends has no trace line.
+    ID of that child and `$PPID` that of the shell. After the end of the run, a command gets no group and no
+    command timeout: the `SIGKILL` of the run ends it. A job that has its own group (`set -m`) runs on. A
+    command that the shell itself runs in the foreground when the run ends has no trace line.
   - A builtin, a function, `exec` and the process of `$!` have no command timeout.
   - A program in the group of a timeout is not in the foreground of the terminal: one that reads the terminal
     stops until the timeout. An interactive shell refuses both options.

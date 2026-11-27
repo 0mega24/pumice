@@ -1070,23 +1070,22 @@ pub(crate) fn run_program(
     // The process of `$!` becomes its program: no process is left to write its trace line or to
     // end it.
     let becomes = replace && sh.async_pid == sys::pid();
-    let limit = CMD_TIMEOUT.get().filter(|_| program.path.is_some() && !becomes);
+    // After the end of the run no command gets a group: the `SIGKILL` of the run reaches it here.
+    let over = RUN_END.get().is_some_and(|&run| run <= Instant::now());
+    let limit = CMD_TIMEOUT.get().filter(|_| program.path.is_some() && !becomes && !over);
     if replace && program.path.is_some() && !becomes && (limit.is_some() || has_trace()) {
-        let run = RUN_END.get().copied();
+        let run = RUN_END.get().copied().filter(|_| !over);
         let own = limit.map(|&time| Instant::now() + time);
         let end = own.into_iter().chain(run).min();
         let by_run = end == run;
         let ended = match end {
             None => sys::stand_in(|| child(sh), || give_up_pipes(false)).map(Some),
             Some(end) => {
-                // At the end of the run, this process ends its program before it is killed itself.
-                let early = Duration::from_millis(if by_run { 100 } else { 0 });
-                sys::run_until(
-                    end,
-                    GRACE.saturating_sub(early),
-                    || child(sh),
-                    || give_up_pipes(true),
-                )
+                // This process ends its program before the run kills this process.
+                let last = run.map(|run| run + GRACE.saturating_sub(Duration::from_millis(100)));
+                let grace =
+                    last.map_or(GRACE, |last| GRACE.min(last.saturating_duration_since(end)));
+                sys::run_until(end, grace, || child(sh), || give_up_pipes(true))
             }
         };
         return match ended {

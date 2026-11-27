@@ -14,7 +14,7 @@ use psh_syntax::{
 };
 
 use crate::builtin::trap;
-use crate::exec::{is_lone_list, run_list};
+use crate::exec::{RUN_END, is_lone_list, run_list};
 use crate::expand::expand_single;
 use crate::field::Field;
 use crate::redir;
@@ -167,12 +167,15 @@ pub(crate) fn process(
     started.or_else(|err| fail(src, offset, "fork", &err))
 }
 
-/// The output of `code`, which runs in a child with a process group of its own. A SIGINT that the
-/// shell has not handled kills the group, also the processes that ignore it, and ends the wait.
+/// The output of `code`, which runs in a child with a process group of its own (none with
+/// `--timeout`). A SIGINT that the shell has not handled kills the group, also the processes that
+/// ignore it, and ends the wait.
 pub(crate) fn helper(sh: &mut Shell, code: String) -> io::Result<Vec<u8>> {
     let (read, write) = sys::pipe()?;
     let read_raw = read.as_raw_fd();
-    let child = sys::spawn(Some(Group { id: 0, tty: None }), || {
+    // With `--timeout` the child stays in the group of the run, which the end of the run reaches.
+    let group = RUN_END.get().is_none().then_some(Group { id: 0, tty: None });
+    let child = sys::spawn(group, || {
         sys::close(read_raw);
         if sys::move_fd(write, 1).is_err() {
             return 2;
