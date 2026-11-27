@@ -30,7 +30,17 @@ pub(crate) struct HereDocs {
 #[derive(Debug)]
 pub(crate) struct Outer(Vec<Pending>);
 
-/// The delimiter after quote removal. Expansions in the word stay as written (XCU 2.7.4).
+impl Word {
+    /// The text after quote removal. An expansion stays as written in `src`, the source of the
+    /// word (XCU 2.7.4).
+    #[must_use]
+    pub fn unquoted(&self, src: &str) -> String {
+        let mut text = String::new();
+        delimiter_text(src, &self.parts, &mut text);
+        text
+    }
+}
+
 fn delimiter_text(src: &str, parts: &[WordPart], out: &mut String) {
     for part in parts {
         match part {
@@ -76,8 +86,7 @@ impl Parser<'_> {
     /// The here-document for `<<` or `<<-` and its delimiter word. The body is read after the
     /// next newline token (XCU 2.7.4).
     pub(crate) fn here_doc(&mut self, word: &Word, strip_tabs: bool) -> HereDoc {
-        let mut delimiter = String::new();
-        delimiter_text(self.src, &word.parts, &mut delimiter);
+        let delimiter = word.unquoted(self.src);
         let quoted = word.parts.iter().any(|part| {
             matches!(
                 part,

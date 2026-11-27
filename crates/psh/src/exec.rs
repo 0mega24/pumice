@@ -374,7 +374,8 @@ fn hash_commands(sh: &mut Shell, body: &CompoundCommand) {
         for command in std::iter::once(&item.and_or.first).chain(rest).flat_map(|p| &p.commands) {
             match command {
                 Command::Simple(simple) => {
-                    if let Some(name) = literal_name(simple)
+                    if let Some([WordPart::Literal(_, name)]) =
+                        command_word(simple).map(|word| word.parts.as_slice())
                         && Builtin::find(name.as_bytes()).is_none()
                         && !sh.functions.contains_key(name.as_bytes())
                         && !sh.commands.contains(name.as_bytes())
@@ -389,16 +390,12 @@ fn hash_commands(sh: &mut Shell, body: &CompoundCommand) {
     }
 }
 
-/// The name of the command `simple`, when its first word is one literal.
-pub(crate) fn literal_name(simple: &SimpleCommand) -> Option<&str> {
-    let word = simple.items.iter().find_map(|part| match part {
-        SimpleItem::Word(Word { parts, .. }) => Some(parts),
+/// The word that names the command `simple`.
+pub(crate) fn command_word(simple: &SimpleCommand) -> Option<&Word> {
+    simple.items.iter().find_map(|part| match part {
+        SimpleItem::Word(word) => Some(word),
         SimpleItem::Assignment(_) | SimpleItem::Redirect(_) => None,
-    });
-    match word.map(Vec::as_slice) {
-        Some([WordPart::Literal(_, name)]) => Some(name),
-        _ => None,
-    }
+    })
 }
 
 /// The command lists of a compound command.
@@ -812,8 +809,15 @@ fn run_named(
     (assignments, redirects): (&[&Assignment], &[&Redirect]),
     last: bool,
 ) -> Exec {
-    let prefixed = argv.len() > 1 && argv.first().is_some_and(|name| name == b"unguarded");
-    if prefixed && !sh.functions.contains_key(b"unguarded".as_slice()) {
+    let overridden = match argv.first().map(Vec::as_slice) {
+        Some(b"unguarded") => argv.len() > 1,
+        // Also after `command`, whose redirections are performed before it runs.
+        Some(b"command") if !sh.unguarded => guard::program_words(&argv)
+            .and_then(<[_]>::first)
+            .is_some_and(|name| name == b"unguarded"),
+        _ => false,
+    };
+    if overridden && argv.first().is_some_and(|name| !sh.functions.contains_key(name)) {
         return unguarded(sh, src, offset, argv, (assignments, redirects), last);
     }
     let redirects = redir::expand(sh, src, redirects)?;
@@ -886,7 +890,8 @@ fn run_named(
 }
 
 /// `unguarded [name [argument...]]`: runs the rest of the words as a command, and all that it
-/// runs, with no check of the guard, also for its redirections.
+/// runs, with no check of the guard, also for its redirections. `argv` can start with the
+/// `command` before `unguarded`.
 pub(crate) fn unguarded(
     sh: &mut Shell,
     src: &str,
@@ -895,7 +900,9 @@ pub(crate) fn unguarded(
     rest: (&[&Assignment], &[&Redirect]),
     last: bool,
 ) -> Exec {
-    argv.remove(0);
+    if argv.first().is_some_and(|name| name == b"unguarded") {
+        argv.remove(0);
+    }
     let before = std::mem::replace(&mut sh.unguarded, true);
     // The parser reads an array operand only after a declaration command or `let` as first word.
     let result = run_named(sh, src, offset, argv, Vec::new(), rest, last);

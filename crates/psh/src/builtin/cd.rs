@@ -145,7 +145,7 @@ fn set_exported(sh: &mut Shell, name: &[u8], value: Vec<u8>) -> bool {
 
 /// The path of `dest` from the folder `pwd`, with no `.` part, no empty part and no `dir/..`
 /// part. A component of `dest` before a `..` must be a folder, else `None` (XCU `cd`, step 8).
-fn logical(pwd: &[u8], dest: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn logical(pwd: &[u8], dest: &[u8]) -> Option<Vec<u8>> {
     let start: &[u8] = if dest.starts_with(b"/") { b"" } else { pwd };
     let mut parts: Vec<&[u8]> = Vec::new();
     let mut base = 0;

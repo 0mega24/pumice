@@ -5,19 +5,19 @@ use std::fs;
 use std::io::{self, Write as _};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{FileTypeExt, MetadataExt};
-use std::path::Path;
 
 use psh_syntax::{
     Command, CompoundCommand, FunctionDefinition, Redirect, RedirectKind, RedirectOp, Span,
 };
 
+use crate::builtin::{COMMAND_OPTIONS, cd, split_options};
 use crate::exec;
 use crate::shell::{Shell, json_error, position};
 
 /// The root and the top-level system folders.
-const SYSTEM: [&str; 16] = [
-    "/", "/bin", "/boot", "/dev", "/etc", "/home", "/lib", "/lib64", "/opt", "/proc", "/root",
-    "/sbin", "/srv", "/sys", "/usr", "/var",
+const SYSTEM: [&[u8]; 16] = [
+    b"/", b"/bin", b"/boot", b"/dev", b"/etc", b"/home", b"/lib", b"/lib64", b"/opt", b"/proc",
+    b"/root", b"/sbin", b"/srv", b"/sys", b"/usr", b"/var",
 ];
 
 fn on(sh: &Shell) -> bool {
@@ -51,7 +51,7 @@ pub(crate) fn redirect(sh: &Shell, src: &str, redirect: &Redirect, path: &[u8]) 
 
 /// True when the guard refuses `definition`; the message is written.
 pub(crate) fn definition(sh: &Shell, src: &str, definition: &FunctionDefinition) -> bool {
-    if !on(sh) || !forks(&definition.name, &definition.body, false) {
+    if !on(sh) || !forks(src, &definition.name, &definition.body, false) {
         return false;
     }
     refuse(src, definition.span.start, "fork-bomb", text(src, definition.span));
@@ -71,14 +71,31 @@ fn refuse(src: &str, offset: usize, rule: &str, command: &str) {
     }
 }
 
+/// The words from the name of the program: those after `command` and `exec` and their options.
+/// `None` when `command` does not run it.
+pub(crate) fn program_words(argv: &[Vec<u8>]) -> Option<&[Vec<u8>]> {
+    let mut words = argv;
+    loop {
+        words = match words.split_first() {
+            Some((first, rest)) if first == b"command" => {
+                let (letters, rest) = split_options(rest, COMMAND_OPTIONS).ok()?;
+                if letters.iter().any(|&letter| letter != b'p') {
+                    return None;
+                }
+                rest
+            }
+            // `exec` takes `--` only.
+            Some((first, rest)) if first == b"exec" => split_options(rest, b"").ok()?.1,
+            _ => return Some(words),
+        };
+    }
+}
+
 /// The rule that refuses the command `argv`.
 fn rule(sh: &Shell, argv: &[Vec<u8>]) -> Option<&'static str> {
-    // `command` and `exec` run the program that follows them.
-    let mut words = argv
-        .iter()
-        .map(Vec::as_slice)
-        .skip_while(|word| matches!(*word, b"command" | b"exec" | b"-p" | b"--"));
-    let name = words.next()?.rsplit(|&b| b == b'/').next()?;
+    let (program, operands) = program_words(argv)?.split_first()?;
+    let name = program.rsplit(|&b| b == b'/').next()?;
+    let words = operands.iter().map(Vec::as_slice);
     match name {
         b"rm" => hits_system(sh, words, true).then_some("rm-root"),
         b"chmod" | b"chown" | b"chgrp" => hits_system(sh, words, false).then_some("chmod-root"),
@@ -95,30 +112,44 @@ fn rule(sh: &Shell, argv: &[Vec<u8>]) -> Option<&'static str> {
 
 /// True for a recursive change of the root, a system folder or `HOME` by the arguments `args` of
 /// `rm`, `chmod`, `chown` or `chgrp`, and for `rm --no-preserve-root` with an operand. Only `rm`
-/// has `-r` for `-R`: it is a mode of `chmod`.
-fn hits_system<'a>(sh: &Shell, args: impl Iterator<Item = &'a [u8]>, rm: bool) -> bool {
-    let home = sh.var(b"HOME").filter(|home| !home.is_empty());
-    let home = home.map(|home| Path::new(OsStr::from_bytes(home)));
-    let (mut options, mut recursive, mut unprotected) = (true, false, false);
-    let (mut operand, mut system) = (false, false);
-    for arg in args {
+/// has `-r` for `-R`: it is a mode of `chmod`. Only the others have `--reference`, whose argument
+/// is not changed.
+fn hits_system<'a>(sh: &Shell, mut args: impl Iterator<Item = &'a [u8]>, rm: bool) -> bool {
+    let (mut options, mut recursive, mut unprotected, mut referenced) = (true, false, false, false);
+    let mut operands = Vec::new();
+    while let Some(arg) = args.next() {
         match arg {
             b"--" if options => options = false,
             b"--recursive" if options => recursive = true,
             b"--no-preserve-root" if options => unprotected = rm,
-            [b'-', b'-', ..] if options => {}
+            b"--reference" if options && !rm => referenced = args.next().is_some(),
+            [b'-', b'-', ..] if options => {
+                referenced |= !rm && arg.starts_with(b"--reference=");
+            }
             [b'-', letters @ ..] if options && !letters.is_empty() => {
                 recursive |= letters.contains(&b'R') || rm && letters.contains(&b'r');
             }
-            _ => {
-                // Paths compare by their parts: `//usr/./` is `/usr`.
-                let path = Path::new(OsStr::from_bytes(arg));
-                operand = true;
-                system |= SYSTEM.iter().any(|&dir| path == Path::new(dir)) || home == Some(path);
-            }
+            _ => operands.push(arg),
         }
     }
-    recursive && system || unprotected && operand
+    // Without `--reference`, the first operand of the others is the mode or the owner: in `/`,
+    // the owner `root` is not the folder. A path from the root is not one of these.
+    let first = operands.first().is_some_and(|first| !first.starts_with(b"/"));
+    let skipped = usize::from(!rm && !referenced && first && operands.len() > 1);
+    let system = operands.iter().skip(skipped).any(|path| protected(sh, path));
+    recursive && system || unprotected && !operands.is_empty()
+}
+
+/// True when `path`, relative to the working folder and with `.` and `..` resolved by text, is a
+/// system folder or `HOME`. No link is followed: `rm -r link` removes the link.
+fn protected(sh: &Shell, path: &[u8]) -> bool {
+    // An empty operand names no file.
+    if path.is_empty() {
+        return false;
+    }
+    let Some(path) = cd::logical(&sh.cwd, path) else { return false };
+    let home = sh.var(b"HOME").filter(|home| home.starts_with(b"/"));
+    SYSTEM.contains(&path.as_slice()) || home.and_then(|home| cd::logical(b"/", home)) == Some(path)
 }
 
 /// The device number of `path`, when it is a block device.
@@ -139,15 +170,18 @@ fn mounted(device: u64) -> bool {
 /// True when `body` calls the function `name` as a command of a pipeline of two or more, or in a
 /// background list. A call inside a compound command of a pipeline does not count: a walk such as
 /// `ls | while read d; do walk "$d"; done` ends.
-fn forks(name: &str, body: &CompoundCommand, background: bool) -> bool {
+fn forks(src: &str, name: &str, body: &CompoundCommand, background: bool) -> bool {
     exec::lists(&body.kind).into_iter().flat_map(|list| &list.items).any(|item| {
         let background = background || item.asynchronous;
         let rest = item.and_or.rest.iter().map(|(_, pipeline)| pipeline);
         std::iter::once(&item.and_or.first).chain(rest).any(|pipeline| {
             let forked = background || pipeline.commands.len() > 1;
             pipeline.commands.iter().any(|command| match command {
-                Command::Simple(simple) => forked && exec::literal_name(simple) == Some(name),
-                Command::Compound(inner) => forks(name, inner, background),
+                Command::Simple(simple) => {
+                    let word = exec::command_word(simple);
+                    forked && word.is_some_and(|word| word.unquoted(src) == name)
+                }
+                Command::Compound(inner) => forks(src, name, inner, background),
                 Command::Function(_) => false,
             })
         })

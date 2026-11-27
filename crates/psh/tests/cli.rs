@@ -562,7 +562,8 @@ fn footgun_guard() {
     const RM: &str = "rm -rf / @ rm -fr //usr/./ @ rm -R /etc/ @ rm /. --recursive @ rm -rf ~ @ \
         rm -r -- x /var @ rm --no-preserve-root x @ v=; rm -rf \"$v\"/ @ v=; rm -rf \"$v\"/* @ \
         set +u; rm -rf \"$no\"/* @ \"$PWD/rm\" -r / @ command rm -r / @ exec rm -r / @ \
-        command -p \"$PWD/rm\" -r / @ command -pp \"$PWD/rm\" -r /usr/ @ rm -rf /tmp/.. @ cd /; rm -rf *";
+        command -p \"$PWD/rm\" -r / @ command -pp \"$PWD/rm\" -r /usr/ @ rm -rf /tmp/.. @ cd /; rm -rf * @ \
+        unguarded true; rm -r /";
     const FORK: &str = ":(){ :|:& };: @ f(){ f|f & } @ g() { g & } @ h() (h | h) @ \
         f() { { f; } & } @ f() { if :; then x | f; fi; } @ f() { :; true && f & } @ \
         f(){ \"f\" | \"f\"; } @ f(){ 'f' & } @ f(){ \\f | x; }";
@@ -611,7 +612,6 @@ fn footgun_guard() {
     check("", "set -o guard; rm -r /; echo $?", "1\n", 0, TEXT);
     check("-o guard", "exec >\"$B\" || echo $?", "1\n", 0, "guard: block-device: >\"$B\"");
     check("-o guard", "f() { f|f; }; echo $?; command -v f", "1\n", 127, "guard: fork-bomb: f()");
-    check(A, "unguarded true; rm -r /", "", 1, "guard");
     // Flags, a script that is not refused, and its standard output.
     let runs = [
         ("", "rm -r /; case $(set -o) in *guard*) echo on;; esac", "ran -r /\n"),
@@ -628,11 +628,8 @@ fn footgun_guard() {
         (A, "chmod -r /; chmod -R 7 x; dd of=x", "ran -r /\nran -R 7 x\nran of=x\n"),
         (A, "mkfs.ext4 x; rm() { echo fn; }; rm -r / >x; echo ok", "ran x\nok\n"),
         (A, "f() { f; }; g() { x | while y; do g; done; }; echo ok", "ok\n"),
-        (
-            A,
-            "chmod -R --reference /etc x; chgrp -R --reference=/ x",
-            "ran -R --reference /etc x\nran -R --reference=/ x\n",
-        ),
+        (A, "chmod -R --reference /etc x", "ran -R --reference /etc x\n"),
+        (A, "chgrp -R --reference=/ x", "ran -R --reference=/ x\n"),
         (A, "cd /; rm -rf ./x; chown -R root ./x", "ran -rf ./x\nran -R root ./x\n"),
         (A, "cd; rm -rf \"\"", "ran -rf \n"),
         ("-o guard", "command unguarded true >\"$B\"; echo ran", "ran\n"),
