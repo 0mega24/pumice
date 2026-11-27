@@ -16,11 +16,14 @@ Hide
 Type `export PATH="$PWD/target/debug:$PATH" && d=$(mktemp -d) && cd "$d" && clear` Enter
 Show
 
-Type "env -u PS1 psh" Sleep 300ms Enter Sleep 800ms
+# The recorder ignores SIGPIPE, which `yes` would inherit.
+Type "env -u PS1 --default-signal=PIPE psh" Sleep 300ms Enter Sleep 800ms
 Type "PS1='psh> '" Sleep 300ms Enter Sleep 600ms
-Type `psh --max-output 5 -c 'env printf 1234567890; echo; echo "status $?"'` Sleep 300ms Enter Sleep 1500ms
-Type `psh --max-output 20 -c 'yes; echo "status $?"'` Sleep 300ms Enter Sleep 1500ms
+Type `psh --max-output 5 -c 'env printf 1234567890; echo "status $?"'` Sleep 300ms Enter Sleep 1500ms
+Type `psh --max-output 6 -c 'yes; echo "status $?"'` Sleep 300ms Enter Sleep 1500ms
 Type `psh --max-output 100 -c 'env echo under the cap; echo "status $?"'` Sleep 300ms Enter Sleep 1500ms
+# The transcript stops where the screen scrolls, so the error case starts on a clear screen.
+Type "clear" Sleep 300ms Enter Sleep 500ms
 # The error case: a cut in JSON mode.
 Type `psh --json-errors --max-output 5 -c 'env printf 1234567890'` Sleep 300ms Enter Sleep 1500ms
 Ctrl+D Sleep 1s
