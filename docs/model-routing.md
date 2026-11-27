@@ -131,3 +131,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-26 | PR 63 review | Codex sol medium | 4 findings, all inferred; 3 reproduced | - |
 | 2026-11-26 | 0067 agent trace, dev-02 | Claude Sonnet medium | accepted after review: +119 Rust (budget 120); clear report of the process change under a trace; the fix asked before it went past the budget | 1 |
 | 2026-11-26 | PR 64 review | Codex sol medium | 9 findings, all inferred; 6 reproduced, 3 real by reading (pty, exec forms) | - |
+| 2026-11-26 | 0068 agent timeouts, dev-02 | Claude Sonnet medium | accepted after review: +200 Rust (budget 150, asked first); no report after the review fix, a second worker finished it | 1 |
+| 2026-11-26 | PR 65 subreaper fix, dev-02 | Claude Sonnet medium | accepted: proof with and without the call; found the zombie side effect and fixed it; clear open items | 1 |

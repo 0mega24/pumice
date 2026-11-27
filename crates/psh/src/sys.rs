@@ -7,6 +7,7 @@ use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, IntoRawFd, OwnedFd, RawF
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use nix::errno::Errno;
 use nix::fcntl::{FcntlArg, FdFlag, OFlag, fcntl, open};
@@ -14,6 +15,7 @@ pub(crate) use nix::libc::{
     SIGCHLD, SIGCONT, SIGHUP, SIGINT, SIGKILL, SIGPIPE, SIGQUIT, SIGSTOP, SIGTERM, SIGTSTP,
     SIGTTIN, SIGTTOU,
 };
+use nix::poll::{PollTimeout, poll};
 pub(crate) use nix::sys::resource::Resource;
 use nix::sys::resource::{RLIM_INFINITY, UsageWho, getrlimit, getrusage, setrlimit};
 use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction, signal};
@@ -572,6 +574,70 @@ pub(crate) fn stand_in(body: impl FnOnce() -> u8, meanwhile: impl FnOnce()) -> i
     });
     unblock_signals();
     ended
+}
+
+/// Starts `body` in a child that leads a new process group, and waits for it until `deadline`.
+/// Then the group gets `SIGTERM`, and `SIGKILL` after `grace` if a process of it is left: gives
+/// `None`. A signal that ends this process goes to the group in its place. `meanwhile` runs before
+/// the wait. The caller must end soon after: its signals stay caught.
+pub(crate) fn run_until(
+    deadline: Instant,
+    grace: Duration,
+    body: impl FnOnce() -> u8,
+    meanwhile: impl FnOnce(),
+) -> io::Result<Option<Change>> {
+    let forwarded = [SIGHUP, SIGINT, SIGQUIT, SIGTERM];
+    // Blocked over the fork, so that none arrives before this process catches it.
+    let blocked: SigSet =
+        forwarded.iter().filter_map(|&number| Signal::try_from(number).ok()).collect();
+    blocked.thread_block()?;
+    // shortcut: the group is not in the foreground of a terminal, as with `timeout(1)`: a program
+    // that reads the terminal stops until the deadline.
+    let child = spawn(Some(Group { id: 0, tty: None }), || {
+        unblock_signals();
+        body()
+    })
+    .inspect_err(|_| unblock_signals())?;
+    // `SIGCHLD` ends the sleep below.
+    for number in forwarded.into_iter().chain([SIGCHLD]) {
+        set_disposition(number, Disposition::Catch);
+    }
+    unblock_signals();
+    meanwhile();
+    let group = -child.id();
+    let (mut ended, mut kill_at) = (None, None);
+    loop {
+        if let Waited::Changed(change) = wait_pid(child.id(), false, false) {
+            ended = Some(change);
+        }
+        let now = Instant::now();
+        match kill_at {
+            // Also an end that is seen late. The ID of a reaped leader can be of another group.
+            None if ended.is_some() => return Ok(ended),
+            None if now >= deadline => {
+                // A stopped process gets the signal only after `SIGCONT`.
+                for number in [SIGTERM, SIGCONT] {
+                    drop(kill(group, number));
+                }
+                kill_at = Some(now + grace);
+            }
+            Some(_) if ended.is_some() && kill(group, 0).is_err() => return Ok(None),
+            Some(at) if now >= at => {
+                drop(kill(group, SIGKILL));
+                // Fails when the child was reaped before.
+                drop(wait(&child));
+                return Ok(None);
+            }
+            _ => {}
+        }
+        while let Some(number) = take_signal() {
+            if number != SIGCHLD {
+                drop(kill(group, number));
+            }
+        }
+        // A signal that comes just before the sleep does not end it: the next round sees it.
+        let _ = poll(&mut [], PollTimeout::from(10_u8));
+    }
 }
 
 /// Ends the process by the signal `number`, so that its parent sees the end that its program had.

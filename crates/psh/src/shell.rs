@@ -948,6 +948,13 @@ pub(crate) fn json_error(
     on
 }
 
+/// The error of the run, or of a command, that `--timeout` or `--cmd-timeout` ended (0012).
+pub(crate) fn report_timeout(at: (usize, usize), command: &str) {
+    if !json_error("timeout", at, command, 124, "timeout") {
+        drop(writeln!(io::stderr(), "psh: timeout"));
+    }
+}
+
 /// The `status` line of a failure under `set -e` that ends the shell. The end of a subshell
 /// writes none.
 pub(crate) fn json_exit(sh: &Shell, src: &str, offset: usize, command: &str, status: u8) {

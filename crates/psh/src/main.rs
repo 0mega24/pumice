@@ -30,8 +30,10 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 use std::process::ExitCode;
+use std::time::{Duration, Instant};
 
 use shell::Shell;
+use sys::Resource;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -70,6 +72,9 @@ struct Invocation<'a> {
 
     /// The names of `--env`, which `--clean-env` keeps too.
     env: Vec<&'a OsStr>,
+
+    /// The limits of `--rlimit`.
+    rlimits: Option<Vec<(Resource, u64)>>,
 }
 
 /// Runs the shell with the command-line arguments `args`; `shell_name` is `argv[0]` (XCU chapter
@@ -112,34 +117,68 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     // A login shell is one whose name starts with `-` (XCU `sh`).
     sh.options.login = shell_name.as_bytes().first() == Some(&b'-');
     sh.options.monitor = inv.monitor.unwrap_or(sh.options.monitor || sh.options.interactive);
-    if sh.options.monitor {
-        builtin::jobs::monitor(&mut sh);
+    let run_end = exec::RUN_END.get();
+    if sh.options.interactive && (run_end.is_some() || exec::CMD_TIMEOUT.get().is_some()) {
+        return usage(format_args!("a timeout: can not be interactive"));
     }
-    let status = match (inv.command, inv.operands.split_first()) {
-        (true, Some((text, rest))) => {
-            if let Some((name, params)) = rest.split_first() {
-                sh.name = name.as_bytes().to_vec();
-                set_positional(&mut sh, params);
-            }
-            match text.to_str() {
-                Some(src) => script::run_command_string(&mut sh, src),
-                None => usage(format_args!("-c: the command is not valid UTF-8")),
+    let run = |shell: &mut Shell| {
+        for &(resource, number) in inv.rlimits.iter().flatten() {
+            if let Err(err) = sys::set_limits(resource, Some(number), Some(number)) {
+                return usage(format_args!("--rlimit: {}", sys::error_text(&err)));
             }
         }
-        (true, None) => usage(format_args!("-c: option requires an argument")),
-        (false, Some((file, params))) if !inv.stdin => {
-            sh.name = file.as_bytes().to_vec();
-            set_positional(&mut sh, params);
-            script::run_file(&mut sh, Path::new(file))
+        if shell.options.monitor {
+            builtin::jobs::monitor(shell);
         }
-        (false, _) => {
-            set_positional(&mut sh, inv.operands);
-            script::run_stdin(&mut sh)
-        }
+        let status = match (inv.command, inv.operands.split_first()) {
+            (true, Some((text, rest))) => {
+                if let Some((name, params)) = rest.split_first() {
+                    shell.name = name.as_bytes().to_vec();
+                    set_positional(shell, params);
+                }
+                match text.to_str() {
+                    Some(src) => script::run_command_string(shell, src),
+                    None => usage(format_args!("-c: the command is not valid UTF-8")),
+                }
+            }
+            (true, None) => usage(format_args!("-c: option requires an argument")),
+            (false, Some((file, params))) if !inv.stdin => {
+                shell.name = file.as_bytes().to_vec();
+                set_positional(shell, params);
+                script::run_file(shell, Path::new(file))
+            }
+            (false, _) => {
+                set_positional(shell, inv.operands);
+                script::run_stdin(shell)
+            }
+        };
+        shell.prompt.exit();
+        builtin::jobs::release(shell);
+        status
     };
-    sh.prompt.exit();
-    builtin::jobs::release(&mut sh);
-    status
+    let Some(&end) = run_end else {
+        return run(&mut sh);
+    };
+    // The script runs in a child, so that this process outlives the signals to its group.
+    let body = || {
+        sh.pid = sys::pid();
+        // No script has run, so `PPID` is not read-only.
+        drop(sh.set_var(b"PPID", sys::ppid().to_string().into_bytes()));
+        run(&mut sh)
+    };
+    match sys::run_until(end, exec::GRACE, body, || ()) {
+        Ok(Some(change)) => {
+            if let sys::Change::Killed(number) = change {
+                sys::end_by(number);
+            }
+            change.status()
+        }
+        Ok(None) => {
+            shell::report_timeout((0, 0), "");
+            124
+        }
+        Err(err) => usage(format_args!("--timeout: {}", sys::error_text(&err))),
+    }
 }
 
 fn set_positional(sh: &mut Shell, params: &[OsString]) {
@@ -167,6 +206,21 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
             "--trace" | "--trace-fd" => {
                 index += 1;
                 open_trace(text, args.get(index))?;
+            }
+            "--timeout" | "--cmd-timeout" => {
+                index += 1;
+                set_timeout(text, args.get(index))?;
+            }
+            "--rlimit" => {
+                index += 1;
+                let value = args.get(index).map_or_default(|v| v.to_string_lossy());
+                let Some(limits) = builtin::limits::rlimits(&value) else {
+                    let why = "not cpu=N, as=N or nofile=N";
+                    return Err(usage(format_args!("{text}: {value}: {why}")));
+                };
+                if inv.rlimits.replace(limits).is_some() {
+                    return Err(usage(format_args!("{text}: given twice")));
+                }
             }
             "--clean-env" => inv.clean_env = true,
             "--env" => {
@@ -218,6 +272,24 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
     }
     inv.operands = args.get(index..).unwrap_or_default();
     Ok(inv)
+}
+
+/// Sets the time of `--timeout SECS`, from now, or of `--cmd-timeout SECS` (0012).
+fn set_timeout(option: &str, value: Option<&OsString>) -> Result<(), u8> {
+    let value = value.map_or_default(|v| v.to_string_lossy());
+    // The upper bound keeps the end of the run in the range of the clock.
+    let seconds = value.parse().ok().filter(|&seconds: &f64| seconds <= f64::from(u32::MAX));
+    let time = seconds.and_then(|seconds| Duration::try_from_secs_f64(seconds).ok());
+    let Some(time) = time.filter(|time| !time.is_zero()) else {
+        let why = "not a positive number of seconds";
+        return Err(usage(format_args!("{option}: {value}: {why}")));
+    };
+    let first = if option == "--timeout" {
+        exec::RUN_END.set(Instant::now() + time).is_ok()
+    } else {
+        exec::CMD_TIMEOUT.set(time).is_ok()
+    };
+    if first { Ok(()) } else { Err(usage(format_args!("{option}: given twice"))) }
 }
 
 /// Sets the trace of `--trace FILE` or `--trace-fd N` (0012). Its descriptor is high and

@@ -82,6 +82,7 @@ fn invocation() {
     assert!(out.stderr.windows(3).any(|w| w == b"\xff> "), "{:?}", out.stderr);
     // With a terminal as input and no script, agent mode would read the commands of a person.
     let pty = nix::pty::openpty(None, None).expect("open a pseudo-terminal");
+    common::adopt_orphans();
     let tty = Command::new(common::PSH).arg("--agent").stdin(pty.slave).output().expect("psh");
     assert!(stderr(&tty).contains("can not be interactive"), "{}", stderr(&tty));
 }
@@ -101,8 +102,13 @@ fn argv0_sh_turns_posix_on() {
 
 #[test]
 fn startup_variables() {
-    let ppid = psh_stdin(&["-c", "echo $PPID"], b"");
-    assert_eq!(stdout(&ppid), format!("{}\n", std::process::id()), "PPID");
+    // The test is the parent of the shell, and the new parent of an orphan: not the user's session
+    // manager, which a `kill $PPID` in an orphan would end.
+    const ORPHAN: &str = "sh -c 'sleep 0.2; read -r _ _ _ up _ </proc/$$/stat; echo $up' & exit";
+    for script in ["echo $PPID", ORPHAN] {
+        let out = psh_stdin(&["-c", script], b"");
+        assert_eq!(stdout(&out), format!("{}\n", std::process::id()), "{script}");
+    }
 
     let dir = common::TempDir::new();
     // The user that made the folder is the real and the effective one of the shell.
@@ -371,4 +377,114 @@ fn json_error_lines() {
         });
         assert_eq!(got.collect::<Vec<_>>(), want.collect::<Vec<_>>(), "{script}");
     }
+}
+
+/// Rows: flags, script, stdout, status and the start of standard error (empty: none). Each row ends
+/// before its sleeps do, also when a program or its child ignores SIGTERM, and leaves no `sleep LEFT`
+/// of a group that it made.
+#[test]
+fn limits_end_a_run_or_a_command() {
+    const T: &str = "--timeout 0.3";
+    const C: &str = "--cmd-timeout 0.3";
+    const TEXT: &str = "psh: timeout";
+    const TRAPS: &str = r#"sh -c 'trap "" TERM; sleep 5'"#;
+    const RUN: &str = r#"{"col":0,"command":"","kind":"timeout","line":0,"message":"timeout","status":124,"type":"error"}"#;
+    const ONE: &str = r#"{"col":1,"command":"sleep 5","kind":"timeout","line":1,"message":"timeout","status":124,"type":"error"}"#;
+    // A command that a timeout ends has its trace line, also in a stage of a pipeline.
+    const SEEN: &str = r#"sleep 5 | :; sleep 5; grep -c '"status":124' t"#;
+    const STAGE: &str = r#""$0" --timeout 0.3 --trace t -c 'true | sh -c "trap \"\" TERM; sleep 5"'
+        grep -c '"status":124' t"#;
+    // A signal to the shell, or to the process that waits for a command, goes on to the group.
+    const KILL: &str = r#""$0" --timeout 9 -c 'sleep 5; :' & sleep 0.2; kill $!; wait $!; echo $?"#;
+    const WAITER: &str = "sh -c 'kill $PPID; sleep 5'; echo $?";
+    // Not timed: a builtin, a function and the process of `$!`. Timed: a program of a list.
+    const OWN: &str = "f() { sleep 0.5 & wait $!; }; f; echo $?; { sleep 5; echo $?; } & wait";
+    const GROW: &str = r#""$0" --rlimit as=100000000 -c 'x=a; while :; do x=$x$x; done'; echo $?"#;
+    // `$PPID` is the parent of the script's process, and an end that is seen late is the script's.
+    const PARENT: &str = "read -r _ _ _ top _ </proc/$$/stat; echo $((top - PPID))";
+    const LATE: &str = "read -r _ _ _ top _ </proc/$$/stat
+        { sleep 0.5; kill -CONT $top; } >/dev/null 2>&1 & kill -STOP $top; echo done";
+    // After the end of the run, a trap starts programs, and `compgen -C` starts one at any time.
+    const AFTER: &str = r#"trap 'trap "" TERM; sleep LEFT >/dev/null 2>&1' TERM
+        sh -c 'trap "" TERM; sleep 5'"#;
+    const PIPED: &str =
+        r#"trap 'trap "" TERM; sleep 0.3; sleep LEFT 2>/dev/null >&2 | :' TERM; sleep 5"#;
+    const LIST: &str = r#"exec 2>/dev/null; compgen -C 'sh -c "exec sleep LEFT"'"#;
+    let rows: &[(&str, &str, &str, i32, &str)] = &[
+        ("--timeout 9", PARENT, "0\n", 0, ""),
+        (T, LATE, "done\n", 0, ""),
+        ("--timeout 0.3 --cmd-timeout 9", AFTER, "", 124, TEXT),
+        ("--timeout 0.3 --trace t", PIPED, "", 124, TEXT),
+        (T, LIST, "", 124, TEXT),
+        ("--timeout 0.3 --json-errors", "sleep 5", "", 124, RUN),
+        (T, "sleep 5 | { read x; }", "", 124, TEXT),
+        (T, "sleep 5 & wait", "", 124, TEXT),
+        (T, "while :; do :; done", "", 124, TEXT),
+        (T, TRAPS, "", 124, TEXT),
+        (T, "trap 'sleep 0.3; echo term' TERM; sleep 5; echo on", "term\non\n", 124, TEXT),
+        ("--timeout 9 --cmd-timeout 9", "echo a | cat; sh -c 'exit 3'", "a\n", 3, ""),
+        ("", KILL, "143\n", 0, ""),
+        ("--cmd-timeout 9", WAITER, "143\n", 0, ""),
+        (C, "sleep 5; echo next $?", "next 124\n", 0, TEXT),
+        (C, r#"sh -c '(trap "" TERM; sleep 5) & sleep 5'"#, "", 124, TEXT),
+        (C, "x=$(sleep 5); echo $?; (sleep 5); echo $?", "124\n124\n", 0, TEXT),
+        (C, OWN, "0\n124\n", 0, TEXT),
+        ("--agent --cmd-timeout 0.3", "sleep 5; echo no", "", 124, ONE),
+        ("--cmd-timeout 0.3 --trace t", SEEN, "2\n", 0, TEXT),
+        ("", STAGE, "1\n", 0, TEXT),
+        ("--timeout 0.3 --cmd-timeout 0.3", TRAPS, "", 124, TEXT),
+        ("--rlimit nofile=16", "exec 3<&0; ulimit -n; ulimit -Hn", "16\n16\n", 0, ""),
+        ("--rlimit nofile=16", "exec 19<&0; echo no", "", 2, "psh: line 1: "),
+        ("--rlimit cpu=1,nofile=32", "ulimit -t; ulimit -n", "1\n32\n", 0, ""),
+        ("--rlimit cpu=1", "sh -c 'while :; do :; done'", "", 137, ""),
+        ("", GROW, "134\n", 0, "memory allocation"),
+        ("--timeout 0", ":", "", 2, "psh: --timeout: 0: not a positive number of seconds"),
+        ("--timeout inf", ":", "", 2, "psh: --timeout: inf: not a positive number of seconds"),
+        ("--cmd-timeout 1s", ":", "", 2, "psh: --cmd-timeout: 1s: not a positive number"),
+        ("--timeout", "", "", 2, "psh: --timeout: -c: not a positive number"),
+        ("--timeout 1 --timeout 2", ":", "", 2, "psh: --timeout: given twice"),
+        ("--cmd-timeout 1 -i", ":", "", 2, "psh: a timeout: can not be interactive"),
+        ("--rlimit data=1", ":", "", 2, "psh: --rlimit: data=1: not cpu=N, as=N or nofile=N"),
+        ("--rlimit nofile=x", ":", "", 2, "psh: --rlimit: nofile=x: not cpu=N"),
+        ("--rlimit cpu=1 --rlimit cpu=1", ":", "", 2, "psh: --rlimit: given twice"),
+        ("--rlimit nofile=99999999999", ":", "", 2, "psh: --rlimit: Operation not permitted"),
+        (
+            "--json-errors --rlimit x",
+            ":",
+            "",
+            2,
+            r#"{"col":0,"command":"","kind":"exec","line":0,"message":"--rlimit: x: "#,
+        ),
+    ];
+    // Its own for each run of this test, so that a search finds no sleep of another.
+    let left = format!("29.{}", std::process::id());
+    // The rows run at the same time: some of them sleep for seconds.
+    std::thread::scope(|scope| {
+        for &(flags, script, want_out, status, want_err) in rows {
+            let script = script.replace("LEFT", &left);
+            scope.spawn(move || {
+                let args: Vec<_> = flags.split_whitespace().collect();
+                let clock = std::time::Instant::now();
+                let out = common::run_in(&common::TempDir::new(), &args, &script);
+                let (took, err) = (clock.elapsed(), stderr(&out));
+                assert!(took.as_secs() < 4, "{flags} {script}: {took:?} {err}");
+                assert_eq!(out.status.code(), Some(status), "{flags} {script}: {err}");
+                assert_eq!(stdout(&out), want_out, "{flags} {script}");
+                assert!(err.starts_with(want_err), "{flags} {script}: {err}");
+                assert_eq!(err.is_empty(), want_err.is_empty(), "{flags} {script}: {err}");
+            });
+        }
+    });
+    // A process that got `SIGKILL` can take a moment to go.
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    let cmdline = format!("sleep\0{left}\0").into_bytes();
+    let all = std::fs::read_dir("/proc").expect("/proc").flatten();
+    let alive: Vec<_> = all
+        .filter(|one| std::fs::read(one.path().join("cmdline")).is_ok_and(|line| line == cmdline))
+        .map(|one| one.file_name())
+        .collect();
+    if !alive.is_empty() {
+        drop(Command::new("kill").args(&alive).status());
+    }
+    assert!(alive.is_empty(), "still running: sleep {left}: {alive:?}");
 }

@@ -9,7 +9,7 @@ pub(crate) mod fc;
 mod getopts;
 mod history;
 pub(crate) mod jobs;
-mod limits;
+pub(crate) mod limits;
 pub(crate) mod plugin;
 mod printf;
 mod read;

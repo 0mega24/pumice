@@ -10,7 +10,7 @@ use std::os::unix::fs::FileTypeExt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use psh_syntax::{
     AndOr, AndOrOp, ArithmeticFor, Assignment, AssignmentValue, CaseClause, CaseTerminator,
@@ -27,13 +27,21 @@ use crate::expand::{Mode, expand, expand_assignment, expand_body, expand_single}
 use crate::field::Field;
 use crate::pattern::Pattern;
 use crate::shell::{
-    Exec, Flow, Frame, Function, Key, Saved, Shell, Value, child_status, is_name, json_exit, report,
+    Exec, Flow, Frame, Function, Key, Saved, Shell, Value, child_status, is_name, json_exit,
+    position, report, report_timeout,
 };
 use crate::{arith, array, brace, lua, redir, script, sys};
 
 /// The trace of `--trace` or `--trace-fd` (0012). A global, so that a script with no `#!` that the
 /// shell runs itself writes its lines too, and so that the exec path can write them.
 static TRACE: OnceLock<Mutex<Trace>> = OnceLock::new();
+
+/// The end of the run of `--timeout` and the time of `--cmd-timeout` (0012). Globals, as the trace.
+pub(crate) static RUN_END: OnceLock<Instant> = OnceLock::new();
+pub(crate) static CMD_TIMEOUT: OnceLock<Duration> = OnceLock::new();
+
+/// The time from `SIGTERM` to `SIGKILL` after a timeout.
+pub(crate) const GRACE: Duration = Duration::from_secs(2);
 
 struct Trace {
     file: File,
@@ -1009,7 +1017,7 @@ fn end_line(src: &str, offset: usize, status: Option<u8>) -> bool {
 /// A shell that waits only for the trace line gives up each pipe, and its standard input and
 /// output: only the program holds them, as after an exec, so that the other end sees the end of the
 /// file or `SIGPIPE`. A standard error that is a pipe goes too, with the messages of this shell.
-fn give_up_pipes() {
+fn give_up_pipes(keep_error: bool) {
     let Ok(null) = OpenOptions::new().read(true).write(true).open("/dev/null") else { return };
     let listed = fs::read_dir("/proc/self/fd").into_iter().flatten();
     let listed = listed.filter_map(|entry| entry.ok()?.file_name().to_str()?.parse().ok());
@@ -1019,7 +1027,8 @@ fn give_up_pipes() {
             let found = fs::metadata(format!("/proc/self/fd/{fd}"));
             found.is_ok_and(|found| found.file_type().is_fifo())
         };
-        if fd != null.as_raw_fd() && !is_trace(fd) && (fd < 2 || is_pipe()) {
+        let kept = fd == null.as_raw_fd() || is_trace(fd) || (keep_error && fd == 2);
+        if !kept && (fd < 2 || is_pipe()) {
             // Fails only for a number that is not open, which holds nothing.
             drop(sys::dup_to(null.as_raw_fd(), fd));
         }
@@ -1058,16 +1067,42 @@ pub(crate) fn run_program(
         }
         exec_external(src, offset, program)
     };
-    // Only the process of `$!` becomes its traced program: each other child waits, for its line.
-    let waits = replace && program.path.is_some() && has_trace() && sh.async_pid != sys::pid();
-    if waits {
-        return match sys::stand_in(|| child(sh), give_up_pipes) {
-            Ok(change) => {
+    // The process of `$!` becomes its program: no process is left to write its trace line or to
+    // end it.
+    let becomes = replace && sh.async_pid == sys::pid();
+    // After the end of the run no command gets a group: the `SIGKILL` of the run reaches it here.
+    let over = RUN_END.get().is_some_and(|&run| run <= Instant::now());
+    let limit = CMD_TIMEOUT.get().filter(|_| program.path.is_some() && !becomes && !over);
+    if replace && program.path.is_some() && !becomes && (limit.is_some() || has_trace()) {
+        let run = RUN_END.get().copied().filter(|_| !over);
+        let own = limit.map(|&time| Instant::now() + time);
+        let end = own.into_iter().chain(run).min();
+        let by_run = end == run;
+        let ended = match end {
+            None => sys::stand_in(|| child(sh), || give_up_pipes(false)).map(Some),
+            Some(end) => {
+                // This process ends its program before the run kills this process.
+                let last = run.map(|run| run + GRACE.saturating_sub(Duration::from_millis(100)));
+                let grace =
+                    last.map_or(GRACE, |last| GRACE.min(last.saturating_duration_since(end)));
+                sys::run_until(end, grace, || child(sh), || give_up_pipes(true))
+            }
+        };
+        return match ended {
+            Ok(Some(change)) => {
                 if let sys::Change::Killed(number) = change {
                     end_line(src, offset, Some(change.status()));
                     sys::end_by(number);
                 }
                 change.status()
+            }
+            Ok(None) => {
+                // The shell that has the run timeout reports it.
+                if !by_run {
+                    let argv: Vec<_> = program.argv.iter().map(|a| a.to_string_lossy()).collect();
+                    report_timeout(position(src, offset), &argv.join(" "));
+                }
+                124
             }
             Err(err) => fork_failed(src, offset, &err),
         };
@@ -1077,7 +1112,12 @@ pub(crate) fn run_program(
         return not_found(sh, program, status);
     }
     let group = jobs::group(sh, 0, true);
-    match sys::spawn(group, || child(sh)) {
+    // With a command timeout, one more process waits for the program and ends it.
+    let started = sys::spawn(group, || match limit {
+        Some(_) => run_program(sh, src, offset, program, redirects, true),
+        None => child(sh),
+    });
+    match started {
         Ok(started) => {
             let status = wait_foreground(sh, src, offset, vec![started]).pop().unwrap_or(2);
             not_found(sh, program, status)

@@ -18,6 +18,7 @@ use std::process::Command;
 /// Runs one case; returns what differs from the recorded files.
 fn run_case(suite: &Path, name: &str, path: &str) -> Option<String> {
     let base = suite.join(name);
+    common::adopt_orphans();
     let dir = TempDir::new();
     // The compat cases start tools such as nvm and conda, which are slower on a loaded host.
     let limit = if suite.file_name() == Some("compat".as_ref()) { "10" } else { "2" };
@@ -70,6 +71,7 @@ fn case_folder(dir: &Path, names: &[&str], scratch: &TempDir) -> PathBuf {
     let files: BTreeSet<&str> = names.iter().filter_map(|name| name.split('/').next()).collect();
     for file in files {
         fs::create_dir(scratch.0.join(file)).expect("case folder");
+        common::adopt_orphans();
         let status = Command::new("awk")
             .env("LC_ALL", "C")
             .arg("-v")
