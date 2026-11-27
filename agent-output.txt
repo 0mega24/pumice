@@ -1,0 +1,877 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> export PATH="$PWD/target/debug:$PATH" && d=$(mktemp -d) && cd "$d"
+&& clear
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
+ $?"'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
+ $?"'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
+ $?"'
+12345
+psh: output cut at 5 bytes
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
+ $?"'
+12345
+psh: output cut at 5 bytes
+psh: output cut at 5 bytes
+
+status 0
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
+ $?"'
+12345
+psh: output cut at 5 bytes
+psh: output cut at 5 bytes
+
+status 0
+psh> psh --max-output 20 -c 'yes; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
+ $?"'
+12345
+psh: output cut at 5 bytes
+psh: output cut at 5 bytes
+
+status 0
+psh> psh --max-output 20 -c 'yes; echo "status $?"'
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
+ $?"'
+12345
+psh: output cut at 5 bytes
+psh: output cut at 5 bytes
+
+status 0
+psh> psh --max-output 20 -c 'yes; echo "status $?"'
+y
+y
+y
+y
+y
+y
+y
+y
+y
+y
+psh: output cut at 20 bytes
+yes: standard output: Broken pipe
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
+ $?"'
+12345
+psh: output cut at 5 bytes
+psh: output cut at 5 bytes
+
+status 0
+psh> psh --max-output 20 -c 'yes; echo "status $?"'
+y
+y
+y
+y
+y
+y
+y
+y
+y
+y
+psh: output cut at 20 bytes
+yes: standard output: Broken pipe
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
+ $?"'
+12345
+psh: output cut at 5 bytes
+psh: output cut at 5 bytes
+
+status 0
+psh> psh --max-output 20 -c 'yes; echo "status $?"'
+y
+y
+y
+y
+y
+y
+y
+y
+y
+y
+psh: output cut at 20 bytes
+yes: standard output: Broken pipe
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
+ $?"'
+12345
+psh: output cut at 5 bytes
+psh: output cut at 5 bytes
+
+status 0
+psh> psh --max-output 20 -c 'yes; echo "status $?"'
+y
+y
+y
+y
+y
+y
+y
+y
+y
+y
+psh: output cut at 20 bytes
+yes: standard output: Broken pipe
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
+ $?"'
+12345
+psh: output cut at 5 bytes
+psh: output cut at 5 bytes
+
+status 0
+psh> psh --max-output 20 -c 'yes; echo "status $?"'
+y
+y
+y
+y
+y
+y
+y
+y
+y
+y
+psh: output cut at 20 bytes
+yes: standard output: Broken pipe
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
+ $?"'
+12345
+psh: output cut at 5 bytes
+psh: output cut at 5 bytes
+
+status 0
+psh> psh --max-output 20 -c 'yes; echo "status $?"'
+y
+y
+y
+y
+y
+y
+y
+y
+y
+y
+psh: output cut at 20 bytes
+yes: standard output: Broken pipe
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
+ $?"'
+12345
+psh: output cut at 5 bytes
+psh: output cut at 5 bytes
+
+status 0
+psh> psh --max-output 20 -c 'yes; echo "status $?"'
+y
+y
+y
+y
+y
+y
+y
+y
+y
+y
+psh: output cut at 20 bytes
+yes: standard output: Broken pipe
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
+ $?"'
+12345
+psh: output cut at 5 bytes
+psh: output cut at 5 bytes
+
+status 0
+psh> psh --max-output 20 -c 'yes; echo "status $?"'
+y
+y
+y
+y
+y
+y
+y
+y
+y
+y
+psh: output cut at 20 bytes
+yes: standard output: Broken pipe
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
+ $?"'
+12345
+psh: output cut at 5 bytes
+psh: output cut at 5 bytes
+
+status 0
+psh> psh --max-output 20 -c 'yes; echo "status $?"'
+y
+y
+y
+y
+y
+y
+y
+y
+y
+y
+psh: output cut at 20 bytes
+yes: standard output: Broken pipe
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
+ $?"'
+12345
+psh: output cut at 5 bytes
+psh: output cut at 5 bytes
+
+status 0
+psh> psh --max-output 20 -c 'yes; echo "status $?"'
+y
+y
+y
+y
+y
+y
+y
+y
+y
+y
+psh: output cut at 20 bytes
+yes: standard output: Broken pipe
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
+ $?"'
+12345
+psh: output cut at 5 bytes
+psh: output cut at 5 bytes
+
+status 0
+psh> psh --max-output 20 -c 'yes; echo "status $?"'
+y
+y
+y
+y
+y
+y
+y
+y
+y
+y
+psh: output cut at 20 bytes
+yes: standard output: Broken pipe
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
+ $?"'
+12345
+psh: output cut at 5 bytes
+psh: output cut at 5 bytes
+
+status 0
+psh> psh --max-output 20 -c 'yes; echo "status $?"'
+y
+y
+y
+y
+y
+y
+y
+y
+y
+y
+psh: output cut at 20 bytes
+yes: standard output: Broken pipe
+────────────────────────────────────────────────────────────────────────────────
