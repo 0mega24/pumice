@@ -372,3 +372,77 @@ fn json_error_lines() {
         assert_eq!(got.collect::<Vec<_>>(), want.collect::<Vec<_>>(), "{script}");
     }
 }
+
+/// Rows: flags, script, stdout, status and the start of standard error (empty: none). Each row ends
+/// before its sleeps do, also when a program or its child ignores SIGTERM.
+#[test]
+fn limits_end_a_run_or_a_command() {
+    const T: &str = "--timeout 0.3";
+    const C: &str = "--cmd-timeout 0.3";
+    const TEXT: &str = "psh: timeout";
+    const TRAPS: &str = r#"sh -c 'trap "" TERM; sleep 5'"#;
+    const RUN: &str = r#"{"col":0,"command":"","kind":"timeout","line":0,"message":"timeout","status":124,"type":"error"}"#;
+    const ONE: &str = r#"{"col":1,"command":"sleep 5","kind":"timeout","line":1,"message":"timeout","status":124,"type":"error"}"#;
+    // A command that a timeout ends has its trace line, also in a stage of a pipeline.
+    const SEEN: &str = r#"sleep 5 | cat; sleep 5; grep -c '"status":124' t"#;
+    const STAGE: &str = r#""$0" --timeout 0.3 --trace t -c 'true | sh -c "trap \"\" TERM; sleep 5"'
+        grep -c '"status":124' t"#;
+    // A signal to the shell, or to the process that waits for a command, goes on to the group.
+    const KILL: &str = r#""$0" --timeout 9 -c 'sleep 5; :' & sleep 0.2; kill $!; wait $!; echo $?"#;
+    const WAITER: &str = "sh -c 'kill $PPID; sleep 5'; echo $?";
+    // Not timed: a builtin, a function and the process of `$!`. Timed: a program of a list.
+    const OWN: &str = "f() { sleep 0.5 & wait $!; }; f; echo $?; { sleep 5; echo $?; } & wait";
+    const GROW: &str = r#""$0" --rlimit as=100000000 -c 'x=a; while :; do x=$x$x; done'; echo $?"#;
+    let rows: &[(&str, &str, &str, i32, &str)] = &[
+        ("--timeout 0.3 --json-errors", "sleep 5", "", 124, RUN),
+        (T, "sleep 5 | { read x; }", "", 124, TEXT),
+        (T, "sleep 5 & wait", "", 124, TEXT),
+        (T, "while :; do :; done", "", 124, TEXT),
+        (T, TRAPS, "", 124, TEXT),
+        (T, "trap 'echo term' TERM; sleep 5; echo on", "term\non\n", 124, TEXT),
+        ("--timeout 9 --cmd-timeout 9", "echo a | cat; sh -c 'exit 3'", "a\n", 3, ""),
+        ("", KILL, "143\n", 0, ""),
+        ("--cmd-timeout 9", WAITER, "143\n", 0, ""),
+        (C, "sleep 5; echo next $?", "next 124\n", 0, TEXT),
+        (C, TRAPS, "", 124, TEXT),
+        (C, "x=$(sleep 5); echo $?; (sleep 5); echo $?", "124\n124\n", 0, TEXT),
+        (C, OWN, "0\n124\n", 0, TEXT),
+        ("--agent --cmd-timeout 0.3", "sleep 5; echo no", "", 124, ONE),
+        ("--cmd-timeout 0.3 --trace t", SEEN, "2\n", 0, TEXT),
+        ("", STAGE, "1\n", 0, TEXT),
+        ("--timeout 0.3 --cmd-timeout 0.3", TRAPS, "", 124, TEXT),
+        ("--rlimit nofile=16", "exec 3<&0; ulimit -n; ulimit -Hn", "16\n16\n", 0, ""),
+        ("--rlimit nofile=16", "exec 19<&0; echo no", "", 2, "psh: line 1: "),
+        ("--rlimit cpu=1,nofile=32", "ulimit -t; ulimit -n", "1\n32\n", 0, ""),
+        ("--rlimit cpu=1", "sh -c 'while :; do :; done'", "", 137, ""),
+        ("", GROW, "134\n", 0, "memory allocation"),
+        ("--timeout 0", ":", "", 2, "psh: --timeout: 0: not a positive number of seconds"),
+        ("--timeout inf", ":", "", 2, "psh: --timeout: inf: not a positive number of seconds"),
+        ("--cmd-timeout 1s", ":", "", 2, "psh: --cmd-timeout: 1s: not a positive number"),
+        ("--timeout", "", "", 2, "psh: --timeout: -c: not a positive number"),
+        ("--timeout 1 --timeout 2", ":", "", 2, "psh: --timeout: given twice"),
+        ("--cmd-timeout 1 -i", ":", "", 2, "psh: a timeout: can not be interactive"),
+        ("--rlimit data=1", ":", "", 2, "psh: --rlimit: data=1: not cpu=N, as=N or nofile=N"),
+        ("--rlimit nofile=x", ":", "", 2, "psh: --rlimit: nofile=x: not cpu=N"),
+        ("--rlimit cpu=1 --rlimit cpu=1", ":", "", 2, "psh: --rlimit: given twice"),
+        ("--rlimit nofile=99999999999", ":", "", 2, "psh: --rlimit: Operation not permitted"),
+        (
+            "--json-errors --rlimit x",
+            ":",
+            "",
+            2,
+            r#"{"col":0,"command":"","kind":"exec","line":0,"message":"--rlimit: x: "#,
+        ),
+    ];
+    for &(flags, script, want_out, status, want_err) in rows {
+        let flags: Vec<_> = flags.split_whitespace().collect();
+        let clock = std::time::Instant::now();
+        let out = common::run_in(&common::TempDir::new(), &flags, script);
+        let (took, err) = (clock.elapsed(), stderr(&out));
+        assert!(took.as_secs() < 4, "{flags:?} {script}: {took:?} {err}");
+        assert_eq!(out.status.code(), Some(status), "{flags:?} {script}: {err}");
+        assert_eq!(stdout(&out), want_out, "{flags:?} {script}");
+        assert!(err.starts_with(want_err), "{flags:?} {script}: {err}");
+        assert_eq!(err.is_empty(), want_err.is_empty(), "{flags:?} {script}: {err}");
+    }
+}
