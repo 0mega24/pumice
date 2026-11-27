@@ -562,9 +562,10 @@ fn footgun_guard() {
     const RM: &str = "rm -rf / @ rm -fr //usr/./ @ rm -R /etc/ @ rm /. --recursive @ rm -rf ~ @ \
         rm -r -- x /var @ rm --no-preserve-root x @ v=; rm -rf \"$v\"/ @ v=; rm -rf \"$v\"/* @ \
         set +u; rm -rf \"$no\"/* @ \"$PWD/rm\" -r / @ command rm -r / @ exec rm -r / @ \
-        command -p \"$PWD/rm\" -r /";
+        command -p \"$PWD/rm\" -r / @ command -pp \"$PWD/rm\" -r /usr/ @ rm -rf /tmp/.. @ cd /; rm -rf *";
     const FORK: &str = ":(){ :|:& };: @ f(){ f|f & } @ g() { g & } @ h() (h | h) @ \
-        f() { { f; } & } @ f() { if :; then x | f; fi; } @ f() { :; true && f & }";
+        f() { { f; } & } @ f() { if :; then x | f; fi; } @ f() { :; true && f & } @ \
+        f(){ \"f\" | \"f\"; } @ f(){ 'f' & } @ f(){ \\f | x; }";
     const DEVICE: &str = "true >\"$B\" @ true >>\"$B\" @ true <>\"$B\" @ true >|\"$B\" @ \
         true &>\"$B\" @ { :; } >\"$B\" @ >\"$B\" @ exec >\"$B\" @ dd of=\"$B\" @ mkfs.ext4 \"$M\"";
     const A: &str = "--agent";
@@ -574,13 +575,19 @@ fn footgun_guard() {
         dir.file(name, b"#!/bin/sh\necho \"ran $*\"\n", 0o755);
     }
     let block = |p: &&str| std::fs::metadata(p).is_ok_and(|m| m.file_type().is_block_device());
-    // A build sandbox has no block device: the rows that need one do not run there.
     let mounts = std::fs::read_to_string("/proc/self/mounts").expect("mounts");
     let m = mounts.lines().filter_map(|l| l.split(' ').next()).find(block).unwrap_or_default();
-    let b = Some("/dev/loop0").filter(block).unwrap_or_default();
+    // Nothing can open the node of systemd, which is there also when `/dev` hides every device. A
+    // nix build sandbox has no block device at all.
+    let nodes = ["/run/systemd/inaccessible/blk", "/dev/loop0"];
+    let b = nodes.into_iter().find(block).unwrap_or_default();
+    let sandbox = std::env::var_os("HOME").is_some_and(|home| home == "/homeless-shelter");
+    assert!(sandbox || !b.is_empty(), "no block device for the block rows: {nodes:?}");
     let path = dir.0.to_str().expect("a UTF-8 temp folder");
     let check = |flags: &str, script: &str, want_out: &str, status: i32, want_err: &str| {
         if script.contains("$B") && b.is_empty() || script.contains("$M") && m.is_empty() {
+            let skipped = format_args!("footgun_guard: no block device, not run: {script}\n");
+            std::io::Write::write_fmt(&mut std::io::stderr(), skipped).expect("standard error");
             return;
         }
         let full = format!("PATH='{path}' B='{b}' M='{m}'\n{script}");
@@ -590,7 +597,8 @@ fn footgun_guard() {
         let named = err.contains("guard") == want_err.contains("guard");
         assert!(named && err.contains(want_err), "{flags} {script}: {err}");
     };
-    let chmod = "chmod -R 7 / @ chown --recursive u /usr @ chgrp -vR g /etc";
+    let chmod = "chmod -R 7 / @ chown --recursive u /usr @ chgrp -vR g /etc @ \
+        chown -R --reference x /usr @ cd /; chmod -R -w usr";
     let rules =
         [("rm-root", RM), ("chmod-root", chmod), ("fork-bomb", FORK), ("block-device", DEVICE)];
     for (rule, scripts) in rules {
@@ -620,6 +628,14 @@ fn footgun_guard() {
         (A, "chmod -r /; chmod -R 7 x; dd of=x", "ran -r /\nran -R 7 x\nran of=x\n"),
         (A, "mkfs.ext4 x; rm() { echo fn; }; rm -r / >x; echo ok", "ran x\nok\n"),
         (A, "f() { f; }; g() { x | while y; do g; done; }; echo ok", "ok\n"),
+        (
+            A,
+            "chmod -R --reference /etc x; chgrp -R --reference=/ x",
+            "ran -R --reference /etc x\nran -R --reference=/ x\n",
+        ),
+        (A, "cd /; rm -rf ./x; chown -R root ./x", "ran -rf ./x\nran -R root ./x\n"),
+        (A, "cd; rm -rf \"\"", "ran -rf \n"),
+        ("-o guard", "command unguarded true >\"$B\"; echo ran", "ran\n"),
     ];
     for (flags, script, out) in runs {
         check(flags, script, out, 0, "");
