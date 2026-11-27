@@ -280,6 +280,20 @@ const JOB_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // A shell that waits only for the trace line stops with its program, continues it, and ends
+    // by its signal.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("exec \"$PSH\" --trace t\r", "$ "),
+            ("(sh -c 'kill -STOP $$; echo go$?')\r", "Stopped"),
+            ("jobs -p >p; kill -CONT $(cat p)\r", "go0"),
+            ("x=0; (sh -c 'kill -INT $$'); x=1\r", "\n$ "),
+            ("echo x$x\r", "x0"),
+        ],
+        0,
+    ),
     // `exit` with a stopped job only warns; the next one ends the shell.
     (
         "",

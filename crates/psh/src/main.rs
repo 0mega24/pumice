@@ -24,8 +24,10 @@ mod subst;
 mod sys;
 
 use std::ffi::{OsStr, OsString};
+use std::fs::OpenOptions;
 use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -162,6 +164,10 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
                 let on = &mut sh.options;
                 (on.pure, on.errexit, on.nounset, on.pipefail) = (true, true, true, true);
             }
+            "--trace" | "--trace-fd" => {
+                index += 1;
+                open_trace(text, args.get(index))?;
+            }
             "--clean-env" => inv.clean_env = true,
             "--env" => {
                 index += 1;
@@ -212,6 +218,37 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
     }
     inv.operands = args.get(index..).unwrap_or_default();
     Ok(inv)
+}
+
+/// Sets the trace of `--trace FILE` or `--trace-fd N` (0012). Its descriptor is high and
+/// close-on-exec, and `N` is closed unless it is a standard stream, so that the script and its
+/// programs do not see the trace.
+fn open_trace(option: &str, value: Option<&OsString>) -> Result<(), u8> {
+    let refused = |why: std::fmt::Arguments<'_>| usage(format_args!("{option}: {why}"));
+    if exec::has_trace() {
+        return Err(refused(format_args!("only one trace")));
+    }
+    let Some(value) = value else {
+        return Err(refused(format_args!("needs a value")));
+    };
+    let shown = Path::new(value).display();
+    let opened = if option == "--trace" {
+        let file = OpenOptions::new().append(true).create(true).mode(0o600).open(value);
+        file.and_then(|file| redir::high(file.into()))
+    } else {
+        let number = value.to_str().and_then(|text| text.parse().ok()).filter(|&fd| fd >= 0);
+        let Some(fd) = number else {
+            return Err(refused(format_args!("{shown}: not a descriptor")));
+        };
+        redir::copy_above(fd, &[]).inspect(|_| {
+            if fd > 2 {
+                sys::close(fd);
+            }
+        })
+    };
+    let file = opened.map_err(|err| refused(format_args!("{shown}: {}", sys::error_text(&err))))?;
+    exec::set_trace(file.into());
+    Ok(())
 }
 
 fn say(line: std::fmt::Arguments<'_>) -> u8 {

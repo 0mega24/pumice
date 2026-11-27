@@ -127,6 +127,9 @@ pub(crate) struct Shell {
     /// replaces the child with its program and does not fork again (`$!` is then the program).
     pub(crate) exec_last: bool,
 
+    /// The process ID of the child that runs an asynchronous list: it is `$!` of its parent.
+    pub(crate) async_pid: i32,
+
     /// The trap actions by signal number; 0 is `EXIT`. An empty action ignores the signal.
     pub(crate) traps: HashMap<i32, Vec<u8>>,
 

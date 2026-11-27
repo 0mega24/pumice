@@ -19,6 +19,8 @@ LLM agents and tools need a shell that is reproducible, strict, machine-readable
   `col` and `line` are 0 for an error of the command line.
 - Trace: `--trace FILE` or `--trace-fd N` writes one JSON line for each command:
   `{"type": "cmd", "argv": [...], "cwd": "...", "start": <unix ms>, "dur_ms": n, "status": n}`.
+  A command that replaces the shell (`exec`) or runs in the background has status 0 and `dur_ms` 0: no process
+  is left to wait for it. On a pipe, a line longer than `PIPE_BUF` can mix with a line of another process.
 - Limits:
   - `--timeout SECS` for the whole run, `--cmd-timeout SECS` for each command. On timeout, the process group
     gets `SIGTERM`, then `SIGKILL` after 2 seconds. Exit status 124, as `timeout(1)`.

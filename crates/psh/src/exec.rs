@@ -2,17 +2,22 @@
 
 use std::ffi::{CStr, CString, OsStr};
 use std::fs::File;
+use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
-use std::os::fd::{AsRawFd, OwnedFd};
+use std::os::fd::{AsRawFd, OwnedFd, RawFd};
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::FileTypeExt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use psh_syntax::{
     AndOr, AndOrOp, ArithmeticFor, Assignment, AssignmentValue, CaseClause, CaseTerminator,
     Command, CompoundCommand, CompoundKind, ForClause, IfClause, List, LoopClause, Pipeline,
     Redirect, SimpleCommand, SimpleItem, Word, WordPart,
 };
+use serde_json::json;
 
 use crate::arith::Number;
 use crate::array::Item;
@@ -25,6 +30,30 @@ use crate::shell::{
     Exec, Flow, Frame, Function, Key, Saved, Shell, Value, child_status, is_name, json_exit, report,
 };
 use crate::{arith, array, brace, lua, redir, script, sys};
+
+/// The trace of `--trace` or `--trace-fd` (0012). A global, so that a script with no `#!` that the
+/// shell runs itself writes its lines too, and so that the exec path can write them.
+static TRACE: OnceLock<Mutex<Trace>> = OnceLock::new();
+
+struct Trace {
+    file: File,
+
+    /// A line could not be written: no more lines follow, so that none joins a part of it.
+    failed: bool,
+
+    /// The lines of the commands that did not end, the innermost one last. A child has the ones of
+    /// its parent too.
+    open: Vec<Line>,
+}
+
+/// The trace line of a command that runs in the process `pid`.
+struct Line {
+    pid: i32,
+    argv: Vec<String>,
+    cwd: String,
+    start: u128,
+    clock: Instant,
+}
 
 /// Runs the and-or lists of `list` in order (XCU 2.9.3).
 pub(crate) fn run_list(sh: &mut Shell, src: &str, list: &List) -> Exec {
@@ -54,6 +83,7 @@ fn run_async(sh: &mut Shell, src: &str, and_or: &AndOr) -> u8 {
                 }
             }
             sh.exec_last = has_lone_end(and_or);
+            sh.async_pid = sys::pid();
             run_and_or(sh, src, and_or)
         })
     });
@@ -736,7 +766,25 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     if argv.is_empty() {
         return run_nameless(sh, src, simple.span.start, &assignments, &redirects);
     }
-    let redirects = redir::expand(sh, src, &redirects)?;
+    let offset = simple.span.start;
+    open_line(sh, &argv);
+    let rest = (&assignments[..], &redirects[..]);
+    let result = run_named(sh, src, offset, argv, arrays, rest, last);
+    end_line(src, offset, Some(child_status(result)));
+    result
+}
+
+/// Runs a simple command with the words `argv`, after their expansion.
+fn run_named(
+    sh: &mut Shell,
+    src: &str,
+    offset: usize,
+    mut argv: Vec<Vec<u8>>,
+    arrays: Vec<(usize, &Assignment, Vec<Item>)>,
+    (assignments, redirects): (&[&Assignment], &[&Redirect]),
+    last: bool,
+) -> Exec {
+    let redirects = redir::expand(sh, src, redirects)?;
     // `command exec` is `exec` without the special properties: its redirections stay, and an error
     // does not end the shell.
     let plain_exec = argv.first().is_some_and(|name| name == b"command")
@@ -747,22 +795,21 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     let Some(name) = argv.first() else {
         return Ok(0);
     };
-    let offset = simple.span.start;
     let builtin = Builtin::find_in(sh, name);
     if let Some(builtin) = builtin.filter(|builtin| builtin.is_special()) {
         // The assignments before a special built-in stay in the shell (XCU 2.9.1.1), and a
         // redirection error ends the shell. With `exec` the redirections stay in the shell, and
         // the assignments go to the new program.
         if builtin == Builtin::Exec {
-            drop(assign_temporary(sh, src, &assignments)?);
-            trace(sh, src, &assignments, &argv);
+            drop(assign_temporary(sh, src, assignments)?);
+            trace(sh, src, assignments, &argv);
             if let Err(result) = redir::apply(sh, src, &redirects, !plain_exec) {
                 return result;
             }
             return builtin.run(sh, src, offset, &argv);
         }
-        assign(sh, src, &assignments)?;
-        trace(sh, src, &assignments, &argv);
+        assign(sh, src, assignments)?;
+        trace(sh, src, assignments, &argv);
         return redir::with_saved(sh, src, &redirects, true, |sh| {
             declare(sh, src, (builtin, offset), &argv, arrays)
         });
@@ -773,8 +820,8 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
         // The redirections happen before the assignments of a function or built-in.
         return redir::with_saved(sh, src, &redirects, false, |sh| {
             let getopts = Some(sh.getopts);
-            let saved = assign_temporary(sh, src, &assignments)?;
-            trace(sh, src, &assignments, &argv);
+            let saved = assign_temporary(sh, src, assignments)?;
+            trace(sh, src, assignments, &argv);
             // The assignments are a scope around the command (0038). It goes by its place: `exit`
             // leaves the frames of its functions above it.
             let depth = sh.frames.len();
@@ -790,8 +837,8 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
             result
         });
     }
-    let saved = assign_temporary(sh, src, &assignments)?;
-    trace(sh, src, &assignments, &argv);
+    let saved = assign_temporary(sh, src, assignments)?;
+    trace(sh, src, assignments, &argv);
     let program = program(sh, &argv);
     let result = if auto_cd(sh, &argv, &program) {
         let cd = [b"cd".to_vec(), b"--".to_vec(), name.clone()];
@@ -889,6 +936,96 @@ fn trace(sh: &mut Shell, src: &str, assignments: &[&Assignment], argv: &[Vec<u8>
     drop(io::stderr().write_all(&line));
 }
 
+/// Writes the trace lines to `file` from now on.
+pub(crate) fn set_trace(file: File) {
+    // `main` sets it once.
+    drop(TRACE.set(Mutex::new(Trace { file, failed: false, open: Vec::new() })));
+}
+
+/// The trace, when the shell has one.
+fn trace_state() -> Option<MutexGuard<'static, Trace>> {
+    Some(TRACE.get()?.lock().unwrap_or_else(PoisonError::into_inner))
+}
+
+pub(crate) fn has_trace() -> bool {
+    TRACE.get().is_some()
+}
+
+/// True when `fd` is the descriptor of the trace.
+pub(crate) fn is_trace(fd: RawFd) -> bool {
+    trace_state().is_some_and(|trace| trace.file.as_raw_fd() == fd)
+}
+
+/// Moves the trace off the descriptor `fd`, which a redirection of the script takes, to a number
+/// that is not one of `targets`.
+pub(crate) fn free_trace(fd: RawFd, targets: &[RawFd]) -> io::Result<()> {
+    if let Some(mut trace) = trace_state()
+        && trace.file.as_raw_fd() == fd
+    {
+        trace.file = redir::copy_above(fd, targets)?.into();
+    }
+    Ok(())
+}
+
+/// Starts the trace line of the command `argv`.
+fn open_line(sh: &Shell, argv: &[Vec<u8>]) {
+    let Some(mut trace) = trace_state() else { return };
+    let text = |bytes: &Vec<u8>| String::from_utf8_lossy(bytes).into_owned();
+    let start = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
+    trace.open.push(Line {
+        pid: sys::pid(),
+        argv: argv.iter().map(text).collect(),
+        cwd: text(&sh.cwd),
+        start,
+        clock: Instant::now(),
+    });
+}
+
+/// Writes the line of the innermost command of this process that did not end, with its status;
+/// `None` is a command that no process waits for: its status and duration are 0. False when there
+/// is no such line.
+fn end_line(src: &str, offset: usize, status: Option<u8>) -> bool {
+    let Some(mut trace) = trace_state() else { return false };
+    let pid = sys::pid();
+    let Some(line) = trace.open.pop_if(|line| line.pid == pid) else { return false };
+    if trace.failed {
+        return true;
+    }
+    let dur = status.map_or(0, |_| line.clock.elapsed().as_millis());
+    let Line { argv, cwd, start, .. } = line;
+    let json = json!({"type": "cmd", "argv": argv, "cwd": cwd, "start": start, "dur_ms": dur,
+        "status": status.unwrap_or(0)});
+    // One write, so that the lines of the commands of a pipeline do not mix. A reader that is
+    // gone must not end the shell.
+    let text = format!("{json}\n");
+    let written = sys::ignoring(&[sys::SIGPIPE], || trace.file.write_all(text.as_bytes()));
+    if let Err(err) = written {
+        trace.failed = true;
+        report(src, offset, format_args!("trace: {}", sys::error_text(&err)));
+    }
+    true
+}
+
+/// A shell that waits only for the trace line gives up each pipe, and its standard input and
+/// output: only the program holds them, as after an exec, so that the other end sees the end of the
+/// file or `SIGPIPE`. A standard error that is a pipe goes too, with the messages of this shell.
+fn give_up_pipes() {
+    let Ok(null) = OpenOptions::new().read(true).write(true).open("/dev/null") else { return };
+    let listed = fs::read_dir("/proc/self/fd").into_iter().flatten();
+    let listed = listed.filter_map(|entry| entry.ok()?.file_name().to_str()?.parse().ok());
+    let all: Vec<RawFd> = [0, 1].into_iter().chain(listed).collect();
+    for fd in all {
+        let is_pipe = || {
+            let found = fs::metadata(format!("/proc/self/fd/{fd}"));
+            found.is_ok_and(|found| found.file_type().is_fifo())
+        };
+        if fd != null.as_raw_fd() && !is_trace(fd) && (fd < 2 || is_pipe()) {
+            // Fails only for a number that is not open, which holds nothing.
+            drop(sys::dup_to(null.as_raw_fd(), fd));
+        }
+    }
+}
+
 /// The value of the variable `name` (`PS1`, `PS2`, `PS4`, `ENV`), expanded as in a here-document.
 /// Gives it as it is when it does not parse. The trace is off while it expands, so that a command
 /// in `PS4` does not trace itself.
@@ -921,6 +1058,20 @@ pub(crate) fn run_program(
         }
         exec_external(src, offset, program)
     };
+    // Only the process of `$!` becomes its traced program: each other child waits, for its line.
+    let waits = replace && program.path.is_some() && has_trace() && sh.async_pid != sys::pid();
+    if waits {
+        return match sys::stand_in(|| child(sh), give_up_pipes) {
+            Ok(change) => {
+                if let sys::Change::Killed(number) = change {
+                    end_line(src, offset, Some(change.status()));
+                    sys::end_by(number);
+                }
+                change.status()
+            }
+            Err(err) => fork_failed(src, offset, &err),
+        };
+    }
     if replace {
         let status = child(sh);
         return not_found(sh, program, status);
@@ -1031,6 +1182,8 @@ pub(crate) fn exec_external(src: &str, offset: usize, program: &Program) -> u8 {
         report(src, offset, format_args!("{}: not found", program.name()));
         return 127;
     };
+    // No process is left to write the lines of the commands that run now.
+    while end_line(src, offset, None) {}
     let err = sys::exec(path, &program.argv, &program.envp);
     if sys::is_noexec(&err) {
         return run_as_script(src, offset, path, program);
@@ -1045,7 +1198,7 @@ pub(crate) fn exec_external(src: &str, offset: usize, program: &Program) -> u8 {
 fn run_as_script(src: &str, offset: usize, path: &CStr, program: &Program) -> u8 {
     let name = program.name();
     let bytes = |args: &[CString]| args.iter().map(|arg| arg.to_bytes().to_vec()).collect();
-    match std::fs::read(OsStr::from_bytes(path.to_bytes())).map(String::from_utf8) {
+    match fs::read(OsStr::from_bytes(path.to_bytes())).map(String::from_utf8) {
         Ok(Ok(text)) => {
             let mut sh = Shell {
                 pid: sys::pid(),
