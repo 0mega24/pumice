@@ -282,6 +282,7 @@ fn perform(
             return Err(Failure);
         }
     };
+    place(src, offset, "trace", exec::free_trace(fd, &sh.redirect_fds))?;
     if saver.is_none() {
         // The number is now the script's, also after the command of a process substitution.
         sh.process_fds.iter_mut().filter(|held| **held == fd).for_each(|held| *held = -1);
@@ -305,7 +306,7 @@ fn perform(
                     let mut saver = saver;
                     save(saver.as_deref_mut(), src, offset, fd)?;
                     if let DupSource::Fd(from) = from
-                        && held(sh, from, saver.as_deref())
+                        && (held(sh, from, saver.as_deref()) || exec::is_trace(from))
                     {
                         report(src, offset, format_args!("{shown}: bad fd number"));
                         return Err(Failure);
@@ -352,13 +353,12 @@ fn perform(
     }
 }
 
-/// True when `fd` is a saved copy, of this command (`copies`) or of a command around it, a pipe of
-/// the prompt or of a helper, or the trace.
+/// True when `fd` is a saved copy, of this command (`copies`) or of a command around it, or a pipe of
+/// the prompt or of a helper.
 fn held(sh: &Shell, fd: RawFd, copies: Option<&Saver>) -> bool {
     sh.saved_fds.contains(&fd)
         || sh.prompt.holds(fd)
         || sh.helpers.holds(fd)
-        || exec::TRACE.get().is_some_and(|trace| trace.as_raw_fd() == fd)
         || copies.is_some_and(|copies| copies.holds(fd))
 }
 

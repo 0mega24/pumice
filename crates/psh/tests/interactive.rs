@@ -289,7 +289,7 @@ const JOB_ROWS: &[Row] = &[
             ("exec \"$PSH\" --trace t\r", "$ "),
             ("(sh -c 'kill -STOP $$; echo go$?')\r", "Stopped"),
             ("jobs -p >p; kill -CONT $(cat p)\r", "go0"),
-            ("x=0; (sh -c 'kill -INT $$'); x=1\r", "$ "),
+            ("x=0; (sh -c 'kill -INT $$'); x=1\r", "\n$ "),
             ("echo x$x\r", "x0"),
         ],
         0,

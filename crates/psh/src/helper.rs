@@ -157,7 +157,7 @@ impl Helper {
         // Only a read that brought a newline can complete a line: a long line is scanned once.
         let mut lines = true;
         // A helper that ended must give an error, not SIGPIPE.
-        sys::ignoring(sys::SIGPIPE, || {
+        sys::ignoring(&[sys::SIGPIPE], || {
             loop {
                 while let Some(end) =
                     lines.then(|| self.buf.iter().position(|&byte| byte == b'\n')).flatten()

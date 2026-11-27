@@ -157,9 +157,9 @@ fn startup_variables() {
 fn trace_lines() {
     const T: &str = "--trace t";
     const ALL: &str = r#"x=1; if :; then echo a; fi; env sleep 0.1; f() { sh -c 'exit 3'; }; f y
-        env echo p | env cat; : "$(printf '\377')"; cd /tmp; pwd"#;
+        env echo p | env sh -c 'cat; sleep 0.1'; : "$(printf '\377')"; cd /tmp; pwd"#;
     const LINES: &str = r#"0 . [":"]  0 . ["echo","a"]  0 . ["env","sleep","0.1"]
-3 . ["sh","-c","exit 3"]  3 . ["f","y"]  0 . ["env","echo","p"]  0 . ["env","cat"]
+3 . ["sh","-c","exit 3"]  3 . ["f","y"]  0 . ["env","echo","p"]  0 . ["env","sh","-c","cat; sleep 0.1"]
 0 . ["printf","\\377"]  0 . [":","�"]  0 . ["cd","/tmp"]  0 /tmp ["pwd"]"#;
     // The trace descriptor is not one of the script or of its programs.
     const FD: &str =
@@ -171,12 +171,12 @@ fn trace_lines() {
     const FIRST: &str = r#"0 . ["export","P"]  0 . ["env","sh","-c","[ $PPID = $P ] && echo up; exit 4"]
 0 . ["wait"]  0 . ["command","-p","exec","true"]  0 . ["exec","sh","-c","exit 6"]  0 . ["f"]"#;
     // A shell that waits only for the line holds no pipe of its program.
-    const ENDS: &str = r#"sh -c 'exec 1>&-; until [ -e a ]; do sleep 0.01; done' | sh -c 'cat; : >a'
+    const ENDS: &str = r"sh -c 'exec 1>&-; until [ -e a ]; do sleep 0.01; done' | sh -c 'cat; : >a'
         (sh -c 'exec 1>&- 3>&-; until [ -e b ]; do sleep 0.01; done') 3>&1 | sh -c 'cat; : >b'
-        sh -c 'yes 2>/dev/null; : >c' | sh -c 'exec <&-; until [ -e c ]; do sleep 0.01; done'"#;
+        sh -c 'yes 2>/dev/null; : >c' | sh -c 'exec <&-; until [ -e c ]; do sleep 0.01; done'";
     // Nor does a signal to it end it before its program ends.
-    const SIGNALS: &str = r#"(sh -c 'for s in INT QUIT HUP TERM; do kill -$s $PPID; done; exit 7')
-        echo $?"#;
+    const SIGNALS: &str = r"(sh -c 'for s in INT QUIT HUP TERM; do kill -$s $PPID; done; exit 7')
+        echo $?";
     const IGNORED: &str = r#"7 . ["sh","-c","for s in INT QUIT HUP TERM; do kill -$s $PPID; done; exit 7"]
 0 . ["echo","7"]"#;
     // A script can use the number of the trace.

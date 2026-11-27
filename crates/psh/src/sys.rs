@@ -11,7 +11,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use nix::errno::Errno;
 use nix::fcntl::{FcntlArg, FdFlag, OFlag, fcntl, open};
 pub(crate) use nix::libc::{
-    SIGCHLD, SIGCONT, SIGINT, SIGKILL, SIGPIPE, SIGQUIT, SIGTERM, SIGTSTP, SIGTTIN, SIGTTOU,
+    SIGCHLD, SIGCONT, SIGHUP, SIGINT, SIGKILL, SIGPIPE, SIGQUIT, SIGSTOP, SIGTERM, SIGTSTP,
+    SIGTTIN, SIGTTOU,
 };
 pub(crate) use nix::sys::resource::Resource;
 use nix::sys::resource::{RLIM_INFINITY, UsageWho, getrlimit, getrusage, setrlimit};
@@ -243,17 +244,23 @@ pub(crate) fn set_disposition(number: i32, disposition: Disposition) {
     let _ = unsafe { sigaction(sig, &action) };
 }
 
-/// Runs `body` with the signal `number` ignored, then puts back the action that the signal had.
-pub(crate) fn ignoring<T>(number: i32, body: impl FnOnce() -> T) -> T {
-    let Ok(sig) = Signal::try_from(number) else {
-        return body();
-    };
+/// Runs `body` with the signals `numbers` ignored, then puts back the actions that they had.
+pub(crate) fn ignoring<T>(numbers: &[i32], body: impl FnOnce() -> T) -> T {
     let ignore = SigAction::new(SigHandler::SigIgn, SaFlags::empty(), SigSet::empty());
-    #[expect(unsafe_code, reason = "sigaction() is unsafe because a handler can be any function")]
-    // SAFETY: SIG_IGN runs no code.
-    let old = unsafe { sigaction(sig, &ignore) };
+    let signals = numbers.iter().filter_map(|&number| Signal::try_from(number).ok());
+    let changed: Vec<(Signal, SigAction)> = signals
+        .filter_map(|sig| {
+            #[expect(
+                unsafe_code,
+                reason = "sigaction() is unsafe because a handler can be any function"
+            )]
+            // SAFETY: SIG_IGN runs no code.
+            let old = unsafe { sigaction(sig, &ignore) };
+            old.ok().map(|old| (sig, old))
+        })
+        .collect();
     let result = body();
-    if let Ok(old) = old {
+    for (sig, old) in changed {
         #[expect(
             unsafe_code,
             reason = "sigaction() is unsafe because a handler can be any function"
@@ -529,6 +536,55 @@ pub(crate) fn wait_pid(pid: i32, block: bool, stops: bool) -> Waited {
         Err(Errno::EINTR) => Waited::Interrupted,
         Err(_) => Waited::NotChild,
     }
+}
+
+/// Starts `body` in a child, and waits for it in the place of a shell that its program would have
+/// replaced. The signals that a user sends to stop or end a job are the program's alone: this
+/// process ignores them, and stops and continues when the child does. `meanwhile` runs before the
+/// wait.
+pub(crate) fn stand_in(body: impl FnOnce() -> u8, meanwhile: impl FnOnce()) -> io::Result<Change> {
+    let numbers = [SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGTSTP, SIGTTIN, SIGTTOU];
+    // Blocked over the fork, so that none arrives before this process ignores it.
+    let blocked: SigSet =
+        numbers.iter().filter_map(|&number| Signal::try_from(number).ok()).collect();
+    blocked.thread_block()?;
+    let started = spawn(None, || {
+        unblock_signals();
+        body()
+    });
+    let ended = started.map(|child| {
+        ignoring(&numbers, || {
+            unblock_signals();
+            meanwhile();
+            loop {
+                match wait_pid(child.id(), true, true) {
+                    Waited::Changed(Change::Stopped(_)) => {
+                        // Stops here until a `SIGCONT`, which the child may not have got.
+                        drop(kill(pid(), SIGSTOP));
+                        drop(kill(child.id(), SIGCONT));
+                    }
+                    Waited::Changed(change) => break change,
+                    Waited::NotChild => break Change::Exited(127),
+                    Waited::Running | Waited::Interrupted => {}
+                }
+            }
+        })
+    });
+    unblock_signals();
+    ended
+}
+
+/// Ends the process by the signal `number`, so that its parent sees the end that its program had.
+/// Returns when the signal does not end it.
+pub(crate) fn end_by(number: i32) {
+    // The program dumped its core; one of the shell must not replace it.
+    if let Ok((_, hard)) = getrlimit(Resource::RLIMIT_CORE) {
+        let _ = setrlimit(Resource::RLIMIT_CORE, 0, hard);
+    }
+    if let Ok(sig) = Signal::try_from(number) {
+        set_signal(sig, SigHandler::SigDfl);
+    }
+    drop(kill(pid(), number));
 }
 
 /// Lets all signals through: a parent can start the shell with some blocked.

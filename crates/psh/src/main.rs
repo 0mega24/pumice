@@ -225,7 +225,7 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
 /// programs do not see the trace.
 fn open_trace(option: &str, value: Option<&OsString>) -> Result<(), u8> {
     let refused = |why: std::fmt::Arguments<'_>| usage(format_args!("{option}: {why}"));
-    if exec::TRACE.get().is_some() {
+    if exec::has_trace() {
         return Err(refused(format_args!("only one trace")));
     }
     let Some(value) = value else {
@@ -247,8 +247,7 @@ fn open_trace(option: &str, value: Option<&OsString>) -> Result<(), u8> {
         })
     };
     let file = opened.map_err(|err| refused(format_args!("{shown}: {}", sys::error_text(&err))))?;
-    // Empty: this function checked it above.
-    drop(exec::TRACE.set(file.into()));
+    exec::set_trace(file.into());
     Ok(())
 }
 
