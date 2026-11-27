@@ -463,31 +463,8 @@ psh>
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 --default-signal=PIPE psh
 $ PS1='psh> '
-psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
- $?"'
+psh> psh --max-output 5 -c 'env printf 1234567890; echo "status $?"'
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-> env -u PS1 --default-signal=PIPE psh
-$ PS1='psh> '
-psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
- $?"'
 
 
 
@@ -509,8 +486,8 @@ psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 --default-signal=PIPE psh
 $ PS1='psh> '
-psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
- $?"'
+psh> psh --max-output 5 -c 'env printf 1234567890; echo "status $?"'
+
 
 
 
@@ -532,12 +509,33 @@ psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 --default-signal=PIPE psh
 $ PS1='psh> '
-psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
- $?"'
+psh> psh --max-output 5 -c 'env printf 1234567890; echo "status $?"'
+12345
+psh: output cut at 5 bytes
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 --default-signal=PIPE psh
+$ PS1='psh> '
+psh> psh --max-output 5 -c 'env printf 1234567890; echo "status $?"'
 12345
 psh: output cut at 5 bytes
 psh: output cut at 5 bytes
-
 status 0
 psh>
 
@@ -552,15 +550,15 @@ psh>
 
 
 
+
+
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 --default-signal=PIPE psh
 $ PS1='psh> '
-psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
- $?"'
+psh> psh --max-output 5 -c 'env printf 1234567890; echo "status $?"'
 12345
 psh: output cut at 5 bytes
 psh: output cut at 5 bytes
-
 status 0
 psh> psh --max-output 6 -c 'yes; echo "status $?"'
 
@@ -575,15 +573,15 @@ psh> psh --max-output 6 -c 'yes; echo "status $?"'
 
 
 
+
+
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 --default-signal=PIPE psh
 $ PS1='psh> '
-psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
- $?"'
+psh> psh --max-output 5 -c 'env printf 1234567890; echo "status $?"'
 12345
 psh: output cut at 5 bytes
 psh: output cut at 5 bytes
-
 status 0
 psh> psh --max-output 6 -c 'yes; echo "status $?"'
 
@@ -598,21 +596,23 @@ psh> psh --max-output 6 -c 'yes; echo "status $?"'
 
 
 
+
+
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 --default-signal=PIPE psh
 $ PS1='psh> '
-psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
- $?"'
+psh> psh --max-output 5 -c 'env printf 1234567890; echo "status $?"'
 12345
 psh: output cut at 5 bytes
 psh: output cut at 5 bytes
-
 status 0
 psh> psh --max-output 6 -c 'yes; echo "status $?"'
-y
-y
-y
-psh: output cut at 6 bytes
+
+
+
+
+
+
 
 
 
@@ -624,12 +624,10 @@ psh: output cut at 6 bytes
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 --default-signal=PIPE psh
 $ PS1='psh> '
-psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
- $?"'
+psh> psh --max-output 5 -c 'env printf 1234567890; echo "status $?"'
 12345
 psh: output cut at 5 bytes
 psh: output cut at 5 bytes
-
 status 0
 psh> psh --max-output 6 -c 'yes; echo "status $?"'
 y
@@ -644,15 +642,15 @@ psh>
 
 
 
+
+
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 --default-signal=PIPE psh
 $ PS1='psh> '
-psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
- $?"'
+psh> psh --max-output 5 -c 'env printf 1234567890; echo "status $?"'
 12345
 psh: output cut at 5 bytes
 psh: output cut at 5 bytes
-
 status 0
 psh> psh --max-output 6 -c 'yes; echo "status $?"'
 y
@@ -667,15 +665,15 @@ psh> psh --max-output 100 -c 'env echo under the cap; echo "status $?
 
 
 
+
+
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 --default-signal=PIPE psh
 $ PS1='psh> '
-psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
- $?"'
+psh> psh --max-output 5 -c 'env printf 1234567890; echo "status $?"'
 12345
 psh: output cut at 5 bytes
 psh: output cut at 5 bytes
-
 status 0
 psh> psh --max-output 6 -c 'yes; echo "status $?"'
 y
@@ -690,15 +688,15 @@ psh> psh --max-output 100 -c 'env echo under the cap; echo "status $?
 
 
 
+
+
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 --default-signal=PIPE psh
 $ PS1='psh> '
-psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
- $?"'
+psh> psh --max-output 5 -c 'env printf 1234567890; echo "status $?"'
 12345
 psh: output cut at 5 bytes
 psh: output cut at 5 bytes
-
 status 0
 psh> psh --max-output 6 -c 'yes; echo "status $?"'
 y
@@ -709,19 +707,19 @@ psh: output cut at 6 bytes
 status 141
 psh> psh --max-output 100 -c 'env echo under the cap; echo "status $?
 "'
-under the cap
+
+
+
 
 
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 --default-signal=PIPE psh
 $ PS1='psh> '
-psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
- $?"'
+psh> psh --max-output 5 -c 'env printf 1234567890; echo "status $?"'
 12345
 psh: output cut at 5 bytes
 psh: output cut at 5 bytes
-
 status 0
 psh> psh --max-output 6 -c 'yes; echo "status $?"'
 y
@@ -736,15 +734,15 @@ under the cap
 status 0
 psh>
 
+
+
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 --default-signal=PIPE psh
 $ PS1='psh> '
-psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
- $?"'
+psh> psh --max-output 5 -c 'env printf 1234567890; echo "status $?"'
 12345
 psh: output cut at 5 bytes
 psh: output cut at 5 bytes
-
 status 0
 psh> psh --max-output 6 -c 'yes; echo "status $?"'
 y
@@ -757,17 +755,17 @@ psh> psh --max-output 100 -c 'env echo under the cap; echo "status $?
 "'
 under the cap
 status 0
-psh> psh --json-errors --max-output 5 -c 'env printf 1234567890'
+psh> clear
+
+
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 --default-signal=PIPE psh
 $ PS1='psh> '
-psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
- $?"'
+psh> psh --max-output 5 -c 'env printf 1234567890; echo "status $?"'
 12345
 psh: output cut at 5 bytes
 psh: output cut at 5 bytes
-
 status 0
 psh> psh --max-output 6 -c 'yes; echo "status $?"'
 y
@@ -780,98 +778,192 @@ psh> psh --max-output 100 -c 'env echo under the cap; echo "status $?
 "'
 under the cap
 status 0
-psh> psh --json-errors --max-output 5 -c 'env printf 1234567890'
+psh> clear
+
+
 
 ────────────────────────────────────────────────────────────────────────────────
-> env -u PS1 --default-signal=PIPE psh
-$ PS1='psh> '
-psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
- $?"'
-12345
-psh: output cut at 5 bytes
-psh: output cut at 5 bytes
+psh>
 
-status 0
-psh> psh --max-output 6 -c 'yes; echo "status $?"'
-y
-y
-y
-psh: output cut at 6 bytes
-psh: output cut at 6 bytes
-status 141
-psh> psh --max-output 100 -c 'env echo under the cap; echo "status $?
-"'
-under the cap
-status 0
-psh> psh --json-errors --max-output 5 -c 'env printf 1234567890'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 ────────────────────────────────────────────────────────────────────────────────
-> env -u PS1 --default-signal=PIPE psh
-$ PS1='psh> '
-psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
- $?"'
-12345
-psh: output cut at 5 bytes
-psh: output cut at 5 bytes
+psh>
 
-status 0
-psh> psh --max-output 6 -c 'yes; echo "status $?"'
-y
-y
-y
-psh: output cut at 6 bytes
-psh: output cut at 6 bytes
-status 141
-psh> psh --max-output 100 -c 'env echo under the cap; echo "status $?
-"'
-under the cap
-status 0
-psh> psh --json-errors --max-output 5 -c 'env printf 1234567890'
-12345
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> env -u PS1 --default-signal=PIPE psh
-$ PS1='psh> '
-psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
- $?"'
-12345
-psh: output cut at 5 bytes
-psh: output cut at 5 bytes
-
-status 0
-psh> psh --max-output 6 -c 'yes; echo "status $?"'
-y
-y
-y
-psh: output cut at 6 bytes
-psh: output cut at 6 bytes
-status 141
-psh> psh --max-output 100 -c 'env echo under the cap; echo "status $?
-"'
-under the cap
-status 0
 psh> psh --json-errors --max-output 5 -c 'env printf 1234567890'
-12345
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> env -u PS1 --default-signal=PIPE psh
-$ PS1='psh> '
-psh> psh --max-output 5 -c 'env printf 1234567890; echo; echo "status
- $?"'
-12345
-psh: output cut at 5 bytes
-psh: output cut at 5 bytes
+psh> psh --json-errors --max-output 5 -c 'env printf 1234567890'
 
-status 0
-psh> psh --max-output 6 -c 'yes; echo "status $?"'
-y
-y
-y
-psh: output cut at 6 bytes
-psh: output cut at 6 bytes
-status 141
-psh> psh --max-output 100 -c 'env echo under the cap; echo "status $?
-"'
-under the cap
-status 0
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> psh --json-errors --max-output 5 -c 'env printf 1234567890'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
 psh> psh --json-errors --max-output 5 -c 'env printf 1234567890'
 12345
+psh: output cut at 5 bytes
+{"col":1,"command":"env printf 1234567890","kind":"limit","line":1,"m
+essage":"output cut at 5 bytes","status":0,"type":"error"}
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> psh --json-errors --max-output 5 -c 'env printf 1234567890'
+12345
+psh: output cut at 5 bytes
+{"col":1,"command":"env printf 1234567890","kind":"limit","line":1,"m
+essage":"output cut at 5 bytes","status":0,"type":"error"}
+psh>
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> psh --json-errors --max-output 5 -c 'env printf 1234567890'
+12345
+psh: output cut at 5 bytes
+{"col":1,"command":"env printf 1234567890","kind":"limit","line":1,"m
+essage":"output cut at 5 bytes","status":0,"type":"error"}
+psh>
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
