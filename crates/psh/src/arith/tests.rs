@@ -184,8 +184,8 @@ fn the_l2_forms_are_off_in_posix_mode() {
     let value = nested(&mut sh, b"--n + n--1", 0, false).map(Number::int);
     assert_eq!(value, Ok(11), "a sign and an operator");
     sh.set_var(b"m", b"-5".to_vec()).expect("set");
-    let value = nested(&mut sh, b"m", 0, false).map(Number::int);
-    assert_eq!(value, Ok(-5), "a value with a sign");
+    let signed = nested(&mut sh, b"m", 0, false).map(Number::int);
+    assert_eq!(signed, Ok(-5), "a value with a sign");
 }
 
 #[test]
