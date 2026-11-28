@@ -111,25 +111,24 @@ BASE ?= origin/main
 MUTANTS_DIR = target/mutants-diff
 # Parallel mutants. CI and dev-02 have more cores and pass a higher number.
 MUTANTS_JOBS ?= 3
-# A mutant of a process ID can make psh signal pid -1, that is every process of the user. A PID
-# namespace keeps such a signal inside the mutant run. A host that can not make one (a CI container,
-# which isolates the run already) runs without it.
-MUTANTS_JAIL := $(shell unshare --user --map-current-user --pid --fork --mount-proc true 2>/dev/null \
+# A mutant of a process ID can make psh signal pid -1, that is every process of the user. Each test
+# then runs in its own PID namespace, where such a signal ends only that test. A host that can not make
+# one (a CI container, which isolates the run already) runs the tests without it.
+MUTANTS_RUNNER := $(shell unshare --user --map-current-user --pid --fork --mount-proc true 2>/dev/null \
 	&& echo unshare --user --map-current-user --pid --fork --mount-proc)
-# sccache can not start the compiler from inside the namespace. Then the compiler and the linker run
-# under the memory limit of the run, so it must be higher than the 2 GB that a test needs.
-MUTANTS_ENV := $(if $(MUTANTS_JAIL),-u RUSTC_WRAPPER)
-MUTANTS_VMEM := $(if $(MUTANTS_JAIL),8000000,2000000)
+ifneq ($(MUTANTS_RUNNER),)
+mutants mutants-all: export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER = $(MUTANTS_RUNNER)
+endif
 mutants: ## Mutants of the diff against BASE (zero missed)
 	mkdir -p $(MUTANTS_DIR)
 	git diff $(BASE) -- '*.rs' > $(MUTANTS_DIR)/changes.diff
 	if [ -s $(MUTANTS_DIR)/changes.diff ]; then \
-		$(MUTANTS_JAIL) $(DEV) sh -c 'ulimit -v $(MUTANTS_VMEM); exec env -u CARGO_TARGET_DIR $(MUTANTS_ENV) MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR)'; \
+		$(DEV) sh -c 'ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR)'; \
 	else echo "mutants: no Rust changes since $(BASE)"; fi
 
 mutants-all: ## Mutants of the whole workspace
 	mkdir -p target
-	$(MUTANTS_JAIL) $(DEV) sh -c 'ulimit -v $(MUTANTS_VMEM); exec env -u CARGO_TARGET_DIR $(MUTANTS_ENV) MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --output target/mutants-all'
+	$(DEV) sh -c 'ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --output target/mutants-all'
 
 ##@ Nix and POSIX suites
 .PHONY: flake-check static posix posix-record l2 l3 compat prune
