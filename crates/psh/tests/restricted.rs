@@ -12,6 +12,11 @@ use std::process::Command;
 /// `a` is selected by name only; `any` always matches. Both can be interactive.
 const BOTH: &str = "profile.a.interactive=true\nprofile.any={match={},interactive=true}";
 
+/// A profile that reads in `in` and writes in `out`; each has a link to `deny`.
+const PATHS: &str = "$ mkdir in out deny; echo data >in/data; echo 'touch marker' >s; \
+    ln -s ../deny in/link; ln -s ../deny out/link; ln -s ../marker out/dangling; echo \"profile.p=\
+    {match={},paths={read=['$PWD/in'],write=['$PWD/out']}}\" >restricted.toml";
+
 /// Makes the folder of a row, which is `HOME` and the policy root. `files` is the text of
 /// `restricted.toml`, empty for `BOTH`, or after `$ ` the `sh` commands that change the folder.
 fn folder(files: &str) -> TempDir {
@@ -51,6 +56,85 @@ fn check((files, line, status, want): Row) {
     assert_eq!(out.status.code(), Some(status), "status of {what}: {text}");
     assert!(text.contains(want), "no {want:?} for {what}: {text}");
     assert!(!text.contains("rc-was-read") && !text.contains("hunter2"), "{what}: {text}");
+    assert!(!dir.0.join("marker").exists(), "a refused construct ran: {what}: {text}");
+}
+
+/// Each script of a row does not run: its status is 1, the line names what is refused, and the
+/// shell goes on.
+#[cfg(debug_assertions)]
+#[test]
+fn forbidden() {
+    let rows: &[(&str, &[&str])] = &[
+        ("a function definition", &["f() { :; }", "function f { :; }"]),
+        ("an alias definition", &["alias t='touch marker'", "command alias -- a=b ll"]),
+        ("eval", &["eval 'touch marker'", "command eval 'touch marker'"]),
+        (".", &[". ./s"]),
+        ("source", &["source ./s"]),
+        ("exec", &["exec touch marker", "command exec touch marker", "exec >out/x"]),
+        ("fc", &["fc -s"]),
+        ("trap with an action", &["trap 'touch marker' EXIT", "trap 'touch marker' 0 INT"]),
+        ("hash -p", &["hash -p /bin/true t"]),
+        ("a subshell", &["(touch marker)", "(touch marker) >marker"]),
+        ("command substitution", &["echo $(touch marker)", "x=`touch marker`", "echo $(<s)"]),
+        ("command substitution", &["cat <<E\n$(touch marker)\nE", "touch $(echo marker)"]),
+        ("process substitution", &["cat <(touch marker)", "echo >(touch marker)"]),
+        ("a command string", &["compgen -C 'touch marker'"]),
+        ("a redirection of marker", &["echo >marker", "echo >>marker", "echo &>marker", ">marker"]),
+        ("a redirection of marker", &[": >marker", "touch out/x >marker", "echo >|marker"]),
+        ("a redirection of s", &["cat <s", "read x <s"]),
+        ("a redirection of in/x", &["echo >in/x", "echo <>in/x"]),
+        ("a redirection of out/", &["cat <out/x", "echo >out/../marker", "echo >out/dangling"]),
+        ("a redirection of out/", &["echo >out/link/x", "echo >out/link/../marker"]),
+        ("a redirection of out/no", &["echo >out/no/../../marker"]),
+        ("cd to ", &["cd /", "cd", "cd out", "cd in/..", "cd in/link", "cd -P in/link"]),
+        ("cd to deny", &["CDPATH=.; cd deny"]),
+        ("pushd to /", &["pushd /"]),
+        ("a change of PATH", &["PATH=/x", "PATH=/x touch marker", "export PATH=/x", "export PATH"]),
+        ("a change of PATH", &["unset PATH", "declare PATH=x", "printf -v PATH x", "((PATH=1))"]),
+        ("a change of PATH", &["read PATH <<E\nx\nE", "getopts a PATH -a", "mapfile PATH <<E\nE"]),
+        ("a change of PATH", &["for PATH in x; do touch marker; done", "echo $((PATH=1))"]),
+        ("a change of PATH", &["declare -a PATH=(x)", "export PATH=(x)", "PATH+=x", "PATH[1]=x"]),
+        ("a change of ENV", &["ENV=x", "typeset -x ENV"]),
+        ("a change of IFS", &["readonly IFS", "unset 'IFS[0]'"]),
+        ("a change of LD_X", &[": ${LD_X:=y}", "declare -i n; n=LD_X=1"]),
+    ];
+    // The other variables that name a file or code.
+    let names = "SHELL BASH_ENV HOME XDG_CONFIG_HOME XDG_DATA_HOME FPATH PROMPT_COMMAND FCEDIT \
+        VISUAL EDITOR";
+    let named = names.split_whitespace().map(|n| (format!("a change of {n}"), format!("{n}=x")));
+    let rows =
+        rows.iter().flat_map(|(what, all)| all.iter().map(|s| ((*what).into(), (*s).into())));
+    let mut wrong = Vec::new();
+    for (what, script) in rows.chain(named) {
+        let dir = folder(PATHS);
+        let mut command = Command::new(PSH);
+        command.arg0("rpsh").args(["-c", &format!("{script}\necho s=$?")]).current_dir(&dir.0);
+        command.env("HOME", &dir.0).env("PSH_TEST_POLICY_ROOT", &dir.0);
+        let out = common::run_with(&mut command);
+        let refused = stderr(&out).contains(&format!("psh: restricted: {what}"))
+            && stderr(&out).contains(" is not allowed\n");
+        if stdout(&out) != "s=1\n" || !refused || dir.0.join("marker").exists() {
+            wrong.push(format!("{script:?}: {:?} {:?}", stdout(&out), stderr(&out)));
+        }
+    }
+    assert!(wrong.is_empty(), "not refused:\n{}", wrong.join("\n"));
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn allowed() {
+    const JSON: &str = r#""kind":"restricted","line":2,"message":"eval is not allowed","status":1"#;
+    let rows: &[Row] = &[
+        (PATHS, "rpsh -c echo ok 2>&1; cat <<E <&0\nhere\nE", 0, "ok\nhere"),
+        (PATHS, "rpsh -c cat <in/data >out/a; echo b >>out/a; echo <>out/a; echo ok", 0, "ok"),
+        (PATHS, "rpsh -c cd in; read x <data; pushd . >&2; echo $x ${PWD##*/}", 0, "data in"),
+        (PATHS, "rpsh -c y=2; unset x; trap - INT; trap '' INT; alias; echo $y", 0, "2"),
+        (PATHS, "rpsh --trace-fd 2 -c export PATH=x", 1, r#""status":1"#),
+        ("", "rpsh --trace marker -c :", 1, "psh: restricted: --trace is not allowed"),
+        ("", "psh --trace marker --restricted -c :", 1, "restricted: --trace is not allowed"),
+        ("", "rpsh --json-errors -c :\neval x", 1, JSON),
+    ];
+    rows.iter().copied().for_each(check);
 }
 
 #[cfg(debug_assertions)]
@@ -161,8 +245,18 @@ fn interactive_shell_reads_and_writes_no_user_file() {
     // The spec of `git` is Lua, which has `commit`: only the file completes.
     pty.send("git comm\t");
     pty.expect("git commzz");
+    pty.send("\x15PS1='$(touch marker)% '\r");
+    pty.expect("command substitution is not allowed");
+    pty.send("PS1='% '; complete -C 'touch marker' x\rx \t");
+    pty.expect("a command string is not allowed");
+    // The refusal of the completion does not change the status of the next command.
+    pty.send("\x15true; echo s=$?\r");
+    pty.expect("s=0");
+    pty.send("set -o vi\recho\x1bv");
+    pty.expect("an edit of the line is not allowed");
     pty.send("\x15");
     assert_eq!(pty.finish(), 0, "status");
+    assert!(!dir.0.join("marker").exists(), "a refused construct ran");
     assert!(!dir.0.join("data").exists(), "a history file");
 }
 
