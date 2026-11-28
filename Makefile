@@ -112,10 +112,10 @@ MUTANTS_DIR = target/mutants-diff
 # Parallel mutants. CI and dev-02 have more cores and pass a higher number.
 MUTANTS_JOBS ?= 3
 # A mutant of a process ID can make psh signal pid -1, that is every process of the user. Each test
-# then runs in its own PID namespace, where such a signal ends only that test. A host that can not make
-# one (a CI container, which isolates the run already) runs the tests without it.
+# then runs in its own PID namespace, where such a signal ends only that test (tests/mutants-jail.sh). A
+# host that can not make one (a CI container, which isolates the run already) runs the tests without it.
 MUTANTS_RUNNER := $(shell unshare --user --map-current-user --pid --fork --mount-proc true 2>/dev/null \
-	&& echo unshare --user --map-current-user --pid --fork --mount-proc)
+	&& echo unshare --user --map-current-user --pid --fork --mount-proc $(CURDIR)/tests/mutants-jail.sh)
 # A compile server that the first build starts under the memory limit can not start the compiler.
 SCCACHE_FIRST = command -v sccache >/dev/null && { sccache --start-server >/dev/null 2>&1 || :; };
 ifneq ($(MUTANTS_RUNNER),)
