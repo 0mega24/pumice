@@ -19,3 +19,11 @@ slow-timeout = { period = "10s", terminate-after = 2, grace-period = "1s" }
 [[profile.default.overrides]]
 filter = "test(=plugin_git_rows)"
 slow-timeout = { period = "10s", terminate-after = 1, grace-period = "1s" }
+
+# Only cargo-mutants uses this profile (.cargo/mutants.toml). There a failed test means a caught
+# mutant, so a limit that the load of parallel mutants reaches hides a mutant that no test kills.
+# This limit is far above the slowest test under that load, and it ends a loop with no end. It is
+# an override for all tests because the overrides above come before a plain profile setting.
+[[profile.mutants.overrides]]
+filter = "all()"
+slow-timeout = { period = "30s", terminate-after = 2, grace-period = "1s" }

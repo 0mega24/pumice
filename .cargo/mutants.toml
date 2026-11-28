@@ -17,5 +17,10 @@ examine_globs = [
 cap_lints = true
 
 # Each mutant runs only the focused tests and stops at the first failure. The corpus tests parse
-# every line prefix of hundreds of scripts (about 25 s); `make test` runs them once.
-additional_cargo_test_args = ["--max-fail", "1:immediate", "-E", "not binary(corpus)"]
+# every line prefix of hundreds of scripts (about 25 s); `make test` runs them once. The nextest
+# profile has time limits that load does not reach.
+additional_cargo_test_args = ["--profile", "mutants", "--max-fail", "1:immediate", "-E", "not binary(corpus)"]
+
+# The limit of cargo-mutants for one test run, in seconds. It is above the nextest limit, so a loop
+# with no end fails its test first; a run that stops at this limit fails the check.
+minimum_test_timeout = 180

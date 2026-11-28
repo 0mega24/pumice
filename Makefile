@@ -106,21 +106,34 @@ comments: ## Comments say why: no history, origin or process words
 	@! git grep -nIE '^[[:space:]]*//[^/!].*[;{}][[:space:]]*$$' -- '*.rs'
 
 ##@ Mutation tests
-.PHONY: mutants mutants-all
+.PHONY: mutants mutants-all no-jail
 BASE ?= origin/main
 MUTANTS_DIR = target/mutants-diff
 # Parallel mutants. CI and dev-02 have more cores and pass a higher number.
 MUTANTS_JOBS ?= 3
+# A mutant of a process ID can make psh signal pid -1, that is every process of the user. Each test
+# then runs in its own PID namespace, where such a signal ends only that test (tests/mutants-jail.sh). A
+# host that can not make one runs no mutants, except in CI, where a container isolates the run already.
+MUTANTS_RUNNER := $(shell unshare --user --map-current-user --pid --fork --mount-proc true 2>/dev/null \
+	&& echo unshare --user --map-current-user --pid --fork --mount-proc $(CURDIR)/tests/mutants-jail.sh)
+# A compile server that the first build starts under the memory limit can not start the compiler.
+SCCACHE_FIRST = command -v sccache >/dev/null && { sccache --start-server >/dev/null 2>&1 || :; };
+ifneq ($(MUTANTS_RUNNER),)
+mutants mutants-all: export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER = $(MUTANTS_RUNNER)
+else ifneq ($(CI),true)
+mutants mutants-all: no-jail
+no-jail: ; @echo 'mutants: no PID namespace on this host; run them in CI or on a host with unshare' >&2; exit 1
+endif
 mutants: ## Mutants of the diff against BASE (zero missed)
 	mkdir -p $(MUTANTS_DIR)
 	git diff $(BASE) -- '*.rs' > $(MUTANTS_DIR)/changes.diff
 	if [ -s $(MUTANTS_DIR)/changes.diff ]; then \
-		$(DEV) sh -c 'ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR)'; \
+		$(DEV) sh -c '$(SCCACHE_FIRST) ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR)'; \
 	else echo "mutants: no Rust changes since $(BASE)"; fi
 
 mutants-all: ## Mutants of the whole workspace
 	mkdir -p target
-	$(DEV) sh -c 'ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --output target/mutants-all'
+	$(DEV) sh -c '$(SCCACHE_FIRST) ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --output target/mutants-all'
 
 ##@ Nix and POSIX suites
 .PHONY: flake-check static posix posix-record l2 l3 compat prune

@@ -29,7 +29,7 @@ impl Scratch {
     }
 
     /// The result of `pattern` as one line: names with a space between, `-` when the pattern
-    /// stays as it is, `!` for an error. `flags`: n nullglob, d dotglob, c nocaseglob,
+    /// stays as it is, `!` and the message for an error. `flags`: n nullglob, d dotglob, c nocaseglob,
     /// g globstar, p posix, e extglob.
     fn show(&self, pattern: &str, flags: &str) -> String {
         let mut field = Field::default();
@@ -48,7 +48,7 @@ impl Scratch {
         options.set_named(b"extglob", on('e'));
         let skip = self.0.as_os_str().len() + 1;
         match expand(&field, &options) {
-            Err(_) => "!".to_owned(),
+            Err(message) => format!("!{message}"),
             Ok(None) => "-".to_owned(),
             Ok(Some(found)) => found
                 .iter()
@@ -126,19 +126,20 @@ const ROWS: &[(&str, &str, &str)] = &[
     ("*(.oL[-2,-1])", "", "d t.md"),
     ("*(.oL[9])", "", ""),
     ("*(.oL[3,2])", "", ""),
+    ("*(.oL[0,2])", "", "e b"),
     ("*(.[9223372036854775807,-9223372036854775808])", "", ""),
     ("*(.N)", "", "a b c d e t.md"),
     ("zz*(N)", "", ""),
     ("zz*(.)", "", "-"),
     ("zz*", "", "-"),
     ("zz*", "n", ""),
-    ("*(^.)", "", "!"),
-    ("*(-.)", "", "!"),
-    ("*(y)", "", "!"),
-    ("*(.o)", "", "!"),
-    ("*(.oq)", "", "!"),
-    ("*(.[1)", "", "!"),
-    ("*(.[1,x])", "", "!"),
+    ("*(^.)", "", "!`^` and `-` are not supported"),
+    ("*(-.)", "", "!`^` and `-` are not supported"),
+    ("*(y)", "", "!unknown file attribute: y"),
+    ("*(.o)", "", "!bad sort key"),
+    ("*(.oq)", "", "!bad sort key"),
+    ("*(.[1)", "", "!missing `]`"),
+    ("*(.[1,x])", "", "!bad range"),
     ("*(.)", "p", "-"),
     ("**/x.md", "", "s/x.md"),
     ("**/t.md", "", "t.md"),
@@ -168,6 +169,9 @@ const ROWS: &[(&str, &str, &str)] = &[
     ("@(\\(x|s)/x.md", "e", "s/x.md"),
     ("@([)]/x|s)/@(x/|x.md)", "e", "s/x.md"),
     ("@(s)/@(x.md|/", "e", "-"),
+    ("@(/|s)/x.md", "e", "s/x.md"),
+    ("*?(.)", "e", "a b c d e l s t.md"),
+    ("s/**/**(.)", "g", "s/x.md"),
 ];
 
 #[test]
