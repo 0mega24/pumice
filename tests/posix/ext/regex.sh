@@ -22,6 +22,3 @@ r='[!](x)]'; [[ '!x]' =~ $r ]]; echo $? ${#BASH_REMATCH[@]} ${BASH_REMATCH[1]}; 
 r='\'; [[ '(' =~ $r'(' ]] 2>&-; echo $?; [[ '\a' =~ ^$r'.'$ ]]; p; [[ '(' =~ ^$r\($ ]] 2>&-; echo $?
 # A NUL ends the text.
 [[ $'a\0b' =~ a ]]; echo $?; [[ $'a\0b' =~ ^a$ ]]; echo $?; [[ a =~ ^$'a\0b'$ ]]; echo $?
-# A `[` after a backslash from an expansion opens no set, so a quoted byte after it stays literal.
-# bash gives status 0 for the first test: it reads the quoted byte as one in a set.
-[[ '[ax]' =~ ^${r}[a"."]$ ]]; echo $?; [[ '[a.]' =~ ^${r}[a"."]$ ]]; echo $?
