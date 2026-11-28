@@ -111,16 +111,21 @@ BASE ?= origin/main
 MUTANTS_DIR = target/mutants-diff
 # Parallel mutants. CI and dev-02 have more cores and pass a higher number.
 MUTANTS_JOBS ?= 3
+# A mutant of a process ID can make psh signal pid -1, that is every process of the user. A PID
+# namespace keeps such a signal inside the mutant run. A host that can not make one (a CI container,
+# which isolates the run already) runs without it.
+MUTANTS_JAIL := $(shell unshare --user --map-current-user --pid --fork --mount-proc true 2>/dev/null \
+	&& echo unshare --user --map-current-user --pid --fork --mount-proc)
 mutants: ## Mutants of the diff against BASE (zero missed)
 	mkdir -p $(MUTANTS_DIR)
 	git diff $(BASE) -- '*.rs' > $(MUTANTS_DIR)/changes.diff
 	if [ -s $(MUTANTS_DIR)/changes.diff ]; then \
-		$(DEV) sh -c 'ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR)'; \
+		$(MUTANTS_JAIL) $(DEV) sh -c 'ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR)'; \
 	else echo "mutants: no Rust changes since $(BASE)"; fi
 
 mutants-all: ## Mutants of the whole workspace
 	mkdir -p target
-	$(DEV) sh -c 'ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --output target/mutants-all'
+	$(MUTANTS_JAIL) $(DEV) sh -c 'ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --output target/mutants-all'
 
 ##@ Nix and POSIX suites
 .PHONY: flake-check static posix posix-record l2 l3 compat prune
