@@ -1,0 +1,1245 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> repo=$PWD && d=$(mktemp -d) && cd "$d" && chmod 755 . && export PSH
+_TEST_POLICY_ROOT=$d PATH="$repo/target/debug:$PATH"
+> printf '%s\n' '[profile.backup]' 'interactive = false' '[profile.op
+s]' 'interactive = true' >restricted.toml && chmod 644 restricted.tom
+l && clear
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.backup]
+interactive = false
+[profile.ops]
+interactive = true
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.backup]
+interactive = false
+[profile.ops]
+interactive = true
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.backup]
+interactive = false
+[profile.ops]
+interactive = true
+> chmod g+w restricted.toml
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.backup]
+interactive = false
+[profile.ops]
+interactive = true
+> chmod g+w restricted.toml
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.backup]
+interactive = false
+[profile.ops]
+interactive = true
+> chmod g+w restricted.toml
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.backup]
+interactive = false
+[profile.ops]
+interactive = true
+> chmod g+w restricted.toml
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.backup]
+interactive = false
+[profile.ops]
+interactive = true
+> chmod g+w restricted.toml
+> psh --profile ops -c 'echo no'; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.backup]
+interactive = false
+[profile.ops]
+interactive = true
+> chmod g+w restricted.toml
+> psh --profile ops -c 'echo no'; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.backup]
+interactive = false
+[profile.ops]
+interactive = true
+> chmod g+w restricted.toml
+> psh --profile ops -c 'echo no'; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.backup]
+interactive = false
+[profile.ops]
+interactive = true
+> chmod g+w restricted.toml
+> psh --profile ops -c 'echo no'; echo "status $?"
+psh: restricted: /tmp/tmp.eiPgXwhnwk/restricted.toml: writable by gro
+up or others
+status 1
+>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.backup]
+interactive = false
+[profile.ops]
+interactive = true
+> chmod g+w restricted.toml
+> psh --profile ops -c 'echo no'; echo "status $?"
+psh: restricted: /tmp/tmp.eiPgXwhnwk/restricted.toml: writable by gro
+up or others
+status 1
+> chmod g-w restricted.toml && clear
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.backup]
+interactive = false
+[profile.ops]
+interactive = true
+> chmod g+w restricted.toml
+> psh --profile ops -c 'echo no'; echo "status $?"
+psh: restricted: /tmp/tmp.eiPgXwhnwk/restricted.toml: writable by gro
+up or others
+status 1
+> chmod g-w restricted.toml && clear
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile op
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> set -o | grep restricted
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> set -o | grep restricted
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> set -o | grep restricted
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> set -o | grep restricted
+restricted      on
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> set -o | grep restricted
+restricted      on
+psh> set +r
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> set -o | grep restricted
+restricted      on
+psh> set +r
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> set -o | grep restricted
+restricted      on
+psh> set +r
+psh: line 3: set: restricted mode can not be turned off
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> set -o | grep restricted
+restricted      on
+psh> set +r
+psh: line 3: set: restricted mode can not be turned off
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> set -o | grep restricted
+restricted      on
+psh> set +r
+psh: line 3: set: restricted mode can not be turned off
+psh> echo $-
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> set -o | grep restricted
+restricted      on
+psh> set +r
+psh: line 3: set: restricted mode can not be turned off
+psh> echo $-
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> set -o | grep restricted
+restricted      on
+psh> set +r
+psh: line 3: set: restricted mode can not be turned off
+psh> echo $-
+rmi
+psh>
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> set -o | grep restricted
+restricted      on
+psh> set +r
+psh: line 3: set: restricted mode can not be turned off
+psh> echo $-
+rmi
+psh>
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> set -o | grep restricted
+restricted      on
+psh> set +r
+psh: line 3: set: restricted mode can not be turned off
+psh> echo $-
+rmi
+psh>
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --profile backup; echo "status $?"
+psh: restricted: profile `backup` is not interactive
+status 1
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> set -o | grep restricted
+restricted      on
+psh> set +r
+psh: line 3: set: restricted mode can not be turned off
+psh> echo $-
+rmi
+psh>
+>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
