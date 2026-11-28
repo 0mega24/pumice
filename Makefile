@@ -116,18 +116,20 @@ MUTANTS_JOBS ?= 3
 # which isolates the run already) runs without it.
 MUTANTS_JAIL := $(shell unshare --user --map-current-user --pid --fork --mount-proc true 2>/dev/null \
 	&& echo unshare --user --map-current-user --pid --fork --mount-proc)
-# sccache can not start the compiler from inside the namespace.
+# sccache can not start the compiler from inside the namespace. Then the compiler and the linker run
+# under the memory limit of the run, so it must be higher than the 2 GB that a test needs.
 MUTANTS_ENV := $(if $(MUTANTS_JAIL),-u RUSTC_WRAPPER)
+MUTANTS_VMEM := $(if $(MUTANTS_JAIL),8000000,2000000)
 mutants: ## Mutants of the diff against BASE (zero missed)
 	mkdir -p $(MUTANTS_DIR)
 	git diff $(BASE) -- '*.rs' > $(MUTANTS_DIR)/changes.diff
 	if [ -s $(MUTANTS_DIR)/changes.diff ]; then \
-		$(MUTANTS_JAIL) $(DEV) sh -c 'ulimit -v 2000000; exec env -u CARGO_TARGET_DIR $(MUTANTS_ENV) MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR)'; \
+		$(MUTANTS_JAIL) $(DEV) sh -c 'ulimit -v $(MUTANTS_VMEM); exec env -u CARGO_TARGET_DIR $(MUTANTS_ENV) MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR)'; \
 	else echo "mutants: no Rust changes since $(BASE)"; fi
 
 mutants-all: ## Mutants of the whole workspace
 	mkdir -p target
-	$(MUTANTS_JAIL) $(DEV) sh -c 'ulimit -v 2000000; exec env -u CARGO_TARGET_DIR $(MUTANTS_ENV) MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --output target/mutants-all'
+	$(MUTANTS_JAIL) $(DEV) sh -c 'ulimit -v $(MUTANTS_VMEM); exec env -u CARGO_TARGET_DIR $(MUTANTS_ENV) MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --output target/mutants-all'
 
 ##@ Nix and POSIX suites
 .PHONY: flake-check static posix posix-record l2 l3 compat prune
