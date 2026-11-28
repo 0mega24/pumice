@@ -88,6 +88,8 @@ fn policy() {
         ("", "rpsh -c set +r; echo no", 1, "set: restricted mode can not be turned off"),
         ("", "rpsh -c set -r; command set +o restricted; echo $? $-", 0, "1 r"),
         ("", "rpsh -c plugin list", 2, "plugin: off in restricted mode"),
+        // The open of a pipe with no writer does not end.
+        ("$ mkfifo p", "rpsh -c history import bash p", 2, "history: off in restricted mode"),
         ("", "rpsh -i -c lua 'x=1'", 2, "lua: off in restricted mode"),
         // A file that is not a program runs in a new shell.
         ("", "rpsh -c echo 'echo $-' >s; chmod +x s; ./s", 0, "r\n"),
@@ -143,13 +145,17 @@ fn policy() {
 #[test]
 fn interactive_shell_reads_and_writes_no_user_file() {
     let dir = folder(
-        "$ mkdir -p config/pumice; for f in .profile env config/pumice/config.lua; \
+        "$ >commzz; mkdir -p config/pumice; for f in .profile env config/pumice/config.lua; \
                       do echo 'echo rc-was-read' >$f; done",
     );
     let root = dir.0.to_str().expect("UTF-8 path");
     let mut pty = common::Pty::start_as(&dir, "-rpsh", &[("PSH_TEST_POLICY_ROOT", root)]);
     pty.send("echo $((40 + 2))\r");
     assert!(!pty.expect("42").contains("rc-was-read"), "a startup file ran");
+    // The spec of `git` is Lua, which has `commit`: only the file completes.
+    pty.send("git comm\t");
+    pty.expect("git commzz");
+    pty.send("\x15");
     assert_eq!(pty.finish(), 0, "status");
     assert!(!dir.0.join("data").exists(), "a history file");
 }
