@@ -1,7 +1,7 @@
 //! Built-in utilities (XCU 1.7, 2.15).
 
 mod alias;
-mod cd;
+pub(crate) mod cd;
 pub(crate) mod compgen;
 mod declare;
 pub(crate) mod dirstack;
@@ -26,7 +26,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use crate::arith::Number;
-use crate::exec::{exec_external, program, program_at, run_program};
+use crate::exec::{exec_external, program, program_at, run_program, unguarded};
 use crate::shell::{Exec, Flow, Shell, report};
 use crate::{arith, script, sys};
 use vars::Attribute;
@@ -98,11 +98,12 @@ pub(crate) enum Builtin {
     Mapfile,
     Readarray,
     Help,
+    Unguarded,
 }
 
 impl Builtin {
     /// Each built-in with its name.
-    pub(crate) const ALL: [(&[u8], Self); 62] = [
+    pub(crate) const ALL: [(&[u8], Self); 63] = [
         (b"break", Self::Break),
         (b":", Self::Colon),
         (b"continue", Self::Continue),
@@ -165,6 +166,7 @@ impl Builtin {
         (b"mapfile", Self::Mapfile),
         (b"readarray", Self::Readarray),
         (b"help", Self::Help),
+        (b"unguarded", Self::Unguarded),
     ];
 
     /// The built-in for `name` in the shell `sh`. The ones from zsh and bash are off in posix
@@ -287,6 +289,7 @@ impl Builtin {
             Self::Unalias => Ok(alias::unalias(sh, src, offset, operands)),
             Self::Cd => cd::cd(sh, src, offset, operands),
             Self::Command => command(sh, src, offset, operands),
+            Self::Unguarded => unguarded(sh, src, offset, argv.to_vec(), (&[], &[]), false),
             Self::Hash => Ok(search::hash(sh, src, offset, operands)),
             Self::Pwd => Ok(cd::pwd(sh, src, offset, operands)),
             Self::Times => Ok(limits::times(src, offset)),
@@ -335,16 +338,28 @@ pub(super) fn options<'a>(
     args: &'a [Vec<u8>],
     valid: &[u8],
 ) -> Option<(Vec<u8>, &'a [Vec<u8>])> {
+    split_options(args, valid)
+        .map_err(|bad| {
+            let bad = char::from(bad);
+            report(src, offset, format_args!("{name}: Illegal option -{bad}"));
+        })
+        .ok()
+}
+
+/// The letters of the options at the start of `args` and the operands after them, or the first
+/// letter that is not in `valid`.
+pub(crate) fn split_options<'a>(
+    args: &'a [Vec<u8>],
+    valid: &[u8],
+) -> Result<(Vec<u8>, &'a [Vec<u8>]), u8> {
     let mut letters = Vec::new();
     let mut rest = args;
     while let Some((arg, tail)) = rest.split_first() {
         match arg.as_slice() {
-            b"--" => return Some((letters, tail)),
+            b"--" => return Ok((letters, tail)),
             [b'-', given @ ..] if !given.is_empty() => {
                 if let Some(&bad) = given.iter().find(|letter| !valid.contains(letter)) {
-                    let bad = char::from(bad);
-                    report(src, offset, format_args!("{name}: Illegal option -{bad}"));
-                    return None;
+                    return Err(bad);
                 }
                 letters.extend_from_slice(given);
             }
@@ -352,7 +367,7 @@ pub(super) fn options<'a>(
         }
         rest = tail;
     }
-    Some((letters, rest))
+    Ok((letters, rest))
 }
 
 /// Writes `text` to standard output. Gives 1 and reports it when that fails, also for a closed
@@ -509,11 +524,14 @@ fn help(src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
     status.max(write_out(src, offset, "help", text.as_bytes()))
 }
 
+/// The option letters of `command`.
+pub(crate) const COMMAND_OPTIONS: &[u8] = b"pvV";
+
 /// `command [-p] [-v|-V] name [argument...]`: runs the built-in or the program `name` with no
 /// search for a function, or with `-v` or `-V` says how `name` is read. A special built-in loses
 /// its special properties, so its errors do not end the shell. `-p` searches the default path.
 fn command(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
-    let Some((letters, args)) = options(src, offset, "command", args, b"pvV") else {
+    let Some((letters, args)) = options(src, offset, "command", args, COMMAND_OPTIONS) else {
         return Ok(2);
     };
     let Some(name) = args.first() else {

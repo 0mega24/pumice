@@ -10,6 +10,7 @@ mod exec;
 mod expand;
 mod field;
 mod glob;
+mod guard;
 mod helper;
 mod history;
 mod lua;
@@ -60,6 +61,10 @@ struct Invocation<'a> {
 
     /// `-m` or `+m`: job control is on or off; by default on in an interactive shell (XCU `sh`).
     monitor: Option<bool>,
+
+    /// `-o guard` or `+o guard`; by default on in an interactive shell and with `--agent`, and off
+    /// in posix mode.
+    guard: Option<bool>,
 
     /// The operands, after the options.
     operands: &'a [OsString],
@@ -114,6 +119,8 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     sh.options.interactive =
         inv.interactive.unwrap_or_else(|| reads_stdin && sys::is_tty(0) && sys::is_tty(2));
     sys::set_interactive_shell(sh.options.interactive);
+    let guarded = !sh.options.posix && (sh.options.interactive || inv.agent);
+    sh.options.guard = inv.guard.unwrap_or(guarded);
     // A login shell is one whose name starts with `-` (XCU `sh`).
     sh.options.login = shell_name.as_bytes().first() == Some(&b'-');
     sh.options.monitor = inv.monitor.unwrap_or(sh.options.monitor || sh.options.interactive);
@@ -259,6 +266,9 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
                         ('o', _) => {
                             index += 1;
                             let name = args.get(index).map(|name| name.as_bytes());
+                            if name == Some(b"guard") {
+                                inv.guard = Some(set);
+                            }
                             if !name.is_some_and(|name| sh.options.set_named(name, set)) {
                                 return Err(usage(format_args!("{sign}o: bad option name")));
                             }

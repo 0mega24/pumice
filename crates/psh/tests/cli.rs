@@ -6,6 +6,7 @@
 mod common;
 
 use common::{psh_stdin, stderr, stdout};
+use std::os::unix::fs::FileTypeExt as _;
 use std::os::unix::process::CommandExt as _;
 use std::process::Command;
 
@@ -551,4 +552,95 @@ fn limits_end_a_run_or_a_command() {
         drop(Command::new("kill").args(&alive).status());
     }
     assert!(alive.is_empty(), "still running: sleep {left}: {alive:?}");
+}
+
+/// `PATH` has only fakes that print their arguments: no row can run a real program, and standard
+/// output shows that a command ran. No row calls a function that forks, or writes to the device.
+#[test]
+fn footgun_guard() {
+    // The scripts of a rule, split at ` @ `.
+    const RM: &str = "rm -rf / @ rm -fr //usr/./ @ rm -R /etc/ @ rm /. --recursive @ rm -rf ~ @ \
+        rm -r -- x /var @ rm --no-preserve-root x @ v=; rm -rf \"$v\"/ @ v=; rm -rf \"$v\"/* @ \
+        set +u; rm -rf \"$no\"/* @ \"$PWD/rm\" -r / @ command rm -r / @ exec rm -r / @ \
+        command -p \"$PWD/rm\" -r / @ command -pp \"$PWD/rm\" -r /usr/ @ rm -rf /tmp/.. @ cd /; rm -rf * @ \
+        unguarded true; rm -r /";
+    const FORK: &str = ":(){ :|:& };: @ f(){ f|f & } @ g() { g & } @ h() (h | h) @ \
+        f() { { f; } & } @ f() { if :; then x | f; fi; } @ f() { :; true && f & } @ \
+        f(){ \"f\" | \"f\"; } @ f(){ 'f' & } @ f(){ \\f | x; }";
+    const DEVICE: &str = "true >\"$B\" @ true >>\"$B\" @ true <>\"$B\" @ true >|\"$B\" @ \
+        true &>\"$B\" @ { :; } >\"$B\" @ >\"$B\" @ exec >\"$B\" @ dd of=\"$B\" @ mkfs.ext4 \"$M\"";
+    const A: &str = "--agent";
+    const TEXT: &str = "psh: guard: rm-root: rm -r /; use 'unguarded' to run it";
+    let dir = common::TempDir::new();
+    for name in ["rm", "chmod", "chown", "chgrp", "dd", "mkfs.ext4"] {
+        dir.file(name, b"#!/bin/sh\necho \"ran $*\"\n", 0o755);
+    }
+    let block = |p: &&str| std::fs::metadata(p).is_ok_and(|m| m.file_type().is_block_device());
+    let mounts = std::fs::read_to_string("/proc/self/mounts").expect("mounts");
+    let m = mounts.lines().filter_map(|l| l.split(' ').next()).find(block).unwrap_or_default();
+    // Nothing can open the node of systemd, which is there also when `/dev` hides every device. A
+    // nix build sandbox has no block device at all.
+    let nodes = ["/run/systemd/inaccessible/blk", "/dev/loop0"];
+    let b = nodes.into_iter().find(block).unwrap_or_default();
+    let sandbox = std::env::var_os("HOME").is_some_and(|home| home == "/homeless-shelter");
+    assert!(sandbox || !b.is_empty(), "no block device for the block rows: {nodes:?}");
+    let path = dir.0.to_str().expect("a UTF-8 temp folder");
+    let check = |flags: &str, script: &str, want_out: &str, status: i32, want_err: &str| {
+        if script.contains("$B") && b.is_empty() || script.contains("$M") && m.is_empty() {
+            let skipped = format_args!("footgun_guard: no block device, not run: {script}\n");
+            std::io::Write::write_fmt(&mut std::io::stderr(), skipped).expect("standard error");
+            return;
+        }
+        let full = format!("PATH='{path}' B='{b}' M='{m}'\n{script}");
+        let out = common::run_in(&dir, &flags.split_whitespace().collect::<Vec<_>>(), &full);
+        let (got, err) = (stdout(&out), stderr(&out));
+        assert_eq!((got.as_str(), out.status.code()), (want_out, Some(status)), "{script}: {err}");
+        let named = err.contains("guard") == want_err.contains("guard");
+        assert!(named && err.contains(want_err), "{flags} {script}: {err}");
+    };
+    let chmod = "chmod -R 7 / @ chown --recursive u /usr @ chgrp -vR g /etc @ \
+        chown -R --reference x /usr @ cd /; chmod -R -w usr";
+    let rules =
+        [("rm-root", RM), ("chmod-root", chmod), ("fork-bomb", FORK), ("block-device", DEVICE)];
+    for (rule, scripts) in rules {
+        let line = format!(r#""kind":"guard","line":2,"message":"{rule}","status":1"#);
+        scripts.split(" @ ").for_each(|script| check(A, script, "", 1, &line));
+    }
+    let json = r#"{"col":1,"command":"rm -rf /","kind":"guard","line":2,"message":"rm-root","status":1,"type":"error"}"#;
+    check(A, "rm -rf /", "", 1, json);
+    check("-o guard", "rm -r /", "", 1, TEXT);
+    check("", "set -o guard; rm -r /; echo $?", "1\n", 0, TEXT);
+    check("-o guard", "exec >\"$B\" || echo $?", "1\n", 0, "guard: block-device: >\"$B\"");
+    check("-o guard", "f() { f|f; }; echo $?; command -v f", "1\n", 127, "guard: fork-bomb: f()");
+    // Flags, a script that is not refused, and its standard output.
+    let runs = [
+        ("", "rm -r /; case $(set -o) in *guard*) echo on;; esac", "ran -r /\n"),
+        ("--posix --agent", "rm -r /", "ran -r /\n"),
+        ("--agent +o guard", "rm -r /", "ran -r /\n"),
+        (A, "set +o guard; rm -r /", "ran -r /\n"),
+        (A, "set -o guard; case $(set -o) in *guard*) echo on;; esac", "on\n"),
+        (A, "unguarded rm -rf /; unguarded", "ran -rf /\n"),
+        (A, "x=1 unguarded command rm -r /", "ran -r /\n"),
+        (A, "command unguarded rm -r /", "ran -r /\n"),
+        (A, "f() { rm -R /; }; unguarded f", "ran -R /\n"),
+        ("-o guard", "unguarded true >>\"$B\"; true <\"$B\"; echo ran", "ran\n"),
+        (A, "rm -r /usr/x; rm -f /; rm -- -r /", "ran -r /usr/x\nran -f /\nran -- -r /\n"),
+        (A, "chmod -r /; chmod -R 7 x; dd of=x", "ran -r /\nran -R 7 x\nran of=x\n"),
+        (A, "mkfs.ext4 x; rm() { echo fn; }; rm -r / >x; echo ok", "ran x\nok\n"),
+        (A, "f() { f; }; g() { x | while y; do g; done; }; echo ok", "ok\n"),
+        (A, "chmod -R --reference /etc x", "ran -R --reference /etc x\n"),
+        (A, "chgrp -R --reference=/ x", "ran -R --reference=/ x\n"),
+        (A, "cd /; rm -rf ./x; chown -R root ./x", "ran -rf ./x\nran -R root ./x\n"),
+        (A, "cd; rm -rf \"\"", "ran -rf \n"),
+        ("-o guard", "command unguarded true >\"$B\"; echo ran", "ran\n"),
+    ];
+    for (flags, script, out) in runs {
+        check(flags, script, out, 0, "");
+    }
+    let mut pty = common::Pty::start_as(&dir, common::PSH, &[("PATH", path)]);
+    pty.send("rm -r /\r");
+    pty.expect(TEXT);
+    pty.send("unguarded rm -r /\r");
+    pty.expect("ran -r /");
+    assert_eq!(pty.finish(), 0, "status of the interactive shell");
 }

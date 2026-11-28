@@ -36,6 +36,9 @@ pub(crate) struct Shell {
     /// The options from the command line.
     pub(crate) options: Options,
 
+    /// True while a command of `unguarded` runs: the guard checks nothing.
+    pub(crate) unguarded: bool,
+
     /// Paths found by the command search, by command name (XCU 2.9.1.4).
     pub(crate) hash: HashMap<Vec<u8>, PathBuf>,
 
@@ -710,6 +713,7 @@ pub(crate) struct Options {
     pub(crate) failglob: bool, // shopt: a glob with no match is an error
     pub(crate) nocasematch: bool, // shopt: `case` and `[[` match without case
     pub(crate) lastpipe: bool, // shopt: the last command of a pipeline runs in the shell
+    pub(crate) guard: bool, // -o guard: refuses a few destructive commands
 }
 
 /// One option of `set` (XCU 2.14).
@@ -757,6 +761,7 @@ const OPTS: &[Opt] = &[
     opt!("pipefail", None, pipefail),
     opt!("debug"),
     opt!("posix", None, posix),
+    opt!("guard", None, guard),
     Opt { listed: false, ..opt!("autocd", None, autocd) },
     Opt { listed: false, ..opt!("autopushd", None, autopushd) },
     Opt { listed: false, ..opt!("pushdignoredups", None, pushdignoredups) },
@@ -823,8 +828,8 @@ impl Options {
         let mut out = if commands { String::new() } else { "Current option settings\n".to_owned() };
         for opt in OPTS {
             let on = opt.flag.is_some_and(|flag| *flag(&mut self));
-            // posix is listed only when on: the table of a default shell stays dash's (own cases).
-            if !opt.listed || (opt.name == "posix" && !on) {
+            // These are listed only when on: the table of a default shell stays dash's (own cases).
+            if !opt.listed || (matches!(opt.name, "posix" | "guard") && !on) {
                 continue;
             }
             let name = opt.name;
