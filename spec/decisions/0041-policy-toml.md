@@ -10,7 +10,7 @@ not say how the files are checked and ordered, or what `match` means.
 ## Decision: the crate
 
 `psh` depends on `toml` 1.2.3 with `default-features = false` and the features `parse` and `std`. Code reads `toml::de::DeTable`,
-with no serde derive. License: MIT or Apache-2.0 for each crate.
+with no serde derive. License: MIT for `winnow`, MIT or Apache-2.0 for the others.
 
 New dependencies (lines of `src`, all of them, also those that are not compiled): `toml` 9,305, `toml_parser` 7,712, `winnow` 40,366,
 `toml_datetime` 1,402, `serde_spanned` 382. `Cargo.lock` also names `indexmap`, `hashbrown`, `equivalent` and `toml_writer`, which these features do not
