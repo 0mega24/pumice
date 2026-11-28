@@ -487,6 +487,10 @@ type Words = (Vec<[String; 3]>, Option<usize>, bool);
 
 /// The words that the spec of the command `words[0]` has for `current`, the word after `words`.
 pub(crate) fn complete(sh: &mut Shell, words: &[String], current: &str) -> Outcome<Words> {
+    // Restricted mode makes no Lua state: no command has a spec, and a file can come anywhere.
+    if sh.options.restricted {
+        return Ok(Ok((Vec::new(), Some(0), false)));
+    }
     let bash = compgen::has_spec(sh, words.first().map_or("", String::as_str));
     attempt(sh, "psh.complete", |lua, host| {
         let ready: Option<Function> = host.raw_get("complete")?;
