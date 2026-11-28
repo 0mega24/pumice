@@ -135,3 +135,5 @@ The orchestrator adds a row after each worker job.
 | 2026-11-26 | PR 65 subreaper fix, dev-02 | Claude Sonnet medium | accepted: proof with and without the call; found the zombie side effect and fixed it; clear open items | 1 |
 | 2026-11-26 | 0069 agent output cap, dev-02 | Claude Sonnet medium | accepted after review: +188 Rust (budget 120, asked first); the review fix in one round with red rows | 1 |
 | 2026-11-26 | PR 66 review | Codex sol medium | 3 findings, all inferred; 3 reproduced | - |
+| 2026-11-27 | 0070 footgun guard, dev-02 | Claude Sonnet medium | accepted after review: +225 Rust (budget 200, asked first); review fix in one round reusing `split_options` and `cd::logical`; stopped correctly on a CI push it could not make | 1 |
+| 2026-11-27 | PR 67 review | Codex sol medium | 6 findings, all inferred; 5 reproduced, 1 the accepted budget | - |
