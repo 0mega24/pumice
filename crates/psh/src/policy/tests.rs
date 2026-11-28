@@ -11,3 +11,11 @@ fn the_owner_is_checked_before_the_text() {
         assert!(refused.starts_with(&format!("/etc/passwd: {want}")), "{refused}");
     }
 }
+
+// Nothing reads the filter name yet, so no run of the shell shows its default.
+#[test]
+fn a_profile_names_the_default_seccomp_filter() {
+    let mut profiles = Vec::new();
+    parse("profile.a={}", &mut profiles).expect("parsed");
+    assert_eq!(profiles.first().map(|profile| profile.seccomp.as_str()), Some("default"));
+}

@@ -97,6 +97,12 @@ fn policy() {
         ("$ mkdir restricted.d; mv *.toml restricted.d; >restricted.d/x~", "rpsh -c :", 0, ""),
         ("$ rm restricted.toml", "rpsh -c :", 1, ": no policy file"),
         ("", "PSH_TEST_POLICY_ROOT=none rpsh -c :", 1, "none: no policy file"),
+        (
+            "",
+            "PSH_TEST_POLICY_ROOT=restricted.toml/x rpsh -c :",
+            1,
+            "restricted.toml/x: Not a directory",
+        ),
         ("$ chmod g+w *.toml", "rpsh -c :", 1, "restricted.toml: writable by group or others"),
         ("$ chmod o+w *.toml", "rpsh -c :", 1, "restricted.toml: writable by group or others"),
         ("$ chmod g+w .", "rpsh -c :", 1, ": writable by group or others"),
