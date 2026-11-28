@@ -1,0 +1,1061 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> repo=$PWD && d=$(mktemp -d) && cd "$d" && chmod 755 . && mkdir data
+ && export PSH_TEST_POLICY_ROOT=$d PATH="$repo/target/debug:$PATH"
+> printf '%s\n' '[profile.ops]' 'interactive = true' "paths = { read
+= [\"$d/data\"] }" >restricted.toml && chmod 644 restricted.toml && c
+lear
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+psh: restricted: a function definition is not allowed
+1
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+psh: restricted: a function definition is not allowed
+1
+psh> echo $(id); echo $?
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+psh: restricted: a function definition is not allowed
+1
+psh> echo $(id); echo $?
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+psh: restricted: a function definition is not allowed
+1
+psh> echo $(id); echo $?
+psh: restricted: command substitution is not allowed
+1
+psh>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+psh: restricted: a function definition is not allowed
+1
+psh> echo $(id); echo $?
+psh: restricted: command substitution is not allowed
+1
+psh>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+psh: restricted: a function definition is not allowed
+1
+psh> echo $(id); echo $?
+psh: restricted: command substitution is not allowed
+1
+psh> PATH=/tmp; echo $?
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+psh: restricted: a function definition is not allowed
+1
+psh> echo $(id); echo $?
+psh: restricted: command substitution is not allowed
+1
+psh> PATH=/tmp; echo $?
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+psh: restricted: a function definition is not allowed
+1
+psh> echo $(id); echo $?
+psh: restricted: command substitution is not allowed
+1
+psh> PATH=/tmp; echo $?
+psh: restricted: a change of PATH is not allowed
+1
+psh>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+psh: restricted: a function definition is not allowed
+1
+psh> echo $(id); echo $?
+psh: restricted: command substitution is not allowed
+1
+psh> PATH=/tmp; echo $?
+psh: restricted: a change of PATH is not allowed
+1
+psh>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+psh: restricted: a function definition is not allowed
+1
+psh> echo $(id); echo $?
+psh: restricted: command substitution is not allowed
+1
+psh> PATH=/tmp; echo $?
+psh: restricted: a change of PATH is not allowed
+1
+psh> cd /etc; echo $?
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+psh: restricted: a function definition is not allowed
+1
+psh> echo $(id); echo $?
+psh: restricted: command substitution is not allowed
+1
+psh> PATH=/tmp; echo $?
+psh: restricted: a change of PATH is not allowed
+1
+psh> cd /etc; echo $?
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+psh: restricted: a function definition is not allowed
+1
+psh> echo $(id); echo $?
+psh: restricted: command substitution is not allowed
+1
+psh> PATH=/tmp; echo $?
+psh: restricted: a change of PATH is not allowed
+1
+psh> cd /etc; echo $?
+psh: restricted: cd to /etc is not allowed
+1
+psh>
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+psh: restricted: a function definition is not allowed
+1
+psh> echo $(id); echo $?
+psh: restricted: command substitution is not allowed
+1
+psh> PATH=/tmp; echo $?
+psh: restricted: a change of PATH is not allowed
+1
+psh> cd /etc; echo $?
+psh: restricted: cd to /etc is not allowed
+1
+psh>
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+psh: restricted: a function definition is not allowed
+1
+psh> echo $(id); echo $?
+psh: restricted: command substitution is not allowed
+1
+psh> PATH=/tmp; echo $?
+psh: restricted: a change of PATH is not allowed
+1
+psh> cd /etc; echo $?
+psh: restricted: cd to /etc is not allowed
+1
+psh> cd data && echo ${PWD##*/}
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+psh: restricted: a function definition is not allowed
+1
+psh> echo $(id); echo $?
+psh: restricted: command substitution is not allowed
+1
+psh> PATH=/tmp; echo $?
+psh: restricted: a change of PATH is not allowed
+1
+psh> cd /etc; echo $?
+psh: restricted: cd to /etc is not allowed
+1
+psh> cd data && echo ${PWD##*/}
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+psh: restricted: a function definition is not allowed
+1
+psh> echo $(id); echo $?
+psh: restricted: command substitution is not allowed
+1
+psh> PATH=/tmp; echo $?
+psh: restricted: a change of PATH is not allowed
+1
+psh> cd /etc; echo $?
+psh: restricted: cd to /etc is not allowed
+1
+psh> cd data && echo ${PWD##*/}
+data
+psh>
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+psh: restricted: a function definition is not allowed
+1
+psh> echo $(id); echo $?
+psh: restricted: command substitution is not allowed
+1
+psh> PATH=/tmp; echo $?
+psh: restricted: a change of PATH is not allowed
+1
+psh> cd /etc; echo $?
+psh: restricted: cd to /etc is not allowed
+1
+psh> cd data && echo ${PWD##*/}
+data
+psh>
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+psh: restricted: a function definition is not allowed
+1
+psh> echo $(id); echo $?
+psh: restricted: command substitution is not allowed
+1
+psh> PATH=/tmp; echo $?
+psh: restricted: a change of PATH is not allowed
+1
+psh> cd /etc; echo $?
+psh: restricted: cd to /etc is not allowed
+1
+psh> cd data && echo ${PWD##*/}
+data
+psh>
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+paths = { read = ["/tmp/tmp.AXSfYdL9ep/data"] }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> f() { echo ran; }; echo $?
+psh: restricted: a function definition is not allowed
+1
+psh> echo $(id); echo $?
+psh: restricted: command substitution is not allowed
+1
+psh> PATH=/tmp; echo $?
+psh: restricted: a change of PATH is not allowed
+1
+psh> cd /etc; echo $?
+psh: restricted: cd to /etc is not allowed
+1
+psh> cd data && echo ${PWD##*/}
+data
+psh>
+>
+────────────────────────────────────────────────────────────────────────────────
