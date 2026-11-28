@@ -145,6 +145,12 @@ fn startup_variables() {
     // `--agent` reads no `.pshrc`; `--clean-env` keeps four names and those of `--env`, also for
     // the shell itself: the here-document does not read the `TMPDIR` that was dropped.
     let _rc = dir.file(".pshrc", b"echo rc\n", 0o644);
+    // A script without `#!` runs in a new shell, which keeps `--pure` and `--agent`.
+    let _script = dir.file("s", b"echo hi\n", 0o755);
+    for (flag, want) in [("--agent", "hi\n"), ("--pure", "hi\n"), ("+e", "rc\nrc\nhi\n")] {
+        let out = common::run_in(&dir, &[flag], "./s");
+        assert_eq!(stdout(&out), want, "{flag}");
+    }
     let child =
         "cat <<E\ndoc\nE\nsh -c 'echo $A ${B-no} ${NO-no} $LANG $TERM ${HOME:+h} ${PATH:+p}'";
     let mut psh = Command::new(common::PSH);
