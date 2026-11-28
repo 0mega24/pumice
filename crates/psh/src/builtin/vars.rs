@@ -33,6 +33,12 @@ fn illegal_option(src: &str, offset: usize, command: &str, option: &[u8]) -> Exe
     fail(src, offset, format_args!("{command}: Illegal option {option}"))
 }
 
+/// The error of `set +r` and `set +o restricted` in restricted mode.
+fn locked(src: &str, offset: usize) -> Exec {
+    report(src, offset, "set: restricted mode can not be turned off");
+    Err(Flow::Error(1))
+}
+
 /// `value` in single quotes, so that the shell reads it back as the same text (XCU 2.2.2).
 pub(crate) fn quote(value: &[u8], out: &mut Vec<u8>) {
     out.push(b'\'');
@@ -328,6 +334,9 @@ pub(super) fn set(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) ->
                             return Ok(write_out(src, offset, "set", table.as_bytes()));
                         };
                         if !sh.options.set_named(name, on) {
+                            if sh.options.restricted && name == b"restricted" {
+                                return locked(src, offset);
+                            }
                             let name = String::from_utf8_lossy(name);
                             return fail(
                                 src,
@@ -336,6 +345,9 @@ pub(super) fn set(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) ->
                             );
                         }
                     } else if !sh.options.set(letter, on) {
+                        if sh.options.restricted && letter == b'r' {
+                            return locked(src, offset);
+                        }
                         let option = [*sign, letter];
                         return illegal_option(src, offset, "set", &option);
                     }

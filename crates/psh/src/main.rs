@@ -16,6 +16,7 @@ mod history;
 mod lua;
 mod param;
 mod pattern;
+mod policy;
 mod prompt;
 mod promptfmt;
 mod redir;
@@ -80,6 +81,12 @@ struct Invocation<'a> {
 
     /// The limits of `--rlimit`.
     rlimits: Option<Vec<(Resource, u64)>>,
+
+    /// `--restricted`.
+    restricted: bool,
+
+    /// The name of `--profile`, which turns on restricted mode too.
+    profile: Option<&'a [u8]>,
 }
 
 /// Runs the shell with the command-line arguments `args`; `shell_name` is `argv[0]` (XCU chapter
@@ -92,6 +99,19 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
         Ok(inv) => inv,
         Err(status) => return status,
     };
+    // With no `-i`, a shell that reads commands from a terminal and writes errors to a terminal
+    // is interactive (XCU 3 `sh`).
+    let reads_stdin = !inv.command && (inv.stdin || inv.operands.is_empty());
+    if inv.agent && (inv.interactive == Some(true) || reads_stdin && sys::is_tty(0)) {
+        return usage(format_args!("--agent: can not be interactive"));
+    }
+    sh.options.interactive =
+        inv.interactive.unwrap_or_else(|| reads_stdin && sys::is_tty(0) && sys::is_tty(2));
+    sys::set_interactive_shell(sh.options.interactive);
+    // Before `--clean-env` drops variables that the rules of a profile read.
+    if let Err(status) = policy::enter(shell_name, &inv, &mut sh.options, reads_stdin) {
+        return status;
+    }
     if inv.clean_env {
         let kept = |name: &OsStr| {
             ["PATH", "HOME", "LANG", "TERM"].iter().any(|own| name == *own)
@@ -110,15 +130,6 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     if !sh.options.posix {
         sh.set_user_ids();
     }
-    // With no `-i`, a shell that reads commands from a terminal and writes errors to a terminal
-    // is interactive (XCU 3 `sh`).
-    let reads_stdin = !inv.command && (inv.stdin || inv.operands.is_empty());
-    if inv.agent && (inv.interactive == Some(true) || reads_stdin && sys::is_tty(0)) {
-        return usage(format_args!("--agent: can not be interactive"));
-    }
-    sh.options.interactive =
-        inv.interactive.unwrap_or_else(|| reads_stdin && sys::is_tty(0) && sys::is_tty(2));
-    sys::set_interactive_shell(sh.options.interactive);
     let guarded = !sh.options.posix && (sh.options.interactive || inv.agent);
     sh.options.guard = inv.guard.unwrap_or(guarded);
     // A login shell is one whose name starts with `-` (XCU `sh`).
@@ -237,6 +248,16 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
                 }
             }
             "--clean-env" => inv.clean_env = true,
+            "--restricted" => inv.restricted = true,
+            "--profile" => {
+                index += 1;
+                let Some(name) = args.get(index) else {
+                    return Err(usage(format_args!("--profile: needs a name")));
+                };
+                if inv.profile.replace(name.as_bytes()).is_some() {
+                    return Err(usage(format_args!("--profile: given twice")));
+                }
+            }
             "--env" => {
                 index += 1;
                 let Some(name) = args.get(index) else {

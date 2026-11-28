@@ -442,6 +442,7 @@ fn eval(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
 /// `lua chunk`: runs the Lua chunk in the state of `config.lua` (0010).
 fn lua(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     let message = match args {
+        _ if sh.options.restricted => "off in restricted mode",
         _ if !sys::is_interactive_shell() => "only in an interactive shell",
         [chunk] => return crate::lua::run(sh, "=lua", chunk),
         _ => "usage: lua chunk",

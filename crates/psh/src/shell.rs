@@ -714,6 +714,7 @@ pub(crate) struct Options {
     pub(crate) nocasematch: bool, // shopt: `case` and `[[` match without case
     pub(crate) lastpipe: bool, // shopt: the last command of a pipeline runs in the shell
     pub(crate) guard: bool, // -o guard: refuses a few destructive commands
+    pub(crate) restricted: bool, // -r: restricted mode, which only the start turns on
 }
 
 /// One option of `set` (XCU 2.14).
@@ -762,6 +763,7 @@ const OPTS: &[Opt] = &[
     opt!("debug"),
     opt!("posix", None, posix),
     opt!("guard", None, guard),
+    Opt { listed: false, ..opt!("restricted", Some(b'r'), restricted) },
     Opt { listed: false, ..opt!("autocd", None, autocd) },
     Opt { listed: false, ..opt!("autopushd", None, autopushd) },
     Opt { listed: false, ..opt!("pushdignoredups", None, pushdignoredups) },
@@ -796,6 +798,8 @@ impl Options {
 
     fn set_where(&mut self, found: impl Fn(&Opt) -> bool, on: bool) -> bool {
         match OPTS.iter().find(|opt| found(opt)) {
+            // `set` can keep restricted mode on, and changes it in no other way.
+            Some(Opt { name: "restricted", .. }) => on && self.restricted,
             Some(Opt { flag: Some(flag), .. }) => {
                 *flag(self) = on;
                 true
@@ -829,7 +833,11 @@ impl Options {
         for opt in OPTS {
             let on = opt.flag.is_some_and(|flag| *flag(&mut self));
             // These are listed only when on: the table of a default shell stays dash's (own cases).
-            if !opt.listed || (matches!(opt.name, "posix" | "guard") && !on) {
+            let shown = match opt.name {
+                "posix" | "guard" | "restricted" => on,
+                _ => opt.listed,
+            };
+            if !shown {
                 continue;
             }
             let name = opt.name;

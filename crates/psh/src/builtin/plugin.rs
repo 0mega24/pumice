@@ -32,6 +32,10 @@ type Lock = BTreeMap<String, (String, String, Option<String>)>;
 pub(crate) type Manifest = (String, Vec<(&'static str, Vec<String>)>);
 
 pub(super) fn plugin(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
+    if sh.options.restricted {
+        report(src, offset, "plugin: off in restricted mode");
+        return 2;
+    }
     let args: Vec<String> = args.iter().map(|arg| lossy(arg)).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let errors = match args.as_slice() {

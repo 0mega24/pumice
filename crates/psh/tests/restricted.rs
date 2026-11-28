@@ -108,7 +108,7 @@ fn policy() {
         (FULL, "rpsh -c echo ran", 0, "ran"),
         ("profile.a.env.set.A=hunter2", "rpsh -c :", 1, "toml: line 1: not valid TOML"),
         ("x=1", "rpsh -c :", 1, "line 1: unknown key"),
-        ("profile.a={}\nprofile.a.layers.x=1", "rpsh -c :", 1, "line 2: unknown key"),
+        ("profile.a.pipes=true\nprofile.a.layers.x=1", "rpsh -c :", 1, "line 2: unknown key"),
         ("profile.a.commands=[{args=[]}]", "rpsh -c :", 1, "no `path`"),
         ("profile.a=1", "rpsh -c :", 1, "not a table"),
         ("profile.a.interactive='no'", "rpsh -c :", 1, "not a boolean"),

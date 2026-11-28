@@ -13,7 +13,8 @@ not say how the files are checked and ordered, or what `match` means.
 with no serde derive. License: MIT or Apache-2.0 for each crate.
 
 New dependencies (lines of `src`, all of them, also those that are not compiled): `toml` 9,305, `toml_parser` 7,712, `winnow` 40,366,
-`toml_datetime` 1,402, `serde_spanned` 382. `toml` forbids `unsafe`, and so does `toml_parser` without its feature `unsafe`, which
+`toml_datetime` 1,402, `serde_spanned` 382. `Cargo.lock` also names `indexmap`, `hashbrown`, `equivalent` and `toml_writer`, which these features do not
+compile. `toml` forbids `unsafe`, and so does `toml_parser` without its feature `unsafe`, which
 is off. `winnow` has `unsafe` code.
 
 Result on the 1.0.0 file list of the official test suite (toml-test, as `boml` 2.0.1 ships it):
