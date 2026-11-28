@@ -1295,13 +1295,14 @@ fn assign(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> Exec {
 }
 
 /// An external command, made before the fork, so that the child allocates nothing for the exec.
-/// `path` is `None` when the command search finds nothing. `restricted` is the mode of the shell,
-/// which a script that runs in a new shell keeps.
+/// `path` is `None` when the command search finds nothing. `restricted` and `pure` are the modes of
+/// the shell, which a script that runs in a new shell keeps.
 pub(crate) struct Program {
     path: Option<CString>,
     argv: Vec<CString>,
     envp: Vec<CString>,
     restricted: bool,
+    pure: bool,
 }
 
 impl Program {
@@ -1325,6 +1326,7 @@ pub(crate) fn program_at(sh: &Shell, argv: &[Vec<u8>], path: Option<PathBuf>) ->
         argv: argv.iter().map(|arg| c_string(arg)).collect(),
         envp: sh.environment(),
         restricted: sh.options.restricted,
+        pure: sh.options.pure,
     }
 }
 
@@ -1363,7 +1365,8 @@ fn run_as_script(src: &str, offset: usize, path: &CStr, program: &Program) -> u8
             sh.import_env(program.envp.iter().map(|entry| entry.to_bytes()));
             sh.set_user_ids();
             // Restricted mode also reads no startup file.
-            (sh.options.restricted, sh.options.pure) = (program.restricted, program.restricted);
+            sh.options.restricted = program.restricted;
+            sh.options.pure = program.pure || program.restricted;
             // The script replaces the process: it never returns to an interactive shell that
             // called `exec`.
             sys::exit(script::run(&mut sh, &text))
