@@ -2,8 +2,8 @@
 //! `unset`, `shift` and `set` (XCU 2.15).
 
 use super::{fail, write_out};
-use crate::array;
 use crate::shell::{Exec, Flow, Shell, Value, Var, is_name, report};
+use crate::{array, policy};
 
 /// The attribute that `export` and `readonly` give.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -156,6 +156,9 @@ pub(super) fn declare(
         if !is_name(name) {
             let name = String::from_utf8_lossy(name);
             return fail(src, offset, format_args!("{}: {name}: bad variable name", attr.name()));
+        }
+        if policy::variable(sh, name) {
+            return Ok(1);
         }
         if let Some(value) = value
             && let Err(err) = sh.set_var(name, value.to_vec())

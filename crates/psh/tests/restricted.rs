@@ -13,7 +13,7 @@ use std::process::Command;
 const BOTH: &str = "profile.a.interactive=true\nprofile.any={match={},interactive=true}";
 
 /// A profile that reads in `in` and writes in `out`; each has a link to `deny`.
-const PATHS: &str = "$ mkdir in out deny; echo data >in/data; echo 'touch marker' >s; \
+const PATHS: &str = "$ mkdir in out deny; echo data >in/data; >out/f; echo 'touch marker' >s; \
     ln -s ../deny in/link; ln -s ../deny out/link; ln -s ../marker out/dangling; echo \"profile.p=\
     {match={},paths={read=['$PWD/in'],write=['$PWD/out']}}\" >restricted.toml";
 
@@ -76,7 +76,7 @@ fn forbidden() {
         ("hash -p", &["hash -p /bin/true t"]),
         ("a subshell", &["(touch marker)", "(touch marker) >marker"]),
         ("command substitution", &["echo $(touch marker)", "x=`touch marker`", "echo $(<s)"]),
-        ("command substitution", &["cat <<E\n$(touch marker)\nE", "touch $(echo marker)"]),
+        ("command substitution", &["cat <<E\n$(touch marker)\nE", ">$(echo marker)"]),
         ("process substitution", &["cat <(touch marker)", "echo >(touch marker)"]),
         ("a command string", &["compgen -C 'touch marker'"]),
         ("a redirection of marker", &["echo >marker", "echo >>marker", "echo &>marker", ">marker"]),
@@ -84,7 +84,10 @@ fn forbidden() {
         ("a redirection of s", &["cat <s", "read x <s"]),
         ("a redirection of in/x", &["echo >in/x", "echo <>in/x"]),
         ("a redirection of out/", &["cat <out/x", "echo >out/../marker", "echo >out/dangling"]),
-        ("a redirection of out/", &["echo >out/link/x", "echo >out/link/../marker"]),
+        (
+            "a redirection of out/",
+            &["echo >out/link/x", "echo >out/link/../marker", "echo >out/f/x"],
+        ),
         ("a redirection of out/no", &["echo >out/no/../../marker"]),
         ("cd to ", &["cd /", "cd", "cd out", "cd in/..", "cd in/link", "cd -P in/link"]),
         ("cd to deny", &["CDPATH=.; cd deny"]),
@@ -101,19 +104,21 @@ fn forbidden() {
     // The other variables that name a file or code.
     let names = "SHELL BASH_ENV HOME XDG_CONFIG_HOME XDG_DATA_HOME FPATH PROMPT_COMMAND FCEDIT \
         VISUAL EDITOR";
-    let named = names.split_whitespace().map(|n| (format!("a change of {n}"), format!("{n}=x")));
+    let others = names.split_whitespace().map(|n| (format!("a change of {n}"), format!("{n}=x")));
     let rows =
         rows.iter().flat_map(|(what, all)| all.iter().map(|s| ((*what).into(), (*s).into())));
     let mut wrong = Vec::new();
-    for (what, script) in rows.chain(named) {
+    for (what, script) in rows.chain(others) {
         let dir = folder(PATHS);
         let mut command = Command::new(PSH);
         command.arg0("rpsh").args(["-c", &format!("{script}\necho s=$?")]).current_dir(&dir.0);
         command.env("HOME", &dir.0).env("PSH_TEST_POLICY_ROOT", &dir.0);
         let out = common::run_with(&mut command);
-        let refused = stderr(&out).contains(&format!("psh: restricted: {what}"))
-            && stderr(&out).contains(" is not allowed\n");
-        if stdout(&out) != "s=1\n" || !refused || dir.0.join("marker").exists() {
+        // The one line of the refusal.
+        let (err, line) = (stderr(&out), format!("psh: restricted: {what}"));
+        let refused = err.lines().count() == 1 && err.starts_with(&line);
+        let ran = stdout(&out) != "s=1\n" || dir.0.join("marker").exists();
+        if ran || !refused || !err.ends_with(" is not allowed\n") {
             wrong.push(format!("{script:?}: {:?} {:?}", stdout(&out), stderr(&out)));
         }
     }
@@ -128,7 +133,7 @@ fn allowed() {
         (PATHS, "rpsh -c echo ok 2>&1; cat <<E <&0\nhere\nE", 0, "ok\nhere"),
         (PATHS, "rpsh -c cat <in/data >out/a; echo b >>out/a; echo <>out/a; echo ok", 0, "ok"),
         (PATHS, "rpsh -c cd in; read x <data; pushd . >&2; echo $x ${PWD##*/}", 0, "data in"),
-        (PATHS, "rpsh -c y=2; unset x; trap - INT; trap '' INT; alias; echo $y", 0, "2"),
+        (PATHS, "rpsh -c y=2; unset x; trap - INT; trap '' INT; alias ll; echo $y", 0, "2"),
         (PATHS, "rpsh --trace-fd 2 -c export PATH=x", 1, r#""status":1"#),
         ("", "rpsh --trace marker -c :", 1, "psh: restricted: --trace is not allowed"),
         ("", "psh --trace marker --restricted -c :", 1, "restricted: --trace is not allowed"),
@@ -176,7 +181,7 @@ fn policy() {
         ("$ mkfifo p", "rpsh -c history import bash p", 2, "history: off in restricted mode"),
         ("", "rpsh -i -c lua 'x=1'", 2, "lua: off in restricted mode"),
         // A file that is not a program runs in a new shell.
-        ("", "rpsh -c echo 'echo $-' >s; chmod +x s; ./s", 0, "r\n"),
+        ("$ echo 'echo $-' >s; chmod +x s", "rpsh -c ./s", 0, "r\n"),
         ("", "psh --json-errors --profile z -c :", 1, JSON),
         ("$ mkdir restricted.d; mv *.toml restricted.d; >restricted.d/x~", "rpsh -c :", 0, ""),
         ("$ rm restricted.toml", "rpsh -c :", 1, ": no policy file"),
@@ -254,7 +259,7 @@ fn interactive_shell_reads_and_writes_no_user_file() {
     pty.expect("s=0");
     pty.send("set -o vi\recho\x1bv");
     pty.expect("an edit of the line is not allowed");
-    pty.send("\x15");
+    pty.send("\x15:\r");
     assert_eq!(pty.finish(), 0, "status");
     assert!(!dir.0.join("marker").exists(), "a refused construct ran");
     assert!(!dir.0.join("data").exists(), "a history file");

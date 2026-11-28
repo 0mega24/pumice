@@ -2,9 +2,9 @@
 
 use crate::builtin::vars::quote;
 use crate::builtin::write_out;
-use crate::script;
 use crate::shell::{Exec, Flow, Shell, child_status, report};
 use crate::sys::{self, Disposition};
+use crate::{policy, script};
 
 /// `trap [action condition...]`: with no operand, writes the traps as commands that set them
 /// again. An action of `-`, a single operand, or a first operand that is the number of a condition
@@ -32,6 +32,11 @@ pub(super) fn trap(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
     } else {
         (Some(first).filter(|action| *action != b"-"), rest)
     };
+    if action.is_some_and(|action| !action.is_empty())
+        && policy::forbid(sh, src, offset, "trap with an action")
+    {
+        return 1;
+    }
     for condition in conditions {
         let Some(number) = sys::signal_number(condition) else {
             let shown = String::from_utf8_lossy(condition);

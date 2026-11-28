@@ -79,6 +79,9 @@ struct Invocation<'a> {
     /// The names of `--env`, which `--clean-env` keeps too.
     env: Vec<&'a OsStr>,
 
+    /// `--trace` and `--trace-fd` with their values. They open after restricted mode is decided.
+    traces: Vec<(&'a str, Option<&'a OsString>)>,
+
     /// The limits of `--rlimit`.
     rlimits: Option<Vec<(Resource, u64)>>,
 
@@ -91,6 +94,7 @@ struct Invocation<'a> {
 
 /// Runs the shell with the command-line arguments `args`; `shell_name` is `argv[0]` (XCU chapter
 /// 3 `sh`). Gives the exit status.
+#[expect(clippy::too_many_lines, reason = "one shell from its options to its status")]
 fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     let mut sh =
         Shell { pid: sys::pid(), name: shell_name.as_bytes().to_vec(), ..Shell::default() };
@@ -111,6 +115,11 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     // Before `--clean-env` drops variables that the rules of a profile read.
     if let Err(status) = policy::enter(shell_name, &inv, &mut sh.options, reads_stdin) {
         return status;
+    }
+    for &(option, value) in &inv.traces {
+        if let Err(status) = open_trace(option, value) {
+            return status;
+        }
     }
     if inv.clean_env {
         let kept = |name: &OsStr| {
@@ -226,7 +235,7 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
             }
             "--trace" | "--trace-fd" => {
                 index += 1;
-                open_trace(text, args.get(index))?;
+                inv.traces.push((text, args.get(index)));
             }
             "--timeout" | "--cmd-timeout" => {
                 index += 1;

@@ -1,19 +1,47 @@
-//! Restricted mode: the root-owned policy files and the profile of one invocation.
+//! Restricted mode: the root-owned policy files, the profile of one invocation and the refusals.
 
 use std::ffi::OsStr;
+use std::fmt::Display;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read as _, Write as _};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use nix::fcntl::OFlag;
+use psh_syntax::{Redirect, RedirectKind, RedirectOp};
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
 use crate::Invocation;
-use crate::shell::{Options, json_error, position};
+use crate::builtin::Builtin;
+use crate::shell::{Exec, Options, Shell, json_error, position};
 use crate::sys;
+
+/// The profile of the shell. A global, so that a script that runs in a new shell has it too.
+static PROFILE: OnceLock<Profile> = OnceLock::new();
+
+/// What `deny` refused in the command that runs. A global, because `report` has no shell.
+static DENIED: Mutex<Option<String>> = Mutex::new(None);
+
+/// The variables that name a file or code that the shell, or a program that it starts, loads or
+/// runs, and `IFS`. Also each name that starts with `LD_`.
+const PROTECTED: [&[u8]; 13] = [
+    b"PATH",
+    b"ENV",
+    b"SHELL",
+    b"BASH_ENV",
+    b"IFS",
+    b"HOME",
+    b"XDG_CONFIG_HOME",
+    b"XDG_DATA_HOME",
+    b"FPATH",
+    b"PROMPT_COMMAND",
+    b"FCEDIT",
+    b"VISUAL",
+    b"EDITOR",
+];
 
 /// What one profile permits. A key that the file does not give has the strictest value.
 #[derive(Debug, Default)]
@@ -73,14 +101,18 @@ pub(crate) fn enter(
         return Ok(());
     }
     let usable = select(inv.profile.or(named)).and_then(|profile| {
+        if inv.traces.iter().any(|&(option, _)| option == "--trace") {
+            Err("--trace is not allowed".to_owned())
         // With no command and no script, the shell reads commands from standard input.
-        if profile.interactive || !(options.interactive || reads_stdin) {
-            Ok(())
+        } else if profile.interactive || !(options.interactive || reads_stdin) {
+            Ok(profile)
         } else {
             Err(format!("profile `{}` is not interactive", profile.name))
         }
     });
-    usable.map_err(|reason| refuse(&reason))?;
+    let profile = usable.map_err(|reason| refuse((0, 0), &reason))?;
+    // The mode is decided once, so nothing set the profile before.
+    drop(PROFILE.set(profile));
     // No file of the user is read.
     (options.restricted, options.pure) = (true, true);
     Ok(())
@@ -101,13 +133,113 @@ fn select(name: Option<&[u8]>) -> Result<Profile, String> {
     found.ok_or_else(|| "no profile matches".to_owned())
 }
 
-/// Says why the shell does not start in restricted mode. Gives the exit status.
-fn refuse(reason: &str) -> u8 {
-    if !json_error("restricted", (0, 0), "", 1, reason) {
+/// Says why the shell, or a construct at the position `at`, does not run. Gives the exit status.
+fn refuse(at: (usize, usize), reason: &dyn Display) -> u8 {
+    if !json_error("restricted", at, "", 1, reason) {
         // A message that can not be written has nowhere else to go.
         drop(writeln!(io::stderr(), "psh: restricted: {reason}"));
     }
     1
+}
+
+/// True in restricted mode: `what`, at `offset` of `src`, must not run, and a line says so.
+pub(crate) fn forbid(sh: &Shell, src: &str, offset: usize, what: &str) -> bool {
+    if sh.options.restricted {
+        refuse(position(src, offset), &format_args!("{what} is not allowed"));
+    }
+    sh.options.restricted
+}
+
+/// Like `forbid`, for a part of a command, which fails with an error: [`settle`] writes the line
+/// and gives the command its status.
+pub(crate) fn deny(sh: &Shell, what: &str) -> bool {
+    if sh.options.restricted {
+        *DENIED.lock().unwrap_or_else(PoisonError::into_inner) = Some(what.to_owned());
+    }
+    sh.options.restricted
+}
+
+/// True when the next error is the one of a refusal, which has its own line.
+pub(crate) fn is_denied() -> bool {
+    DENIED.lock().unwrap_or_else(PoisonError::into_inner).is_some()
+}
+
+/// The result of the command at `offset` of `src`, which ended with `result`.
+pub(crate) fn settle(src: &str, offset: usize, result: Exec) -> Exec {
+    let denied = DENIED.lock().unwrap_or_else(PoisonError::into_inner).take();
+    let Some(what) = denied else { return result };
+    refuse(position(src, offset), &format_args!("{what} is not allowed"));
+    Ok(1)
+}
+
+/// True when the built-in with the words `argv` must not run: it runs a text as code, or it
+/// defines an alias.
+pub(crate) fn builtin(
+    sh: &Shell,
+    src: &str,
+    offset: usize,
+    builtin: Builtin,
+    argv: &[Vec<u8>],
+) -> bool {
+    let code = matches!(
+        builtin,
+        Builtin::Dot | Builtin::Source | Builtin::Eval | Builtin::Exec | Builtin::Fc
+    );
+    let defines = |arg: &Vec<u8>| arg.iter().skip(1).any(|&b| b == b'=');
+    let alias = builtin == Builtin::Alias && argv.iter().skip(1).any(defines);
+    let name = String::from_utf8_lossy(argv.first().map_or(&[][..], Vec::as_slice));
+    let what = if alias { "an alias definition" } else { &name };
+    (code || alias) && forbid(sh, src, offset, what)
+}
+
+/// True when the variable `name` must keep its value and attributes.
+pub(crate) fn variable(sh: &Shell, name: &[u8]) -> bool {
+    (PROTECTED.contains(&name) || name.starts_with(b"LD_"))
+        && deny(sh, &format!("a change of {}", String::from_utf8_lossy(name)))
+}
+
+/// True when `redirect` to the file `path` must not be performed: it opens a file that the profile
+/// does not list. A duplication opens none.
+pub(crate) fn redirect(sh: &Shell, src: &str, redirect: &Redirect, path: &[u8]) -> bool {
+    let RedirectKind::File(op, _) = redirect.kind else { return false };
+    if matches!(op, RedirectOp::DupInput | RedirectOp::DupOutput) || !sh.options.restricted {
+        return false;
+    }
+    let shown = String::from_utf8_lossy(path);
+    !listed(path, op != RedirectOp::Input)
+        && forbid(sh, src, redirect.span.start, &format!("a redirection of {shown}"))
+}
+
+/// True in restricted mode for a folder that `paths.read` does not list.
+pub(crate) fn is_closed(sh: &Shell, folder: &Path) -> bool {
+    sh.options.restricted && folder.is_dir() && !listed(folder.as_os_str().as_bytes(), false)
+}
+
+/// True when the profile lists the file or folder `path`, or a folder that holds it, in
+/// `paths.write` (`write`) or `paths.read`.
+fn listed(path: &[u8], write: bool) -> bool {
+    // shortcut: a link that changes between this check and the open is not seen; only a rule of
+    // the kernel (Landlock) closes that.
+    let here = std::env::current_dir().ok();
+    let found = here.and_then(|here| real(&here.join(OsStr::from_bytes(path))));
+    let paths = PROFILE.get().map(|p| if write { &p.write } else { &p.read });
+    found.is_some_and(|found| {
+        paths.into_iter().flatten().filter_map(|one| real(one)).any(|p| found.starts_with(p))
+    })
+}
+
+/// The file that the kernel reaches by the absolute `path`, with each link resolved in the part
+/// that exists. `None` when that is not known: a link to nothing, which an open can create
+/// anywhere, or `..` after a part that does not exist.
+fn real(path: &Path) -> Option<PathBuf> {
+    match fs::canonicalize(path) {
+        Ok(found) => Some(found),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => {
+            let found = real(path.parent()?)?.join(path.file_name()?);
+            (!found.is_symlink()).then_some(found)
+        }
+        Err(_) => None,
+    }
 }
 
 impl Rule {

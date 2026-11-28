@@ -12,9 +12,9 @@ use psh_syntax::{Redirect, RedirectKind, RedirectOp, SimpleItem};
 use crate::builtin::test::operand;
 use crate::exec;
 use crate::expand::{expand_body, expand_single};
-use crate::guard;
 use crate::shell::{Exec, Flow, Shell, report};
 use crate::sys::{self, Open};
+use crate::{guard, policy};
 
 /// The lowest descriptor number for a saved copy. It is high, so that the copies do not take the
 /// numbers that scripts use (XCU 2.7 promises only 0 to 9; scripts often use 10 to 99).
@@ -126,9 +126,12 @@ pub(crate) fn apply(
     Ok(())
 }
 
-/// True when the guard refuses one of `redirects`: none of them is performed.
+/// True when the guard or restricted mode refuses one of `redirects`: none of them is performed.
 fn refused(sh: &Shell, src: &str, redirects: &[Expanded<'_>]) -> bool {
-    redirects.iter().any(|one| guard::redirect(sh, src, one.redirect, &one.bytes))
+    redirects.iter().any(|one| {
+        guard::redirect(sh, src, one.redirect, &one.bytes)
+            || policy::redirect(sh, src, one.redirect, &one.bytes)
+    })
 }
 
 /// Performs `redirects`, runs `body`, and puts the descriptors back.

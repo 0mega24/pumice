@@ -21,7 +21,7 @@ use crate::builtin::compgen::Completions;
 use crate::helper::Live;
 use crate::history::History;
 use crate::prompt::Commands;
-use crate::sys;
+use crate::{policy, sys};
 
 /// The state of one shell execution environment (XCU 2.12). A subshell gets a copy.
 #[derive(Debug, Default)]
@@ -358,6 +358,10 @@ impl Refused {
     fn read_only() -> Self {
         Self("is read only".to_owned())
     }
+
+    fn protected() -> Self {
+        Self("is protected".to_owned())
+    }
 }
 
 impl Display for Refused {
@@ -461,6 +465,9 @@ impl Shell {
         name: &[u8],
         set: impl FnOnce(&mut Var),
     ) -> Result<(), Refused> {
+        if policy::variable(self, name) {
+            return Err(Refused::protected());
+        }
         let exported = self.options.allexport;
         if let Some(var) = self.vars.get_mut(name) {
             if var.readonly {
@@ -520,6 +527,9 @@ impl Shell {
 
     /// Removes the variable `name`. An error when it is read-only.
     pub(crate) fn unset_var(&mut self, name: &[u8]) -> Result<(), Refused> {
+        if policy::variable(self, name) {
+            return Err(Refused::protected());
+        }
         if self.vars.get(name).is_some_and(|var| var.readonly) {
             return Err(Refused::read_only());
         }
@@ -931,7 +941,7 @@ pub(crate) fn report_line(line: usize, message: impl Display) {
 }
 
 fn write_report((line, column): (usize, usize), message: impl Display) {
-    if !json_error("exec", (line, column), "", 0, &message) {
+    if !policy::is_denied() && !json_error("exec", (line, column), "", 0, &message) {
         // A diagnostic that can not be written has nowhere else to go.
         drop(writeln!(io::stderr(), "psh: line {line}: {message}"));
     }

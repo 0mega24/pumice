@@ -28,7 +28,7 @@ use std::path::{Path, PathBuf};
 use crate::arith::Number;
 use crate::exec::{exec_external, program, program_at, run_program, unguarded};
 use crate::shell::{Exec, Flow, Shell, report};
-use crate::{arith, script, sys};
+use crate::{arith, policy, script, sys};
 use vars::Attribute;
 
 /// A built-in utility. The special built-ins (XCU 2.15) come first: the command search finds them
@@ -235,6 +235,9 @@ impl Builtin {
         } else {
             argv
         };
+        if policy::builtin(sh, src, offset, self, argv) {
+            return Ok(1);
+        }
         let operands = argv.get(1..).unwrap_or_default();
         // `.`, `exec` and `let` accept `--` (XBD 12.2); exit, return and shift do not, as in dash, and
         // eval only outside posix mode (bash).

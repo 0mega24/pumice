@@ -42,6 +42,9 @@ Rules in every profile:
 - `SSH_ORIGINAL_COMMAND` is parsed by `psh-syntax` as plain words only (no expansion), then checked against
   `commands`.
 
+The shell refuses a construct at the point where it would run, so in code from every source: the construct does not run, its command has
+status 1 and one line says what is not allowed, and the shell goes on with the next command, as for a command that is not found.
+
 Layers, set for each profile:
 
 - `landlock`: `off`, `best-effort` or `required`. The file system access is limited to `paths`. Child
