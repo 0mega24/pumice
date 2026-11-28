@@ -151,11 +151,11 @@ pub(crate) fn process(
     op: RedirectOp,
     program: (&Program, Option<&str>),
 ) -> Result<Vec<u8>, Flow> {
-    if sh.options.posix {
-        report(src, offset, "process substitution is off in posix mode");
+    if policy::deny(sh, "process substitution") {
         return Err(Flow::Fatal(2));
     }
-    if policy::deny(sh, "process substitution") {
+    if sh.options.posix {
+        report(src, offset, "process substitution is off in posix mode");
         return Err(Flow::Fatal(2));
     }
     let (read, write) = sys::pipe().or_else(|err| fail(src, offset, "pipe", &err))?;

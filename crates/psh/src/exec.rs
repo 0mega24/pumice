@@ -333,14 +333,15 @@ fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
         Command::Compound(compound) => run_compound(sh, src, compound),
         Command::Function(definition) => {
             let name = definition.name.as_bytes();
+            let start = definition.span.start;
+            if policy::forbid(sh, src, start, "a function definition") {
+                return Ok(1);
+            }
             if sh.options.posix && (definition.keyword || !is_name(name)) {
                 report(src, definition.span.start, "this function definition is off in posix mode");
                 return Err(Flow::Fatal(2));
             }
-            let start = definition.span.start;
-            if guard::definition(sh, src, definition)
-                || policy::forbid(sh, src, start, "a function definition")
-            {
+            if guard::definition(sh, src, definition) {
                 return Ok(1);
             }
             // dash rejects these names when it parses the definition.

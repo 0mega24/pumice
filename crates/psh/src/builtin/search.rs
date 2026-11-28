@@ -38,14 +38,15 @@ enum Found {
 pub(super) fn hash(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
     if let [flag, path, names @ ..] = args
         && flag == b"-p"
-        && !sh.options.posix
     {
         if policy::forbid(sh, src, offset, "hash -p") {
             return 1;
         }
-        let path = PathBuf::from(OsStr::from_bytes(path));
-        sh.hash.extend(names.iter().map(|name| (name.clone(), path.clone())));
-        return 0;
+        if !sh.options.posix {
+            let path = PathBuf::from(OsStr::from_bytes(path));
+            sh.hash.extend(names.iter().map(|name| (name.clone(), path.clone())));
+            return 0;
+        }
     }
     let valid: &[u8] = if sh.options.posix { b"r" } else { b"rd" };
     let Some((letters, names)) = options(src, offset, "hash", args, valid) else {

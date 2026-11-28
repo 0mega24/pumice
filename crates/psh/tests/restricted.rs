@@ -105,14 +105,23 @@ fn forbidden() {
     // The other variables that name a file or code.
     let names = "SHELL BASH_ENV HOME XDG_CONFIG_HOME XDG_DATA_HOME FPATH PROMPT_COMMAND FCEDIT \
         VISUAL EDITOR";
-    let others = names.split_whitespace().map(|n| (format!("a change of {n}"), format!("{n}=x")));
+    let others =
+        names.split_whitespace().map(|n| (None, format!("a change of {n}"), format!("{n}=x")));
+    // Posix mode has its own error for each of these. The refusal comes first.
+    let posix = [
+        ("a function definition", "function f { :; }"),
+        ("process substitution", "echo <(touch marker)"),
+        ("hash -p", "hash -p /bin/true t"),
+    ];
+    let posix = posix.map(|(what, s)| (Some("--posix"), what.into(), s.into()));
     let rows =
-        rows.iter().flat_map(|(what, all)| all.iter().map(|s| ((*what).into(), (*s).into())));
+        rows.iter().flat_map(|(what, all)| all.iter().map(|s| (None, (*what).into(), (*s).into())));
     let mut wrong = Vec::new();
-    for (what, script) in rows.chain(others) {
+    for (mode, what, script) in rows.chain(others).chain(posix) {
         let dir = folder(PATHS);
         let mut command = Command::new(PSH);
-        command.arg0("rpsh").args(["-c", &format!("{script}\necho s=$?")]).current_dir(&dir.0);
+        command.arg0("rpsh").args(mode).args(["-c", &format!("{script}\necho s=$?")]);
+        command.current_dir(&dir.0);
         command.env("HOME", &dir.0).env("PSH_TEST_POLICY_ROOT", &dir.0);
         let out = common::run_with(&mut command);
         // The one line of the refusal.
@@ -120,7 +129,7 @@ fn forbidden() {
         let refused = err.lines().count() == 1 && err.starts_with(&line);
         let ran = stdout(&out) != "s=1\n" || dir.0.join("marker").exists();
         if ran || !refused || !err.ends_with(" is not allowed\n") {
-            wrong.push(format!("{script:?}: {:?} {:?}", stdout(&out), stderr(&out)));
+            wrong.push(format!("{mode:?} {script:?}: {:?} {:?}", stdout(&out), stderr(&out)));
         }
     }
     assert!(wrong.is_empty(), "not refused:\n{}", wrong.join("\n"));
