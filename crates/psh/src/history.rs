@@ -48,7 +48,9 @@ impl History {
     /// Opens the history file of `$XDG_DATA_HOME/pumice/history`, `~/.local/share` by default,
     /// and keeps its last `HISTSIZE` entries.
     pub(crate) fn open(sh: &Shell) -> Self {
-        let dir = sh.xdg_dir(b"XDG_DATA_HOME", ".local/share").map(|data| data.join("pumice"));
+        // Restricted mode has no history file.
+        let data = sh.xdg_dir(b"XDG_DATA_HOME", ".local/share").filter(|_| !sh.options.restricted);
+        let dir = data.map(|data| data.join("pumice"));
         let ready = dir
             .as_ref()
             .is_some_and(|dir| DirBuilder::new().recursive(true).mode(0o700).create(dir).is_ok());

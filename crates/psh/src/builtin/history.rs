@@ -5,6 +5,10 @@ use crate::history::import;
 use crate::shell::{Shell, report};
 
 pub(super) fn history(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
+    if sh.options.restricted {
+        report(src, offset, "history: off in restricted mode");
+        return 2;
+    }
     let result = match args.split_first() {
         Some((sub, rest)) if sub == b"import" => import(sh, rest),
         _ => Err("usage: history import zsh|bash|fish [file]".into()),

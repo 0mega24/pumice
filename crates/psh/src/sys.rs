@@ -25,8 +25,8 @@ pub(crate) use nix::sys::termios::Termios;
 use nix::sys::termios::{SetArg, tcgetattr, tcsetattr};
 use nix::sys::wait::{WaitPidFlag, WaitStatus, waitpid};
 use nix::unistd::{
-    AccessFlags, ForkResult, Pid, User, access, execve, fork, getpgrp, isatty, pipe2, read,
-    setpgid, tcgetpgrp, tcsetpgrp, write,
+    AccessFlags, ForkResult, Group as UserGroup, Pid, User, access, execve, fork, getgrouplist,
+    getpgrp, isatty, pipe2, read, setpgid, tcgetpgrp, tcsetpgrp, write,
 };
 
 #[derive(Debug)]
@@ -1070,6 +1070,19 @@ pub(crate) fn user() -> (String, bool) {
     let euid = nix::unistd::geteuid();
     let name = User::from_uid(euid).ok().flatten().map(|user| user.name);
     (name.unwrap_or_default(), euid.is_root())
+}
+
+/// The name of the real user and the names of its groups, from the user database; none for a user
+/// that it does not have.
+pub(crate) fn real_user() -> io::Result<(Option<String>, Vec<String>)> {
+    let Some(user) = User::from_uid(nix::unistd::getuid())? else {
+        return Ok((None, Vec::new()));
+    };
+    let mut groups = Vec::new();
+    for id in getgrouplist(&CString::new(user.name.as_str())?, user.gid)? {
+        groups.extend(UserGroup::from_gid(id)?.map(|group| group.name));
+    }
+    Ok((Some(user.name), groups))
 }
 
 /// The name of the host.

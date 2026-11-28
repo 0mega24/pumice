@@ -10,6 +10,7 @@ examine_globs = [
     "crates/psh/src/glob.rs",
     "crates/psh/src/redir.rs",
     "crates/psh/src/sys.rs",
+    "crates/psh/src/policy.rs",
 ]
 
 # Lints at deny level would make mutants unviable (a mutant often leaves an unused item).

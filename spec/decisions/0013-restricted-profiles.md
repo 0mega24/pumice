@@ -1,6 +1,6 @@
 # 0013: Restricted profiles
 
-Status: accepted, 2026-11-15
+Status: accepted, 2026-11-15. Changed 2026-11-27: the file order, the checks, the `match` keys and the defaults are in 0041.
 
 ## Context
 
