@@ -57,8 +57,8 @@ exists and passes. Workers replace `-` with the test path.
 | M5 | Limits: run timeout, command timeout, output cap, rlimits | `crates/psh/tests/cli.rs` `limits_end_a_run_or_a_command` (`--timeout`, `--cmd-timeout` with `SIGKILL` after 2 s, signals, trace lines, `--rlimit`, the option errors; `--max-output`: the cut, its marker and JSON line, status 141, output that is not counted, both timeouts, the trace, a reader that stalls, ends or fails) |
 | M5 | Footgun guard: a refusal for each rule, the override, the modes | `crates/psh/tests/cli.rs` `footgun_guard` (`fork-bomb`, `rm-root`, `chmod-root`, `block-device` under `--agent` with the JSON line; `unguarded`, `set +o guard`, `set -o guard`, `--posix`, plain `-c`; an interactive shell) |
 | M5 | `--clean-env` and `--env` | `crates/psh/tests/cli.rs`: `startup_variables` (the four kept names, `--env` set and not set), `invocation` (`--env` without `--clean-env` or without a name) |
-| M5 | Restricted: policy file ownership checks | - |
-| M5 | Restricted: profile selection order | - |
+| M5 | Restricted: policy file ownership checks | `crates/psh/tests/restricted.rs` `policy` (group or other write bits on a file and on both folders, symbolic links, not a file or folder, no file, TOML and schema errors, the JSON line), `release_build_ignores_the_test_root`; `crates/psh/src/policy/tests.rs` (the owner, on a file of root) |
+| M5 | Restricted: profile selection order | `crates/psh/tests/restricted.rs` `policy` (`--profile`, `rpsh-NAME`, `match` and each of its keys, file order, no match; the mode triggers, `interactive = false`, `set +r`), `interactive_shell_reads_and_writes_no_user_file` |
 | M5 | Restricted: each forbidden action is refused | - |
 | M5 | Restricted: `SSH_ORIGINAL_COMMAND` checked as plain words | - |
 | M5 | Restricted: Landlock, seccomp, network and private tmp layers | - |
