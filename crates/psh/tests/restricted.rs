@@ -13,6 +13,7 @@ use std::process::Command;
 const BOTH: &str = "profile.a.interactive=true\nprofile.any={match={},interactive=true}";
 
 /// A profile that reads in `in` and writes in `out`; each has a link to `deny`.
+#[cfg(debug_assertions)]
 const PATHS: &str = "$ mkdir in out deny; echo data >in/data; >out/f; echo 'touch marker' >s; \
     ln -s ../deny in/link; ln -s ../deny out/link; ln -s ../marker out/dangling; echo \"profile.p=\
     {match={},paths={read=['$PWD/in'],write=['$PWD/out']}}\" >restricted.toml";
