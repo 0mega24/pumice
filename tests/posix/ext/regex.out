@@ -40,3 +40,5 @@ declare -ai BASH_REMATCH=([0]="v=7" [1]="v=7")
 0
 0
 0
+1
+0

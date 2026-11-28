@@ -143,6 +143,7 @@ fn extended_cases() {
         ("?(a|*(b", "x(a|yy(b", Some(8)),
         ("@(a\\|b\\))", "a|b)", Some(4)),
         ("\\@(a)", "@(a)", Some(4)),
+        ("?(*)x", "x", Some(1)),
     ] {
         let got = Pattern::test(&field(pattern));
         assert_eq!(got.longest(text.as_bytes()), want, "pattern {pattern:?} on text {text:?}");
