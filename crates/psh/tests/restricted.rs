@@ -132,8 +132,8 @@ fn allowed() {
     let rows: &[Row] = &[
         (PATHS, "rpsh -c echo ok 2>&1; cat <<E <&0\nhere\nE", 0, "ok\nhere"),
         (PATHS, "rpsh -c cat <in/data >out/a; echo b >>out/a; echo <>out/a; echo ok", 0, "ok"),
-        (PATHS, "rpsh -c cd in; read x <data; pushd . >&2; echo $x ${PWD##*/}", 0, "data in"),
-        (PATHS, "rpsh -c y=2; unset x; trap - INT; trap '' INT; alias ll; echo $y", 0, "2"),
+        (PATHS, "rpsh -c cd in; read x <data; y=$x; pushd . >&2; echo $y ${PWD##*/}", 0, "data in"),
+        ("", "rpsh -c unset x; trap '' 2; trap - 2; echo; alias ll", 1, "\npsh: line 1: alias: ll"),
         (PATHS, "rpsh --trace-fd 2 -c export PATH=x", 1, r#""status":1"#),
         ("", "rpsh --trace marker -c :", 1, "psh: restricted: --trace is not allowed"),
         ("", "psh --trace marker --restricted -c :", 1, "restricted: --trace is not allowed"),
