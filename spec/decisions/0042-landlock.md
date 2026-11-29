@@ -34,7 +34,7 @@ left out. What is not given here is refused.
 |---|---|
 | Each of `paths.read` | Execute files, read files, list folders. |
 | Each of `paths.write` | All rights: those of `read`, and write, truncate, make, remove, rename and link, `ioctl` on a device (ABI 5), connect to a socket file (ABI 9). |
-| The file of each `commands` line, links resolved | Execute and read that file. A `path` that is a folder gives nothing. |
+| The file of each `commands` line, links resolved | Execute and read that file. A `path` that is not a regular file gives nothing. |
 | The socket of syslog | Connect to it (ABI 9), so that the log of each command goes on. |
 
 - A path that can not be opened, such as one that does not exist, gives nothing.

@@ -13,8 +13,8 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
 use landlock::{
-    ABI, Access as _, AccessFs, LandlockStatus, Ruleset, RulesetAttr as _, RulesetCreatedAttr as _,
-    RulesetError, path_beneath_rules,
+    ABI, Access as _, AccessFs, LandlockStatus, PathBeneath, Ruleset, RulesetAttr as _,
+    RulesetCreatedAttr as _, RulesetError, make_bitflags, path_beneath_rules,
 };
 use nix::fcntl::OFlag;
 use psh_syntax::{Redirect, RedirectKind, RedirectOp, Span, TokenKind};
@@ -415,16 +415,23 @@ impl Profile {
     fn restrict(&self) -> Result<LandlockStatus, RulesetError> {
         // The highest ABI that the crate knows. A kernel leaves out the rights that it lacks.
         let all = AccessFs::from_all(ABI::V10);
-        // A folder as the path of a command would open all that it holds.
-        let programs = self.commands.iter().map(|(path, _)| path).filter(|path| !path.is_dir());
-        let read = self.read.iter().chain(programs);
+        // One open for each command, so that the file that is checked is the one that gets the
+        // rule: a link can change between two opens, and a folder would open all that it holds.
+        let programs = self.commands.iter().filter_map(|(path, _)| {
+            let path_only = OFlag::O_PATH.bits();
+            let file = OpenOptions::new().read(true).custom_flags(path_only).open(path).ok()?;
+            let rights = make_bitflags!(AccessFs::{Execute | ReadFile});
+            let regular = file.metadata().ok()?.is_file();
+            regular.then(|| Ok::<_, RulesetError>(PathBeneath::new(file, rights)))
+        });
         // shortcut: the rule is for the socket that exists now. With ABI 9, a shell that runs when
         // syslog makes a new one loses its later lines; a socket opened before the layer and
         // kept open is the way out.
         let status = Ruleset::default()
             .handle_access(all)?
             .create()?
-            .add_rules(path_beneath_rules(read, AccessFs::from_read(ABI::V10)))?
+            .add_rules(path_beneath_rules(&self.read, AccessFs::from_read(ABI::V10)))?
+            .add_rules(programs)?
             .add_rules(path_beneath_rules(&self.write, all))?
             .add_rules(path_beneath_rules([&self.log.0], AccessFs::ResolveUnix))?
             .restrict_self()?;

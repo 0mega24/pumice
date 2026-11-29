@@ -35,13 +35,13 @@ const TOOL: &str = "$ mkdir bin; printf '#!/bin/sh\\necho ran \"$@\"\\n' >bin/to
 
 /// `p` reads in `in` and the libraries and writes in `out`; `off` and `best` differ in the layer
 /// only. It permits `cat`, `touch` and `tool`, which is in no listed folder; the `sh` that runs it
-/// is in one. A command line that names a folder opens nothing.
+/// is in one. A command line that names a folder or a device opens nothing.
 #[cfg(debug_assertions)]
 const LAYER: &str = "$ mkdir in out; echo data >in/data; echo hidden >deny; ln -s ../deny in/link; \
     echo 'echo ran' >s; printf '#!%s\\necho ran\\n' $(command -v sh) >tool; chmod 755 tool; \
     c=\"match={},env={set={PATH='$PATH'}},paths={read=['/nix/store','$PWD/in'],\
     write=['$PWD/out']},commands=[{path='$(command -v cat)',args=['*']},\
-    {path='$(command -v touch)',args=['*']},{path='$PWD/tool'},{path='$PWD'}]\"; \
+    {path='$(command -v touch)',args=['*']},{path='$PWD/tool'},{path='$PWD'},{path='/dev/null'}]\"; \
     echo \"profile.p={$c,layers={landlock='required'}}\nprofile.off={$c,layers={landlock='off'}}\n\
     profile.best={$c,layers={landlock='best-effort'}}\" >restricted.toml";
 
@@ -345,6 +345,8 @@ fn landlock() {
     let rows: &[Row] = &[
         (LAYER, "rpsh -c cat in/data", 0, "data"),
         (LAYER, "rpsh -c cat deny", 1, NO),
+        // Only the regular file of a command gets a rule.
+        (LAYER, "rpsh -c cat /dev/null", 1, NO),
         (LAYER, "rpsh -c cat in/link", 1, NO),
         (LAYER, "rpsh -c touch marker", 1, NO),
         (LAYER, "rpsh -c touch out/x; cat out/x && echo wrote", 0, "wrote"),
