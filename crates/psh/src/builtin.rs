@@ -26,7 +26,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use crate::arith::Number;
-use crate::exec::{exec_external, program, program_at, run_program, unguarded};
+use crate::exec::{exec_external, program, run_found, unguarded};
 use crate::shell::{Exec, Flow, Shell, report};
 use crate::{arith, policy, script, sys};
 use vars::Attribute;
@@ -557,13 +557,9 @@ fn command(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     if sh.commands.contains(name) {
         return crate::lua::command(sh, name, args.get(1..).unwrap_or_default());
     }
-    let program = if default_path {
-        let path = search::default_search(sh, name);
-        program_at(sh, args, path)
-    } else {
-        program(sh, args)
-    };
-    Ok(run_program(sh, src, offset, &program, &[], false))
+    let path =
+        if default_path { search::default_search(sh, name) } else { crate::exec::search(sh, name) };
+    Ok(run_found(sh, src, offset, args, path, &[], false))
 }
 
 /// `break [n]` and `continue [n]`: `flow` for `n` loops, cut to the loop depth. Outside a loop

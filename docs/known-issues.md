@@ -2,7 +2,8 @@
 
 Gotchas and open problems. Remove an entry when it is fixed.
 
-- Restricted mode (`--restricted`, `rpsh`) selects a profile but does not enforce it: it limits nothing, so it is not safe to use.
+- Restricted mode (`--restricted`, `rpsh`) has no kernel layers yet (Landlock, seccomp and namespaces come in R3). Until then a
+  permitted program has all the rights of the user, also to run other programs.
 - The name `psh` is also used by the Perl Shell (Debian/Ubuntu package `psh`). Distro packages can collide.
   See spec/decisions/0005.
 - `a |> b` is valid POSIX today (pipe into an empty command that creates file `b`). `--posix` must turn off

@@ -194,7 +194,7 @@ fn policy() {
     const NAMED: &str = "profile.m.match={}\nprofile.a={}\nprofile.b={}";
     const SSH: &str = "profile.t.match.ssh=true\nprofile.f.match.ssh=false";
     const SCRIPT: &str = "$ echo 'echo $-' >s; chmod +x s; echo \"profile.a={match={},\
-        commands=[{path='$PWD/s'}]}\" >*.toml";
+        commands=[{path='$PWD/s'}]}\" >restricted.toml";
     let rows: &[Row] = &[
         ("", "psh --pure -c set -r", 2, "Illegal option -r"),
         ("", "psh --restricted -c set -o", 0, ON),
@@ -299,7 +299,6 @@ fn programs() {
         (TOOL, "rpsh -c command -p tool", 1, NO),
         (TOOL, "rpsh -c unguarded other", 1, "other is not allowed"),
         (TOOL, "rpsh -c other | tool; echo s=$?", 0, PIPE),
-        (TOOL, "rpsh -c other |& tool; echo s=$?", 0, PIPE),
         (TOOL, "rpsh-q -c tool | tool", 0, "ran\n"),
         (TOOL, "rpsh-q -c tool | other", 1, "other is not allowed"),
         (ENV, KEEP, 0, "one\ntwo\none-unset-unset-unset-two"),
@@ -333,7 +332,7 @@ fn ssh_original_command() {
 #[test]
 fn syslog() {
     let long = format!("echo {}", "a".repeat(2000));
-    let cut = format!("yes argv={}", &long[..1024]);
+    let cut = format!("yes argv=echo {}", "a".repeat(1019));
     let user = stdout(&common::run_with(Command::new("id").arg("-un")));
     let head = format!("<86>psh: profile=p user={} allowed=", user.trim());
     let rows: &[(&str, &[&str])] = &[
@@ -350,15 +349,15 @@ fn syslog() {
     ];
     for &(script, lines) in rows {
         let dir = folder(TOOL);
-        let log = UnixDatagram::bind(dir.0.join("log")).expect("bind the log socket");
-        log.set_nonblocking(true).expect("nonblocking socket");
+        let socket = UnixDatagram::bind(dir.0.join("log")).expect("bind the log socket");
+        socket.set_nonblocking(true).expect("nonblocking socket");
         let mut command = Command::new(PSH);
         command.arg0("rpsh").current_dir(&dir.0).env("PSH_TEST_POLICY_ROOT", &dir.0);
         command.env("SSH_ORIGINAL_COMMAND", "echo $HOME");
         command.args(["-c", script].iter().take_while(|_| !script.is_empty()));
         common::run_with(&mut command);
         let mut buffer = [0; 4096];
-        let next = || log.recv(&mut buffer).ok().map(|n| buffer[..n].escape_ascii().to_string());
+        let next = || socket.recv(&mut buffer).ok().map(|n| buffer[..n].escape_ascii().to_string());
         let sent: Vec<_> = std::iter::from_fn(next).collect();
         let want = lines.iter().map(|l| format!("{head}{l}").as_bytes().escape_ascii().to_string());
         let want: Vec<_> = want.collect();

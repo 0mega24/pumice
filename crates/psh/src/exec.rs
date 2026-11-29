@@ -180,6 +180,7 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> E
     let mut source = pipeline.commands.last();
     let result = with_errexit_ignored(sh, ignored, |sh| match pipeline.commands.as_slice() {
         [command] => run_command(sh, src, command),
+        _ if policy::pipeline(sh, src, pipeline.span) => Ok(1),
         commands => run_children(sh, src, commands, &mut source),
     });
     // The names of process substitutions end with their command.
@@ -849,6 +850,14 @@ fn run_named(
     if !sh.functions.contains_key(name) && guard::command(sh, src, offset, &argv) {
         return Ok(1);
     }
+    // Before the redirections and the assignments of the command, so that none of them is made.
+    if sh.options.restricted
+        && (redir::refused(sh, src, &redirects)
+            || assignments.iter().any(|one| policy::variable(sh, one.name.as_bytes())))
+    {
+        policy::log(false, &argv);
+        return Ok(1);
+    }
     let builtin = Builtin::find_in(sh, name);
     if let Some(builtin) = builtin.filter(|builtin| builtin.is_special()) {
         // The assignments before a special built-in stay in the shell (XCU 2.9.1.1), and a
@@ -894,12 +903,12 @@ fn run_named(
     }
     let saved = assign_temporary(sh, src, assignments)?;
     trace(sh, src, assignments, &argv);
-    let program = program(sh, &argv);
-    let result = if auto_cd(sh, &argv, &program) {
+    let path = search(sh, name);
+    let result = if auto_cd(sh, &argv, path.as_deref()) {
         let cd = [b"cd".to_vec(), b"--".to_vec(), name.clone()];
         redir::with_saved(sh, src, &redirects, false, |sh| Builtin::Cd.run(sh, src, offset, &cd))
     } else {
-        Ok(run_program(sh, src, offset, &program, &redirects, last))
+        Ok(run_found(sh, src, offset, &argv, path, &redirects, last))
     };
     restore(sh, saved);
     result
@@ -927,12 +936,12 @@ pub(crate) fn unguarded(
 }
 
 /// `AUTO_CD`: a line of one word that names no command and is a folder (before `not_found`).
-fn auto_cd(sh: &Shell, argv: &[Vec<u8>], program: &Program) -> bool {
+fn auto_cd(sh: &Shell, argv: &[Vec<u8>], path: Option<&Path>) -> bool {
     let [name] = argv else { return false };
     sh.options.autocd
         && !sh.options.posix
         && sh.options.interactive
-        && (program.path.is_none() || name.contains(&b'/'))
+        && (path.is_none() || name.contains(&b'/'))
         && Path::new(OsStr::from_bytes(name)).is_dir()
 }
 
@@ -1121,11 +1130,31 @@ pub(crate) fn expand_var(sh: &mut Shell, name: &[u8]) -> Vec<u8> {
     value
 }
 
+/// Runs the program that the command search found at `path` for the command `argv`, like
+/// [`run_program`], when restricted mode permits it.
+pub(crate) fn run_found(
+    sh: &mut Shell,
+    src: &str,
+    offset: usize,
+    argv: &[Vec<u8>],
+    path: Option<PathBuf>,
+    redirects: &[redir::Expanded<'_>],
+    replace: bool,
+) -> u8 {
+    match policy::program(sh, src, offset, argv, path) {
+        Ok(path) => {
+            let program = program_at(sh, argv, path);
+            run_program(sh, src, offset, &program, redirects, replace)
+        }
+        Err(status) => status,
+    }
+}
+
 /// Runs `program` in a child with the redirections `redirects`, and waits for it. Gives its exit
 /// status. With `replace` the shell is a child shell that ends with this command, so the program
 /// replaces it and no second process is made; this returns only when the exec fails.
 #[expect(clippy::too_many_lines, reason = "one program from its fork to its status")]
-pub(crate) fn run_program(
+fn run_program(
     sh: &mut Shell,
     src: &str,
     offset: usize,
