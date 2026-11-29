@@ -1,0 +1,969 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> repo=$PWD && d=$(mktemp -d) && cd "$d" && chmod 755 . && export PSH
+_TEST_POLICY_ROOT=$d PATH="$repo/target/debug:$PATH"
+> printf '#!/bin/sh\necho "hello $*"\n' >greet && chmod 755 greet
+> printf '%s\n' '[profile.ops]' 'interactive = true' "commands = [{ p
+ath = \"$d/greet\", args = [\"to\", \"*\"] }]" "env = { set = { PATH
+= \"$d\" } }" >restricted.toml && chmod 644 restricted.toml && clear
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> greet to you; echo $
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> greet to you; echo $?
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> greet to you; echo $?
+hello to you
+0
+psh>
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> greet to you; echo $?
+hello to you
+0
+psh>
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> greet to you; echo $?
+hello to you
+0
+psh> greet from me; echo $?
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> greet to you; echo $?
+hello to you
+0
+psh> greet from me; echo $?
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> greet to you; echo $?
+hello to you
+0
+psh> greet from me; echo $?
+psh: restricted: greet is not allowed
+1
+psh>
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> greet to you; echo $?
+hello to you
+0
+psh> greet from me; echo $?
+psh: restricted: greet is not allowed
+1
+psh>
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> greet to you; echo $?
+hello to you
+0
+psh> greet from me; echo $?
+psh: restricted: greet is not allowed
+1
+psh> id; echo $?
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> greet to you; echo $?
+hello to you
+0
+psh> greet from me; echo $?
+psh: restricted: greet is not allowed
+1
+psh> id; echo $?
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> greet to you; echo $?
+hello to you
+0
+psh> greet from me; echo $?
+psh: restricted: greet is not allowed
+1
+psh> id; echo $?
+psh: restricted: id is not allowed
+1
+psh>
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> greet to you; echo $?
+hello to you
+0
+psh> greet from me; echo $?
+psh: restricted: greet is not allowed
+1
+psh> id; echo $?
+psh: restricted: id is not allowed
+1
+psh>
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> greet to you; echo $?
+hello to you
+0
+psh> greet from me; echo $?
+psh: restricted: greet is not allowed
+1
+psh> id; echo $?
+psh: restricted: id is not allowed
+1
+psh> greet to you | greet to me; echo $?
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> greet to you; echo $?
+hello to you
+0
+psh> greet from me; echo $?
+psh: restricted: greet is not allowed
+1
+psh> id; echo $?
+psh: restricted: id is not allowed
+1
+psh> greet to you | greet to me; echo $?
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> greet to you; echo $?
+hello to you
+0
+psh> greet from me; echo $?
+psh: restricted: greet is not allowed
+1
+psh> id; echo $?
+psh: restricted: id is not allowed
+1
+psh> greet to you | greet to me; echo $?
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> greet to you; echo $?
+hello to you
+0
+psh> greet from me; echo $?
+psh: restricted: greet is not allowed
+1
+psh> id; echo $?
+psh: restricted: id is not allowed
+1
+psh> greet to you | greet to me; echo $?
+psh: restricted: a pipeline is not allowed
+1
+psh>
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> greet to you; echo $?
+hello to you
+0
+psh> greet from me; echo $?
+psh: restricted: greet is not allowed
+1
+psh> id; echo $?
+psh: restricted: id is not allowed
+1
+psh> greet to you | greet to me; echo $?
+psh: restricted: a pipeline is not allowed
+1
+psh>
+>
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/tmp/tmp.5ygGORCJKZ/greet", args = ["to", "*"]
+}]
+env = { set = { PATH = "/tmp/tmp.5ygGORCJKZ" } }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> greet to you; echo $?
+hello to you
+0
+psh> greet from me; echo $?
+psh: restricted: greet is not allowed
+1
+psh> id; echo $?
+psh: restricted: id is not allowed
+1
+psh> greet to you | greet to me; echo $?
+psh: restricted: a pipeline is not allowed
+1
+psh>
+>
+────────────────────────────────────────────────────────────────────────────────
