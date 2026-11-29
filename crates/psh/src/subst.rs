@@ -17,10 +17,10 @@ use crate::builtin::trap;
 use crate::exec::{RUN_END, is_lone_list, run_list};
 use crate::expand::expand_single;
 use crate::field::Field;
-use crate::redir;
 use crate::script::run_text;
 use crate::shell::{Flow, Shell, report};
 use crate::sys::{self, Group, Waited};
+use crate::{policy, redir};
 
 /// Runs `program` in a child with its standard output on a pipe and gives that output without
 /// its trailing newlines. `src` is the text that the spans of `program` point into. The status
@@ -32,6 +32,9 @@ pub(crate) fn output(
     offset: usize,
     (program, again): (&Program, Option<&str>),
 ) -> Result<Vec<u8>, Flow> {
+    if policy::deny(sh, "command substitution") {
+        return Err(Flow::Fatal(2));
+    }
     let word = lone_input(program).filter(|_| !sh.options.posix);
     let name = word.map(|word| expand_single(sh, src, word)).transpose()?.map(Field::into_bytes);
     // A regular file is read here, with no fork. Another kind can block: a child opens it, so that
@@ -148,6 +151,9 @@ pub(crate) fn process(
     op: RedirectOp,
     program: (&Program, Option<&str>),
 ) -> Result<Vec<u8>, Flow> {
+    if policy::deny(sh, "process substitution") {
+        return Err(Flow::Fatal(2));
+    }
     if sh.options.posix {
         report(src, offset, "process substitution is off in posix mode");
         return Err(Flow::Fatal(2));
@@ -171,6 +177,9 @@ pub(crate) fn process(
 /// `--timeout`). A SIGINT that the shell has not handled kills the group, also the processes that
 /// ignore it, and ends the wait.
 pub(crate) fn helper(sh: &mut Shell, code: String) -> io::Result<Vec<u8>> {
+    if policy::deny(sh, "a command string") {
+        return Ok(Vec::new());
+    }
     let (read, write) = sys::pipe()?;
     let read_raw = read.as_raw_fd();
     // With `--timeout` the child stays in the group of the run, which the end of the run reaches.

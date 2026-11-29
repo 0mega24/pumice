@@ -30,7 +30,7 @@ use crate::shell::{
     Exec, Flow, Frame, Function, Key, Saved, Shell, Value, child_status, is_name, json_exit,
     position, report, report_limit, report_timeout,
 };
-use crate::{arith, array, brace, guard, lua, redir, script, sys};
+use crate::{arith, array, brace, guard, lua, policy, redir, script, sys};
 
 /// The trace of `--trace` or `--trace-fd` (0012). A global, so that a script with no `#!` that the
 /// shell runs itself writes its lines too, and so that the exec path can write them.
@@ -328,11 +328,15 @@ fn run_children<'a>(
 }
 
 fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
-    match command {
+    let result = match command {
         Command::Simple(simple) => run_simple(sh, src, simple),
         Command::Compound(compound) => run_compound(sh, src, compound),
         Command::Function(definition) => {
             let name = definition.name.as_bytes();
+            let start = definition.span.start;
+            if policy::forbid(sh, src, start, "a function definition") {
+                return Ok(1);
+            }
             if sh.options.posix && (definition.keyword || !is_name(name)) {
                 report(src, definition.span.start, "this function definition is off in posix mode");
                 return Err(Flow::Fatal(2));
@@ -363,7 +367,8 @@ fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
             drop(sh.functions.insert(name.to_vec(), Rc::new(function)));
             Ok(0)
         }
-    }
+    };
+    policy::settle(src, command.span().start, result)
 }
 
 /// With `set -h`, looks up the programs that `body` names with a literal word when the function is
@@ -459,6 +464,11 @@ pub(crate) fn call(sh: &mut Shell, function: &Function, args: &[Vec<u8>]) -> Exe
 /// Runs a compound command (XCU 2.9.4).
 fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
     let offset = compound.span.start;
+    if matches!(compound.kind, CompoundKind::Subshell(_))
+        && policy::forbid(sh, src, offset, "a subshell")
+    {
+        return Ok(1);
+    }
     let redirects: Vec<&Redirect> = compound.redirects.iter().collect();
     let redirects = redir::expand(sh, src, &redirects)?;
     match &compound.kind {
@@ -724,7 +734,11 @@ fn run_nameless(
     if !redirects.is_empty() {
         let child = || {
             trap::in_child(sh, |sh| {
-                let expanded = redir::expand(sh, src, redirects)?;
+                // No command of this child ends here, so a refusal gets its line here.
+                let expanded = match redir::expand(sh, src, redirects) {
+                    Ok(expanded) => expanded,
+                    Err(flow) => return policy::settle(src, offset, Err(flow)),
+                };
                 if let Err(result) = redir::apply(sh, src, &expanded, false) {
                     return result;
                 }
@@ -794,7 +808,8 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     let offset = simple.span.start;
     open_line(sh, &argv);
     let rest = (&assignments[..], &redirects[..]);
-    let result = run_named(sh, src, offset, argv, arrays, rest, last);
+    // Settled here too, so that the trace line has the status.
+    let result = policy::settle(src, offset, run_named(sh, src, offset, argv, arrays, rest, last));
     end_line(src, offset, Some(child_status(result)));
     result
 }
@@ -839,7 +854,8 @@ fn run_named(
         // The assignments before a special built-in stay in the shell (XCU 2.9.1.1), and a
         // redirection error ends the shell. With `exec` the redirections stay in the shell, and
         // the assignments go to the new program.
-        if builtin == Builtin::Exec {
+        // A refused `exec` keeps no redirection.
+        if builtin == Builtin::Exec && !sh.options.restricted {
             drop(assign_temporary(sh, src, assignments)?);
             trace(sh, src, assignments, &argv);
             if let Err(result) = redir::apply(sh, src, &redirects, !plain_exec) {
@@ -1099,6 +1115,8 @@ pub(crate) fn expand_var(sh: &mut Shell, name: &[u8]) -> Vec<u8> {
     };
     let trace = std::mem::replace(&mut sh.options.xtrace, false);
     let value = expand_body(sh, &text, &word.parts).unwrap_or_default();
+    // A prompt is no command: its refusal gets its line here.
+    let _status = policy::settle(&text, 0, Ok(0));
     sh.options.xtrace = trace;
     value
 }

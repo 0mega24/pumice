@@ -141,3 +141,4 @@ The orchestrator adds a row after each worker job.
 | 2026-11-27 | PR 68 review | Codex sol medium | 3 findings, all inferred; 2 real (1 reproduced), 1 the accepted budget | - |
 | 2026-11-27 | 0072 pure script, dev-02 | Claude Sonnet medium | accepted: +3 Rust in budget, clear red and green | 1 |
 | 2026-11-28 | 0073 mutants timeout and jail, dev-02 | Claude Sonnet medium | accepted: found the PID collision in the jail, full audit, honest corrections; gate failed twice on its own lint and comment words | 2 |
+| 2026-11-28 | 0074 restricted forbidden, dev-02 | Claude Sonnet medium | accepted: thorough red table, stopped on the release test error as told; one medium review fix | 2 |

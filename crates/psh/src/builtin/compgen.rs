@@ -18,7 +18,7 @@ use crate::param::quote_for_input;
 use crate::pattern::Pattern;
 use crate::redir::capture;
 use crate::shell::{DEFAULT_IFS, Exec, Flow, Key, Options, Shell, Value, report};
-use crate::{subst, sys};
+use crate::{policy, subst, sys};
 
 /// The names of `-o`, in the order that bash writes them.
 const OPTIONS: [&str; 8] =
@@ -573,6 +573,8 @@ fn quietly(sh: &mut Shell, spec: &Spec, request: &Request) -> Result<(Found, Nam
         Ok(0)
     });
     sh.errexit_ignored = errexit;
+    // No command waits for a refusal of the completion.
+    let _status = policy::settle("", 0, Ok(0));
     let options = std::mem::replace(&mut sh.completions.running, outer).unwrap_or_default();
     if let Ok((Err(flow), _)) = ran {
         return Err(flow);

@@ -5,9 +5,8 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
 use super::{dirstack, options, write_out};
-use crate::lua;
 use crate::shell::{Exec, Shell, report};
-use crate::sys;
+use crate::{lua, policy, sys};
 
 /// How `go` changes the folder: for which command, with which letter and which status on failure.
 #[derive(Clone, Copy)]
@@ -77,9 +76,16 @@ pub(super) fn go(
         // after a link.
         let target = if physical { Some(path) } else { logical(&before, &path) }?;
         let folder = Path::new(OsStr::from_bytes(&target));
-        sys::chdir(folder).then_some((target, from_cdpath))
+        // A closed folder ends the search: `CDPATH` does not go on to another one.
+        let closed = policy::is_closed(sh, folder);
+        (closed || sys::chdir(folder)).then_some((target, from_cdpath, closed))
     });
-    let Some((target, from_cdpath)) = entered else {
+    if let Some((_, _, true)) = entered {
+        let what = format!("{name} to {}", String::from_utf8_lossy(dest));
+        policy::forbid(sh, src, offset, &what);
+        return Ok(1);
+    }
+    let Some((target, from_cdpath, _)) = entered else {
         report(src, offset, format_args!("{name}: can't cd to {}", String::from_utf8_lossy(dest)));
         return Ok(fail);
     };

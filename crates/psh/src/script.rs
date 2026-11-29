@@ -17,6 +17,7 @@ use crate::builtin::{fc, jobs, trap};
 use crate::exec::{expand_var, run_list};
 use crate::history::History;
 use crate::lua;
+use crate::policy;
 use crate::prompt;
 use crate::shell::{Exec, Flow, Shell, child_status, json_error, position, report, report_line};
 use crate::sys::{self, Disposition};
@@ -433,6 +434,10 @@ fn read_next(
 /// `v` of vi mode: gives `old` after the editor changed it, and shows it as `fc` does. `$?` stays.
 /// When the editor fails, the command that is read is discarded.
 fn edit_line(sh: &mut Shell, src: &str, old: &str) -> Result<String, Flow> {
+    // `VISUAL` and `EDITOR` run as commands of the shell.
+    if policy::forbid(sh, src, src.len(), "an edit of the line") {
+        return Err(Flow::Error(1));
+    }
     let status = sh.status;
     let var = |name: &[u8]| sh.var(name).filter(|value| !value.is_empty());
     let editor = var(b"VISUAL").or_else(|| var(b"EDITOR")).unwrap_or(b"vi");

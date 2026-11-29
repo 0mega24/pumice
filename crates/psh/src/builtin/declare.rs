@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use super::vars::{double_quote, show_value, split_operand};
 use super::{options, write_out};
+use crate::policy;
 use crate::shell::{Shell, Value, Var, is_name, report};
 
 /// `declare [-aAfFgiprx] [name[=value]...]`: gives the variables a type, attributes and values, or
@@ -83,7 +84,7 @@ fn one(
     if !is_name(name) {
         return fail("bad variable name");
     }
-    if !on(b'g') && sh.make_local(name).is_err() {
+    if policy::variable(sh, name) || !on(b'g') && sh.make_local(name).is_err() {
         return fail("is read only");
     }
     let var = sh.vars.entry(name.to_vec()).or_default();

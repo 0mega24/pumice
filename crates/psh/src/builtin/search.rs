@@ -8,7 +8,7 @@ use super::vars::quote;
 use super::{Builtin, options, write_out};
 use crate::exec::{candidates, search};
 use crate::shell::{Shell, report};
-use crate::sys;
+use crate::{policy, sys};
 
 /// The reserved words (XCU 2.4); the syntax crate does not export its list.
 pub(super) const KEYWORDS: [&str; 18] = [
@@ -38,11 +38,15 @@ enum Found {
 pub(super) fn hash(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
     if let [flag, path, names @ ..] = args
         && flag == b"-p"
-        && !sh.options.posix
     {
-        let path = PathBuf::from(OsStr::from_bytes(path));
-        sh.hash.extend(names.iter().map(|name| (name.clone(), path.clone())));
-        return 0;
+        if policy::forbid(sh, src, offset, "hash -p") {
+            return 1;
+        }
+        if !sh.options.posix {
+            let path = PathBuf::from(OsStr::from_bytes(path));
+            sh.hash.extend(names.iter().map(|name| (name.clone(), path.clone())));
+            return 0;
+        }
     }
     let valid: &[u8] = if sh.options.posix { b"r" } else { b"rd" };
     let Some((letters, names)) = options(src, offset, "hash", args, valid) else {
