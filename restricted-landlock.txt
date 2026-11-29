@@ -1,0 +1,785 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> repo=$PWD && d=$(mktemp -d) && cd "$d" && chmod 755 . && export PSH
+_TEST_POLICY_ROOT=$d PATH="$repo/target/debug:$PATH"
+> mkdir data && echo 'in the list' >data/inside && echo 'not in the l
+ist' >outside && cat=$(command -v cat)
+> printf '%s\n' '[profile.ops]' 'interactive = true' "commands = [{ p
+ath = \"$cat\", args = [\"*\"] }]" "paths = { read = [\"/nix/store\",
+ \"$d/data\"] }" "env = { set = { PATH = \"${cat%/cat}\" } }" 'layers
+ = { landlock = "required" }' >restricted.toml && chmod 644 restricte
+d.toml && clear
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/run/current-system/sw/bin/cat", args = ["*"] }
+]
+paths = { read = ["/nix/store", "/tmp/tmp.UesLz9ym8h/data"] }
+env = { set = { PATH = "/run/current-system/sw/bin" } }
+layers = { landlock = "required" }
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/run/current-system/sw/bin/cat", args = ["*"] }
+]
+paths = { read = ["/nix/store", "/tmp/tmp.UesLz9ym8h/data"] }
+env = { set = { PATH = "/run/current-system/sw/bin" } }
+layers = { landlock = "required" }
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/run/current-system/sw/bin/cat", args = ["*"] }
+]
+paths = { read = ["/nix/store", "/tmp/tmp.UesLz9ym8h/data"] }
+env = { set = { PATH = "/run/current-system/sw/bin" } }
+layers = { landlock = "required" }
+> env -u PS1 psh --profile ops
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/run/current-system/sw/bin/cat", args = ["*"] }
+]
+paths = { read = ["/nix/store", "/tmp/tmp.UesLz9ym8h/data"] }
+env = { set = { PATH = "/run/current-system/sw/bin" } }
+layers = { landlock = "required" }
+> env -u PS1 psh --profile ops
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/run/current-system/sw/bin/cat", args = ["*"] }
+]
+paths = { read = ["/nix/store", "/tmp/tmp.UesLz9ym8h/data"] }
+env = { set = { PATH = "/run/current-system/sw/bin" } }
+layers = { landlock = "required" }
+> env -u PS1 psh --profile ops
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/run/current-system/sw/bin/cat", args = ["*"] }
+]
+paths = { read = ["/nix/store", "/tmp/tmp.UesLz9ym8h/data"] }
+env = { set = { PATH = "/run/current-system/sw/bin" } }
+layers = { landlock = "required" }
+> env -u PS1 psh --profile ops
+$
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/run/current-system/sw/bin/cat", args = ["*"] }
+]
+paths = { read = ["/nix/store", "/tmp/tmp.UesLz9ym8h/data"] }
+env = { set = { PATH = "/run/current-system/sw/bin" } }
+layers = { landlock = "required" }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/run/current-system/sw/bin/cat", args = ["*"] }
+]
+paths = { read = ["/nix/store", "/tmp/tmp.UesLz9ym8h/data"] }
+env = { set = { PATH = "/run/current-system/sw/bin" } }
+layers = { landlock = "required" }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/run/current-system/sw/bin/cat", args = ["*"] }
+]
+paths = { read = ["/nix/store", "/tmp/tmp.UesLz9ym8h/data"] }
+env = { set = { PATH = "/run/current-system/sw/bin" } }
+layers = { landlock = "required" }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/run/current-system/sw/bin/cat", args = ["*"] }
+]
+paths = { read = ["/nix/store", "/tmp/tmp.UesLz9ym8h/data"] }
+env = { set = { PATH = "/run/current-system/sw/bin" } }
+layers = { landlock = "required" }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/run/current-system/sw/bin/cat", args = ["*"] }
+]
+paths = { read = ["/nix/store", "/tmp/tmp.UesLz9ym8h/data"] }
+env = { set = { PATH = "/run/current-system/sw/bin" } }
+layers = { landlock = "required" }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> cat data/inside; echo $?
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/run/current-system/sw/bin/cat", args = ["*"] }
+]
+paths = { read = ["/nix/store", "/tmp/tmp.UesLz9ym8h/data"] }
+env = { set = { PATH = "/run/current-system/sw/bin" } }
+layers = { landlock = "required" }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> cat data/inside; echo $?
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/run/current-system/sw/bin/cat", args = ["*"] }
+]
+paths = { read = ["/nix/store", "/tmp/tmp.UesLz9ym8h/data"] }
+env = { set = { PATH = "/run/current-system/sw/bin" } }
+layers = { landlock = "required" }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> cat data/inside; echo $?
+in the list
+0
+psh>
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/run/current-system/sw/bin/cat", args = ["*"] }
+]
+paths = { read = ["/nix/store", "/tmp/tmp.UesLz9ym8h/data"] }
+env = { set = { PATH = "/run/current-system/sw/bin" } }
+layers = { landlock = "required" }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> cat data/inside; echo $?
+in the list
+0
+psh>
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/run/current-system/sw/bin/cat", args = ["*"] }
+]
+paths = { read = ["/nix/store", "/tmp/tmp.UesLz9ym8h/data"] }
+env = { set = { PATH = "/run/current-system/sw/bin" } }
+layers = { landlock = "required" }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> cat data/inside; echo $?
+in the list
+0
+psh> cat outside; echo $?
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/run/current-system/sw/bin/cat", args = ["*"] }
+]
+paths = { read = ["/nix/store", "/tmp/tmp.UesLz9ym8h/data"] }
+env = { set = { PATH = "/run/current-system/sw/bin" } }
+layers = { landlock = "required" }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> cat data/inside; echo $?
+in the list
+0
+psh> cat outside; echo $?
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/run/current-system/sw/bin/cat", args = ["*"] }
+]
+paths = { read = ["/nix/store", "/tmp/tmp.UesLz9ym8h/data"] }
+env = { set = { PATH = "/run/current-system/sw/bin" } }
+layers = { landlock = "required" }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> cat data/inside; echo $?
+in the list
+0
+psh> cat outside; echo $?
+cat: outside: Permission denied
+1
+psh>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/run/current-system/sw/bin/cat", args = ["*"] }
+]
+paths = { read = ["/nix/store", "/tmp/tmp.UesLz9ym8h/data"] }
+env = { set = { PATH = "/run/current-system/sw/bin" } }
+layers = { landlock = "required" }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> cat data/inside; echo $?
+in the list
+0
+psh> cat outside; echo $?
+cat: outside: Permission denied
+1
+psh>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/run/current-system/sw/bin/cat", args = ["*"] }
+]
+paths = { read = ["/nix/store", "/tmp/tmp.UesLz9ym8h/data"] }
+env = { set = { PATH = "/run/current-system/sw/bin" } }
+layers = { landlock = "required" }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> cat data/inside; echo $?
+in the list
+0
+psh> cat outside; echo $?
+cat: outside: Permission denied
+1
+psh>
+>
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> cat restricted.toml
+[profile.ops]
+interactive = true
+commands = [{ path = "/run/current-system/sw/bin/cat", args = ["*"] }
+]
+paths = { read = ["/nix/store", "/tmp/tmp.UesLz9ym8h/data"] }
+env = { set = { PATH = "/run/current-system/sw/bin" } }
+layers = { landlock = "required" }
+> env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> cat data/inside; echo $?
+in the list
+0
+psh> cat outside; echo $?
+cat: outside: Permission denied
+1
+psh>
+>
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
