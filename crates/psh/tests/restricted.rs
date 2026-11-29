@@ -11,22 +11,25 @@ use std::os::unix::net::UnixDatagram;
 use std::os::unix::process::CommandExt as _;
 use std::process::Command;
 
-/// `a` is selected by name only; `any` always matches. Both can be interactive.
-const BOTH: &str = "profile.a.interactive=true\nprofile.any={match={},interactive=true}";
+/// `a` is selected by name only; `any` always matches. Both can be interactive. The rows of the
+/// shell rules turn Landlock off, so that the kernel can not hide a construct that the shell lets
+/// run.
+const BOTH: &str = "profile.a.interactive=true\n\
+    profile.any={match={},interactive=true,layers={landlock='off'}}";
 
 /// A profile that reads in `in` and writes in `out`; each has a link to `deny`. It permits `cat`.
 #[cfg(debug_assertions)]
 const PATHS: &str = "$ mkdir in out deny; echo data >in/data; >out/f; echo 'touch marker' >s; \
     ln -s ../deny in/link; ln -s ../deny out/link; ln -s ../marker out/dangling; echo \"profile.p=\
     {match={},paths={read=['$PWD/in'],write=['$PWD/out']},env={set={HOME='$PWD',PATH='$PATH'}},\
-    commands=[{path='$(command -v cat)'}]}\" >restricted.toml";
+    layers={landlock='off'},commands=[{path='$(command -v cat)'}]}\" >restricted.toml";
 
 /// A profile that permits `tool` with three argument lists; `q` has pipelines too. `other` is listed
 /// nowhere, and `link` is `tool` under another name.
 #[cfg(debug_assertions)]
 const TOOL: &str = "$ mkdir bin; printf '#!/bin/sh\\necho ran \"$@\"\\n' >bin/tool; \
     printf '#!/bin/sh\\n>marker\\n' >bin/other; chmod 755 bin/*; ln -s tool bin/link; ln -s bin/tool .; \
-    t=\"{path='$PWD/bin/tool'\"; c=\"match={},env={set={PATH='$PWD/bin'}},commands=[$t},\
+    t=\"{path='$PWD/bin/tool'\"; c=\"match={},layers={landlock='off'},env={set={PATH='$PWD/bin'}},commands=[$t},\
     $t,args=['--server','*']},$t,args=['-v','a?c']},$t,args=['@(x)']}]\"; \
     echo \"profile.p={$c}\nprofile.q={$c,pipes=true}\" >restricted.toml";
 
@@ -279,7 +282,12 @@ fn policy() {
         // A profile that is not interactive needs a command or a script.
         (NAMED, "rpsh -s", 1, "profile `m` is not interactive"),
         (NAMED, "rpsh -i -c :", 1, "profile `m` is not interactive"),
-        ("$ echo profile.m.match={} >*.toml; echo 'echo ran' >s", "rpsh s", 0, "ran"),
+        (
+            "$ echo \"profile.m={match={},paths={read=['$PWD']}}\" >*.toml; echo 'echo ran' >s",
+            "rpsh s",
+            0,
+            "ran",
+        ),
         ("", "rpsh", 0, ""),
     ];
     rows.iter().copied().for_each(check);
@@ -288,8 +296,8 @@ fn policy() {
 #[cfg(debug_assertions)]
 #[test]
 fn programs() {
-    const ENV: &str = "$ ln -s \"$(command -v printenv)\" .; c=\"commands=[{args=['*'],path=\
-        '$(command -v printenv)'}]\"; echo \"profile.none={$c}\nprofile.e={match={},$c,\
+    const ENV: &str = "$ ln -s \"$(command -v printenv)\" .; c=\"layers={landlock='off'},\
+        commands=[{args=['*'],path='$(command -v printenv)'}]\"; echo \"profile.none={$c}\nprofile.e={match={},$c,\
         env={keep=['KEPT','LD_X','PATH'],set={SET='two'}}}\" >restricted.toml";
     const KEEP: &str = "KEPT=one HIDDEN=no LD_X=no rpsh -c ./printenv KEPT HIDDEN LD_X PATH SET; \
         echo $KEPT-${HIDDEN-unset}-${LD_X-unset}-${HOME-unset}-$SET";

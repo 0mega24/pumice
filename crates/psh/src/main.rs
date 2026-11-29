@@ -132,6 +132,10 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
         sys::keep_env(kept);
     }
     let environment = policy::environment();
+    // From here on the kernel limits the files that this process and its children open.
+    if let Err(status) = policy::confine() {
+        return status;
+    }
     // The variables that the shell sets here are not exported by `-a`.
     let options = std::mem::take(&mut sh.options);
     sh.import_env(environment.iter().map(Vec::as_slice));

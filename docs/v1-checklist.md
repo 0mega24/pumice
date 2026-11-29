@@ -61,7 +61,7 @@ exists and passes. Workers replace `-` with the test path.
 | M5 | Restricted: profile selection order | `crates/psh/tests/restricted.rs` `policy` (`--profile`, `rpsh-NAME`, `match` and each of its keys, file order, no match; the mode triggers, `interactive = false`, `set +r`), `interactive_shell_reads_and_writes_no_user_file` |
 | M5 | Restricted: each forbidden action is refused | `crates/psh/tests/restricted.rs` `forbidden` (each construct: status, message, nothing ran; `..` and symbolic link escapes), `programs` (programs that `commands` does not permit: arguments, names, links, `command`, `unguarded`; pipelines; `env`), `allowed` (what still runs, `--trace`, the JSON line), `interactive_shell_reads_and_writes_no_user_file` (the prompt, a completion, the editor of a line) |
 | M5 | Restricted: `SSH_ORIGINAL_COMMAND` checked as plain words | `crates/psh/tests/restricted.rs` `ssh_original_command` (plain and quoted words run, the allowlist, `-c` wins, each refused form) |
-| M5 | Restricted: Landlock, seccomp, network and private tmp layers | - |
+| M5 | Restricted: Landlock, seccomp, network and private tmp layers | Landlock: `crates/psh/tests/restricted.rs` `landlock` (reads and writes outside `paths`, a link to outside, a listed program, the script of the shell, the three levels); `crates/psh/src/policy/tests.rs` (the ABI that `required` needs). Others: - |
 | M5 | Restricted: syslog of each command | `crates/psh/tests/restricted.rs` `syslog` (a datagram socket in the test root: allowed and refused commands, a pipeline, `SSH_ORIGINAL_COMMAND`, escaped control bytes, the cut at 1024 bytes) |
 | M6 | IPC socket: permissions and `SO_PEERCRED` refusal of other uids | - |
 | M6 | `psh ctl` reload, set, event, query; changes apply at the prompt | - |
