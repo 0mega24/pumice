@@ -350,6 +350,10 @@ fn syslog() {
         ("eval x", &["no argv=eval x"]),
         ("tool >marker", &["no argv=tool"]),
         ("PATH=x tool", &["no argv=tool"]),
+        (
+            "set -o guard; rm --no-preserve-root x",
+            &["yes argv=set -o guard", "no argv=rm --no-preserve-root x"],
+        ),
         ("other | tool", &["no argv=other | tool"]),
         ("echo $'a\\n\\001'", &["yes argv=echo a\\n\\x01"]),
         (&long, &[&cut]),

@@ -848,6 +848,7 @@ fn run_named(
         return Ok(0);
     };
     if !sh.functions.contains_key(name) && guard::command(sh, src, offset, &argv) {
+        policy::log(false, &argv);
         return Ok(1);
     }
     let builtin = Builtin::find_in(sh, name);

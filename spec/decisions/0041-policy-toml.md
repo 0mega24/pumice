@@ -101,9 +101,9 @@ Log:
 - One datagram to `/dev/log` for each built-in and program, before it runs: `<86>psh: profile=<name> user=<real user>
   allowed=<yes|no> argv=<words>` (`authpriv.info`). The words are joined with spaces, bytes that are not printable ASCII are
   escaped, and `argv` is cut at 1024 bytes. A refused pipeline and a refused `SSH_ORIGINAL_COMMAND` have one line, with their text.
-- `allowed` is the check of the command: a built-in that is refused, `commands`, a refused redirection or assignment of the command.
-  A refusal while a built-in runs (a folder of `cd`, a variable, an action of `trap`) comes after a line with `yes`. A command that
-  a refused expansion stops has no line.
+- `allowed` is the check of the command: a built-in that is refused, `commands`, a refused redirection or assignment of the
+  command, and the footgun guard. A refusal while a built-in runs (a folder of `cd`, a variable, an export, an action of `trap`)
+  comes after a line with `yes`. A command that a refused expansion stops has no line.
 - The log is a record, not a layer: when `/dev/log` is missing or the send fails, the command runs. A send waits at most one second.
 - In a debug build with the test root, the socket is `<root>/log`.
 
