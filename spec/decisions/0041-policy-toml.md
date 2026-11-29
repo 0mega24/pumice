@@ -87,7 +87,9 @@ Programs:
 - With `pipes = false` a pipeline of two or more commands is refused before any part starts.
 
 Environment: after the selection, the shell and its process keep only the variables of `env.keep`, and then get the pairs of
-`env.set`. A protected name (0013) in `env.keep` is not kept: only `env.set` sets it.
+`env.set`. A protected name (0013) in `env.keep` is not kept: only `env.set` sets it. This environment is fixed: each program gets
+exactly it, whatever the shell assigns later, and restricted mode refuses an assignment before a program or `command`, `export`,
+`declare -x` (also `typeset` and `local`) and `allexport` (`-a` of the command line stays off).
 
 `SSH_ORIGINAL_COMMAND`: in restricted mode with no `-c` and no script file, a shell that has it runs it and reads no standard input.
 Without `-i` it is not interactive. The text must be one simple command of words that are unquoted, in `'..'` or `".."`, or escaped

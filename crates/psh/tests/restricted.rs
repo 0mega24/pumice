@@ -119,6 +119,11 @@ fn forbidden() {
         ("a change of ENV", &["ENV=x", "typeset -x ENV"]),
         ("a change of IFS", &["readonly IFS", "unset 'IFS[0]'"]),
         ("a change of LD_X", &[": ${LD_X:=y}", "declare -i n; n=LD_X=1"]),
+        ("an assignment before ", &["x=1 touch marker", "x=1 command touch marker"]),
+        ("an assignment before touch", &["x+=1 unguarded touch marker"]),
+        ("an export of x", &["export x=1", "command export x", "declare -x x=1", "typeset -rx x"]),
+        ("an export of x", &["export x=(1)", "declare -x x=(1)"]),
+        ("allexport", &["set -a", "set -o allexport", "setopt allexport", "shopt -os allexport"]),
     ];
     // The other variables that name a file or code.
     let names = "SHELL BASH_ENV HOME XDG_CONFIG_HOME XDG_DATA_HOME FPATH PROMPT_COMMAND FCEDIT \
@@ -161,6 +166,7 @@ fn allowed() {
         (PATHS, "rpsh -c echo ok 2>&1; cat <<E <&0\nhere\nE", 0, "ok\nhere"),
         (PATHS, "rpsh -c cat <in/data >out/a; echo b >>out/a; echo <>out/a; echo ok", 0, "ok"),
         (PATHS, "rpsh -c cd in; read x <data; y=$x; pushd . >&2; echo $y ${PWD##*/}", 0, "data in"),
+        ("", "rpsh -c x=1 :; y=2 read z <<E\nv\nE\necho $x$z", 0, "1v"),
         ("", "rpsh -c unset x; trap '' 2; trap - 2; echo; alias ll", 1, "\npsh: line 1: alias: ll"),
         (PATHS, "rpsh --trace-fd 2 -c export PATH=x", 1, r#""status":1"#),
         ("", "rpsh --trace marker -c :", 1, "psh: restricted: --trace is not allowed"),
@@ -199,6 +205,7 @@ fn policy() {
         ("", "psh --pure -c set -r", 2, "Illegal option -r"),
         ("", "psh --restricted -c set -o", 0, ON),
         ("", "psh --profile a -c set -o", 0, ON),
+        ("", "rpsh -a -c echo $-", 0, "r\n"),
         ("", "rpsh -c echo $-", 0, "r"),
         ("", "/bin/rpsh-a -c echo $-", 0, "r"),
         ("", "-rpsh -c echo $-", 0, "r"),
@@ -302,6 +309,8 @@ fn programs() {
         (TOOL, "rpsh-q -c tool | tool", 0, "ran\n"),
         (TOOL, "rpsh-q -c tool | other", 1, "other is not allowed"),
         (ENV, KEEP, 0, "one\ntwo\none-unset-unset-unset-two"),
+        // A plain assignment changes the variable of the shell only.
+        (ENV, "KEPT=1 rpsh -c KEPT=2 SET=3; ./printenv KEPT SET; echo $KEPT$SET", 0, "1\ntwo\n23"),
         (ENV, "KEPT=one rpsh-none -c ./printenv KEPT; echo $?-${KEPT-unset}", 0, "1-unset"),
     ];
     rows.iter().copied().for_each(check);

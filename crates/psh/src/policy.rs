@@ -1,6 +1,7 @@
 //! Restricted mode: the root-owned policy files, the profile of one invocation and the refusals.
 
-use std::ffi::OsStr;
+use std::collections::BTreeMap;
+use std::ffi::{CString, OsStr, OsString};
 use std::fmt::Display;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read as _, Write as _};
@@ -129,7 +130,7 @@ pub(crate) fn enter(
     // The mode is decided once, so nothing set the profile before.
     drop(PROFILE.set(profile));
     // No file of the user is read.
-    (options.restricted, options.pure) = (true, true);
+    (options.restricted, options.pure, options.allexport) = (true, true, false);
     let Some(ssh) = ssh else { return Ok(None) };
     if let Some(text) = ssh.to_str().filter(|text| is_plain(text)) {
         return Ok(Some(text.to_owned()));
@@ -170,6 +171,19 @@ pub(crate) fn environment() -> Vec<Vec<u8>> {
         std::env::vars_os().map(|(name, value)| [name.as_bytes(), b"=", value.as_bytes()].concat());
     let set = profile.into_iter().flat_map(|profile| &profile.set);
     kept.chain(set.map(|(name, value)| format!("{name}={value}").into_bytes())).collect()
+}
+
+/// In restricted mode, the environment of each program: the variables of `env.keep` and
+/// `env.set`, whatever the shell does with its own variables.
+pub(crate) fn program_environment() -> Option<Vec<CString>> {
+    let set = &PROFILE.get()?.set;
+    // After `environment`, the process has the kept variables only.
+    let mut all: BTreeMap<_, _> = std::env::vars_os().collect();
+    all.extend(set.iter().map(|(name, value)| (name.into(), value.into())));
+    let entry = |(name, value): (OsString, OsString)| {
+        CString::new([name.into_vec(), value.into_vec()].join(&b'=')).ok()
+    };
+    Some(all.into_iter().filter_map(entry).collect())
 }
 
 /// Sends the line of the command `argv` to syslog.
@@ -248,11 +262,11 @@ pub(crate) fn forbid(sh: &Shell, src: &str, offset: usize, what: &str) -> bool {
 
 /// Like `forbid`, for a part of a command, which fails with an error: [`settle`] writes the line
 /// and gives the command its status.
-pub(crate) fn deny(sh: &Shell, what: &str) -> bool {
-    if sh.options.restricted {
+pub(crate) fn deny(options: &Options, what: &str) -> bool {
+    if options.restricted {
         *DENIED.lock().unwrap_or_else(PoisonError::into_inner) = Some(what.to_owned());
     }
-    sh.options.restricted
+    options.restricted
 }
 
 /// True when the next error is the one of a refusal, which has its own line.
@@ -292,7 +306,28 @@ pub(crate) fn builtin(
 
 /// True when the variable `name` must keep its value and attributes.
 pub(crate) fn variable(sh: &Shell, name: &[u8]) -> bool {
-    is_protected(name) && deny(sh, &format!("a change of {}", String::from_utf8_lossy(name)))
+    let what = || format!("a change of {}", String::from_utf8_lossy(name));
+    is_protected(name) && deny(&sh.options, &what())
+}
+
+/// True when restricted mode refuses to export `name`: only the policy gives a program its
+/// environment.
+pub(crate) fn export(sh: &Shell, name: &[u8]) -> bool {
+    let what = || format!("an export of {}", String::from_utf8_lossy(name));
+    sh.options.restricted && deny(&sh.options, &what())
+}
+
+/// True when restricted mode refuses the assignments before the command `name`, which is a
+/// program or can start one.
+pub(crate) fn prefix(
+    sh: &Shell,
+    src: &str,
+    offset: usize,
+    name: &[u8],
+    builtin: Option<Builtin>,
+) -> bool {
+    let what = || format!("an assignment before {}", String::from_utf8_lossy(name));
+    matches!(builtin, None | Some(Builtin::Command)) && forbid(sh, src, offset, &what())
 }
 
 fn is_protected(name: &[u8]) -> bool {

@@ -850,15 +850,16 @@ fn run_named(
     if !sh.functions.contains_key(name) && guard::command(sh, src, offset, &argv) {
         return Ok(1);
     }
+    let builtin = Builtin::find_in(sh, name);
     // Before the redirections and the assignments of the command, so that none of them is made.
     if sh.options.restricted
         && (redir::refused(sh, src, &redirects)
-            || assignments.iter().any(|one| policy::variable(sh, one.name.as_bytes())))
+            || assignments.iter().any(|one| policy::variable(sh, one.name.as_bytes()))
+            || !assignments.is_empty() && policy::prefix(sh, src, offset, name, builtin))
     {
         policy::log(false, &argv);
         return Ok(1);
     }
-    let builtin = Builtin::find_in(sh, name);
     if let Some(builtin) = builtin.filter(|builtin| builtin.is_special()) {
         // The assignments before a special built-in stay in the shell (XCU 2.9.1.1), and a
         // redirection error ends the shell. With `exec` the redirections stay in the shell, and
@@ -1371,7 +1372,7 @@ pub(crate) fn program_at(sh: &Shell, argv: &[Vec<u8>], path: Option<PathBuf>) ->
     Program {
         path: path.map(|path| c_string(path.as_os_str().as_bytes())),
         argv: argv.iter().map(|arg| c_string(arg)).collect(),
-        envp: sh.environment(),
+        envp: policy::program_environment().unwrap_or_else(|| sh.environment()),
         restricted: sh.options.restricted,
         pure: sh.options.pure,
     }
