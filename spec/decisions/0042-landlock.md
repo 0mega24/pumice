@@ -39,7 +39,8 @@ left out. What is not given here is refused.
 
 - A path that can not be opened, such as one that does not exist, gives nothing.
 - The shell adds no other path. The profile lists the shared libraries and the dynamic loader (`/usr/lib`, `/nix/store`), the
-  scripts that it runs, and each file that a program or the shell opens: `/dev/null` for a background job, `/etc/passwd` for `~user`.
+  scripts that it runs and the interpreters of their `#!` lines, and each file that a program or the shell opens: `/dev/null` for
+  a background job, `/etc/passwd` for `~user`.
 - A here-document needs the temporary folder in `paths.write`: `/tmp`, or the `TMPDIR` that `env.keep` keeps. `env.set` does not
   move the folder of the shell.
 - A descriptor that is open before the call keeps working: Landlock checks only an open.

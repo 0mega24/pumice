@@ -34,11 +34,11 @@ const TOOL: &str = "$ mkdir bin; printf '#!/bin/sh\\necho ran \"$@\"\\n' >bin/to
     echo \"profile.p={$c}\nprofile.q={$c,pipes=true}\" >restricted.toml";
 
 /// `p` reads in `in` and the libraries and writes in `out`; `off` and `best` differ in the layer
-/// only. It permits `cat`, `touch` and `tool`, which is in no listed folder. A command line that
-/// names a folder opens nothing.
+/// only. It permits `cat`, `touch` and `tool`, which is in no listed folder; the `sh` that runs it
+/// is in one. A command line that names a folder opens nothing.
 #[cfg(debug_assertions)]
-const LAYER: &str = "$ mkdir in out; echo data >in/data; echo secret >deny; ln -s ../deny in/link; \
-    echo 'echo ran' >s; printf '#!/bin/sh\\necho ran\\n' >tool; chmod 755 tool; \
+const LAYER: &str = "$ mkdir in out; echo data >in/data; echo hidden >deny; ln -s ../deny in/link; \
+    echo 'echo ran' >s; printf '#!%s\\necho ran\\n' $(command -v sh) >tool; chmod 755 tool; \
     c=\"match={},env={set={PATH='$PATH'}},paths={read=['/nix/store','$PWD/in'],\
     write=['$PWD/out']},commands=[{path='$(command -v cat)',args=['*']},\
     {path='$(command -v touch)',args=['*']},{path='$PWD/tool'},{path='$PWD'}]\"; \
@@ -352,7 +352,7 @@ fn landlock() {
         // The shell reads its script under the layer too.
         (LAYER, "rpsh s", 126, NO),
         (LAYER, "rpsh-best -c cat deny", 1, NO),
-        (LAYER, "rpsh-off -c cat deny", 0, "secret"),
+        (LAYER, "rpsh-off -c cat deny", 0, "hidden"),
     ];
     rows.iter().copied().for_each(check);
 }
