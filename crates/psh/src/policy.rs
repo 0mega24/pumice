@@ -1,21 +1,26 @@
 //! Restricted mode: the root-owned policy files, the profile of one invocation and the refusals.
 
-use std::ffi::OsStr;
+use std::collections::BTreeMap;
+use std::ffi::{CString, OsStr, OsString};
 use std::fmt::Display;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Read as _, Write as _};
-use std::os::unix::ffi::OsStrExt;
+use std::os::unix::ffi::{OsStrExt, OsStringExt as _};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+use std::os::unix::net::UnixDatagram;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock, PoisonError};
+use std::time::Duration;
 
 use nix::fcntl::OFlag;
-use psh_syntax::{Redirect, RedirectKind, RedirectOp};
+use psh_syntax::{Redirect, RedirectKind, RedirectOp, Span, TokenKind};
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
 use crate::Invocation;
 use crate::builtin::Builtin;
+use crate::field::{Field, Origin};
+use crate::pattern::Pattern;
 use crate::shell::{Exec, Options, Shell, json_error, position};
 use crate::sys;
 
@@ -60,6 +65,7 @@ struct Profile {
     seccomp: String,
     net: bool,
     shared_tmp: bool,
+    log: (PathBuf, String),
 }
 
 /// The `match` keys of a profile: all that are given must hold.
@@ -86,36 +92,142 @@ type Bad = (usize, &'static str);
 type Value<'a> = Spanned<DeValue<'a>>;
 
 /// Puts the shell into restricted mode when `shell_name` or the options ask for it. `reads_stdin`:
-/// the command line gives no command and no script. The error is the exit status of a refusal.
+/// the command line gives no command and no script; then `SSH_ORIGINAL_COMMAND` is the command,
+/// which the function gives. The error is the exit status of a refusal.
 pub(crate) fn enter(
     shell_name: &OsStr,
     inv: &Invocation<'_>,
     options: &mut Options,
     reads_stdin: bool,
-) -> Result<(), u8> {
+) -> Result<Option<String>, u8> {
     let base = shell_name.as_bytes().rsplit(|&b| b == b'/').next().unwrap_or_default();
     // A login shell has a `-` before its name.
     let base = base.strip_prefix(b"-").unwrap_or(base);
     let named = base.strip_prefix(b"rpsh-");
     if !(inv.restricted || inv.profile.is_some() || named.is_some() || base == b"rpsh") {
-        return Ok(());
+        return Ok(None);
+    }
+    let ssh = std::env::var_os("SSH_ORIGINAL_COMMAND").filter(|_| reads_stdin);
+    if ssh.is_some() {
+        options.interactive = inv.interactive == Some(true);
     }
     let usable = select(inv.profile.or(named)).and_then(|profile| {
         if inv.traces.iter().any(|&(option, _)| option == "--trace") {
             Err("--trace is not allowed".to_owned())
         // With no command and no script, the shell reads commands from standard input.
-        } else if profile.interactive || !(options.interactive || reads_stdin) {
+        } else if profile.interactive || !(options.interactive || reads_stdin && ssh.is_none()) {
             Ok(profile)
         } else {
             Err(format!("profile `{}` is not interactive", profile.name))
         }
     });
-    let profile = usable.map_err(|reason| refuse((0, 0), &reason))?;
+    let mut profile = usable.map_err(|reason| refuse((0, 0), &reason))?;
+    let user = sys::real_user().unwrap_or_default().0;
+    let user = user.unwrap_or_else(|| sys::user_ids()[0].to_string());
+    let (name, user) = (profile.name.as_bytes().escape_ascii(), user.as_bytes().escape_ascii());
+    // `authpriv.info`.
+    profile.log = (location().2, format!("<86>psh: profile={name} user={user} allowed="));
     // The mode is decided once, so nothing set the profile before.
     drop(PROFILE.set(profile));
     // No file of the user is read.
-    (options.restricted, options.pure) = (true, true);
-    Ok(())
+    (options.restricted, options.pure, options.allexport) = (true, true, false);
+    let Some(ssh) = ssh else { return Ok(None) };
+    if let Some(text) = ssh.to_str().filter(|text| is_plain(text)) {
+        return Ok(Some(text.to_owned()));
+    }
+    log(false, &[ssh.into_vec()]);
+    Err(refuse((0, 0), &"SSH_ORIGINAL_COMMAND is not one command of plain words"))
+}
+
+/// True when `text` is one simple command of literal words: nothing in it expands, and nothing
+/// starts a second command.
+fn is_plain(text: &str) -> bool {
+    let parse = psh_syntax::parse(text);
+    // A newline also in quotes.
+    !text.contains('\n')
+        && parse.errors.is_empty()
+        && !parse.program.commands.is_empty()
+        && parse.tokens.iter().all(|token| {
+            let word = text.get(token.span.start..token.span.end).unwrap_or_default();
+            matches!(
+                token.kind,
+                TokenKind::Blank
+                    | TokenKind::Escape
+                    | TokenKind::SingleQuoted
+                    | TokenKind::DoubleQuote
+                    | TokenKind::QuotedText
+            ) || token.kind == TokenKind::Word && !word.contains(['$', '~', '*', '?', '[', '{'])
+        })
+}
+
+/// The environment of the shell, as `name=value` entries. In restricted mode the process keeps
+/// only the variables of `env.keep` that are not protected, and then come the pairs of `env.set`.
+pub(crate) fn environment() -> Vec<Vec<u8>> {
+    let profile = PROFILE.get();
+    if let Some(profile) = profile {
+        sys::keep_env(|name| {
+            !is_protected(name.as_bytes()) && profile.keep.iter().any(|kept| name == kept.as_str())
+        });
+    }
+    let kept =
+        std::env::vars_os().map(|(name, value)| [name.as_bytes(), b"=", value.as_bytes()].concat());
+    let set = profile.into_iter().flat_map(|profile| &profile.set);
+    kept.chain(set.map(|(name, value)| format!("{name}={value}").into_bytes())).collect()
+}
+
+/// In restricted mode, the environment of each program: the variables of `env.keep` and
+/// `env.set`, whatever the shell does with its own variables.
+pub(crate) fn program_environment() -> Option<Vec<CString>> {
+    let set = &PROFILE.get()?.set;
+    // After `environment`, the process has the kept variables only.
+    let mut all: BTreeMap<_, _> = std::env::vars_os().collect();
+    all.extend(set.iter().map(|(name, value)| (name.into(), value.into())));
+    let entry = |(name, value): (OsString, OsString)| {
+        CString::new([name.into_vec(), value.into_vec()].join(&b'=')).ok()
+    };
+    Some(all.into_iter().filter_map(entry).collect())
+}
+
+/// Sends the line of the command `argv` to syslog.
+pub(crate) fn log(allowed: bool, argv: &[Vec<u8>]) {
+    let Some((socket, head)) = PROFILE.get().map(|profile| &profile.log) else { return };
+    let mut line = format!("{head}{} argv=", if allowed { "yes" } else { "no" }).into_bytes();
+    line.extend(argv.join(&b' ').escape_ascii().take(1024));
+    // The log is a record, not a layer: the command runs also when no one takes the line.
+    drop(UnixDatagram::unbound().and_then(|out| {
+        out.set_write_timeout(Some(Duration::from_secs(1)))?;
+        out.send_to(&line, socket)
+    }));
+}
+
+/// True when restricted mode refuses the pipeline at `span` of `src`: no part of it starts.
+pub(crate) fn pipeline(sh: &Shell, src: &str, span: Span) -> bool {
+    let refused = PROFILE.get().is_some_and(|profile| !profile.pipes);
+    if refused {
+        log(false, &[src.get(span.start..span.end).unwrap_or_default().into()]);
+    }
+    refused && forbid(sh, src, span.start, "a pipeline")
+}
+
+/// The file that runs for the command `argv`, whose search found `path`. In restricted mode it is
+/// the file that a line of `commands` permits, with its links resolved, so that the file that is
+/// checked is the one that runs. The error is the status of a refusal.
+pub(crate) fn program(
+    sh: &Shell,
+    src: &str,
+    offset: usize,
+    argv: &[Vec<u8>],
+    path: Option<PathBuf>,
+) -> Result<Option<PathBuf>, u8> {
+    let Some(profile) = PROFILE.get() else { return Ok(path) };
+    let file = path.and_then(|path| resolve(&path)).filter(|file| profile.permits(file, argv));
+    log(file.is_some(), argv);
+    if file.is_none() {
+        let name = String::from_utf8_lossy(argv.first().map_or(&[][..], Vec::as_slice));
+        forbid(sh, src, offset, &name);
+        return Err(1);
+    }
+    Ok(file)
 }
 
 /// The profile `name`, or without a name the first one whose `match` holds. All policy files are
@@ -152,11 +264,11 @@ pub(crate) fn forbid(sh: &Shell, src: &str, offset: usize, what: &str) -> bool {
 
 /// Like `forbid`, for a part of a command, which fails with an error: [`settle`] writes the line
 /// and gives the command its status.
-pub(crate) fn deny(sh: &Shell, what: &str) -> bool {
-    if sh.options.restricted {
+pub(crate) fn deny(options: &Options, what: &str) -> bool {
+    if options.restricted {
         *DENIED.lock().unwrap_or_else(PoisonError::into_inner) = Some(what.to_owned());
     }
-    sh.options.restricted
+    options.restricted
 }
 
 /// True when the next error is the one of a refusal, which has its own line.
@@ -189,13 +301,39 @@ pub(crate) fn builtin(
     let alias = builtin == Builtin::Alias && argv.iter().skip(1).any(defines);
     let name = String::from_utf8_lossy(argv.first().map_or(&[][..], Vec::as_slice));
     let what = if alias { "an alias definition" } else { &name };
-    (code || alias) && forbid(sh, src, offset, what)
+    let refused = (code || alias) && forbid(sh, src, offset, what);
+    log(!refused, argv);
+    refused
 }
 
 /// True when the variable `name` must keep its value and attributes.
 pub(crate) fn variable(sh: &Shell, name: &[u8]) -> bool {
-    (PROTECTED.contains(&name) || name.starts_with(b"LD_"))
-        && deny(sh, &format!("a change of {}", String::from_utf8_lossy(name)))
+    let what = || format!("a change of {}", String::from_utf8_lossy(name));
+    is_protected(name) && deny(&sh.options, &what())
+}
+
+/// True when restricted mode refuses to export `name`: only the policy gives a program its
+/// environment.
+pub(crate) fn export(sh: &Shell, name: &[u8]) -> bool {
+    let what = || format!("an export of {}", String::from_utf8_lossy(name));
+    sh.options.restricted && deny(&sh.options, &what())
+}
+
+/// True when restricted mode refuses the assignments before the command `name`, which is a
+/// program or can start one.
+pub(crate) fn prefix(
+    sh: &Shell,
+    src: &str,
+    offset: usize,
+    name: &[u8],
+    builtin: Option<Builtin>,
+) -> bool {
+    let what = || format!("an assignment before {}", String::from_utf8_lossy(name));
+    matches!(builtin, None | Some(Builtin::Command)) && forbid(sh, src, offset, &what())
+}
+
+fn is_protected(name: &[u8]) -> bool {
+    PROTECTED.contains(&name) || name.starts_with(b"LD_")
 }
 
 /// True when `redirect` to the file `path` must not be performed: it opens a file that the profile
@@ -220,12 +358,16 @@ pub(crate) fn is_closed(sh: &Shell, folder: &Path) -> bool {
 fn listed(path: &[u8], write: bool) -> bool {
     // shortcut: a link that changes between this check and the open is not seen; only a rule of
     // the kernel (Landlock) closes that.
-    let here = std::env::current_dir().ok();
-    let found = here.and_then(|here| real(&here.join(OsStr::from_bytes(path))));
+    let found = resolve(Path::new(OsStr::from_bytes(path)));
     let paths = PROFILE.get().map(|p| if write { &p.write } else { &p.read });
     found.is_some_and(|found| {
         paths.into_iter().flatten().filter_map(|one| real(one)).any(|p| found.starts_with(p))
     })
+}
+
+/// [`real`] of `path`, which can be relative to the current folder.
+fn resolve(path: &Path) -> Option<PathBuf> {
+    real(&std::env::current_dir().ok()?.join(path))
 }
 
 /// The file that the kernel reaches by the absolute `path`, with each link resolved in the part
@@ -242,6 +384,38 @@ fn real(path: &Path) -> Option<PathBuf> {
     }
 }
 
+impl Profile {
+    /// True when a line of `commands` permits the program `file` with the words `argv`. The name
+    /// must be the one of the line: a file with many names runs the program that its name says.
+    fn permits(&self, file: &Path, argv: &[Vec<u8>]) -> bool {
+        // A program gets each word up to a NUL.
+        let mut words = argv.iter().map(|word| word.split(|&b| b == 0).next().unwrap_or_default());
+        let name = words.next().and_then(|word| word.rsplit(|&b| b == b'/').next());
+        let operands: Vec<&[u8]> = words.collect();
+        self.commands.iter().any(|(path, patterns)| {
+            path.file_name().map(OsStrExt::as_bytes) == name
+                && real(path).is_some_and(|path| path == file)
+                && fits(patterns, &operands)
+        })
+    }
+}
+
+/// True when pattern N matches argument N. A last pattern `*` matches zero or more arguments.
+fn fits(patterns: &[String], args: &[&[u8]]) -> bool {
+    let (fixed, rest) = match patterns.split_last() {
+        Some((last, fixed)) if last == "*" => (fixed, true),
+        _ => (patterns, false),
+    };
+    args.len() >= fixed.len()
+        && (rest || args.len() == fixed.len())
+        && fixed.iter().zip(args).all(|(pattern, arg)| {
+            let mut field = Field::default();
+            field.push(pattern.as_bytes(), Origin::Literal);
+            // The options of the shell do not change what a policy means.
+            Pattern::new(&field, &Options::default()).matches(arg)
+        })
+}
+
 impl Rule {
     fn holds(&self, user: Option<&String>, groups: &[String]) -> bool {
         let is = |wanted: Option<bool>, found: bool| wanted.is_none_or(|wanted| wanted == found);
@@ -254,20 +428,22 @@ impl Rule {
     }
 }
 
-/// The folder of the policy, and the user that must own it and its files.
-fn location() -> (PathBuf, u32) {
+/// The folder of the policy, the user that must own it and its files, and the socket of syslog.
+fn location() -> (PathBuf, u32, PathBuf) {
     // For tests only: a release build must have no way to another policy.
     #[cfg(debug_assertions)]
     if let Some(root) = std::env::var_os("PSH_TEST_POLICY_ROOT") {
         let [user, _] = sys::user_ids();
-        return (root.into(), user);
+        let root = PathBuf::from(root);
+        let log = root.join("log");
+        return (root, user, log);
     }
-    ("/etc/pumice".into(), 0)
+    ("/etc/pumice".into(), 0, "/dev/log".into())
 }
 
 /// The profiles of all policy files, in the order of selection.
 fn load() -> Result<Vec<Profile>, String> {
-    let (root, owner) = location();
+    let (root, owner, _) = location();
     let none = || format!("{}: no policy file", root.display());
     open(&root, owner, true)?.ok_or_else(none)?;
     let mut files = vec![root.join("restricted.toml")];

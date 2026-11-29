@@ -111,17 +111,19 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     }
     sh.options.interactive =
         inv.interactive.unwrap_or_else(|| reads_stdin && sys::is_tty(0) && sys::is_tty(2));
-    sys::set_interactive_shell(sh.options.interactive);
     // Before `--clean-env` drops variables that the rules of a profile read.
-    if let Err(status) = policy::enter(shell_name, &inv, &mut sh.options, reads_stdin) {
-        return status;
-    }
+    let ssh = match policy::enter(shell_name, &inv, &mut sh.options, reads_stdin) {
+        Ok(ssh) => ssh,
+        Err(status) => return status,
+    };
+    sys::set_interactive_shell(sh.options.interactive);
     for &(option, value) in &inv.traces {
         if let Err(status) = open_trace(option, value) {
             return status;
         }
     }
-    if inv.clean_env {
+    // A profile makes its environment from the one that the shell got.
+    if inv.clean_env && !sh.options.restricted {
         let kept = |name: &OsStr| {
             ["PATH", "HOME", "LANG", "TERM"].iter().any(|own| name == *own)
                 || inv.env.contains(&name)
@@ -129,9 +131,7 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
         // The process loses them too: `temp_dir` and Lua read its environment.
         sys::keep_env(kept);
     }
-    let environment: Vec<Vec<u8>> = std::env::vars_os()
-        .map(|(name, value)| [name.as_bytes(), b"=", value.as_bytes()].concat())
-        .collect();
+    let environment = policy::environment();
     // The variables that the shell sets here are not exported by `-a`.
     let options = std::mem::take(&mut sh.options);
     sh.import_env(environment.iter().map(Vec::as_slice));
@@ -179,7 +179,10 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
             }
             (false, _) => {
                 set_positional(shell, inv.operands);
-                script::run_stdin(shell)
+                match &ssh {
+                    Some(src) => script::run_command_string(shell, src),
+                    None => script::run_stdin(shell),
+                }
             }
         };
         shell.prompt.exit();

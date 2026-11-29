@@ -127,7 +127,7 @@ pub(crate) fn apply(
 }
 
 /// True when the guard or restricted mode refuses one of `redirects`: none of them is performed.
-fn refused(sh: &Shell, src: &str, redirects: &[Expanded<'_>]) -> bool {
+pub(crate) fn refused(sh: &Shell, src: &str, redirects: &[Expanded<'_>]) -> bool {
     redirects.iter().any(|one| {
         guard::redirect(sh, src, one.redirect, &one.bytes)
             || policy::redirect(sh, src, one.redirect, &one.bytes)

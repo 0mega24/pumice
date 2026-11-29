@@ -32,7 +32,7 @@ pub(crate) fn output(
     offset: usize,
     (program, again): (&Program, Option<&str>),
 ) -> Result<Vec<u8>, Flow> {
-    if policy::deny(sh, "command substitution") {
+    if policy::deny(&sh.options, "command substitution") {
         return Err(Flow::Fatal(2));
     }
     let word = lone_input(program).filter(|_| !sh.options.posix);
@@ -151,7 +151,7 @@ pub(crate) fn process(
     op: RedirectOp,
     program: (&Program, Option<&str>),
 ) -> Result<Vec<u8>, Flow> {
-    if policy::deny(sh, "process substitution") {
+    if policy::deny(&sh.options, "process substitution") {
         return Err(Flow::Fatal(2));
     }
     if sh.options.posix {
@@ -177,7 +177,7 @@ pub(crate) fn process(
 /// `--timeout`). A SIGINT that the shell has not handled kills the group, also the processes that
 /// ignore it, and ends the wait.
 pub(crate) fn helper(sh: &mut Shell, code: String) -> io::Result<Vec<u8>> {
-    if policy::deny(sh, "a command string") {
+    if policy::deny(&sh.options, "a command string") {
         return Ok(Vec::new());
     }
     let (read, write) = sys::pipe()?;

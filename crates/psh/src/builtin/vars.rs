@@ -157,7 +157,7 @@ pub(super) fn declare(
             let name = String::from_utf8_lossy(name);
             return fail(src, offset, format_args!("{}: {name}: bad variable name", attr.name()));
         }
-        if policy::variable(sh, name) {
+        if policy::variable(sh, name) || attr == Attribute::Export && policy::export(sh, name) {
             return Ok(1);
         }
         if let Some(value) = value

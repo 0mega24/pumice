@@ -84,7 +84,8 @@ fn one(
     if !is_name(name) {
         return fail("bad variable name");
     }
-    if policy::variable(sh, name) || !on(b'g') && sh.make_local(name).is_err() {
+    let refused = policy::variable(sh, name) || on(b'x') && policy::export(sh, name);
+    if refused || !on(b'g') && sh.make_local(name).is_err() {
         return fail("is read only");
     }
     let var = sh.vars.entry(name.to_vec()).or_default();

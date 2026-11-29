@@ -180,6 +180,7 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> E
     let mut source = pipeline.commands.last();
     let result = with_errexit_ignored(sh, ignored, |sh| match pipeline.commands.as_slice() {
         [command] => run_command(sh, src, command),
+        _ if policy::pipeline(sh, src, pipeline.span) => Ok(1),
         commands => run_children(sh, src, commands, &mut source),
     });
     // The names of process substitutions end with their command.
@@ -847,9 +848,19 @@ fn run_named(
         return Ok(0);
     };
     if !sh.functions.contains_key(name) && guard::command(sh, src, offset, &argv) {
+        policy::log(false, &argv);
         return Ok(1);
     }
     let builtin = Builtin::find_in(sh, name);
+    // Before the redirections and the assignments of the command, so that none of them is made.
+    if sh.options.restricted
+        && (redir::refused(sh, src, &redirects)
+            || assignments.iter().any(|one| policy::variable(sh, one.name.as_bytes()))
+            || !assignments.is_empty() && policy::prefix(sh, src, offset, name, builtin))
+    {
+        policy::log(false, &written(src, &argv, &arrays));
+        return Ok(1);
+    }
     if let Some(builtin) = builtin.filter(|builtin| builtin.is_special()) {
         // The assignments before a special built-in stay in the shell (XCU 2.9.1.1), and a
         // redirection error ends the shell. With `exec` the redirections stay in the shell, and
@@ -894,12 +905,12 @@ fn run_named(
     }
     let saved = assign_temporary(sh, src, assignments)?;
     trace(sh, src, assignments, &argv);
-    let program = program(sh, &argv);
-    let result = if auto_cd(sh, &argv, &program) {
+    let path = search(sh, name);
+    let result = if auto_cd(sh, &argv, path.as_deref()) {
         let cd = [b"cd".to_vec(), b"--".to_vec(), name.clone()];
         redir::with_saved(sh, src, &redirects, false, |sh| Builtin::Cd.run(sh, src, offset, &cd))
     } else {
-        Ok(run_program(sh, src, offset, &program, &redirects, last))
+        Ok(run_found(sh, src, offset, &argv, path, &redirects, last))
     };
     restore(sh, saved);
     result
@@ -927,12 +938,12 @@ pub(crate) fn unguarded(
 }
 
 /// `AUTO_CD`: a line of one word that names no command and is a folder (before `not_found`).
-fn auto_cd(sh: &Shell, argv: &[Vec<u8>], program: &Program) -> bool {
+fn auto_cd(sh: &Shell, argv: &[Vec<u8>], path: Option<&Path>) -> bool {
     let [name] = argv else { return false };
     sh.options.autocd
         && !sh.options.posix
         && sh.options.interactive
-        && (program.path.is_none() || name.contains(&b'/'))
+        && (path.is_none() || name.contains(&b'/'))
         && Path::new(OsStr::from_bytes(name)).is_dir()
 }
 
@@ -949,6 +960,10 @@ fn declare(
     if arrays.is_empty() {
         return builtin.run(sh, src, offset, argv);
     }
+    // One line for the command. No rule refuses a declaration built-in as a whole.
+    if sh.options.restricted {
+        policy::log(true, &written(src, argv, &arrays));
+    }
     let options = argv.iter().skip(1).take_while(|arg| arg.starts_with(b"-") && *arg != b"--");
     let letters: Vec<u8> = options.clone().flatten().copied().collect();
     let first = 1 + options.count();
@@ -962,7 +977,7 @@ fn declare(
                 let kind = letters.iter().filter(|letter| b"aAgi".contains(letter));
                 call.extend(kind.map(|&letter| vec![b'-', letter]));
                 call.push(operand.clone());
-                let declared = builtin.run(sh, src, offset, &call)?;
+                let declared = builtin.perform(sh, src, offset, &call)?;
                 if declared != 0 {
                     status = declared;
                     continue;
@@ -978,9 +993,25 @@ fn declare(
             }
         }
         let call = [head, &[b"--".to_vec(), operand.clone()]].concat();
-        status = status.max(builtin.run(sh, src, offset, &call)?);
+        status = status.max(builtin.perform(sh, src, offset, &call)?);
     }
     Ok(status)
+}
+
+/// The words of a command, each array operand as the source has it.
+fn written(
+    src: &str,
+    argv: &[Vec<u8>],
+    arrays: &[(usize, &Assignment, Vec<Item>)],
+) -> Vec<Vec<u8>> {
+    let mut words = argv.to_vec();
+    for (at, assignment, _) in arrays {
+        let text = src.get(assignment.span.start..assignment.span.end);
+        if let Some((word, text)) = words.get_mut(*at).zip(text) {
+            *word = text.into();
+        }
+    }
+    words
 }
 
 /// Puts the variables of `saved` back, last first.
@@ -1121,11 +1152,31 @@ pub(crate) fn expand_var(sh: &mut Shell, name: &[u8]) -> Vec<u8> {
     value
 }
 
+/// Runs the program that the command search found at `path` for the command `argv`, like
+/// [`run_program`], when restricted mode permits it.
+pub(crate) fn run_found(
+    sh: &mut Shell,
+    src: &str,
+    offset: usize,
+    argv: &[Vec<u8>],
+    path: Option<PathBuf>,
+    redirects: &[redir::Expanded<'_>],
+    replace: bool,
+) -> u8 {
+    match policy::program(sh, src, offset, argv, path) {
+        Ok(path) => {
+            let program = program_at(sh, argv, path);
+            run_program(sh, src, offset, &program, redirects, replace)
+        }
+        Err(status) => status,
+    }
+}
+
 /// Runs `program` in a child with the redirections `redirects`, and waits for it. Gives its exit
 /// status. With `replace` the shell is a child shell that ends with this command, so the program
 /// replaces it and no second process is made; this returns only when the exec fails.
 #[expect(clippy::too_many_lines, reason = "one program from its fork to its status")]
-pub(crate) fn run_program(
+fn run_program(
     sh: &mut Shell,
     src: &str,
     offset: usize,
@@ -1342,7 +1393,7 @@ pub(crate) fn program_at(sh: &Shell, argv: &[Vec<u8>], path: Option<PathBuf>) ->
     Program {
         path: path.map(|path| c_string(path.as_os_str().as_bytes())),
         argv: argv.iter().map(|arg| c_string(arg)).collect(),
-        envp: sh.environment(),
+        envp: policy::program_environment().unwrap_or_else(|| sh.environment()),
         restricted: sh.options.restricted,
         pure: sh.options.pure,
     }

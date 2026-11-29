@@ -6,17 +6,29 @@
 mod common;
 
 use common::{PSH, TempDir, stderr, stdout};
+#[cfg(debug_assertions)]
+use std::os::unix::net::UnixDatagram;
 use std::os::unix::process::CommandExt as _;
 use std::process::Command;
 
 /// `a` is selected by name only; `any` always matches. Both can be interactive.
 const BOTH: &str = "profile.a.interactive=true\nprofile.any={match={},interactive=true}";
 
-/// A profile that reads in `in` and writes in `out`; each has a link to `deny`.
+/// A profile that reads in `in` and writes in `out`; each has a link to `deny`. It permits `cat`.
 #[cfg(debug_assertions)]
 const PATHS: &str = "$ mkdir in out deny; echo data >in/data; >out/f; echo 'touch marker' >s; \
     ln -s ../deny in/link; ln -s ../deny out/link; ln -s ../marker out/dangling; echo \"profile.p=\
-    {match={},paths={read=['$PWD/in'],write=['$PWD/out']}}\" >restricted.toml";
+    {match={},paths={read=['$PWD/in'],write=['$PWD/out']},env={set={HOME='$PWD',PATH='$PATH'}},\
+    commands=[{path='$(command -v cat)'}]}\" >restricted.toml";
+
+/// A profile that permits `tool` with three argument lists; `q` has pipelines too. `other` is listed
+/// nowhere, and `link` is `tool` under another name.
+#[cfg(debug_assertions)]
+const TOOL: &str = "$ mkdir bin; printf '#!/bin/sh\\necho ran \"$@\"\\n' >bin/tool; \
+    printf '#!/bin/sh\\n>marker\\n' >bin/other; chmod 755 bin/*; ln -s tool bin/link; ln -s bin/tool .; \
+    t=\"{path='$PWD/bin/tool'\"; c=\"match={},env={set={PATH='$PWD/bin'}},commands=[$t},\
+    $t,args=['--server','*']},$t,args=['-v','a?c']},$t,args=['@(x)']}]\"; \
+    echo \"profile.p={$c}\nprofile.q={$c,pipes=true}\" >restricted.toml";
 
 /// Makes the folder of a row, which is `HOME` and the policy root. `files` is the text of
 /// `restricted.toml`, empty for `BOTH`, or after `$ ` the `sh` commands that change the folder.
@@ -38,7 +50,12 @@ fn folder(files: &str) -> TempDir {
 /// `TTY=1` gives a terminal as input), the exit status and a part of the output.
 type Row = (&'static str, &'static str, i32, &'static str);
 
-fn check((files, line, status, want): Row) {
+fn check(row: Row) {
+    check_with(row, None);
+}
+
+/// Like `check`, with `ssh` as `SSH_ORIGINAL_COMMAND`.
+fn check_with((files, line, status, want): Row, ssh: Option<&str>) {
     let dir = folder(files);
     let (head, script) = line.split_once(" -c ").map_or((line, None), |(h, s)| (h, Some(s)));
     let (envs, argv): (Vec<_>, Vec<_>) = head.split(' ').partition(|word| word.contains('='));
@@ -47,13 +64,14 @@ fn check((files, line, status, want): Row) {
     command.env_remove("SSH_CONNECTION").env_remove("SSH_ORIGINAL_COMMAND").current_dir(&dir.0);
     command.env("HOME", &dir.0).env("PSH_TEST_POLICY_ROOT", &dir.0);
     command.envs(envs.iter().filter_map(|env| env.split_once('=')));
+    command.envs(ssh.map(|text| ("SSH_ORIGINAL_COMMAND", text)));
     let pty = nix::pty::openpty(None, None).expect("open a pseudo-terminal");
     if envs.contains(&"TTY=1") {
         command.stdin(pty.slave);
     }
     common::adopt_orphans();
     let out = command.output().expect("psh must run");
-    let (what, text) = (format!("{files:?} {line:?}"), stdout(&out) + &stderr(&out));
+    let (what, text) = (format!("{files:?} {line:?} {ssh:?}"), stdout(&out) + &stderr(&out));
     assert_eq!(out.status.code(), Some(status), "status of {what}: {text}");
     assert!(text.contains(want), "no {want:?} for {what}: {text}");
     assert!(!text.contains("rc-was-read") && !text.contains("hunter2"), "{what}: {text}");
@@ -101,6 +119,11 @@ fn forbidden() {
         ("a change of ENV", &["ENV=x", "typeset -x ENV"]),
         ("a change of IFS", &["readonly IFS", "unset 'IFS[0]'"]),
         ("a change of LD_X", &[": ${LD_X:=y}", "declare -i n; n=LD_X=1"]),
+        ("an assignment before ", &["x=1 touch marker", "x=1 command touch marker"]),
+        ("an assignment before touch", &["x+=1 unguarded touch marker"]),
+        ("an export of x", &["export x=1", "command export x", "declare -x x=1", "typeset -rx x"]),
+        ("an export of x", &["export x=(1)", "declare -x x=(1)"]),
+        ("allexport", &["set -a", "set -o allexport", "setopt allexport", "shopt -os allexport"]),
     ];
     // The other variables that name a file or code.
     let names = "SHELL BASH_ENV HOME XDG_CONFIG_HOME XDG_DATA_HOME FPATH PROMPT_COMMAND FCEDIT \
@@ -143,6 +166,7 @@ fn allowed() {
         (PATHS, "rpsh -c echo ok 2>&1; cat <<E <&0\nhere\nE", 0, "ok\nhere"),
         (PATHS, "rpsh -c cat <in/data >out/a; echo b >>out/a; echo <>out/a; echo ok", 0, "ok"),
         (PATHS, "rpsh -c cd in; read x <data; y=$x; pushd . >&2; echo $y ${PWD##*/}", 0, "data in"),
+        ("", "rpsh -c x=1 :; y=2 read z <<E\nv\nE\necho $x$z", 0, "1v"),
         ("", "rpsh -c unset x; trap '' 2; trap - 2; echo; alias ll", 1, "\npsh: line 1: alias: ll"),
         (PATHS, "rpsh --trace-fd 2 -c export PATH=x", 1, r#""status":1"#),
         ("", "rpsh --trace marker -c :", 1, "psh: restricted: --trace is not allowed"),
@@ -175,10 +199,13 @@ fn policy() {
         for n in 9 10; do echo \"profile.p$n.match={}\" >restricted.d/$n.toml; done";
     const NAMED: &str = "profile.m.match={}\nprofile.a={}\nprofile.b={}";
     const SSH: &str = "profile.t.match.ssh=true\nprofile.f.match.ssh=false";
+    const SCRIPT: &str = "$ echo 'echo $-' >s; chmod +x s; echo \"profile.a={match={},\
+        commands=[{path='$PWD/s'}]}\" >restricted.toml";
     let rows: &[Row] = &[
         ("", "psh --pure -c set -r", 2, "Illegal option -r"),
-        ("", "psh --restricted -c set -o | grep restricted", 0, ON),
-        ("", "psh --profile a -c set -o | grep restricted", 0, ON),
+        ("", "psh --restricted -c set -o", 0, ON),
+        ("", "psh --profile a -c set -o", 0, ON),
+        ("", "rpsh -a -c echo $-", 0, "r\n"),
         ("", "rpsh -c echo $-", 0, "r"),
         ("", "/bin/rpsh-a -c echo $-", 0, "r"),
         ("", "-rpsh -c echo $-", 0, "r"),
@@ -191,7 +218,7 @@ fn policy() {
         ("$ mkfifo p", "rpsh -c history import bash p", 2, "history: off in restricted mode"),
         ("", "rpsh -i -c lua 'x=1'", 2, "lua: off in restricted mode"),
         // A file that is not a program runs in a new shell.
-        ("$ echo 'echo $-' >s; chmod +x s", "rpsh -c ./s", 0, "r\n"),
+        (SCRIPT, "rpsh -c ./s", 0, "r\n"),
         ("", "psh --json-errors --profile z -c :", 1, JSON),
         ("$ mkdir restricted.d; mv *.toml restricted.d; >restricted.d/x~", "rpsh -c :", 0, ""),
         ("$ rm restricted.toml", "rpsh -c :", 1, ": no policy file"),
@@ -235,7 +262,7 @@ fn policy() {
         (SSH, "SSH_CONNECTION=x rpsh --clean-env", 1, "`t`"),
         (SSH, "rpsh", 1, "`f`"),
         ("profile.t.match.tty=true", "TTY=1 rpsh", 1, "`t`"),
-        ("profile.c.match.ssh_command=true", "SSH_ORIGINAL_COMMAND=x rpsh", 1, "`c`"),
+        ("profile.c.match.ssh_command=true", "SSH_ORIGINAL_COMMAND=x rpsh -i", 1, "`c`"),
         ("profile.x.match={ssh=true,tty=true}", "SSH_CONNECTION=x rpsh", 1, "no profile matches"),
         // A profile that is not interactive needs a command or a script.
         (NAMED, "rpsh -s", 1, "profile `m` is not interactive"),
@@ -244,6 +271,115 @@ fn policy() {
         ("", "rpsh", 0, ""),
     ];
     rows.iter().copied().for_each(check);
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn programs() {
+    const ENV: &str = "$ ln -s \"$(command -v printenv)\" .; c=\"commands=[{args=['*'],path=\
+        '$(command -v printenv)'}]\"; echo \"profile.none={$c}\nprofile.e={match={},$c,\
+        env={keep=['KEPT','LD_X','PATH'],set={SET='two'}}}\" >restricted.toml";
+    const KEEP: &str = "KEPT=one HIDDEN=no LD_X=no rpsh -c ./printenv KEPT HIDDEN LD_X PATH SET; \
+        echo $KEPT-${HIDDEN-unset}-${LD_X-unset}-${HOME-unset}-$SET";
+    const NO: &str = "tool is not allowed";
+    const PIPE: &str = "s=1\npsh: restricted: a pipeline is not allowed";
+    let rows: &[Row] = &[
+        (TOOL, "rpsh -c tool", 0, "ran\n"),
+        (TOOL, "rpsh -c tool --server", 0, "ran --server\n"),
+        (TOOL, "rpsh -c tool --server -logD . /srv", 0, "ran --server -logD . /srv"),
+        (TOOL, "rpsh -c tool -v abc", 0, "ran -v abc"),
+        // Each is refused, also the last: the program gets that argument up to the NUL.
+        (
+            TOOL,
+            "rpsh -c tool -e sh || tool x --server || tool -v || tool -v abbc || tool -v abc d || \
+             tool '' || tool -v $'a\\0c' || echo none",
+            0,
+            "none",
+        ),
+        (TOOL, "rpsh -c shopt -s extglob; tool x", 1, NO),
+        (TOOL, "rpsh -c other; echo s=$?", 0, "s=1\npsh: restricted: other is not allowed"),
+        (TOOL, "rpsh -c none", 1, "none is not allowed"),
+        (TOOL, "rpsh -c ./tool; bin/tool", 0, "ran\nran\n"),
+        (TOOL, "rpsh -c bin/link", 1, "bin/link is not allowed"),
+        (TOOL, "rpsh -c command tool; unguarded tool", 0, "ran\nran\n"),
+        (TOOL, "rpsh -c command other", 1, "other is not allowed"),
+        (TOOL, "rpsh -c command -p tool", 1, NO),
+        (TOOL, "rpsh -c unguarded other", 1, "other is not allowed"),
+        (TOOL, "rpsh -c other | tool; echo s=$?", 0, PIPE),
+        (TOOL, "rpsh-q -c tool | tool", 0, "ran\n"),
+        (TOOL, "rpsh-q -c tool | other", 1, "other is not allowed"),
+        (ENV, KEEP, 0, "one\ntwo\none-unset-unset-unset-two"),
+        (ENV, "KEPT=one rpsh --clean-env -c ./printenv KEPT", 0, "one\n"),
+        // A plain assignment changes the variable of the shell only.
+        (ENV, "KEPT=1 rpsh -c KEPT=2 SET=3; ./printenv KEPT SET; echo $KEPT$SET", 0, "1\ntwo\n23"),
+        (ENV, "KEPT=one rpsh-none -c ./printenv KEPT; echo $?-${KEPT-unset}", 0, "1-unset"),
+    ];
+    rows.iter().copied().for_each(check);
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn ssh_original_command() {
+    let run = |line, status, want, text| check_with((TOOL, line, status, want), Some(text));
+    run("rpsh", 0, "ran\n", "tool");
+    run("rpsh -s", 0, "ran --server a b c d e f", "tool --server 'a b' \"c d\" e\\ f");
+    run("TTY=1 rpsh", 0, "$x * ~ {a,b} if\n", "echo '$x' \"*\" \\~ '{a,b}' if");
+    run("rpsh", 1, "other is not allowed", "other");
+    run("rpsh -c echo given", 0, "given", "other");
+    let refused: [&[&str]; 5] = [
+        &["", "x $HOME", "x \"$HOME\"", "x $'a'", "x a$", "x `x`", "x $(x)", "x ~", "x *"],
+        &["x a?", "x [a]", "x {a,b}", "a=1 x", "export a=b", "x >f", "x; x", "x & x", "x | x"],
+        &["x && x", "x\nx", "x\n", "! x", "{ x; }", "(x)", "if x; then x; fi"],
+        &["x # no", "x \\\nno", "x 'a\nb'", "x \"a\nb\""],
+        &["x '"],
+    ];
+    for text in refused.concat() {
+        run("rpsh", 1, "SSH_ORIGINAL_COMMAND is not one command of plain words", text);
+    }
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn syslog() {
+    let long = format!("echo {}", "a".repeat(2000));
+    let cut = format!("yes argv=echo {}", "a".repeat(1019));
+    let user = stdout(&common::run_with(Command::new("id").arg("-un")));
+    let head = format!("<86>psh: profile=p user={} allowed=", user.trim());
+    let rows: &[(&str, &[&str])] = &[
+        ("tool; other", &["yes argv=tool", "no argv=other"]),
+        ("command other", &["yes argv=command other", "no argv=other"]),
+        ("eval x", &["no argv=eval x"]),
+        ("tool >marker", &["no argv=tool"]),
+        ("PATH=x tool", &["no argv=tool"]),
+        (
+            "set -o guard; rm --no-preserve-root x",
+            &["yes argv=set -o guard", "no argv=rm --no-preserve-root x"],
+        ),
+        ("declare -a a=(one) b+=(2) c", &["yes argv=declare -a a=(one) b+=(2) c"]),
+        ("export PATH=(x)", &["yes argv=export PATH=(x)"]),
+        ("PATH=x declare a=($y)", &["no argv=declare a=($y)"]),
+        ("other | tool", &["no argv=other | tool"]),
+        ("echo $'a\\n\\001'", &["yes argv=echo a\\n\\x01"]),
+        (&long, &[&cut]),
+        // The text of `SSH_ORIGINAL_COMMAND`.
+        ("", &["no argv=echo $HOME"]),
+    ];
+    for &(script, lines) in rows {
+        let dir = folder(TOOL);
+        let socket = UnixDatagram::bind(dir.0.join("log")).expect("bind the log socket");
+        socket.set_nonblocking(true).expect("nonblocking socket");
+        let mut command = Command::new(PSH);
+        command.arg0("rpsh").current_dir(&dir.0).env("PSH_TEST_POLICY_ROOT", &dir.0);
+        command.env("SSH_ORIGINAL_COMMAND", "echo $HOME");
+        command.args(["-c", script].iter().take_while(|_| !script.is_empty()));
+        common::run_with(&mut command);
+        let mut buffer = [0; 4096];
+        let next = || socket.recv(&mut buffer).ok().map(|n| buffer[..n].escape_ascii().to_string());
+        let sent: Vec<_> = std::iter::from_fn(next).collect();
+        let want = lines.iter().map(|l| format!("{head}{l}").as_bytes().escape_ascii().to_string());
+        let want: Vec<_> = want.collect();
+        assert_eq!(sent, want, "{script:?}");
+    }
 }
 
 #[cfg(debug_assertions)]

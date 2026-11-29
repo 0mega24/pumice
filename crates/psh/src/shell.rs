@@ -810,6 +810,8 @@ impl Options {
         match OPTS.iter().find(|opt| found(opt)) {
             // `set` can keep restricted mode on, and changes it in no other way.
             Some(Opt { name: "restricted", .. }) => on && self.restricted,
+            // It stays off, and `policy::settle` says so.
+            Some(Opt { name: "allexport", .. }) if on && policy::deny(self, "allexport") => true,
             Some(Opt { flag: Some(flag), .. }) => {
                 *flag(self) = on;
                 true

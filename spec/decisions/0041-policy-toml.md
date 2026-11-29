@@ -61,14 +61,53 @@ numbers (`0x`, digits that are not ASCII), which the parser keeps as text. No ke
 - Selection, first hit: `--profile NAME`, the name after `rpsh-`, the first profile whose `match` holds, in file order and then in
   the order of the text. A name that no file defines refuses the start.
 - The rules read the environment as the shell got it, also with `--clean-env`.
-- A profile that is not interactive needs `-c` or a script file, and refuses `-i`. `SSH_ORIGINAL_COMMAND` alone is refused too, until
-  the shell runs it: else the shell would read commands from standard input.
+- A profile that is not interactive needs `-c` or a script file, and refuses `-i`.
 
 ## Decision: refusal
 
 - `psh: restricted: <reason>` on standard error; with `--json-errors` one line of kind `restricted` with the reason in `message`.
 - Exit status 1: the command line is valid and the shell did not start. Status 2 stays for a wrong command line.
 - The reason names the file (and the line) and the check. It has no text of the file, but it can name the selected profile.
+
+## Decision: rules
+
+How the shell enforces `commands`, `pipes`, `env` and `SSH_ORIGINAL_COMMAND`, and what it logs.
+
+Programs:
+
+- A line permits a program when the file that the command search finds (or the name, when it has a `/`) and the listed `path` are,
+  with links resolved, the same file, and the command word and `path` have the same base name. Without the name, one line for a
+  program of a multi-call file (coreutils on NixOS, busybox) would permit each program of that file. So a link with another name is
+  not permitted. The shell runs the resolved file, so the file that is checked is the one that runs.
+- Pattern N of `args` matches argument N (XCU 2.13, no extended groups, whatever the options of the shell are; `[*]` is a plain
+  `*`). A last pattern that is exactly `*` matches zero or more arguments; else the counts are equal. No `args`: no argument.
+  Lines are choices: one that holds permits the command. The refusal does not show the patterns.
+- A built-in that no rule refuses needs no line. `command` and `unguarded` start a program only after the same check; `exec` and
+  `fc` are refused, and so is `compgen -C`.
+- With `pipes = false` a pipeline of two or more commands is refused before any part starts.
+
+Environment: after the selection, the shell and its process keep only the variables of `env.keep`, from the environment as the
+shell got it (`--clean-env` and `--env` change nothing), and then get the pairs of `env.set`. A protected name (0013) in `env.keep`
+is not kept: only `env.set` sets it. This environment is fixed: each program gets exactly it, whatever the shell assigns later, and
+restricted mode refuses an assignment before a program or `command`, `export`, `declare -x` (also `typeset` and `local`) and
+`allexport` (`-a` of the command line stays off).
+
+`SSH_ORIGINAL_COMMAND`: in restricted mode with no `-c` and no script file, a shell that has it runs it and reads no standard input.
+Without `-i` it is not interactive. The text must be one simple command of words that are unquoted, in `'..'` or `".."`, or escaped
+with `\`. Refused: a comment, a line continuation, `$` (also `$'..'`), a backquote, an unquoted `~`, `*`, `?`, `[` or `{`, an
+assignment, a redirection, an operator, a newline (also in quotes) and a reserved word. The refusal has status 1.
+
+Log:
+
+- One datagram to `/dev/log` for each built-in and program, before it runs: `<86>psh: profile=<name> user=<real user>
+  allowed=<yes|no> argv=<words>` (`authpriv.info`). The words are joined with spaces, bytes that are not printable ASCII are
+  escaped, and `argv` is cut at 1024 bytes. A refused pipeline and a refused `SSH_ORIGINAL_COMMAND` have one line, with their text.
+  A declaration with array operands has one line, with each such operand as the source has it.
+- `allowed` is the check of the command: a built-in that is refused, `commands`, a refused redirection or assignment of the
+  command, and the footgun guard. A refusal while a built-in runs (a folder of `cd`, a variable, an export, an action of `trap`)
+  comes after a line with `yes`. A command that a refused expansion stops has no line.
+- The log is a record, not a layer: when `/dev/log` is missing or the send fails, the command runs. A send waits at most one second.
+- In a debug build with the test root, the socket is `<root>/log`.
 
 ## Decision: tests
 
@@ -79,4 +118,4 @@ the real user. A release build has no such code. A test that runs in the release
 
 - A debug build must not be installed as a login shell or as a forced command.
 - The policy code is a critical module (0028).
-- Until the profile is enforced, restricted mode does not limit the user.
+- Until the kernel layers (Landlock, seccomp, namespaces) exist, a permitted program has all the rights of the user.
