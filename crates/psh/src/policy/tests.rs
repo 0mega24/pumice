@@ -19,3 +19,20 @@ fn a_profile_names_the_default_seccomp_filter() {
     parse("profile.a={}", &mut profiles).expect("parsed");
     assert_eq!(profiles.first().map(|profile| profile.seccomp.as_str()), Some("default"));
 }
+
+// A test can not make a kernel without Landlock.
+#[test]
+fn required_needs_a_kernel_that_limits_truncate() {
+    let has = |effective_abi| LandlockStatus::Available { effective_abi, kernel_abi: None };
+    let rows = [
+        (Landlock::Required, LandlockStatus::NotImplemented, false),
+        (Landlock::Required, LandlockStatus::NotEnabled, false),
+        (Landlock::Required, has(ABI::V2), false),
+        (Landlock::Required, has(ABI::V3), true),
+        (Landlock::Required, has(ABI::V7), true),
+        (Landlock::BestEffort, LandlockStatus::NotImplemented, true),
+    ];
+    for (level, kernel, want) in rows {
+        assert_eq!(enough(&level, kernel), want, "{level:?} {kernel:?}");
+    }
+}

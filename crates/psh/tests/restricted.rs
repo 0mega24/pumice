@@ -30,6 +30,18 @@ const TOOL: &str = "$ mkdir bin; printf '#!/bin/sh\\necho ran \"$@\"\\n' >bin/to
     $t,args=['--server','*']},$t,args=['-v','a?c']},$t,args=['@(x)']}]\"; \
     echo \"profile.p={$c}\nprofile.q={$c,pipes=true}\" >restricted.toml";
 
+/// `p` reads in `in` and the libraries and writes in `out`; `off` and `best` differ in the layer
+/// only. It permits `cat`, `touch` and `tool`, which is in no listed folder. A command line that
+/// names a folder opens nothing.
+#[cfg(debug_assertions)]
+const LAYER: &str = "$ mkdir in out; echo data >in/data; echo secret >deny; ln -s ../deny in/link; \
+    echo 'echo ran' >s; printf '#!/bin/sh\\necho ran\\n' >tool; chmod 755 tool; \
+    c=\"match={},env={set={PATH='$PATH'}},paths={read=['/nix/store','$PWD/in'],\
+    write=['$PWD/out']},commands=[{path='$(command -v cat)',args=['*']},\
+    {path='$(command -v touch)',args=['*']},{path='$PWD/tool'},{path='$PWD'}]\"; \
+    echo \"profile.p={$c,layers={landlock='required'}}\nprofile.off={$c,layers={landlock='off'}}\n\
+    profile.best={$c,layers={landlock='best-effort'}}\" >restricted.toml";
+
 /// Makes the folder of a row, which is `HOME` and the policy root. `files` is the text of
 /// `restricted.toml`, empty for `BOTH`, or after `$ ` the `sh` commands that change the folder.
 fn folder(files: &str) -> TempDir {
@@ -313,6 +325,26 @@ fn programs() {
         // A plain assignment changes the variable of the shell only.
         (ENV, "KEPT=1 rpsh -c KEPT=2 SET=3; ./printenv KEPT SET; echo $KEPT$SET", 0, "1\ntwo\n23"),
         (ENV, "KEPT=one rpsh-none -c ./printenv KEPT; echo $?-${KEPT-unset}", 0, "1-unset"),
+    ];
+    rows.iter().copied().for_each(check);
+}
+
+/// The kernel limits the shell and its programs to the files of the profile.
+#[cfg(debug_assertions)]
+#[test]
+fn landlock() {
+    const NO: &str = "Permission denied";
+    let rows: &[Row] = &[
+        (LAYER, "rpsh -c cat in/data", 0, "data"),
+        (LAYER, "rpsh -c cat deny", 1, NO),
+        (LAYER, "rpsh -c cat in/link", 1, NO),
+        (LAYER, "rpsh -c touch marker", 1, NO),
+        (LAYER, "rpsh -c touch out/x; cat out/x && echo wrote", 0, "wrote"),
+        (LAYER, "rpsh -c ./tool", 0, "ran"),
+        // The shell reads its script under the layer too.
+        (LAYER, "rpsh s", 126, NO),
+        (LAYER, "rpsh-best -c cat deny", 1, NO),
+        (LAYER, "rpsh-off -c cat deny", 0, "secret"),
     ];
     rows.iter().copied().for_each(check);
 }
