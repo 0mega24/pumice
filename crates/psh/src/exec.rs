@@ -858,7 +858,7 @@ fn run_named(
             || assignments.iter().any(|one| policy::variable(sh, one.name.as_bytes()))
             || !assignments.is_empty() && policy::prefix(sh, src, offset, name, builtin))
     {
-        policy::log(false, &argv);
+        policy::log(false, &written(src, &argv, &arrays));
         return Ok(1);
     }
     if let Some(builtin) = builtin.filter(|builtin| builtin.is_special()) {
@@ -960,6 +960,10 @@ fn declare(
     if arrays.is_empty() {
         return builtin.run(sh, src, offset, argv);
     }
+    // One line for the command. No rule refuses a declaration built-in as a whole.
+    if sh.options.restricted {
+        policy::log(true, &written(src, argv, &arrays));
+    }
     let options = argv.iter().skip(1).take_while(|arg| arg.starts_with(b"-") && *arg != b"--");
     let letters: Vec<u8> = options.clone().flatten().copied().collect();
     let first = 1 + options.count();
@@ -973,7 +977,7 @@ fn declare(
                 let kind = letters.iter().filter(|letter| b"aAgi".contains(letter));
                 call.extend(kind.map(|&letter| vec![b'-', letter]));
                 call.push(operand.clone());
-                let declared = builtin.run(sh, src, offset, &call)?;
+                let declared = builtin.perform(sh, src, offset, &call)?;
                 if declared != 0 {
                     status = declared;
                     continue;
@@ -989,9 +993,25 @@ fn declare(
             }
         }
         let call = [head, &[b"--".to_vec(), operand.clone()]].concat();
-        status = status.max(builtin.run(sh, src, offset, &call)?);
+        status = status.max(builtin.perform(sh, src, offset, &call)?);
     }
     Ok(status)
+}
+
+/// The words of a command, each array operand as the source has it.
+fn written(
+    src: &str,
+    argv: &[Vec<u8>],
+    arrays: &[(usize, &Assignment, Vec<Item>)],
+) -> Vec<Vec<u8>> {
+    let mut words = argv.to_vec();
+    for (at, assignment, _) in arrays {
+        let text = src.get(assignment.span.start..assignment.span.end);
+        if let Some((word, text)) = words.get_mut(*at).zip(text) {
+            *word = text.into();
+        }
+    }
+    words
 }
 
 /// Puts the variables of `saved` back, last first.

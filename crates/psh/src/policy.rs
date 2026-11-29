@@ -143,7 +143,9 @@ pub(crate) fn enter(
 /// starts a second command.
 fn is_plain(text: &str) -> bool {
     let parse = psh_syntax::parse(text);
-    parse.errors.is_empty()
+    // A newline also in quotes.
+    !text.contains('\n')
+        && parse.errors.is_empty()
         && !parse.program.commands.is_empty()
         && parse.tokens.iter().all(|token| {
             let word = text.get(token.span.start..token.span.end).unwrap_or_default();

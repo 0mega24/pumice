@@ -122,7 +122,8 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
             return status;
         }
     }
-    if inv.clean_env {
+    // A profile makes its environment from the one that the shell got.
+    if inv.clean_env && !sh.options.restricted {
         let kept = |name: &OsStr| {
             ["PATH", "HOME", "LANG", "TERM"].iter().any(|own| name == *own)
                 || inv.env.contains(&name)

@@ -309,6 +309,7 @@ fn programs() {
         (TOOL, "rpsh-q -c tool | tool", 0, "ran\n"),
         (TOOL, "rpsh-q -c tool | other", 1, "other is not allowed"),
         (ENV, KEEP, 0, "one\ntwo\none-unset-unset-unset-two"),
+        (ENV, "KEPT=one rpsh --clean-env -c ./printenv KEPT", 0, "one\n"),
         // A plain assignment changes the variable of the shell only.
         (ENV, "KEPT=1 rpsh -c KEPT=2 SET=3; ./printenv KEPT SET; echo $KEPT$SET", 0, "1\ntwo\n23"),
         (ENV, "KEPT=one rpsh-none -c ./printenv KEPT; echo $?-${KEPT-unset}", 0, "1-unset"),
@@ -329,7 +330,7 @@ fn ssh_original_command() {
         &["", "x $HOME", "x \"$HOME\"", "x $'a'", "x a$", "x `x`", "x $(x)", "x ~", "x *"],
         &["x a?", "x [a]", "x {a,b}", "a=1 x", "export a=b", "x >f", "x; x", "x & x", "x | x"],
         &["x && x", "x\nx", "x\n", "! x", "{ x; }", "(x)", "if x; then x; fi"],
-        &["x # no", "x \\\nno"],
+        &["x # no", "x \\\nno", "x 'a\nb'", "x \"a\nb\""],
         &["x '"],
     ];
     for text in refused.concat() {
@@ -354,6 +355,9 @@ fn syslog() {
             "set -o guard; rm --no-preserve-root x",
             &["yes argv=set -o guard", "no argv=rm --no-preserve-root x"],
         ),
+        ("declare -a a=(one) b+=(2) c", &["yes argv=declare -a a=(one) b+=(2) c"]),
+        ("export PATH=(x)", &["yes argv=export PATH=(x)"]),
+        ("PATH=x declare a=($y)", &["no argv=declare a=($y)"]),
         ("other | tool", &["no argv=other | tool"]),
         ("echo $'a\\n\\001'", &["yes argv=echo a\\n\\x01"]),
         (&long, &[&cut]),

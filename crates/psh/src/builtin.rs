@@ -222,8 +222,23 @@ impl Builtin {
         )
     }
 
-    /// Runs the built-in with the arguments `argv`, the name first.
+    /// Runs the built-in with the arguments `argv`, the name first, when restricted mode permits
+    /// it.
     pub(crate) fn run(self, sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]) -> Exec {
+        if policy::builtin(sh, src, offset, self, argv) {
+            return Ok(1);
+        }
+        self.perform(sh, src, offset, argv)
+    }
+
+    /// [`Self::run`] with no check and no log line: for the calls that make up one declaration.
+    pub(crate) fn perform(
+        self,
+        sh: &mut Shell,
+        src: &str,
+        offset: usize,
+        argv: &[Vec<u8>],
+    ) -> Exec {
         // A NUL ends an argument, as for a program (dash).
         let cut: Vec<Vec<u8>>;
         let argv = if argv.iter().any(|arg| arg.contains(&0)) {
@@ -235,9 +250,6 @@ impl Builtin {
         } else {
             argv
         };
-        if policy::builtin(sh, src, offset, self, argv) {
-            return Ok(1);
-        }
         let operands = argv.get(1..).unwrap_or_default();
         // `.`, `exec` and `let` accept `--` (XBD 12.2); exit, return and shift do not, as in dash, and
         // eval only outside posix mode (bash).

@@ -86,21 +86,23 @@ Programs:
   `fc` are refused, and so is `compgen -C`.
 - With `pipes = false` a pipeline of two or more commands is refused before any part starts.
 
-Environment: after the selection, the shell and its process keep only the variables of `env.keep`, and then get the pairs of
-`env.set`. A protected name (0013) in `env.keep` is not kept: only `env.set` sets it. This environment is fixed: each program gets
-exactly it, whatever the shell assigns later, and restricted mode refuses an assignment before a program or `command`, `export`,
-`declare -x` (also `typeset` and `local`) and `allexport` (`-a` of the command line stays off).
+Environment: after the selection, the shell and its process keep only the variables of `env.keep`, from the environment as the
+shell got it (`--clean-env` and `--env` change nothing), and then get the pairs of `env.set`. A protected name (0013) in `env.keep`
+is not kept: only `env.set` sets it. This environment is fixed: each program gets exactly it, whatever the shell assigns later, and
+restricted mode refuses an assignment before a program or `command`, `export`, `declare -x` (also `typeset` and `local`) and
+`allexport` (`-a` of the command line stays off).
 
 `SSH_ORIGINAL_COMMAND`: in restricted mode with no `-c` and no script file, a shell that has it runs it and reads no standard input.
 Without `-i` it is not interactive. The text must be one simple command of words that are unquoted, in `'..'` or `".."`, or escaped
 with `\`. Refused: a comment, a line continuation, `$` (also `$'..'`), a backquote, an unquoted `~`, `*`, `?`, `[` or `{`, an
-assignment, a redirection, an operator, a newline and a reserved word. The refusal has status 1.
+assignment, a redirection, an operator, a newline (also in quotes) and a reserved word. The refusal has status 1.
 
 Log:
 
 - One datagram to `/dev/log` for each built-in and program, before it runs: `<86>psh: profile=<name> user=<real user>
   allowed=<yes|no> argv=<words>` (`authpriv.info`). The words are joined with spaces, bytes that are not printable ASCII are
   escaped, and `argv` is cut at 1024 bytes. A refused pipeline and a refused `SSH_ORIGINAL_COMMAND` have one line, with their text.
+  A declaration with array operands has one line, with each such operand as the source has it.
 - `allowed` is the check of the command: a built-in that is refused, `commands`, a refused redirection or assignment of the
   command, and the footgun guard. A refusal while a built-in runs (a folder of `cd`, a variable, an export, an action of `trap`)
   comes after a line with `yes`. A command that a refused expansion stops has no line.
