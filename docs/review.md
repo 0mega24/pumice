@@ -20,9 +20,11 @@ How a change gets to `main`, and what a review checks. AGENTS.md points here.
 
 ## PR body
 
-The PR is opened at the first push, so CI runs early. Its body starts as a short note. Before the
-merge, the orchestrator replaces it with the full body (`gh pr edit <n> --body-file <file>`), from
-`.github/pull_request_template.md` and the worker's report:
+The PR is opened at the first push, so CI runs early. From that first push its body is a real one, from
+`.github/pull_request_template.md`: "What and why" in full (what a user gets, an example, the design, the brief and
+decisions), and each later part marked "Pending" with what will go there. A note at the top says the work is in
+progress. The orchestrator updates the body (`gh pr edit <n> --body-file <file>`) at each step: gate, review, fixes,
+recording. Before the merge, no part is "Pending" and the in-progress note is gone:
 
 - The body is for a reader who did not see the work: what changed for a user, then the proof.
   No terminal names, no worker chatter, no "this PR fills as it pushes".
@@ -32,7 +34,7 @@ merge, the orchestrator replaces it with the full body (`gh pr edit <n> --body-f
 - The review part lists each finding with its fix commit, also when the fix was in the test or the
   record, not the code.
 - Choices of the user during the work (questions in the terminal) are named in "Differences".
-- A merge with the short note as its body is a process error: fix the body after the merge.
+- A PR with a one-line body, or a merge with a part still "Pending", is a process error.
 
 ## Evidence
 
