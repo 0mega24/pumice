@@ -10,7 +10,7 @@ Each milestone ends with its exit check, run by the orchestrator.
 | M3 Config and extension | Startup files and the guard, the Lua API, the transient prompt and async prompt segments (they need the Lua prompt API), completion specs, abbreviations, plugin manager and lock file, built-in integrations. | 0003, 0010, 0015, 0016 | Checklist lines for M3 pass; the interactive part of the user's `.zshrc` (prompt, title hooks, history options, integrations, completions, aliases, `## name:` function docs) ports to `config.lua` and `.pshrc`. |
 | M4 Extensions | L2 bash and L3 zsh features, compat corpus. | 0008, 0019 | L2 suite pass, L3 tests pass, compat corpus works; the whole `.zshrc` ports, with its arrays, `[[ ]]`, `(( ))` and dir stack. |
 | M5 Agent and restricted | `--agent` with JSON errors, trace and limits. Restricted profiles with all layers. Footgun guard: refuse deterministic destructive patterns (fork bomb, `rm -rf /`), with an override. | 0002, 0012, 0013 | Checklist lines for M5 pass, including a refusal test for each rule. |
-| M6 IPC and data | Control socket and `psh ctl`. `\|>` pipeline and SQL (feature `data`). | 0004, 0014 | Checklist lines for M6 pass; minimal build has no SQL crates. |
+| M6 IPC and data | Control socket and `psh --ctl`. `\|>` pipeline and SQL (feature `data`). | 0004, 0014 | Checklist lines for M6 pass; minimal build has no SQL crates. |
 | M7 Packaging | `psh-full`, tarballs, AUR, deb, rpm, home-manager and NixOS modules, man page. Then the one-week login shell trial. | 0005, 0018, 0019 | All four checks in 0019 pass. |
 
 ## How we build
@@ -129,7 +129,7 @@ the `data` build. A slice that adds one writes its decision record first.
 | Slice | Scope | Proof | Decision |
 |---|---|---|---|
 | I1 Socket | Interactive shells listen on `$XDG_RUNTIME_DIR/pumice/<pid>.sock` (folder 0700, socket 0600); `SO_PEERCRED` refuses other uids; stale sockets go at start; `query`; `psh.opt.ipc = false`. No thread: the socket is a source of the prompt wait. | checklist: permissions and refusal | 0014; 0044 (wait points, `socket` feature) |
-| I2 `psh ctl` | The client (`--pid N`, `--all`); `reload`, `set`, `event` apply at the next prompt, never during a command. | checklist: ctl | 0014 |
+| I2 `psh --ctl` | The client (`psh --ctl [--pid N | --all] OP ...`, an option by the user's choice, so no script name clashes); `reload`, `set`, `event` apply at the next prompt, never during a command. | checklist: ctl | 0014 |
 | D1 `\|>` core | Feature `data`; `\|>` in the parser only with the feature and without `--posix`; the minimal build's error; values in memory; `from json/jsonl/csv/ssv`, `to json/csv/tsv`; a table on a terminal, JSON lines to a pipe or file. | checklist: `\|>`, `--posix` | 0004; 0045 (value model, CSV) |
 | D2 Data commands | `where`, `select`, `sort-by`, `first`, `last`, `get`, `length`, `open`. | checklist: data commands | 0004 |
 | D3 SQL | `sql "..."` on the input table through `rusqlite` (`bundled`); CI builds and tests the `data` build; the minimal build has no SQL crate. | checklist: sql, minimal build | 0004; 0046 (`rusqlite`) |

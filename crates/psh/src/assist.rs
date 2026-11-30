@@ -169,6 +169,10 @@ impl Host for Assist<'_> {
             ipc::serve(self.sh, own);
             source = None;
         }
+        // They run in `signal`, with the terminal in its old mode. A `PS2` waits for the next `PS1`.
+        if !self.more && self.sh.ipc.is_waiting() {
+            return Woke::Stop;
+        }
         match in_editor(self.sh, |sh| prompt::woke(sh, source, self.more)) {
             Ok(None) => return Woke::Same,
             Ok(Some((text, message))) => {
@@ -189,6 +193,11 @@ impl Host for Assist<'_> {
             return false;
         }
         self.flow = trap::run_pending(self.sh);
+        if !self.more && self.flow.is_ok() && self.sh.ipc.is_waiting() {
+            self.flow = ipc::apply(self.sh)
+                .and_then(|()| prompt::next(self.sh, false))
+                .map(|text| self.prompt = prompt::shown(text, false));
+        }
         jobs::notify(self.sh);
         self.flow.is_ok()
     }

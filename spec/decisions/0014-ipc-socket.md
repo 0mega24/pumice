@@ -16,11 +16,12 @@ Running interactive shells must reload config, take variable changes and events,
 - Operations:
   - `reload` (`lua`, `rc` or `all`).
   - `set` (`var` or `env`, name, value).
-  - `event` (name, data): calls the Lua handlers for that event.
+  - `event` (name, data): calls the hooks of the Lua event `ipc` with the name and the data (0044).
   - `query`: pid, tty, cwd, running job, last status.
 - `reload`, `set` and `event` run at the next prompt, never during a command. `query` replies at the next wait for
   a key (0044).
-- `psh ctl [--pid N | --all] <op> ...` is the client.
+- `psh --ctl [--pid N | --all] <op> ...` is the client (0044). It is an option: a command `psh ctl` would
+  clash with a script file of the name `ctl`.
 - At start, the shell removes stale sockets in the folder: only sockets owned by the same uid that refuse a
   connection.
 

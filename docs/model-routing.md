@@ -147,3 +147,4 @@ The orchestrator adds a row after each worker job.
 | 2026-11-30 | 0077 restricted seccomp and namespaces, dev-02 | Claude Sonnet medium | accepted: stopped on the CI namespace limit as told, fixed the aarch64 number and the x32 mutant; one review fix | 2 |
 | 2026-11-30 | 0078 m5 demo, dev-02 | Claude Sonnet medium | accepted: clean recording, honest notes on the test root and stale README text | 1 |
 | 2026-11-30 | 0079 ipc socket, dev-02 | Claude Sonnet medium | accepted: careful, found its own false caught mutants and checked them by hand; over the test aim; three review fixes | 3 |
+| 2026-11-30 | 0080 psh --ctl, dev-02 | Claude Sonnet medium | accepted: asked at each budget step, found false caught mutants and reran them alone; four review fixes | 3 |

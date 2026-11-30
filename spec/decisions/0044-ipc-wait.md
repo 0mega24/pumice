@@ -49,9 +49,46 @@ it, `memoffset` (MIT); its build script uses `autocfg`, which was there.
 - A request has at most 65,536 bytes before its newline. A longer one, or a line that is not JSON, gets an error reply and
   the connection closes.
 
+## Decision: the operations that change a shell
+
+- The `args` of a request: `reload` has `{"what": "lua"|"rc"|"all"}`, `set` has `{"scope": "var"|"env", "name",
+  "value"}`, and `event` has `{"name", "data"}`, where `data` is a string, `null` or not there.
+- The operations wait in a queue and run in the order in which the shell read them, before it draws a `PS1`
+  prompt: after a command, and at once when it waits for a key at `PS1`, where it then draws the prompt again. At
+  `PS2` they wait for the next `PS1`. They do not change `$?`.
+- The reply `{"id": n, "ok": true}` goes out after the operation ran, a failure with its `error`. Wrong `args`
+  get their error then too.
+- At most 16 operations wait: one more gets the failure `busy` and does not run. The queue holds no connection
+  open. The operation of a connection that closed also runs, and its reply goes nowhere. A client that closed only
+  its sending side gets the reply when the shell has not read that end yet.
+- `reload lua` makes a new Lua state and runs `config.lua`, its plugins and its integrations in it, so no hook
+  runs twice. What `.pshrc` made with `lua` is gone until `.pshrc` runs again. `rc` runs `.pshrc`. `all` does
+  both in the order of the start. `~/.profile`, the file of `ENV` and the `startup` hooks do not run. The reply
+  is a failure when `config.lua` has an error or a syntax error stops `.pshrc`.
+- `event` calls the hooks of the event `ipc` with the name and the data, so Lua needs no new function. The reply
+  is `ok` also when a hook fails: the shell shows the error, as for each hook.
+
+## Decision: the client
+
+- `psh --ctl [--pid N | --all] OP [ARGS...]`, with the operations `query`, `reload lua|rc|all`,
+  `set var|env NAME VALUE` and `event NAME [DATA]`. `--ctl` must be the first option. The client reads no
+  startup file and starts no shell. Restricted mode refuses it.
+- It uses the sockets in `$XDG_RUNTIME_DIR/pumice` that do not refuse a connection: a shell with a full queue of
+  connections counts. It checks with `SO_PEERCRED` too, so it sends nothing to a process of another user.
+- With no `--pid` and no `--all`, there must be one live socket, else the error lists the process IDs.
+- It writes one line for each shell, in the order of the process IDs: the reply with the `pid` added.
+- It asks the shells one after another. Each has 5 s from the connect to the end of its reply, so `--all` can take
+  5 s for each shell. A thread talks to the shell, so that one limit holds for the connect, the write and the read.
+  The client never forks; the shell still has no thread.
+- A reply line has at most 65,536 bytes with its newline. A shell with no reply in time, or with a longer one, gets
+  a failure line. A request that a shell got stays: that shell can still run it at its next prompt.
+- Exit status: 0 when each reply is `ok`, 1 when one is not, 2 for a usage error or no shell.
+
 ## Decision: slow and silent clients
 
-- A client that sends nothing, or part of a line, only holds a connection. The shell has at most 16: one more closes the oldest.
+- A client that sends nothing, or part of a line, only holds a connection. The shell has at most 128: one more gets the
+  failure `busy`, with the `id` `null`, and is closed, so that a client that waits keeps its turn. 128 silent clients
+  thus keep new ones out until they go: they are programs of the same user.
 - A client that does not read its replies is closed when the buffer of the socket is full. The shell keeps no output for it.
 - A client that goes away gives no `SIGPIPE`.
 - Each wake reads at most 4,096 bytes of one connection, so a client that sends without end does not stop the keys. It can
@@ -60,4 +97,4 @@ it, `memoffset` (MIT); its build script uses `autocfg`, which was there.
 
 ## Consequences
 
-- `psh ctl` can not reach a shell that runs a command until that command ends.
+- `psh --ctl` gets no reply from a shell that runs a command until that command ends.
