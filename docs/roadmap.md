@@ -10,7 +10,7 @@ Each milestone ends with its exit check, run by the orchestrator.
 | M3 Config and extension | Startup files and the guard, the Lua API, the transient prompt and async prompt segments (they need the Lua prompt API), completion specs, abbreviations, plugin manager and lock file, built-in integrations. | 0003, 0010, 0015, 0016 | Checklist lines for M3 pass; the interactive part of the user's `.zshrc` (prompt, title hooks, history options, integrations, completions, aliases, `## name:` function docs) ports to `config.lua` and `.pshrc`. |
 | M4 Extensions | L2 bash and L3 zsh features, compat corpus. | 0008, 0019 | L2 suite pass, L3 tests pass, compat corpus works; the whole `.zshrc` ports, with its arrays, `[[ ]]`, `(( ))` and dir stack. |
 | M5 Agent and restricted | `--agent` with JSON errors, trace and limits. Restricted profiles with all layers. Footgun guard: refuse deterministic destructive patterns (fork bomb, `rm -rf /`), with an override. | 0002, 0012, 0013 | Checklist lines for M5 pass, including a refusal test for each rule. |
-| M6 IPC and data | Control socket and `psh ctl`. `\|>` pipeline and SQL (feature `data`). | 0004, 0014 | Checklist lines for M6 pass; minimal build has no SQL crates. |
+| M6 IPC and data | Control socket and `psh --ctl`. `\|>` pipeline and SQL (feature `data`). | 0004, 0014 | Checklist lines for M6 pass; minimal build has no SQL crates. |
 | M7 Packaging | `psh-full`, tarballs, AUR, deb, rpm, home-manager and NixOS modules, man page. Then the one-week login shell trial. | 0005, 0018, 0019 | All four checks in 0019 pass. |
 
 ## How we build

@@ -97,7 +97,7 @@ these yet.
 | M3 Config and extension | Lua config, completions, plugins | done |
 | M4 Extensions | bash and zsh features | done |
 | M5 Agent and restricted | `--agent`, sandboxed profiles | done |
-| M6 IPC and data | `psh ctl`, `\|>` and SQL | next |
+| M6 IPC and data | `psh --ctl`, `\|>` and SQL | next |
 | M7 Packaging | Releases, distro packages, man page | planned |
 
 ### POSIX conformance
