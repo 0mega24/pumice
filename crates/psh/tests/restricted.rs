@@ -208,6 +208,7 @@ fn allowed() {
         ("", "rpsh --trace marker -c :", 1, "psh: restricted: --trace is not allowed"),
         ("", "psh --trace marker --restricted -c :", 1, "restricted: --trace is not allowed"),
         ("", "rpsh --json-errors -c :\neval x", 1, JSON),
+        ("", "rpsh --ctl query", 1, "psh: restricted: --ctl is not allowed"),
     ];
     rows.iter().copied().for_each(check);
 }

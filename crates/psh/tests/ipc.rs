@@ -11,21 +11,24 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
-use common::{PSH, Pty, TempDir, run_with};
+use common::{PSH, Pty, TempDir, run_with, stderr, stdout};
 
 /// `Type`: keys, and a text that the terminal then shows. `Nested`: keys for a new shell in the
 /// shell, and its status with the number of files then in the folder. `Connect`: new clients. `Ask`:
 /// a client, the bytes that its line is padded to, the line (empty: none), and the start of its next
-/// reply (empty: the end of the connection). `Gone`: a client sends a query and goes away.
+/// reply (empty: the end of the connection). `Gone`: a client sends a query and goes away. `Ctl`:
+/// the words of a `psh` command, its status, and a text of its output. `Second`: one more shell.
 enum Step {
     Type(&'static str, &'static str),
     Nested(&'static str, &'static str),
     Connect(usize),
     Ask(usize, usize, &'static str, &'static str),
     Gone,
+    Ctl(&'static str, i32, &'static str),
+    Second,
 }
 
-use Step::{Ask, Connect, Gone, Nested, Type};
+use Step::{Ask, Connect, Ctl, Gone, Nested, Second, Type};
 
 const QUERY: &str = r#"{"id":1,"op":"query"}"#;
 const OK: &str = r#"{"id":1,"ok":{"#;
@@ -44,7 +47,7 @@ const SHELL: &[Step] = &[
     Ask(0, 0, QUERY, STATE),
     // The longest line, an unknown operation, a request that is no object, and bad lines.
     Ask(0, 65536, QUERY, OK),
-    Ask(0, 0, r#"{"id":2,"op":"reload"}"#, r#"{"error":"unknown operation","id":2"#),
+    Ask(0, 0, r#"{"id":2,"op":"nope"}"#, r#"{"error":"unknown operation","id":2"#),
     Ask(0, 0, "[]", UNKNOWN),
     Ask(0, 0, "nope", r#"{"error":"not a JSON line""#),
     Ask(0, 0, "", ""),
@@ -114,11 +117,97 @@ const RESTRICTED: &str = "chmod 755 .; echo \"profile.a={match={},interactive=tr
     env={keep=['XDG_RUNTIME_DIR']},layers={landlock='off',seccomp='off',net=true,tmp='shared'}}\" \
     >restricted.toml";
 
+const DONE: &str = "{\"id\":1,\"ok\":true,\"pid\":$PID}\n";
+const BOTH: &str = "{\"id\":1,\"ok\":true,\"pid\":$PID}\n{\"id\":1,\"ok\":true,\"pid\":$PID2}\n";
+const HOOK: &str =
+    r#"echo 'psh.hook("ipc", function(...) print("hook", ...) end)' >config/pumice/config.lua"#;
+const SETS: &str = r#"{"id":2,"op":"set","args":{"scope":"var","name":"P","value":"a"}}
+{"id":3,"op":"set","args":{"scope":"var","name":"P","value":"b"}}
+{"id":1,"op":"query"}"#;
+const NUL: &str = r#"{"id":2,"op":"set","args":{"scope":"var","name":"a","value":"\u0000"}}"#;
+const BAD: &str = r#"{"error":"bad args","id":2,"ok":false}"#;
+
+const CTL: &[Step] = &[
+    // A stale socket is not a shell.
+    Type(": >$XDG_RUNTIME_DIR/pumice/1.sock\r", "$ "),
+    Ctl("--ctl query", 0, r#""status":0},"pid":$PID}"#),
+    Ctl("--ctl set var V v1", 0, DONE),
+    Ctl("--ctl set env E e1", 0, DONE),
+    Type("echo $V-end; printenv V E\r", "v1-end\r\ne1\r\n"),
+    Type("readonly R=1\r", "$ "),
+    Ctl("--ctl set var R 2", 1, r#""error":"R: is read only","id":1,"ok":false"#),
+    Ctl("--ctl set var 1x 2", 1, "1x: not a valid name"),
+    Ctl("--ctl event ping {\"a\":1}", 0, DONE),
+    Type("", "hook\tipc\tping\t{\"a\":1}\r\n"),
+    Connect(1),
+    Ask(0, 0, r#"{"id":2,"op":"reload"}"#, BAD),
+    Ask(0, 0, r#"{"id":2,"op":"set","args":{"scope":"x","name":"a","value":"b"}}"#, BAD),
+    Ask(0, 0, r#"{"id":2,"op":"event","args":{"name":"a","data":1}}"#, BAD),
+    Ask(0, 0, NUL, r#"{"error":"a: a NUL byte in the value""#),
+    // The first prompt after a command shows what came while it ran.
+    Type("PS1='$V> '\r", "v1> "),
+    Type("echo go-$((1+1)); sleep 1; echo mid-$V\r", "go-"),
+    Ctl("--ctl set var V later", 0, DONE),
+    Type("", "mid-v1\r\nlater> "),
+    // At `PS2` the operations wait, then run in their order.
+    Type("for i in 1; do\r", "> "),
+    Ask(0, 0, SETS, OK),
+    Type("echo in-$P-\r", "> "),
+    Type("done\r", "in--\r\n"),
+    Ask(0, 0, "", r#"{"id":2,"ok":true}"#),
+    Ask(0, 0, "", r#"{"id":3,"ok":true}"#),
+    Type("echo is-$P\r", "is-b"),
+    Type("echo 'psh.prompt { left = \"new> \" }' >>config/pumice/config.lua\r", "later> "),
+    Ctl("--ctl reload lua", 0, DONE),
+    Type("", "new> "),
+    // The hook of the old Lua state is gone.
+    Ctl("--ctl event once", 0, DONE),
+    Type("", "hook\tipc\tonce\tnil\r\nnew> "),
+    Type(": >config/pumice/config.lua\r", "new> "),
+    Ctl("--ctl reload lua", 0, DONE),
+    Type("", "later> "),
+    Type("echo 'x(' >config/pumice/config.lua\r", "later> "),
+    Ctl("--ctl reload lua", 1, "config.lua:"),
+    // A reload keeps `$?`, and its redirections work.
+    Type("echo from-rc >f; echo 'read -r RC <f; echo ran-$RC' >.pshrc; false\r", "later> "),
+    Ctl("--ctl reload rc", 0, DONE),
+    Type("", "ran-from-rc"),
+    Type("echo is-$?\r", "is-1"),
+    Type("echo 'psh.var.O = \"lua\"' >config/pumice/config.lua; echo 'O=$O-rc' >.pshrc\r", "> "),
+    Ctl("--ctl reload all", 0, DONE),
+    Type("echo $O\r", "lua-rc"),
+    Type("echo if >.pshrc\r", "later> "),
+    Ctl("--ctl reload rc", 1, ".pshrc: failed"),
+    Second,
+    Ctl("--ctl query", 2, "psh: --ctl: more than one shell: $PID $PID2;"),
+    Ctl("--ctl --pid $PID2 set var A one", 0, "{\"id\":1,\"ok\":true,\"pid\":$PID2}\n"),
+    Ctl("--ctl --all set var A all", 0, BOTH),
+    // A shell that runs a command for longer than the client waits.
+    Type("echo go-$((2+2)); sleep 9\r", "go-4"),
+    Ctl("--ctl --pid $PID set var A late", 1, "\"error\":\"no reply in 5 s"),
+    Type("\x03", "later> "),
+    Type("echo is-$A\r", "is-late"),
+];
+
+const NO_SHELL: &[Step] = &[
+    Type(MODES, "\r\n"),
+    NONE,
+    Ctl("--ctl query", 2, "psh: --ctl: no shell"),
+    Ctl("--ctl --all query", 2, "psh: --ctl: no shell"),
+    Ctl("--ctl --pid x query", 2, "usage: psh --ctl"),
+    Ctl("--ctl", 2, "usage: psh --ctl"),
+    Ctl("--ctl reload now", 2, "usage: psh --ctl"),
+    Ctl("--ctl set shell A 1", 2, "usage: psh --ctl"),
+    Ctl("--ctl event a b c", 2, "usage: psh --ctl"),
+    Ctl("--pure --ctl query", 2, "--ctl: must be the first option"),
+];
+
 /// The `sh` commands that change the folder, which is `HOME` and `XDG_RUNTIME_DIR`; the name of
 /// the shell; the warning before the first prompt; and the steps after it.
 const ROWS: &[(&str, &str, &str, &[Step])] = &[
     ("", PSH, "", SHELL),
-    (OFF, PSH, "", &[Type(MODES, "\r\n"), NONE]),
+    (OFF, PSH, "", NO_SHELL),
+    (HOOK, PSH, "", CTL),
     // A release build has no test root for the policy.
     #[cfg(debug_assertions)]
     (RESTRICTED, "-rpsh", "", &[NONE]),
@@ -141,8 +230,11 @@ fn check(dir: &TempDir, arg0: &str, warning: &str, steps: &[Step]) {
     assert_eq!(before.contains("ipc: "), !warning.is_empty(), "{before:?}");
     assert!(before.contains(warning), "{before:?}");
     let (pid, socket) = (pty.pid().to_string(), dir.0.join(format!("pumice/{}.sock", pty.pid())));
-    let mut clients = Vec::new();
+    let (mut clients, mut second) = (Vec::new(), None::<Pty>);
     for step in steps {
+        let other = second.as_ref().map_or_else(String::new, |pty| pty.pid().to_string());
+        let named =
+            |text: &str| text.replace("$DIR", root).replace("$PID2", &other).replace("$PID", &pid);
         match *step {
             Type(keys, text) => {
                 pty.send(keys);
@@ -163,15 +255,29 @@ fn check(dir: &TempDir, arg0: &str, warning: &str, steps: &[Step]) {
                 }
                 let mut reply = String::new();
                 client.read_line(&mut reply).expect("a reply or the end");
-                let want = want.replace("$DIR", root).replace("$PID", &pid);
+                let want = named(want);
                 assert_eq!(reply.is_empty(), want.is_empty(), "the end, not {reply:?}");
                 assert!(reply.starts_with(&want), "{reply:?} for {want:?}");
             }
             Gone => {
                 writeln!(connect(&socket).get_mut(), "{QUERY}").expect("send");
             }
+            Ctl(words, status, want) => {
+                let words = named(words);
+                let mut ctl = Command::new(PSH);
+                let out = run_with(ctl.args(words.split(' ')).envs(envs).env("HOME", root));
+                let text = stdout(&out) + &stderr(&out);
+                assert_eq!(out.status.code(), Some(status), "{words}: {text}");
+                assert!(text.contains(&named(want)), "{words}: {text:?}");
+            }
+            Second => {
+                let mut pty = Pty::start_as(dir, PSH, &envs);
+                pty.expect("$ ");
+                second = Some(pty);
+            }
         }
     }
+    second.map(Pty::finish);
     pty.finish();
 }
 
