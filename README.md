@@ -16,8 +16,9 @@
 
 > [!NOTE]
 > **pumice is pre-alpha.** `psh` runs POSIX scripts, and it is an interactive shell: a line editor with
-> highlighting, autosuggestions, Tab completion, emacs and vi keys, a shared history and job control. Lua config
-> and plugins are the next milestone.
+> highlighting, autosuggestions, Tab completion, emacs and vi keys, a shared history and job control. It has a Lua
+> config and plugins, runs your bash and zsh habits, and has a strict mode for agents and sandboxed profiles. Next:
+> structured data with `|>` and SQL.
 
 ## Why pumice
 
