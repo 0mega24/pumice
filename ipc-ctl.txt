@@ -1,0 +1,2858 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$
+
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> psh --ctl query
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> psh --ctl query
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> psh --ctl query
+{"id":1,"ok":{"cwd":"/tmp/tmp.Q9aLrdHG2Y","job":null,"pid":4073881,"status
+":0,"tty":"/dev/pts/2"},"pid":4073881}
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> psh --ctl query
+{"id":1,"ok":{"cwd":"/tmp/tmp.Q9aLrdHG2Y","job":null,"pid":4073881,"status
+":0,"tty":"/dev/pts/2"},"pid":4073881}
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> psh --ctl query
+{"id":1,"ok":{"cwd":"/tmp/tmp.Q9aLrdHG2Y","job":null,"pid":4073881,"status
+":0,"tty":"/dev/pts/2"},"pid":4073881}
+second> psh --ctl set env GREETING hello
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> psh --ctl query
+{"id":1,"ok":{"cwd":"/tmp/tmp.Q9aLrdHG2Y","job":null,"pid":4073881,"status
+":0,"tty":"/dev/pts/2"},"pid":4073881}
+second> psh --ctl set env GREETING hello
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> psh --ctl query
+{"id":1,"ok":{"cwd":"/tmp/tmp.Q9aLrdHG2Y","job":null,"pid":4073881,"status
+":0,"tty":"/dev/pts/2"},"pid":4073881}
+second> psh --ctl set env GREETING hello
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> psh --ctl query
+{"id":1,"ok":{"cwd":"/tmp/tmp.Q9aLrdHG2Y","job":null,"pid":4073881,"status
+":0,"tty":"/dev/pts/2"},"pid":4073881}
+second> psh --ctl set env GREETING hello
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> psh --ctl query
+{"id":1,"ok":{"cwd":"/tmp/tmp.Q9aLrdHG2Y","job":null,"pid":4073881,"status
+":0,"tty":"/dev/pts/2"},"pid":4073881}
+second> psh --ctl set env GREETING hello
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> psh --ctl query
+{"id":1,"ok":{"cwd":"/tmp/tmp.Q9aLrdHG2Y","job":null,"pid":4073881,"status
+":0,"tty":"/dev/pts/2"},"pid":4073881}
+second> psh --ctl set env GREETING hello
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> psh --ctl query
+{"id":1,"ok":{"cwd":"/tmp/tmp.Q9aLrdHG2Y","job":null,"pid":4073881,"status
+":0,"tty":"/dev/pts/2"},"pid":4073881}
+second> psh --ctl set env GREETING hello
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> psh --ctl query
+{"id":1,"ok":{"cwd":"/tmp/tmp.Q9aLrdHG2Y","job":null,"pid":4073881,"status
+":0,"tty":"/dev/pts/2"},"pid":4073881}
+second> psh --ctl set env GREETING hello
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> psh --ctl query
+{"id":1,"ok":{"cwd":"/tmp/tmp.Q9aLrdHG2Y","job":null,"pid":4073881,"status
+":0,"tty":"/dev/pts/2"},"pid":4073881}
+second> psh --ctl set env GREETING hello
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> psh --ctl query
+{"id":1,"ok":{"cwd":"/tmp/tmp.Q9aLrdHG2Y","job":null,"pid":4073881,"status
+":0,"tty":"/dev/pts/2"},"pid":4073881}
+second> psh --ctl set env GREETING hello
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> psh --ctl query
+{"id":1,"ok":{"cwd":"/tmp/tmp.Q9aLrdHG2Y","job":null,"pid":4073881,"status
+":0,"tty":"/dev/pts/2"},"pid":4073881}
+second> psh --ctl set env GREETING hello
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> psh --ctl query
+{"id":1,"ok":{"cwd":"/tmp/tmp.Q9aLrdHG2Y","job":null,"pid":4073881,"status
+":0,"tty":"/dev/pts/2"},"pid":4073881}
+second> psh --ctl set env GREETING hello
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> psh --ctl query
+{"id":1,"ok":{"cwd":"/tmp/tmp.Q9aLrdHG2Y","job":null,"pid":4073881,"status
+":0,"tty":"/dev/pts/2"},"pid":4073881}
+second> psh --ctl set env GREETING hello
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> psh --ctl query
+{"id":1,"ok":{"cwd":"/tmp/tmp.Q9aLrdHG2Y","job":null,"pid":4073881,"status
+":0,"tty":"/dev/pts/2"},"pid":4073881}
+second> psh --ctl set env GREETING hello
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> psh --ctl query
+{"id":1,"ok":{"cwd":"/tmp/tmp.Q9aLrdHG2Y","job":null,"pid":4073881,"status
+":0,"tty":"/dev/pts/2"},"pid":4073881}
+second> psh --ctl set env GREETING hello
+{"id":1,"ok":true,"pid":4073881}
+second> clear
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded>
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded>
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded>
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded>
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded>
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded>
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded>
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded>
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second> psh --ctl set env GREETING later
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second> psh --ctl set env GREETING later
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+
+
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second> psh --ctl set env GREETING later
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second> psh --ctl set env GREETING later
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second> psh --ctl set env GREETING later
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second> psh --ctl set env GREETING later
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second> psh --ctl set env GREETING later
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second> psh --ctl set env GREETING later
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second> psh --ctl set env GREETING later
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+after: later
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second> psh --ctl set env GREETING later
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+after: later
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second> psh --ctl set env GREETING later
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+after: later
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second> psh --ctl set env GREETING later
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+after: later
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second> psh --ctl set env GREETING later
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+after: later
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second> psh --ctl set env GREETING later
+{"id":1,"ok":true,"pid":4073881}
+second>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+after: later
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second> echo 'psh.prompt { left = "reloaded> " }' >>.config/pumice/config.
+lua
+second> psh --ctl reload lua
+{"id":1,"ok":true,"pid":4073881}
+second> psh --ctl event build done
+{"id":1,"ok":true,"pid":4073881}
+second> # an operation waits for the end of the command
+second> psh --ctl set env GREETING later
+{"id":1,"ok":true,"pid":4073881}
+second> clear
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+after: later
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+after: later
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+after: later
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second> # errors: a readonly variable, then no shell
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+after: later
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second> # errors: a readonly variable, then no shell
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+after: later
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second> # errors: a readonly variable, then no shell
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+after: later
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second> # errors: a readonly variable, then no shell
+second> psh --ctl set var LOCKED 2; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+after: later
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second> # errors: a readonly variable, then no shell
+second> psh --ctl set var LOCKED 2; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+after: later
+reloaded>
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second> # errors: a readonly variable, then no shell
+second> psh --ctl set var LOCKED 2; echo "status $?"
+{"error":"LOCKED: is read only","id":1,"ok":false,"pid":4073881}
+status 1
+second>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+after: later
+reloaded>
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second> # errors: a readonly variable, then no shell
+second> psh --ctl set var LOCKED 2; echo "status $?"
+{"error":"LOCKED: is read only","id":1,"ok":false,"pid":4073881}
+status 1
+second>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+after: later
+reloaded>
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second> # errors: a readonly variable, then no shell
+second> psh --ctl set var LOCKED 2; echo "status $?"
+{"error":"LOCKED: is read only","id":1,"ok":false,"pid":4073881}
+status 1
+second>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+after: later
+reloaded>
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second> # errors: a readonly variable, then no shell
+second> psh --ctl set var LOCKED 2; echo "status $?"
+{"error":"LOCKED: is read only","id":1,"ok":false,"pid":4073881}
+status 1
+second>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+after: later
+reloaded>
+reloaded>
+──────────────────────────────────────────────────────────────────────────
+second> # errors: a readonly variable, then no shell
+second> psh --ctl set var LOCKED 2; echo "status $?"
+{"error":"LOCKED: is read only","id":1,"ok":false,"pid":4073881}
+status 1
+second>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+after: later
+reloaded>
+reloaded> exit
+──────────────────────────────────────────────────────────────────────────
+second> # errors: a readonly variable, then no shell
+second> psh --ctl set var LOCKED 2; echo "status $?"
+{"error":"LOCKED: is read only","id":1,"ok":false,"pid":4073881}
+status 1
+second>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+$
+reloaded>
+hook: build done
+reloaded> sleep 3; echo "during: $GREETING"
+during: hello
+reloaded> echo "after: $GREETING"
+after: later
+reloaded>
+reloaded> exit
+──────────────────────────────────────────────────────────────────────────
+second> # errors: a readonly variable, then no shell
+second> psh --ctl set var LOCKED 2; echo "status $?"
+{"error":"LOCKED: is read only","id":1,"ok":false,"pid":4073881}
+status 1
+second>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+second> # errors: a readonly variable, then no shell
+second> psh --ctl set var LOCKED 2; echo "status $?"
+{"error":"LOCKED: is read only","id":1,"ok":false,"pid":4073881}
+status 1
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+second> # errors: a readonly variable, then no shell
+second> psh --ctl set var LOCKED 2; echo "status $?"
+{"error":"LOCKED: is read only","id":1,"ok":false,"pid":4073881}
+status 1
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+second> # errors: a readonly variable, then no shell
+second> psh --ctl set var LOCKED 2; echo "status $?"
+{"error":"LOCKED: is read only","id":1,"ok":false,"pid":4073881}
+status 1
+second> psh --ctl query; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+second> # errors: a readonly variable, then no shell
+second> psh --ctl set var LOCKED 2; echo "status $?"
+{"error":"LOCKED: is read only","id":1,"ok":false,"pid":4073881}
+status 1
+second> psh --ctl query; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+second> # errors: a readonly variable, then no shell
+second> psh --ctl set var LOCKED 2; echo "status $?"
+{"error":"LOCKED: is read only","id":1,"ok":false,"pid":4073881}
+status 1
+second> psh --ctl query; echo "status $?"
+psh: --ctl: no shell
+status 2
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ readonly LOCKED=1
+$
+$ printenv GREETING
+hello
+second> # errors: a readonly variable, then no shell
+second> psh --ctl set var LOCKED 2; echo "status $?"
+{"error":"LOCKED: is read only","id":1,"ok":false,"pid":4073881}
+status 1
+second> psh --ctl query; echo "status $?"
+psh: --ctl: no shell
+status 2
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
