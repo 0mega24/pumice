@@ -175,6 +175,8 @@ impl Pty {
         let slave = fs::File::from(pty.slave);
         let mut command = Command::new(PSH);
         // A terminal that is not `dumb` gets the kitty query, so a test asks for it with `TERM`.
+        // A test makes no socket in the runtime folder of the user.
+        command.env_remove("XDG_RUNTIME_DIR");
         command.arg0(arg0).env("TERM", "dumb").envs(envs.iter().copied());
         #[expect(unsafe_code, reason = "the child makes the terminal its controlling terminal")]
         // SAFETY: setsid and ioctl are async-signal-safe and touch no memory of the parent.
