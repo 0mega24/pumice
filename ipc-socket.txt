@@ -1,0 +1,1988 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$
+
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second>
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second>
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$ sleep 10
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$ sleep 10
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$ sleep 10
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$ sleep 10
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$ sleep 10
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$ sleep 10
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$ sleep 10
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second>
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$ sleep 10
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second> q '{"id":3,"op":"query"}'; echo "socat ended with no reply"
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$ sleep 10
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second> q '{"id":3,"op":"query"}'; echo "socat ended with no reply"
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$ sleep 10
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second> q '{"id":3,"op":"query"}'; echo "socat ended with no reply"
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$ sleep 10
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second> q '{"id":3,"op":"query"}'; echo "socat ended with no reply"
+socat ended with no reply
+second>
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$ sleep 10
+$
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second> q '{"id":3,"op":"query"}'; echo "socat ended with no reply"
+socat ended with no reply
+second> # the socket goes with its shell
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$ sleep 10
+$
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second> q '{"id":3,"op":"query"}'; echo "socat ended with no reply"
+socat ended with no reply
+second> # the socket goes with its shell
+second>
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$ sleep 10
+$
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second> q '{"id":3,"op":"query"}'; echo "socat ended with no reply"
+socat ended with no reply
+second> # the socket goes with its shell
+second>
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$ sleep 10
+$
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second> q '{"id":3,"op":"query"}'; echo "socat ended with no reply"
+socat ended with no reply
+second> # the socket goes with its shell
+second>
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$ sleep 10
+$
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second> q '{"id":3,"op":"query"}'; echo "socat ended with no reply"
+socat ended with no reply
+second> # the socket goes with its shell
+second>
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$ sleep 10
+$
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second> q '{"id":3,"op":"query"}'; echo "socat ended with no reply"
+socat ended with no reply
+second> # the socket goes with its shell
+second>
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$ sleep 10
+$ exit
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second> q '{"id":3,"op":"query"}'; echo "socat ended with no reply"
+socat ended with no reply
+second> # the socket goes with its shell
+second>
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ sleep 60 &
+$ false
+$ sleep 10
+$ exit
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second> q '{"id":3,"op":"query"}'; echo "socat ended with no reply"
+socat ended with no reply
+second> # the socket goes with its shell
+second>
+
+
+────────────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second> q '{"id":3,"op":"query"}'; echo "socat ended with no reply"
+socat ended with no reply
+second> # the socket goes with its shell
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second> q '{"id":3,"op":"query"}'; echo "socat ended with no reply"
+socat ended with no reply
+second> # the socket goes with its shell
+second>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second> q '{"id":3,"op":"query"}'; echo "socat ended with no reply"
+socat ended with no reply
+second> # the socket goes with its shell
+second> ls -A run/pumice | wc -l
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second> q '{"id":3,"op":"query"}'; echo "socat ended with no reply"
+socat ended with no reply
+second> # the socket goes with its shell
+second> ls -A run/pumice | wc -l
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second> q '{"id":3,"op":"query"}'; echo "socat ended with no reply"
+socat ended with no reply
+second> # the socket goes with its shell
+second> ls -A run/pumice | wc -l
+0
+second>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+second> stat -c '%A %n' run/pumice run/pumice/*
+drwx------ run/pumice
+srw------- run/pumice/2456407.sock
+second> q() { echo "$1" | socat -t2 - UNIX-CONNECT:"$(echo run/pumice/*.so
+ck)"; }
+second> q '{"id":1,"op":"query"}'
+{"id":1,"ok":{"cwd":"/tmp/tmp.dxdRjU8WQo","job":"sleep 60","pid":2456407,"
+status":1,"tty":"/dev/pts/2"}}
+second> q '{"id":2,"op":"reload"}'
+{"error":"unknown operation","id":2,"ok":false}
+second> # while the shell runs a command, it does not answer
+second> q '{"id":3,"op":"query"}'; echo "socat ended with no reply"
+socat ended with no reply
+second> # the socket goes with its shell
+second> ls -A run/pumice | wc -l
+0
+second>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
