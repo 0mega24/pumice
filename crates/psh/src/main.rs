@@ -132,7 +132,7 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
         sys::keep_env(kept);
     }
     let environment = policy::environment();
-    // From here on the kernel limits the files that this process and its children open.
+    // From here on the layers of a profile limit this process and its children.
     if let Err(status) = policy::confine() {
         return status;
     }

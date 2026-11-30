@@ -49,7 +49,7 @@ Layers, set for each profile:
 
 - `landlock`: `off`, `best-effort` or `required`. The file system access is limited to `paths`. Child
   processes inherit it. The shell adds no path for the libraries, the dynamic loader or devices: the profile lists them (0042).
-- `seccomp`: `off`, `default` (a deny list of dangerous syscalls) or a named list.
+- `seccomp`: `off` or `default` (a deny list of dangerous syscalls). Named lists are later work (0043).
 - `net = false` and `tmp = "private"` use user and network/mount namespaces.
 - If a `required` layer is not available on the kernel, the shell refuses to start.
 

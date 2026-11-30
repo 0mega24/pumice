@@ -144,3 +144,4 @@ The orchestrator adds a row after each worker job.
 | 2026-11-28 | 0074 restricted forbidden, dev-02 | Claude Sonnet medium | accepted: thorough red table, stopped on the release test error as told; one medium review fix | 2 |
 | 2026-11-29 | 0075 restricted allowlist, dev-02 | Claude Sonnet medium | accepted: found the multi-call bypass and the environment hole and asked; three review fixes | 2 |
 | 2026-11-30 | 0076 restricted landlock, dev-02 | Claude Sonnet medium | accepted: small, found the ABI rule and the syslog socket right; fixed the CI fixture and the review high | 1 |
+| 2026-11-30 | 0077 restricted seccomp and namespaces, dev-02 | Claude Sonnet medium | accepted: stopped on the CI namespace limit as told, fixed the aarch64 number and the x32 mutant; one review fix | 2 |

@@ -118,4 +118,5 @@ the real user. A release build has no such code. A test that runs in the release
 
 - A debug build must not be installed as a login shell or as a forced command.
 - The policy code is a critical module (0028).
-- Landlock limits the files of a permitted program (0042). Until seccomp and the namespaces exist, it has all other rights of the user.
+- The layers limit a permitted program: Landlock its files (0042), seccomp and the namespaces its system calls, the network and
+  `/tmp` (0043).
