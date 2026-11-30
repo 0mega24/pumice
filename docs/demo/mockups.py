@@ -23,7 +23,6 @@ CYAN = rgb("#92d2ea")
 AMBER = rgb("#ebb580")
 AMBERB = rgb("#ebb580", bold=True)
 SAND = rgb("#c39b77")
-TEAL = rgb("#87b3bc")
 OLIVE = rgb("#b3ab92")
 GHOST = rgb("#5f5a7a")
 
@@ -81,30 +80,6 @@ MOCKUPS = {
             f'{OLIVE}"select region, sum(total) as total{R}',
             f'{DIM}>{R} {OLIVE}from it group by 1"{R}',
             table(["region", "total"], [["EU", "48210.5"], ["US", "39004.0"]]),
-        ]
-    ),
-    "agent": "\n".join(
-        [
-            f"{prompt()}{CYAN}psh{R} {TEAL}--agent --json-errors --timeout{R} {BLUE}60{R} {TEAL}-c{R} "
-            f"{OLIVE}'cat missing.txt'{R}",
-            f"{DIM}{{{R}",
-            f'  {AMBER}"type"{R}: {OLIVE}"error"{R}, {AMBER}"kind"{R}: {OLIVE}"status"{R}, '
-            f'{AMBER}"line"{R}: {BLUE}1{R}, {AMBER}"col"{R}: {BLUE}1{R},',
-            f'  {AMBER}"command"{R}: {OLIVE}"cat missing.txt"{R}, {AMBER}"status"{R}: {BLUE}1{R},',
-            f'  {AMBER}"message"{R}: {OLIVE}"cat: missing.txt: No such file or directory"{R}',
-            f"{DIM}}}{R}",
-        ]
-    ),
-    "restricted": "\n".join(
-        [
-            f"{DIM}# /etc/pumice/restricted.d/backup.toml, owned by root{R}",
-            f"{AMBERB}[profile.backup]{R}",
-            f'{TEAL}match{R}    = {{ user = [{OLIVE}"backup"{R}], ssh = {BLUE}true{R} }}',
-            f'{TEAL}commands{R} = [{{ path = {OLIVE}"/usr/bin/rsync"{R}, '
-            f'args = [{OLIVE}"--server"{R}, {OLIVE}"*"{R}] }}]',
-            f'{TEAL}paths{R}    = {{ read = [{OLIVE}"/srv/data"{R}], write = [] }}',
-            f'{TEAL}layers{R}   = {{ landlock = {OLIVE}"required"{R}, seccomp = {OLIVE}"default"{R}, '
-            f"net = {BLUE}false{R} }}",
         ]
     ),
 }

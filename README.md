@@ -67,6 +67,14 @@ and the unmodified bash-completion 2.16 in the menu. nvm, asdf, sdkman and the c
   <img alt="psh running a bash array with a [[ =~ ]] test, a zsh recursive glob with qualifiers, and bash-completion completing ls --col and cd" src="docs/demo/habits.gif" width="100%">
 </p>
 
+And locked down ([tape](docs/demo/locked-down.tape)): `--agent` reads no startup file, is strict and reports
+errors as JSON, and an interactive shell refuses `rm -rf /`. A restricted profile, a root-owned TOML
+allowlist, says what may run, read and connect, with Landlock, seccomp and namespaces underneath.
+
+<p align="center">
+  <img alt="psh in agent mode printing JSON errors and status 124 after a timeout, the guard refusing rm -rf /, and a restricted profile that runs cat but refuses ls, a pipeline, a command substitution, a read of /etc/passwd and a network connect" src="docs/demo/locked-down.gif" width="100%">
+</p>
+
 ## Where it's going
 
 Mockups of the v1 output, rendered from [docs/demo/mockups.py](docs/demo/mockups.py). psh does not print
@@ -78,10 +86,6 @@ these yet.
 <p align="center">
   <img alt="Mockup: ps output parsed into a table, filtered by cpu" src="docs/demo/mockup-tables.png" width="100%">
 </p>
-
-**Strict and locked-down modes.** `--agent` skips every startup file, turns on `errexit`, `nounset` and
-`pipefail`, and reports errors as JSON. Restricted profiles are root-owned TOML allowlists, with Landlock
-and seccomp underneath.
 
 ## Status
 
