@@ -68,19 +68,17 @@ const SHELL: &[Step] = &[
     Connect(1),
     Ask(19, 0, QUERY, OK),
     // The next shell removes a stale socket, and keeps a live one and a file.
+    Type(": >$XDG_RUNTIME_DIR/pumice/file.sock\r", "\r\n"),
     Type("n() { s=$?; set -- $XDG_RUNTIME_DIR/pumice/*; echo end-$s-$#; }\r", "\r\n"),
-    Nested("kill -9 $$\r", "end-137-2"),
-    Type(": >$XDG_RUNTIME_DIR/pumice/file.sock; \"$PSH\"; n\r", "\r\n$ "),
-    Type("set -- $XDG_RUNTIME_DIR/pumice/*; echo has-$#\r", "has-3"),
-    Type("exit 4\r", "end-4-2"),
-    Type("rm $XDG_RUNTIME_DIR/pumice/file.sock\r", "\r\n"),
+    Nested("kill -9 $$\r", "end-137-3"),
+    Nested("set -- $XDG_RUNTIME_DIR/pumice/*; echo has-$#; exit 4\r", "has-3\r\nend-4-2"),
     // The socket goes with its shell.
-    Nested("exec true\r", "end-0-1"),
-    Nested("trap 'exit 3' HUP; kill -HUP $$\r", "end-3-1"),
-    Nested("kill -HUP $$; sleep 9\r", "end-129-1"),
-    Nested("(sleep 0.2; kill -HUP $$) &\r", "end-129-1"),
-    Nested("sh -c 'kill -HUP $PPID; sleep 9'\r", "end-129-1"),
-    Nested("trap : HUP; trap - HUP; kill -HUP $$\r", "end-129-1"),
+    Nested("exec true\r", "end-0-2"),
+    Nested("trap 'exit 3' HUP; kill -HUP $$\r", "end-3-2"),
+    Nested("kill -HUP $$; sleep 9\r", "end-129-2"),
+    Nested("(sleep 0.2; kill -HUP $$) &\r", "end-129-2"),
+    Nested("sh -c 'kill -HUP $PPID; sleep 9'\r", "end-129-2"),
+    Nested("trap : HUP; trap - HUP; kill -HUP $$\r", "end-129-2"),
     // A failed `exec` in a shell with no socket opens none.
     Type(
         "mkdir x; XDG_RUNTIME_DIR=$HOME/x \"$PSH\" -i -c \
@@ -91,35 +89,23 @@ const SHELL: &[Step] = &[
     Type("[ -e $XDG_RUNTIME_DIR/pumice/$$.sock ] || echo off-$((1+1))\r", "off-2"),
 ];
 
+const MODES: &str = "\"$PSH\" -c :; \"$PSH\" --agent -c :; \"$PSH\" -i -c :; \"$PSH\" --pure\r";
+const OFF: &str = "echo 'psh.opt.ipc = false' >config/pumice/config.lua";
+#[cfg(debug_assertions)]
+const RESTRICTED: &str = "chmod 755 .; echo \"profile.a={match={},interactive=true,\
+    env={keep=['XDG_RUNTIME_DIR']},layers={landlock='off',seccomp='off',net=true,tmp='shared'}}\" \
+    >restricted.toml";
+
 /// The `sh` commands that change the folder, which is `HOME` and `XDG_RUNTIME_DIR`; the name of
-/// the shell; `config.lua`; the warning before the first prompt; and the steps after it.
-const ROWS: &[(&str, &str, &str, &str, &[Step])] = &[
-    ("", PSH, "", "", SHELL),
-    (
-        "",
-        PSH,
-        "psh.opt.ipc = false",
-        "",
-        &[
-            Type(
-                "\"$PSH\" -c :; \"$PSH\" --agent -c :; \"$PSH\" -i -c :; \"$PSH\" --pure\r",
-                "\r\n",
-            ),
-            NONE,
-        ],
-    ),
+/// the shell; the warning before the first prompt; and the steps after it.
+const ROWS: &[(&str, &str, &str, &[Step])] = &[
+    ("", PSH, "", SHELL),
+    (OFF, PSH, "", &[Type(MODES, "\r\n"), NONE]),
     // A release build has no test root for the policy.
     #[cfg(debug_assertions)]
-    (
-        "chmod 755 .; echo \"profile.a={match={},interactive=true,env={keep=['XDG_RUNTIME_DIR']},\
-        layers={landlock='off',seccomp='off',net=true,tmp='shared'}}\" >restricted.toml",
-        "-rpsh",
-        "",
-        "",
-        &[NONE],
-    ),
-    ("mkdir -m 755 pumice", PSH, "", REFUSED, &[]),
-    (": >pumice; chmod 700 pumice", PSH, "", REFUSED, &[]),
+    (RESTRICTED, "-rpsh", "", &[NONE]),
+    ("mkdir -m 755 pumice", PSH, REFUSED, &[]),
+    (": >pumice; chmod 700 pumice", PSH, REFUSED, &[]),
 ];
 
 fn connect(socket: &Path) -> BufReader<UnixStream> {
@@ -172,10 +158,9 @@ fn check(dir: &TempDir, arg0: &str, warning: &str, steps: &[Step]) {
 
 #[test]
 fn ipc_rows() {
-    for &(setup, arg0, config, warning, steps) in ROWS {
+    for &(setup, arg0, warning, steps) in ROWS {
         let dir = TempDir::new();
-        let _config = dir.file("config.lua", config.as_bytes(), 0o644);
-        let setup = format!("mkdir -p config/pumice; mv config.lua config/pumice; {setup}");
+        let setup = format!("mkdir -p config/pumice; {setup}");
         let made = run_with(Command::new("sh").args(["-ec", &setup]).current_dir(&dir.0));
         assert!(made.status.success(), "{setup}");
         check(&dir, arg0, warning, steps);
