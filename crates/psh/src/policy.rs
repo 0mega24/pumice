@@ -64,7 +64,11 @@ const DENIED_CALLS: &[libc::c_long] = &[
     libc::SYS_finit_module,
     libc::SYS_delete_module,
     libc::SYS_kexec_load,
+    #[cfg(target_arch = "x86_64")]
     libc::SYS_kexec_file_load,
+    // `kexec_file_load`: `libc` does not name it for each target.
+    #[cfg(target_arch = "aarch64")]
+    294,
     // The state of the machine.
     libc::SYS_reboot,
     libc::SYS_swapon,
