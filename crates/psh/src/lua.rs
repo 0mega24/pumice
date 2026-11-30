@@ -19,7 +19,7 @@ use crate::ipc;
 use crate::prompt;
 use crate::redir::capture;
 use crate::script::run_text;
-use crate::shell::{Exec, Flow, Key, Shell, is_name};
+use crate::shell::{Exec, Flow, Key, Shell};
 use crate::subst;
 use crate::sys;
 
@@ -66,7 +66,7 @@ local binds, hooks, busy = {}, {}, {}
 host.binds, host.hooks, host.busy = binds, hooks, busy
 local events = {
     startup = true, prompt = true, pre_exec = true, post_exec = true, cd = true,
-    history_add = true, exit = true, not_found = true,
+    history_add = true, exit = true, not_found = true, ipc = true,
 }
 host.events = events
 
@@ -295,21 +295,35 @@ const SPECS: [(&[u8], &str); 4] = [
 ];
 
 /// Runs `config.lua`, then loads the plugins of it. A file that can not be read is passed over, as the
-/// other startup files.
-pub(crate) fn config(sh: &mut Shell) -> Exec {
+/// other startup files. Gives the error of the file, which is shown too.
+pub(crate) fn config(sh: &mut Shell) -> Outcome<()> {
     let Some(dir) = sh.xdg_dir(b"XDG_CONFIG_HOME", ".config") else {
-        return Ok(0);
+        return Ok(Ok(()));
     };
     let path = dir.join("pumice/config.lua");
     let Ok(text) = std::fs::read(&path) else {
-        return Ok(0);
+        return Ok(Ok(()));
     };
     // It sets `psh.plugin`, and `host.load` that loads the plugins.
     finish(sh, "psh.plugin", |lua, host| {
         lua.load(PLUGIN).set_name("=psh.plugin").call::<()>(host).map(|()| 0)
     })?;
-    let _failed = run(sh, &format!("@{}", path.display()), &text)?;
-    finish(sh, "psh.plugin", |_, host| host.get::<Function>("load")?.call::<()>(()).map(|()| 0))
+    let name = format!("@{}", path.display());
+    let ran = attempt(sh, &name, |lua, _| lua.load(&text).set_name(&name).exec())?;
+    if let Err(message) = &ran {
+        warn(message);
+    }
+    finish(sh, "psh.plugin", |_, host| host.get::<Function>("load")?.call::<()>(()).map(|()| 0))?;
+    Ok(ran)
+}
+
+/// Forgets the Lua state, with its hooks, keys, commands and prompt, before `config.lua` runs again.
+pub(crate) fn reset(sh: &mut Shell) {
+    sh.lua = None;
+    sh.commands.clear();
+    if let Some(ps1) = sh.vars.get_mut(&b"PS1"[..]) {
+        ps1.lua = false;
+    }
 }
 
 /// Turns on the integrations that `config.lua` asked for with `psh.use`, after the last startup file.
@@ -856,22 +870,8 @@ fn set_variable(
     value: Value,
     export: bool,
 ) -> Result<MultiValue> {
-    let shown = String::from_utf8_lossy(name);
-    if !is_name(name) {
-        return Err(Error::runtime(format_args!("{shown}: not a valid name")));
-    }
-    let exported = sh.vars.get(name).is_some_and(|var| var.exported);
-    let done = if !value.is_nil() {
-        sh.set_var(name, text(lua, value)?)
-    } else if export && !exported {
-        Ok(())
-    } else {
-        sh.unset_var(name)
-    };
-    done.map_err(|err| Error::runtime(format_args!("{shown}: {err}")))?;
-    if let Some(var) = sh.vars.get_mut(name) {
-        var.exported |= export;
-    }
+    let value = if value.is_nil() { None } else { Some(text(lua, value)?) };
+    sh.assign(name, value, export).map_err(Error::runtime)?;
     Ok(MultiValue::new())
 }
 

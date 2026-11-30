@@ -31,7 +31,7 @@ const GRACE: Duration = Duration::from_millis(500);
 #[derive(Debug, Default)]
 pub(crate) struct Commands {
     list: Vec<Command>,
-    number: usize,
+    pub(crate) number: usize,
 }
 
 /// The command of an async segment, until its process group is empty.
@@ -150,7 +150,6 @@ pub(crate) fn next(sh: &mut Shell, more: bool) -> Result<Text, Flow> {
         return Ok(Err(expand_var(sh, b"PS2")));
     }
     sh.prompt.stop();
-    sh.prompt.number = sh.history.cmds.len() + 1;
     if !is_lua(sh) {
         return Ok(Err(ps1(sh)));
     }

@@ -26,6 +26,11 @@ slow-timeout = { period = "10s", terminate-after = 1, grace-period = "1s" }
 filter = "binary(restricted)"
 slow-timeout = { period = "10s", terminate-after = 1, grace-period = "1s" }
 
+# The IPC rows wait once for the 5 s that `psh --ctl` waits: about 8 s alone.
+[[profile.default.overrides]]
+filter = "binary(ipc)"
+slow-timeout = { period = "20s", terminate-after = 1, grace-period = "1s" }
+
 # Only cargo-mutants uses this profile (.cargo/mutants.toml). There a failed test means a caught
 # mutant, so a limit that the load of parallel mutants reaches hides a mutant that no test kills.
 # This limit is far above the slowest test under that load, and it ends a loop with no end. It is

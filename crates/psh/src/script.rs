@@ -155,7 +155,8 @@ fn startup(sh: &mut Shell) -> Exec {
         {
             source(sh, &profile)?;
         }
-        lua::config(sh)?;
+        // `config` has shown its error; the start goes on.
+        drop(lua::config(sh)?);
         let env = expand_var(sh, b"ENV");
         source(sh, Path::new(OsStr::from_bytes(&env)))?;
     }
@@ -173,14 +174,45 @@ fn home_file(sh: &Shell, name: &str) -> Option<PathBuf> {
 /// Runs the file `path` as `.` does: a `return` ends it. A file that can not be read is passed
 /// over, as in dash. An interactive shell goes on after an error in it (0003).
 fn source(sh: &mut Shell, path: &Path) -> Exec {
+    match sourced(sh, path) {
+        Err(Flow::Error(status) | Flow::Fatal(status)) if sh.options.interactive => Ok(status),
+        result => result,
+    }
+}
+
+/// As [`source`], but an error that stops the file is the result.
+fn sourced(sh: &mut Shell, path: &Path) -> Exec {
     let Ok(Ok(text)) = std::fs::read(path).map(String::from_utf8) else {
         return Ok(0);
     };
     match run_sourced(sh, path, text) {
         Err(Flow::Return(status)) => Ok(status),
-        Err(Flow::Error(status) | Flow::Fatal(status)) if sh.options.interactive => Ok(status),
         result => result,
     }
+}
+
+/// Runs `config.lua` (`lua`) and `.pshrc` (`rc`) again, in the order of [`startup`], for the IPC
+/// socket (0044). Gives why a file failed.
+pub(crate) fn reload(sh: &mut Shell, lua: bool, rc: bool) -> lua::Outcome<()> {
+    let mut done = Ok(());
+    if lua {
+        lua::reset(sh);
+        done = lua::config(sh)?;
+    }
+    if rc && let Some(path) = home_file(sh, ".pshrc") {
+        match sourced(sh, &path) {
+            Err(Flow::Error(_) | Flow::Fatal(_)) => {
+                done = done.and(Err(format!("{}: failed", path.display())));
+            }
+            result => {
+                result?;
+            }
+        }
+    }
+    if lua {
+        lua::integrations(sh)?;
+    }
+    Ok(done)
 }
 
 /// The text of an alias value that replaced a word of the command that is read (0026).
@@ -384,6 +416,9 @@ fn read_next(
         sh.exit_warning = sh.exit_warning.saturating_sub(1);
         sh.history.pending.clear();
         sh.history.sync();
+        ipc::drain(sh);
+        ipc::apply(sh)?;
+        sh.prompt.number = sh.history.cmds.len() + 1;
         let status = sh.status;
         lua::fire(sh, "prompt", status)?;
     }

@@ -91,6 +91,9 @@ struct Invocation<'a> {
 
     /// The name of `--profile`, which turns on restricted mode too.
     profile: Option<&'a [u8]>,
+
+    /// The arguments after `--ctl`, which makes psh a client of the IPC socket.
+    ctl: Option<&'a [OsString]>,
 }
 
 /// Runs the shell with the command-line arguments `args`; `shell_name` is `argv[0]` (XCU chapter
@@ -117,6 +120,9 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
         Ok(ssh) => ssh,
         Err(status) => return status,
     };
+    if let Some(words) = inv.ctl {
+        return ipc::ctl(words);
+    }
     sys::set_interactive_shell(sh.options.interactive);
     for &(option, value) in &inv.traces {
         if let Err(status) = open_trace(option, value) {
@@ -225,12 +231,18 @@ fn set_positional(sh: &mut Shell, params: &[OsString]) {
 
 /// Reads the options before the operands. Gives the status to exit with when the shell must stop
 /// at once.
+#[expect(clippy::too_many_lines, reason = "one arm for each option")]
 fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<'a>, u8> {
     let mut inv = Invocation::default();
     let mut index = 0;
     while let Some(text) = args.get(index).and_then(|arg| arg.to_str()) {
         match text {
             "--version" | "-V" => return Err(say(format_args!("psh (pumice) {VERSION}"))),
+            "--ctl" if index == 0 => {
+                inv.ctl = args.get(1..);
+                return Ok(inv);
+            }
+            "--ctl" => return Err(usage(format_args!("--ctl: must be the first option"))),
             "--pure" => sh.options.pure = true,
             "--posix" => sh.options.posix = true,
             "--json-errors" => shell::set_json_errors(),

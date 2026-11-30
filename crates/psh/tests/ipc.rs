@@ -129,16 +129,16 @@ const BAD: &str = r#"{"error":"bad args","id":2,"ok":false}"#;
 
 const CTL: &[Step] = &[
     // A stale socket is not a shell.
-    Type(": >$XDG_RUNTIME_DIR/pumice/1.sock\r", "$ "),
-    Ctl("--ctl query", 0, r#""status":0},"pid":$PID}"#),
+    Type(": >$XDG_RUNTIME_DIR/pumice/1.sock; echo m-$((1+1))\r", "m-2\r\n"),
+    Ctl("--ctl query", 0, r#"{"id":1,"ok":{"cwd":"$DIR","job":null,"pid":$PID,"#),
     Ctl("--ctl set var V v1", 0, DONE),
     Ctl("--ctl set env E e1", 0, DONE),
     Type("echo $V-end; printenv V E\r", "v1-end\r\ne1\r\n"),
-    Type("readonly R=1\r", "$ "),
+    Type("readonly R=1; echo m-$((1+1))\r", "m-2\r\n"),
     Ctl("--ctl set var R 2", 1, r#""error":"R: is read only","id":1,"ok":false"#),
     Ctl("--ctl set var 1x 2", 1, "1x: not a valid name"),
     Ctl("--ctl event ping {\"a\":1}", 0, DONE),
-    Type("", "hook\tipc\tping\t{\"a\":1}\r\n"),
+    Type("", "hook\tping\t{\"a\":1}\r\n"),
     Connect(1),
     Ask(0, 0, r#"{"id":2,"op":"reload"}"#, BAD),
     Ask(0, 0, r#"{"id":2,"op":"set","args":{"scope":"x","name":"a","value":"b"}}"#, BAD),
@@ -150,33 +150,42 @@ const CTL: &[Step] = &[
     Ctl("--ctl set var V later", 0, DONE),
     Type("", "mid-v1\r\nlater> "),
     // At `PS2` the operations wait, then run in their order.
-    Type("for i in 1; do\r", "> "),
+    Type("for i in 1; do\r", "\r\n> "),
     Ask(0, 0, SETS, OK),
-    Type("echo in-$P-\r", "> "),
+    Type("echo in-$P-\r", "\r\n> "),
     Type("done\r", "in--\r\n"),
     Ask(0, 0, "", r#"{"id":2,"ok":true}"#),
     Ask(0, 0, "", r#"{"id":3,"ok":true}"#),
     Type("echo is-$P\r", "is-b"),
-    Type("echo 'psh.prompt { left = \"new> \" }' >>config/pumice/config.lua\r", "later> "),
+    Type(
+        "echo 'psh.prompt { left = \"new> \" }' >>config/pumice/config.lua; echo m-$((1+1))\r",
+        "m-2\r\n",
+    ),
     Ctl("--ctl reload lua", 0, DONE),
     Type("", "new> "),
     // The hook of the old Lua state is gone.
     Ctl("--ctl event once", 0, DONE),
-    Type("", "hook\tipc\tonce\tnil\r\nnew> "),
-    Type(": >config/pumice/config.lua\r", "new> "),
+    Type("", "hook\tonce\tnil\r\nnew> "),
+    Type(": >config/pumice/config.lua; echo m-$((1+1))\r", "m-2\r\n"),
     Ctl("--ctl reload lua", 0, DONE),
     Type("", "later> "),
-    Type("echo 'x(' >config/pumice/config.lua\r", "later> "),
+    Type("echo 'x(' >config/pumice/config.lua; echo m-$((1+1))\r", "m-2\r\n"),
     Ctl("--ctl reload lua", 1, "config.lua:"),
     // A reload keeps `$?`, and its redirections work.
-    Type("echo from-rc >f; echo 'read -r RC <f; echo ran-$RC' >.pshrc; false\r", "later> "),
+    Type(
+        "echo from-rc >f; echo 'read -r RC <f; echo ran-$RC' >.pshrc; ! echo m-$((1+1))\r",
+        "m-2\r\n",
+    ),
     Ctl("--ctl reload rc", 0, DONE),
     Type("", "ran-from-rc"),
     Type("echo is-$?\r", "is-1"),
-    Type("echo 'psh.var.O = \"lua\"' >config/pumice/config.lua; echo 'O=$O-rc' >.pshrc\r", "> "),
+    Type(
+        "echo 'psh.var.O = \"lua\"' >config/pumice/config.lua; echo 'O=$O-rc' >.pshrc; echo m-$((1+1))\r",
+        "m-2\r\n",
+    ),
     Ctl("--ctl reload all", 0, DONE),
     Type("echo $O\r", "lua-rc"),
-    Type("echo if >.pshrc\r", "later> "),
+    Type("echo if >.pshrc; echo m-$((1+1))\r", "m-2\r\n"),
     Ctl("--ctl reload rc", 1, ".pshrc: failed"),
     Second,
     Ctl("--ctl query", 2, "psh: --ctl: more than one shell: $PID $PID2;"),
@@ -193,7 +202,6 @@ const NO_SHELL: &[Step] = &[
     Type(MODES, "\r\n"),
     NONE,
     Ctl("--ctl query", 2, "psh: --ctl: no shell"),
-    Ctl("--ctl --all query", 2, "psh: --ctl: no shell"),
     Ctl("--ctl --pid x query", 2, "usage: psh --ctl"),
     Ctl("--ctl", 2, "usage: psh --ctl"),
     Ctl("--ctl reload now", 2, "usage: psh --ctl"),
@@ -232,7 +240,7 @@ fn check(dir: &TempDir, arg0: &str, warning: &str, steps: &[Step]) {
     let (pid, socket) = (pty.pid().to_string(), dir.0.join(format!("pumice/{}.sock", pty.pid())));
     let (mut clients, mut second) = (Vec::new(), None::<Pty>);
     for step in steps {
-        let other = second.as_ref().map_or_else(String::new, |pty| pty.pid().to_string());
+        let other = second.as_ref().map_or_else(String::new, |two| two.pid().to_string());
         let named =
             |text: &str| text.replace("$DIR", root).replace("$PID2", &other).replace("$PID", &pid);
         match *step {
@@ -271,9 +279,9 @@ fn check(dir: &TempDir, arg0: &str, warning: &str, steps: &[Step]) {
                 assert!(text.contains(&named(want)), "{words}: {text:?}");
             }
             Second => {
-                let mut pty = Pty::start_as(dir, PSH, &envs);
-                pty.expect("$ ");
-                second = Some(pty);
+                let mut two = Pty::start_as(dir, PSH, &envs);
+                two.expect("$ ");
+                second = Some(two);
             }
         }
     }

@@ -391,6 +391,32 @@ impl Shell {
         self.set_element(name, None, false, value)
     }
 
+    /// A change from outside the script (`psh.var`, `psh.env`, the IPC socket): sets the variable
+    /// `name`, or with no value removes it. With `export` it is exported, and no value leaves a
+    /// variable that is not. Gives the message of a refusal.
+    pub(crate) fn assign(
+        &mut self,
+        name: &[u8],
+        value: Option<Vec<u8>>,
+        export: bool,
+    ) -> Result<(), String> {
+        let shown = String::from_utf8_lossy(name);
+        if !is_name(name) {
+            return Err(format!("{shown}: not a valid name"));
+        }
+        let exported = self.vars.get(name).is_some_and(|var| var.exported);
+        let done = match value {
+            Some(value) => self.set_var(name, value),
+            None if export && !exported => Ok(()),
+            None => self.unset_var(name),
+        };
+        done.map_err(|err| format!("{shown}: {err}"))?;
+        if let Some(var) = self.vars.get_mut(name) {
+            var.exported |= export;
+        }
+        Ok(())
+    }
+
     /// Sets the element `key` of the variable `name`; with no key, as [`Self::set_var`]. Each value
     /// that the attributes apply to comes through here: an integer variable gets the result of the
     /// expression, and `append` adds to the old value.

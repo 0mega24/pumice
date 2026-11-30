@@ -220,6 +220,8 @@ pub(crate) fn enter(
     let usable = select(inv.profile.or(named)).and_then(|profile| {
         if inv.traces.iter().any(|&(option, _)| option == "--trace") {
             Err("--trace is not allowed".to_owned())
+        } else if inv.ctl.is_some() {
+            Err("--ctl is not allowed".to_owned())
         // With no command and no script, the shell reads commands from standard input.
         } else if profile.interactive || !(options.interactive || reads_stdin && ssh.is_none()) {
             Ok(profile)
