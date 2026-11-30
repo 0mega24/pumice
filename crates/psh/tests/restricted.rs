@@ -389,7 +389,7 @@ fn landlock() {
 fn namespaces_and_seccomp() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("listen on the loopback");
     let port = listener.local_addr().expect("the address").port();
-    // In the real `/tmp`, also when the tests have another temporary folder.
+    // In the real `/tmp`, also when `TMPDIR` names another folder.
     let real = TempDir(format!("/tmp/psh-layers-{}", std::process::id()).into());
     std::fs::create_dir_all(&real.0).expect("a folder in /tmp");
     real.file("seen", b"outside", 0o644);
