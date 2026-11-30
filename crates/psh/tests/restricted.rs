@@ -11,25 +11,28 @@ use std::os::unix::net::UnixDatagram;
 use std::os::unix::process::CommandExt as _;
 use std::process::Command;
 
+/// The layers but Landlock, off: the rows of another subject need no kernel feature for them.
+const OPEN: &str = "seccomp='off',net=true,tmp='shared'";
+
 /// `a` is selected by name only; `any` always matches. Both can be interactive. The rows of the
 /// shell rules turn Landlock off, so that the kernel can not hide a construct that the shell lets
 /// run.
-const BOTH: &str = "profile.a.interactive=true\n\
-    profile.any={match={},interactive=true,layers={landlock='off'}}";
+const BOTH: &str = "profile.a={interactive=true,layers={$OPEN}}\n\
+    profile.any={match={},interactive=true,layers={landlock='off',$OPEN}}";
 
 /// A profile that reads in `in` and writes in `out`; each has a link to `deny`. It permits `cat`.
 #[cfg(debug_assertions)]
 const PATHS: &str = "$ mkdir in out deny; echo data >in/data; >out/f; echo 'touch marker' >s; \
     ln -s ../deny in/link; ln -s ../deny out/link; ln -s ../marker out/dangling; echo \"profile.p=\
     {match={},paths={read=['$PWD/in'],write=['$PWD/out']},env={set={HOME='$PWD',PATH='$PATH'}},\
-    layers={landlock='off'},commands=[{path='$(command -v cat)'}]}\" >restricted.toml";
+    layers={landlock='off',$OPEN},commands=[{path='$(command -v cat)'}]}\" >restricted.toml";
 
 /// A profile that permits `tool` with three argument lists; `q` has pipelines too. `other` is listed
 /// nowhere, and `link` is `tool` under another name.
 #[cfg(debug_assertions)]
 const TOOL: &str = "$ mkdir bin; printf '#!/bin/sh\\necho ran \"$@\"\\n' >bin/tool; \
     printf '#!/bin/sh\\n>marker\\n' >bin/other; chmod 755 bin/*; ln -s tool bin/link; ln -s bin/tool .; \
-    t=\"{path='$PWD/bin/tool'\"; c=\"match={},layers={landlock='off'},env={set={PATH='$PWD/bin'}},commands=[$t},\
+    t=\"{path='$PWD/bin/tool'\"; c=\"match={},layers={landlock='off',$OPEN},env={set={PATH='$PWD/bin'}},commands=[$t},\
     $t,args=['--server','*']},$t,args=['-v','a?c']},$t,args=['@(x)']}]\"; \
     echo \"profile.p={$c}\nprofile.q={$c,pipes=true}\" >restricted.toml";
 
@@ -42,8 +45,20 @@ const LAYER: &str = "$ mkdir in out; echo data >in/data; echo hidden >deny; ln -
     c=\"match={},env={set={PATH='$PATH'}},paths={read=['/nix/store','$PWD/in'],\
     write=['$PWD/out']},commands=[{path='$(command -v cat)',args=['*']},\
     {path='$(command -v touch)',args=['*']},{path='$PWD/tool'},{path='$PWD'},{path='/dev/null'}]\"; \
-    echo \"profile.p={$c,layers={landlock='required'}}\nprofile.off={$c,layers={landlock='off'}}\n\
-    profile.best={$c,layers={landlock='best-effort'}}\" >restricted.toml";
+    echo \"profile.p={$c,layers={landlock='required',$OPEN}}\nprofile.off={$c,layers={landlock='off',$OPEN}}\n\
+    profile.best={$c,layers={landlock='best-effort',$OPEN}}\" >restricted.toml";
+
+/// Each profile permits `psh`, which can start a second restricted shell, `bash`, `cat` and
+/// `touch`. `open` has no layer; `net`, `tmp` and `filter` have one each, and the filter is the
+/// value of a missing key; `all` has each default.
+#[cfg(debug_assertions)]
+const LAYERS: &str = "$ c=\"match={},env={set={PATH='$PATH',PSH_TEST_POLICY_ROOT='$PWD'}},\
+    paths={read=['/nix/store'],write=['/tmp']},commands=[{path='$PSH',args=['*']}\
+    $(for p in bash cat touch; do printf \",{path='%s',args=['*']}\" $(command -v $p); done)]\"; \
+    o=\"landlock='off'\"; echo \"profile.open={$c,layers={$o,$OPEN}}\n\
+    profile.net={$c,layers={$o,seccomp='off',tmp='shared'}}\n\
+    profile.tmp={$c,layers={$o,seccomp='off',net=true}}\n\
+    profile.filter={$c,layers={$o,net=true,tmp='shared'}}\nprofile.all={$c}\" >restricted.toml";
 
 /// Makes the folder of a row, which is `HOME` and the policy root. `files` is the text of
 /// `restricted.toml`, empty for `BOTH`, or after `$ ` the `sh` commands that change the folder.
@@ -53,16 +68,20 @@ fn folder(files: &str) -> TempDir {
     let id = |flag| stdout(&common::run_with(Command::new("id").arg(flag))).trim().to_owned();
     let policy = if policy.is_empty() { BOTH } else { policy };
     let policy = policy.replace("$USER", &id("-un")).replace("$GROUP", &id("-gn"));
+    let policy = policy.replace("$OPEN", OPEN);
     dir.file("restricted.toml", policy.as_bytes(), 0o644);
     dir.file(".pshrc", b"echo rc-was-read\n", 0o644);
     let setup = format!("umask 022; chmod 755 .; {setup}");
-    let made = common::run_with(Command::new("sh").args(["-ec", &setup]).current_dir(&dir.0));
+    let mut sh = Command::new("sh");
+    sh.args(["-ec", &setup]).current_dir(&dir.0).env("OPEN", OPEN).env("PSH", PSH);
+    let made = common::run_with(&mut sh);
     assert!(made.status.success(), "{setup}: {}", stderr(&made));
     dir
 }
 
 /// The files, the command (`VAR=value` words, `argv[0]`, arguments, and after ` -c ` the script;
-/// `TTY=1` gives a terminal as input), the exit status and a part of the output.
+/// `TTY=1` gives a terminal as input, and `CWD=` another current folder), the exit status and a
+/// part of the output.
 type Row = (&'static str, &'static str, i32, &'static str);
 
 fn check(row: Row) {
@@ -70,7 +89,7 @@ fn check(row: Row) {
 }
 
 /// Like `check`, with `ssh` as `SSH_ORIGINAL_COMMAND`.
-fn check_with((files, line, status, want): Row, ssh: Option<&str>) {
+fn check_with((files, line, status, want): (&str, &str, i32, &str), ssh: Option<&str>) {
     let dir = folder(files);
     let (head, script) = line.split_once(" -c ").map_or((line, None), |(h, s)| (h, Some(s)));
     let (envs, argv): (Vec<_>, Vec<_>) = head.split(' ').partition(|word| word.contains('='));
@@ -80,6 +99,9 @@ fn check_with((files, line, status, want): Row, ssh: Option<&str>) {
     command.env("HOME", &dir.0).env("PSH_TEST_POLICY_ROOT", &dir.0);
     command.envs(envs.iter().filter_map(|env| env.split_once('=')));
     command.envs(ssh.map(|text| ("SSH_ORIGINAL_COMMAND", text)));
+    if let Some(cwd) = envs.iter().find_map(|env| env.strip_prefix("CWD=")) {
+        command.current_dir(cwd);
+    }
     let pty = nix::pty::openpty(None, None).expect("open a pseudo-terminal");
     if envs.contains(&"TTY=1") {
         command.stdin(pty.slave);
@@ -203,11 +225,11 @@ fn policy() {
         paths = { read = ["/srv/data"], write = ["/tmp"] }
         env = { keep = ["LANG"], set = { PATH = "/usr/bin" } }
         pipes = false
-        layers = { landlock = "required", seccomp = "default", net = false, tmp = "private" }
+        layers = { landlock = "required", seccomp = "default", net = true, tmp = "shared" }
         [profile.c]
         layers = { landlock = "off", seccomp = "off", net = true, tmp = "shared" }
         [profile.d]
-        layers = { landlock = "best-effort", seccomp = "strict" }
+        layers = { landlock = "best-effort", net = false, tmp = "private" }
     "#;
     // No profile of these is interactive, so the refusal names the one that is selected.
     const ORDER: &str = "$ echo profile.z.match.ssh=true >restricted.toml; mkdir restricted.d; \
@@ -215,7 +237,7 @@ fn policy() {
     const NAMED: &str = "profile.m.match={}\nprofile.a={}\nprofile.b={}";
     const SSH: &str = "profile.t.match.ssh=true\nprofile.f.match.ssh=false";
     const SCRIPT: &str = "$ echo 'echo $-' >s; chmod +x s; echo \"profile.a={match={},\
-        commands=[{path='$PWD/s'}]}\" >restricted.toml";
+        commands=[{path='$PWD/s'}],layers={$OPEN}}\" >restricted.toml";
     let rows: &[Row] = &[
         ("", "psh --pure -c set -r", 2, "Illegal option -r"),
         ("", "psh --restricted -c set -o", 0, ON),
@@ -266,6 +288,7 @@ fn policy() {
         ("profile.a.paths.read=['x']", "rpsh -c :", 1, "not an absolute path"),
         ("profile.a.layers.landlock='on'", "rpsh -c :", 1, "not off, best-effort or required"),
         ("profile.a.layers.tmp='on'", "rpsh -c :", 1, "not private or shared"),
+        ("profile.a.layers.seccomp='strict'", "rpsh -c :", 1, "line 1: unknown seccomp list"),
         (ORDER, "SSH_CONNECTION=x rpsh", 1, "`z`"),
         (ORDER, "rpsh", 1, "`p10`"),
         ("profile.b.match={}\nprofile.a.match={}", "rpsh", 1, "`b`"),
@@ -283,7 +306,8 @@ fn policy() {
         (NAMED, "rpsh -s", 1, "profile `m` is not interactive"),
         (NAMED, "rpsh -i -c :", 1, "profile `m` is not interactive"),
         (
-            "$ echo \"profile.m={match={},paths={read=['$PWD']}}\" >*.toml; echo 'echo ran' >s",
+            "$ echo \"profile.m={match={},paths={read=['$PWD']},layers={$OPEN}}\" >*.toml; \
+             echo 'echo ran' >s",
             "rpsh s",
             0,
             "ran",
@@ -296,7 +320,7 @@ fn policy() {
 #[cfg(debug_assertions)]
 #[test]
 fn programs() {
-    const ENV: &str = "$ ln -s \"$(command -v printenv)\" .; c=\"layers={landlock='off'},\
+    const ENV: &str = "$ ln -s \"$(command -v printenv)\" .; c=\"layers={landlock='off',$OPEN},\
         commands=[{args=['*'],path='$(command -v printenv)'}]\"; echo \"profile.none={$c}\nprofile.e={match={},$c,\
         env={keep=['KEPT','LD_X','PATH'],set={SET='two'}}}\" >restricted.toml";
     const KEEP: &str = "KEPT=one HIDDEN=no LD_X=no rpsh -c ./printenv KEPT HIDDEN LD_X PATH SET; \
@@ -357,6 +381,38 @@ fn landlock() {
         (LAYER, "rpsh-off -c cat deny", 0, "hidden"),
     ];
     rows.iter().copied().for_each(check);
+}
+
+/// The network, the private `/tmp` and the filter of system calls.
+#[cfg(debug_assertions)]
+#[test]
+fn namespaces_and_seccomp() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("listen on the loopback");
+    let port = listener.local_addr().expect("the address").port();
+    // In the real `/tmp`, also when the tests have another temporary folder.
+    let real = TempDir(format!("/tmp/psh-layers-{}", std::process::id()).into());
+    std::fs::create_dir_all(&real.0).expect("a folder in /tmp");
+    real.file("seen", b"outside", 0o644);
+    let (dir, made) = (real.0.display(), real.0.with_extension("made"));
+    let connect = format!("bash -c ':</dev/tcp/127.0.0.1/{port}' && echo open");
+    let second = format!("{PSH} --profile net -c : && echo ran");
+    let write = format!("touch {0} && cat - {0} <<E && echo ran\nhere\nE", made.display());
+    let rows = [
+        (format!("rpsh-open -c {connect}"), 0, "open"),
+        (format!("rpsh-net -c {connect}"), 1, "Network is unreachable"),
+        (format!("rpsh-open -c cat {dir}/seen"), 0, "outside"),
+        (format!("CWD=/ rpsh-tmp -c cat {dir}/seen"), 1, "No such file"),
+        // Each layer at once: the rule of `/tmp` names the private one.
+        (format!("CWD=/ rpsh-all -c {write}"), 0, "here\nran"),
+        (format!("CWD={dir} rpsh-tmp -c :"), 1, "the current folder is not in the private /tmp"),
+        // A second restricted shell calls `unshare`.
+        (format!("rpsh-open -c {second}"), 0, "ran"),
+        (format!("rpsh-filter -c {second}"), 1, "net are not available: Operation not permitted"),
+    ];
+    for (line, status, want) in &rows {
+        check_with((LAYERS, line, *status, want), None);
+    }
+    assert!(!made.exists(), "a file of the private /tmp is in the real one");
 }
 
 #[cfg(debug_assertions)]
