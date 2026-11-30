@@ -54,7 +54,7 @@ With `net = true` and `tmp = "shared"` there is no namespace.
 | Mounts and roots | `mount`, `umount2`, `open_tree`, `open_tree_attr`, `move_mount`, `fsopen`, `fsconfig`, `fsmount`, `fspick`, `mount_setattr`, `pivot_root`, `chroot` | They change what a path names, which can undo the private `/tmp`. |
 | Namespaces | `unshare`, `setns`; `clone` with a `CLONE_NEW*` flag | A user namespace gives rights that reach much kernel code. |
 | Other processes | `ptrace`, `process_vm_readv`, `process_vm_writev`, `pidfd_getfd` | They read or change a process of the user that has no layer. |
-| Large kernel interfaces | `bpf`, `perf_event_open`, `userfaultfd`, `io_uring_setup`, `io_uring_enter`, `io_uring_register` | Common ways into the kernel. `io_uring` also does work that a filter of calls does not see. |
+| Large kernel interfaces | `bpf`, `perf_event_open`, `userfaultfd`, `io_uring_setup`, `io_uring_enter`, `io_uring_register`; `ioctl` with `USERFAULTFD_IOC_NEW` (`/dev/userfaultfd`) | Common ways into the kernel. `io_uring` also does work that a filter of calls does not see. |
 | Keys | `keyctl`, `add_key`, `request_key` | The keys of the user, outside each layer. |
 | Files without a path | `open_by_handle_at` | It opens a file with no check of its folders. |
 | Terminal input | `ioctl` with `TIOCSTI` or `TIOCLINUX` | It types into the terminal of the caller, which has no layer. |

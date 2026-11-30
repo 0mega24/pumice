@@ -135,9 +135,9 @@ const NAMESPACES: [libc::c_int; 7] = [
     libc::CLONE_NEWNET,
 ];
 
-/// The `ioctl` requests that type into a terminal: `TIOCSTI` and `TIOCLINUX`, whose type in
-/// `libc` differs between the targets.
-const TERMINAL_INPUT: [u64; 2] = [0x5412, 0x541c];
+/// The `ioctl` requests that the `default` filter refuses: `TIOCSTI` and `TIOCLINUX` type into
+/// a terminal, and `USERFAULTFD_IOC_NEW` on `/dev/userfaultfd` does what `userfaultfd` does.
+const DENIED_REQUESTS: [u64; 3] = [0x5412, 0x541c, 0xaa00];
 
 /// A filter program that gives `ENOSYS` for each call number from `0x4000_0000`: the x32 calls,
 /// which have the architecture of `x86_64` and other numbers than the table.
@@ -313,7 +313,7 @@ fn filters() -> Result<[BpfProgram; 3], seccompiler::Error> {
         SeccompRule::new(vec![is(0, SeccompCmpOp::MaskedEq(flag), flag)?])
     });
     denied.insert(libc::SYS_clone, flags.collect::<Result<_, _>>()?);
-    let requests = TERMINAL_INPUT
+    let requests = DENIED_REQUESTS
         .iter()
         .map(|&request| SeccompRule::new(vec![is(1, SeccompCmpOp::Eq, request)?]));
     denied.insert(libc::SYS_ioctl, requests.collect::<Result<_, _>>()?);

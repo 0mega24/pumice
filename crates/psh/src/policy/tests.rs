@@ -73,11 +73,11 @@ fn the_filter_reads_the_numbers_and_the_arguments() {
         (libc::SYS_ioctl, [0, 0x5413], RUN),
         (libc::SYS_ioctl, [0, 0x1_0000_5412], EPERM),
         (libc::SYS_ioctl, [0, 0x541c], EPERM),
+        (libc::SYS_ioctl, [0, 0xaa00], EPERM), // `USERFAULTFD_IOC_NEW`.
         (libc::SYS_personality, [0, 0], RUN),
         (libc::SYS_personality, [0xffff_ffff, 0], RUN),
         (libc::SYS_personality, [0x0004_0000, 0], EPERM),
-        // `read` of x32.
-        (0x4000_0000, [0, 0], ENOSYS),
+        (0x4000_0000, [0, 0], ENOSYS), // `read` of x32.
     ];
     for (call, args, want) in rows {
         assert_eq!(action(call, args), want, "call {call} {args:x?}");
