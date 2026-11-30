@@ -32,6 +32,7 @@ const OK: &str = r#"{"id":1,"ok":{"#;
 // The markers are arithmetic: the echo of the typed keys does not match them.
 const NONE: Step = Type("[ -e $XDG_RUNTIME_DIR/pumice ] || echo none-$((1+1))\r", "none-2");
 const REFUSED: &str = "pumice: not a folder of this user with mode 0700";
+const WRITABLE: &str = "pumice: XDG_RUNTIME_DIR: not of this user, or others can write it";
 const STATE: &str =
     r#"{"id":1,"ok":{"cwd":"$DIR","job":"sleep 9","pid":$PID,"status":1,"tty":"/dev/pts/"#;
 const UNKNOWN: &str = r#"{"error":"unknown operation","id":null,"ok":false}"#;
@@ -64,14 +65,21 @@ const SHELL: &[Step] = &[
     Type("for f in /proc/$$/fd/*; do [ -S $f ] && eval \"exec ${f##*/}>&-\"; done\r", "\r\n"),
     Type("(n=0; for f in /proc/self/fd/*; do [ -S $f ] && n=1; done; echo sub-$n)\r", "sub-0"),
     Type("(sh -c 'kill -HUP $PPID'; sleep 9); echo hup-$?\r", "hup-129"),
-    Type("exec /nonexistent; echo exec-$?\r", "exec-127"),
+    Type("umask 027; exec /nonexistent; echo exec-$?-$(umask)\r", "exec-127-0027"),
     Connect(1),
     Ask(19, 0, QUERY, OK),
-    // The next shell removes a stale socket, and keeps a live one and a file.
+    // The next shell removes stale sockets. It keeps a live one, a file, and a `.new` socket
+    // whose process runs.
     Type(": >$XDG_RUNTIME_DIR/pumice/file.sock\r", "\r\n"),
     Type("n() { s=$?; set -- $XDG_RUNTIME_DIR/pumice/*; echo end-$s-$#; }\r", "\r\n"),
-    Nested("kill -9 $$\r", "end-137-3"),
-    Nested("set -- $XDG_RUNTIME_DIR/pumice/*; echo has-$#; exit 4\r", "has-3\r\nend-4-2"),
+    Nested(
+        "d=$XDG_RUNTIME_DIR/pumice; ln $d/$$.sock $d/$$.new; ln $d/$$.sock $d/$PPID.new; kill -9 $$\r",
+        "end-137-5",
+    ),
+    Nested(
+        "set -- $XDG_RUNTIME_DIR/pumice/*; echo has-$#; rm $XDG_RUNTIME_DIR/pumice/$PPID.new; exit 4\r",
+        "has-4\r\nend-4-2",
+    ),
     // The socket goes with its shell.
     Nested("exec true\r", "end-0-2"),
     Nested("trap 'exit 3' HUP; kill -HUP $$\r", "end-3-2"),
@@ -79,6 +87,16 @@ const SHELL: &[Step] = &[
     Nested("(sleep 0.2; kill -HUP $$) &\r", "end-129-2"),
     Nested("sh -c 'kill -HUP $PPID; sleep 9'\r", "end-129-2"),
     Nested("trap : HUP; trap - HUP; kill -HUP $$\r", "end-129-2"),
+    // A file that is not a socket keeps its name, at the start of a shell and at its end.
+    Type(
+        "t() { e=$1 sh -c 'export f=$XDG_RUNTIME_DIR/pumice/$$.$e; echo >$f; exec \"$PSH\"'; n; }\r",
+        "\r\n",
+    ),
+    Type("t new\r", "in the way"),
+    Type("[ -f $f ] && rm $f; exit\r", "end-0-2"),
+    Type("t sock\r", "in the way"),
+    Type("[ -f $f ] && rm $f; exit\r", "end-0-2"),
+    Nested("f=$XDG_RUNTIME_DIR/pumice/$$.sock; rm $f; echo >$f; exit\r", "end-0-3"),
     // A failed `exec` in a shell with no socket opens none.
     Type(
         "mkdir x; XDG_RUNTIME_DIR=$HOME/x \"$PSH\" -i -c \
@@ -106,6 +124,7 @@ const ROWS: &[(&str, &str, &str, &[Step])] = &[
     (RESTRICTED, "-rpsh", "", &[NONE]),
     ("mkdir -m 755 pumice", PSH, REFUSED, &[]),
     (": >pumice; chmod 700 pumice", PSH, REFUSED, &[]),
+    ("chmod 720 .", PSH, WRITABLE, &[NONE]),
 ];
 
 fn connect(socket: &Path) -> BufReader<UnixStream> {
@@ -160,7 +179,7 @@ fn check(dir: &TempDir, arg0: &str, warning: &str, steps: &[Step]) {
 fn ipc_rows() {
     for &(setup, arg0, warning, steps) in ROWS {
         let dir = TempDir::new();
-        let setup = format!("mkdir -p config/pumice; {setup}");
+        let setup = format!("chmod 700 .; mkdir -p config/pumice; {setup}");
         let made = run_with(Command::new("sh").args(["-ec", &setup]).current_dir(&dir.0));
         assert!(made.status.success(), "{setup}");
         check(&dir, arg0, warning, steps);

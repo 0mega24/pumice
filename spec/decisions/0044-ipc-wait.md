@@ -20,7 +20,19 @@ prompt segments are. Accept, read and write never block.
 - A relative `XDG_RUNTIME_DIR` counts as none (XDG Base Directory).
 - With a socket, the shell catches `SIGHUP` when no trap has it and it is not ignored: it removes the socket and ends by that
   signal, as before. A subshell and a program get the action of the start.
-- `SIGKILL` leaves the file. The next shell removes it.
+- `SIGKILL` leaves the file. The next shell removes it. A `<pid>.new` file stays while a process with that ID runs,
+  because its socket may not listen yet.
+
+## Decision: the files
+
+- The shell removes or replaces only a socket. Another file with the name of the socket stays, and the shell has no socket.
+  At its end it removes the file only when that is still the socket that it made (device and inode).
+- The bind runs with the umask 0177, so the socket never has a wider mode than 0600.
+- `XDG_RUNTIME_DIR` must belong to the user and must not be writable by group or others. A symbolic link is refused too.
+  Then no other user can change the name of `pumice` or of a file in it between the checks and their use. This is a few
+  lines of the standard library. The other way, work through a descriptor of the checked folder, has no bind relative to
+  a descriptor: it needs paths through `/proc/self/fd` and more calls in `sys.rs`.
+- Not checked: the folders above `XDG_RUNTIME_DIR`. Processes of the same user, and root, can change each of these files.
 
 ## Decision: the crate feature
 

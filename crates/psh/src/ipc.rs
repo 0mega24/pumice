@@ -38,6 +38,9 @@ struct Socket {
     clients: Vec<Client>,
     path: PathBuf,
 
+    /// The [`file_id`] of the socket after the bind: another file at `path` is not removed.
+    made: (u64, u64),
+
     /// The process that made the file; a child that has a copy of this value leaves the file.
     owner: i32,
 }
@@ -52,7 +55,7 @@ struct Client {
 
 impl Drop for Socket {
     fn drop(&mut self) {
-        if self.owner == sys::pid() {
+        if self.owner == sys::pid() && file_id(&self.path).is_ok_and(|now| now == self.made) {
             // A file that can not be removed is removed by the next shell.
             drop(fs::remove_file(&self.path));
         }
@@ -112,6 +115,12 @@ pub(crate) fn open(sh: &mut Shell) {
 
 fn listen(folder: &Path) -> io::Result<Socket> {
     let user = sys::user_ids()[1];
+    // No other user can then give the folder, or a file in it, another name after the checks. The
+    // mode of a symbolic link has the write bits, so a link is refused too.
+    let runtime = folder.parent().unwrap_or(folder).symlink_metadata()?;
+    if runtime.uid() != user || runtime.mode() & 0o022 != 0 {
+        return Err(io::Error::other("XDG_RUNTIME_DIR: not of this user, or others can write it"));
+    }
     // The check below reports a folder that can not be made. The umask can take bits away.
     if DirBuilder::new().mode(0o700).create(folder).is_ok() {
         fs::set_permissions(folder, Permissions::from_mode(0o700))?;
@@ -124,14 +133,33 @@ fn listen(folder: &Path) -> io::Result<Socket> {
     let owner = sys::pid();
     // The file gets its name once it listens: another shell removes a socket that refuses.
     let (new, path) = (folder.join(format!("{owner}.new")), folder.join(format!("{owner}.sock")));
-    drop(fs::remove_file(&new));
-    let listener = UnixListener::bind(&new)?;
-    fs::set_permissions(&new, Permissions::from_mode(0o600))?;
+    make_room(&new)?;
+    make_room(&path)?;
+    // The socket has the mode 0600 from its first moment.
+    let umask = sys::umask(Some(0o177));
+    let listener = UnixListener::bind(&new);
+    sys::umask(Some(umask));
+    let listener = listener?;
+    let made = file_id(&new)?;
     fs::rename(&new, &path)?;
     // A high number, which scripts do not use.
     let listener = UnixListener::from(high(listener.into())?);
     listener.set_nonblocking(true)?;
-    Ok(Socket { listener, clients: Vec::new(), path, owner })
+    Ok(Socket { listener, clients: Vec::new(), path, made, owner })
+}
+
+/// The device and inode of the file at `path`.
+fn file_id(path: &Path) -> io::Result<(u64, u64)> {
+    path.symlink_metadata().map(|found| (found.dev(), found.ino()))
+}
+
+/// Removes a socket at `path`, so that a new one can take the name. Another file stays.
+fn make_room(path: &Path) -> io::Result<()> {
+    let Ok(found) = path.symlink_metadata() else { return Ok(()) };
+    if !found.file_type().is_socket() {
+        return Err(io::Error::other("a file that is not a socket is in the way"));
+    }
+    fs::remove_file(path)
 }
 
 /// Closes the socket, if there is one. The shell that made it removes the file too.
@@ -141,15 +169,27 @@ pub(crate) fn close(sh: &mut Shell) {
     }
 }
 
-/// Removes each socket of `user` that no process listens on.
+/// Removes each socket of `user` that no process listens on. A `.new` socket of a process that runs
+/// stays: it may not listen yet.
 fn remove_stale(folder: &Path, user: u32) {
     for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
         let path = entry.path();
         let socket = entry.metadata().is_ok_and(|m| m.file_type().is_socket() && m.uid() == user);
-        if socket && path.extension().is_some_and(|end| end == "sock") && sys::refuses(&path) {
+        let old = match path.extension().and_then(OsStr::to_str) {
+            Some("sock") => true,
+            Some("new") => !runs(&path),
+            _ => false,
+        };
+        if socket && old && sys::refuses(&path) {
             drop(fs::remove_file(path));
         }
     }
+}
+
+/// Does the process that the name of `file` gives run?
+fn runs(file: &Path) -> bool {
+    let pid = file.file_stem().and_then(OsStr::to_str).and_then(|name| name.parse().ok());
+    pid.is_some_and(|pid| sys::kill(pid, 0).is_ok())
 }
 
 /// Accepts a client, or answers one, after the wait ended for the descriptor `source` of
