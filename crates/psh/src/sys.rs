@@ -5,6 +5,7 @@ use std::fs::File;
 use std::io;
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, IntoRawFd, OwnedFd, RawFd};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
+use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -21,6 +22,8 @@ use nix::sched::CloneFlags;
 pub(crate) use nix::sys::resource::Resource;
 use nix::sys::resource::{RLIM_INFINITY, UsageWho, getrlimit, getrusage, setrlimit};
 use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction, signal};
+use nix::sys::socket::sockopt::PeerCredentials;
+use nix::sys::socket::{AddressFamily, SockFlag, SockType, UnixAddr, connect, getsockopt, socket};
 use nix::sys::stat::Mode;
 use nix::sys::stat::{SFlag, fstat, stat};
 pub(crate) use nix::sys::termios::Termios;
@@ -1110,6 +1113,27 @@ pub(crate) fn real_user() -> io::Result<(Option<String>, Vec<String>)> {
         groups.extend(UserGroup::from_gid(id)?.map(|group| group.name));
     }
     Ok((Some(user.name), groups))
+}
+
+/// The path of the terminal on standard input.
+pub(crate) fn tty_name() -> Option<String> {
+    nix::unistd::ttyname(io::stdin()).ok().map(|path| path.display().to_string())
+}
+
+/// The user of the process at the other end of `stream`, as it was at the connect (`SO_PEERCRED`).
+pub(crate) fn peer_uid(stream: &UnixStream) -> io::Result<u32> {
+    Ok(getsockopt(stream, PeerCredentials)?.uid())
+}
+
+/// True when no process listens on the socket file `path`. It does not wait for a listener that is
+/// slow to accept.
+pub(crate) fn refuses(path: &Path) -> bool {
+    let kind = SockFlag::SOCK_CLOEXEC.union(SockFlag::SOCK_NONBLOCK);
+    let Ok(client) = socket(AddressFamily::Unix, SockType::Stream, kind, None) else {
+        return false;
+    };
+    let result = UnixAddr::new(path).and_then(|at| connect(client.as_raw_fd(), &at));
+    result == Err(Errno::ECONNREFUSED)
 }
 
 /// The name of the host.

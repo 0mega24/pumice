@@ -119,3 +119,21 @@ user approves the crate. Each slice fills its Proof cell in docs/v1-checklist.md
 | X Close | The M5 exit check, the Rust line count, README. | all M5 lines | |
 
 Not in M5: the IPC socket and `|>` (M6), packaging of the policy files (M7, 0018).
+
+## M6 slices
+
+One slice at a time, each about 250 source lines, in this order. The user approved the plan and its dependencies on 2026-11-30:
+the `nix` feature `socket`, the `csv` crate (or an own small reader, decided in D1), `rusqlite` with `bundled`, and a CI job for
+the `data` build. A slice that adds one writes its decision record first.
+
+| Slice | Scope | Proof | Decision |
+|---|---|---|---|
+| I1 Socket | Interactive shells listen on `$XDG_RUNTIME_DIR/pumice/<pid>.sock` (folder 0700, socket 0600); `SO_PEERCRED` refuses other uids; stale sockets go at start; `query`; `psh.opt.ipc = false`. No thread: the socket is a source of the prompt wait. | checklist: permissions and refusal | 0014; 0044 (wait points, `socket` feature) |
+| I2 `psh ctl` | The client (`--pid N`, `--all`); `reload`, `set`, `event` apply at the next prompt, never during a command. | checklist: ctl | 0014 |
+| D1 `\|>` core | Feature `data`; `\|>` in the parser only with the feature and without `--posix`; the minimal build's error; values in memory; `from json/jsonl/csv/ssv`, `to json/csv/tsv`; a table on a terminal, JSON lines to a pipe or file. | checklist: `\|>`, `--posix` | 0004; 0045 (value model, CSV) |
+| D2 Data commands | `where`, `select`, `sort-by`, `first`, `last`, `get`, `length`, `open`. | checklist: data commands | 0004 |
+| D3 SQL | `sql "..."` on the input table through `rusqlite` (`bundled`); CI builds and tests the `data` build; the minimal build has no SQL crate. | checklist: sql, minimal build | 0004; 0046 (`rusqlite`) |
+| D4 Lua | `psh.data` sees the same values. | checklist line | 0004 |
+| X Close | The M6 exit check, the Rust line count, README, bench. | all M6 lines | |
+
+Not in M6: the `psh-full` Nix package (M7), Polars or DuckDB.

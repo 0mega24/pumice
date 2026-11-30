@@ -91,7 +91,7 @@ pub(crate) fn foreground(sh: &mut Shell, index: usize, resume: bool) -> Vec<u8> 
             match sys::wait_pid(*pid, true, true) {
                 Waited::Changed(new) => break new,
                 Waited::NotChild => break Change::Exited(127),
-                Waited::Running | Waited::Interrupted => {}
+                Waited::Running | Waited::Interrupted => sh.ipc.hang_up(&sh.traps),
             }
         });
     }
@@ -169,6 +169,14 @@ fn update(sh: &mut Shell) {
             }
         }
     }
+}
+
+/// The text of the current job when it runs, else of the newest job that runs.
+pub(crate) fn running(sh: &mut Shell) -> Option<&str> {
+    update(sh);
+    let runs = || sh.jobs.iter().filter(|job| state(job).is_none());
+    let current = runs().find(|job| Some(job.number) == sh.current);
+    current.or_else(|| runs().next_back()).map(|job| job.text.as_str())
 }
 
 /// The state of `job`: `None` while a process runs, else the first stop or the end of the last

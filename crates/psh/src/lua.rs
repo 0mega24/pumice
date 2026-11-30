@@ -15,6 +15,7 @@ use crate::builtin::{compgen, plugin};
 use crate::exec::search;
 use crate::helper;
 use crate::history;
+use crate::ipc;
 use crate::prompt;
 use crate::redir::capture;
 use crate::script::run_text;
@@ -708,6 +709,7 @@ fn call(
             b"history_size" => history::size(sh).into_lua_multi(lua),
             b"ignore_dups" => (!sh.history.keep_dups).into_lua_multi(lua),
             b"ignore_space" => (!sh.history.keep_spaced).into_lua_multi(lua),
+            b"ipc" => (!sh.ipc.off).into_lua_multi(lua),
             name => Err(no_option(name)),
         },
         "set opt" => set_option(sh, lua, &text(lua, key)?, value),
@@ -879,16 +881,21 @@ fn set_option(sh: &mut Shell, lua: &Lua, name: &[u8], value: Value) -> Result<Mu
         let size = usize::from_lua(value, lua)?.into_lua(lua)?;
         return set_variable(sh, lua, b"HISTSIZE", size, false);
     }
-    let keep = match name {
+    // Each field holds the opposite of its option.
+    let field = match name {
         b"ignore_dups" => &mut sh.history.keep_dups,
         b"ignore_space" => &mut sh.history.keep_spaced,
+        b"ipc" => &mut sh.ipc.off,
         _ => return Err(no_option(name)),
     };
-    let Value::Boolean(ignore) = value else {
+    let Value::Boolean(on) = value else {
         let name = String::from_utf8_lossy(name);
         return Err(Error::runtime(format_args!("{name}: true or false expected")));
     };
-    *keep = !ignore;
+    *field = !on;
+    if sh.ipc.off {
+        ipc::close(sh);
+    }
     Ok(MultiValue::new())
 }
 

@@ -16,6 +16,7 @@ use crate::assist::Assist;
 use crate::builtin::{fc, jobs, trap};
 use crate::exec::{expand_var, run_list};
 use crate::history::History;
+use crate::ipc;
 use crate::lua;
 use crate::policy;
 use crate::prompt;
@@ -115,6 +116,10 @@ pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
     }
     if interactive && result.is_ok() {
         result = lua::fire(sh, "startup", ()).map(|_| 0);
+    }
+    // Only the editor has a wait that can answer.
+    if editor.is_some() {
+        ipc::open(sh);
     }
     loop {
         match result {
@@ -405,6 +410,8 @@ fn read_next(
             let keymap = if sh.options.vi { Keymap::Vi } else { Keymap::Emacs };
             let mut assist = Assist::new(sh, prompt::shown(prompt, more), more);
             let input = editor.read(&cmds, keymap, &mut assist);
+            // Also when the terminal is gone before the editor sees the signal.
+            assist.sh.ipc.hang_up(&assist.sh.traps);
             let (flow, added) = (assist.flow, assist.added);
             sh.history.cmds = cmds;
             sh.history.cmds.extend(added);
