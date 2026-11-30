@@ -1,4 +1,4 @@
->
+\[\]> \[\]
 
 
 
@@ -51,7 +51,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
->
+\[\]> \[\]
 
 
 
@@ -80,7 +80,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
->
+\[\]> \[\]
 
 
 
@@ -109,7 +109,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
->
+\[\]> \[\]
 
 
 
@@ -138,7 +138,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
->
+\[\]> \[\]
 
 
 
@@ -167,7 +167,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
->
+\[\]> \[\]
 
 
 
@@ -196,7 +196,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
->
+\[\]> \[\]
 
 
 
@@ -225,7 +225,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
->
+\[\]> \[\]
 
 
 
@@ -254,30 +254,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> repo=$PWD && d=$(mktemp -d -p "$repo/target") && cd "$d" && chmod 7
-55 . && export PSH_TEST_POLICY_ROOT=$d PATH="$repo/target/debug:$PATH
-"
-> t=$(mktemp -d -p /tmp) && echo 'from the real /tmp' >"$t/real" && b
-in=/run/current-system/sw/bin
-> { printf '%s\n' '[profile.ops]' 'interactive = true' 'layers = { la
-ndlock = "required", seccomp = "default",' '  net = false, tmp = "pri
-vate" }' 'paths = { read = ["/nix/store"], write = ["/tmp"] }' "env =
- { set = { PATH = \"$bin\", REAL = \"$t/real\" } }"; for p in bash ca
-t ls touch unshare; do printf '[[profile.ops.commands]]\npath = "%s"\
-nargs = ["*"]\n' "$bin/$p"; done; } >restricted.toml && chmod 644 res
-tricted.toml && clear
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
+\[\]> \[\]
 
 
 
@@ -300,7 +277,7 @@ tricted.toml && clear
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
+\[\]> \[\]head -n 7 restricted.toml
 
 
 
@@ -323,16 +300,39 @@ tricted.toml && clear
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
+\[\]> \[\]head -n 7 restricted.toml
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]head -n 7 restricted.toml
 [profile.ops]
 interactive = true
 layers = { landlock = "required", seccomp = "default",
   net = false, tmp = "private" }
 paths = { read = ["/nix/store"], write = ["/tmp"] }
 env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
+.lwQKflBnxR/real" } }
 [[profile.ops.commands]]
->
+\[\]> \[\]
 
 
 
@@ -346,16 +346,16 @@ env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
+\[\]> \[\]head -n 7 restricted.toml
 [profile.ops]
 interactive = true
 layers = { landlock = "required", seccomp = "default",
   net = false, tmp = "private" }
 paths = { read = ["/nix/store"], write = ["/tmp"] }
 env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
+.lwQKflBnxR/real" } }
 [[profile.ops.commands]]
->
+\[\]> \[\]
 
 
 
@@ -369,16 +369,16 @@ env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
+\[\]> \[\]head -n 7 restricted.toml
 [profile.ops]
 interactive = true
 layers = { landlock = "required", seccomp = "default",
   net = false, tmp = "private" }
 paths = { read = ["/nix/store"], write = ["/tmp"] }
 env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
+.lwQKflBnxR/real" } }
 [[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]clear
 
 
 
@@ -392,16 +392,16 @@ env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
+\[\]> \[\]head -n 7 restricted.toml
 [profile.ops]
 interactive = true
 layers = { landlock = "required", seccomp = "default",
   net = false, tmp = "private" }
 paths = { read = ["/nix/store"], write = ["/tmp"] }
 env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
+.lwQKflBnxR/real" } }
 [[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]clear
 
 
 
@@ -415,16 +415,16 @@ env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
 
 
 
@@ -438,16 +438,76 @@ env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]env -u PS1 psh --profile ops
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh --profile ops
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh --profile ops
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh --profile ops
 $
 
 
@@ -460,17 +520,17 @@ $
 
 
 
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]env -u PS1 psh --profile ops
 $ PS1='psh> '
 
 
@@ -483,17 +543,17 @@ $ PS1='psh> '
 
 
 
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]env -u PS1 psh --profile ops
 $ PS1='psh> '
 
 
@@ -506,20 +566,6 @@ $ PS1='psh> '
 
 
 
-────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
-$ PS1='psh> '
-psh>
-
 
 
 
@@ -530,16 +576,7 @@ psh>
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]env -u PS1 psh --profile ops
 $ PS1='psh> '
 psh>
 
@@ -552,20 +589,6 @@ psh>
 
 
 
-────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
-$ PS1='psh> '
-psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
-
 
 
 
@@ -576,44 +599,8 @@ psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]env -u PS1 psh --profile ops
 $ PS1='psh> '
-psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
-$ PS1='psh> '
-psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
-bash: connect: Network is unreachable
-bash: line 1: /dev/tcp/127.0.0.1/22: Network is unreachable
-1
 psh>
 
 
@@ -621,17 +608,67 @@ psh>
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh --profile ops
 $ PS1='psh> '
 psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
 bash: connect: Network is unreachable
@@ -644,17 +681,40 @@ psh>
 
 
 
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
+bash: connect: Network is unreachable
+bash: line 1: /dev/tcp/127.0.0.1/22: Network is unreachable
+1
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh --profile ops
 $ PS1='psh> '
 psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
 bash: connect: Network is unreachable
@@ -667,17 +727,17 @@ psh> cat $REAL; echo $?
 
 
 
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]env -u PS1 psh --profile ops
 $ PS1='psh> '
 psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
 bash: connect: Network is unreachable
@@ -690,345 +750,308 @@ psh> cat $REAL; echo $?
 
 
 
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]env -u PS1 psh --profile ops
 $ PS1='psh> '
 psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
 bash: connect: Network is unreachable
 bash: line 1: /dev/tcp/127.0.0.1/22: Network is unreachable
 1
 psh> cat $REAL; echo $?
-cat: /tmp/tmp.1H5gylOIXZ/real: No such file or directory
+cat: /tmp/tmp.lwQKflBnxR/real: No such file or directory
 1
 psh>
 
 
 
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]env -u PS1 psh --profile ops
 $ PS1='psh> '
 psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
 bash: connect: Network is unreachable
 bash: line 1: /dev/tcp/127.0.0.1/22: Network is unreachable
 1
 psh> cat $REAL; echo $?
-cat: /tmp/tmp.1H5gylOIXZ/real: No such file or directory
+cat: /tmp/tmp.lwQKflBnxR/real: No such file or directory
 1
 psh>
 
 
 
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]env -u PS1 psh --profile ops
 $ PS1='psh> '
 psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
 bash: connect: Network is unreachable
 bash: line 1: /dev/tcp/127.0.0.1/22: Network is unreachable
 1
 psh> cat $REAL; echo $?
-cat: /tmp/tmp.1H5gylOIXZ/real: No such file or directory
+cat: /tmp/tmp.lwQKflBnxR/real: No such file or directory
 1
 psh> touch /tmp/psh-mine; ls /tmp
 
 
 
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]env -u PS1 psh --profile ops
 $ PS1='psh> '
 psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
 bash: connect: Network is unreachable
 bash: line 1: /dev/tcp/127.0.0.1/22: Network is unreachable
 1
 psh> cat $REAL; echo $?
-cat: /tmp/tmp.1H5gylOIXZ/real: No such file or directory
+cat: /tmp/tmp.lwQKflBnxR/real: No such file or directory
 1
 psh> touch /tmp/psh-mine; ls /tmp
 
 
 
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]env -u PS1 psh --profile ops
 $ PS1='psh> '
 psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
 bash: connect: Network is unreachable
 bash: line 1: /dev/tcp/127.0.0.1/22: Network is unreachable
 1
 psh> cat $REAL; echo $?
-cat: /tmp/tmp.1H5gylOIXZ/real: No such file or directory
+cat: /tmp/tmp.lwQKflBnxR/real: No such file or directory
 1
 psh> touch /tmp/psh-mine; ls /tmp
-psh-mine
+
+
+
+
+
+
+
+
+
+
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]env -u PS1 psh --profile ops
 $ PS1='psh> '
 psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
 bash: connect: Network is unreachable
 bash: line 1: /dev/tcp/127.0.0.1/22: Network is unreachable
 1
 psh> cat $REAL; echo $?
-cat: /tmp/tmp.1H5gylOIXZ/real: No such file or directory
-1
-psh> touch /tmp/psh-mine; ls /tmp
-psh-mine
-psh>
-
-────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
-$ PS1='psh> '
-psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
-bash: connect: Network is unreachable
-bash: line 1: /dev/tcp/127.0.0.1/22: Network is unreachable
-1
-psh> cat $REAL; echo $?
-cat: /tmp/tmp.1H5gylOIXZ/real: No such file or directory
+cat: /tmp/tmp.lwQKflBnxR/real: No such file or directory
 1
 psh> touch /tmp/psh-mine; ls /tmp
 psh-mine
-psh> unshare -U true; echo $?
+psh>
+
+
+
+
+
+
+
+
+
 
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]env -u PS1 psh --profile ops
 $ PS1='psh> '
 psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
 bash: connect: Network is unreachable
 bash: line 1: /dev/tcp/127.0.0.1/22: Network is unreachable
 1
 psh> cat $REAL; echo $?
-cat: /tmp/tmp.1H5gylOIXZ/real: No such file or directory
+cat: /tmp/tmp.lwQKflBnxR/real: No such file or directory
 1
 psh> touch /tmp/psh-mine; ls /tmp
 psh-mine
 psh> unshare -U true; echo $?
 
+
+
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]env -u PS1 psh --profile ops
 $ PS1='psh> '
 psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
 bash: connect: Network is unreachable
 bash: line 1: /dev/tcp/127.0.0.1/22: Network is unreachable
 1
 psh> cat $REAL; echo $?
-cat: /tmp/tmp.1H5gylOIXZ/real: No such file or directory
+cat: /tmp/tmp.lwQKflBnxR/real: No such file or directory
+1
+psh> touch /tmp/psh-mine; ls /tmp
+psh-mine
+psh> unshare -U true; echo $?
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh --profile ops
+$ PS1='psh> '
+psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
+bash: connect: Network is unreachable
+bash: line 1: /dev/tcp/127.0.0.1/22: Network is unreachable
+1
+psh> cat $REAL; echo $?
+cat: /tmp/tmp.lwQKflBnxR/real: No such file or directory
 1
 psh> touch /tmp/psh-mine; ls /tmp
 psh-mine
 psh> unshare -U true; echo $?
 unshare: unshare failed: Operation not permitted
+1
+psh>
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]env -u PS1 psh --profile ops
 $ PS1='psh> '
 psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
 bash: connect: Network is unreachable
 bash: line 1: /dev/tcp/127.0.0.1/22: Network is unreachable
 1
 psh> cat $REAL; echo $?
-cat: /tmp/tmp.1H5gylOIXZ/real: No such file or directory
+cat: /tmp/tmp.lwQKflBnxR/real: No such file or directory
 1
 psh> touch /tmp/psh-mine; ls /tmp
 psh-mine
 psh> unshare -U true; echo $?
 unshare: unshare failed: Operation not permitted
+1
+psh>
+
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]env -u PS1 psh --profile ops
 $ PS1='psh> '
 psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
 bash: connect: Network is unreachable
 bash: line 1: /dev/tcp/127.0.0.1/22: Network is unreachable
 1
 psh> cat $REAL; echo $?
-cat: /tmp/tmp.1H5gylOIXZ/real: No such file or directory
+cat: /tmp/tmp.lwQKflBnxR/real: No such file or directory
 1
 psh> touch /tmp/psh-mine; ls /tmp
 psh-mine
 psh> unshare -U true; echo $?
 unshare: unshare failed: Operation not permitted
+1
+psh>
+\[\]> \[\]
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]env -u PS1 psh --profile ops
 $ PS1='psh> '
 psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
 bash: connect: Network is unreachable
 bash: line 1: /dev/tcp/127.0.0.1/22: Network is unreachable
 1
 psh> cat $REAL; echo $?
-cat: /tmp/tmp.1H5gylOIXZ/real: No such file or directory
+cat: /tmp/tmp.lwQKflBnxR/real: No such file or directory
 1
 psh> touch /tmp/psh-mine; ls /tmp
 psh-mine
 psh> unshare -U true; echo $?
 unshare: unshare failed: Operation not permitted
+1
+psh>
+\[\]> \[\]
+
+
+
+
+
+
 ────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
+\[\]> \[\]env -u PS1 psh --profile ops
 $ PS1='psh> '
 psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
 bash: connect: Network is unreachable
 bash: line 1: /dev/tcp/127.0.0.1/22: Network is unreachable
 1
 psh> cat $REAL; echo $?
-cat: /tmp/tmp.1H5gylOIXZ/real: No such file or directory
+cat: /tmp/tmp.lwQKflBnxR/real: No such file or directory
 1
 psh> touch /tmp/psh-mine; ls /tmp
 psh-mine
 psh> unshare -U true; echo $?
 unshare: unshare failed: Operation not permitted
-────────────────────────────────────────────────────────────────────────────────
-> head -n 7 restricted.toml
-[profile.ops]
-interactive = true
-layers = { landlock = "required", seccomp = "default",
-  net = false, tmp = "private" }
-paths = { read = ["/nix/store"], write = ["/tmp"] }
-env = { set = { PATH = "/run/current-system/sw/bin", REAL = "/tmp/tmp
-.1H5gylOIXZ/real" } }
-[[profile.ops.commands]]
-> env -u PS1 psh --profile ops
-$ PS1='psh> '
-psh> bash -c ':</dev/tcp/127.0.0.1/22'; echo $?
-bash: connect: Network is unreachable
-bash: line 1: /dev/tcp/127.0.0.1/22: Network is unreachable
 1
-psh> cat $REAL; echo $?
-cat: /tmp/tmp.1H5gylOIXZ/real: No such file or directory
-1
-psh> touch /tmp/psh-mine; ls /tmp
-psh-mine
-psh> unshare -U true; echo $?
-unshare: unshare failed: Operation not permitted
-────────────────────────────────────────────────────────────────────────────────
->
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+psh>
+\[\]> \[\]clear
 
 
 
@@ -1036,7 +1059,7 @@ unshare: unshare failed: Operation not permitted
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> cat "$t/real"; ls /tmp/psh-mine
+\[\]> \[\]
 
 
 
@@ -1059,7 +1082,7 @@ unshare: unshare failed: Operation not permitted
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> cat "$t/real"; ls /tmp/psh-mine
+\[\]> \[\]
 
 
 
@@ -1082,10 +1105,56 @@ unshare: unshare failed: Operation not permitted
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> cat "$t/real"; ls /tmp/psh-mine
+\[\]> \[\]cat "$t/real"; ls /tmp/psh-mine
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]cat "$t/real"; ls /tmp/psh-mine
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]cat "$t/real"; ls /tmp/psh-mine
 from the real /tmp
 ls: cannot access '/tmp/psh-mine': No such file or directory
->
+\[\]> \[\]
 
 
 
@@ -1105,10 +1174,10 @@ ls: cannot access '/tmp/psh-mine': No such file or directory
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> cat "$t/real"; ls /tmp/psh-mine
+\[\]> \[\]cat "$t/real"; ls /tmp/psh-mine
 from the real /tmp
 ls: cannot access '/tmp/psh-mine': No such file or directory
->
+\[\]> \[\]
 
 
 
@@ -1128,10 +1197,10 @@ ls: cannot access '/tmp/psh-mine': No such file or directory
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> cat "$t/real"; ls /tmp/psh-mine
+\[\]> \[\]cat "$t/real"; ls /tmp/psh-mine
 from the real /tmp
 ls: cannot access '/tmp/psh-mine': No such file or directory
-> unshare -U true; echo $?
+\[\]> \[\]unshare -U true; echo $?
 
 
 
@@ -1151,10 +1220,10 @@ ls: cannot access '/tmp/psh-mine': No such file or directory
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> cat "$t/real"; ls /tmp/psh-mine
+\[\]> \[\]cat "$t/real"; ls /tmp/psh-mine
 from the real /tmp
 ls: cannot access '/tmp/psh-mine': No such file or directory
-> unshare -U true; echo $?
+\[\]> \[\]unshare -U true; echo $?
 
 
 
@@ -1174,12 +1243,12 @@ ls: cannot access '/tmp/psh-mine': No such file or directory
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> cat "$t/real"; ls /tmp/psh-mine
+\[\]> \[\]cat "$t/real"; ls /tmp/psh-mine
 from the real /tmp
 ls: cannot access '/tmp/psh-mine': No such file or directory
-> unshare -U true; echo $?
+\[\]> \[\]unshare -U true; echo $?
 0
->
+\[\]> \[\]
 
 
 
@@ -1197,12 +1266,12 @@ ls: cannot access '/tmp/psh-mine': No such file or directory
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> cat "$t/real"; ls /tmp/psh-mine
+\[\]> \[\]cat "$t/real"; ls /tmp/psh-mine
 from the real /tmp
 ls: cannot access '/tmp/psh-mine': No such file or directory
-> unshare -U true; echo $?
+\[\]> \[\]unshare -U true; echo $?
 0
->
+\[\]> \[\]
 
 
 
