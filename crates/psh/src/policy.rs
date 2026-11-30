@@ -17,7 +17,12 @@ use landlock::{
     RulesetCreatedAttr as _, RulesetError, make_bitflags, path_beneath_rules,
 };
 use nix::fcntl::OFlag;
+use nix::libc;
 use psh_syntax::{Redirect, RedirectKind, RedirectOp, Span, TokenKind};
+use seccompiler::{
+    BpfProgram, SeccompAction, SeccompCmpArgLen, SeccompCmpOp, SeccompCondition, SeccompFilter,
+    SeccompRule, apply_filter, sock_filter,
+};
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
@@ -52,6 +57,94 @@ const PROTECTED: [&[u8]; 13] = [
     b"EDITOR",
 ];
 
+/// The system calls that the `default` filter refuses, whatever their arguments.
+const DENIED_CALLS: &[libc::c_long] = &[
+    // Kernel code.
+    libc::SYS_init_module,
+    libc::SYS_finit_module,
+    libc::SYS_delete_module,
+    libc::SYS_kexec_load,
+    libc::SYS_kexec_file_load,
+    // The state of the machine.
+    libc::SYS_reboot,
+    libc::SYS_swapon,
+    libc::SYS_swapoff,
+    libc::SYS_acct,
+    libc::SYS_quotactl,
+    libc::SYS_quotactl_fd,
+    libc::SYS_syslog,
+    // The clock.
+    libc::SYS_settimeofday,
+    libc::SYS_clock_settime,
+    libc::SYS_clock_adjtime,
+    libc::SYS_adjtimex,
+    // Mounts and roots.
+    libc::SYS_mount,
+    libc::SYS_umount2,
+    libc::SYS_open_tree,
+    // `open_tree_attr`.
+    467,
+    libc::SYS_move_mount,
+    libc::SYS_fsopen,
+    libc::SYS_fsconfig,
+    libc::SYS_fsmount,
+    libc::SYS_fspick,
+    libc::SYS_mount_setattr,
+    libc::SYS_pivot_root,
+    libc::SYS_chroot,
+    // Namespaces.
+    libc::SYS_unshare,
+    libc::SYS_setns,
+    // Other processes.
+    libc::SYS_ptrace,
+    libc::SYS_process_vm_readv,
+    libc::SYS_process_vm_writev,
+    libc::SYS_pidfd_getfd,
+    // Large kernel interfaces.
+    libc::SYS_bpf,
+    libc::SYS_perf_event_open,
+    libc::SYS_userfaultfd,
+    libc::SYS_io_uring_setup,
+    libc::SYS_io_uring_enter,
+    libc::SYS_io_uring_register,
+    // Keys.
+    libc::SYS_keyctl,
+    libc::SYS_add_key,
+    libc::SYS_request_key,
+    // Files without a path.
+    libc::SYS_open_by_handle_at,
+    // The ports of the hardware.
+    #[cfg(target_arch = "x86_64")]
+    libc::SYS_iopl,
+    #[cfg(target_arch = "x86_64")]
+    libc::SYS_ioperm,
+];
+
+/// The flags of `clone` that make a namespace.
+const NAMESPACES: [libc::c_int; 7] = [
+    libc::CLONE_NEWNS,
+    libc::CLONE_NEWCGROUP,
+    libc::CLONE_NEWUTS,
+    libc::CLONE_NEWIPC,
+    libc::CLONE_NEWUSER,
+    libc::CLONE_NEWPID,
+    libc::CLONE_NEWNET,
+];
+
+/// The `ioctl` requests that type into a terminal: `TIOCSTI` and `TIOCLINUX`, whose type in
+/// `libc` differs between the targets.
+const TERMINAL_INPUT: [u64; 2] = [0x5412, 0x541c];
+
+/// A filter program that gives `ENOSYS` for each call number from `0x4000_0000`: the x32 calls,
+/// which have the architecture of `x86_64` and other numbers than the table.
+const NO_X32: [sock_filter; 4] = [
+    // Load the number; jump over the return when it is lower.
+    sock_filter { code: 0x20, jt: 0, jf: 0, k: 0 },
+    sock_filter { code: 0x35, jt: 0, jf: 1, k: 0x4000_0000 },
+    sock_filter { code: 0x06, jt: 0, jf: 0, k: 0x0005_0000 | libc::ENOSYS.unsigned_abs() },
+    sock_filter { code: 0x06, jt: 0, jf: 0, k: 0x7fff_0000 },
+];
+
 /// What one profile permits. A key that the file does not give has the strictest value.
 #[derive(Debug, Default)]
 #[expect(clippy::struct_excessive_bools, reason = "one field for each key of the policy")]
@@ -66,7 +159,7 @@ struct Profile {
     keep: Vec<String>,
     set: Vec<(String, String)>,
     landlock: Landlock,
-    seccomp: String,
+    unfiltered: bool,
     net: bool,
     shared_tmp: bool,
     log: (PathBuf, String),
@@ -192,18 +285,44 @@ pub(crate) fn program_environment() -> Option<Vec<CString>> {
     Some(all.into_iter().filter_map(entry).collect())
 }
 
-/// In restricted mode, puts the Landlock layer of the profile on the shell and on each process
-/// that it starts. Nothing can remove it. The error is the exit status of a refusal.
+/// In restricted mode, puts the layers of the profile on the shell and on each process that it
+/// starts. Nothing can remove them. The error is the exit status of a refusal.
 pub(crate) fn confine() -> Result<(), u8> {
     let Some(profile) = PROFILE.get() else { return Ok(()) };
-    if matches!(profile.landlock, Landlock::Off) {
-        return Ok(());
-    }
-    // A call that fails on a kernel with Landlock refuses the start at each level.
-    if !profile.restrict().is_ok_and(|kernel| enough(&profile.landlock, kernel)) {
-        return Err(refuse((0, 0), &"landlock is not available"));
-    }
-    Ok(())
+    profile.confine().map_err(|reason| refuse((0, 0), &reason))
+}
+
+/// The programs of the `default` filter. A call that none of them names runs.
+fn filters() -> Result<[BpfProgram; 3], seccompiler::Error> {
+    let arch = std::env::consts::ARCH.try_into()?;
+    // The kernel reads 32 bits of each argument that is compared here.
+    let is = |arg, op, value| SeccompCondition::new(arg, SeccompCmpArgLen::Dword, op, value);
+    let mut denied: BTreeMap<i64, Vec<SeccompRule>> =
+        DENIED_CALLS.iter().map(|&call| (call, Vec::new())).collect();
+    let flags = NAMESPACES.iter().map(|&flag| {
+        let flag = u64::from(flag.unsigned_abs());
+        SeccompRule::new(vec![is(0, SeccompCmpOp::MaskedEq(flag), flag)?])
+    });
+    denied.insert(libc::SYS_clone, flags.collect::<Result<_, _>>()?);
+    let requests = TERMINAL_INPUT
+        .iter()
+        .map(|&request| SeccompRule::new(vec![is(1, SeccompCmpOp::Eq, request)?]));
+    denied.insert(libc::SYS_ioctl, requests.collect::<Result<_, _>>()?);
+    // Not `PER_LINUX`, and not the value that only asks for the persona.
+    let other = vec![is(0, SeccompCmpOp::Ne, 0)?, is(0, SeccompCmpOp::Ne, 0xffff_ffff)?];
+    denied.insert(libc::SYS_personality, vec![SeccompRule::new(other)?]);
+    let program = |calls, error: libc::c_int| {
+        let fail = SeccompAction::Errno(error.unsigned_abs());
+        BpfProgram::try_from(SeccompFilter::new(calls, SeccompAction::Allow, fail, arch)?)
+    };
+    // A filter can not read the flags of `clone3`, which are in memory; libc then uses `clone`.
+    let clone3 = BTreeMap::from([(libc::SYS_clone3, Vec::new())]);
+    Ok([NO_X32.to_vec(), program(clone3, libc::ENOSYS)?, program(denied, libc::EPERM)?])
+}
+
+/// Puts the `default` filter on the process. It also sets `no_new_privs`.
+fn filter_calls() -> Result<(), seccompiler::Error> {
+    filters()?.iter().try_for_each(|program| apply_filter(program))
 }
 
 /// True when the level takes what the kernel has. Before ABI 3 a program can truncate a file
@@ -411,6 +530,44 @@ fn real(path: &Path) -> Option<PathBuf> {
 }
 
 impl Profile {
+    /// Puts the layers on the process, each before the one that would forbid it: Landlock
+    /// forbids a mount, and the filter forbids `unshare`. The error is the reason of the refusal.
+    fn confine(&self) -> Result<(), String> {
+        self.isolate()?;
+        // A call that fails on a kernel with Landlock refuses the start at each level.
+        if !matches!(self.landlock, Landlock::Off)
+            && !self.restrict().is_ok_and(|kernel| enough(&self.landlock, kernel))
+        {
+            return Err("landlock is not available".to_owned());
+        }
+        if !self.unfiltered && filter_calls().is_err() {
+            return Err("seccomp is not available".to_owned());
+        }
+        Ok(())
+    }
+
+    /// Makes the namespaces of `net` and `tmp`.
+    fn isolate(&self) -> Result<(), String> {
+        let layers = match (self.net, self.shared_tmp) {
+            (false, false) => "net and tmp",
+            (false, true) => "net",
+            (true, false) => "tmp",
+            (true, true) => return Ok(()),
+        };
+        sys::unshare(!self.net, !self.shared_tmp).map_err(|err| {
+            let why = sys::error_text(&err);
+            format!("the namespaces of {layers} are not available: {why}")
+        })?;
+        if self.shared_tmp {
+            return Ok(());
+        }
+        // The mount can cover the current folder, so that a relative path still reaches the real
+        // `/tmp`: the shell enters the folder again by its path.
+        std::env::current_dir().and_then(std::env::set_current_dir).map_err(|err| {
+            format!("the current folder is not in the private /tmp: {}", sys::error_text(&err))
+        })
+    }
+
     /// Applies the rules of the Landlock layer (0042). Gives what the kernel has.
     fn restrict(&self) -> Result<LandlockStatus, RulesetError> {
         // The highest ABI that the crate knows. A kernel leaves out the rights that it lacks.
@@ -585,8 +742,7 @@ fn parse(text: &str, profiles: &mut Vec<Profile>) -> Result<(), Bad> {
 }
 
 fn profile(name: &str, value: &Value<'_>) -> Result<Profile, Bad> {
-    let mut out =
-        Profile { name: name.to_owned(), seccomp: "default".to_owned(), ..Profile::default() };
+    let mut out = Profile { name: name.to_owned(), ..Profile::default() };
     fields(value, |key, value| {
         match key {
             "match" => out.matches = Some(rule(value)?),
@@ -625,7 +781,13 @@ fn profile(name: &str, value: &Value<'_>) -> Result<Profile, Bad> {
                             }
                         }
                     }
-                    "seccomp" => out.seccomp = string(setting)?,
+                    "seccomp" => {
+                        out.unfiltered = match string(setting)?.as_str() {
+                            "default" => false,
+                            "off" => true,
+                            _ => return Err((setting.span().start, "unknown seccomp list")),
+                        }
+                    }
                     "net" => out.net = boolean(setting)?,
                     "tmp" => {
                         out.shared_tmp = match string(setting)?.as_str() {

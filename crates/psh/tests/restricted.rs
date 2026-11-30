@@ -48,9 +48,8 @@ const LAYER: &str = "$ mkdir in out; echo data >in/data; echo hidden >deny; ln -
     echo \"profile.p={$c,layers={landlock='required',$OPEN}}\nprofile.off={$c,layers={landlock='off',$OPEN}}\n\
     profile.best={$c,layers={landlock='best-effort',$OPEN}}\" >restricted.toml";
 
-/// Each profile permits `psh`, which can start a second restricted shell, `bash`, `cat` and
-/// `touch`. `open` has no layer; `net`, `tmp` and `filter` have one each, and the filter is the
-/// value of a missing key; `all` has each default.
+/// Each profile permits `psh`, `bash`, `cat` and `touch`. `open` has no layer; `net`, `tmp` and
+/// `filter` (the value of a missing key) have one each; `all` has each default.
 #[cfg(debug_assertions)]
 const LAYERS: &str = "$ c=\"match={},env={set={PATH='$PATH',PSH_TEST_POLICY_ROOT='$PWD'}},\
     paths={read=['/nix/store'],write=['/tmp']},commands=[{path='$PSH',args=['*']}\
@@ -383,7 +382,6 @@ fn landlock() {
     rows.iter().copied().for_each(check);
 }
 
-/// The network, the private `/tmp` and the filter of system calls.
 #[cfg(debug_assertions)]
 #[test]
 fn namespaces_and_seccomp() {
@@ -402,7 +400,6 @@ fn namespaces_and_seccomp() {
         (format!("rpsh-net -c {connect}"), 1, "Network is unreachable"),
         (format!("rpsh-open -c cat {dir}/seen"), 0, "outside"),
         (format!("CWD=/ rpsh-tmp -c cat {dir}/seen"), 1, "No such file"),
-        // Each layer at once: the rule of `/tmp` names the private one.
         (format!("CWD=/ rpsh-all -c {write}"), 0, "here\nran"),
         (format!("CWD={dir} rpsh-tmp -c :"), 1, "the current folder is not in the private /tmp"),
         // A second restricted shell calls `unshare`.

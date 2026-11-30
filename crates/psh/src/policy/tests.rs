@@ -12,14 +12,6 @@ fn the_owner_is_checked_before_the_text() {
     }
 }
 
-// Nothing reads the filter name yet, so no run of the shell shows its default.
-#[test]
-fn a_profile_names_the_default_seccomp_filter() {
-    let mut profiles = Vec::new();
-    parse("profile.a={}", &mut profiles).expect("parsed");
-    assert_eq!(profiles.first().map(|profile| profile.seccomp.as_str()), Some("default"));
-}
-
 // A test can not make a kernel without Landlock.
 #[test]
 fn required_needs_a_kernel_that_limits_truncate() {
@@ -34,5 +26,60 @@ fn required_needs_a_kernel_that_limits_truncate() {
     ];
     for (level, kernel, want) in rows {
         assert_eq!(enough(&level, kernel), want, "{level:?} {kernel:?}");
+    }
+}
+
+/// What the kernel does for `call` with `args`: the lowest value of the filter programs. Runs the
+/// instructions that those use.
+fn action(call: libc::c_long, args: [u64; 2]) -> u32 {
+    let arch: u32 = if cfg!(target_arch = "x86_64") { 0xc000_003e } else { 0xc000_00b7 };
+    let head = [u32::try_from(call).expect("a call number").to_le_bytes(), arch.to_le_bytes()];
+    // The number, the architecture, the instruction pointer and the arguments.
+    let data = [head.concat(), vec![0; 8], args.map(u64::to_le_bytes).concat()].concat();
+    let run = |program: &BpfProgram| {
+        let (mut next, mut value) = (0, 0);
+        loop {
+            let sock_filter { code, jt, jf, k } = program[next];
+            let at = usize::try_from(k).expect("an offset");
+            let jump = |yes| usize::from(if yes { jt } else { jf });
+            next += 1;
+            match code {
+                0x05 => next += at,
+                0x15 => next += jump(value == k),
+                0x35 => next += jump(value >= k),
+                0x20 => value = u32::from_le_bytes(*data[at..].first_chunk().expect("4 bytes")),
+                0x54 => value &= k,
+                0x06 => return k,
+                _ => panic!("instruction {code:#x}"),
+            }
+        }
+    };
+    filters().expect("the filters").iter().map(run).min().expect("a program")
+}
+
+// No program of a test makes these calls.
+#[test]
+fn the_filter_reads_the_numbers_and_the_arguments() {
+    const RUN: u32 = 0x7fff_0000;
+    const EPERM: u32 = 0x0005_0001;
+    const ENOSYS: u32 = 0x0005_0026;
+    let rows = [
+        (467, [0, 0], EPERM),
+        // `SIGCHLD`, as `fork` gives it, and with `CLONE_NEWNS`.
+        (libc::SYS_clone, [0x11, 0], RUN),
+        (libc::SYS_clone, [0x0002_0011, 0], EPERM),
+        (libc::SYS_clone3, [0, 0], ENOSYS),
+        // `TIOCGWINSZ`, `TIOCSTI` with bits that the kernel drops, and `TIOCLINUX`.
+        (libc::SYS_ioctl, [0, 0x5413], RUN),
+        (libc::SYS_ioctl, [0, 0x1_0000_5412], EPERM),
+        (libc::SYS_ioctl, [0, 0x541c], EPERM),
+        (libc::SYS_personality, [0, 0], RUN),
+        (libc::SYS_personality, [0xffff_ffff, 0], RUN),
+        (libc::SYS_personality, [0x0004_0000, 0], EPERM),
+        // `read` of x32.
+        (0x4000_0000, [0, 0], ENOSYS),
+    ];
+    for (call, args, want) in rows {
+        assert_eq!(action(call, args), want, "call {call} {args:x?}");
     }
 }

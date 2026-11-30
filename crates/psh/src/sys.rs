@@ -15,7 +15,9 @@ pub(crate) use nix::libc::{
     SIGCHLD, SIGCONT, SIGHUP, SIGINT, SIGKILL, SIGPIPE, SIGQUIT, SIGSTOP, SIGTERM, SIGTSTP,
     SIGTTIN, SIGTTOU,
 };
+use nix::mount::{MsFlags, mount};
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
+use nix::sched::CloneFlags;
 pub(crate) use nix::sys::resource::Resource;
 use nix::sys::resource::{RLIM_INFINITY, UsageWho, getrlimit, getrusage, setrlimit};
 use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction, signal};
@@ -66,6 +68,31 @@ pub(crate) fn keep_env(kept: impl Fn(&OsStr) -> bool) {
 /// The real and the effective user ID of the shell.
 pub(crate) fn user_ids() -> [u32; 2] {
     [nix::unistd::getuid().as_raw(), nix::unistd::geteuid().as_raw()]
+}
+
+/// Moves the process into a new user namespace, where its effective user and group keep their
+/// numbers, and there into a new network namespace (`net`) and a new mount namespace with an
+/// empty `/tmp` (`tmp`). The process must have one thread.
+pub(crate) fn unshare(net: bool, tmp: bool) -> io::Result<()> {
+    let (user, group) = (nix::unistd::geteuid(), nix::unistd::getegid());
+    let mut spaces = CloneFlags::CLONE_NEWUSER;
+    spaces.set(CloneFlags::CLONE_NEWNET, net);
+    spaces.set(CloneFlags::CLONE_NEWNS, tmp);
+    nix::sched::unshare(spaces)?;
+    // The kernel takes a group map from a process with no privilege only after `deny`.
+    std::fs::write("/proc/self/setgroups", "deny")?;
+    std::fs::write("/proc/self/uid_map", format!("{user} {user} 1"))?;
+    std::fs::write("/proc/self/gid_map", format!("{group} {group} 1"))?;
+    if tmp {
+        // A mount on a shared `/tmp` can show outside the namespace.
+        let private = MsFlags::MS_REC.union(MsFlags::MS_PRIVATE);
+        mount(None::<&str>, "/", None::<&str>, private, None::<&str>)?;
+        let (kind, flags) = (Some("tmpfs"), MsFlags::MS_NOSUID.union(MsFlags::MS_NODEV));
+        // The limits keep the files from taking all memory.
+        let limits = Some("mode=1777,size=256m,nr_inodes=64k");
+        mount(kind, "/tmp", kind, flags, limits)?;
+    }
+    Ok(())
 }
 
 /// The path of the current folder, from `getcwd`.
