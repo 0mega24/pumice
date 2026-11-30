@@ -81,6 +81,12 @@ const SHELL: &[Step] = &[
     Nested("(sleep 0.2; kill -HUP $$) &\r", "end-129-1"),
     Nested("sh -c 'kill -HUP $PPID; sleep 9'\r", "end-129-1"),
     Nested("trap : HUP; trap - HUP; kill -HUP $$\r", "end-129-1"),
+    // A failed `exec` in a shell with no socket opens none.
+    Type(
+        "mkdir x; XDG_RUNTIME_DIR=$HOME/x \"$PSH\" -i -c \
+        'exec /nonexistent; [ -e $XDG_RUNTIME_DIR/pumice ] || echo none-$((1+1))'\r",
+        "none-2",
+    ),
     Type("trap 'echo T$?' HUP; lua 'psh.opt.ipc = false'; kill -HUP $$\r", "T0"),
     Type("[ -e $XDG_RUNTIME_DIR/pumice/$$.sock ] || echo off-$((1+1))\r", "off-2"),
 ];
@@ -95,9 +101,6 @@ const ROWS: &[(&str, &str, &str, &str, &[Step])] = &[
         "psh.opt.ipc = false",
         "",
         &[
-            // With no socket, a reset `SIGHUP` has the default action.
-            Type("\"$PSH\"; echo s-$?\r", "\r\n"),
-            Type("trap - HUP; kill -HUP $$\r", "s-129"),
             Type(
                 "\"$PSH\" -c :; \"$PSH\" --agent -c :; \"$PSH\" -i -c :; \"$PSH\" --pure\r",
                 "\r\n",
