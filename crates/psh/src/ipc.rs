@@ -10,8 +10,10 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, FileTypeExt, MetadataExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::rc::{Rc, Weak};
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 
@@ -26,14 +28,17 @@ use crate::usage;
 /// The most bytes of a request, without its newline.
 const LINE: usize = 64 * 1024;
 
-/// The most open connections: one more closes the oldest.
-const CLIENTS: usize = 16;
+/// The most open connections: one more gets the error `busy` and is closed.
+const CLIENTS: usize = 128;
 
 /// The reads of one connection before a prompt: enough for the longest line, and an end for a client
 /// that sends without end.
 const READS: usize = 17;
 
-/// How long `--ctl` waits for the replies.
+/// The most requests that wait for a prompt: one more gets the error `busy`.
+const WAITING: usize = 16;
+
+/// How long `--ctl` waits for the reply of one shell.
 const WAIT: Duration = Duration::from_secs(5);
 
 const USAGE: &str = "usage: psh --ctl [--pid N | --all] query | reload lua|rc|all | \
@@ -46,9 +51,12 @@ pub(crate) struct Ipc {
     pub(crate) off: bool,
     socket: Option<Socket>,
 
-    /// The requests that change the shell, until the next `PS1` prompt. Each keeps its connection,
-    /// also when the socket closes first.
-    waiting: VecDeque<(Rc<UnixStream>, Value)>,
+    /// The requests that change the shell, until the next `PS1` prompt. They keep no connection
+    /// open.
+    waiting: VecDeque<(Weak<UnixStream>, Value)>,
+
+    /// The connection of the request that runs, also when the socket closes meanwhile.
+    running: Option<Rc<UnixStream>>,
 }
 
 #[derive(Debug)]
@@ -97,7 +105,7 @@ impl Ipc {
     /// Is `fd` a descriptor of the socket? A script can not name it.
     pub(crate) fn holds(&self, fd: RawFd) -> bool {
         self.sources().any(|source| source.as_raw_fd() == fd)
-            || self.waiting.iter().any(|(stream, _)| stream.as_raw_fd() == fd)
+            || self.running.iter().any(|stream| stream.as_raw_fd() == fd)
     }
 
     pub(crate) fn is_waiting(&self) -> bool {
@@ -222,7 +230,9 @@ pub(crate) fn serve(sh: &mut Shell, source: usize) {
     // The answers read the shell, so the socket is out of it meanwhile.
     let Some(mut socket) = sh.ipc.socket.take() else { return };
     match source.checked_sub(1) {
-        None => accept(&mut socket),
+        None => {
+            accept(&mut socket);
+        }
         Some(at) => {
             if socket.clients.get_mut(at).is_some_and(|client| read(sh, client).is_none()) {
                 drop(socket.clients.remove(at));
@@ -236,7 +246,9 @@ pub(crate) fn serve(sh: &mut Shell, source: usize) {
 pub(crate) fn drain(sh: &mut Shell) {
     let Some(mut socket) = sh.ipc.socket.take() else { return };
     for _ in 0..CLIENTS {
-        accept(&mut socket);
+        if !accept(&mut socket) {
+            break;
+        }
     }
     socket.clients.retain_mut(|client| {
         for _ in 0..READS {
@@ -250,20 +262,24 @@ pub(crate) fn drain(sh: &mut Shell) {
     sh.ipc.socket = Some(socket);
 }
 
-fn accept(socket: &mut Socket) {
+/// Takes one connection. False when none waits.
+fn accept(socket: &mut Socket) -> bool {
+    let Ok((stream, _)) = socket.listener.accept() else { return false };
     // A client that can not be taken is closed.
-    let Ok((stream, _)) = socket.listener.accept() else { return };
     if !sys::peer_uid(&stream).is_ok_and(|peer| allowed(peer, sys::user_ids()[1])) {
-        return;
+        return true;
     }
-    let Ok(stream) = high(stream.into()).map(UnixStream::from) else { return };
+    let Ok(stream) = high(stream.into()).map(UnixStream::from) else { return true };
     if stream.set_nonblocking(true).is_err() {
-        return;
+        return true;
     }
+    // The newest one goes, so that a client that waits keeps its turn.
     if socket.clients.len() == CLIENTS {
-        drop(socket.clients.remove(0));
+        send(&stream, &failure(&Value::Null, "busy"));
+    } else {
+        socket.clients.push(Client { stream: Rc::new(stream), input: Vec::new() });
     }
-    socket.clients.push(Client { stream: Rc::new(stream), input: Vec::new() });
+    true
 }
 
 /// Only the user of the shell may talk to it, also not the superuser.
@@ -311,10 +327,11 @@ fn answer(sh: &mut Shell, stream: &Rc<UnixStream>, line: &[u8]) -> (Option<Value
     let id = request.get("id").unwrap_or(&Value::Null);
     match request.get("op").and_then(Value::as_str) {
         Some("query") => {}
-        Some("reload" | "set" | "event") => {
-            sh.ipc.waiting.push_back((Rc::clone(stream), request));
+        Some("reload" | "set" | "event") if sh.ipc.waiting.len() < WAITING => {
+            sh.ipc.waiting.push_back((Rc::downgrade(stream), request));
             return (None, true);
         }
+        Some("reload" | "set" | "event") => return (Some(failure(id, "busy")), true),
         _ => return (Some(failure(id, "unknown operation")), true),
     }
     let job = jobs::running(sh).map(str::to_owned);
@@ -328,21 +345,22 @@ fn answer(sh: &mut Shell, stream: &Rc<UnixStream>, line: &[u8]) -> (Option<Value
     (Some(json!({"id": id, "ok": state})), true)
 }
 
-/// Runs the requests that wait, in order, and sends their replies. Each stays in the queue while it
-/// runs, so that the shell code that it runs can not take its descriptor.
+/// Runs the requests that wait, in order, and sends each reply to a connection that is still open.
 pub(crate) fn apply(sh: &mut Shell) -> Result<(), Flow> {
-    while let Some((stream, request)) = sh.ipc.waiting.front().cloned() {
+    while let Some((stream, request)) = sh.ipc.waiting.pop_front() {
+        sh.ipc.running = stream.upgrade();
         let status = sh.status;
         let done = run(sh, &request);
         sh.status = status;
-        drop(sh.ipc.waiting.pop_front());
         let id = request.get("id").unwrap_or(&Value::Null);
         let reply = match &done {
             Ok(Err(why)) => failure(id, why),
             Ok(Ok(())) | Err(_) => json!({"id": id, "ok": true}),
         };
-        // The client can be gone.
-        send(&stream, &reply);
+        if let Some(open) = sh.ipc.running.take() {
+            // The client can be gone.
+            send(&open, &reply);
+        }
         drop(done?);
     }
     Ok(())
@@ -407,7 +425,7 @@ pub(crate) fn ctl(args: &[OsString]) -> u8 {
         }
         _ => return usage(format_args!("{USAGE}")),
     };
-    let mut shells = shells(pid);
+    let shells = shells(pid);
     if shells.is_empty() {
         return usage(format_args!("--ctl: no shell"));
     }
@@ -417,17 +435,9 @@ pub(crate) fn ctl(args: &[OsString]) -> u8 {
         return usage(format_args!("--ctl: more than one shell: {pids}; use --pid or --all"));
     }
     let request = json!({"id": 1, "op": op, "args": fields});
-    // Each shell has the request before the first wait, so a busy one delays no other.
-    for stream in shells.values_mut() {
-        // A write that fails shows as no reply.
-        if stream.set_write_timeout(Some(WAIT)).is_ok() {
-            send(stream, &request);
-        }
-    }
-    let end = Instant::now() + WAIT;
     let mut status = 0;
-    for (shell, stream) in shells {
-        let mut reply = reply(stream, end).unwrap_or_else(|why| {
+    for (shell, path) in shells {
+        let mut reply = ask(path, request.clone()).unwrap_or_else(|why| {
             let failed = [("id", json!(1)), ("ok", json!(false)), ("error", json!(why))];
             failed.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
         });
@@ -442,39 +452,46 @@ pub(crate) fn ctl(args: &[OsString]) -> u8 {
     status
 }
 
-/// The shells of the user that take a connection, or only the one with the process ID `only`.
-fn shells(only: Option<u32>) -> BTreeMap<u32, UnixStream> {
+/// The sockets that do not refuse a connection, by process ID; or only the one of `only`.
+fn shells(only: Option<u32>) -> BTreeMap<u32, PathBuf> {
     let runtime = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
     let folder = runtime.filter(|dir| dir.is_absolute()).map(|dir| dir.join("pumice"));
     let files = folder.and_then(|folder| fs::read_dir(folder).ok());
     let shell = |path: PathBuf| {
         let pid: u32 = path.file_name()?.to_str()?.strip_suffix(".sock")?.parse().ok()?;
-        if only.is_some_and(|only| only != pid) {
-            return None;
-        }
-        let stream = UnixStream::connect(path).ok()?;
-        // Nothing goes to a process of another user.
-        let peer = sys::peer_uid(&stream).ok()?;
-        allowed(peer, sys::user_ids()[1]).then_some((pid, stream))
+        // A full queue is a shell too: it does not refuse.
+        (only.is_none_or(|only| only == pid) && !sys::refuses(&path)).then_some((pid, path))
     };
     files.into_iter().flatten().flatten().filter_map(|entry| shell(entry.path())).collect()
 }
 
-/// The reply line of a shell that comes before `end`, or why there is none.
-fn reply(stream: UnixStream, end: Instant) -> Result<Map<String, Value>, String> {
-    // A reply that is there is read also after `end`.
-    let left = end.saturating_duration_since(Instant::now()).max(Duration::from_millis(1));
-    let mut line = String::new();
-    let read = stream
-        .set_read_timeout(Some(left))
-        .and_then(|()| BufReader::new(stream).read_line(&mut line));
-    match read {
-        Err(err) if err.kind() == io::ErrorKind::WouldBlock => {
-            Err("no reply in 5 s: the shell can still run it at its next prompt".to_owned())
-        }
-        Err(err) => Err(sys::error_text(&err)),
-        Ok(_) => serde_json::from_str(&line).map_err(|_| "the shell gave no reply".to_owned()),
+/// The reply of the shell at `path` to `request`, or why there is none. A thread talks to it, so
+/// that one limit holds for the connect, the write and the read, whatever the peer does. The client
+/// never forks, and a thread that still waits ends with it.
+fn ask(path: PathBuf, request: Value) -> Result<Map<String, Value>, String> {
+    let (done, wait) = mpsc::channel();
+    drop(thread::spawn(move || done.send(exchange(&path, &request))));
+    let late = |_| "no reply in 5 s: the shell can still run it at its next prompt".to_owned();
+    let line = wait.recv_timeout(WAIT).map_err(late)?.map_err(|err| sys::error_text(&err))?;
+    if line.len() > LINE {
+        return Err("the reply is too long".to_owned());
     }
+    serde_json::from_slice(&line).map_err(|_| "the shell gave no reply".to_owned())
+}
+
+/// Sends `request` and reads the reply line, at most one byte more than [`LINE`].
+fn exchange(path: &Path, request: &Value) -> io::Result<Vec<u8>> {
+    let stream = UnixStream::connect(path)?;
+    // Nothing goes to a process of another user.
+    if !allowed(sys::peer_uid(&stream)?, sys::user_ids()[1]) {
+        return Err(io::Error::other("a socket of another user"));
+    }
+    // A shell that is full closes before it reads: the write can fail, and the reply is there.
+    drop(writeln!(&stream, "{request}"));
+    let mut line = Vec::new();
+    let limit = u64::try_from(LINE).map_or(u64::MAX, |most| most + 1);
+    BufReader::new((&stream).take(limit)).read_until(b'\n', &mut line)?;
+    Ok(line)
 }
 
 #[cfg(test)]

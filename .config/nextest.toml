@@ -26,7 +26,7 @@ slow-timeout = { period = "10s", terminate-after = 1, grace-period = "1s" }
 filter = "binary(restricted)"
 slow-timeout = { period = "10s", terminate-after = 1, grace-period = "1s" }
 
-# The IPC rows wait once for the 5 s that `psh --ctl` waits: about 8 s alone.
+# The IPC rows wait for the 5 s limit of `psh --ctl`, one or two times: about 10 s alone.
 [[profile.default.overrides]]
 filter = "binary(ipc)"
 slow-timeout = { period = "20s", terminate-after = 1, grace-period = "1s" }

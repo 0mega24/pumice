@@ -5,11 +5,15 @@
 #[expect(dead_code, reason = "each test file uses a part of the helpers")]
 mod common;
 
+use std::fs;
 use std::io::{BufRead, BufReader, Write};
-use std::os::unix::net::UnixStream;
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::process::Command;
-use std::time::Duration;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use nix::sys::socket::{Backlog, listen};
 
 use common::{PSH, Pty, TempDir, run_with, stderr, stdout};
 
@@ -18,6 +22,7 @@ use common::{PSH, Pty, TempDir, run_with, stderr, stdout};
 /// a client, the bytes that its line is padded to, the line (empty: none), and the start of its next
 /// reply (empty: the end of the connection). `Gone`: a client sends a query and goes away. `Ctl`:
 /// the words of a `psh` command, its status, and a text of its output. `Second`: one more shell.
+/// `Fill`: a client sends that many operations and reads nothing.
 enum Step {
     Type(&'static str, &'static str),
     Nested(&'static str, &'static str),
@@ -26,9 +31,10 @@ enum Step {
     Gone,
     Ctl(&'static str, i32, &'static str),
     Second,
+    Fill(usize, usize),
 }
 
-use Step::{Ask, Connect, Ctl, Gone, Nested, Second, Type};
+use Step::{Ask, Connect, Ctl, Fill, Gone, Nested, Second, Type};
 
 const QUERY: &str = r#"{"id":1,"op":"query"}"#;
 const OK: &str = r#"{"id":1,"ok":{"#;
@@ -60,17 +66,19 @@ const SHELL: &[Step] = &[
     Type("", "slept-0"),
     Connect(1),
     Ask(2, 0, QUERY, OK),
-    Connect(16),
-    Ask(18, 0, QUERY, OK),
-    Ask(2, 0, "", ""),
-    Ask(3, 0, QUERY, OK),
+    Connect(128),
+    Ask(130, 0, "", r#"{"error":"busy","id":null,"ok":false}"#),
+    Ask(130, 0, "", ""),
+    Ctl("--ctl query", 1, r#"{"error":"busy","id":null,"ok":false,"pid":$PID}"#),
+    Ask(2, 0, QUERY, OK),
+    Ask(129, 0, QUERY, OK),
     // No redirection, subshell or failed `exec` takes the socket away.
     Type("for f in /proc/$$/fd/*; do [ -S $f ] && eval \"exec ${f##*/}>&-\"; done\r", "\r\n"),
     Type("(n=0; for f in /proc/self/fd/*; do [ -S $f ] && n=1; done; echo sub-$n)\r", "sub-0"),
     Type("(sh -c 'kill -HUP $PPID'; sleep 9); echo hup-$?\r", "hup-129"),
     Type("umask 027; exec /nonexistent; echo exec-$?-$(umask)\r", "exec-127-0027"),
     Connect(1),
-    Ask(19, 0, QUERY, OK),
+    Ask(131, 0, QUERY, OK),
     // The next shell removes stale sockets. It keeps a live one, a file, and a `.new` socket
     // whose process runs.
     Type(": >$XDG_RUNTIME_DIR/pumice/file.sock\r", "\r\n"),
@@ -125,6 +133,7 @@ const SETS: &str = r#"{"id":2,"op":"set","args":{"scope":"var","name":"P","value
 {"id":3,"op":"set","args":{"scope":"var","name":"P","value":"b"}}
 {"id":1,"op":"query"}"#;
 const NUL: &str = r#"{"id":2,"op":"set","args":{"scope":"var","name":"a","value":"\u0000"}}"#;
+const FILL: &str = r#"{"id":4,"op":"set","args":{"scope":"var","name":"F","value":"f"}}"#;
 const BAD: &str = r#"{"error":"bad args","id":2,"ok":false}"#;
 
 const CTL: &[Step] = &[
@@ -151,11 +160,14 @@ const CTL: &[Step] = &[
     // At `PS2` the operations wait, then run in their order.
     Type("for i in 1; do\r", "\r\n> "),
     Ask(0, 0, SETS, OK),
+    // 16 operations can wait. The queue keeps no connection open, and its operations still run.
+    Fill(0, 15),
+    Ask(0, 0, "", r#"{"error":"busy","id":4,"ok":false}"#),
+    Ask(0, 0, "nope", r#"{"error":"not a JSON line""#),
+    Ask(0, 0, "", ""),
     Type("echo in-$P-\r", "\r\n> "),
     Type("done\r", "in--\r\n"),
-    Ask(0, 0, "", r#"{"id":2,"ok":true}"#),
-    Ask(0, 0, "", r#"{"id":3,"ok":true}"#),
-    Type("echo is-$P\r", "is-b"),
+    Type("echo is-$P-$F\r", "is-b-f"),
     Type(
         "echo 'psh.prompt { left = \"new> \" }' >>config/pumice/config.lua; echo m-$((1+1))\r",
         "m-2\r\n",
@@ -278,6 +290,10 @@ fn check(dir: &TempDir, arg0: &str, warning: &str, steps: &[Step]) {
                 assert_eq!(out.status.code(), Some(status), "{words}: {text}");
                 assert!(text.contains(&named(want)), "{words}: {text:?}");
             }
+            Fill(client, count) => {
+                let lines = format!("{FILL}\n").repeat(count);
+                clients[client].get_mut().write_all(lines.as_bytes()).expect("send");
+            }
             Second => {
                 let mut two = Pty::start_as(dir, PSH, &envs);
                 two.expect("$ ");
@@ -298,4 +314,59 @@ fn ipc_rows() {
         assert!(made.status.success(), "{setup}");
         check(&dir, arg0, warning, steps);
     }
+}
+
+/// Sockets that are no shell, each with one way to hold `--ctl`: 1 has a full queue; 2 sends a byte
+/// each second; 3 and 4 reply with the longest line and one byte more; 5, alone, reads nothing.
+#[test]
+fn ctl_peer_rows() {
+    let (dir, deaf) = (TempDir::new(), TempDir::new());
+    for folder in [&dir, &deaf] {
+        fs::create_dir(folder.0.join("pumice")).expect("make the folder");
+    }
+    let path = |pid: u32| dir.0.join(format!("pumice/{pid}.sock"));
+    let socket = |pid| UnixListener::bind(path(pid)).expect("listen");
+    let _unread = UnixListener::bind(deaf.0.join("pumice/5.sock")).expect("listen");
+    let full = socket(1);
+    listen(&full, Backlog::new(0).expect("a backlog")).expect("listen");
+    let _queued = UnixStream::connect(path(1)).expect("fill the queue");
+    for (pid, len) in [(2, 0), (3, 65536), (4, 65537)] {
+        let listener = socket(pid);
+        thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                if BufReader::new(&stream).read_line(&mut String::new()).unwrap_or(0) > 0 {
+                    while len == 0 && stream.write_all(b" ").is_ok() {
+                        thread::sleep(Duration::from_secs(1));
+                    }
+                    let reply = format!("{{\"ok\":\"{}\"}}\n", "x".repeat(len.max(10) - 10));
+                    // The client can go before the last byte.
+                    drop(stream.write_all(reply.as_bytes()));
+                }
+            }
+        });
+    }
+    // Longer than the buffer of a socket.
+    let long = "x".repeat(131_000);
+    let all: &[&str] = &["no reply in 5 s", "no reply in 5 s", "xx", "too long"];
+    let rows = [
+        (&dir, vec!["--all", "query"], 12, all),
+        (&deaf, vec!["set", "var", &long, &long], 8, &all[..1]),
+    ];
+    thread::scope(|scope| {
+        for (root, words, seconds, replies) in rows {
+            scope.spawn(move || {
+                let mut ctl = Command::new("timeout");
+                ctl.args(["-s", "KILL", "14", PSH, "--ctl"]).args(words);
+                let start = Instant::now();
+                let out = run_with(ctl.env("XDG_RUNTIME_DIR", &root.0));
+                assert!(start.elapsed().as_secs() < seconds, "{:?}", start.elapsed());
+                assert_eq!(out.status.code(), Some(1), "{}", stderr(&out));
+                let text = stdout(&out);
+                assert_eq!(text.lines().count(), replies.len(), "{text:.300}");
+                for (line, want) in text.lines().zip(replies) {
+                    assert!(line.contains(want), "{line:.300} for {want}");
+                }
+            });
+        }
+    });
 }
