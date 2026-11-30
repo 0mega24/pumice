@@ -12,6 +12,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
+use landlock::{
+    ABI, Access as _, AccessFs, LandlockStatus, PathBeneath, Ruleset, RulesetAttr as _,
+    RulesetCreatedAttr as _, RulesetError, make_bitflags, path_beneath_rules,
+};
 use nix::fcntl::OFlag;
 use psh_syntax::{Redirect, RedirectKind, RedirectOp, Span, TokenKind};
 use toml::Spanned;
@@ -188,6 +192,28 @@ pub(crate) fn program_environment() -> Option<Vec<CString>> {
     Some(all.into_iter().filter_map(entry).collect())
 }
 
+/// In restricted mode, puts the Landlock layer of the profile on the shell and on each process
+/// that it starts. Nothing can remove it. The error is the exit status of a refusal.
+pub(crate) fn confine() -> Result<(), u8> {
+    let Some(profile) = PROFILE.get() else { return Ok(()) };
+    if matches!(profile.landlock, Landlock::Off) {
+        return Ok(());
+    }
+    // A call that fails on a kernel with Landlock refuses the start at each level.
+    if !profile.restrict().is_ok_and(|kernel| enough(&profile.landlock, kernel)) {
+        return Err(refuse((0, 0), &"landlock is not available"));
+    }
+    Ok(())
+}
+
+/// True when the level takes what the kernel has. Before ABI 3 a program can truncate a file
+/// that it must not write.
+fn enough(level: &Landlock, kernel: LandlockStatus) -> bool {
+    let truncate = |abi| abi >= ABI::V3;
+    !matches!(level, Landlock::Required)
+        || matches!(kernel, LandlockStatus::Available { effective_abi, .. } if truncate(effective_abi))
+}
+
 /// Sends the line of the command `argv` to syslog.
 pub(crate) fn log(allowed: bool, argv: &[Vec<u8>]) {
     let Some((socket, head)) = PROFILE.get().map(|profile| &profile.log) else { return };
@@ -356,8 +382,8 @@ pub(crate) fn is_closed(sh: &Shell, folder: &Path) -> bool {
 /// True when the profile lists the file or folder `path`, or a folder that holds it, in
 /// `paths.write` (`write`) or `paths.read`.
 fn listed(path: &[u8], write: bool) -> bool {
-    // shortcut: a link that changes between this check and the open is not seen; only a rule of
-    // the kernel (Landlock) closes that.
+    // shortcut: a link that changes between this check and the open is not seen; only the
+    // Landlock layer closes that, so a profile that has it off keeps the race.
     let found = resolve(Path::new(OsStr::from_bytes(path)));
     let paths = PROFILE.get().map(|p| if write { &p.write } else { &p.read });
     found.is_some_and(|found| {
@@ -385,6 +411,33 @@ fn real(path: &Path) -> Option<PathBuf> {
 }
 
 impl Profile {
+    /// Applies the rules of the Landlock layer (0042). Gives what the kernel has.
+    fn restrict(&self) -> Result<LandlockStatus, RulesetError> {
+        // The highest ABI that the crate knows. A kernel leaves out the rights that it lacks.
+        let all = AccessFs::from_all(ABI::V10);
+        // One open for each command, so that the file that is checked is the one that gets the
+        // rule: a link can change between two opens, and a folder would open all that it holds.
+        let programs = self.commands.iter().filter_map(|(path, _)| {
+            let path_only = OFlag::O_PATH.bits();
+            let file = OpenOptions::new().read(true).custom_flags(path_only).open(path).ok()?;
+            let rights = make_bitflags!(AccessFs::{Execute | ReadFile});
+            let regular = file.metadata().ok()?.is_file();
+            regular.then(|| Ok::<_, RulesetError>(PathBeneath::new(file, rights)))
+        });
+        // shortcut: the rule is for the socket that exists now. With ABI 9, a shell that runs when
+        // syslog makes a new one loses its later lines; a socket opened before the layer and
+        // kept open is the way out.
+        let status = Ruleset::default()
+            .handle_access(all)?
+            .create()?
+            .add_rules(path_beneath_rules(&self.read, AccessFs::from_read(ABI::V10)))?
+            .add_rules(programs)?
+            .add_rules(path_beneath_rules(&self.write, all))?
+            .add_rules(path_beneath_rules([&self.log.0], AccessFs::ResolveUnix))?
+            .restrict_self()?;
+        Ok(status.landlock)
+    }
+
     /// True when a line of `commands` permits the program `file` with the words `argv`. The name
     /// must be the one of the line: a file with many names runs the program that its name says.
     fn permits(&self, file: &Path, argv: &[Vec<u8>]) -> bool {

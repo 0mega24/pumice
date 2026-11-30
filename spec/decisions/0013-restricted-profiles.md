@@ -27,7 +27,7 @@ match = { user = ["backup"], ssh = true }
 interactive = false
 commands = [{ path = "/usr/bin/rsync", args = ["--server", "*"] }]
 pipes = false
-paths = { read = ["/srv/data"], write = [] }
+paths = { read = ["/srv/data", "/usr/lib", "/lib64"], write = ["/dev/null"] }
 env = { keep = ["LANG"], set = { PATH = "/usr/bin" } }
 layers = { landlock = "required", seccomp = "default", net = false, tmp = "private" }
 ```
@@ -48,7 +48,7 @@ status 1 and one line says what is not allowed, and the shell goes on with the n
 Layers, set for each profile:
 
 - `landlock`: `off`, `best-effort` or `required`. The file system access is limited to `paths`. Child
-  processes inherit it.
+  processes inherit it. The shell adds no path for the libraries, the dynamic loader or devices: the profile lists them (0042).
 - `seccomp`: `off`, `default` (a deny list of dangerous syscalls) or a named list.
 - `net = false` and `tmp = "private"` use user and network/mount namespaces.
 - If a `required` layer is not available on the kernel, the shell refuses to start.

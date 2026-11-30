@@ -11,24 +11,39 @@ use std::os::unix::net::UnixDatagram;
 use std::os::unix::process::CommandExt as _;
 use std::process::Command;
 
-/// `a` is selected by name only; `any` always matches. Both can be interactive.
-const BOTH: &str = "profile.a.interactive=true\nprofile.any={match={},interactive=true}";
+/// `a` is selected by name only; `any` always matches. Both can be interactive. The rows of the
+/// shell rules turn Landlock off, so that the kernel can not hide a construct that the shell lets
+/// run.
+const BOTH: &str = "profile.a.interactive=true\n\
+    profile.any={match={},interactive=true,layers={landlock='off'}}";
 
 /// A profile that reads in `in` and writes in `out`; each has a link to `deny`. It permits `cat`.
 #[cfg(debug_assertions)]
 const PATHS: &str = "$ mkdir in out deny; echo data >in/data; >out/f; echo 'touch marker' >s; \
     ln -s ../deny in/link; ln -s ../deny out/link; ln -s ../marker out/dangling; echo \"profile.p=\
     {match={},paths={read=['$PWD/in'],write=['$PWD/out']},env={set={HOME='$PWD',PATH='$PATH'}},\
-    commands=[{path='$(command -v cat)'}]}\" >restricted.toml";
+    layers={landlock='off'},commands=[{path='$(command -v cat)'}]}\" >restricted.toml";
 
 /// A profile that permits `tool` with three argument lists; `q` has pipelines too. `other` is listed
 /// nowhere, and `link` is `tool` under another name.
 #[cfg(debug_assertions)]
 const TOOL: &str = "$ mkdir bin; printf '#!/bin/sh\\necho ran \"$@\"\\n' >bin/tool; \
     printf '#!/bin/sh\\n>marker\\n' >bin/other; chmod 755 bin/*; ln -s tool bin/link; ln -s bin/tool .; \
-    t=\"{path='$PWD/bin/tool'\"; c=\"match={},env={set={PATH='$PWD/bin'}},commands=[$t},\
+    t=\"{path='$PWD/bin/tool'\"; c=\"match={},layers={landlock='off'},env={set={PATH='$PWD/bin'}},commands=[$t},\
     $t,args=['--server','*']},$t,args=['-v','a?c']},$t,args=['@(x)']}]\"; \
     echo \"profile.p={$c}\nprofile.q={$c,pipes=true}\" >restricted.toml";
+
+/// `p` reads in `in` and the libraries and writes in `out`; `off` and `best` differ in the layer
+/// only. It permits `cat`, `touch` and `tool`, which is in no listed folder; the `sh` that runs it
+/// is in one. A command line that names a folder or a device opens nothing.
+#[cfg(debug_assertions)]
+const LAYER: &str = "$ mkdir in out; echo data >in/data; echo hidden >deny; ln -s ../deny in/link; \
+    echo 'echo ran' >s; printf '#!%s\\necho ran\\n' $(command -v sh) >tool; chmod 755 tool; \
+    c=\"match={},env={set={PATH='$PATH'}},paths={read=['/nix/store','$PWD/in'],\
+    write=['$PWD/out']},commands=[{path='$(command -v cat)',args=['*']},\
+    {path='$(command -v touch)',args=['*']},{path='$PWD/tool'},{path='$PWD'},{path='/dev/null'}]\"; \
+    echo \"profile.p={$c,layers={landlock='required'}}\nprofile.off={$c,layers={landlock='off'}}\n\
+    profile.best={$c,layers={landlock='best-effort'}}\" >restricted.toml";
 
 /// Makes the folder of a row, which is `HOME` and the policy root. `files` is the text of
 /// `restricted.toml`, empty for `BOTH`, or after `$ ` the `sh` commands that change the folder.
@@ -267,7 +282,12 @@ fn policy() {
         // A profile that is not interactive needs a command or a script.
         (NAMED, "rpsh -s", 1, "profile `m` is not interactive"),
         (NAMED, "rpsh -i -c :", 1, "profile `m` is not interactive"),
-        ("$ echo profile.m.match={} >*.toml; echo 'echo ran' >s", "rpsh s", 0, "ran"),
+        (
+            "$ echo \"profile.m={match={},paths={read=['$PWD']}}\" >*.toml; echo 'echo ran' >s",
+            "rpsh s",
+            0,
+            "ran",
+        ),
         ("", "rpsh", 0, ""),
     ];
     rows.iter().copied().for_each(check);
@@ -276,8 +296,8 @@ fn policy() {
 #[cfg(debug_assertions)]
 #[test]
 fn programs() {
-    const ENV: &str = "$ ln -s \"$(command -v printenv)\" .; c=\"commands=[{args=['*'],path=\
-        '$(command -v printenv)'}]\"; echo \"profile.none={$c}\nprofile.e={match={},$c,\
+    const ENV: &str = "$ ln -s \"$(command -v printenv)\" .; c=\"layers={landlock='off'},\
+        commands=[{args=['*'],path='$(command -v printenv)'}]\"; echo \"profile.none={$c}\nprofile.e={match={},$c,\
         env={keep=['KEPT','LD_X','PATH'],set={SET='two'}}}\" >restricted.toml";
     const KEEP: &str = "KEPT=one HIDDEN=no LD_X=no rpsh -c ./printenv KEPT HIDDEN LD_X PATH SET; \
         echo $KEPT-${HIDDEN-unset}-${LD_X-unset}-${HOME-unset}-$SET";
@@ -313,6 +333,28 @@ fn programs() {
         // A plain assignment changes the variable of the shell only.
         (ENV, "KEPT=1 rpsh -c KEPT=2 SET=3; ./printenv KEPT SET; echo $KEPT$SET", 0, "1\ntwo\n23"),
         (ENV, "KEPT=one rpsh-none -c ./printenv KEPT; echo $?-${KEPT-unset}", 0, "1-unset"),
+    ];
+    rows.iter().copied().for_each(check);
+}
+
+/// The kernel limits the shell and its programs to the files of the profile.
+#[cfg(debug_assertions)]
+#[test]
+fn landlock() {
+    const NO: &str = "Permission denied";
+    let rows: &[Row] = &[
+        (LAYER, "rpsh -c cat in/data", 0, "data"),
+        (LAYER, "rpsh -c cat deny", 1, NO),
+        // Only the regular file of a command gets a rule.
+        (LAYER, "rpsh -c cat /dev/null", 1, NO),
+        (LAYER, "rpsh -c cat in/link", 1, NO),
+        (LAYER, "rpsh -c touch marker", 1, NO),
+        (LAYER, "rpsh -c touch out/x; cat out/x && echo wrote", 0, "wrote"),
+        (LAYER, "rpsh -c ./tool", 0, "ran"),
+        // The shell reads its script under the layer too.
+        (LAYER, "rpsh s", 126, NO),
+        (LAYER, "rpsh-best -c cat deny", 1, NO),
+        (LAYER, "rpsh-off -c cat deny", 0, "hidden"),
     ];
     rows.iter().copied().for_each(check);
 }
