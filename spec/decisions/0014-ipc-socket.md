@@ -18,7 +18,8 @@ Running interactive shells must reload config, take variable changes and events,
   - `set` (`var` or `env`, name, value).
   - `event` (name, data): calls the Lua handlers for that event.
   - `query`: pid, tty, cwd, running job, last status.
-- `reload`, `set` and `event` run at the next prompt, never during a command. `query` replies at once.
+- `reload`, `set` and `event` run at the next prompt, never during a command. `query` replies at the next wait for
+  a key (0044).
 - `psh ctl [--pid N | --all] <op> ...` is the client.
 - At start, the shell removes stale sockets in the folder: only sockets owned by the same uid that refuse a
   connection.

@@ -1,0 +1,50 @@
+# 0044: Where the shell answers on its IPC socket
+
+Status: accepted, 2026-11-30. Adds details to 0014.
+
+## Context
+
+0014 gives the socket and the protocol, not the place in the shell that reads it. A thread breaks `fork`: the child gets the
+locks of the other thread and no owner of them.
+
+## Decision: the wait for a key
+
+No thread. The listening socket and each connection are descriptors that the wait for a key also polls, as the pipes of the async
+prompt segments are. Accept, read and write never block.
+
+- The shell answers while the editor waits for a key, also at `PS2`. While a command runs, also a function of a key or a
+  completion, it does not answer: a client waits until the next prompt. A client sets its own time limit.
+- A shell with no editor (`-i` with a command, a script or input that is not a terminal) has no such wait, so it has no socket.
+- The socket opens after the startup files, so `psh.opt.ipc = false` in `config.lua` or `.pshrc` turns it off. The same set
+  later closes it. `true` after the start does not open it.
+- A relative `XDG_RUNTIME_DIR` counts as none (XDG Base Directory).
+- With a socket, the shell catches `SIGHUP` when no trap has it and it is not ignored: it removes the socket and ends by that
+  signal, as before. A subshell and a program get the action of the start.
+- `SIGKILL` leaves the file. The next shell removes it.
+
+## Decision: the crate feature
+
+`nix` gets its feature `socket`: `getsockopt` with `SO_PEERCRED`, and a connect that does not block, which finds a stale socket.
+Rust has `peer_cred` of a Unix stream only as an unstable function. No new crate.
+
+## Decision: replies
+
+- Success: `{"id": n, "ok": <result>}`. `query` gives the object `{"pid", "tty", "cwd", "job", "status"}`.
+- Failure: `{"id": n, "ok": false, "error": "..."}`. `id` is the one of the request, or `null`.
+- `job` is the text of the current job when it runs, else of the newest running one, else `null`.
+- An unknown or missing `op`: the error `unknown operation`. The connection stays, so a newer client can try another one.
+- A request has at most 65,536 bytes before its newline. A longer one, or a line that is not JSON, gets an error reply and
+  the connection closes.
+
+## Decision: slow and silent clients
+
+- A client that sends nothing, or part of a line, only holds a connection. The shell has at most 16: one more closes the oldest.
+- A client that does not read its replies is closed when the buffer of the socket is full. The shell keeps no output for it.
+- A client that goes away gives no `SIGPIPE`.
+- Each wake reads at most 4,096 bytes of one connection, so a client that sends without end does not stop the keys. It can
+  delay other clients: it is a program of the same user, which can also signal the shell.
+- A client of another user is closed before the shell reads from it.
+
+## Consequences
+
+- `psh ctl` can not reach a shell that runs a command until that command ends.
