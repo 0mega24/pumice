@@ -276,9 +276,9 @@ const fn allowed(peer: u32, user: u32) -> bool {
 fn read(sh: &mut Shell, client: &mut Client) -> Option<bool> {
     let mut chunk = [0; 4096];
     let len = match (&*client.stream).read(&mut chunk) {
-        Ok(len @ 1..) => len,
-        Err(err) if err.kind() == io::ErrorKind::WouldBlock => return Some(false),
-        Ok(_) | Err(_) => return None,
+        Ok(0) => return None,
+        Ok(len) => len,
+        Err(err) => return (err.kind() == io::ErrorKind::WouldBlock).then_some(false),
     };
     client.input.extend_from_slice(chunk.get(..len).unwrap_or_default());
     loop {

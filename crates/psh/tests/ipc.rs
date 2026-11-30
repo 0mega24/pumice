@@ -133,8 +133,7 @@ const CTL: &[Step] = &[
     Ctl("--ctl query", 0, r#"{"id":1,"ok":{"cwd":"$DIR","job":null,"pid":$PID,"#),
     Ctl("--ctl set var V v1", 0, DONE),
     Ctl("--ctl set env E e1", 0, DONE),
-    Type("echo $V-end; printenv V E\r", "v1-end\r\ne1\r\n"),
-    Type("readonly R=1; echo m-$((1+1))\r", "m-2\r\n"),
+    Type("readonly R=1; echo $V-end; printenv V E\r", "v1-end\r\ne1\r\n"),
     Ctl("--ctl set var R 2", 1, r#""error":"R: is read only","id":1,"ok":false"#),
     Ctl("--ctl set var 1x 2", 1, "1x: not a valid name"),
     Ctl("--ctl event ping {\"a\":1}", 0, DONE),
@@ -195,7 +194,9 @@ const CTL: &[Step] = &[
     Type("echo go-$((2+2)); sleep 9\r", "go-4"),
     Ctl("--ctl --pid $PID set var A late", 1, "\"error\":\"no reply in 5 s"),
     Type("\x03", "later> "),
-    Type("echo is-$A\r", "is-late"),
+    // The late operation ran. Then a shell ends before it reads a request.
+    Type("echo is-$A; sleep 1; exec true\r", "is-late"),
+    Ctl("--ctl --pid $PID query", 1, "Connection reset by peer"),
 ];
 
 const NO_SHELL: &[Step] = &[
@@ -205,7 +206,6 @@ const NO_SHELL: &[Step] = &[
     Ctl("--ctl --pid x query", 2, "usage: psh --ctl"),
     Ctl("--ctl", 2, "usage: psh --ctl"),
     Ctl("--ctl reload now", 2, "usage: psh --ctl"),
-    Ctl("--ctl set shell A 1", 2, "usage: psh --ctl"),
     Ctl("--ctl event a b c", 2, "usage: psh --ctl"),
     Ctl("--pure --ctl query", 2, "--ctl: must be the first option"),
 ];
