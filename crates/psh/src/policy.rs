@@ -145,8 +145,13 @@ const NO_X32: [sock_filter; 4] = [
     // Load the number; jump over the return when it is lower.
     sock_filter { code: 0x20, jt: 0, jf: 0, k: 0 },
     sock_filter { code: 0x35, jt: 0, jf: 1, k: 0x4000_0000 },
-    sock_filter { code: 0x06, jt: 0, jf: 0, k: 0x0005_0000 | libc::ENOSYS.unsigned_abs() },
-    sock_filter { code: 0x06, jt: 0, jf: 0, k: 0x7fff_0000 },
+    sock_filter {
+        code: 0x06,
+        jt: 0,
+        jf: 0,
+        k: libc::SECCOMP_RET_ERRNO + libc::ENOSYS.unsigned_abs(),
+    },
+    sock_filter { code: 0x06, jt: 0, jf: 0, k: libc::SECCOMP_RET_ALLOW },
 ];
 
 /// What one profile permits. A key that the file does not give has the strictest value.
