@@ -18,6 +18,22 @@ How a change gets to `main`, and what a review checks. AGENTS.md points here.
 7. The log lines (docs/progress.md, docs/model-routing.md) go on the branch before the merge, so that
    `main` changes only through merges.
 
+## PR body
+
+The PR is opened at the first push, so CI runs early. Its body starts as a short note. Before the
+merge, the orchestrator replaces it with the full body (`gh pr edit <n> --body-file <file>`), from
+`.github/pull_request_template.md` and the worker's report:
+
+- The body is for a reader who did not see the work: what changed for a user, then the proof.
+  No terminal names, no worker chatter, no "this PR fills as it pushes".
+- Each part of the template is filled, or deleted when it does not apply.
+- Numbers are copied from command output, not from memory: the gate lines, the suite counts, the
+  net lines.
+- The review part lists each finding with its fix commit, also when the fix was in the test or the
+  record, not the code.
+- Choices of the user during the work (questions in the terminal) are named in "Differences".
+- A merge with the short note as its body is a process error: fix the body after the merge.
+
 ## Evidence
 
 A PR body shows what the change does, not only that checks passed. It gives:
