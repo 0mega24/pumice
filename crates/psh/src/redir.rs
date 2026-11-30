@@ -371,12 +371,13 @@ fn perform(
     }
 }
 
-/// True when `fd` is a saved copy, of this command (`copies`) or of a command around it, or a pipe of
-/// the prompt or of a helper.
+/// True when `fd` is a saved copy, of this command (`copies`) or of a command around it, a pipe of
+/// the prompt or of a helper, or a descriptor of the IPC socket.
 fn held(sh: &Shell, fd: RawFd, copies: Option<&Saver>) -> bool {
     sh.saved_fds.contains(&fd)
         || sh.prompt.holds(fd)
         || sh.helpers.holds(fd)
+        || sh.ipc.holds(fd)
         || copies.is_some_and(|copies| copies.holds(fd))
 }
 

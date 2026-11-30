@@ -25,7 +25,8 @@ prompt segments are. Accept, read and write never block.
 ## Decision: the crate feature
 
 `nix` gets its feature `socket`: `getsockopt` with `SO_PEERCRED`, and a connect that does not block, which finds a stale socket.
-Rust has `peer_cred` of a Unix stream only as an unstable function. No new crate.
+Rust has `peer_cred` of a Unix stream only as an unstable function. The feature adds one crate that `nix` needs for
+it, `memoffset` (MIT); its build script uses `autocfg`, which was there.
 
 ## Decision: replies
 

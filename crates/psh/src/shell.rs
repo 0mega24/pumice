@@ -20,6 +20,7 @@ use crate::arith;
 use crate::builtin::compgen::Completions;
 use crate::helper::Live;
 use crate::history::History;
+use crate::ipc::Ipc;
 use crate::prompt::Commands;
 use crate::{policy, sys};
 
@@ -184,6 +185,9 @@ pub(crate) struct Shell {
 
     /// The helpers of `psh.spawn` that are open.
     pub(crate) helpers: Live,
+
+    /// The control socket of an interactive shell.
+    pub(crate) ipc: Ipc,
 }
 
 /// The name and the file of an entry of [`Shell::calls`].

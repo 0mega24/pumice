@@ -28,7 +28,7 @@ use std::path::{Path, PathBuf};
 use crate::arith::Number;
 use crate::exec::{exec_external, program, run_found, unguarded};
 use crate::shell::{Exec, Flow, Shell, report};
-use crate::{arith, policy, script, sys};
+use crate::{arith, ipc, policy, script, sys};
 use vars::Attribute;
 
 /// A built-in utility. The special built-ins (XCU 2.15) come first: the command search finds them
@@ -619,11 +619,15 @@ fn exec(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     let program = program(sh, args);
     sh.helpers.kill_all();
     jobs::release(sh);
+    let listened = sh.ipc.is_open();
     trap::set_interactive(sh, false);
     let status = exec_external(src, offset, &program);
     if sh.options.interactive {
         jobs::monitor(sh);
         trap::set_interactive(sh, true);
+        if listened {
+            ipc::open(sh);
+        }
         return Ok(status);
     }
     Err(Flow::Exit(status))

@@ -13,6 +13,7 @@ mod glob;
 mod guard;
 mod helper;
 mod history;
+mod ipc;
 mod lua;
 mod param;
 mod pattern;

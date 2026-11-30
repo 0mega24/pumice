@@ -4,7 +4,7 @@ use crate::builtin::vars::quote;
 use crate::builtin::write_out;
 use crate::shell::{Exec, Flow, Shell, child_status, report};
 use crate::sys::{self, Disposition};
-use crate::{policy, script};
+use crate::{ipc, policy, script};
 
 /// `trap [action condition...]`: with no operand, writes the traps as commands that set them
 /// again. An action of `-`, a single operand, or a first operand that is the number of a condition
@@ -51,7 +51,13 @@ pub(super) fn trap(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
                 let interactive = INTERACTIVE.iter().find(|&&(n, _)| n == number);
                 // A shell that holds the terminal ignores the stop signals (XCU 2.11).
                 let stop = sh.terminal.is_some() && JOB_SIGNALS.contains(&number);
-                let other = if stop { Disposition::Ignore } else { Disposition::Default };
+                // With a socket, the shell catches `SIGHUP` to remove its file.
+                let hup = number == sys::SIGHUP && sh.ipc.is_open();
+                let other = match (stop, hup) {
+                    (true, _) => Disposition::Ignore,
+                    (false, true) => Disposition::Catch,
+                    (false, false) => Disposition::Default,
+                };
                 interactive.filter(|_| sh.options.interactive).map_or(other, |i| i.1)
             }
             Some(action) => {
@@ -112,6 +118,7 @@ fn list(sh: &Shell, src: &str, offset: usize, print: bool, names: &[Vec<u8>]) ->
 /// it. An `exit` or `return` in an action goes up to the caller. While an action runs, a new
 /// signal waits for the loop of the outer call: nested actions would overflow the stack in a storm.
 pub(crate) fn run_pending(sh: &mut Shell) -> Result<(), Flow> {
+    sh.ipc.hang_up(&sh.traps);
     if sh.trap_status.is_some() {
         return Ok(());
     }
@@ -195,7 +202,11 @@ const JOB_SIGNALS: [i32; 3] = [sys::SIGTSTP, sys::SIGTTIN, sys::SIGTTOU];
 
 /// In an interactive shell, sets the signals of `INTERACTIVE` that have no trap to their
 /// interactive disposition (`on`), or back to the one of the start for a child (XCU 2.11).
-pub(crate) fn set_interactive(sh: &Shell, on: bool) {
+pub(crate) fn set_interactive(sh: &mut Shell, on: bool) {
+    // A child, also one that runs a script with no exec, has no part in the socket.
+    if !on {
+        ipc::close(sh);
+    }
     // A child of a shell with job control got the job signals of the start; an `ignore` trap
     // still holds for it.
     for number in JOB_SIGNALS {

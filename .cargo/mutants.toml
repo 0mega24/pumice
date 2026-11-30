@@ -8,6 +8,7 @@ examine_globs = [
     "crates/psh/src/field.rs",
     "crates/psh/src/pattern.rs",
     "crates/psh/src/glob.rs",
+    "crates/psh/src/ipc.rs",
     "crates/psh/src/redir.rs",
     "crates/psh/src/sys.rs",
     "crates/psh/src/policy.rs",

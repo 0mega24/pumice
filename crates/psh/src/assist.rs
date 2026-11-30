@@ -15,10 +15,10 @@ use psh_syntax::{ErrorKind, SyntaxError, TokenKind};
 
 use crate::builtin::compgen::{self, Line};
 use crate::builtin::{Builtin, is_command, jobs, trap};
-use crate::lua;
 use crate::prompt;
 use crate::shell::{Flow, Shell};
 use crate::sys;
+use crate::{ipc, lua};
 
 /// A completion: the word, its description and the text that the menu shows in its place.
 type Match = (String, String, Option<String>);
@@ -153,17 +153,22 @@ impl Host for Assist<'_> {
     }
 
     fn sources(&self) -> Vec<BorrowedFd<'_>> {
-        if self.more {
-            return Vec::new();
-        }
-        self.sh.prompt.sources()
+        // A `PS2` stays, so its wait does not read the segments.
+        let mut sources = if self.more { Vec::new() } else { self.sh.prompt.sources() };
+        sources.extend(self.sh.ipc.sources());
+        sources
     }
 
     fn pause(&self) -> Option<Duration> {
         self.sh.prompt.pause()
     }
 
-    fn woke(&mut self, source: Option<usize>) -> Woke {
+    fn woke(&mut self, mut source: Option<usize>) -> Woke {
+        let segments = if self.more { 0 } else { self.sh.prompt.sources().len() };
+        if let Some(own) = source.and_then(|n| n.checked_sub(segments)) {
+            ipc::serve(self.sh, own);
+            source = None;
+        }
         match in_editor(self.sh, |sh| prompt::woke(sh, source, self.more)) {
             Ok(None) => return Woke::Same,
             Ok(Some((text, message))) => {
