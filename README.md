@@ -85,7 +85,7 @@ these yet.
 `/usr/bin/sort` and no script breaks. SQLite runs on any table.
 
 <p align="center">
-  <img alt="Mockup: ps output parsed into a table, filtered by cpu" src="docs/demo/mockup-tables.png" width="100%">
+  <img alt="Mockup: ps aux |> from ssv -m 1 |> where %CPU > 10 |> select PID COMMAND %CPU, shown as a table" src="docs/demo/mockup-tables.png" width="100%">
 </p>
 
 ## Status

@@ -11,7 +11,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use psh_editor::{Bound, Found, Host, Prompt, Style, Theme, Woke};
-use psh_syntax::{ErrorKind, SyntaxError, TokenKind};
+use psh_syntax::{ErrorKind, SyntaxError, Token, TokenKind};
 
 use crate::builtin::compgen::{self, Line};
 use crate::builtin::{Builtin, is_command, jobs, trap};
@@ -214,6 +214,10 @@ impl Host for Assist<'_> {
         // Whether a command name can come next, and whether the token is the value of an assignment.
         let (mut expect, mut assign) = (true, false);
         let mut inside = false; // in `[[ ]]`
+        // The operator before the command name that comes next, and whether the command is a
+        // `where` after `|>`, whose operands compare.
+        let (mut join, mut compares) = ("", false);
+        let data = cfg!(feature = "data") && !self.sh.options.posix;
         // After a redirection operator: whether a command name could come before it. It comes
         // again after the target.
         let mut redirect = None;
@@ -229,65 +233,78 @@ impl Host for Assist<'_> {
             });
             let range = token.span.start..token.span.end;
             let text = line.get(range.clone()).unwrap_or_default();
-            let style =
-                match token.kind {
-                    TokenKind::Blank | TokenKind::LineContinuation => {
-                        assign = false;
-                        None
+            let style = match token.kind {
+                TokenKind::Blank | TokenKind::LineContinuation => {
+                    assign = false;
+                    None
+                }
+                TokenKind::Newline => {
+                    (expect, assign, compares) = (true, false, false);
+                    join = waiting_join(line, parse.tokens.get(..n).unwrap_or_default());
+                    None
+                }
+                TokenKind::Operator => {
+                    // The word after a redirection is a file.
+                    if redirects(text) {
+                        redirect = Some(expect);
+                    } else {
+                        (join, compares) = (text, false);
                     }
-                    TokenKind::Newline => {
-                        (expect, assign) = (true, false);
-                        None
-                    }
-                    TokenKind::Operator => {
-                        // The word after a redirection is a file.
-                        if redirects(text) {
-                            redirect = Some(expect);
-                        }
-                        (expect, assign) = (!redirects(text), false);
-                        Some(Style::Operator)
-                    }
-                    TokenKind::IoNumber => Some(Style::Operator),
-                    TokenKind::Comment => Some(Style::Comment),
-                    TokenKind::Reserved => {
-                        inside = text == "[[" || inside && text != "]]";
-                        expect = matches!(
-                            text,
-                            "if" | "then" | "elif" | "else" | "while" | "until" | "do" | "{" | "!"
-                        );
-                        Some(Style::Keyword)
-                    }
-                    TokenKind::AssignmentName => {
-                        assign = true;
-                        Some(Style::Variable)
-                    }
-                    TokenKind::CommandSubstitution if text == "$(" => {
-                        (expect, assign) = (true, false);
-                        Some(Style::Variable)
-                    }
-                    kind if assign => kind_style(kind),
-                    // A word that is joined to a quote or an expansion is not a plain name.
-                    TokenKind::Word if expect && !inside => {
-                        expect = false;
-                        let alone = parse.tokens.get(n + 1).is_none_or(|next| {
-                            next.span.start != range.end
-                                || matches!(
-                                    next.kind,
-                                    TokenKind::Blank
-                                        | TokenKind::Newline
-                                        | TokenKind::Operator
-                                        | TokenKind::Comment
-                                )
-                        });
-                        alone.then(|| {
-                            if self.is_command(text) { Style::Command } else { Style::Unknown }
-                        })
-                    }
-                    kind => {
-                        expect = false;
-                        kind_style(kind)
-                    }
-                };
+                    (expect, assign) = (!redirects(text), false);
+                    Some(Style::Operator)
+                }
+                TokenKind::IoNumber => Some(Style::Operator),
+                TokenKind::Comment => Some(Style::Comment),
+                TokenKind::Reserved => {
+                    // No join stays: what a reserved word starts is no data command.
+                    (inside, join) = (text == "[[" || inside && text != "]]", "");
+                    expect = matches!(
+                        text,
+                        "if" | "then" | "elif" | "else" | "while" | "until" | "do" | "{" | "!"
+                    );
+                    Some(Style::Keyword)
+                }
+                TokenKind::AssignmentName => {
+                    assign = true;
+                    Some(Style::Variable)
+                }
+                TokenKind::CommandSubstitution if text == "$(" => {
+                    (expect, assign, join) = (true, false, "");
+                    Some(Style::Variable)
+                }
+                kind if assign => kind_style(kind),
+                TokenKind::Word
+                    if compares && matches!(text, "==" | "!=" | "<" | ">" | "<=" | ">=") =>
+                {
+                    Some(Style::Operator)
+                }
+                // A word that is joined to a quote or an expansion is not a plain name.
+                TokenKind::Word if expect && !inside => {
+                    expect = false;
+                    let join = std::mem::take(&mut join);
+                    let rest = parse.tokens.get(n + 1..).unwrap_or_default();
+                    let command = data && names_data(text, join, (line, rest));
+                    compares = command && text == "where";
+                    let alone = parse.tokens.get(n + 1).is_none_or(|next| {
+                        next.span.start != range.end
+                            || matches!(
+                                next.kind,
+                                TokenKind::Blank
+                                    | TokenKind::Newline
+                                    | TokenKind::Operator
+                                    | TokenKind::Comment
+                            )
+                    });
+                    alone.then(|| {
+                        let known = command || self.is_command(text);
+                        if known { Style::Command } else { Style::Unknown }
+                    })
+                }
+                kind => {
+                    expect = false;
+                    kind_style(kind)
+                }
+            };
             if let Some(before) = target {
                 expect = before;
             }
@@ -411,6 +428,55 @@ pub(crate) fn commands(sh: &Shell, prefix: &str) -> Vec<String> {
 fn word_start(head: &str) -> usize {
     let separator = |c: char| c.is_whitespace() || ";&|()<>".contains(c);
     head.char_indices().rev().find(|&(_, c)| separator(c)).map_or(0, |(i, c)| i + c.len_utf8())
+}
+
+/// Is `name` that of a data command? A build with no data commands has none.
+fn is_data_command(name: &str) -> bool {
+    #[cfg(feature = "data")]
+    return crate::data::is_command(name.as_bytes());
+    #[cfg(not(feature = "data"))]
+    {
+        let _ = name;
+        false
+    }
+}
+
+/// Does the command name `name` run a data command? One does when its name comes after `|>`, the
+/// operator `join` before it, and `open` also when it starts a pipeline whose first join is `|>`:
+/// the operator that ends its command, in the tokens `rest` of `line`.
+fn names_data(name: &str, join: &str, (line, rest): (&str, &[Token])) -> bool {
+    // The substitutions of its words that are open: what they hold ends no command of this level.
+    // Below zero, the substitution that holds the command ends it.
+    let mut depth = 0_i32;
+    let ends = |token: &&Token| {
+        let text = token_text(line, token);
+        if token.kind == TokenKind::CommandSubstitution {
+            depth += i32::from(text.ends_with('(')) - i32::from(text == ")");
+        }
+        let newline = token.kind == TokenKind::Newline;
+        let operator = token.kind == TokenKind::Operator && !redirects(text);
+        depth < 0 || depth == 0 && (newline || operator)
+    };
+    match join {
+        "|>" => is_data_command(name),
+        "|" | "|&" => false,
+        _ if name != "open" => false,
+        _ => rest.iter().find(ends).is_some_and(|end| token_text(line, end) == "|>"),
+    }
+}
+
+/// The join that still waits for its command where a newline follows `tokens` of `line`: the last
+/// of them that says something. Else none, as the newline ends the pipeline.
+fn waiting_join<'a>(line: &'a str, tokens: &[Token]) -> &'a str {
+    use TokenKind::{Blank, Comment, LineContinuation, Newline};
+
+    let says = |t: &&Token| !matches!(t.kind, Blank | Newline | Comment | LineContinuation);
+    let last = tokens.iter().rev().find(says).map_or("", |token| token_text(line, token));
+    if matches!(last, "|" | "|&" | "|>") { last } else { "" }
+}
+
+fn token_text<'a>(line: &'a str, token: &Token) -> &'a str {
+    line.get(token.span.start..token.span.end).unwrap_or_default()
 }
 
 /// The color of a token that is not a name, an operator or a keyword.
@@ -685,5 +751,77 @@ mod tests {
         let each = start.elapsed() / 100;
         eprintln!("highlight of a key press, {} characters: {each:?}", line.len());
         assert!(each < Duration::from_millis(8), "{each:?}");
+    }
+
+    /// After `|>`, a data command is a command and a comparison of `where` an operator, also for
+    /// `open` before the first `|>`. Posix mode has no `|>`.
+    #[cfg(feature = "data")]
+    #[test]
+    fn highlighting_the_data_commands() {
+        use Style::{Command as C, Operator as O, Unknown as U};
+        use Style::{Comment, Keyword as K, String as S, Variable as V};
+
+        let mut sh = Shell::default();
+        for (posix, line, want) in [
+            (
+                false,
+                "x |> where a > 1 |> from",
+                &[("x", U), ("|>", O), ("where", C), (">", O), ("|>", O), ("from", C)][..],
+            ),
+            (false, "x |> where a != b", &[("x", U), ("|>", O), ("where", C), ("!=", O)]),
+            (
+                false,
+                "x |> select == |> zz == 1",
+                &[("x", U), ("|>", O), ("select", C), ("|>", O), ("zz", U)],
+            ),
+            (false, "open f |> length", &[("open", C), ("|>", O), ("length", C)]),
+            (false, "open f; where", &[("open", U), (";", O), ("where", U)]),
+            (false, "open f | x |> y", &[("open", U), ("|", O), ("x", U), ("|>", O), ("y", U)]),
+            (false, "x | open |> y", &[("x", U), ("|", O), ("open", U), ("|>", O), ("y", U)]),
+            (false, "x | where == 1", &[("x", U), ("|", O), ("where", U)]),
+            (true, "x |> where", &[("x", U), ("|>", O), ("where", U)]),
+            // A join ends with its pipeline, also after a quoted name or a lone redirection.
+            (false, "x |> 'y'\nfrom", &[("x", U), ("|>", O), ("'y'", S), ("from", U)]),
+            (false, "x |> >f\nfrom", &[("x", U), ("|>", O), (">", O), ("from", U)]),
+            (false, "x |> #\n\nfrom", &[("x", U), ("|>", O), ("#", Comment), ("from", C)]),
+            (false, "x |> if from", &[("x", U), ("|>", O), ("if", K), ("from", U)]),
+            (
+                false,
+                "x |> 'y' $(from )",
+                &[("x", U), ("|>", O), ("'y'", S), ("$(", V), ("from", U), (")", V)],
+            ),
+            // The command of `open` goes past the substitutions of its words, and ends with its own.
+            (
+                false,
+                "open \"$(echo | y )\" <(y;y) |> length",
+                &[
+                    ("open", C),
+                    ("\"", S),
+                    ("$(", V),
+                    ("echo", C),
+                    ("|", O),
+                    ("y", U),
+                    (")", V),
+                    ("\"", S),
+                    ("<(", V),
+                    (";", O),
+                    (")", V),
+                    ("|>", O),
+                    ("length", C),
+                ],
+            ),
+            (
+                false,
+                "echo $(open f) |> y",
+                &[("echo", C), ("$(", V), ("open", U), (")", V), ("|>", O), ("y", U)],
+            ),
+        ] {
+            sh.options.posix = posix;
+            let mut assist = Assist::new(&mut sh, Prompt::default(), false);
+            let spans = assist.highlight(line).into_iter();
+            let got: Vec<_> =
+                spans.map(|(range, style)| (line.get(range).unwrap_or_default(), style)).collect();
+            assert_eq!(got, want, "{line}");
+        }
     }
 }

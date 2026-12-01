@@ -39,9 +39,10 @@ How stages run:
 
 Output of the last data stage:
 
-- A terminal: a table, cut to the terminal width. The columns are the keys in the order of their first appearance.
-  Values that are not objects are in one column, `value`. Control characters are shown as escapes, so data can not
-  drive the terminal.
+- A terminal: a table, cut to the terminal width (below, "Table and SSV (T1)"). The columns are the keys in the order
+  of their first appearance. Values that are not objects are in one column, `value`. Control characters are shown as
+  escapes, so data can not drive the terminal. JSON that is written to a terminal (also the narrow case of the table)
+  has DEL and U+0080 to U+009F as `\u` escapes, which keeps its values; JSON escapes the other controls itself.
 - A pipe or a file: one JSON value per line, one line for each element of an array.
 - `to json` writes one JSON document, indented on a terminal. `to jsonl` always writes JSON lines.
 
@@ -77,9 +78,7 @@ Readers:
   record and a tab ends a field; a CR before the newline is dropped. `\t`, `\n`, `\r` and `\\` in a field, also in
   the header, are a tab, a newline, a CR and a backslash; another backslash stays. An empty line is a record with one
   empty field, so a table of one column keeps its empty rows.
-- `from ssv`, for text in columns as `ps aux` writes: the first line is the header, split on runs of ASCII white space.
-  Each other line is split at most (header count - 1) times, so the last column keeps its spaces. White space at the
-  ends of a line is dropped, blank lines are skipped, and the header names follow the CSV rule. There are no options.
+- `from ssv`, for text in columns as `ps aux` writes: below, "Table and SSV (T1)".
 - The input is UTF-8. A field that is not is an error with its line.
 
 Numbers, one rule for the three readers:
@@ -103,6 +102,46 @@ Writers:
   a text that the number rule takes as a number, and a nested value as its JSON text. An empty key comes back as
   `column<N>`.
 - Lines end with a newline.
+
+## Table and SSV (T1)
+
+The table on a terminal:
+
+- Rounded box borders, one space on each side of a cell, an index column `#` that counts from 0, a header row with a
+  rule below it, and no rule between rows. Numbers and the index are right-aligned, all other cells left-aligned.
+  Widths are in terminal columns. A value that is no row gives no output.
+- A list is shown as `[list N items]`, an object as `{record N fields}`, as in nushell. `null` and a missing key are
+  an empty cell.
+- Four styles of the theme, which `psh.theme` changes (0010): `table_border` and `table_index` (dim), `table_header`
+  (bold, the color of `operator`) and `table_number` (the color of `variable`). Other cells have no style. There is
+  no color when `NO_COLOR` is set to a text that is not empty, or when `TERM` is unset or `dumb`. Script mode reads no
+  `config.lua`, so it has the default theme (0003).
+- Too wide: the widest column is cut by one terminal column, again and again, and a cut cell ends with `…`. No column
+  is cut to less than 8, so short cells, as most numbers, stay whole. When the columns do not fit even so, columns are
+  dropped from the right, and a last column of `…` shows that. The index column is never cut. No cell wraps. When not
+  even the index column and the column `…` fit, the values are written as JSON lines, as to a pipe.
+
+`from ssv`, as in nushell:
+
+- The first line that is not blank is the header. Header names stay as they are written; the CSV rule applies to empty
+  and repeated names. Blank lines are skipped.
+- A run of at least 2 spaces ends a column, and so does a run with a tab. `-m N` or `--minimum-spaces N` sets the
+  length of the run, N from 1. The blanks at the ends of a line are dropped.
+- The last column keeps the rest of its line. A line with fewer columns than the header gives `null` for the rest.
+- `-a` or `--aligned-columns`: the columns are found by position, in characters, and `-m` has no effect. The first
+  column starts at the start of the line. A later word of the header line starts a column at the nearest position at
+  or left of the word, over the blanks before it in the header, where the character before is blank in each data line
+  (a line that ends before it is blank there): a value can be wider than its name, as `1022M` under `Size` in `df -h`.
+  With no such position, the word is part of the name before it.
+- After one blank in the header, such a column also needs a character of a data line before the next column starts.
+  Without one, the word is part of the name before it: `Mounted on` is one name, and `Used Avail` are two. After two
+  or more blanks it needs none, so a column that is empty in each line stays, as `PORTS` of `docker ps`.
+- Each later line is cut at the starts, and the name of a column is the header text between them. A cell loses the
+  blanks at its ends; a cell of blanks is an empty string, and a column that starts after the end of its line is
+  `null`.
+- `-n` or `--noheaders`: the first line is data, and the columns are `column0`, `column1` and so on, as many as that
+  line has.
+- Another operand gives status 2.
 
 ## Consequences
 

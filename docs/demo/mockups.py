@@ -69,9 +69,9 @@ MOCKUPS = {
     ),
     "tables": "\n".join(
         [
-            f"{prompt()}{CYAN}ps{R} aux {AMBERB}|>{R} {CYAN}from{R} ssv {AMBERB}|>{R} {CYAN}where{R} cpu "
-            f"{AMBER}>{R} {BLUE}10{R} {AMBERB}|>{R} {CYAN}select{R} pid command cpu",
-            table(["pid", "command", "cpu"], [["4121", "cargo", "12.4"], ["3310", "firefox", "31.0"]]),
+            f"{prompt()}{CYAN}ps{R} aux {AMBERB}|>{R} {CYAN}from{R} ssv -m 1 {AMBERB}|>{R} {CYAN}where{R} %CPU "
+            f"{AMBER}>{R} {BLUE}10{R} {AMBERB}|>{R}\n{DIM}>{R} {CYAN}select{R} PID COMMAND %CPU",
+            table(["PID", "COMMAND", "%CPU"], [["4121", "cargo", "12.4"], ["3310", "firefox", "31.0"]]),
         ]
     ),
     "sql": "\n".join(
