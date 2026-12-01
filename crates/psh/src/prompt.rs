@@ -1,8 +1,8 @@
-//! The prompt: `PS1` and `PS2` (XCU 2.5.3), or the one of `psh.prompt` and the commands of its async
-//! segments (0009, 0010).
+//! The prompt: `PS1` and `PS2` (XCU 2.5.3), or the one of `psh.prompt`, and the commands of its async
+//! segments and of `psh.async` (0009, 0010, 0046).
 
 use std::fs::File;
-use std::io::{self, Read, Write};
+use std::io::{self, Read, Seek, Write};
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, RawFd};
 use std::time::{Duration, Instant};
 
@@ -12,7 +12,7 @@ use psh_editor::Prompt;
 use crate::builtin::{timings, trap};
 use crate::exec::{exec_external, expand_var, program};
 use crate::lua::{self, Ended};
-use crate::redir::high;
+use crate::redir::{capture, high};
 use crate::script::marks;
 use crate::shell::{Flow, Shell};
 use crate::sys::{self, Group, Open, Waited};
@@ -27,18 +27,23 @@ const FIRST: Duration = Duration::from_millis(30);
 /// How long after SIGTERM a command gets SIGKILL.
 const GRACE: Duration = Duration::from_millis(500);
 
-/// The commands of the async segments, and the history number of the line that is read.
+/// The commands of the async segments and of `psh.async`, and the history number of the line that
+/// is read.
 #[derive(Debug, Default)]
 pub(crate) struct Commands {
     list: Vec<Command>,
     pub(crate) number: usize,
+
+    /// A variable or the prompt was set from Lua, so the async segments can show something new.
+    pub(crate) changed: bool,
 }
 
-/// The command of an async segment, until its process group is empty.
+/// The command of an async segment or of `psh.async`, until its process group is empty.
 #[derive(Debug)]
 struct Command {
-    /// The number of the segment in the Lua state.
-    segment: usize,
+    then: Then,
+
+    /// The program of a segment; the place of a call of `psh.async`.
     name: String,
 
     /// The leader of the group, and its exit status once it is reaped.
@@ -47,6 +52,16 @@ struct Command {
     out: Vec<u8>,
     stage: Stage,
     started: Instant,
+}
+
+/// What gets the output of a command.
+#[derive(Debug)]
+enum Then {
+    /// The segment with this number in the Lua state.
+    Segment(usize),
+
+    /// The function of `psh.async`, with the file of the standard error.
+    Call(File),
 }
 
 #[derive(Debug)]
@@ -68,6 +83,24 @@ impl Command {
     const fn pipe(&self) -> Option<&File> {
         if let Stage::Reads(pipe) = &self.stage { Some(pipe) } else { None }
     }
+
+    const fn is_segment(&self) -> bool {
+        matches!(self.then, Then::Segment(_))
+    }
+
+    /// Does a function of `psh.async` still wait for it?
+    const fn calls(&self) -> bool {
+        matches!(self.then, Then::Call(_))
+            && matches!(self.stage, Stage::Reads(_) | Stage::Waits(_))
+    }
+
+    /// Sends SIGTERM to the group, so that the command can remove its lock files.
+    fn end(&mut self) {
+        if !matches!(self.stage, Stage::Ends(_)) {
+            drop(sys::kill(-self.pid, sys::SIGTERM));
+            self.stage = Stage::Ends(Instant::now());
+        }
+    }
 }
 
 impl Commands {
@@ -78,7 +111,11 @@ impl Commands {
 
     /// Is `fd` one of the pipes? A script can not name it.
     pub(crate) fn holds(&self, fd: RawFd) -> bool {
-        self.list.iter().filter_map(Command::pipe).any(|pipe| pipe.as_raw_fd() == fd)
+        let errors = self.list.iter().filter_map(|command| match &command.then {
+            Then::Call(file) => Some(file),
+            Then::Segment(_) => None,
+        });
+        self.list.iter().filter_map(Command::pipe).chain(errors).any(|file| file.as_raw_fd() == fd)
     }
 
     /// The time to the next look at the commands that change with no pipe to tell it. Each wait is as
@@ -110,21 +147,21 @@ impl Commands {
         });
     }
 
-    /// Sends SIGTERM to the groups, so that a command can remove its lock files.
-    fn stop(&mut self) {
+    /// Ends the commands that `which` names.
+    fn stop(&mut self, which: impl Fn(&Command) -> bool) {
         // An empty group is forgotten first: its number can be the one of another group.
         self.check();
-        for command in &mut self.list {
-            if !matches!(command.stage, Stage::Ends(_)) {
-                drop(sys::kill(-command.pid, sys::SIGTERM));
-                command.stage = Stage::Ends(Instant::now());
-            }
-        }
+        self.list.iter_mut().filter(|command| which(command)).for_each(Command::end);
+    }
+
+    /// Ends all commands: the Lua state that has their functions goes away.
+    pub(crate) fn reset(&mut self) {
+        self.stop(|_| true);
     }
 
     /// Ends the groups at the end of the shell, which waits at most 100 ms for them.
     pub(crate) fn exit(&mut self) {
-        self.stop();
+        self.stop(|_| true);
         for _ in 0..100 {
             if self.list.is_empty() {
                 return;
@@ -150,25 +187,20 @@ pub(crate) fn next(sh: &mut Shell, more: bool) -> Result<Text, Flow> {
     if more {
         return Ok(Err(expand_var(sh, b"PS2")));
     }
-    sh.prompt.stop();
-    let text = if is_lua(sh) {
-        let drawn = draw(sh, None)?;
-        let (text, message) = first(sh, drawn)?;
-        if let Some(message) = message {
-            // A diagnostic that can not be written has nowhere else to go.
-            drop(writeln!(io::stderr(), "{message}"));
-        }
-        // A Ctrl-C that stopped a segment.
-        trap::run_pending(sh)?;
-        text
-    } else {
-        Err(ps1(sh))
-    };
+    sh.prompt.stop(Command::is_segment);
+    let drawn = if is_lua(sh) { draw(sh, None)? } else { (Err(ps1(sh)), None) };
+    let (text, message) = first(sh, drawn)?;
+    if let Some(message) = message {
+        // A diagnostic that can not be written has nowhere else to go.
+        drop(writeln!(io::stderr(), "{message}"));
+    }
+    // A Ctrl-C that stopped a segment.
+    trap::run_pending(sh)?;
     timings::warn(sh);
     Ok(text)
 }
 
-/// Waits up to `FIRST` for the async commands to end, and gives the prompt with their texts. The keys
+/// Waits up to `FIRST` for the commands that just started to end, and gives the prompt with their texts. The keys
 /// that come meanwhile stay in the terminal. Gives `drawn` when a command is slower.
 fn first(
     sh: &mut Shell,
@@ -176,28 +208,31 @@ fn first(
 ) -> Result<(Text, Option<String>), Flow> {
     let end = Instant::now() + FIRST;
     while drawn.1.is_none()
-        && sh
-            .prompt
-            .list
-            .iter()
-            .any(|command| command.pipe().is_some() || matches!(command.stage, Stage::Waits(_)))
+        && sh.prompt.list.iter().any(|command| {
+            command.started.elapsed() < FIRST
+                && matches!(command.stage, Stage::Reads(_) | Stage::Waits(_))
+        })
     {
         let left = end.saturating_duration_since(Instant::now());
         if left.is_zero() {
             break;
         }
         let pause = sh.prompt.pause().map_or(left, |pause| pause.min(left));
-        let mut fds: Vec<_> =
-            sh.prompt.sources().into_iter().map(|fd| PollFd::new(fd, PollFlags::POLLIN)).collect();
-        // A signal ends the wait early; the loop looks again until the time is out.
-        let _ = poll(&mut fds, PollTimeout::try_from(pause).unwrap_or(PollTimeout::MAX));
-        let source = fds.iter().position(|fd| fd.revents().is_some_and(|ready| !ready.is_empty()));
-        drop(fds);
-        if let Some(next) = woke(sh, source, false)? {
+        let source = ready(&sh.prompt, pause);
+        if let Some(next) = woke(sh, source, false, false)? {
             drawn = next;
         }
     }
     Ok(drawn)
+}
+
+/// Waits up to `pause` for output, and gives the number of a pipe that has some. A signal ends the
+/// wait early.
+fn ready(commands: &Commands, pause: Duration) -> Option<usize> {
+    let mut fds: Vec<_> =
+        commands.sources().into_iter().map(|fd| PollFd::new(fd, PollFlags::POLLIN)).collect();
+    let _ = poll(&mut fds, PollTimeout::try_from(pause).unwrap_or(PollTimeout::MAX));
+    fds.iter().position(|fd| fd.revents().is_some_and(|ready| !ready.is_empty()))
 }
 
 /// What the editor draws for `text`. A prompt that is not a `PS2` has the mark of the place where the
@@ -216,32 +251,138 @@ pub(crate) fn shown(text: Text, more: bool) -> Prompt {
 }
 
 /// Looks at the commands on a wake of the editor, and reads the pipe `source`. Gives the prompt when
-/// the command of a segment ended, and the message of an error in it. A `PS2` (`more`) stays.
+/// a command ended, and the message of an error in it. A `PS2` (`more`) stays. With `held`, the
+/// editor has the terminal, so what a function of `psh.async` writes is in the message too.
 pub(crate) fn woke(
     sh: &mut Shell,
     source: Option<usize>,
     more: bool,
+    held: bool,
 ) -> Result<Option<(Text, Option<String>)>, Flow> {
-    let mut sources = sh.prompt.list.iter_mut().filter(|command| command.pipe().is_some());
-    if let Some(command) = source.and_then(|n| sources.nth(n)) {
-        read(command);
-        if command.out.len() > LIMIT {
-            let name = &command.name;
-            let message = format!("psh: prompt: {name}: more than {} KiB of output", LIMIT / 1024);
-            return Ok(Some(settle(sh, Err(message))));
-        }
+    if let Some((segment, message)) = source.and_then(|n| take(&mut sh.prompt, n)) {
+        // Only the error of a segment turns the prompt of `psh.prompt` off.
+        return Ok(Some(if segment {
+            settle(sh, Err(message))
+        } else {
+            (redraw(sh, false)?.0, Some(message))
+        }));
     }
     sh.prompt.check();
-    let ended = |command: &&mut Command| matches!(command.stage, Stage::Waits(_)) && !more;
-    for command in sh.prompt.list.iter_mut().filter(ended) {
-        if let Some(status) = command.status {
-            command.stage = Stage::Shown;
-            sh.timings.borrow_mut().replied(&command.name, command.started.elapsed());
-            let (segment, out) = (command.segment, std::mem::take(&mut command.out));
-            return draw(sh, Some((segment, &out, status))).map(Some);
-        }
+    let ended = |c: &Command| matches!(c.stage, Stage::Waits(_)) && c.status.is_some() && !more;
+    let Some(index) = sh.prompt.list.iter().position(ended) else { return Ok(None) };
+    let Some(command) = sh.prompt.list.get_mut(index) else { return Ok(None) };
+    if let Then::Segment(segment) = command.then {
+        command.stage = Stage::Shown;
+        sh.timings.borrow_mut().replied(&command.name, command.started.elapsed());
+        let (out, status) = (std::mem::take(&mut command.out), command.status.unwrap_or_default());
+        return draw(sh, Some((segment.cast_signed(), &out, status))).map(Some);
     }
-    Ok(None)
+    sh.prompt.changed = false;
+    let written = if held {
+        let mut result = Ok(());
+        let outputs = capture(sh, None, |sh| {
+            result = call(sh, index);
+            Ok(0)
+        });
+        result?;
+        // With no file for the output, the function runs at the next look.
+        let text = outputs.map(|(_, both)| String::from_utf8_lossy(&both.concat()).into_owned());
+        text.ok().map(|text| text.trim_end().to_owned()).filter(|text| !text.is_empty())
+    } else {
+        call(sh, index)?;
+        None
+    };
+    let changed = std::mem::take(&mut sh.prompt.changed);
+    let (text, message) = redraw(sh, changed)?;
+    Ok(Some((text, written.or(message))))
+}
+
+/// Draws the prompt again. The commands of the async segments start again when a variable `changed`.
+fn redraw(sh: &mut Shell, changed: bool) -> Result<(Text, Option<String>), Flow> {
+    if !is_lua(sh) {
+        return Ok((Err(ps1(sh)), None));
+    }
+    if changed {
+        sh.prompt.stop(Command::is_segment);
+    }
+    draw(sh, (!changed).then_some((-1, b"", 0)))
+}
+
+/// Reads the pipe `source`. A command with too much output ends: gives whether it is the one of a
+/// segment, and the message.
+fn take(commands: &mut Commands, source: usize) -> Option<(bool, String)> {
+    let mut sources = commands.list.iter_mut().filter(|command| command.pipe().is_some());
+    let command = sources.nth(source)?;
+    read(command);
+    if command.out.len() <= LIMIT {
+        return None;
+    }
+    let head = if command.is_segment() { "prompt" } else { "async" };
+    let (name, most) = (&command.name, LIMIT / 1024);
+    let message = format!("psh: {head}: {name}: more than {most} KiB of output");
+    command.end();
+    Some((command.is_segment(), message))
+}
+
+/// Runs the function of the command of `psh.async` at `index`, which ended.
+fn call(sh: &mut Shell, index: usize) -> Result<(), Flow> {
+    let Some(command) = sh.prompt.list.get_mut(index) else { return Ok(()) };
+    command.stage = Stage::Shown;
+    let Then::Call(file) = &mut command.then else { return Ok(()) };
+    let mut err = Vec::new();
+    // What can not be read is left out.
+    drop(
+        file.rewind().and_then(|()| {
+            file.take(u64::try_from(LIMIT).unwrap_or(u64::MAX)).read_to_end(&mut err)
+        }),
+    );
+    sh.timings.borrow_mut().replied(&command.name, command.started.elapsed());
+    let (place, out) = (command.name.clone(), std::mem::take(&mut command.out));
+    let status = command.status.unwrap_or_default();
+    lua::done(sh, &place, &out, status, &err)
+}
+
+/// Waits, before a command of the prompt runs, for each command of `psh.async` that runs now, and
+/// calls its function. One that still runs at its time limit is ended.
+pub(crate) fn wait(sh: &mut Shell) -> Result<(), Flow> {
+    let waited: Vec<i32> = sh
+        .prompt
+        .list
+        .iter()
+        .filter(|command| command.calls())
+        .map(|command| command.pid)
+        .collect();
+    let since = Instant::now();
+    loop {
+        sh.prompt.check();
+        let due = |c: &Command| c.calls() && waited.contains(&c.pid);
+        let ended =
+            |c: &Command| due(c) && c.status.is_some() && matches!(c.stage, Stage::Waits(_));
+        if let Some(index) = sh.prompt.list.iter().position(ended) {
+            call(sh, index)?;
+            continue;
+        }
+        if !sh.prompt.list.iter().any(due) {
+            return Ok(());
+        }
+        let moment = sh.prompt.pause().unwrap_or(GRACE).min(Duration::from_millis(10));
+        let source = ready(&sh.prompt, moment);
+        // A diagnostic that can not be written has nowhere else to go.
+        if let Some((_, message)) = source.and_then(|n| take(&mut sh.prompt, n)) {
+            drop(writeln!(io::stderr(), "{message}"));
+        }
+        // Output that is there is read first, but output with no end does not hold the line.
+        if source.is_none() || since.elapsed() >= sys::HOOK_LIMIT {
+            let late = |c: &&mut Command| due(c) && c.started.elapsed() >= sys::HOOK_LIMIT;
+            for command in sh.prompt.list.iter_mut().filter(late) {
+                let (name, most) = (&command.name, sys::HOOK_LIMIT.as_secs());
+                drop(writeln!(io::stderr(), "psh: async {name} took over {most} s: ended"));
+                command.end();
+            }
+        }
+        // Ctrl-C ends the wait and drops the line.
+        trap::run_pending(sh)?;
+    }
 }
 
 fn read(command: &mut Command) {
@@ -269,7 +410,7 @@ fn settle(sh: &mut Shell, drawn: Result<Prompt, String>) -> (Text, Option<String
         Ok(_) => None,
         Err(message) => Some(message),
     };
-    sh.prompt.stop();
+    sh.prompt.stop(Command::is_segment);
     if let Some(ps1) = sh.vars.get_mut(&b"PS1"[..]) {
         ps1.lua = false;
     }
@@ -297,14 +438,32 @@ fn ps1(sh: &mut Shell) -> Vec<u8> {
     out
 }
 
-/// Starts `argv`, the command of the async segment `segment`, with its standard output on a pipe.
-/// It has no terminal: no input, and its messages would go into the line that the user types.
-pub(crate) fn start(sh: &mut Shell, segment: usize, argv: &[Vec<u8>]) -> io::Result<()> {
+/// Starts `argv`, with its standard output on a pipe: the command of the async segment `segment`,
+/// or of a call of `psh.async` at `place`, which ends the one that the place still runs. It has no
+/// terminal: no input, and its messages would go into the line that the user types.
+pub(crate) fn start(
+    sh: &mut Shell,
+    segment: Result<usize, &str>,
+    argv: &[Vec<u8>],
+) -> io::Result<()> {
     // High numbers: one of 0, 1 and 2 that is closed is not taken by these.
     let (read, write) = sys::pipe()?;
     let (read, write) = (high(read)?, high(write)?);
     let null = high(sys::open_file(b"/dev/null", Open::ReadWrite)?)?;
-    let name = String::from_utf8_lossy(argv.first().map_or(b"", |name| name)).into_owned();
+    let (name, then) = match segment {
+        Ok(segment) => {
+            let program = argv.first().map_or(b"".as_slice(), Vec::as_slice);
+            (String::from_utf8_lossy(program).into_owned(), Then::Segment(segment))
+        }
+        Err(place) => {
+            sh.prompt.stop(|command| !command.is_segment() && command.name == place);
+            (place.to_owned(), Then::Call(high(sys::tmpfile()?.into())?.into()))
+        }
+    };
+    let errors = match &then {
+        Then::Call(file) => file.as_raw_fd(),
+        Then::Segment(_) => null.as_raw_fd(),
+    };
     let program = program(sh, argv);
     let read_raw = read.as_raw_fd();
     let child = sys::spawn(Some(Group { id: 0, tty: None }), || {
@@ -313,13 +472,15 @@ pub(crate) fn start(sh: &mut Shell, segment: usize, argv: &[Vec<u8>]) -> io::Res
         drop(std::mem::take(&mut sh.prompt));
         trap::set_interactive(sh, false);
         sys::unblock_signals();
-        let placed = sys::dup_to(null.as_raw_fd(), 0)
-            .and_then(|()| sys::move_fd(null, 2))
-            .and_then(|()| sys::move_fd(write, 1));
+        let placed =
+            sys::dup_to(null.as_raw_fd(), 0).and_then(|()| sys::dup_to(errors, 2)).and_then(|()| {
+                drop(null);
+                sys::move_fd(write, 1)
+            });
         if placed.is_err() { 126 } else { exec_external("", 0, &program) }
     })?;
     let (pid, stage) = (child.id(), Stage::Reads(read.into()));
     let (status, out, started) = (None, Vec::new(), Instant::now());
-    sh.prompt.list.push(Command { segment, name, pid, status, out, stage, started });
+    sh.prompt.list.push(Command { then, name, pid, status, out, stage, started });
     Ok(())
 }

@@ -120,6 +120,32 @@ host.specs, host.found = {}, {}
 function host.wake() end
 host.spec = host.wake
 
+-- The functions of `psh.async`, by the place of the call.
+local asyncs = {}
+
+function psh.async(argv, fn)
+    if type(fn) ~= "function" then
+        error("a function expected", 2)
+    end
+    local place = host.from(host.owner)
+    local ok, message = host.call("async", place, argv)
+    if not ok then
+        error(message, 2)
+    end
+    asyncs[place] = fn
+end
+
+function host.done(place, ...)
+    local fn = asyncs[place]
+    asyncs[place] = nil
+    local ok, result = host.limited(fn, ...)
+    if not ok then
+        result = ok == nil and "the function of psh.async at " .. place .. " took over 1 s: stopped"
+            or tostring(result)
+        io.stderr:write("psh: ", result, "\n")
+    end
+end
+
 function psh.hook(event, fn)
     if not events[event] then
         error(tostring(event) .. ": no such event", 2)
@@ -127,8 +153,9 @@ function psh.hook(event, fn)
         error("a function expected", 2)
     end
     hooks[event] = hooks[event] or {}
-    local id = host.stat(true, event, host.from(host.owner))
-    table.insert(hooks[event], { fn = fn, fails = 0, id = id })
+    local from = host.from(host.owner)
+    local id = host.stat(true, event, from)
+    table.insert(hooks[event], { fn = fn, fails = 0, id = id, from = from })
 end
 
 -- Runs the functions of `event`. False when one gave `false`. A hook that fails 3 times in a row is
@@ -143,7 +170,11 @@ function host.fire(event, ...)
         if hook.fails < 3 then
             -- The stub of a lazy plugin has no `id`: its time is the load.
             local since = hook.id and host.now()
-            local ok, result = pcall(hook.fn, ...)
+            local run = since and event ~= "exit" and host.limited or pcall
+            local ok, result = run(hook.fn, ...)
+            if ok == nil then
+                result = "the " .. event .. " hook of " .. hook.from .. " took over 1 s: stopped"
+            end
             if since then
                 host.ran(hook.id, since)
             end
@@ -260,7 +291,8 @@ function host.prompt(status, ended, out, code)
                 end
             end
         end
-        for n, segment in ipairs(async) do
+        -- Below 0, the commands of the async segments stay.
+        for n, segment in ipairs(ended == 0 and async or {}) do
             local argv = segment.argv
             if type(argv) == "function" then
                 argv = argv(status, select(2, host.call("jobs")), select(2, host.call("columns")))
@@ -332,6 +364,7 @@ pub(crate) fn config(sh: &mut Shell) -> Outcome<()> {
 
 /// Forgets the Lua state, with its hooks, keys, commands and prompt, before `config.lua` runs again.
 pub(crate) fn reset(sh: &mut Shell) {
+    sh.prompt.reset();
     sh.lua = None;
     sh.commands.clear();
     if let Some(ps1) = sh.vars.get_mut(&b"PS1"[..]) {
@@ -394,7 +427,7 @@ fn finish(sh: &mut Shell, name: &str, body: impl FnOnce(&Lua, &Table) -> Result<
 }
 
 /// An async segment whose command ended, with the output and the status of the command.
-pub(crate) type Ended<'a> = (usize, &'a [u8], u8);
+pub(crate) type Ended<'a> = (isize, &'a [u8], u8);
 
 /// The prompt of `psh.prompt` for a new line, or for the same one after `ended`; or the message of an
 /// error in it.
@@ -408,6 +441,24 @@ pub(crate) fn prompt(sh: &mut Shell, ended: Option<Ended<'_>>) -> Outcome<Prompt
         let text = |part: LuaString| part.to_string_lossy();
         Ok(Prompt { left: text(left), right: text(right), transient: transient.map(text) })
     })
+}
+
+/// Calls the function of `psh.async` at `place`, whose command ended.
+pub(crate) fn done(
+    sh: &mut Shell,
+    place: &str,
+    out: &[u8],
+    code: u8,
+    err: &[u8],
+) -> std::result::Result<(), Flow> {
+    // A command that the function runs does not change `$?` of the one of the user.
+    let status = sh.status;
+    let result = attempt(sh, "psh.async", |lua, host| {
+        let (out, err) = (lua.create_string(out)?, lua.create_string(err)?);
+        host.get::<Function>("done")?.call::<()>((place, out, code, err))
+    });
+    sh.status = status;
+    result.map(|result| result.unwrap_or_else(|text| warn(&text)))
 }
 
 /// Runs `body` with the table `psh` on the shell `sh`. An error with no place in a file gets `name`.
@@ -581,11 +632,30 @@ fn state(sh: &mut Shell) -> Result<Lua> {
     let lua = Lua::new();
     let host = lua.create_table()?;
     timings::install(&lua, &host, &sh.timings)?;
+    limit(&lua, &host)?;
     lua.load(PRELUDE).set_name("=psh").call::<()>(&host)?;
     lua.set_named_registry_value(HOST, host)?;
     sh.lua = Some(lua.clone());
     sh.timings.borrow_mut().step("lua prelude", since);
     Ok(lua)
+}
+
+/// `host.limited(fn, ...)`: `pcall` with the time limit of a hook (0046), or nil when the time was
+/// over. No Lua code runs between the end of `fn` and the end of the limit: it would be stopped.
+fn limit(lua: &Lua, host: &Table) -> Result<()> {
+    let pcall: Function = lua.globals().get("pcall")?;
+    let limited = lua.create_function(move |lua, args: MultiValue| {
+        let limit = sys::Limit::start();
+        let result = pcall.call::<MultiValue>(args);
+        let over = limit.is_some() && sys::time_over();
+        drop(limit);
+        if !over {
+            return result;
+        }
+        watch(lua, 10_000)?;
+        Value::Nil.into_lua_multi(lua)
+    })?;
+    host.set("limited", limited)
 }
 
 /// Makes Ctrl-C stop the chunk. Looks for the signal after each `every` instructions.
@@ -661,6 +731,7 @@ fn call(
         }
         // `PS1` is marked, so that setting it later takes the prompt back (0003).
         "prompt" => {
+            sh.prompt.changed = true;
             sh.vars.entry(b"PS1".to_vec()).or_default().lua = true;
             Ok(MultiValue::new())
         }
@@ -668,16 +739,9 @@ fn call(
             sh.status = u8::from_lua(key, lua)?;
             Ok(MultiValue::new())
         }
-        "start" => {
-            let argv: Vec<LuaString> = Vec::from_lua(value, lua)?;
-            let argv: Vec<_> = argv.iter().map(|arg| arg.as_bytes().to_vec()).collect();
-            prompt::start(sh, usize::from_lua(key, lua)?, &argv)
-                .map_err(|err| Error::runtime(sys::error_text(&err)))?;
-            Ok(MultiValue::new())
-        }
+        "start" | "async" => start(sh, lua, op, key, value),
         "spawn" => {
-            let argv: Vec<LuaString> = Vec::from_lua(key, lua)?;
-            let argv: Vec<_> = argv.iter().map(|arg| arg.as_bytes().to_vec()).collect();
+            let argv = strings(lua, key)?;
             lua.create_userdata(helper::start(sh, &argv)?)?.into_lua_multi(lua)
         }
         "theme" => set_theme(sh, &Table::from_lua(key, lua)?),
@@ -742,8 +806,37 @@ fn call(
             name => Err(no_option(name)),
         },
         "set opt" => set_option(sh, lua, &text(lua, key)?, value),
-        _ => set_variable(sh, lua, &text(lua, key)?, value, op == "set env"),
+        _ => {
+            sh.prompt.changed = true;
+            set_variable(sh, lua, &text(lua, key)?, value, op == "set env")
+        }
     }
+}
+
+/// Starts the command of an async segment (`start`), whose number is `key`, or of `psh.async`
+/// (`async`), whose place is `key`.
+fn start(sh: &mut Shell, lua: &Lua, op: &str, key: Value, argv: Value) -> Result<MultiValue> {
+    if op == "async" && !sh.options.interactive {
+        return Err(Error::runtime("psh.async: only in an interactive shell"));
+    }
+    let argv = strings(lua, argv)?;
+    if op == "async" && argv.is_empty() {
+        return Err(Error::runtime("psh.async: a list of strings expected"));
+    }
+    let place;
+    let to = if op == "start" {
+        Ok(usize::from_lua(key, lua)?)
+    } else {
+        place = String::from_utf8_lossy(&text(lua, key)?).into_owned();
+        Err(place.as_str())
+    };
+    prompt::start(sh, to, &argv).map_err(|err| Error::runtime(sys::error_text(&err)))?;
+    Ok(MultiValue::new())
+}
+
+/// A list of strings, none with a NUL.
+fn strings(lua: &Lua, value: Value) -> Result<Vec<Vec<u8>>> {
+    Vec::<Value>::from_lua(value, lua)?.into_iter().map(|one| text(lua, one)).collect()
 }
 
 /// The reads of `psh.use`, `psh.json`, a completion and the prompt of an integration: the code of an

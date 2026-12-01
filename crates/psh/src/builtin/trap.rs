@@ -119,6 +119,10 @@ fn list(sh: &Shell, src: &str, offset: usize, print: bool, names: &[Vec<u8>]) ->
 /// signal waits for the loop of the outer call: nested actions would overflow the stack in a storm.
 pub(crate) fn run_pending(sh: &mut Shell) -> Result<(), Flow> {
     sh.ipc.hang_up(&sh.traps);
+    // The end of a time limit stops the code, and no trap runs.
+    if sys::time_over() {
+        return Err(Flow::Error(130));
+    }
     if sh.trap_status.is_some() {
         return Ok(());
     }

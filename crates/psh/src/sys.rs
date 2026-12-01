@@ -13,8 +13,8 @@ use std::time::{Duration, Instant};
 use nix::errno::Errno;
 use nix::fcntl::{FcntlArg, FdFlag, OFlag, fcntl, open};
 pub(crate) use nix::libc::{
-    SIGCHLD, SIGCONT, SIGHUP, SIGINT, SIGKILL, SIGPIPE, SIGQUIT, SIGSTOP, SIGTERM, SIGTSTP,
-    SIGTTIN, SIGTTOU,
+    SIGALRM, SIGCHLD, SIGCONT, SIGHUP, SIGINT, SIGKILL, SIGPIPE, SIGQUIT, SIGSTOP, SIGTERM,
+    SIGTSTP, SIGTTIN, SIGTTOU,
 };
 use nix::mount::{MsFlags, mount};
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
@@ -182,6 +182,93 @@ extern "C" fn on_signal(sig: c_int) {
     psh_editor::wake();
 }
 
+/// The time that a hook of `psh.hook` or a function of `psh.async` has, and that a command of the
+/// prompt waits for the command of `psh.async` (0046).
+pub(crate) const HOOK_LIMIT: Duration = Duration::from_secs(1);
+
+/// True while a `Limit` runs, and true once its time is over.
+static LIMITED: AtomicBool = AtomicBool::new(false);
+static OVER: AtomicBool = AtomicBool::new(false);
+
+/// The end of a time limit is an interrupt, so each wait that Ctrl-C ends, ends too.
+extern "C" fn on_alarm(_: c_int) {
+    OVER.store(true, Ordering::SeqCst);
+    on_signal(SIGINT);
+}
+
+/// True when the time of the `Limit` that runs is over.
+pub(crate) fn time_over() -> bool {
+    OVER.load(Ordering::SeqCst)
+}
+
+/// A time limit: `SIGALRM` at its end, and again each 50 ms, for a wait that began just after one.
+/// An exec deletes the timer, and a child does not get it. Drop puts back the action of `SIGALRM`.
+#[derive(Debug)]
+pub(crate) struct Limit {
+    timer: nix::libc::timer_t,
+    before: SigAction,
+}
+
+impl Limit {
+    /// Starts the limit, or gives `None` when one runs: the outer one holds.
+    pub(crate) fn start() -> Option<Self> {
+        if LIMITED.load(Ordering::SeqCst) {
+            return None;
+        }
+        let action =
+            SigAction::new(SigHandler::Handler(on_alarm), SaFlags::empty(), SigSet::empty());
+        #[expect(
+            unsafe_code,
+            reason = "sigaction() is unsafe because a handler can be any function"
+        )]
+        // SAFETY: `on_alarm` only stores to atomics and writes to a pipe, as `on_signal`.
+        let before = unsafe { sigaction(Signal::SIGALRM, &action) }.ok()?;
+        let mut timer: nix::libc::timer_t = std::ptr::null_mut();
+        let time = |time: Duration| nix::libc::timespec {
+            tv_sec: time.as_secs().try_into().unwrap_or(1),
+            tv_nsec: time.subsec_nanos().into(),
+        };
+        let spec = nix::libc::itimerspec {
+            it_value: time(HOOK_LIMIT),
+            it_interval: time(Duration::from_millis(50)),
+        };
+        #[expect(unsafe_code, reason = "nix has no timer without its `time` feature")]
+        // SAFETY: the pointers are to live values; a null event asks for `SIGALRM`.
+        let started = unsafe {
+            nix::libc::timer_create(
+                nix::libc::CLOCK_MONOTONIC,
+                std::ptr::null_mut(),
+                &raw mut timer,
+            ) == 0
+                && nix::libc::timer_settime(timer, 0, &raw const spec, std::ptr::null_mut()) == 0
+        };
+        LIMITED.store(true, Ordering::SeqCst);
+        let limit = Self { timer, before };
+        started.then_some(limit)
+    }
+}
+
+impl Drop for Limit {
+    fn drop(&mut self) {
+        #[expect(unsafe_code, reason = "nix has no timer without its `time` feature")]
+        // SAFETY: the timer is the one that `start` made, or null, which is an error.
+        let _ = unsafe { nix::libc::timer_delete(self.timer) };
+        #[expect(
+            unsafe_code,
+            reason = "sigaction() is unsafe because a handler can be any function"
+        )]
+        // SAFETY: the old action was in place before; it is put back as it was.
+        let _ = unsafe { sigaction(Signal::SIGALRM, &self.before) };
+        LIMITED.store(false, Ordering::SeqCst);
+        // The interrupt of the limit ends here.
+        if OVER.swap(false, Ordering::SeqCst)
+            && let Some(flag) = usize::try_from(SIGINT).ok().and_then(|sig| PENDING.get(sig))
+        {
+            flag.store(false, Ordering::SeqCst);
+        }
+    }
+}
+
 /// What the shell does when a signal arrives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Disposition {
@@ -261,7 +348,8 @@ pub(crate) fn set_disposition(number: i32, disposition: Disposition) {
     let Ok(sig) = Signal::try_from(number) else {
         return;
     };
-    if note_start(number) {
+    // A `trap` in a hook must not take the signal of the limit: its default action ends the shell.
+    if note_start(number) || number == SIGALRM && LIMITED.load(Ordering::SeqCst) {
         return;
     }
     let handler = match disposition {
@@ -506,6 +594,7 @@ pub(crate) fn wait(child: &Child) -> io::Result<u8> {
         match waitpid(child.0, None) {
             Ok(WaitStatus::Exited(_, code)) => return Ok(u8::try_from(code & 0xff).unwrap_or(1)),
             Ok(WaitStatus::Signaled(_, sig, _)) => return Ok(signal_status(sig)),
+            Err(Errno::EINTR) if time_over() => drop(kill(child.0.as_raw(), SIGINT)),
             Ok(_) | Err(Errno::EINTR) => {}
             Err(err) => return Err(err.into()),
         }

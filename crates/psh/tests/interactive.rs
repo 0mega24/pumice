@@ -1725,7 +1725,7 @@ const ASYNC_ROWS: &[Row] = &[
     // The prompt comes at once; the function runs later, with no key.
     (
         on_cd!("sleep 0.3; echo x; echo E >&2; exit 3", "psh.var.R = out io.write('D', code, err)"),
-        &[("", "$ "), ("cd .\r", "$ "), ("", "D3E"), ("echo $R.\r", "\r\nx\r\n.\r\n")],
+        &[("", "$ "), ("cd .\r", "$ "), ("", "D3E"), ("echo $R.\r", "\r\nx .\r\n")],
         0,
     ),
     // A command waits for it; two fast calls of one place run one command.
@@ -1734,7 +1734,7 @@ const ASYNC_ROWS: &[Row] = &[
         &[
             ("", "$ "),
             ("cd .; cd .\r", "$ "),
-            ("echo $R; wc -l <ran\r", "\r\n1x\r\n\r\n1\r\n"),
+            ("echo $R; wc -l <ran\r", "\r\n1x\r\n1\r\n"),
             ("timings | grep -c 'async .*config.lua:1'\r", "\r\n1\r\n"),
         ],
         0,
@@ -1749,9 +1749,24 @@ const ASYNC_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // The prompt of `psh.prompt` stays.
     (
-        on_cd!("head -c 70000 /dev/zero", "psh.var.R = 'no'"),
-        &[("", "$ "), ("cd .\r", "$ "), ("", "config.lua:1: more than 64 KiB of output")],
+        concat!(
+            "psh.prompt { left = 'P> ' }\n",
+            on_cd!("head -c 70000 /dev/zero", "psh.var.R = 'no'")
+        ),
+        &[
+            ("", "P> "),
+            ("cd .\r", "P> "),
+            ("", "config.lua:2: more than 64 KiB of output"),
+            ("", "P> "),
+        ],
+        0,
+    ),
+    // Output that does not stop does not hold a command past the limit.
+    (
+        on_cd!("while :; do echo; sleep 0.01; done", "psh.var.R = 'no'"),
+        &[("", "$ "), ("cd .\r", "$ "), ("echo r$R.\r", "took over 1 s: ended"), ("", "r.\r\n")],
         0,
     ),
     // A function that sets a variable starts the async segments again.
@@ -1781,6 +1796,10 @@ const ASYNC_ROWS: &[Row] = &[
         &[("", "$ "), ("", "LOADED"), ("echo $FOO.\r", "\r\nbar.\r\n")],
         0,
     ),
+];
+
+/// The rows of the time limit of hooks (0046); each takes 1 s or more.
+const LIMIT_ROWS: &[Row] = &[
     // The limit stops Lua code, and shell code and programs of `psh.run`. A trap of INT does not run.
     (stuck!("", "while true do end"), STOPPED, 0),
     (stuck!("psh.run('trap \"echo TRAP\" INT')", "psh.run('sleep 5')"), STOPPED, 0),
@@ -1801,7 +1820,7 @@ const ASYNC_ROWS: &[Row] = &[
     ),
     // No timer is left in a program that replaces the shell.
     (
-        stuck!("", "psh.run('exec sh -c \"sleep 1.3; echo alive; exit 0\"')"),
+        stuck!("", "psh.run('exec sh -c \"sleep 1.3; echo alive >/dev/tty\"')"),
         &[("", "$ "), ("cd .\r", "alive")],
         0,
     ),
@@ -1810,6 +1829,16 @@ const ASYNC_ROWS: &[Row] = &[
 #[test]
 fn async_rows() {
     run_lua_rows(ASYNC_ROWS);
+}
+
+/// The rows run at the same time: one after the other, they pass the time limit of a test.
+#[test]
+fn hook_limit_rows() {
+    std::thread::scope(|scope| {
+        for row in LIMIT_ROWS {
+            scope.spawn(|| run_lua_rows(std::slice::from_ref(row)));
+        }
+    });
 }
 
 /// The rows of `psh.plugin` with a folder path.

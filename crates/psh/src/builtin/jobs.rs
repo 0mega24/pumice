@@ -86,12 +86,19 @@ pub(crate) fn foreground(sh: &mut Shell, index: usize, resume: bool) -> Vec<u8> 
     if resume {
         drop(sys::kill(-job.pgid, sys::SIGCONT));
     }
+    let group = -job.pgid;
     for (pid, change) in job.procs.iter_mut().filter(|(_, change)| change.is_none()) {
         *change = Some(loop {
             match sys::wait_pid(*pid, true, true) {
                 Waited::Changed(new) => break new,
                 Waited::NotChild => break Change::Exited(127),
-                Waited::Running | Waited::Interrupted => sh.ipc.hang_up(&sh.traps),
+                Waited::Running | Waited::Interrupted => {
+                    // The group of the job does not get the interrupt of a time limit.
+                    if sys::time_over() {
+                        drop(sys::kill(group, sys::SIGINT));
+                    }
+                    sh.ipc.hang_up(&sh.traps);
+                }
             }
         });
     }

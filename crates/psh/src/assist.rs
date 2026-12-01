@@ -175,7 +175,7 @@ impl Host for Assist<'_> {
         if !self.more && self.sh.ipc.is_waiting() {
             return Woke::Stop;
         }
-        match in_editor(self.sh, |sh| prompt::woke(sh, source, self.more)) {
+        match in_editor(self.sh, |sh| prompt::woke(sh, source, self.more, true)) {
             Ok(None) => return Woke::Same,
             Ok(Some((text, message))) => {
                 self.prompt = prompt::shown(text, self.more);

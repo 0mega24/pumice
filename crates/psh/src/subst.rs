@@ -60,13 +60,26 @@ pub(crate) fn output(
     let child = started.or_else(|err| fail(src, offset, "fork", &err))?;
     // The parent reads to the end before it waits: a child that fills the pipe would block.
     let mut bytes = Vec::new();
-    let read_result = File::from(read).read_to_end(&mut bytes);
+    let read_result = Output(File::from(read)).read_to_end(&mut bytes);
     let status = sys::wait(&child).or_else(|err| fail(src, offset, "wait", &err))?;
     read_result.or_else(|err| fail(src, offset, "read", &err))?;
     sh.subst_status = status;
     let end = bytes.iter().rposition(|&b| b != b'\n').map_or(0, |last| last + 1);
     bytes.truncate(end);
     Ok(bytes)
+}
+
+/// The output of a command substitution. It ends when a time limit does: a process that the
+/// command started can hold the pipe.
+struct Output(File);
+
+impl Read for Output {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        match self.0.read(buf) {
+            Err(err) if err.kind() == io::ErrorKind::Interrupted && sys::time_over() => Ok(0),
+            result => result,
+        }
+    }
 }
 
 /// The file of `$(<file)` (0035): a program that is one `<word` and nothing else. POSIX leaves

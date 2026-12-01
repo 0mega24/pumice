@@ -1,6 +1,6 @@
--- At each prompt, the variables that `direnv export json` gives are set; a null one is unset.
-psh.hook("prompt", function()
-    local _, out, err = psh.run("command direnv export json")
+-- At each prompt, the variables that `direnv export json` gives are set, before the next command; a
+-- null one is unset.
+local function apply(out, _, err)
     io.stderr:write(err)
     if out ~= "" then
         local set, unset = psh.json(out)
@@ -11,4 +11,8 @@ psh.hook("prompt", function()
             psh.env[name] = nil
         end
     end
+end
+
+psh.hook("prompt", function()
+    psh.async({ "direnv", "export", "json" }, apply)
 end)

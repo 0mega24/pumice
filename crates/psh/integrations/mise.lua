@@ -3,8 +3,7 @@
 -- The value of a variable before mise first changed it: false when it was not set.
 local before = {}
 
-local function apply()
-    local status, out, err = psh.run("command mise env --json")
+local function set_env(out, status, err)
     io.stderr:write(err)
     if status ~= 0 then
         return
@@ -22,6 +21,10 @@ local function apply()
             before[name] = nil
         end
     end
+end
+
+local function apply()
+    psh.async({ "mise", "env", "--json" }, set_env)
 end
 
 psh.hook("cd", apply)
