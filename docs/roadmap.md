@@ -134,8 +134,10 @@ the `data` build. A slice that adds one writes its decision record first.
 | D1 `\|>` core (D1a JSON, D1b CSV) | Feature `data`; `\|>` in the parser only with the feature and without `--posix`; the minimal build's error; values in memory; `from json/jsonl/csv/ssv`, `to json/csv/tsv`; a table on a terminal, JSON lines to a pipe or file. | checklist: `\|>`, `--posix` | 0004; 0047 (value model, CSV) |
 | D2 Data commands | `where`, `select`, `sort-by`, `first`, `last`, `get`, `length`, `open`. | checklist: data commands | 0004; 0048 (`where` syntax, `open`) |
 | T1 Table | The table of the README mockup (`docs/demo/mockups.py` `table()`): rounded borders, `#` index, styled header and numbers, theme colors; `from ssv` as nushell's (`-m`, `-a`, `-n`, headers as they are); data command names highlighted. | checklist: `\|>` table | 0047 |
-| D3 SQL | `sql "..."` on the input table through `rusqlite` (`bundled`); CI builds and tests the `data` build; the minimal build has no SQL crate. | checklist: sql, minimal build | 0004; 0049 (`rusqlite`) |
+| L1-L2 Lean | Before D3 (the user's order, 2026-12-01): L1 the Lua prelude compiled or loaded lazily (psh-n98, 0049), L2 a lean pass on the data and hook code and a new bench baseline. | bench-check | 0049 |
+| D3 SQL | `sql "..."` on the input table through `rusqlite` (`bundled`); CI builds and tests the `data` build; the minimal build has no SQL crate. | checklist: sql, minimal build | 0004; 0050 (`rusqlite`) |
 | D4 Lua | `psh.data` sees the same values. | checklist line | 0004 |
+| Themes | After D4: table themes and tooling (bd epic psh-pv2): `psh.table` options, styles per type, column formatters, a `table` command and `to md`, themes as plugins. | checklist lines | |
 | X Close | The M6 exit check, the Rust line count, README, bench. | all M6 lines | |
 
 Not in M6: the `psh-full` Nix package (M7), Polars or DuckDB.
