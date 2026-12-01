@@ -318,10 +318,14 @@ impl Pty {
         use nix::sys::termios::{LocalFlags, tcgetattr};
 
         let deadline = std::time::Instant::now() + PTY_WAIT;
+        let mut again = std::time::Instant::now();
         let status = loop {
             // A Ctrl-D that comes while a command runs is taken by the old mode, not by psh; one
-            // that comes after psh ends has no reader.
-            drop(self.master.write_all(b"\x04"));
+            // that comes after psh ends has no reader. The end of psh is seen sooner than that.
+            if std::time::Instant::now() >= again {
+                drop(self.master.write_all(b"\x04"));
+                again += std::time::Duration::from_millis(20);
+            }
             if let Some(status) = self.child.try_wait().expect("wait for psh") {
                 break status;
             }
@@ -329,7 +333,7 @@ impl Pty {
                 drop(self.child.kill());
                 panic!("psh did not end; output {:?}", String::from_utf8_lossy(&self.seen));
             }
-            std::thread::sleep(std::time::Duration::from_millis(20));
+            std::thread::sleep(std::time::Duration::from_millis(1));
         };
         let mode = tcgetattr(&self.master).expect("read the terminal mode");
         let cooked = LocalFlags::ICANON | LocalFlags::ECHO | LocalFlags::ISIG;

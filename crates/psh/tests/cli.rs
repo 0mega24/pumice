@@ -469,7 +469,8 @@ fn limits_end_a_run_or_a_command() {
     // The trap keeps the script to reap its child: an orphan would hold the group in a test.
     const UNREAD: &str = r#"for t in --cmd-timeout --timeout; do for n in 1048576 100000; do
         { "$0" --max-output 1000000 $t 0.2 -c "trap : TERM; head -c $n /dev/zero"; echo $? >&2; } 2>>$t$n |
-        { sleep 0.6; echo read >>./$t$n; cat >/dev/null; } & done; done; wait; cat ./--* >&2"#;
+        { until grep -qx 124 ./$t$n 2>/dev/null; do sleep 0.05; done; echo read >>./$t$n
+        cat >/dev/null; } & done; done; wait; cat ./--* >&2"#;
     let late = "psh: timeout\n124\nread\n".repeat(4);
     let rows: &[(&str, &str, &str, i32, &str)] = &[
         ("--timeout 9", PARENT, "0\n", 0, ""),

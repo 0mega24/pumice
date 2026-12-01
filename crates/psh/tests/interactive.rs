@@ -6,6 +6,7 @@
 #[expect(dead_code, reason = "each test file uses a part of the helpers")]
 mod common;
 
+use std::fmt::Debug;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
@@ -503,12 +504,23 @@ fn rows() {
 
 #[test]
 fn job_rows() {
-    run_rows(JOB_ROWS);
+    at_once(JOB_ROWS, run_rows);
 }
 
 #[test]
 fn vi_rows() {
     run_rows(VI_ROWS);
+}
+
+/// Runs each row on a thread of its own, for the tables whose rows wait for timers: one after the
+/// other, they come near the time limit of a test. A panic names the row as its thread.
+fn at_once<T: Debug + Sync>(rows: &[T], run: fn(&[T])) {
+    std::thread::scope(|scope| {
+        for row in rows.chunks(1) {
+            let thread = std::thread::Builder::new().name(format!("{row:?}"));
+            let _running = thread.spawn_scoped(scope, move || run(row)).expect("start a thread");
+        }
+    });
 }
 
 fn run_rows(rows: &[Row]) {
@@ -1009,7 +1021,10 @@ const PROMPT_COMMAND_ROWS: &[Row] = &[
          } }",
         &[
             ("", "> q"),
-            ("read x <p; read y <q; echo $((x > 0 && y > 0))\r", "\r\n1\r\n> q"),
+            (
+                "until test -s p && test -s q; do :; done; read x <p; read y <q; echo $((x > 0 && y > 0))\r",
+                "\r\n1\r\n> q",
+            ),
             (
                 "until ! kill -0 $x && ! kill -0 $y; do :; done 2>/dev/null; echo go''ne\r",
                 "gone\r\n",
@@ -1933,7 +1948,7 @@ const LIMIT_ROWS: &[Row] = &[
 
 #[test]
 fn async_rows() {
-    run_lua_rows(ASYNC_ROWS);
+    at_once(ASYNC_ROWS, run_lua_rows);
 }
 
 /// Races: the place where psh pauses so that one happens, the config and the steps.
@@ -2353,7 +2368,7 @@ fn prompt_rows() {
 
 #[test]
 fn prompt_command_rows() {
-    run_lua_rows(PROMPT_COMMAND_ROWS);
+    at_once(PROMPT_COMMAND_ROWS, run_lua_rows);
 }
 
 /// A folder with the helper programs of the `psh.spawn` rows. `echo` answers each line with noise and

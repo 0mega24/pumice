@@ -14,17 +14,17 @@ slow-timeout = { period = "10s", terminate-after = 2, grace-period = "1s" }
 filter = "binary(posix)"
 slow-timeout = { period = "10s", terminate-after = 2, grace-period = "1s" }
 
-# The plugin rows run git many times: about 2 s alone, but more than 5 s when the other checks
-# of `make check` load the machine.
+# A table of rows starts a shell for each row, up to 50, and the plugin rows run git many times: 1 to
+# 3 s alone, up to 9 s at low priority (LOWPRIO) beside a second test run or the other checks of
+# `make check`.
 [[profile.default.overrides]]
-filter = "test(=plugin_git_rows)"
-slow-timeout = { period = "10s", terminate-after = 1, grace-period = "1s" }
+filter = "test(/rows$/) | test(=json_error_lines) | test(=trace_lines) | test(=statuses_and_messages)"
+slow-timeout = { period = "20s", terminate-after = 1, grace-period = "1s" }
 
-# The restricted rows start many shells: about 3 s alone, but more than 5 s when the other checks
-# of `make check` load the machine.
+# The restricted rows start many shells: about 3 s alone, more than 10 s under the same load.
 [[profile.default.overrides]]
 filter = "binary(restricted)"
-slow-timeout = { period = "10s", terminate-after = 1, grace-period = "1s" }
+slow-timeout = { period = "20s", terminate-after = 1, grace-period = "1s" }
 
 # The IPC rows wait for the 5 s limit of `psh --ctl`, one or two times: about 10 s alone.
 [[profile.default.overrides]]
