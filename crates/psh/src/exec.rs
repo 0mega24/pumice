@@ -339,7 +339,7 @@ pub(crate) fn run_children<'a>(
     Ok(if failed { 2 } else { status })
 }
 
-fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
+pub(crate) fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
     let result = match command {
         Command::Simple(simple) => run_simple(sh, src, simple),
         Command::Compound(compound) => run_compound(sh, src, compound),
@@ -901,6 +901,9 @@ fn run_named(
         });
     }
     let function = sh.functions.get(name).map(Rc::clone);
+    // A data command comes before a function.
+    #[cfg(feature = "data")]
+    let function = function.filter(|_| builtin != Some(Builtin::Data));
     let lua_command = function.is_none() && builtin.is_none() && sh.commands.contains(name);
     if function.is_some() || lua_command || builtin.is_some() {
         // The redirections happen before the assignments of a function or built-in.
@@ -1044,7 +1047,7 @@ fn restore(sh: &mut Shell, saved: Saved) {
 /// With `set -x`, writes the command to standard error after `PS4`: the assignments as they are
 /// set (an array or an element as its source text), then the words, joined with spaces and not
 /// quoted, as dash does.
-pub(crate) fn trace(sh: &mut Shell, src: &str, assignments: &[&Assignment], argv: &[Vec<u8>]) {
+fn trace(sh: &mut Shell, src: &str, assignments: &[&Assignment], argv: &[Vec<u8>]) {
     if !sh.options.xtrace {
         return;
     }
@@ -1095,7 +1098,7 @@ pub(crate) fn free_trace(fd: RawFd, targets: &[RawFd]) -> io::Result<()> {
 }
 
 /// Starts the trace line of the command `argv`.
-pub(crate) fn open_line(sh: &Shell, argv: &[Vec<u8>]) {
+fn open_line(sh: &Shell, argv: &[Vec<u8>]) {
     let Some(mut trace) = trace_state() else { return };
     let text = |bytes: &Vec<u8>| String::from_utf8_lossy(bytes).into_owned();
     let start = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
@@ -1111,7 +1114,7 @@ pub(crate) fn open_line(sh: &Shell, argv: &[Vec<u8>]) {
 /// Writes the line of the innermost command of this process that did not end, with its status;
 /// `None` is a command that no process waits for: its status and duration are 0. False when there
 /// is no such line.
-pub(crate) fn end_line(src: &str, offset: usize, status: Option<u8>) -> bool {
+fn end_line(src: &str, offset: usize, status: Option<u8>) -> bool {
     let Some(mut trace) = trace_state() else { return false };
     let pid = sys::pid();
     let Some(line) = trace.open.pop_if(|line| line.pid == pid) else { return false };

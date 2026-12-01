@@ -264,7 +264,7 @@ pub(crate) fn avoid(sh: &mut Shell, items: &[SimpleItem]) {
 }
 
 /// The descriptor that `redirect` changes.
-fn target(redirect: &Redirect) -> Result<RawFd, ()> {
+pub(crate) fn target(redirect: &Redirect) -> Result<RawFd, ()> {
     match redirect.fd {
         Some(n) => RawFd::try_from(n).map_err(drop),
         None => Ok(match &redirect.kind {

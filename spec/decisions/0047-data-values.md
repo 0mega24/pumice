@@ -24,8 +24,12 @@ Value model:
 
 How stages run:
 
-- A data stage is a command after `|>` whose first word is the name of a data command. It runs in the shell process.
-  Another command after `|>` runs as in a byte pipeline.
+- A data stage is a command after `|>` whose first word expands to the name of a data command. It runs in the shell
+  process as a builtin, so its assignments, redirections, trace and restricted policy are those of a builtin. A
+  redirection of its standard input replaces what the stage before gave. Another command after `|>` runs as in a byte
+  pipeline.
+- The shell expands the first word of each command after `|>` before the first stage starts, one time. An assignment
+  that this expansion makes stays in the shell, and an error of it ends the whole pipeline.
 - The other commands run as in a byte pipeline. When a data stage follows them, the shell reads their output to its end
   first. Stages do not stream: `tail -f log |> from jsonl` gives nothing until `tail` ends.
 - A command after a data stage reads, from a file with no name, JSON lines, or the text of a `to` command.

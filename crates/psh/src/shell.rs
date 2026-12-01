@@ -20,6 +20,8 @@ use serde_json::json;
 use crate::arith;
 use crate::builtin::compgen::Completions;
 use crate::builtin::timings::Timings;
+#[cfg(feature = "data")]
+use crate::data;
 use crate::helper::Live;
 use crate::history::History;
 use crate::ipc::Ipc;
@@ -66,6 +68,10 @@ pub(crate) struct Shell {
 
     /// A command that runs now redirects its descriptor 1: its programs are not capped (0012).
     pub(crate) stdout_moved: bool,
+
+    /// The data command that runs now.
+    #[cfg(feature = "data")]
+    pub(crate) stage: Option<data::Stage>,
 
     /// The processes of process substitutions that are not reaped.
     pub(crate) process_pids: Vec<i32>,
