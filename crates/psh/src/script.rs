@@ -156,14 +156,20 @@ fn startup(sh: &mut Shell) -> Exec {
             source(sh, &profile)?;
         }
         // `config` has shown its error; the start goes on.
+        let since = Instant::now();
         drop(lua::config(sh)?);
+        sh.timings.borrow_mut().step("config.lua", since);
         let env = expand_var(sh, b"ENV");
         source(sh, Path::new(OsStr::from_bytes(&env)))?;
     }
+    let since = sh.options.interactive.then(Instant::now);
     let rc = match home_file(sh, ".pshrc") {
         Some(rc) => source(sh, &rc),
         None => Ok(0),
     };
+    if let Some(since) = since {
+        sh.timings.borrow_mut().step(".pshrc", since);
+    }
     if sh.options.interactive { rc.and_then(|_| lua::integrations(sh)) } else { rc }
 }
 
@@ -431,6 +437,7 @@ fn read_next(
             let text = prompt.map_or_else(|text| text, |prompt| prompt.left.into_bytes());
             // A prompt that can not be written has nowhere else to go.
             drop(io::stderr().write_all(&text));
+            sh.timings.borrow_mut().drawn();
             read_line(src)
         }
         Some(editor) => {

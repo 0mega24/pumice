@@ -18,6 +18,7 @@ mod shopt;
 mod zsh;
 pub(crate) use search::is_command;
 pub(crate) mod test;
+pub(crate) mod timings;
 pub(crate) mod trap;
 pub(crate) mod vars;
 
@@ -99,11 +100,12 @@ pub(crate) enum Builtin {
     Readarray,
     Help,
     Unguarded,
+    Timings,
 }
 
 impl Builtin {
     /// Each built-in with its name.
-    pub(crate) const ALL: [(&[u8], Self); 63] = [
+    pub(crate) const ALL: [(&[u8], Self); 64] = [
         (b"break", Self::Break),
         (b":", Self::Colon),
         (b"continue", Self::Continue),
@@ -167,13 +169,16 @@ impl Builtin {
         (b"readarray", Self::Readarray),
         (b"help", Self::Help),
         (b"unguarded", Self::Unguarded),
+        (b"timings", Self::Timings),
     ];
 
     /// The built-in for `name` in the shell `sh`. The ones from zsh and bash are off in posix
-    /// mode, and a command that a Lua config gave the same name keeps its place.
+    /// mode, and a command that a Lua config gave the same name keeps its place. Restricted mode has
+    /// no `timings`.
     pub(crate) fn find_in(sh: &Shell, name: &[u8]) -> Option<Self> {
         Self::find(name)
             .filter(|b| !b.is_zsh() || !(sh.options.posix || sh.commands.contains(name)))
+            .filter(|&b| b != Self::Timings || !sh.options.restricted)
     }
 
     pub(crate) fn find(name: &[u8]) -> Option<Self> {
@@ -197,6 +202,7 @@ impl Builtin {
                 | Self::Mapfile
                 | Self::Readarray
                 | Self::Help
+                | Self::Timings
         )
     }
 
@@ -323,6 +329,7 @@ impl Builtin {
             Self::Lua => lua(sh, src, offset, operands),
             Self::Doc => Ok(doc(sh, src, offset, operands)),
             Self::Help => Ok(help(src, offset, operands)),
+            Self::Timings => Ok(timings::timings(sh, src, offset, operands)),
             Self::Plugin => Ok(plugin::plugin(sh, src, offset, operands)),
             Self::Print => Ok(zsh::print(sh, src, offset, operands)),
             Self::Pushd => dirstack::pushd(sh, src, offset, operands),

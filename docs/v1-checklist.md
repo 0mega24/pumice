@@ -68,6 +68,7 @@ exists and passes. Workers replace `-` with the test path.
 | M6 | `\|>` pipeline, data commands, table output, JSON lines to pipes and files | - |
 | M6 | `sql` with SQLite; minimal build gives a clear error for `\|>` | - |
 | M6 | `--posix` turns off `\|>`, L2 and L3 | - |
+| M6 | Snappy: `timings` shows start, plugin and hook time; slow hook warning | `crates/psh/tests/interactive.rs` `timings_rows` (the start parts, a slow hook that warns once and is first, `--json`, `--reset`, a usage error, `psh.opt.timings_warn = false`, sync and async segments, a lazy plugin after its trigger, a script) and `plugin_git_rows` (a plugin of a git folder); `crates/psh/src/builtin/timings/tests.rs`: `the_store_keeps_the_last_runs_and_warns_once` (0045). |
 | M7 | `psh-full` and static `-full` builds | - |
 | M7 | Release tarballs, AUR, deb, rpm | - |
 | M7 | home-manager and NixOS modules | - |

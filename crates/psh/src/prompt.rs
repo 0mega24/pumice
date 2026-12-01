@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use psh_editor::Prompt;
 
-use crate::builtin::trap;
+use crate::builtin::{timings, trap};
 use crate::exec::{exec_external, expand_var, program};
 use crate::lua::{self, Ended};
 use crate::redir::high;
@@ -46,6 +46,7 @@ struct Command {
     status: Option<u8>,
     out: Vec<u8>,
     stage: Stage,
+    started: Instant,
 }
 
 #[derive(Debug)]
@@ -150,17 +151,20 @@ pub(crate) fn next(sh: &mut Shell, more: bool) -> Result<Text, Flow> {
         return Ok(Err(expand_var(sh, b"PS2")));
     }
     sh.prompt.stop();
-    if !is_lua(sh) {
-        return Ok(Err(ps1(sh)));
-    }
-    let drawn = draw(sh, None)?;
-    let (text, message) = first(sh, drawn)?;
-    if let Some(message) = message {
-        // A diagnostic that can not be written has nowhere else to go.
-        drop(writeln!(io::stderr(), "{message}"));
-    }
-    // A Ctrl-C that stopped a segment.
-    trap::run_pending(sh)?;
+    let text = if is_lua(sh) {
+        let drawn = draw(sh, None)?;
+        let (text, message) = first(sh, drawn)?;
+        if let Some(message) = message {
+            // A diagnostic that can not be written has nowhere else to go.
+            drop(writeln!(io::stderr(), "{message}"));
+        }
+        // A Ctrl-C that stopped a segment.
+        trap::run_pending(sh)?;
+        text
+    } else {
+        Err(ps1(sh))
+    };
+    timings::warn(sh);
     Ok(text)
 }
 
@@ -232,6 +236,7 @@ pub(crate) fn woke(
     for command in sh.prompt.list.iter_mut().filter(ended) {
         if let Some(status) = command.status {
             command.stage = Stage::Shown;
+            sh.timings.borrow_mut().replied(&command.name, command.started.elapsed());
             let (segment, out) = (command.segment, std::mem::take(&mut command.out));
             return draw(sh, Some((segment, &out, status))).map(Some);
         }
@@ -314,6 +319,7 @@ pub(crate) fn start(sh: &mut Shell, segment: usize, argv: &[Vec<u8>]) -> io::Res
         if placed.is_err() { 126 } else { exec_external("", 0, &program) }
     })?;
     let (pid, stage) = (child.id(), Stage::Reads(read.into()));
-    sh.prompt.list.push(Command { segment, name, pid, status: None, out: Vec::new(), stage });
+    let (status, out, started) = (None, Vec::new(), Instant::now());
+    sh.prompt.list.push(Command { segment, name, pid, status, out, stage, started });
     Ok(())
 }

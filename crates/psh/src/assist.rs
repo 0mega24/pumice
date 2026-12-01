@@ -145,6 +145,8 @@ impl Host for Assist<'_> {
     }
 
     fn prompt(&self) -> &Prompt {
+        // The editor asks for it to draw it.
+        self.sh.timings.borrow_mut().drawn();
         &self.prompt
     }
 

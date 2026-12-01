@@ -3,7 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use mlua::{
     Error, FromLua, Function, HookTriggers, IntoLua, IntoLuaMulti, Lua, LuaString, MultiValue,
@@ -11,7 +11,7 @@ use mlua::{
 };
 use psh_editor::{Action, Bound, Prompt, Style, is_sgr};
 
-use crate::builtin::{compgen, plugin};
+use crate::builtin::{compgen, plugin, timings};
 use crate::exec::search;
 use crate::helper;
 use crate::history;
@@ -120,6 +120,16 @@ host.specs, host.found = {}, {}
 function host.wake() end
 host.spec = host.wake
 
+-- The place of the caller of the function that calls this, for `timings`. In a plugin that loads,
+-- its name stands for the file.
+function host.from()
+    local place = select(2, pcall(error, "", 4)):sub(1, -3)
+    if host.owner then
+        return "plugin " .. host.owner .. (place:match(":%d+$") or "")
+    end
+    return place
+end
+
 function psh.hook(event, fn)
     if not events[event] then
         error(tostring(event) .. ": no such event", 2)
@@ -127,7 +137,7 @@ function psh.hook(event, fn)
         error("a function expected", 2)
     end
     hooks[event] = hooks[event] or {}
-    table.insert(hooks[event], { fn = fn, fails = 0 })
+    table.insert(hooks[event], { fn = fn, fails = 0, id = host.stat(true, event, host.from()) })
 end
 
 -- Runs the functions of `event`. False when one gave `false`. A hook that fails 3 times in a row is
@@ -140,7 +150,12 @@ function host.fire(event, ...)
     local keep = true
     for _, hook in ipairs(hooks[event]) do
         if hook.fails < 3 then
+            -- The stub of a lazy plugin has no `id`: its time is the load.
+            local since = hook.id and host.now()
             local ok, result = pcall(hook.fn, ...)
+            if since then
+                host.ran(hook.id, since)
+            end
             if ok then
                 hook.fails = 0
                 keep = keep and result ~= false
@@ -214,6 +229,7 @@ local function add(part, commands, value)
 end
 
 function psh.prompt(spec)
+    local from = host.from()
     return check(pcall(function()
         local new, commands = { left = {}, right = {} }, {}
         for name, value in pairs(spec) do
@@ -222,6 +238,9 @@ function psh.prompt(spec)
             end
             new[name] = {}
             add(new[name], commands, value)
+            for n, segment in ipairs(new[name]) do
+                segment.id = segment.draw and host.stat(false, name .. " " .. n, from)
+            end
         end
         parts, async = new, commands
         assert(host.call("prompt"))
@@ -245,7 +264,9 @@ function host.prompt(status, ended, out, code)
         for _, part in pairs(parts) do
             for _, segment in ipairs(part) do
                 if segment.draw then
+                    local since = host.now()
                     segment.text = shown(segment.draw())
+                    host.ran(segment.id, since)
                     host.call("status", status)
                 end
             end
@@ -567,11 +588,14 @@ fn state(sh: &mut Shell) -> Result<Lua> {
     if let Some(lua) = &sh.lua {
         return Ok(lua.clone());
     }
+    let since = Instant::now();
     let lua = Lua::new();
     let host = lua.create_table()?;
+    timings::install(&lua, &host, &sh.timings)?;
     lua.load(PRELUDE).set_name("=psh").call::<()>(&host)?;
     lua.set_named_registry_value(HOST, host)?;
     sh.lua = Some(lua.clone());
+    sh.timings.borrow_mut().step("lua prelude", since);
     Ok(lua)
 }
 
@@ -586,6 +610,7 @@ pub(crate) fn watch(lua: &Lua, every: u32) -> Result<()> {
         watch(lua, 1)?;
         if let Ok(host) = lua.named_registry_value::<Table>(HOST) {
             host.raw_set("staged", Value::Nil)?;
+            host.raw_set("owner", Value::Nil)?;
         }
         let file = debug.source().short_src.unwrap_or_default().into_owned();
         let line = debug.current_line().unwrap_or(0);
@@ -688,10 +713,6 @@ fn call(
             let out = out.map_err(|err| Error::runtime(sys::error_text(&err)))?;
             lua.create_string(out)?.into_lua_multi(lua)
         }
-        "spec" => {
-            let name = text(lua, key)?;
-            SPECS.iter().find(|spec| spec.0 == name).map(|spec| spec.1).into_lua_multi(lua)
-        }
         "plugin" => {
             let (source, tag) = (String::from_lua(key, lua)?, value.to_string()?);
             let (dir, (name, lists)) = plugin::find(sh, &source, &tag).map_err(Error::runtime)?;
@@ -701,7 +722,7 @@ fn call(
             found.into_lua_multi(lua)
         }
         "loader" => lua.load(LOADER).set_name("=psh.loader").into_function()?.into_lua_multi(lua),
-        "integration" | "columns" | "jobs" | "json" => info(sh, lua, op, key),
+        "integration" | "spec" | "columns" | "jobs" | "json" => info(sh, lua, op, key),
         "program" => {
             let found = search(sh, &text(lua, key)?).is_some_and(|path| sys::is_executable(&path));
             found.into_lua_multi(lua)
@@ -728,6 +749,7 @@ fn call(
             b"ignore_dups" => (!sh.history.keep_dups).into_lua_multi(lua),
             b"ignore_space" => (!sh.history.keep_spaced).into_lua_multi(lua),
             b"ipc" => (!sh.ipc.off).into_lua_multi(lua),
+            b"timings_warn" => (!sh.timings_quiet).into_lua_multi(lua),
             name => Err(no_option(name)),
         },
         "set opt" => set_option(sh, lua, &text(lua, key)?, value),
@@ -735,14 +757,18 @@ fn call(
     }
 }
 
-/// The reads of `psh.use`, `psh.json` and the prompt of an integration: the code of an integration, the
-/// columns of the terminal, the number of jobs, and a JSON text as a table and the names of its nulls.
+/// The reads of `psh.use`, `psh.json`, a completion and the prompt of an integration: the code of an
+/// integration or of a spec, the columns of the terminal, the number of jobs, and a JSON text as a table and the names of its nulls.
 fn info(sh: &Shell, lua: &Lua, op: &str, key: Value) -> Result<MultiValue> {
     match op {
         "integration" => {
             let name = text(lua, key)?;
             let found = INTEGRATIONS.iter().find(|one| one.0.as_bytes() == name);
             found.map(|one| one.1).into_lua_multi(lua)
+        }
+        "spec" => {
+            let name = text(lua, key)?;
+            SPECS.iter().find(|spec| spec.0 == name).map(|spec| spec.1).into_lua_multi(lua)
         }
         "columns" => psh_editor::size().0.into_lua_multi(lua),
         "jobs" => sh.jobs.len().into_lua_multi(lua),
@@ -890,6 +916,7 @@ fn set_option(sh: &mut Shell, lua: &Lua, name: &[u8], value: Value) -> Result<Mu
         b"ignore_dups" => &mut sh.history.keep_dups,
         b"ignore_space" => &mut sh.history.keep_spaced,
         b"ipc" => &mut sh.ipc.off,
+        b"timings_warn" => &mut sh.timings_quiet,
         _ => return Err(no_option(name)),
     };
     let Value::Boolean(on) = value else {
