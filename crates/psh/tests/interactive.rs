@@ -1876,7 +1876,13 @@ const LIMIT_ROWS: &[Row] = &[
     (stuck!("", "psh.run('read x </dev/tty')"), STOPPED, 0),
     (stuck!("", "psh.run('sleep 30 & wait')"), STOPPED, 0),
     (stuck!("", "psh.spawn({'sleep', '30'}):call('m')"), STOPPED, 0),
-    (stuck!("", "psh.run('x=$(set -m; sleep 3 & :)')"), STOPPED, 0),
+    ("psh.hook('cd', function() psh.args.from('sleep 30')() end)", STOPPED, 0),
+    // A process outside of the group holds the pipe of a substitution: the wait for it ends too.
+    (
+        "psh.hook('cd', function() psh.run([[x=$($PSH -c 'set -m; { sleep 0.7; echo mid >/dev/tty; sleep 3; } & :')]]) end)",
+        &[("", "$ "), ("cd .\r", "mid"), ("", "took over 1 s: stopped")],
+        0,
+    ),
     // With no job control, Ctrl-C still reaches the program of a hook.
     (
         stuck!("psh.run('set +m')", "psh.run([[sh -c 'echo up >/dev/tty; exec sleep 30']])"),
