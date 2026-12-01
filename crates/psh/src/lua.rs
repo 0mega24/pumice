@@ -19,7 +19,7 @@ use crate::ipc;
 use crate::prompt;
 use crate::redir::capture;
 use crate::script::run_text;
-use crate::shell::{Exec, Flow, Key, Shell};
+use crate::shell::{Exec, Flow, Key, Shell, json_error};
 use crate::subst;
 use crate::sys;
 
@@ -233,9 +233,13 @@ fn attempt<T>(
     }))
 }
 
-/// Writes the message of an error. It has nowhere else to go when it can not be written.
+/// Writes the message of an error, or with `--json-errors` its JSON line (0012). It has nowhere else
+/// to go when it can not be written.
 fn warn(text: &str) {
-    drop(writeln!(io::stderr(), "{text}"));
+    let message = text.strip_prefix("psh: ").unwrap_or(text);
+    if !json_error("exec", (0, 0), "", 0, message) {
+        drop(writeln!(io::stderr(), "{text}"));
+    }
 }
 
 /// Runs the functions that `psh.hook` gave for `event`, with `args`. False when one answered
@@ -412,7 +416,9 @@ fn limit(lua: &Lua, host: &Table) -> Result<()> {
         watch(lua, 10_000)?;
         Value::Nil.into_lua_multi(lua)
     })?;
-    host.set("limited", limited)
+    host.set("limited", limited)?;
+    // The reports of Lua code of psh itself; the `io.stderr` of the user is the user's output.
+    host.set("warn", lua.create_function(|_, text: String| Ok(warn(&format!("psh: {text}"))))?)
 }
 
 /// Makes Ctrl-C and the end of the time of a hook stop the chunk. Looks for them after each `every`

@@ -405,6 +405,33 @@ fn json_error_lines() {
     }
 }
 
+/// With `--json-errors`, the Lua errors of `config.lua` and of a hook are JSON lines (0012), with a
+/// newline of the message inside the string. `io.stderr:write` of the user stays as written.
+#[test]
+fn lua_errors_are_json_lines() {
+    let rows = [
+        ("error('a\\nb', 0)", ":", Some("a\nb")),
+        ("psh.hook('cd', function() error('x\\ny', 0) end)", "cd /", Some("x\ny")),
+        ("io.stderr:write('raw\\n')", ":", None),
+    ];
+    for (config, script, message) in rows {
+        let dir = common::TempDir::new();
+        std::fs::create_dir_all(dir.0.join("c/pumice")).expect("folder");
+        dir.file("c/pumice/config.lua", config.as_bytes(), 0o644);
+        let mut command = Command::new(common::PSH);
+        command.args(["-i", "--json-errors", "-c", script]).env("HOME", &dir.0);
+        let got = stderr(&common::run_with(command.env("XDG_CONFIG_HOME", dir.0.join("c"))));
+        let Some(message) = message else {
+            assert_eq!(got, "raw\n", "{config}");
+            continue;
+        };
+        let line: serde_json::Value = serde_json::from_str(&got).unwrap_or_default();
+        let text = line["message"].as_str().unwrap_or_default();
+        assert!(text.ends_with(message) && line["kind"] == "exec", "{config}: {got}");
+        assert_eq!(got.lines().count(), 1, "{config}: {got}");
+    }
+}
+
 /// Rows: flags, script, stdout, status and the start of standard error (empty: none). Each row ends
 /// before its sleeps do, also when a program or its child ignores SIGTERM, and leaves no `sleep LEFT`
 /// of a group that it made.

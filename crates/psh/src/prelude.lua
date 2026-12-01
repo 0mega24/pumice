@@ -112,7 +112,7 @@ function host.done(place, ...)
     if not ok then
         result = ok == nil and "the function of psh.async at " .. place .. " took over 1 s: stopped"
             or tostring(result)
-        io.stderr:write("psh: ", result, "\n")
+        host.warn(result)
     end
 end
 
@@ -153,9 +153,9 @@ function host.fire(event, ...)
                 keep = keep and result ~= false
             else
                 hook.fails = hook.fails + 1
-                io.stderr:write("psh: ", tostring(result), "\n")
+                host.warn(tostring(result))
                 if hook.fails == 3 then
-                    io.stderr:write("psh: the ", event, " hook failed 3 times: turned off\n")
+                    host.warn("the " .. event .. " hook failed 3 times: turned off")
                 end
             end
         end

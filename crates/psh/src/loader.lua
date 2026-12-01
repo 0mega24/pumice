@@ -64,7 +64,7 @@ end
 
 local function report(message)
     if message then
-        io.stderr:write("psh: ", message, "\n")
+        host.warn(message)
     end
 end
 
