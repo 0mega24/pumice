@@ -151,3 +151,4 @@ The orchestrator adds a row after each worker job.
 | 2026-11-30 | 0081 bench baseline, dev-02 | Claude Sonnet medium | accepted: careful drift table with interleaved runs, found the one real cause and the test-harness artifact | 1 |
 | 2026-11-30 | 0082 timings, dev-02 | Claude Sonnet medium | accepted: stopped at the budget with three costed options, timed the fix from Rust when the suggested pcall broke Ctrl-C; two review fixes | 3 |
 | 2026-11-30 | 0083 async hooks, dev-01 (dev-02 down) | Claude Sonnet medium | accepted: asked at each budget step; found and fixed a fork race; extended the limit to read, wait and psh.spawn beyond the brief; the gate failed twice on mutants hidden by psh-5zi | 4 |
+| 2026-11-30 | 0084 snappy close, dev-02 | Claude Sonnet medium | accepted: measured with instruction counts and proved the cause by swapping the prelude; no code where none was needed | 1 |
