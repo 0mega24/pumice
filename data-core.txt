@@ -1,0 +1,1360 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ # a table on a terminal
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ # a table on a terminal
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ # a table on a terminal
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ # a table on a terminal
+$ cat log.json |> from jsonl
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ # a table on a terminal
+$ cat log.json |> from jsonl
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ # a table on a terminal
+$ cat log.json |> from jsonl
+ts  level  msg        code
+1   info   start
+2   error  disk full  28
+$
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ # a table on a terminal
+$ cat log.json |> from jsonl
+ts  level  msg        code
+1   info   start
+2   error  disk full  28
+$
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ # a table on a terminal
+$ cat log.json |> from jsonl
+ts  level  msg        code
+1   info   start
+2   error  disk full  28
+$ # JSON lines into a pipe, one document into a file
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ # a table on a terminal
+$ cat log.json |> from jsonl
+ts  level  msg        code
+1   info   start
+2   error  disk full  28
+$ # JSON lines into a pipe, one document into a file
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ # a table on a terminal
+$ cat log.json |> from jsonl
+ts  level  msg        code
+1   info   start
+2   error  disk full  28
+$ # JSON lines into a pipe, one document into a file
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ # a table on a terminal
+$ cat log.json |> from jsonl
+ts  level  msg        code
+1   info   start
+2   error  disk full  28
+$ # JSON lines into a pipe, one document into a file
+$ cat log.json |> from jsonl | grep error
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ # a table on a terminal
+$ cat log.json |> from jsonl
+ts  level  msg        code
+1   info   start
+2   error  disk full  28
+$ # JSON lines into a pipe, one document into a file
+$ cat log.json |> from jsonl | grep error
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ # a table on a terminal
+$ cat log.json |> from jsonl
+ts  level  msg        code
+1   info   start
+2   error  disk full  28
+$ # JSON lines into a pipe, one document into a file
+$ cat log.json |> from jsonl | grep error
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ # a table on a terminal
+$ cat log.json |> from jsonl
+ts  level  msg        code
+1   info   start
+2   error  disk full  28
+$ # JSON lines into a pipe, one document into a file
+$ cat log.json |> from jsonl | grep error
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ # a table on a terminal
+$ cat log.json |> from jsonl
+ts  level  msg        code
+1   info   start
+2   error  disk full  28
+$ # JSON lines into a pipe, one document into a file
+$ cat log.json |> from jsonl | grep error
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ cat log.json |> from jsonl |> to json >all.json; cat all.json
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ # a table on a terminal
+$ cat log.json |> from jsonl
+ts  level  msg        code
+1   info   start
+2   error  disk full  28
+$ # JSON lines into a pipe, one document into a file
+$ cat log.json |> from jsonl | grep error
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ cat log.json |> from jsonl |> to json >all.json; cat all.json
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ # a table on a terminal
+$ cat log.json |> from jsonl
+ts  level  msg        code
+1   info   start
+2   error  disk full  28
+$ # JSON lines into a pipe, one document into a file
+$ cat log.json |> from jsonl | grep error
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ cat log.json |> from jsonl |> to json >all.json; cat all.json
+[{"ts":1,"level":"info","msg":"start"},{"ts":2,"level":"error","msg":
+"disk full","code":28}]
+$
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ # a table on a terminal
+$ cat log.json |> from jsonl
+ts  level  msg        code
+1   info   start
+2   error  disk full  28
+$ # JSON lines into a pipe, one document into a file
+$ cat log.json |> from jsonl | grep error
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ cat log.json |> from jsonl |> to json >all.json; cat all.json
+[{"ts":1,"level":"info","msg":"start"},{"ts":2,"level":"error","msg":
+"disk full","code":28}]
+$
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ cat log.json
+{"ts":1,"level":"info","msg":"start"}
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ # a table on a terminal
+$ cat log.json |> from jsonl
+ts  level  msg        code
+1   info   start
+2   error  disk full  28
+$ # JSON lines into a pipe, one document into a file
+$ cat log.json |> from jsonl | grep error
+{"ts":2,"level":"error","msg":"disk full","code":28}
+$ cat log.json |> from jsonl |> to json >all.json; cat all.json
+[{"ts":1,"level":"info","msg":"start"},{"ts":2,"level":"error","msg":
+"disk full","code":28}]
+$ clear
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # bad JSON is an error with status 1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # bad JSON is an error with status 1
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # bad JSON is an error with status 1
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # bad JSON is an error with status 1
+$ echo '{oops' |> from json; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # bad JSON is an error with status 1
+$ echo '{oops' |> from json; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # bad JSON is an error with status 1
+$ echo '{oops' |> from json; echo "status $?"
+psh: line 9: from json: key must be a string at line 1 column 2
+status 1
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # bad JSON is an error with status 1
+$ echo '{oops' |> from json; echo "status $?"
+psh: line 9: from json: key must be a string at line 1 column 2
+status 1
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # bad JSON is an error with status 1
+$ echo '{oops' |> from json; echo "status $?"
+psh: line 9: from json: key must be a string at line 1 column 2
+status 1
+$ # --posix keeps the POSIX meaning: pipe, then write the file b
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # bad JSON is an error with status 1
+$ echo '{oops' |> from json; echo "status $?"
+psh: line 9: from json: key must be a string at line 1 column 2
+status 1
+$ # --posix keeps the POSIX meaning: pipe, then write the file b
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # bad JSON is an error with status 1
+$ echo '{oops' |> from json; echo "status $?"
+psh: line 9: from json: key must be a string at line 1 column 2
+status 1
+$ # --posix keeps the POSIX meaning: pipe, then write the file b
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # bad JSON is an error with status 1
+$ echo '{oops' |> from json; echo "status $?"
+psh: line 9: from json: key must be a string at line 1 column 2
+status 1
+$ # --posix keeps the POSIX meaning: pipe, then write the file b
+$ psh --posix -c 'echo hi |> b; ls b; wc -c <b'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # bad JSON is an error with status 1
+$ echo '{oops' |> from json; echo "status $?"
+psh: line 9: from json: key must be a string at line 1 column 2
+status 1
+$ # --posix keeps the POSIX meaning: pipe, then write the file b
+$ psh --posix -c 'echo hi |> b; ls b; wc -c <b'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # bad JSON is an error with status 1
+$ echo '{oops' |> from json; echo "status $?"
+psh: line 9: from json: key must be a string at line 1 column 2
+status 1
+$ # --posix keeps the POSIX meaning: pipe, then write the file b
+$ psh --posix -c 'echo hi |> b; ls b; wc -c <b'
+b
+0
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # bad JSON is an error with status 1
+$ echo '{oops' |> from json; echo "status $?"
+psh: line 9: from json: key must be a string at line 1 column 2
+status 1
+$ # --posix keeps the POSIX meaning: pipe, then write the file b
+$ psh --posix -c 'echo hi |> b; ls b; wc -c <b'
+b
+0
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # bad JSON is an error with status 1
+$ echo '{oops' |> from json; echo "status $?"
+psh: line 9: from json: key must be a string at line 1 column 2
+status 1
+$ # --posix keeps the POSIX meaning: pipe, then write the file b
+$ psh --posix -c 'echo hi |> b; ls b; wc -c <b'
+b
+0
+$ exit
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # bad JSON is an error with status 1
+$ echo '{oops' |> from json; echo "status $?"
+psh: line 9: from json: key must be a string at line 1 column 2
+status 1
+$ # --posix keeps the POSIX meaning: pipe, then write the file b
+$ psh --posix -c 'echo hi |> b; ls b; wc -c <b'
+b
+0
+$ exit
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # bad JSON is an error with status 1
+$ echo '{oops' |> from json; echo "status $?"
+psh: line 9: from json: key must be a string at line 1 column 2
+status 1
+$ # --posix keeps the POSIX meaning: pipe, then write the file b
+$ psh --posix -c 'echo hi |> b; ls b; wc -c <b'
+b
+0
+$ exit
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # bad JSON is an error with status 1
+$ echo '{oops' |> from json; echo "status $?"
+psh: line 9: from json: key must be a string at line 1 column 2
+status 1
+$ # --posix keeps the POSIX meaning: pipe, then write the file b
+$ psh --posix -c 'echo hi |> b; ls b; wc -c <b'
+b
+0
+$ exit
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
