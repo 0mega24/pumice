@@ -21,7 +21,7 @@ Show
 
 Type "env -u PS1 psh" Sleep 300ms Enter Sleep 800ms
 Type "# where reads > as a comparison, with no quotes" Enter Sleep 600ms
-Type "cat ps.txt |> from ssv |> where %CPU > 10 |> sort-by %MEM -r |> first 5" Sleep 300ms Enter Sleep 3s
+Type "cat ps.txt |> from ssv -m 1 |> where %CPU > 10 |> sort-by %MEM -r |> first 5" Sleep 300ms Enter Sleep 3s
 Type "# open reads a file by its extension" Enter Sleep 600ms
 Type "open x.csv |> select region total |> where total >= 100" Sleep 300ms Enter Sleep 2500ms
 Type "open x.csv |> length" Sleep 300ms Enter Sleep 1500ms
