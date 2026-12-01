@@ -560,7 +560,8 @@ pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Resu
     let group = group.or_else(|| deadline().map(|_| Group { id: 0, tty: None }));
     #[cfg(debug_assertions)]
     assert!(
-        std::fs::read_dir("/proc/self/task").is_ok_and(|tasks| tasks.count() == 1),
+        // No descriptor to look with (EMFILE) is no proof of a second thread.
+        std::fs::read_dir("/proc/self/task").map_or(true, |tasks| tasks.count() == 1),
         "fork with more than one thread"
     );
     #[expect(unsafe_code, reason = "fork() is unsafe in a process with more than one thread")]
