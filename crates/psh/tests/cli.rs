@@ -430,7 +430,8 @@ fn limits_end_a_run_or_a_command() {
     // `$PPID` is the parent of the script's process, and an end that is seen late is the script's.
     const PARENT: &str = "read -r _ _ _ top _ </proc/$$/stat; echo $((top - PPID))";
     const LATE: &str = "read -r _ _ _ top _ </proc/$$/stat
-        { sleep 0.5; kill -CONT $top; } >/dev/null 2>&1 & kill -STOP $top; echo done";
+        { until grep -q ') Z ' /proc/$$/stat; do sleep 0.02; done; sleep 0.5; kill -CONT $top; } >/dev/null 2>&1 &
+        kill -STOP $top; echo done";
     // After the end of the run, a trap starts programs, and `compgen -C` starts one at any time.
     const AFTER: &str = r#"trap 'trap "" TERM; sleep LEFT >/dev/null 2>&1' TERM
         sh -c 'trap "" TERM; sleep 5'"#;

@@ -1850,7 +1850,8 @@ const ASYNC_ROWS: &[Row] = &[
 ];
 
 /// The process whose ID is in `p` is gone.
-const GONE: (&str, &str) = ("sleep 0.2; kill -s 0 $(cat p) || echo $((1+1))gone\r", "2gone");
+const GONE: (&str, &str) =
+    ("x=$(cat p); until ! kill -s 0 $x; do :; done 2>/dev/null; echo $((1+1))gone\r", "2gone");
 
 /// The rows of the time limit of hooks (0046); each takes 1 s or more.
 const LIMIT_ROWS: &[Row] = &[
