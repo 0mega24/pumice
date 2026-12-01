@@ -258,7 +258,8 @@ pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
         let text = match result {
             Piped::Values(value) if terminal => {
                 let theme = color.then_some(&sh.theme);
-                table(&value, size_of(io::stdout().as_fd()).0, theme).into_bytes()
+                let table = table(&value, size_of(io::stdout().as_fd()).0, theme);
+                table.map_or_else(|| lines(&value), String::into_bytes)
             }
             other @ (Piped::Text(_) | Piped::Values(_)) => other.into_text(),
         };
@@ -867,11 +868,11 @@ fn table_cell(value: Option<&Value>) -> Cell {
 
 /// The table of `value` in `width` columns of the terminal, in the colors of `theme` or with none:
 /// the index of each row, a column for each key in the order of its first appearance, and the column
-/// `value` for what is not an object (0047).
-fn table(value: &Value, width: usize, theme: Option<&Theme>) -> String {
+/// `value` for what is not an object (0047). `None` when no table is that narrow.
+fn table(value: &Value, width: usize, theme: Option<&Theme>) -> Option<String> {
     let rows = rows(value);
     if rows.is_empty() {
-        return String::new();
+        return Some(String::new());
     }
     let header = |text, right| Cell { text, style: Some(Style::TableHeader), right };
     let widest = |cells: &[Cell]| cells.iter().map(|c| text_width(&c.text)).max().unwrap_or(0);
@@ -919,6 +920,10 @@ fn table(value: &Value, width: usize, theme: Option<&Theme>) -> String {
         *wide -= 1;
         total -= 1;
     }
+    // Not even the index and the column that says that others are missing fit.
+    if total > width {
+        return None;
+    }
     let paint = |out: &mut String, text: &str, style: Option<Style>| {
         let sgr = style.zip(theme).map_or("", |(style, theme)| style.sgr(theme));
         out.extend([sgr, text, if sgr.is_empty() { "" } else { RESET }]);
@@ -955,7 +960,7 @@ fn table(value: &Value, width: usize, theme: Option<&Theme>) -> String {
         }
     }
     rule(&mut out, ["╰", "┴", "╯"]);
-    out
+    Some(out)
 }
 
 /// `text` with its control characters as escapes, so that data can not drive the terminal.

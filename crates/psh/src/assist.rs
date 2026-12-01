@@ -240,6 +240,7 @@ impl Host for Assist<'_> {
                 }
                 TokenKind::Newline => {
                     (expect, assign, compares) = (true, false, false);
+                    join = waiting_join(line, parse.tokens.get(..n).unwrap_or_default());
                     None
                 }
                 TokenKind::Operator => {
@@ -255,7 +256,8 @@ impl Host for Assist<'_> {
                 TokenKind::IoNumber => Some(Style::Operator),
                 TokenKind::Comment => Some(Style::Comment),
                 TokenKind::Reserved => {
-                    inside = text == "[[" || inside && text != "]]";
+                    // No join stays: what a reserved word starts is no data command.
+                    (inside, join) = (text == "[[" || inside && text != "]]", "");
                     expect = matches!(
                         text,
                         "if" | "then" | "elif" | "else" | "while" | "until" | "do" | "{" | "!"
@@ -267,7 +269,7 @@ impl Host for Assist<'_> {
                     Some(Style::Variable)
                 }
                 TokenKind::CommandSubstitution if text == "$(" => {
-                    (expect, assign) = (true, false);
+                    (expect, assign, join) = (true, false, "");
                     Some(Style::Variable)
                 }
                 kind if assign => kind_style(kind),
@@ -443,16 +445,38 @@ fn is_data_command(name: &str) -> bool {
 /// operator `join` before it, and `open` also when it starts a pipeline whose first join is `|>`:
 /// the operator that ends its command, in the tokens `rest` of `line`.
 fn names_data(name: &str, join: &str, (line, rest): (&str, &[Token])) -> bool {
-    let text = |token: &Token| line.get(token.span.start..token.span.end).unwrap_or_default();
+    // The substitutions of its words that are open: what they hold ends no command of this level.
+    // Below zero, the substitution that holds the command ends it.
+    let mut depth = 0_i32;
     let ends = |token: &&Token| {
-        token.kind == TokenKind::Newline
-            || token.kind == TokenKind::Operator && !redirects(text(token))
+        let text = token_text(line, token);
+        if token.kind == TokenKind::CommandSubstitution {
+            depth += i32::from(text.ends_with('(')) - i32::from(text == ")");
+        }
+        let newline = token.kind == TokenKind::Newline;
+        let operator = token.kind == TokenKind::Operator && !redirects(text);
+        depth < 0 || depth == 0 && (newline || operator)
     };
     match join {
         "|>" => is_data_command(name),
         "|" | "|&" => false,
-        _ => name == "open" && rest.iter().find(ends).is_some_and(|end| text(end) == "|>"),
+        _ if name != "open" => false,
+        _ => rest.iter().find(ends).is_some_and(|end| token_text(line, end) == "|>"),
     }
+}
+
+/// The join that still waits for its command where a newline follows `tokens` of `line`: the last
+/// of them that says something. Else none, as the newline ends the pipeline.
+fn waiting_join<'a>(line: &'a str, tokens: &[Token]) -> &'a str {
+    use TokenKind::{Blank, Comment, LineContinuation, Newline};
+
+    let says = |t: &&Token| !matches!(t.kind, Blank | Newline | Comment | LineContinuation);
+    let last = tokens.iter().rev().find(says).map_or("", |token| token_text(line, token));
+    if matches!(last, "|" | "|&" | "|>") { last } else { "" }
+}
+
+fn token_text<'a>(line: &'a str, token: &Token) -> &'a str {
+    line.get(token.span.start..token.span.end).unwrap_or_default()
 }
 
 /// The color of a token that is not a name, an operator or a keyword.
@@ -735,6 +759,7 @@ mod tests {
     #[test]
     fn highlighting_the_data_commands() {
         use Style::{Command as C, Operator as O, Unknown as U};
+        use Style::{Comment, Keyword as K, String as S, Variable as V};
 
         let mut sh = Shell::default();
         for (posix, line, want) in [
@@ -755,6 +780,41 @@ mod tests {
             (false, "x | open |> y", &[("x", U), ("|", O), ("open", U), ("|>", O), ("y", U)]),
             (false, "x | where == 1", &[("x", U), ("|", O), ("where", U)]),
             (true, "x |> where", &[("x", U), ("|>", O), ("where", U)]),
+            // A join ends with its pipeline, also after a quoted name or a lone redirection.
+            (false, "x |> 'y'\nfrom", &[("x", U), ("|>", O), ("'y'", S), ("from", U)]),
+            (false, "x |> >f\nfrom", &[("x", U), ("|>", O), (">", O), ("from", U)]),
+            (false, "x |> #\n\nfrom", &[("x", U), ("|>", O), ("#", Comment), ("from", C)]),
+            (false, "x |> if from", &[("x", U), ("|>", O), ("if", K), ("from", U)]),
+            (
+                false,
+                "x |> 'y' $(from )",
+                &[("x", U), ("|>", O), ("'y'", S), ("$(", V), ("from", U), (")", V)],
+            ),
+            // The command of `open` goes past the substitutions of its words, and ends with its own.
+            (
+                false,
+                "open \"$(echo | y )\" <(y;y) |> length",
+                &[
+                    ("open", C),
+                    ("\"", S),
+                    ("$(", V),
+                    ("echo", C),
+                    ("|", O),
+                    ("y", U),
+                    (")", V),
+                    ("\"", S),
+                    ("<(", V),
+                    (";", O),
+                    (")", V),
+                    ("|>", O),
+                    ("length", C),
+                ],
+            ),
+            (
+                false,
+                "echo $(open f) |> y",
+                &[("echo", C), ("$(", V), ("open", U), (")", V), ("|>", O), ("y", U)],
+            ),
         ] {
             sh.options.posix = posix;
             let mut assist = Assist::new(&mut sh, Prompt::default(), false);

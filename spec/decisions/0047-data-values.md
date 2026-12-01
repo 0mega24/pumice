@@ -117,7 +117,8 @@ The table on a terminal:
   `config.lua`, so it has the default theme (0003).
 - Too wide: the widest column is cut by one terminal column, again and again, and a cut cell ends with `…`. No column
   is cut to less than 8, so short cells, as most numbers, stay whole. When the columns do not fit even so, columns are
-  dropped from the right, and a last column of `…` shows that. The index column is never cut. No cell wraps.
+  dropped from the right, and a last column of `…` shows that. The index column is never cut. No cell wraps. When not
+  even the index column and the column `…` fit, the values are written as JSON lines, as to a pipe.
 
 `from ssv`, as in nushell:
 

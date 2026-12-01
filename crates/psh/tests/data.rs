@@ -526,6 +526,18 @@ fn data_on_a_terminal() {
              │ 1 │ \\u{1b}[2J │\n\
              ╰───┴───────────╯\n",
         ),
+        // Not even the index and `…` fit in 8 columns: the values, as a pipe gets them.
+        (8, "[1]", "cat f |> from json", "1\n"),
+        (
+            9,
+            "[1]",
+            "cat f |> from json",
+            "╭───┬───╮\n\
+             │ # │ … │\n\
+             ├───┼───┤\n\
+             │ 0 │ … │\n\
+             ╰───┴───╯\n",
+        ),
         (80, "[]", "cat f |> from json", ""),
         (80, "[1]", "cat f |> from json |> to json", "[\n  1\n]\n"),
         (80, "[1,2]", "cat f |> from json |> to jsonl", "1\n2\n"),
