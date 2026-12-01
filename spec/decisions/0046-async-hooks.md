@@ -45,7 +45,8 @@ at each prompt, holds the prompt for that time. A hook that hangs holds the shel
   - the reply of a `psh.spawn` helper.
 - A program that starts during a hook gets a process group of its own, so a signal reaches all that it starts and never
   the shell. At the deadline the group gets SIGINT and SIGCONT, as a stopped program gets SIGINT only after SIGCONT.
-  500 ms later it gets SIGKILL.
+  500 ms later it gets SIGKILL, also when the program that the shell waits for ended on SIGINT and another process of
+  its group did not. The shell waits for that group until then.
 - A Ctrl-C in a hook sends the same SIGINT and SIGCONT to a group that has not the terminal.
 - A process that left the group can hold the pipe of a `$(...)`. The shell stops reading 1 s after the deadline.
 - A command of `psh.async` that still runs 1 s after its start, when a command of the prompt waits for it, is ended, and
@@ -73,8 +74,8 @@ Not part of this decision: hooks that are coroutines.
 - With no job control, and in `$(...)`, a program of a hook is not in the group that has the terminal. A program that
   reads the terminal or changes its mode stops, and runs no more until the limit ends it.
 - With job control, a program of a hook that stops stays as a stopped job.
-- The shell sends the signals while it waits. When the program that it waits for ends on SIGINT, a process of its
-  group that ignores SIGINT gets no SIGKILL and runs on. A `$(...)` waits for its output, so there it gets one.
+- The shell sends the signals while it waits for a program. A group that it does not wait for gets none: the one of a
+  job of `&`, or what a program that ended before the time was over left behind.
 - A loop of built-ins that waits for nothing delays the SIGKILL of an ended `psh.async` command.
 - A `cd` and a command on one line, `cd dir && make`, run with no wait between them. An integration that works at `cd`
   has not set its variables for the second command.
