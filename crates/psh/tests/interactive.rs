@@ -277,6 +277,8 @@ const JOB_ROWS: &[Row] = &[
         &[
             ("", "$ "),
             ("trap 'echo t' USR1; (sleep 0.2; kill -USR1 $$) & sleep 0.5; echo s$?\r", "t\r\ns0"),
+            // The same with no job control: the signal does not end the program.
+            ("set +m; (sleep 0.2; kill -USR1 $$) & sleep 0.5; echo n$?\r", "t\r\nn0"),
         ],
         0,
     ),
