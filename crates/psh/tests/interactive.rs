@@ -2414,6 +2414,7 @@ fn spawn_dir(config: &str) -> TempDir {
         ("bin/deaf", "echo >>d; exec sleep 30"),
         ("bin/quiet", "echo >>q; cat >/dev/null"),
         ("bin/gone", "exit 0"),
+        ("bin/pidgone", "echo $$ >p"),
         ("bin/stubborn", "trap '' TERM; echo $$ >>p; for i in $(seq 600); do sleep 0.05; done"),
         ("data/pumice/plugins/plug", "cat >/dev/null"),
     ];
@@ -2478,6 +2479,10 @@ const SPAWN_ROWS: &[&str] = &[
      h:call('m'); h:close()\n\
      local out = select(2, psh.run('grep SigCgt /proc/$$/status'))\n\
      psh.var.R = (tonumber(out:match('%x+%s*$'), 16) >> 12) & 1",
+    // A helper that ended while its handle is kept is reaped by the next command, not a zombie.
+    "local h = psh.spawn { 'pidgone' }\n\
+     psh.run('sleep 0.3')\n\
+     psh.var.R = select(2, psh.run('read p <p; test -e /proc/$p && printf zombie || printf reaped'))",
 ];
 
 #[test]
@@ -2492,6 +2497,7 @@ fn spawn_rows() {
         "2",
         "0",
         "1",
+        "reaped",
     ];
     for (config, want) in SPAWN_ROWS.iter().zip(wants) {
         eprintln!("row: {config:?}");

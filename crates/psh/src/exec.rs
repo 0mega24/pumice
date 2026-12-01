@@ -202,8 +202,9 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> E
             sh.reported.insert(pid, change);
             false
         }
-        _ => false,
+        sys::Waited::Interrupted | sys::Waited::NotChild => false,
     });
+    sh.helpers.reap();
     let status = result?;
     sh.status = if pipeline.negated { u8::from(status == 0) } else { status };
     trap::run_pending(sh)?;
