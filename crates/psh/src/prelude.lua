@@ -1,0 +1,280 @@
+-- Makes the table `psh`. `host.call` runs in the current entry, so a function that a chunk keeps works later.
+local host = ...
+
+-- `require` reads the folders of loaded plugins only, never the current folder or a C module.
+package.path, package.cpath = "", ""
+
+-- The caller is the level 2, because each call of `check` is a tail call.
+local function check(ok, ...)
+    if ok then
+        return ...
+    end
+    error(..., 2)
+end
+
+local function call(op)
+    return function(...)
+        return check(host.call(op, ...))
+    end
+end
+
+local function view(op)
+    return setmetatable({}, {
+        __index = function(_, name)
+            return check(host.call(op, name))
+        end,
+        __newindex = function(_, name, value)
+            return check(host.call("set " .. op, name, value))
+        end,
+        __metatable = false,
+    })
+end
+
+-- The functions that the shell calls live here: a key of `binds` is the bytes of a key, a list of
+-- `hooks` is in the order of the calls of `psh.hook`.
+local binds, hooks, busy = {}, {}, {}
+host.binds, host.hooks, host.busy = binds, hooks, busy
+local events = {
+    startup = true, prompt = true, pre_exec = true, post_exec = true, cd = true,
+    history_add = true, exit = true, not_found = true, ipc = true,
+}
+host.events = events
+
+psh = {
+    api = "0.1.0",
+    var = view("var"),
+    env = view("env"),
+    opt = view("opt"),
+    alias = call("alias"),
+    run = call("run"),
+    spawn = function(argv)
+        local ok, raw = host.call("spawn", argv)
+        if not ok then
+            error(raw, 2)
+        end
+        -- The methods give the error as text, not as an error object that has a stack trace.
+        return {
+            call = function(_, method, params) return check(raw:call(method, params)) end,
+            close = function() raw:close() end,
+        }
+    end,
+    bind = call("bind"),
+    editor = call("editor"),
+    history = { search = call("history_search"), add = call("history_add") },
+    args = {
+        from = function(command)
+            return function()
+                local found = {}
+                for line in check(host.call("output", command)):gmatch("[^\n]+") do
+                    found[#found + 1] = { line:match("^([^\t]*)\t?(.*)$") }
+                end
+                return found
+            end
+        end,
+    },
+    complete = function(command, spec)
+        -- The one for "*" is a function that gives the spec of a command that has none.
+        if type(command) ~= "string" or type(spec) ~= (command == "*" and "function" or "table") then
+            error("psh.complete: a command and a spec expected", 2)
+        end
+        host.specs[command] = spec
+    end,
+    theme = call("theme"),
+    json = call("json"),
+    abbr = function(name, text, opts)
+        return check(host.call(opts and opts.anywhere and "abbr anywhere" or "abbr", name, text))
+    end,
+}
+-- The specs of `psh.complete`, and the ones of plugins and of psh, loaded at their first use.
+host.specs, host.found = {}, {}
+function host.wake() end
+host.spec = host.wake
+
+-- The functions of `psh.async`, by the place of the call.
+local asyncs = {}
+
+function psh.async(argv, fn)
+    if type(fn) ~= "function" then
+        error("a function expected", 2)
+    end
+    local place = host.from(host.owner)
+    local ok, message = host.call("async", place, argv)
+    if not ok then
+        error(message, 2)
+    end
+    asyncs[place] = fn
+end
+
+function host.done(place, ...)
+    local fn = asyncs[place]
+    asyncs[place] = nil
+    local ok, result = host.limited(fn, ...)
+    if not ok then
+        result = ok == nil and "the function of psh.async at " .. place .. " took over 1 s: stopped"
+            or tostring(result)
+        io.stderr:write("psh: ", result, "\n")
+    end
+end
+
+function psh.hook(event, fn)
+    if not events[event] then
+        error(tostring(event) .. ": no such event", 2)
+    elseif type(fn) ~= "function" then
+        error("a function expected", 2)
+    end
+    hooks[event] = hooks[event] or {}
+    local from = host.from(host.owner)
+    local id = host.stat(true, event, from)
+    table.insert(hooks[event], { fn = fn, fails = 0, id = id, from = from })
+end
+
+-- Runs the functions of `event`. False when one gave `false`. A hook that fails 3 times in a row is
+-- turned off, and one that fires itself (a `cd` in a `cd` hook) does not run again.
+function host.fire(event, ...)
+    if busy[event] then
+        return true
+    end
+    busy[event] = true
+    local keep = true
+    for _, hook in ipairs(hooks[event]) do
+        if hook.fails < 3 then
+            -- The stub of a lazy plugin has no `id`: its time is the load.
+            local since = hook.id and host.now()
+            local run = since and event ~= "exit" and host.limited or pcall
+            local ok, result = run(hook.fn, ...)
+            if ok == nil then
+                result = "the " .. event .. " hook of " .. hook.from .. " took over 1 s: stopped"
+            end
+            if since then
+                host.ran(hook.id, since)
+            end
+            if ok then
+                hook.fails = 0
+                keep = keep and result ~= false
+            else
+                hook.fails = hook.fails + 1
+                io.stderr:write("psh: ", tostring(result), "\n")
+                if hook.fails == 3 then
+                    io.stderr:write("psh: the ", event, " hook failed 3 times: turned off\n")
+                end
+            end
+        end
+    end
+    busy[event] = nil
+    return keep
+end
+
+-- The functions stay here; the shell knows the names.
+local commands = {}
+host.commands = commands
+function host.command(name, fn, opts)
+    check(host.call("command", name, opts and opts.desc))
+    commands[name] = fn
+end
+function psh.command(name, fn, opts)
+    if host.staged and type(name) == "string" then
+        table.insert(host.staged, { name, fn, opts })
+    else
+        host.command(name, fn, opts)
+    end
+end
+function host.invoke(name, args)
+    return commands[name](args)
+end
+
+-- The parts of the prompt, each a list of segments with their text, and the async segments of all.
+local parts, async = {}, {}
+
+-- A segment has no text when its function gives none.
+local function shown(value)
+    return tostring(value or "")
+end
+
+-- Adds the segments of `value` to `part`, and the async ones to `commands` too.
+local function add(part, commands, value)
+    local kind = type(value)
+    if kind == "string" then
+        part[#part + 1] = { text = value }
+    elseif kind == "function" then
+        part[#part + 1] = { draw = value }
+    elseif kind ~= "table" then
+        error("a segment can not be a " .. kind, 0)
+    elseif value.async == nil then
+        for _, one in ipairs(value) do
+            add(part, commands, one)
+        end
+    else
+        local argv, render = value.async, value.render
+        -- A function gives the list at each prompt, from the status, the jobs and the columns.
+        local good = type(argv) == "function" or type(argv) == "table" and #argv > 0
+        for _, arg in ipairs(type(argv) == "table" and argv or {}) do
+            good = good and type(arg) == "string" and not arg:find("\0")
+        end
+        if not good then
+            error("async: a list of strings expected", 0)
+        elseif type(render) ~= "function" then
+            error("render: a function expected", 0)
+        end
+        local segment = { text = shown(value.placeholder), argv = argv, render = render }
+        part[#part + 1], commands[#commands + 1] = segment, segment
+    end
+end
+
+function psh.prompt(spec)
+    local from = host.from(host.owner)
+    return check(pcall(function()
+        local new, commands = { left = {}, right = {} }, {}
+        for name, value in pairs(spec) do
+            if name ~= "left" and name ~= "right" and name ~= "transient" then
+                error(tostring(name) .. ": no such part of the prompt", 0)
+            end
+            new[name] = {}
+            add(new[name], commands, value)
+            for n, segment in ipairs(new[name]) do
+                segment.id = segment.draw and host.stat(false, name .. " " .. n, from)
+            end
+        end
+        parts, async = new, commands
+        assert(host.call("prompt"))
+    end))
+end
+
+local function text(part)
+    local texts = {}
+    for n, segment in ipairs(part or {}) do
+        texts[n] = segment.text
+    end
+    return part and table.concat(texts)
+end
+
+-- Gives the texts of a new prompt (`ended` is 0), or of the same one after the command of the async
+-- segment `ended` wrote `out`. Each function sees `status` as `$?`.
+function host.prompt(status, ended, out, code)
+    if ended > 0 then
+        async[ended].text = shown(async[ended].render(out, code))
+    else
+        for _, part in pairs(parts) do
+            for _, segment in ipairs(part) do
+                if segment.draw then
+                    segment.text = shown(host.timed(segment.id, segment.draw))
+                    host.call("status", status)
+                end
+            end
+        end
+        -- Below 0, the commands of the async segments stay.
+        for n, segment in ipairs(ended == 0 and async or {}) do
+            local argv = segment.argv
+            if type(argv) == "function" then
+                argv = argv(status, select(2, host.call("jobs")), select(2, host.call("columns")))
+            end
+            assert(host.call("start", n, argv))
+        end
+    end
+    return text(parts.left), text(parts.right), text(parts.transient)
+end
+os.exit = call("exit")
+
+-- The descriptors are the shell's: a buffer would hold bytes past a redirection or a fork, and
+-- read bytes that belong to the next command.
+io.stdin:setvbuf("no")
+io.stdout:setvbuf("no")

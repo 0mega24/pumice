@@ -21,6 +21,10 @@ landlock = "0.4.8"
 seccompiler = "0.5.0"
 csv = { version = "1.4.0", optional = true }
 
+[build-dependencies]
+# The Lua that compiles must be the one that loads: keep this line the same as above.
+mlua = { version = "0.12.3", features = ["lua54", "vendored"] }
+
 [features]
 data = ["dep:csv", "serde_json/preserve_order"]
 
