@@ -149,3 +149,4 @@ The orchestrator adds a row after each worker job.
 | 2026-11-30 | 0079 ipc socket, dev-02 | Claude Sonnet medium | accepted: careful, found its own false caught mutants and checked them by hand; over the test aim; three review fixes | 3 |
 | 2026-11-30 | 0080 psh --ctl, dev-02 | Claude Sonnet medium | accepted: asked at each budget step, found false caught mutants and reran them alone; four review fixes | 3 |
 | 2026-11-30 | 0081 bench baseline, dev-02 | Claude Sonnet medium | accepted: careful drift table with interleaved runs, found the one real cause and the test-harness artifact | 1 |
+| 2026-11-30 | 0082 timings, dev-02 | Claude Sonnet medium | accepted: stopped at the budget with three costed options, timed the fix from Rust when the suggested pcall broke Ctrl-C; two review fixes | 3 |

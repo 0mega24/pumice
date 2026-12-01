@@ -6,11 +6,13 @@ local host = ...
 -- The plugins that loaded, and the ones that wait for a completion, by command.
 local loaded, waiting, seen = {}, {}, {}
 
--- Runs the code of `plugin`, once. Gives the messages for the user, or nil.
-local function start(plugin)
+-- Runs the code of `plugin`, once, at `trigger`. Gives the messages for the user, or nil.
+local function start(plugin, trigger)
     if plugin.started then
         return nil
     end
+    local since, owner = host.now(), host.owner
+    host.owner = plugin.name
     plugin.started, plugin.failed = true, true
     local lines, missing = {}, {}
     for _, program in ipairs(plugin.requires) do
@@ -38,7 +40,8 @@ local function start(plugin)
         end
         return assert(loadfile(file, "t"))()
     end)
-    host.staged = outer
+    host.staged, host.owner = outer, owner
+    host.took(plugin.name, trigger or "start", since)
     if ok then
         plugin.failed = nil
         package.loaded[plugin.name] = result == nil or result
@@ -67,19 +70,19 @@ end
 
 local function wait(plugin)
     local commands, hooks = host.commands, host.hooks
-    local function load()
-        report(start(plugin))
-    end
     for _, event in ipairs(plugin.events) do
         if not host.events[event] then
             return "plugin " .. plugin.name .. ": " .. event .. ": no such event"
         end
         hooks[event] = hooks[event] or {}
+        local function load()
+            report(start(plugin, "event " .. event))
+        end
         table.insert(hooks[event], 1, { fn = load, fails = 0 })
     end
     for _, name in ipairs(plugin.commands) do
         local function stub(args)
-            local message = start(plugin)
+            local message = start(plugin, "command " .. name)
             report(message or plugin.failed and "plugin " .. plugin.name .. " did not load")
             if plugin.failed then
                 return 1
@@ -101,7 +104,7 @@ end
 -- Loads the plugins that wait for a completion of `command`.
 function host.wake(command)
     for _, plugin in ipairs(waiting[command] or {}) do
-        local message = start(plugin)
+        local message = start(plugin, "completion " .. command)
         if message then
             -- The editor shows it below the line.
             error(message, 0)
@@ -120,7 +123,7 @@ function host.spec(command)
 end
 
 function host.enable(name, code)
-    report(start({ name = name, code = code, requires = {} }))
+    report(start({ name = name, code = code, requires = {} }, "psh.use"))
 end
 
 function host.load_all()

@@ -10,7 +10,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 
-use common::{PSH, Pty, TempDir, run_in, run_with, stderr, stdout};
+use common::{PSH, Pty, TempDir, check_rows, run_in, run_with, stderr, stdout};
 
 /// The text of `$HOME/env` (no file when empty); the steps, each the keys to type and a text
 /// that the terminal then shows; the exit status after Ctrl-D at the next prompt.
@@ -1563,6 +1563,135 @@ macro_rules! plugin {
     };
 }
 
+/// Prints the Lua values `$values` of the object `t` of `timings --json`.
+macro_rules! timings {
+    ($values:literal) => {
+        concat!(
+            "timings --json >j; lua 't = psh.json(io.open(\"j\"):read(\"a\")); print(",
+            $values,
+            ")'\r"
+        )
+    };
+}
+
+/// A prompt hook, at line 2, that takes 80 ms while `S` is set.
+macro_rules! slow_hook {
+    ($first:literal) => {
+        concat!(
+            $first,
+            "\npsh.hook('prompt', function() if psh.var.S then os.execute('sleep 0.08') end end)"
+        )
+    };
+}
+
+const TIMINGS_ROWS: &[Row] = &[
+    // A slow hook warns once and is the first of its part; the JSON form has the same parts.
+    (
+        slow_hook!("psh.hook('prompt', function() end)"),
+        &[
+            ("", "$ "),
+            ("S=1\r", "[5C\r\npsh: hook prompt from "),
+            ("", "config.lua:2 took "),
+            ("", " ms (timings)\r\n$ "),
+            ("echo a\r", "\r\na\r\n$ "),
+            ("unset S; timings\r", "\r\nstart\r\n"),
+            ("", "first prompt\r\n"),
+            ("", "\r\nhooks\r\n"),
+            ("", "config.lua:2\r\n"),
+            ("", "config.lua:1\r\n"),
+            (
+                timings!(
+                    "t.hooks[1].ms >= 80, t.hooks[1].event, #t.start, t.start[1].percent, #t.plugins, #t.segments, #t.runs > 3"
+                ),
+                "\r\ntrue\tprompt\t4\t100.0\t0\t0\ttrue\r\n",
+            ),
+            (
+                concat!("timings --reset; ", timings!("#t.hooks, #t.runs, #t.start")),
+                "\r\n0\t0\t4\r\n",
+            ),
+            ("timings --json x; echo s$?\r", "timings: usage"),
+            ("", "s2\r\n$ "),
+        ],
+        0,
+    ),
+    (
+        slow_hook!("psh.opt.timings_warn = false"),
+        &[
+            ("", "$ "),
+            ("S=1\r", "[5C\r\n$ "),
+            ("lua 'print(psh.opt.timings_warn)'\r", "\r\nfalse\r\n"),
+        ],
+        0,
+    ),
+    // A slow sync segment warns; an async one is timed to its reply.
+    (
+        "psh.prompt { left = { function() if psh.var.S then os.execute('sleep 0.08') end end, { async = { 'true' }, render = function() end }, '$ ' } }",
+        &[
+            ("", "$ "),
+            ("S=1\r", "psh: segment left 1 from "),
+            ("", "config.lua:1 took "),
+            ("unset S\r", "$ "),
+            (
+                timings!("t.segments[1].segment, t.segments[2].segment, t.segments[2].from"),
+                "\r\nleft 1\tasync\ttrue\r\n",
+            ),
+        ],
+        0,
+    ),
+    // Two files whose long paths end the same are two hooks.
+    (
+        "for _, d in ipairs { 'a', 'b' } do\n\
+         local dir = psh.var.HOME .. '/' .. d .. ('x'):rep(80)\n\
+         psh.run('mkdir ' .. dir .. ' && echo \"psh.hook([[cd]], print)\" >' .. dir .. '/h.lua')\n\
+         dofile(dir .. '/h.lua') end",
+        &[
+            ("", "$ "),
+            (
+                concat!("cd .; ", timings!("#t.hooks, t.hooks[1].from:match([[x/h.lua:1$]])")),
+                "\r\n2\tx/h.lua:1\r\n",
+            ),
+        ],
+        0,
+    ),
+    // A segment that fails is timed too.
+    (
+        "psh.prompt { left = function() os.execute('sleep 0.08') error('broken') end }",
+        &[
+            ("", "config.lua:1: broken\r\n"),
+            ("", "psh: segment left 1 from "),
+            (timings!("t.segments[1].segment, t.segments[1].count"), "\r\nleft 1\t1\r\n"),
+        ],
+        0,
+    ),
+    // A lazy plugin appears after its trigger, and its hook has its name.
+    (
+        plugin!(
+            "return { name = 'd', lazy = { commands = { 'hi' } } }",
+            "psh.command('hi', function() end)\npsh.hook('prompt', function() end)",
+            "psh.plugin('~/d')"
+        ),
+        &[
+            ("", "$ "),
+            (timings!("#t.plugins, #t.hooks"), "\r\n0\t0\r\n"),
+            ("hi\r", "$ "),
+            (
+                timings!(
+                    "t.plugins[1].plugin, t.plugins[1].trigger, t.plugins[1].at_ms > 0, t.hooks[1].from"
+                ),
+                "\r\nd\tcommand hi\ttrue\tplugin d:2\r\n",
+            ),
+        ],
+        0,
+    ),
+];
+
+#[test]
+fn timings_rows() {
+    run_lua_rows(TIMINGS_ROWS);
+    let script = "timings; echo $?";
+    check_rows(&[], &[(script, "1\n", 0, "timings: only in an interactive shell")]);
+}
+
 /// The rows of `psh.plugin` with a folder path.
 const PLUGIN_ROWS: &[Row] = &[
     // It loads once, after `config.lua`, also with an error in that; `require` finds its modules.
@@ -1826,6 +1955,12 @@ macro_rules! repository {
 }
 
 const PLUGIN_GIT_ROWS: &[Row] = &[
+    // `timings` lists a plugin of a git folder, loaded at the start.
+    (
+        repository!("psh.run('plugin add $U'); psh.plugin('file://' .. psh.var.HOME .. '/up')"),
+        &[("", "v2\r\n$ "), ("timings\r", "\r\nplugins\r\n"), ("", "  d "), ("", "start\r\n")],
+        0,
+    ),
     // add, list, update and remove, with the lock file. The variables of git do not change the
     // repository.
     (

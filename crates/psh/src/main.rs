@@ -100,8 +100,10 @@ struct Invocation<'a> {
 /// 3 `sh`). Gives the exit status.
 #[expect(clippy::too_many_lines, reason = "one shell from its options to its status")]
 fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
+    let began = Instant::now();
     let mut sh =
         Shell { pid: sys::pid(), name: shell_name.as_bytes().to_vec(), ..Shell::default() };
+    sh.timings.borrow_mut().began = Some(began);
     sh.options.posix = Path::new(shell_name).file_name() == Some(OsStr::new("sh"));
     let inv = match parse_options(args, &mut sh) {
         Ok(inv) => inv,

@@ -1,6 +1,7 @@
 //! Shell state, control flow and diagnostics.
 
 use std::borrow::Cow;
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ffi::{CString, OsStr};
 use std::fmt::{self, Display, Formatter};
@@ -18,6 +19,7 @@ use serde_json::json;
 
 use crate::arith;
 use crate::builtin::compgen::Completions;
+use crate::builtin::timings::Timings;
 use crate::helper::Live;
 use crate::history::History;
 use crate::ipc::Ipc;
@@ -188,6 +190,12 @@ pub(crate) struct Shell {
 
     /// The control socket of an interactive shell.
     pub(crate) ipc: Ipc,
+
+    /// What `timings` prints. The Lua state records into it too.
+    pub(crate) timings: Rc<RefCell<Timings>>,
+
+    /// `psh.opt.timings_warn` is off.
+    pub(crate) timings_quiet: bool,
 }
 
 /// The name and the file of an entry of [`Shell::calls`].
