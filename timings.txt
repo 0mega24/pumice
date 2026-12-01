@@ -1,0 +1,1159 @@
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY> timings
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY> timings
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY> timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+      0.13      7.60  zoxide        psh.use
+      0.12      8.67  timer         event prompt
+hooks
+segments
+        ms  total_ms     count  segment       from
+      7.12     13.80         2  async         starship
+READY>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY> timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+      0.13      7.60  zoxide        psh.use
+      0.12      8.67  timer         event prompt
+hooks
+segments
+        ms  total_ms     count  segment       from
+      7.12     13.80         2  async         starship
+READY>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY> timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+      0.13      7.60  zoxide        psh.use
+      0.12      8.67  timer         event prompt
+hooks
+segments
+        ms  total_ms     count  segment       from
+      7.12     13.80         2  async         starship
+READY> cd /tmp
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY> timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+      0.13      7.60  zoxide        psh.use
+      0.12      8.67  timer         event prompt
+hooks
+segments
+        ms  total_ms     count  segment       from
+      7.12     13.80         2  async         starship
+READY> cd /tmp
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY> timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+      0.13      7.60  zoxide        psh.use
+      0.12      8.67  timer         event prompt
+hooks
+segments
+        ms  total_ms     count  segment       from
+      7.12     13.80         2  async         starship
+READY> cd /tmp
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY> timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+      0.13      7.60  zoxide        psh.use
+      0.12      8.67  timer         event prompt
+hooks
+segments
+        ms  total_ms     count  segment       from
+      7.12     13.80         2  async         starship
+READY> cd /tmp
+psh: hook cd from /tmp/tmp.cZqZe0l57L/config/pumice/config.lua:424 took 87.99 ms (timings)
+READY>
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY> timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+      0.13      7.60  zoxide        psh.use
+      0.12      8.67  timer         event prompt
+hooks
+segments
+        ms  total_ms     count  segment       from
+      7.12     13.80         2  async         starship
+READY> cd /tmp
+psh: hook cd from /tmp/tmp.cZqZe0l57L/config/pumice/config.lua:424 took 87.99 ms (timings)
+READY> cd "$HOME"
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY> timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+      0.13      7.60  zoxide        psh.use
+      0.12      8.67  timer         event prompt
+hooks
+segments
+        ms  total_ms     count  segment       from
+      7.12     13.80         2  async         starship
+READY> cd /tmp
+psh: hook cd from /tmp/tmp.cZqZe0l57L/config/pumice/config.lua:424 took 87.99 ms (timings)
+READY> cd "$HOME"
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY> timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+      0.13      7.60  zoxide        psh.use
+      0.12      8.67  timer         event prompt
+hooks
+segments
+        ms  total_ms     count  segment       from
+      7.12     13.80         2  async         starship
+READY> cd /tmp
+psh: hook cd from /tmp/tmp.cZqZe0l57L/config/pumice/config.lua:424 took 87.99 ms (timings)
+READY> cd "$HOME"
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY> timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+      0.13      7.60  zoxide        psh.use
+      0.12      8.67  timer         event prompt
+hooks
+segments
+        ms  total_ms     count  segment       from
+      7.12     13.80         2  async         starship
+READY> cd /tmp
+psh: hook cd from /tmp/tmp.cZqZe0l57L/config/pumice/config.lua:424 took 87.99 ms (timings)
+READY> cd "$HOME"
+READY>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY> timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+      0.13      7.60  zoxide        psh.use
+      0.12      8.67  timer         event prompt
+hooks
+segments
+        ms  total_ms     count  segment       from
+      7.12     13.80         2  async         starship
+READY> cd /tmp
+psh: hook cd from /tmp/tmp.cZqZe0l57L/config/pumice/config.lua:424 took 87.99 ms (timings)
+READY> cd "$HOME"
+READY> mark; timings
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY> timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+      0.13      7.60  zoxide        psh.use
+      0.12      8.67  timer         event prompt
+hooks
+segments
+        ms  total_ms     count  segment       from
+      7.12     13.80         2  async         starship
+READY> cd /tmp
+psh: hook cd from /tmp/tmp.cZqZe0l57L/config/pumice/config.lua:424 took 87.99 ms (timings)
+READY> cd "$HOME"
+READY> mark; timings
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY> timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+      0.13      7.60  zoxide        psh.use
+      0.12      8.67  timer         event prompt
+hooks
+segments
+        ms  total_ms     count  segment       from
+      7.12     13.80         2  async         starship
+READY> cd /tmp
+psh: hook cd from /tmp/tmp.cZqZe0l57L/config/pumice/config.lua:424 took 87.99 ms (timings)
+READY> cd "$HOME"
+READY> mark; timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.39   6352.15  venv          event cd
+      0.33  11130.99  marks         command mark
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY> timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+      0.13      7.60  zoxide        psh.use
+      0.12      8.67  timer         event prompt
+hooks
+segments
+        ms  total_ms     count  segment       from
+      7.12     13.80         2  async         starship
+READY> cd /tmp
+psh: hook cd from /tmp/tmp.cZqZe0l57L/config/pumice/config.lua:424 took 87.99 ms (timings)
+READY> cd "$HOME"
+READY> mark; timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.39   6352.15  venv          event cd
+      0.33  11130.99  marks         command mark
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY> timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+      0.13      7.60  zoxide        psh.use
+      0.12      8.67  timer         event prompt
+hooks
+segments
+        ms  total_ms     count  segment       from
+      7.12     13.80         2  async         starship
+READY> cd /tmp
+psh: hook cd from /tmp/tmp.cZqZe0l57L/config/pumice/config.lua:424 took 87.99 ms (timings)
+READY> cd "$HOME"
+READY> mark; timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.39   6352.15  venv          event cd
+      0.33  11130.99  marks         command mark
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY> timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+      0.13      7.60  zoxide        psh.use
+      0.12      8.67  timer         event prompt
+hooks
+segments
+        ms  total_ms     count  segment       from
+      7.12     13.80         2  async         starship
+READY> cd /tmp
+psh: hook cd from /tmp/tmp.cZqZe0l57L/config/pumice/config.lua:424 took 87.99 ms (timings)
+READY> cd "$HOME"
+READY> mark; timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.39   6352.15  venv          event cd
+      0.33  11130.99  marks         command mark
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY> timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+      0.13      7.60  zoxide        psh.use
+      0.12      8.67  timer         event prompt
+hooks
+segments
+        ms  total_ms     count  segment       from
+      7.12     13.80         2  async         starship
+READY> cd /tmp
+psh: hook cd from /tmp/tmp.cZqZe0l57L/config/pumice/config.lua:424 took 87.99 ms (timings)
+READY> cd "$HOME"
+READY> mark; timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.39   6352.15  venv          event cd
+      0.33  11130.99  marks         command mark
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+────────────────────────────────────────────────────────────────────────────────
+\[\]> \[\]env -u PS1 psh
+READY> timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+      0.13      7.60  zoxide        psh.use
+      0.12      8.67  timer         event prompt
+hooks
+segments
+        ms  total_ms     count  segment       from
+      7.12     13.80         2  async         starship
+READY> cd /tmp
+psh: hook cd from /tmp/tmp.cZqZe0l57L/config/pumice/config.lua:424 took 87.99 ms (timings)
+READY> cd "$HOME"
+READY> mark; timings
+start
+        ms   percent  step
+     26.93    100.00  first prompt
+      5.21     19.33  config.lua
+      1.08      4.02  lua prelude
+      0.79      2.95  .pshrc
+plugins
+        ms     at_ms  plugin        trigger
+      0.39   6352.15  venv          event cd
+      0.33  11130.99  marks         command mark
+      0.23      7.25  starship      psh.use
+      0.16      7.89  fzf           psh.use
+────────────────────────────────────────────────────────────────────────────────
