@@ -1820,6 +1820,8 @@ const LIMIT_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // A `trap` in a hook does not take the signal of the limit: its default action ends the shell.
+    (stuck!("", "psh.run('trap - ALRM') while true do end"), STOPPED, 0),
     // No timer is left in a program that replaces the shell.
     (
         stuck!("", "psh.run('exec sh -c \"sleep 1.3; echo alive >/dev/tty\"')"),
