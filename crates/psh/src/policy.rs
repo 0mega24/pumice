@@ -548,10 +548,45 @@ fn real(path: &Path) -> Option<PathBuf> {
     }
 }
 
+/// Refuses a listed `path` that has a link in it which a user can change, so that the rule opens
+/// what the profile means (0013). A link that `root` owns, in a folder that `root` owns and that
+/// no one else can write, is followed: `/bin` is one on many systems. A part that does not exist
+/// ends the walk.
+fn fixed(path: &Path, root: u32) -> Result<(), String> {
+    let mut todo: Vec<_> = path.components().rev().map(|part| part.as_os_str().to_owned()).collect();
+    let (mut at, mut links) = (PathBuf::new(), 0);
+    while let Some(part) = todo.pop() {
+        let next = at.join(&part);
+        let meta = match fs::symlink_metadata(&next) {
+            Ok(meta) => meta,
+            Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(err) => return Err(sys::error_text(&err)),
+        };
+        if !meta.is_symlink() {
+            at = next;
+            continue;
+        }
+        let folder = fs::metadata(&at).map_err(|err| sys::error_text(&err))?;
+        links += 1;
+        if meta.uid() != root || folder.uid() != root || folder.mode() & 0o022 != 0 || links > 40 {
+            return Err("a symbolic link".to_owned());
+        }
+        let target = fs::read_link(&next).map_err(|err| sys::error_text(&err))?;
+        if target.is_absolute() {
+            at = PathBuf::new();
+        }
+        todo.extend(target.components().rev().map(|part| part.as_os_str().to_owned()));
+    }
+    Ok(())
+}
+
 impl Profile {
     /// Puts the layers on the process, each before the one that would forbid it: Landlock
     /// forbids a mount, and the filter forbids `unshare`. The error is the reason of the refusal.
     fn confine(&self) -> Result<(), String> {
+        for path in self.read.iter().chain(&self.write) {
+            fixed(path, 0).map_err(|why| format!("{}: {why}", path.display()))?;
+        }
         self.isolate()?;
         // A call that fails on a kernel with Landlock refuses the start at each level.
         if !matches!(self.landlock, Landlock::Off)

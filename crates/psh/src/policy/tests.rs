@@ -1,4 +1,5 @@
 use super::*;
+use std::os::unix::fs::PermissionsExt as _;
 
 // A file that root owns can not be made by a test.
 #[test]
@@ -82,4 +83,26 @@ fn the_filter_reads_the_numbers_and_the_arguments() {
     for (call, args, want) in rows {
         assert_eq!(action(call, args), want, "call {call} {args:x?}");
     }
+}
+
+// A test can not make a link that root owns, so the owner that counts as root is the user's.
+#[test]
+fn a_listed_path_follows_only_links_of_root_in_folders_of_root() {
+    let dir = std::env::temp_dir().join(format!("psh-fixed-{}", std::process::id()));
+    fs::create_dir_all(dir.join("real")).expect("folders");
+    std::os::unix::fs::symlink("real", dir.join("link")).expect("link");
+    let me = fs::metadata(&dir).expect("metadata").uid();
+    let rows = [
+        (dir.join("real"), me, true),
+        (dir.join("link/x"), me, true),
+        (dir.join("link"), me + 1, false),
+    ];
+    for (path, root, want) in rows {
+        assert_eq!(fixed(&path, root).is_ok(), want, "{path:?} {root}");
+    }
+    let mut mode = fs::metadata(&dir).expect("metadata").permissions();
+    mode.set_mode(0o777);
+    fs::set_permissions(&dir, mode).expect("mode");
+    assert!(fixed(&dir.join("link"), me).is_err(), "a folder that others write");
+    fs::remove_dir_all(&dir).expect("remove");
 }

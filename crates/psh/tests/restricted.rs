@@ -59,6 +59,12 @@ const LAYERS: &str = "$ c=\"match={},env={set={PATH='$PATH',PSH_TEST_POLICY_ROOT
     profile.tmp={$c,layers={$o,seccomp='off',net=true}}\n\
     profile.filter={$c,layers={$o,net=true,tmp='shared'}}\nprofile.all={$c}\" >restricted.toml";
 
+/// `a` lists a link, `b` a link in a folder, `c` a plain folder; all have Landlock off.
+#[cfg(debug_assertions)]
+const LINK: &str = "$ mkdir r d; ln -s r l; ln -s ../r d/l; for p in a:l b:d/l c:r; do \
+    printf \"profile.${p%%:*}={match={},paths={read=['$PWD/${p#*:}']},layers={landlock='off',$OPEN},\
+    commands=[{path='$(command -v cat)',args=['*']}]}\\n\"; done >restricted.toml";
+
 /// Makes the folder of a row, which is `HOME` and the policy root. `files` is the text of
 /// `restricted.toml`, empty for `BOTH`, or after `$ ` the `sh` commands that change the folder.
 fn folder(files: &str) -> TempDir {
@@ -286,6 +292,10 @@ fn policy() {
         ("profile.a.match.user='x'", "rpsh -c :", 1, "not a list"),
         ("profile.a.env.set.A=1", "rpsh -c :", 1, "not a string"),
         ("profile.a.paths.read=['x']", "rpsh -c :", 1, "not an absolute path"),
+        // A link that the user can change must not choose what a listed path opens.
+        (LINK, "rpsh -c :", 1, "/l: a symbolic link"),
+        (LINK, "rpsh-b -c :", 1, "/d/l: a symbolic link"),
+        (LINK, "rpsh-c -c :", 0, ""),
         ("profile.a.layers.landlock='on'", "rpsh -c :", 1, "not off, best-effort or required"),
         ("profile.a.layers.tmp='on'", "rpsh -c :", 1, "not private or shared"),
         ("profile.a.layers.seccomp='strict'", "rpsh -c :", 1, "line 1: unknown seccomp list"),
