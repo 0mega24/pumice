@@ -3193,8 +3193,8 @@ fn highlight_suggestion_and_completion() {
     assert_eq!(pty.finish(), 0);
 }
 
-/// psh-2vz: keys typed before the first prompt (during the terminal query and the startup) are
-/// drawn at once, with the menu of a Tab. Not seen in a pty or tmux; the vhs case stays open.
+/// Keys typed before the first prompt (during the terminal query and the startup) are drawn, with
+/// the menu of a Tab.
 #[test]
 fn keys_typed_at_startup_are_drawn() {
     let dir = TempDir::new();
