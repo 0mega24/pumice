@@ -5,7 +5,7 @@ mod tests;
 
 use std::borrow::Cow;
 use std::cmp::Ordering;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::io::{self, Read, Write};
 use std::os::fd::AsFd;
@@ -15,6 +15,7 @@ use std::path::Path;
 use psh_editor::{RESET, Style, Theme, push_fit, size_of, text_width};
 use psh_syntax::{Command, Join, Pipeline, SimpleItem, Word, WordPart};
 use rusqlite::Error::InvalidColumnType;
+use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::limits::Limit;
 use rusqlite::types::{Type, Value as SqlValue, ValueRef};
 use rusqlite::{Connection, params_from_iter};
@@ -379,10 +380,25 @@ fn query(name: &str, operands: &[&str], input: Piped) -> Result<Value, Failure> 
         }
         ("length", []) => Ok(Value::from(rows(&values()?).len())),
         ("sql", &[statement]) => {
-            sql(statement, rows(&values()?)).map_err(|err| failed(err.to_string()))
+            let value = values()?;
+            let rows = rows(&value);
+            distinct(&columns(rows)).map_err(failed)?;
+            sql(statement, rows).map_err(|err| failed(err.to_string()))
         }
         _ => Err(usage(name)),
     }
+}
+
+/// An error for two columns whose names SQLite takes as one: they differ only in ASCII case. The
+/// column `value` of the cells that are not objects and a key `value` are the same name.
+fn distinct(columns: &[Option<&str>]) -> Result<(), String> {
+    let mut seen = HashMap::new();
+    for name in columns.iter().map(|key| key.unwrap_or("value")) {
+        if let Some(first) = seen.insert(name.to_ascii_lowercase(), name) {
+            return Err(format!("columns \"{first}\" and \"{name}\" differ only in case"));
+        }
+    }
+    Ok(())
 }
 
 /// The result of the read-only `statement` on the table `it` that holds `rows` (0050).
@@ -390,6 +406,8 @@ fn sql(statement: &str, rows: &[Value]) -> rusqlite::Result<Value> {
     let mut db = Connection::open_in_memory()?;
     // `ATTACH` counts as read-only, but it opens a file.
     db.set_limit(Limit::SQLITE_LIMIT_ATTACHED, 0)?;
+    // A big sort must not write a temp file.
+    db.pragma_update(None, "temp_store", "MEMORY")?;
     let columns = columns(rows);
     if !columns.is_empty() {
         let names: Vec<_> =
@@ -406,6 +424,17 @@ fn sql(statement: &str, rows: &[Value]) -> rusqlite::Result<Value> {
         drop(insert);
         tx.commit()?;
     }
+    // A pragma runs while SQLite prepares it, and some change the state of the process.
+    db.authorizer(Some(|ctx: AuthContext<'_>| {
+        let allowed = matches!(
+            ctx.action,
+            AuthAction::Select
+                | AuthAction::Read { .. }
+                | AuthAction::Function { .. }
+                | AuthAction::Recursive
+        );
+        if allowed { Authorization::Allow } else { Authorization::Deny }
+    }))?;
     let mut query = db.prepare(statement)?;
     if !query.readonly() {
         return Err(rusqlite::Error::InvalidQuery);

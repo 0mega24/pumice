@@ -417,6 +417,27 @@ fn data_rows() {
         ),
         (r#"echo '[{"a":1}]' |> from json |> sql "select x'00' as b""#, "", 1, "name: b"),
         (r#"echo '[{"a":1}]' |> from json |> sql "sel 1" |> cat"#, "", 0, "sql: "),
+        // `sql`: a pragma is refused at prepare, also after a first statement, and changes nothing.
+        (
+            r#"j='[{"a":1}]'; for p in 'pragma hard_heap_limit=1' 'select 1; pragma hard_heap_limit=1' 'pragma temp_store_directory=\"/x\"'; do echo "$j" |> from json |> sql "$p"; done; echo "$j" |> from json |> sql "select a from it""#,
+            "{\"a\":1}\n",
+            0,
+            "sql: ",
+        ),
+        // `sql` takes a tail of comments; it refuses names that differ only in case.
+        (r#"echo '[{"a":1}]' |> from json |> sql "select 1 as x; -- c""#, "{\"x\":1}\n", 0, ""),
+        (
+            r#"echo '[{"A":1,"a":2}]' |> from json |> sql "select 1""#,
+            "",
+            1,
+            "sql: columns \"A\" and \"a\" differ only in case",
+        ),
+        (
+            r#"echo '[{"value":1},2]' |> from json |> sql "select 1""#,
+            "",
+            1,
+            "sql: columns \"value\" and \"value\" differ only in case",
+        ),
         (r"echo 1 |> from json |> sql", "", 2, "sql: usage: sql statement"),
         (r"echo 1 |> from json |> sql a b", "", 2, "sql: usage: sql statement"),
     ];
