@@ -558,9 +558,15 @@ pub(crate) struct Group {
 pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Result<Child> {
     // In a hook each child leads a group, so that the signals of the stop reach all that it starts.
     let group = group.or_else(|| deadline().map(|_| Group { id: 0, tty: None }));
+    #[cfg(debug_assertions)]
+    assert!(
+        std::fs::read_dir("/proc/self/task").is_ok_and(|tasks| tasks.count() == 1),
+        "fork with more than one thread"
+    );
     #[expect(unsafe_code, reason = "fork() is unsafe in a process with more than one thread")]
-    // SAFETY: the shell has one thread, so the child gets a consistent copy of all memory and
-    // locks.
+    // SAFETY: the shell has one thread (the IPC client has more, and never forks), so the child
+    // gets a consistent copy of all memory and locks. The child allocates: it applies the
+    // redirections, runs the interpreter and writes messages. That is sound only with one thread.
     match unsafe { fork() }.map_err(io::Error::from)? {
         ForkResult::Parent { child } => {
             // Both sides set the group, so that it exists before the child runs a program and
