@@ -416,7 +416,7 @@ fn data_rows() {
             "sql: ",
         ),
         (r#"echo '[{"a":1}]' |> from json |> sql "select x'00' as b""#, "", 1, "name: b"),
-        (r#"echo '[{"a":1}]' |> from json |> sql "selec 1" |> cat"#, "", 0, "sql: "),
+        (r#"echo '[{"a":1}]' |> from json |> sql "sel 1" |> cat"#, "", 0, "sql: "),
         (r"echo 1 |> from json |> sql", "", 2, "sql: usage: sql statement"),
         (r"echo 1 |> from json |> sql a b", "", 2, "sql: usage: sql statement"),
     ];
