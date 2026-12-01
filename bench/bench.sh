@@ -2,10 +2,11 @@
 # The measures of 0017. Run from the repo root in the dev shell, after `cargo build --release`.
 #   bench/bench.sh run    hyperfine runs psh next to dash, bash and zsh and writes target/bench/*.json
 #                         and summary.json, and the redraw test runs in release; prints a table.
-#   bench/bench.sh check  fails when prompt_ms, first_prompt_ms or redraw_ms of summary.json is more than
-#                         20% (and 0.2 ms, the noise of a run) over bench/baseline.json, or over its
-#                         budget (100 ms, 100 ms, 16 ms); and when psh with its config reaches its first
-#                         prompt slower than zsh with its (plus 0.2 ms).
+#   bench/bench.sh check  fails when prompt_ms, first_prompt_ms, first_prompt_heavy_ms or redraw_ms of
+#                         summary.json is more than 20% (and 0.2 ms, the noise of a run) over
+#                         bench/baseline.json, or over its budget (100 ms, 100 ms, 100 ms, 16 ms); and
+#                         when psh with its config reaches its first prompt slower than zsh with its
+#                         (plus 0.2 ms).
 # Run it in the bench dev shell (`make bench`): it has zsh, fish and the tools of bench/configs.
 # The baseline holds the numbers of one machine (dev-02): to record it, copy target/bench/summary.json
 # to bench/baseline.json there.
@@ -42,8 +43,10 @@ run() {
     jq -n --argjson start "$(mean start)" --argjson lines "$(mean lines)" \
         --argjson prompt "$(cat "$work/prompt")" --argjson redraw "$(cat "$work/redraw")" \
         --argjson fp "$(first psh)" --argjson fz "$(first zsh)" --argjson ff "$(first fish)" \
+        --argjson fh "$(first "psh heavy")" \
         '{c_true_ms: $start, script_ms: $lines, prompt_ms: $prompt, redraw_ms: $redraw,
-          first_prompt_ms: $fp, first_prompt_zsh_ms: $fz, first_prompt_fish_ms: $ff}' > "$out/summary.json"
+          first_prompt_ms: $fp, first_prompt_heavy_ms: $fh, first_prompt_zsh_ms: $fz,
+          first_prompt_fish_ms: $ff}' > "$out/summary.json"
     printf '| measure | shell | mean ms | sd ms |\n|---|---|---:|---:|\n'
     for g in start lines; do
         jq -r --arg g "$g" '.results[] | "| \($g) | \(.name) | \(.summary.time_wall_clock.mean * 100000 | round / 100) | \(.summary.time_wall_clock.stddev * 100000 | round / 100) |"' "$out/$g.json"
@@ -54,7 +57,7 @@ run() {
 
 check() {
     fail=0
-    for entry in prompt_ms:100 first_prompt_ms:100 redraw_ms:16; do
+    for entry in prompt_ms:100 first_prompt_ms:100 first_prompt_heavy_ms:100 redraw_ms:16; do
         key=${entry%:*}
         budget=${entry#*:}
         now=$(jq ".$key" "$out/summary.json")

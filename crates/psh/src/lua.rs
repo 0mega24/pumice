@@ -271,8 +271,11 @@ io.stdout:setvbuf("no")
 /// Makes the function that completes with the specs, at the first use.
 const COMPLETE: &str = include_str!("complete.lua");
 
-/// Loads the plugins of `psh.plugin`.
+/// `psh.plugin` and `psh.use`.
 const PLUGIN: &str = include_str!("plugin.lua");
+
+/// Loads the plugins and integrations, compiled at the first one.
+const LOADER: &str = include_str!("loader.lua");
 
 /// The integrations of `psh.use` (0016): the name, which is also the program (not for `command-not-found`), and the code.
 const INTEGRATIONS: [(&str, &str); 8] = [
@@ -697,6 +700,7 @@ fn call(
             found.set("name", name)?;
             found.into_lua_multi(lua)
         }
+        "loader" => lua.load(LOADER).set_name("=psh.loader").into_function()?.into_lua_multi(lua),
         "integration" | "columns" | "jobs" | "json" => info(sh, lua, op, key),
         "program" => {
             let found = search(sh, &text(lua, key)?).is_some_and(|path| sys::is_executable(&path));

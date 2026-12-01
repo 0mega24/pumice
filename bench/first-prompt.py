@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Time from the start of an interactive shell to its first drawn prompt, in a pseudo-terminal.
 
-usage: first-prompt.py RUNS PSH   prints `shell<TAB>mean ms<TAB>sd ms` for psh, zsh and fish, and for psh and
-zsh with only starship (`psh+starship`, `zsh+starship`).
+usage: first-prompt.py RUNS PSH   prints `shell<TAB>mean ms<TAB>sd ms` for psh, zsh and fish, for psh and
+zsh with only starship (`psh+starship`, `zsh+starship`), and for psh with many plugins (`psh heavy`).
 Each shell runs with its reference config (bench/configs) in a scratch HOME. The prompt of every
 config ends in `READY> `: that text on the terminal stops the clock. A first, unmeasured run lets
 the shell write its caches (the zsh completion dump), as a daily shell has them.
@@ -29,16 +29,40 @@ def setup(name, home):
             return [PSH], env, b"\x1b[?0u"
         put("zshrc-starship", f"{home}/.zshrc")
         return ["zsh", "-i"], {**env, "ZDOTDIR": home}, b""
-    if name == "psh":
+    if name in ("psh", "psh heavy"):
         put("config.lua", f"{home}/config/pumice/config.lua")
         put("pshrc", f"{home}/.pshrc")
+        env = {"XDG_CONFIG_HOME": f"{home}/config", "XDG_DATA_HOME": f"{home}/data"}
+        if name == "psh heavy":
+            put("starship.toml", f"{home}/starship.toml")
+            env["STARSHIP_CONFIG"] = f"{home}/starship.toml"
+            with open(os.path.join(CONFIGS, "config-heavy.lua")) as heavy:
+                with open(f"{home}/config/pumice/config.lua", "a") as config:
+                    config.write(heavy.read())
+            if not os.path.exists(f"{home}/src"):
+                install_plugins(home, env)
         # The answer of a terminal that has the kitty keyboard protocol, so psh does not wait for it.
-        return [PSH], {"XDG_CONFIG_HOME": f"{home}/config", "XDG_DATA_HOME": f"{home}/data"}, b"\x1b[?0u"
+        return [PSH], env, b"\x1b[?0u"
     if name == "zsh":
         put("zshrc", f"{home}/.zshrc")
         return ["zsh", "-i"], {"ZDOTDIR": home}, b""
     put("config.fish", f"{home}/config/fish/config.fish")
     return ["fish", "-i"], {"XDG_CONFIG_HOME": f"{home}/config", "XDG_DATA_HOME": f"{home}/data"}, b""
+
+
+def install_plugins(home, env):
+    """Makes a git repository of each plugin in configs/plugins and installs it with `plugin add`."""
+    env = {**os.environ, **env, "HOME": home, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1"}
+    git = ["git", "-c", "user.name=bench", "-c", "user.email=bench@example.invalid"]
+    for name in sorted(os.listdir(os.path.join(CONFIGS, "plugins"))):
+        repo = f"{home}/src/{name}"
+        shutil.copytree(os.path.join(CONFIGS, "plugins", name), repo)
+        for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "bench"]):
+            subprocess.run([*git, "-C", repo, *args], env=env, check=True)
+        add = [PSH, "-c", 'plugin add "file://$1"', "psh", repo]
+        added = subprocess.run(add, env=env, capture_output=True, text=True)
+        if added.returncode:
+            sys.exit(f"plugin add {name}: {added.stderr}")
 
 
 def once(name, home):
@@ -73,6 +97,9 @@ def once(name, home):
     os.killpg(child.pid, signal.SIGKILL)
     child.wait()
     os.close(master)
+    # A config that fails still draws a prompt, and is faster than one that works.
+    if name.startswith("psh") and b"psh: " in seen:
+        sys.exit(f"{name}: an error before its prompt; output: {seen[-400:]!r}")
     return elapsed
 
 
@@ -81,7 +108,7 @@ def main():
     runs, PSH = int(sys.argv[1]), sys.argv[2]
     root = tempfile.mkdtemp(prefix="first-prompt.", dir=os.environ.get("TMPDIR", "/tmp"))
     try:
-        for name in ("psh", "zsh", "fish", "psh+starship", "zsh+starship"):
+        for name in ("psh", "zsh", "fish", "psh+starship", "zsh+starship", "psh heavy"):
             home = f"{root}/{name}"
             os.makedirs(home)
             once(name, home)

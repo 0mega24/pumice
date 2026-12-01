@@ -2284,6 +2284,15 @@ const INTEGRATION_ROWS: &[(&str, &[(&str, &str)])] = &[
         &[("", "S[prompt --status=0")],
     ),
     ("psh.use('nope')", &[("", "config.lua:1: nope: no such integration\r\n$ ")]),
+    // The first integration of a shell can come after its start.
+    (
+        "",
+        &[
+            ("lua \"psh.use('command-not-found')\"\r", "$ "),
+            ("pkgthing\r", "not found\r\npkgthing is in extra/foo-pkg\r\n$ "),
+            ("true\r", "\r\n$ "),
+        ],
+    ),
 ];
 
 #[test]
