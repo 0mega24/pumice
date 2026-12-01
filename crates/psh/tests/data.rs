@@ -628,6 +628,14 @@ fn data_on_a_terminal() {
              [\n  \"\\u007f\\u009b\\u001b\"\n]\n\
              \"\u{7f}\u{9b}\\u001b\"\n",
         ),
+        // CSV and TSV for a terminal have the controls as escapes; a pipe gets the bytes.
+        (
+            80,
+            r#"["\u007f\u001b"]"#,
+            "cat f |> from json |> to csv; cat f |> from json |> to tsv; \
+             cat f |> from json |> to csv | cat",
+            "value\n\\u{7f}\\u{1b}\nvalue\n\\u{7f}\\u{1b}\nvalue\n\u{7f}\u{1b}\n",
+        ),
         (80, "[]", "cat f |> from json", ""),
         (80, "[1]", "cat f |> from json |> to json", "[\n  1\n]\n"),
         (80, "[1,2]", "cat f |> from json |> to jsonl", "1\n2\n"),

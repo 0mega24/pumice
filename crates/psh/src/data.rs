@@ -362,8 +362,8 @@ fn convert(words: &[&str], input: Piped, terminal: bool) -> Result<Piped, String
             input.into_values().and_then(|value| {
                 let text = match *format {
                     "jsonl" => lines(&value),
-                    "csv" => to_csv(&value)?,
-                    "tsv" => to_tsv(&value),
+                    "csv" => to_csv(&value, terminal)?,
+                    "tsv" => to_tsv(&value, terminal),
                     _ if terminal => format!("{value:#}\n").into_bytes(),
                     _ => format!("{value}\n").into_bytes(),
                 };
@@ -898,25 +898,26 @@ fn field(text: &str) -> Value {
 }
 
 /// `value` as CSV, with a header.
-fn to_csv(value: &Value) -> Result<Vec<u8>, String> {
+fn to_csv(value: &Value, terminal: bool) -> Result<Vec<u8>, String> {
     let mut writer = csv::Writer::from_writer(Vec::new());
     for record in records(value) {
+        let fields: Vec<_> = record.iter().map(|text| safe(text, terminal)).collect();
         writer
-            .write_record(record.iter().map(|text| text.as_bytes()))
+            .write_record(fields.iter().map(|text| text.as_bytes()))
             .map_err(|e| e.to_string())?;
     }
     writer.into_inner().map_err(|err| err.to_string())
 }
 
 /// `value` as tab-separated lines, with a header.
-fn to_tsv(value: &Value) -> Vec<u8> {
+fn to_tsv(value: &Value, terminal: bool) -> Vec<u8> {
     let mut out = String::new();
     for record in records(value) {
         for (index, text) in record.iter().enumerate() {
             out.push_str(if index == 0 { "" } else { "\t" });
             // The backslash first: the other escapes add one.
             let text = text.replace('\\', r"\\").replace('\t', r"\t");
-            out.push_str(&text.replace('\n', r"\n").replace('\r', r"\r"));
+            out.push_str(&safe(&text.replace('\n', r"\n").replace('\r', r"\r"), terminal));
         }
         out.push('\n');
     }
@@ -938,6 +939,15 @@ fn records(value: &Value) -> impl Iterator<Item = Vec<Cow<'_, str>>> {
         columns.iter().copied().map(text).collect()
     });
     header.into_iter().chain(body)
+}
+
+/// `field`, with its controls as escapes on a terminal.
+fn safe(field: &str, terminal: bool) -> Cow<'_, str> {
+    if terminal && field.chars().any(char::is_control) {
+        Cow::Owned(shown(field))
+    } else {
+        Cow::Borrowed(field)
+    }
 }
 
 /// The columns of `rows`: each key in the order of its first appearance. `None` is the column of
