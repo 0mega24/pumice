@@ -1714,6 +1714,28 @@ macro_rules! stuck {
     };
 }
 
+/// A `cd` hook whose command ignores SIGTERM and writes its process ID to `p`.
+macro_rules! ignores_term {
+    () => {
+        on_cd!("trap '' TERM; echo $$ >p; exec sleep 30", "psh.var.R = 'no'")
+    };
+}
+
+/// The command of `ignores_term` is gone after `$wait`, in the same line.
+macro_rules! outlives {
+    ($before:literal, $wait:literal) => {
+        [
+            ("", "$ "),
+            (concat!($before, "cd .\r"), "$ "),
+            (
+                concat!($wait, "; kill -s 0 $(cat p) 2>/dev/null || echo $((1+1))gone\r"),
+                "took over 1 s: ended",
+            ),
+            ("", "2gone"),
+        ]
+    };
+}
+
 /// A stopped hook says so, and the line goes on.
 const STOPPED: &[(&str, &str)] = &[
     ("", "$ "),
@@ -1739,6 +1761,13 @@ const ASYNC_ROWS: &[Row] = &[
             ("echo $R; wc -l <ran\r", "\r\n1x\r\n1\r\n"),
             ("timings | grep -c 'async .*config.lua:1'\r", "\r\n1\r\n"),
         ],
+        0,
+    ),
+    // A command that is ended at once, as it starts, still ends.
+    (
+        "psh.hook('cd', function() for _ = 1, 20 do\n\
+         psh.async({'sh', '-c', 'sleep 0.2; echo . >>ran'}, function() end) end end)",
+        &[("", "$ "), ("cd .\r", "$ "), ("echo $(wc -l <ran)x\r", "\r\n1x\r\n")],
         0,
     ),
     (
@@ -1808,26 +1837,63 @@ const LIMIT_ROWS: &[Row] = &[
     (stuck!("", "psh.run('while :; do :; done')"), STOPPED, 0),
     (stuck!("", "psh.run('x=$(sleep 5; echo)')"), STOPPED, 0),
     (stuck!("psh.run('set +m')", "psh.run('sleep 5 | cat')"), STOPPED, 0),
-    // 3 stops turn the hook off. A trap of ALRM is put back.
+    // 3 stops turn the hook off.
     (
-        stuck!("psh.run('trap \"echo RANG\" ALRM')", "while true do end"),
+        stuck!("", "while true do end"),
         &[
             ("", "$ "),
             ("cd .\r", "stopped"),
-            ("kill -s ALRM $$\r", "\r\nRANG\r\n"),
             ("cd .\r", "stopped"),
             ("cd .\r", "the cd hook failed 3 times: turned off"),
         ],
         0,
     ),
-    // A `trap` in a hook does not take the signal of the limit: its default action ends the shell.
-    (stuck!("", "psh.run('trap - ALRM') while true do end"), STOPPED, 0),
-    // No timer is left in a program that replaces the shell.
+    // A trap of ALRM that a hook sets works, also one that ignores it for a program of the hook.
     (
-        stuck!("", "psh.run('exec sh -c \"sleep 1.3; echo alive >/dev/tty\"')"),
+        "psh.hook('cd', function() psh.run(\"trap 'echo RANG' ALRM\") end)",
+        &[("", "$ "), ("cd .\r", "$ "), ("kill -s ALRM $$\r", "\r\nRANG\r\n")],
+        0,
+    ),
+    (
+        "psh.hook('cd', function() psh.run([[trap '' ALRM; sh -c 'kill -s ALRM $$; echo lived' >/dev/tty]]) end)",
+        &[("", "$ "), ("cd .\r", "lived")],
+        0,
+    ),
+    // The stop reaches what a command substitution starts, and a program that stopped itself.
+    (
+        stuck!("", "psh.run([[x=$(sh -c 'echo $$ >p; exec sleep 30'; :)]])"),
+        &[
+            ("", "$ "),
+            ("cd .; echo r$R.\r", "took over 1 s: stopped"),
+            ("", "r.\r\n"),
+            ("sleep 0.2; kill -s 0 $(cat p) || echo $((1+1))gone\r", "2gone"),
+        ],
+        0,
+    ),
+    (stuck!("psh.run('set +m')", "psh.run([[sh -c 'kill -s STOP $$; sleep 30']])"), STOPPED, 0),
+    // The built-ins that wait, a call of a helper, and an output that a process outside the group
+    // holds.
+    (stuck!("", "psh.run('read x </dev/tty')"), STOPPED, 0),
+    (stuck!("", "psh.run('sleep 30 & wait')"), STOPPED, 0),
+    (stuck!("", "psh.spawn({'sleep', '30'}):call('m')"), STOPPED, 0),
+    (stuck!("", "psh.run('x=$(set -m; sleep 3 & :)')"), STOPPED, 0),
+    // With no job control, Ctrl-C still reaches the program of a hook.
+    (
+        stuck!("psh.run('set +m')", "psh.run([[sh -c 'echo up >/dev/tty; exec sleep 30']])"),
+        &[("", "$ "), ("cd .\r", "up"), ("\x03", "interrupted"), ("echo r$R.\r", "r.\r\n")],
+        0,
+    ),
+    // A script with no `#!` that replaces the shell has no limit.
+    (
+        "io.open('s', 'w'):write('sleep 1.3; echo alive >/dev/tty\\n'):close() os.execute('chmod +x s')\n\
+         psh.hook('cd', function() psh.run('exec ./s') end)",
         &[("", "$ "), ("cd .\r", "alive")],
         0,
     ),
+    // A command of `psh.async` that ignores SIGTERM gets SIGKILL while a command runs.
+    (ignores_term!(), &outlives!("", "sleep 1"), 0),
+    (ignores_term!(), &outlives!("set +m; ", "sleep 1"), 0),
+    (ignores_term!(), &outlives!("", "x=$(sleep 1)"), 0),
 ];
 
 #[test]

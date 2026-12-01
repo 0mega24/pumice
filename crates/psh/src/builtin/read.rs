@@ -202,6 +202,10 @@ fn read_trapped(
         // shortcut: a signal between this check and the system call waits for the next byte, as in
         // `wait`; use `ppoll` if a script needs it.
         trap::run_pending(sh)?;
+        // In a hook the wait for input ends with the time of the hook.
+        if sys::await_input(fd, None, None) == Some(false) {
+            continue;
+        }
         match sys::read_once(fd, buf) {
             Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {}
             result => return Ok(result),

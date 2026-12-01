@@ -157,6 +157,8 @@ fn run_action(sh: &mut Shell, text: String, status: u8) -> Exec {
 /// the child, after its `EXIT` trap.
 pub(crate) fn in_child(sh: &mut Shell, body: impl FnOnce(&mut Shell) -> Exec) -> u8 {
     set_interactive(sh, false);
+    // The commands of the prompt are the parent's: a wait of the child leaves them alone.
+    drop(std::mem::take(&mut sh.prompt));
     sh.options.interactive = false;
     sh.parent_traps.clone_from(&sh.traps);
     sh.loop_depth = 0;

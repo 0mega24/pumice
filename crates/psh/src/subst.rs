@@ -17,6 +17,7 @@ use crate::builtin::trap;
 use crate::exec::{RUN_END, is_lone_list, run_list};
 use crate::expand::expand_single;
 use crate::field::Field;
+use crate::prompt::Commands;
 use crate::script::run_text;
 use crate::shell::{Flow, Shell, report};
 use crate::sys::{self, Group, Waited};
@@ -60,7 +61,9 @@ pub(crate) fn output(
     let child = started.or_else(|err| fail(src, offset, "fork", &err))?;
     // The parent reads to the end before it waits: a child that fills the pipe would block.
     let mut bytes = Vec::new();
-    let read_result = Output(File::from(read)).read_to_end(&mut bytes);
+    let mut output = Output { pipe: File::from(read), group: child.id(), commands: &mut sh.prompt };
+    let read_result = output.read_to_end(&mut bytes);
+    drop(output);
     let status = sys::wait(&child).or_else(|err| fail(src, offset, "wait", &err))?;
     read_result.or_else(|err| fail(src, offset, "read", &err))?;
     sh.subst_status = status;
@@ -69,15 +72,23 @@ pub(crate) fn output(
     Ok(bytes)
 }
 
-/// The output of a command substitution. It ends when a time limit does: a process that the
-/// command started can hold the pipe.
-struct Output(File);
+/// The output of a command substitution. In a hook it ends with the time of the hook, and while it
+/// comes, the ended async commands get their `SIGKILL`.
+struct Output<'a> {
+    pipe: File,
+    group: i32,
+    commands: &'a mut Commands,
+}
 
-impl Read for Output {
+impl Read for Output<'_> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        match self.0.read(buf) {
-            Err(err) if err.kind() == io::ErrorKind::Interrupted && sys::time_over() => Ok(0),
-            result => result,
+        loop {
+            let until = self.commands.kill_due();
+            match sys::await_input(self.pipe.as_fd(), Some(self.group), until) {
+                Some(true) => return self.pipe.read(buf),
+                Some(false) => {}
+                None => return Ok(0),
+            }
         }
     }
 }
@@ -207,7 +218,7 @@ pub(crate) fn helper(sh: &mut Shell, code: String) -> io::Result<Vec<u8>> {
     let mut read = Some(File::from(read));
     let mut bytes = Vec::new();
     loop {
-        if sys::is_pending(sys::SIGINT) {
+        if sys::is_pending(sys::SIGINT) || sys::time_over() {
             // The group can be gone: then there is only the child to reap.
             drop(sys::kill(-child.id(), sys::SIGKILL));
             let _status = sys::wait(&child)?;

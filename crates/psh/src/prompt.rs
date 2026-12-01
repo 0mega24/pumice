@@ -15,7 +15,7 @@ use crate::lua::{self, Ended};
 use crate::redir::{capture, high};
 use crate::script::marks;
 use crate::shell::{Flow, Shell};
-use crate::sys::{self, Group, Open, Waited};
+use crate::sys::{self, GRACE, Group, Open, Waited};
 
 /// The most output that a command of an async segment can have.
 const LIMIT: usize = 64 * 1024;
@@ -23,9 +23,6 @@ const LIMIT: usize = 64 * 1024;
 /// How long a new prompt waits for its async segments before it shows their placeholders, so that a
 /// fast command never shows one.
 const FIRST: Duration = Duration::from_millis(30);
-
-/// How long after SIGTERM a command gets SIGKILL.
-const GRACE: Duration = Duration::from_millis(500);
 
 /// The commands of the async segments and of `psh.async`, and the history number of the line that
 /// is read.
@@ -145,6 +142,21 @@ impl Commands {
             };
             sys::kill(-command.pid, number).is_ok() || command.status.is_none()
         });
+    }
+
+    /// Sends `SIGKILL` to the ended commands that had their time, and reaps. Gives when a wait for
+    /// another process must look again, while an ended command is left.
+    pub(crate) fn kill_due(&mut self) -> Option<Instant> {
+        let soon = Instant::now() + Duration::from_millis(10);
+        self.check();
+        let due = self.list.iter().filter_map(|command| {
+            if let Stage::Ends(since) = command.stage {
+                Some((since + GRACE).max(soon))
+            } else {
+                None
+            }
+        });
+        due.min()
     }
 
     /// Ends the commands that `which` names.
@@ -466,6 +478,9 @@ pub(crate) fn start(
     };
     let program = program(sh, argv);
     let read_raw = read.as_raw_fd();
+    // A `SIGTERM` that comes at once waits until the child has its own action for it, not the one of
+    // the shell.
+    sys::block_signal(sys::SIGTERM);
     let child = sys::spawn(Some(Group { id: 0, tty: None }), || {
         // A script with no `#!` runs in this process, so these do not close at an exec.
         sys::close(read_raw);
@@ -478,7 +493,9 @@ pub(crate) fn start(
                 sys::move_fd(write, 1)
             });
         if placed.is_err() { 126 } else { exec_external("", 0, &program) }
-    })?;
+    });
+    sys::unblock_signals();
+    let child = child?;
     let (pid, stage) = (child.id(), Stage::Reads(read.into()));
     let (status, out, started) = (None, Vec::new(), Instant::now());
     sh.prompt.list.push(Command { then, name, pid, status, out, stage, started });

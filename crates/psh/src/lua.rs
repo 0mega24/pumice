@@ -645,26 +645,32 @@ fn state(sh: &mut Shell) -> Result<Lua> {
 fn limit(lua: &Lua, host: &Table) -> Result<()> {
     let pcall: Function = lua.globals().get("pcall")?;
     let limited = lua.create_function(move |lua, args: MultiValue| {
-        let limit = sys::Limit::start();
+        // The limit of a hook holds for the hooks that it fires.
+        if sys::deadline().is_some() {
+            return pcall.call::<MultiValue>(args);
+        }
+        sys::set_deadline(Some(Instant::now() + sys::HOOK_LIMIT));
         let result = pcall.call::<MultiValue>(args);
-        let over = limit.is_some() && sys::time_over();
-        drop(limit);
+        let over = sys::time_over();
+        sys::set_deadline(None);
         if !over {
             return result;
         }
+        sys::clear_interrupt();
         watch(lua, 10_000)?;
         Value::Nil.into_lua_multi(lua)
     })?;
     host.set("limited", limited)
 }
 
-/// Makes Ctrl-C stop the chunk. Looks for the signal after each `every` instructions.
+/// Makes Ctrl-C and the end of the time of a hook stop the chunk. Looks for them after each `every`
+/// instructions.
 pub(crate) fn watch(lua: &Lua, every: u32) -> Result<()> {
     lua.set_global_hook(HookTriggers::new().every_nth_instruction(every), |lua, debug| {
-        if !sys::is_pending(sys::SIGINT) {
+        if !sys::is_pending(sys::SIGINT) && !sys::time_over() {
             return Ok(VmState::Continue);
         }
-        // The signal stays pending, so from here each instruction fails, also after a `pcall`. A plugin
+        // The signal stays pending, and the time over, so from here each instruction fails, also after a `pcall`. A plugin
         // that loads can not drop its commands.
         watch(lua, 1)?;
         if let Ok(host) = lua.named_registry_value::<Table>(HOST) {

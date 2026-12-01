@@ -747,7 +747,7 @@ fn run_nameless(
             })
         };
         redirect_status = match sys::spawn(None, child) {
-            Ok(child) => wait(src, offset, &child),
+            Ok(child) => wait(sh, src, offset, &child),
             Err(err) => fork_failed(src, offset, &err),
         };
     }
@@ -1437,7 +1437,8 @@ fn run_as_script(src: &str, offset: usize, path: &CStr, program: &Program) -> u8
             sh.options.restricted = program.restricted;
             sh.options.pure = program.pure || program.restricted;
             // The script replaces the process: it never returns to an interactive shell that
-            // called `exec`.
+            // called `exec`, and has no part of the time of a hook.
+            sys::set_deadline(None);
             sys::exit(script::run(&mut sh, &text))
         }
         Ok(Err(_)) => {
@@ -1501,7 +1502,7 @@ pub(crate) fn search(sh: &mut Shell, name: &[u8]) -> Option<PathBuf> {
 /// through the job table (XCU 2.11).
 fn wait_foreground(sh: &mut Shell, src: &str, offset: usize, children: Vec<sys::Child>) -> Vec<u8> {
     if !sh.job_control {
-        return children.iter().map(|child| wait(src, offset, child)).collect();
+        return children.iter().map(|child| wait(sh, src, offset, child)).collect();
     }
     let pids: Vec<i32> = children.iter().map(sys::Child::id).collect();
     drop(children);
@@ -1509,8 +1510,8 @@ fn wait_foreground(sh: &mut Shell, src: &str, offset: usize, children: Vec<sys::
     jobs::foreground(sh, index, false)
 }
 
-fn wait(src: &str, offset: usize, child: &sys::Child) -> u8 {
-    sys::wait(child).unwrap_or_else(|err| {
+fn wait(sh: &mut Shell, src: &str, offset: usize, child: &sys::Child) -> u8 {
+    sys::wait_with(child, || sh.prompt.kill_due()).unwrap_or_else(|err| {
         report(src, offset, format_args!("wait: {err}"));
         2
     })
