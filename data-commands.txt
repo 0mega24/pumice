@@ -440,31 +440,8 @@ $
 ────────────────────────────────────────────────────────────────────────────────
 env -u PS1 psh
 $ # where reads > as a comparison, with no quotes
-$ cat ps.txt |> from ssv |> where %CPU > 10 |> sort-by %MEM -r |> first 5
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-env -u PS1 psh
-$ # where reads > as a comparison, with no quotes
-$ cat ps.txt |> from ssv |> where %CPU > 10 |> sort-by %MEM -r |> first 5
-
+$ cat ps.txt |> from ssv -m 1 |> where %CPU > 10 |> sort-by %MEM -r |> fir
+st 5
 
 
 
@@ -486,11 +463,38 @@ $ cat ps.txt |> from ssv |> where %CPU > 10 |> sort-by %MEM -r |> first 5
 ────────────────────────────────────────────────────────────────────────────────
 env -u PS1 psh
 $ # where reads > as a comparison, with no quotes
-$ cat ps.txt |> from ssv |> where %CPU > 10 |> sort-by %MEM -r |> first 5
-USER  PID  %CPU  %MEM  COMMAND
-bob   77   48.0  9.5   firefox
-ann   42   12.5  3.0   cc -O2 main.c
-ann   90   22.1  1.2   rg -n todo
+$ cat ps.txt |> from ssv -m 1 |> where %CPU > 10 |> sort-by %MEM -r |> fir
+st 5
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # where reads > as a comparison, with no quotes
+$ cat ps.txt |> from ssv -m 1 |> where %CPU > 10 |> sort-by %MEM -r |> fir
+st 5
+╭───┬──────┬─────┬──────┬──────┬───────────────╮
+│ # │ USER │ PID │ %CPU │ %MEM │ COMMAND       │
+├───┼──────┼─────┼──────┼──────┼───────────────┤
+│ 0 │ bob  │  77 │ 48.0 │  9.5 │ firefox       │
+│ 1 │ ann  │  42 │ 12.5 │  3.0 │ cc -O2 main.c │
+│ 2 │ ann  │  90 │ 22.1 │  1.2 │ rg -n todo    │
+╰───┴──────┴─────┴──────┴──────┴───────────────╯
 $
 
 
@@ -502,18 +506,18 @@ $
 
 
 
-
-
-
-
 ────────────────────────────────────────────────────────────────────────────────
 env -u PS1 psh
 $ # where reads > as a comparison, with no quotes
-$ cat ps.txt |> from ssv |> where %CPU > 10 |> sort-by %MEM -r |> first 5
-USER  PID  %CPU  %MEM  COMMAND
-bob   77   48.0  9.5   firefox
-ann   42   12.5  3.0   cc -O2 main.c
-ann   90   22.1  1.2   rg -n todo
+$ cat ps.txt |> from ssv -m 1 |> where %CPU > 10 |> sort-by %MEM -r |> fir
+st 5
+╭───┬──────┬─────┬──────┬──────┬───────────────╮
+│ # │ USER │ PID │ %CPU │ %MEM │ COMMAND       │
+├───┼──────┼─────┼──────┼──────┼───────────────┤
+│ 0 │ bob  │  77 │ 48.0 │  9.5 │ firefox       │
+│ 1 │ ann  │  42 │ 12.5 │  3.0 │ cc -O2 main.c │
+│ 2 │ ann  │  90 │ 22.1 │  1.2 │ rg -n todo    │
+╰───┴──────┴─────┴──────┴──────┴───────────────╯
 $
 
 
@@ -525,18 +529,18 @@ $
 
 
 
-
-
-
-
 ────────────────────────────────────────────────────────────────────────────────
 env -u PS1 psh
 $ # where reads > as a comparison, with no quotes
-$ cat ps.txt |> from ssv |> where %CPU > 10 |> sort-by %MEM -r |> first 5
-USER  PID  %CPU  %MEM  COMMAND
-bob   77   48.0  9.5   firefox
-ann   42   12.5  3.0   cc -O2 main.c
-ann   90   22.1  1.2   rg -n todo
+$ cat ps.txt |> from ssv -m 1 |> where %CPU > 10 |> sort-by %MEM -r |> fir
+st 5
+╭───┬──────┬─────┬──────┬──────┬───────────────╮
+│ # │ USER │ PID │ %CPU │ %MEM │ COMMAND       │
+├───┼──────┼─────┼──────┼──────┼───────────────┤
+│ 0 │ bob  │  77 │ 48.0 │  9.5 │ firefox       │
+│ 1 │ ann  │  42 │ 12.5 │  3.0 │ cc -O2 main.c │
+│ 2 │ ann  │  90 │ 22.1 │  1.2 │ rg -n todo    │
+╰───┴──────┴─────┴──────┴──────┴───────────────╯
 $ # open reads a file by its extension
 
 
@@ -548,18 +552,18 @@ $ # open reads a file by its extension
 
 
 
-
-
-
-
 ────────────────────────────────────────────────────────────────────────────────
 env -u PS1 psh
 $ # where reads > as a comparison, with no quotes
-$ cat ps.txt |> from ssv |> where %CPU > 10 |> sort-by %MEM -r |> first 5
-USER  PID  %CPU  %MEM  COMMAND
-bob   77   48.0  9.5   firefox
-ann   42   12.5  3.0   cc -O2 main.c
-ann   90   22.1  1.2   rg -n todo
+$ cat ps.txt |> from ssv -m 1 |> where %CPU > 10 |> sort-by %MEM -r |> fir
+st 5
+╭───┬──────┬─────┬──────┬──────┬───────────────╮
+│ # │ USER │ PID │ %CPU │ %MEM │ COMMAND       │
+├───┼──────┼─────┼──────┼──────┼───────────────┤
+│ 0 │ bob  │  77 │ 48.0 │  9.5 │ firefox       │
+│ 1 │ ann  │  42 │ 12.5 │  3.0 │ cc -O2 main.c │
+│ 2 │ ann  │  90 │ 22.1 │  1.2 │ rg -n todo    │
+╰───┴──────┴─────┴──────┴──────┴───────────────╯
 $ # open reads a file by its extension
 $
 
@@ -571,18 +575,18 @@ $
 
 
 
-
-
-
-
 ────────────────────────────────────────────────────────────────────────────────
 env -u PS1 psh
 $ # where reads > as a comparison, with no quotes
-$ cat ps.txt |> from ssv |> where %CPU > 10 |> sort-by %MEM -r |> first 5
-USER  PID  %CPU  %MEM  COMMAND
-bob   77   48.0  9.5   firefox
-ann   42   12.5  3.0   cc -O2 main.c
-ann   90   22.1  1.2   rg -n todo
+$ cat ps.txt |> from ssv -m 1 |> where %CPU > 10 |> sort-by %MEM -r |> fir
+st 5
+╭───┬──────┬─────┬──────┬──────┬───────────────╮
+│ # │ USER │ PID │ %CPU │ %MEM │ COMMAND       │
+├───┼──────┼─────┼──────┼──────┼───────────────┤
+│ 0 │ bob  │  77 │ 48.0 │  9.5 │ firefox       │
+│ 1 │ ann  │  42 │ 12.5 │  3.0 │ cc -O2 main.c │
+│ 2 │ ann  │  90 │ 22.1 │  1.2 │ rg -n todo    │
+╰───┴──────┴─────┴──────┴──────┴───────────────╯
 $ # open reads a file by its extension
 $
 
@@ -594,18 +598,18 @@ $
 
 
 
-
-
-
-
 ────────────────────────────────────────────────────────────────────────────────
 env -u PS1 psh
 $ # where reads > as a comparison, with no quotes
-$ cat ps.txt |> from ssv |> where %CPU > 10 |> sort-by %MEM -r |> first 5
-USER  PID  %CPU  %MEM  COMMAND
-bob   77   48.0  9.5   firefox
-ann   42   12.5  3.0   cc -O2 main.c
-ann   90   22.1  1.2   rg -n todo
+$ cat ps.txt |> from ssv -m 1 |> where %CPU > 10 |> sort-by %MEM -r |> fir
+st 5
+╭───┬──────┬─────┬──────┬──────┬───────────────╮
+│ # │ USER │ PID │ %CPU │ %MEM │ COMMAND       │
+├───┼──────┼─────┼──────┼──────┼───────────────┤
+│ 0 │ bob  │  77 │ 48.0 │  9.5 │ firefox       │
+│ 1 │ ann  │  42 │ 12.5 │  3.0 │ cc -O2 main.c │
+│ 2 │ ann  │  90 │ 22.1 │  1.2 │ rg -n todo    │
+╰───┴──────┴─────┴──────┴──────┴───────────────╯
 $ # open reads a file by its extension
 $ open x.csv |> select region total |> where total >= 100
 
@@ -617,24 +621,20 @@ $ open x.csv |> select region total |> where total >= 100
 
 
 
-
-
-
-
 ────────────────────────────────────────────────────────────────────────────────
 env -u PS1 psh
 $ # where reads > as a comparison, with no quotes
-$ cat ps.txt |> from ssv |> where %CPU > 10 |> sort-by %MEM -r |> first 5
-USER  PID  %CPU  %MEM  COMMAND
-bob   77   48.0  9.5   firefox
-ann   42   12.5  3.0   cc -O2 main.c
-ann   90   22.1  1.2   rg -n todo
+$ cat ps.txt |> from ssv -m 1 |> where %CPU > 10 |> sort-by %MEM -r |> fir
+st 5
+╭───┬──────┬─────┬──────┬──────┬───────────────╮
+│ # │ USER │ PID │ %CPU │ %MEM │ COMMAND       │
+├───┼──────┼─────┼──────┼──────┼───────────────┤
+│ 0 │ bob  │  77 │ 48.0 │  9.5 │ firefox       │
+│ 1 │ ann  │  42 │ 12.5 │  3.0 │ cc -O2 main.c │
+│ 2 │ ann  │  90 │ 22.1 │  1.2 │ rg -n todo    │
+╰───┴──────┴─────┴──────┴──────┴───────────────╯
 $ # open reads a file by its extension
 $ open x.csv |> select region total |> where total >= 100
-
-
-
-
 
 
 
@@ -647,164 +647,164 @@ $ open x.csv |> select region total |> where total >= 100
 ────────────────────────────────────────────────────────────────────────────────
 env -u PS1 psh
 $ # where reads > as a comparison, with no quotes
-$ cat ps.txt |> from ssv |> where %CPU > 10 |> sort-by %MEM -r |> first 5
-USER  PID  %CPU  %MEM  COMMAND
-bob   77   48.0  9.5   firefox
-ann   42   12.5  3.0   cc -O2 main.c
-ann   90   22.1  1.2   rg -n todo
+$ cat ps.txt |> from ssv -m 1 |> where %CPU > 10 |> sort-by %MEM -r |> fir
+st 5
+╭───┬──────┬─────┬──────┬──────┬───────────────╮
+│ # │ USER │ PID │ %CPU │ %MEM │ COMMAND       │
+├───┼──────┼─────┼──────┼──────┼───────────────┤
+│ 0 │ bob  │  77 │ 48.0 │  9.5 │ firefox       │
+│ 1 │ ann  │  42 │ 12.5 │  3.0 │ cc -O2 main.c │
+│ 2 │ ann  │  90 │ 22.1 │  1.2 │ rg -n todo    │
+╰───┴──────┴─────┴──────┴──────┴───────────────╯
 $ # open reads a file by its extension
 $ open x.csv |> select region total |> where total >= 100
-region  total
-north   120
-east    300
+╭───┬────────┬───────╮
+│ # │ region │ total │
+├───┼────────┼───────┤
+│ 0 │ north  │   120 │
+│ 1 │ east   │   300 │
+╰───┴────────┴───────╯
 $
 
 
-
-
-
-
-
-
-
 ────────────────────────────────────────────────────────────────────────────────
 env -u PS1 psh
 $ # where reads > as a comparison, with no quotes
-$ cat ps.txt |> from ssv |> where %CPU > 10 |> sort-by %MEM -r |> first 5
-USER  PID  %CPU  %MEM  COMMAND
-bob   77   48.0  9.5   firefox
-ann   42   12.5  3.0   cc -O2 main.c
-ann   90   22.1  1.2   rg -n todo
+$ cat ps.txt |> from ssv -m 1 |> where %CPU > 10 |> sort-by %MEM -r |> fir
+st 5
+╭───┬──────┬─────┬──────┬──────┬───────────────╮
+│ # │ USER │ PID │ %CPU │ %MEM │ COMMAND       │
+├───┼──────┼─────┼──────┼──────┼───────────────┤
+│ 0 │ bob  │  77 │ 48.0 │  9.5 │ firefox       │
+│ 1 │ ann  │  42 │ 12.5 │  3.0 │ cc -O2 main.c │
+│ 2 │ ann  │  90 │ 22.1 │  1.2 │ rg -n todo    │
+╰───┴──────┴─────┴──────┴──────┴───────────────╯
 $ # open reads a file by its extension
 $ open x.csv |> select region total |> where total >= 100
-region  total
-north   120
-east    300
+╭───┬────────┬───────╮
+│ # │ region │ total │
+├───┼────────┼───────┤
+│ 0 │ north  │   120 │
+│ 1 │ east   │   300 │
+╰───┴────────┴───────╯
 $
 
 
-
-
-
-
-
-
-
 ────────────────────────────────────────────────────────────────────────────────
 env -u PS1 psh
 $ # where reads > as a comparison, with no quotes
-$ cat ps.txt |> from ssv |> where %CPU > 10 |> sort-by %MEM -r |> first 5
-USER  PID  %CPU  %MEM  COMMAND
-bob   77   48.0  9.5   firefox
-ann   42   12.5  3.0   cc -O2 main.c
-ann   90   22.1  1.2   rg -n todo
+$ cat ps.txt |> from ssv -m 1 |> where %CPU > 10 |> sort-by %MEM -r |> fir
+st 5
+╭───┬──────┬─────┬──────┬──────┬───────────────╮
+│ # │ USER │ PID │ %CPU │ %MEM │ COMMAND       │
+├───┼──────┼─────┼──────┼──────┼───────────────┤
+│ 0 │ bob  │  77 │ 48.0 │  9.5 │ firefox       │
+│ 1 │ ann  │  42 │ 12.5 │  3.0 │ cc -O2 main.c │
+│ 2 │ ann  │  90 │ 22.1 │  1.2 │ rg -n todo    │
+╰───┴──────┴─────┴──────┴──────┴───────────────╯
 $ # open reads a file by its extension
 $ open x.csv |> select region total |> where total >= 100
-region  total
-north   120
-east    300
+╭───┬────────┬───────╮
+│ # │ region │ total │
+├───┼────────┼───────┤
+│ 0 │ north  │   120 │
+│ 1 │ east   │   300 │
+╰───┴────────┴───────╯
 $ open x.csv |> length
 
 
-
-
-
-
-
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # where reads > as a comparison, with no quotes
+$ cat ps.txt |> from ssv -m 1 |> where %CPU > 10 |> sort-by %MEM -r |> fir
+st 5
+╭───┬──────┬─────┬──────┬──────┬───────────────╮
+│ # │ USER │ PID │ %CPU │ %MEM │ COMMAND       │
+├───┼──────┼─────┼──────┼──────┼───────────────┤
+│ 0 │ bob  │  77 │ 48.0 │  9.5 │ firefox       │
+│ 1 │ ann  │  42 │ 12.5 │  3.0 │ cc -O2 main.c │
+│ 2 │ ann  │  90 │ 22.1 │  1.2 │ rg -n todo    │
+╰───┴──────┴─────┴──────┴──────┴───────────────╯
+$ # open reads a file by its extension
+$ open x.csv |> select region total |> where total >= 100
+╭───┬────────┬───────╮
+│ # │ region │ total │
+├───┼────────┼───────┤
+│ 0 │ north  │   120 │
+│ 1 │ east   │   300 │
+╰───┴────────┴───────╯
+$ open x.csv |> length
 
 
 ────────────────────────────────────────────────────────────────────────────────
 env -u PS1 psh
 $ # where reads > as a comparison, with no quotes
-$ cat ps.txt |> from ssv |> where %CPU > 10 |> sort-by %MEM -r |> first 5
-USER  PID  %CPU  %MEM  COMMAND
-bob   77   48.0  9.5   firefox
-ann   42   12.5  3.0   cc -O2 main.c
-ann   90   22.1  1.2   rg -n todo
+$ cat ps.txt |> from ssv -m 1 |> where %CPU > 10 |> sort-by %MEM -r |> fir
+st 5
+╭───┬──────┬─────┬──────┬──────┬───────────────╮
+│ # │ USER │ PID │ %CPU │ %MEM │ COMMAND       │
+├───┼──────┼─────┼──────┼──────┼───────────────┤
+│ 0 │ bob  │  77 │ 48.0 │  9.5 │ firefox       │
+│ 1 │ ann  │  42 │ 12.5 │  3.0 │ cc -O2 main.c │
+│ 2 │ ann  │  90 │ 22.1 │  1.2 │ rg -n todo    │
+╰───┴──────┴─────┴──────┴──────┴───────────────╯
 $ # open reads a file by its extension
 $ open x.csv |> select region total |> where total >= 100
-region  total
-north   120
-east    300
+╭───┬────────┬───────╮
+│ # │ region │ total │
+├───┼────────┼───────┤
+│ 0 │ north  │   120 │
+│ 1 │ east   │   300 │
+╰───┴────────┴───────╯
 $ open x.csv |> length
-
-
-
-
-
-
-
-
-
+╭───┬───────╮
+│ # │ value │
 ────────────────────────────────────────────────────────────────────────────────
 env -u PS1 psh
 $ # where reads > as a comparison, with no quotes
-$ cat ps.txt |> from ssv |> where %CPU > 10 |> sort-by %MEM -r |> first 5
-USER  PID  %CPU  %MEM  COMMAND
-bob   77   48.0  9.5   firefox
-ann   42   12.5  3.0   cc -O2 main.c
-ann   90   22.1  1.2   rg -n todo
+$ cat ps.txt |> from ssv -m 1 |> where %CPU > 10 |> sort-by %MEM -r |> fir
+st 5
+╭───┬──────┬─────┬──────┬──────┬───────────────╮
+│ # │ USER │ PID │ %CPU │ %MEM │ COMMAND       │
+├───┼──────┼─────┼──────┼──────┼───────────────┤
+│ 0 │ bob  │  77 │ 48.0 │  9.5 │ firefox       │
+│ 1 │ ann  │  42 │ 12.5 │  3.0 │ cc -O2 main.c │
+│ 2 │ ann  │  90 │ 22.1 │  1.2 │ rg -n todo    │
+╰───┴──────┴─────┴──────┴──────┴───────────────╯
 $ # open reads a file by its extension
 $ open x.csv |> select region total |> where total >= 100
-region  total
-north   120
-east    300
+╭───┬────────┬───────╮
+│ # │ region │ total │
+├───┼────────┼───────┤
+│ 0 │ north  │   120 │
+│ 1 │ east   │   300 │
+╰───┴────────┴───────╯
 $ open x.csv |> length
-value
-3
-$
-
-
-
-
-
-
+╭───┬───────╮
+│ # │ value │
 ────────────────────────────────────────────────────────────────────────────────
 env -u PS1 psh
 $ # where reads > as a comparison, with no quotes
-$ cat ps.txt |> from ssv |> where %CPU > 10 |> sort-by %MEM -r |> first 5
-USER  PID  %CPU  %MEM  COMMAND
-bob   77   48.0  9.5   firefox
-ann   42   12.5  3.0   cc -O2 main.c
-ann   90   22.1  1.2   rg -n todo
+$ cat ps.txt |> from ssv -m 1 |> where %CPU > 10 |> sort-by %MEM -r |> fir
+st 5
+╭───┬──────┬─────┬──────┬──────┬───────────────╮
+│ # │ USER │ PID │ %CPU │ %MEM │ COMMAND       │
+├───┼──────┼─────┼──────┼──────┼───────────────┤
+│ 0 │ bob  │  77 │ 48.0 │  9.5 │ firefox       │
+│ 1 │ ann  │  42 │ 12.5 │  3.0 │ cc -O2 main.c │
+│ 2 │ ann  │  90 │ 22.1 │  1.2 │ rg -n todo    │
+╰───┴──────┴─────┴──────┴──────┴───────────────╯
 $ # open reads a file by its extension
 $ open x.csv |> select region total |> where total >= 100
-region  total
-north   120
-east    300
+╭───┬────────┬───────╮
+│ # │ region │ total │
+├───┼────────┼───────┤
+│ 0 │ north  │   120 │
+│ 1 │ east   │   300 │
+╰───┴────────┴───────╯
 $ open x.csv |> length
-value
-3
-$
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-env -u PS1 psh
-$ # where reads > as a comparison, with no quotes
-$ cat ps.txt |> from ssv |> where %CPU > 10 |> sort-by %MEM -r |> first 5
-USER  PID  %CPU  %MEM  COMMAND
-bob   77   48.0  9.5   firefox
-ann   42   12.5  3.0   cc -O2 main.c
-ann   90   22.1  1.2   rg -n todo
-$ # open reads a file by its extension
-$ open x.csv |> select region total |> where total >= 100
-region  total
-north   120
-east    300
-$ open x.csv |> length
-value
-3
-$ clear
-
-
-
-
-
-
+╭───┬───────╮
+│ # │ value │
 ────────────────────────────────────────────────────────────────────────────────
 $
 
@@ -1229,12 +1229,12 @@ $ # an unknown extension names the ones that open reads
 $ open x.yaml |> length
 psh: line 3: open: x.yaml: unknown extension; use .json, .jsonl, .ndjson,
 .csv or .tsv
-value
-0
+╭───┬───────╮
+│ # │ value │
+├───┼───────┤
+│ 0 │     0 │
+╰───┴───────╯
 $
-
-
-
 
 
 
@@ -1252,12 +1252,12 @@ $ # an unknown extension names the ones that open reads
 $ open x.yaml |> length
 psh: line 3: open: x.yaml: unknown extension; use .json, .jsonl, .ndjson,
 .csv or .tsv
-value
-0
+╭───┬───────╮
+│ # │ value │
+├───┼───────┤
+│ 0 │     0 │
+╰───┴───────╯
 $
-
-
-
 
 
 
@@ -1275,8 +1275,11 @@ $ # an unknown extension names the ones that open reads
 $ open x.yaml |> length
 psh: line 3: open: x.yaml: unknown extension; use .json, .jsonl, .ndjson,
 .csv or .tsv
-value
-0
+╭───┬───────╮
+│ # │ value │
+├───┼───────┤
+│ 0 │     0 │
+╰───┴───────╯
 $ exit
 
 
@@ -1285,9 +1288,6 @@ $ exit
 
 
 
-
-
-
 ────────────────────────────────────────────────────────────────────────────────
 $ # another redirection after where is a syntax error, and writes no file
 $ open x.csv |> where total >> out
@@ -1298,35 +1298,12 @@ $ # an unknown extension names the ones that open reads
 $ open x.yaml |> length
 psh: line 3: open: x.yaml: unknown extension; use .json, .jsonl, .ndjson,
 .csv or .tsv
-value
-0
+╭───┬───────╮
+│ # │ value │
+├───┼───────┤
+│ 0 │     0 │
+╰───┴───────╯
 $ exit
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-$ # another redirection after where is a syntax error, and writes no file
-$ open x.csv |> where total >> out
-psh: line 8: syntax error: expected `<`, `>`, `<=` or `>=`, found `>>`
-$ ls
-ps.txt  x.csv
-$ # an unknown extension names the ones that open reads
-$ open x.yaml |> length
-psh: line 3: open: x.yaml: unknown extension; use .json, .jsonl, .ndjson,
-.csv or .tsv
-value
-0
-$ exit
-
-
-
 
 
 
@@ -1344,12 +1321,35 @@ $ # an unknown extension names the ones that open reads
 $ open x.yaml |> length
 psh: line 3: open: x.yaml: unknown extension; use .json, .jsonl, .ndjson,
 .csv or .tsv
-value
-0
+╭───┬───────╮
+│ # │ value │
+├───┼───────┤
+│ 0 │     0 │
+╰───┴───────╯
 $ exit
 
 
 
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # another redirection after where is a syntax error, and writes no file
+$ open x.csv |> where total >> out
+psh: line 8: syntax error: expected `<`, `>`, `<=` or `>=`, found `>>`
+$ ls
+ps.txt  x.csv
+$ # an unknown extension names the ones that open reads
+$ open x.yaml |> length
+psh: line 3: open: x.yaml: unknown extension; use .json, .jsonl, .ndjson,
+.csv or .tsv
+╭───┬───────╮
+│ # │ value │
+├───┼───────┤
+│ 0 │     0 │
+╰───┴───────╯
+$ exit
 
 
 
