@@ -155,3 +155,4 @@ The orchestrator adds a row after each worker job.
 | 2026-12-01 | 0085 data core, dev-02 | Claude Sonnet medium | accepted: asked at each budget step and at each CI timeout, fixed the parser stack growth without touching the depth tests; recorded once with the real HOME of dev-02 | 4 |
 | 2026-12-01 | 0086 data csv, dev-02 | Claude Sonnet medium | accepted: found four data-loss gaps of the brief itself and fixed them exactly at the budget | 2 |
 | 2026-12-01 | 0087 data commands, dev-02 | Claude Sonnet medium | accepted: asked at each budget step, added the restricted read check that the brief missed; one review fix | 2 |
+| 2026-12-01 | 0088 data table, dev-02 | Claude Sonnet medium | accepted: found that my -a rule failed on real df -h and proposed the working rule; four review fixes; far over the line budget | 3 |
