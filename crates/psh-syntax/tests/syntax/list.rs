@@ -23,8 +23,10 @@ fn errors() {
     check(show, ERRORS);
 }
 
-const TOKENS_OF_LISTS_AND_COMMENTS: &[(&str, &str)] =
-    &[("# c\n", r##"Comment:"# c" Newline:"\n""##)];
+const TOKENS_OF_LISTS_AND_COMMENTS: &[(&str, &str)] = &[
+    ("# c\n", r##"Comment:"# c" Newline:"\n""##),
+    ("a |>b || c", "Word:a _ Operator:|> Word:b _ Operator:|| _ Word:c"),
+];
 
 #[test]
 fn tokens_of_lists_and_comments() {
@@ -162,6 +164,25 @@ fn alias_lookups() {
             assert_eq!(calls, want, "calls for {src:?}");
         }
         assert_eq!(hit, want_hit, "stop for {src:?}");
+    }
+}
+
+#[test]
+fn data_joins() {
+    for (src, posix, want) in [
+        ("a |> b | c |>\n d", false, "(| [a] |> [b] [c] |> [d])"),
+        ("a |> b", true, "(| [a] [(> b)])"),
+        ("a || b", false, "(|| [a] [b])"),
+        ("a |>", false, "! 1:5 Incomplete expected a command, found end of input"),
+        ("a |>", true, "! 1:5 Incomplete expected a word, found end of input"),
+    ] {
+        let next = parse_next(src, 0, posix, &|_, _, _| false);
+        let commands: Vec<_> = next.command.into_iter().collect();
+        let tree = print(&Program { span: Span::default(), commands });
+        let errors = next.errors.iter().map(error);
+        let shown: Vec<_> =
+            Some(tree).filter(|t| !t.is_empty()).into_iter().chain(errors).collect();
+        assert_eq!(shown.join(" "), want, "{src:?} posix={posix}");
     }
 }
 
