@@ -256,20 +256,15 @@ pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
         [name, operands @ ..] if sh.data_commands.contains(name) => {
             lua_stage(sh, name, operands, input)?
         }
-        _ => input
-            .map_or_else(
-                || {
-                    let mut text = Vec::new();
-                    io::stdin().read_to_end(&mut text).map(|_| Piped::Text(text)).map_err(failed)
-                },
-                Ok,
-            )
-            .and_then(|input| apply(argv, input, terminal)),
+        _ => {
+            let input = input.map_or_else(read_stdin, Ok);
+            input.map_err(failed).and_then(|input| apply(argv, input, terminal))
+        }
     };
-    let Some(stage) = &mut sh.stage else { return Ok(2) };
+    let Some(out) = &mut sh.stage else { return Ok(2) };
     let done = done.and_then(|result| {
         if !writes {
-            stage.output = result;
+            out.output = result;
             return Ok(());
         }
         let text = match result {
@@ -289,6 +284,12 @@ pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
         },
         |()| 0,
     ))
+}
+
+/// The bytes of the standard input, for a stage that a redirection feeds.
+fn read_stdin() -> io::Result<Piped> {
+    let mut text = Vec::new();
+    io::stdin().read_to_end(&mut text).map(|_| Piped::Text(text))
 }
 
 /// The result of the Lua data command `name` (0051) for `input`. No input is an empty list. The
@@ -313,7 +314,9 @@ fn lua_stage(
             Value::Array(records) => Ok(Value::Array(
                 records.into_iter().map(|record| in_order(record, &first)).collect(),
             )),
-            _ => Err("a list of records expected".to_owned()),
+            Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Object(_) => {
+                Err("a list of records expected".to_owned())
+            }
         })
         .map(Piped::Values)
         .map_err(|message| (1, format!("{label}: {message}"))))

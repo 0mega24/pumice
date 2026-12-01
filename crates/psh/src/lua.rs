@@ -547,17 +547,7 @@ fn call(
             Ok(MultiValue::new())
         }
         #[cfg(feature = "data")]
-        "data command" => {
-            let name = text(lua, key)?;
-            if crate::data::is_builtin(&name) {
-                return Err(Error::runtime(format!(
-                    "{}: a built-in data command",
-                    String::from_utf8_lossy(&name)
-                )));
-            }
-            sh.data_commands.insert(name);
-            Ok(MultiValue::new())
-        }
+        "data command" => data_command(sh, &text(lua, key)?),
         "abbr" | "abbr anywhere" => {
             drop(sh.abbrs.insert(text(lua, key)?, (text(lua, value)?, op == "abbr anywhere")));
             Ok(MultiValue::new())
@@ -581,6 +571,17 @@ fn call(
             set_variable(sh, lua, &text(lua, key)?, value, op == "set env")
         }
     }
+}
+
+/// Adds the data command `name` (0051), unless psh has one of that name.
+#[cfg(feature = "data")]
+fn data_command(sh: &mut Shell, name: &[u8]) -> Result<MultiValue> {
+    if crate::data::is_builtin(name) {
+        let name = String::from_utf8_lossy(name);
+        return Err(Error::runtime(format!("{name}: a built-in data command")));
+    }
+    sh.data_commands.insert(name.to_vec());
+    Ok(MultiValue::new())
 }
 
 /// Starts the command of an async segment (`start`), whose number is `key`, or of `psh.async`
