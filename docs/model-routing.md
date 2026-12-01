@@ -153,3 +153,4 @@ The orchestrator adds a row after each worker job.
 | 2026-11-30 | 0083 async hooks, dev-01 (dev-02 down) | Claude Sonnet medium | accepted: asked at each budget step; found and fixed a fork race; extended the limit to read, wait and psh.spawn beyond the brief; the gate failed twice on mutants hidden by psh-5zi | 4 |
 | 2026-11-30 | 0084 snappy close, dev-02 | Claude Sonnet medium | accepted: measured with instruction counts and proved the cause by swapping the prelude; no code where none was needed | 1 |
 | 2026-12-01 | 0085 data core, dev-02 | Claude Sonnet medium | accepted: asked at each budget step and at each CI timeout, fixed the parser stack growth without touching the depth tests; recorded once with the real HOME of dev-02 | 4 |
+| 2026-12-01 | 0086 data csv, dev-02 | Claude Sonnet medium | accepted: found four data-loss gaps of the brief itself and fixed them exactly at the budget | 2 |
