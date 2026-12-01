@@ -14,7 +14,9 @@ use common::{PSH, Pty, TempDir, check_rows, run_in, run_with, stderr, stdout};
 
 /// The text of `$HOME/env` (no file when empty); the steps, each the keys to type and a text
 /// that the terminal then shows; the exit status after Ctrl-D at the next prompt.
-type Row = (&'static str, &'static [(&'static str, &'static str)], i32);
+type Row = (&'static str, Steps, i32);
+
+type Steps = &'static [(&'static str, &'static str)];
 
 const ROWS: &[Row] = &[
     // A non-root user gets the default prompt; a line runs and the next prompt follows.
@@ -277,6 +279,8 @@ const JOB_ROWS: &[Row] = &[
         &[
             ("", "$ "),
             ("trap 'echo t' USR1; (sleep 0.2; kill -USR1 $$) & sleep 0.5; echo s$?\r", "t\r\ns0"),
+            // The same with no job control: the signal does not end the program.
+            ("set +m; (sleep 0.2; kill -USR1 $$) & sleep 0.5; echo n$?\r", "t\r\nn0"),
         ],
         0,
     ),
@@ -1692,6 +1696,259 @@ fn timings_rows() {
     check_rows(&[], &[(script, "1\n", 0, "timings: only in an interactive shell")]);
 }
 
+/// A `cd` hook that gives `argv` to `psh.async`, with a function that runs `body`.
+macro_rules! on_cd {
+    ($argv:literal, $body:literal) => {
+        concat!(
+            "psh.hook('cd', function() psh.async({'sh', '-c', [[",
+            $argv,
+            "]]}, function(out, code, err) ",
+            $body,
+            " end) end)"
+        )
+    };
+}
+
+/// A `cd` hook that does not end by itself, after `$before`.
+macro_rules! stuck {
+    ($before:literal, $body:literal) => {
+        concat!($before, "\npsh.hook('cd', function() ", $body, " psh.var.R = 'no' end)")
+    };
+}
+
+/// A `cd` hook whose command ignores SIGTERM and writes its process ID to `p`.
+macro_rules! ignores_term {
+    () => {
+        on_cd!("trap '' TERM; echo $$ >p; exec sleep 30", "psh.var.R = 'no'")
+    };
+}
+
+/// The command of `ignores_term` is gone after `$wait`, in the same line.
+macro_rules! outlives {
+    ($before:literal, $wait:literal) => {
+        [
+            ("", "$ "),
+            (concat!($before, "cd .\r"), "$ "),
+            (
+                concat!($wait, "; kill -s 0 $(cat p) 2>/dev/null || echo $((1+1))gone\r"),
+                "took over 1 s: ended",
+            ),
+            ("", "2gone"),
+        ]
+    };
+}
+
+/// A stopped hook says so, and the line goes on.
+const STOPPED: &[(&str, &str)] = &[
+    ("", "$ "),
+    ("cd .; echo r$R.\r", "the cd hook of "),
+    ("", "took over 1 s: stopped"),
+    ("", "r.\r\n"),
+];
+
+/// The rows of `psh.async` and of the time limit of hooks (0046).
+const ASYNC_ROWS: &[Row] = &[
+    // The prompt comes at once; the function runs later, with no key.
+    (
+        on_cd!("sleep 0.3; echo x; echo E >&2; exit 3", "psh.var.R = out io.write('D', code, err)"),
+        &[("", "$ "), ("cd .\r", "$ "), ("", "D3E"), ("echo $R.\r", "\r\nx .\r\n")],
+        0,
+    ),
+    // A command waits for it; two fast calls of one place run one command.
+    (
+        on_cd!("sleep 0.3; echo . >>ran; echo x", "N = (N or 0) + 1 psh.var.R = N .. out"),
+        &[
+            ("", "$ "),
+            ("cd .; cd .\r", "$ "),
+            ("echo $R; wc -l <ran\r", "\r\n1x\r\n1\r\n"),
+            ("timings | grep -c 'async .*config.lua:1'\r", "\r\n1\r\n"),
+        ],
+        0,
+    ),
+    (
+        on_cd!("exec sleep 5", "psh.var.R = 'no'"),
+        &[
+            ("", "$ "),
+            ("cd .\r", "$ "),
+            ("echo r$R.\r", "config.lua:1 took over 1 s: ended"),
+            ("", "r.\r\n"),
+        ],
+        0,
+    ),
+    // The prompt of `psh.prompt` stays.
+    (
+        concat!(
+            "psh.prompt { left = 'P> ' }\n",
+            on_cd!("head -c 70000 /dev/zero", "psh.var.R = 'no'")
+        ),
+        &[
+            ("", "P> "),
+            ("cd .\r", "P> "),
+            ("", "config.lua:2: more than 64 KiB of output"),
+            ("", "P> "),
+        ],
+        0,
+    ),
+    // Output that does not stop does not hold a command past the limit.
+    (
+        on_cd!("while :; do echo; sleep 0.01; done", "psh.var.R = 'no'"),
+        &[("", "$ "), ("cd .\r", "$ "), ("echo r$R.\r", "took over 1 s: ended"), ("", "r.\r\n")],
+        0,
+    ),
+    // A function that sets a variable starts the async segments again.
+    (
+        "psh.env.R = 'a'\n\
+         psh.prompt { left = { { async = { 'sh', '-c', 'echo $R' },\n\
+         render = function(out) return '[' .. out:sub(1, 1) .. ']' end }, '> ' } }\n\
+         psh.hook('cd', function() psh.async({'sleep', '0.1'}, function() psh.env.R = 'b' end) end)",
+        &[("", "[a]> "), ("cd .\r", "[a]> "), ("", "[b]> ")],
+        0,
+    ),
+    // Only an interactive shell, a list of strings, and a function.
+    (
+        "",
+        &[
+            ("(lua \"psh.async({'true'}, print)\")\r", "only in an interactive shell"),
+            ("lua 'psh.async({}, print)'\r", "a list of strings expected"),
+            ("lua 'psh.async({\"true\"})'\r", "a function expected"),
+        ],
+        1,
+    ),
+    // A slow direnv does not block the prompt; its variables are set before the next command.
+    (
+        "os.execute('mkdir bin; printf \"#!/bin/sh\\nsleep 0.3; echo LOADED >&2; cat d.json\\n\" >bin/direnv; chmod +x bin/direnv')\n\
+         io.open('d.json', 'w'):write('{\"FOO\":\"bar\"}'):close()\n\
+         psh.env.PATH = psh.var.HOME .. '/bin:' .. psh.env.PATH psh.use('direnv')",
+        &[("", "$ "), ("", "LOADED"), ("echo $FOO.\r", "\r\nbar.\r\n")],
+        0,
+    ),
+];
+
+/// The process whose ID is in `p` is gone.
+const GONE: (&str, &str) = ("sleep 0.2; kill -s 0 $(cat p) || echo $((1+1))gone\r", "2gone");
+
+/// The rows of the time limit of hooks (0046); each takes 1 s or more.
+const LIMIT_ROWS: &[Row] = &[
+    // The limit stops Lua code, and shell code and programs of `psh.run`. A trap of INT does not run.
+    (stuck!("", "while true do end"), STOPPED, 0),
+    (stuck!("psh.run('trap \"echo TRAP\" INT')", "psh.run('sleep 5')"), STOPPED, 0),
+    (stuck!("", "psh.run('while :; do :; done')"), STOPPED, 0),
+    (stuck!("", "psh.run('x=$(sleep 5; echo)')"), STOPPED, 0),
+    (stuck!("psh.run('set +m')", "psh.run('sleep 5 | cat')"), STOPPED, 0),
+    // 3 stops turn the hook off.
+    (
+        stuck!("", "while true do end"),
+        &[
+            ("", "$ "),
+            ("cd .\r", "stopped"),
+            ("cd .\r", "stopped"),
+            ("cd .\r", "the cd hook failed 3 times: turned off"),
+        ],
+        0,
+    ),
+    // A trap of ALRM that a hook sets works, also one that ignores it for a program of the hook.
+    (
+        "psh.hook('cd', function() psh.run(\"trap 'echo RANG' ALRM\") end)",
+        &[("", "$ "), ("cd .\r", "$ "), ("kill -s ALRM $$\r", "\r\nRANG\r\n")],
+        0,
+    ),
+    (
+        "psh.hook('cd', function() psh.run([[trap '' ALRM; sh -c 'kill -s ALRM $$; echo lived' >/dev/tty]]) end)",
+        &[("", "$ "), ("cd .\r", "lived")],
+        0,
+    ),
+    // The stop reaches what a command substitution starts, and a program that stopped itself.
+    (
+        stuck!("", "psh.run([[x=$(sh -c 'echo $$ >p; exec sleep 30'; :)]])"),
+        &[("", "$ "), ("cd .; echo r$R.\r", "took over 1 s: stopped"), ("", "r.\r\n"), GONE],
+        0,
+    ),
+    (stuck!("psh.run('set +m')", "psh.run([[sh -c 'kill -s STOP $$; sleep 30']])"), STOPPED, 0),
+    // The built-ins that wait, a call of a helper and the output of a completion.
+    (stuck!("", "psh.run('read x </dev/tty')"), STOPPED, 0),
+    (stuck!("", "psh.run('sleep 30 & wait')"), STOPPED, 0),
+    (stuck!("", "psh.spawn({'sleep', '30'}):call('m')"), STOPPED, 0),
+    ("psh.hook('cd', function() psh.args.from('sleep 30')() end)", STOPPED, 0),
+    // A process outside the group holds the pipe: the read ends 1 s after the time of the hook.
+    (
+        "psh.hook('cd', function() psh.run([[x=$($PSH -c 'set -m; { sleep 0.7; echo mid >/dev/tty; sleep 1; echo late >/dev/tty; sleep 3; } & :')]]) end)",
+        &[("", "$ "), ("cd .\r", "mid"), ("", "late"), ("", "took over 1 s: stopped")],
+        0,
+    ),
+    // With no job control, Ctrl-C still reaches the program of a hook.
+    (
+        stuck!("psh.run('set +m')", "psh.run([[sh -c 'echo up >/dev/tty; exec sleep 30']])"),
+        &[("", "$ "), ("cd .\r", "up"), ("\x03", "interrupted"), ("echo r$R.\r", "r.\r\n")],
+        0,
+    ),
+    // The whole group gets `SIGINT` at the end of the time, and a moment before `SIGKILL`.
+    (
+        "io.open('t', 'w'):write(\"trap 'sleep 0.2; echo cleaned >/dev/tty; exit' INT; sleep 30\"):close()\n\
+         psh.hook('cd', function() psh.run([[sh -c 'sh t; :']]) end)",
+        &[("", "$ "), ("cd .\r", "cleaned")],
+        0,
+    ),
+    // `SIGKILL` reaches the whole group.
+    (
+        "io.open('k', 'w'):write('echo $$ >p; exec sleep 30'):close()\n\
+         psh.hook('cd', function() psh.run([[sh -c \"trap '' INT; sh k; :\"]]) end)",
+        &[("", "$ "), ("cd .\r", "took over 1 s: stopped"), GONE],
+        0,
+    ),
+    // The trap of `CHLD` of the shell stays after a wait in a hook.
+    (
+        "psh.run([[trap 'echo $((1+1))chld >/dev/tty' CHLD]]) psh.hook('cd', function() psh.run('sleep 0.1') end)",
+        &[("", "$ "), ("cd .\r", "$ "), ("sleep 0.01\r", "2chld")],
+        0,
+    ),
+    // A script with no `#!` that replaces the shell has no limit.
+    (
+        "io.open('s', 'w'):write('sleep 1.3; echo alive >/dev/tty\\n'):close() os.execute('chmod +x s')\n\
+         psh.hook('cd', function() psh.run('exec ./s') end)",
+        &[("", "$ "), ("cd .\r", "alive")],
+        0,
+    ),
+    // A command of `psh.async` that ignores SIGTERM gets SIGKILL while a command runs.
+    (ignores_term!(), &outlives!("", "sleep 1"), 0),
+    (ignores_term!(), &outlives!("set +m; ", "sleep 1"), 0),
+    (ignores_term!(), &outlives!("", "x=$(sleep 1)"), 0),
+];
+
+#[test]
+fn async_rows() {
+    run_lua_rows(ASYNC_ROWS);
+}
+
+/// Races: the place where psh pauses so that one happens, the config and the steps.
+const PAUSE_ROWS: &[(&str, &str, Steps)] = &[
+    // A command ended as it starts, before it has its own signal actions, ends, also with a trap.
+    (
+        "fork",
+        "psh.hook('cd', function() for _ = 1, 3 do\n\
+         psh.async({'sh', '-c', 'sleep 0.2; echo . >>ran'}, function() end) psh.run('trap : TERM') end end)",
+        &[("", "$ "), ("cd .\r", "$ "), ("sleep 0.3; echo $(wc -l <ran)x\r", "\r\n1x\r\n")],
+    ),
+    // A program that ends just before the wait for it sleeps ends that sleep.
+    (
+        "wait",
+        "psh.hook('cd', function() psh.run('sleep 0.05; echo $((1+1))ran >/dev/tty') end)",
+        &[("", "$ "), ("cd .\r", "2ran")],
+    ),
+];
+
+/// The rows run at the same time: one after the other, they pass the time limit of a test.
+#[test]
+fn hook_limit_rows() {
+    std::thread::scope(|scope| {
+        for row in LIMIT_ROWS {
+            scope.spawn(|| run_lua_rows(std::slice::from_ref(row)));
+        }
+        for &(place, config, steps) in PAUSE_ROWS {
+            scope.spawn(move || run_lua_row((config, steps, 0), &[("PSH_TEST_PAUSE", place)]));
+        }
+    });
+}
+
 /// The rows of `psh.plugin` with a folder path.
 const PLUGIN_ROWS: &[Row] = &[
     // It loads once, after `config.lua`, also with an error in that; `require` finds its modules.
@@ -2540,18 +2797,22 @@ fn spawn_helpers_end_with_the_shell() {
 }
 
 fn run_lua_rows(rows: &[Row]) {
-    for &(config, steps, want_status) in rows {
-        eprintln!("row: {config:?} {steps:?}");
-        let dir = TempDir::new();
-        if !config.is_empty() {
-            config_lua(&dir, "config", config);
-        }
-        let mut pty = Pty::start(&dir);
-        for &(keys, want) in steps {
-            type_(&mut pty, keys, want);
-        }
-        assert_eq!(pty.finish(), want_status, "status of {config:?} {steps:?}");
+    for &row in rows {
+        run_lua_row(row, &[]);
     }
+}
+
+fn run_lua_row((config, steps, want_status): Row, envs: &[(&str, &str)]) {
+    eprintln!("row: {config:?} {steps:?}");
+    let dir = TempDir::new();
+    if !config.is_empty() {
+        config_lua(&dir, "config", config);
+    }
+    let mut pty = Pty::start_as(&dir, PSH, envs);
+    for &(keys, want) in steps {
+        type_(&mut pty, keys, want);
+    }
+    assert_eq!(pty.finish(), want_status, "status of {config:?} {steps:?}");
 }
 
 /// 0003: only an interactive shell loads `config.lua`, after `~/.profile` and before the rest.

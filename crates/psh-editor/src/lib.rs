@@ -20,7 +20,7 @@ pub use keymap::Action;
 use keymap::{apply, lookup, vertical, word_end};
 use menu::Menu;
 use screen::{Screen, watch_resize};
-pub use screen::{Style, Theme, is_sgr, size, wake};
+pub use screen::{Style, Theme, drain, is_sgr, poke, size, wake, wake_fd};
 use vi::Vi;
 
 /// The completions of the word that starts at the byte `start` of the line.
@@ -756,7 +756,7 @@ fn next_key(
     if let Some(key) = session.typed.pop() {
         return Ok(key);
     }
-    let pipe = screen::wake_fd().ok_or_else(|| io::Error::other("the wake-up pipe is not set"))?;
+    let pipe = wake_fd().ok_or_else(|| io::Error::other("the wake-up pipe is not set"))?;
     loop {
         if screen::take_resize() {
             screen.resize(session.prompt(other), line, cursor)?;
@@ -779,7 +779,7 @@ fn next_key(
             Woke::Stop => return Err(io::ErrorKind::Interrupted.into()),
         }
         if signal {
-            screen::drain();
+            drain();
             if screen::take_signal() {
                 return Err(io::ErrorKind::Interrupted.into());
             }

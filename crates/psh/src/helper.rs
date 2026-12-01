@@ -171,7 +171,7 @@ impl Helper {
                     }
                 }
                 lines = false;
-                if sys::is_pending(sys::SIGINT) {
+                if sys::is_pending(sys::SIGINT) || sys::time_over() {
                     return Err("interrupted".to_owned());
                 }
                 // What is left is the start of a line.

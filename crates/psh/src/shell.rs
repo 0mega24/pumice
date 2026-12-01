@@ -969,6 +969,15 @@ pub(crate) fn set_json_errors() {
     JSON_ERRORS.store(true, Ordering::Relaxed);
 }
 
+/// In a debug build, `PSH_TEST_PAUSE` with the name of a place holds the shell there for 200 ms, so
+/// that a test meets a race each time.
+pub(crate) fn pause(place: &str) {
+    let named = || std::env::var_os("PSH_TEST_PAUSE").is_some_and(|name| name == place);
+    if cfg!(debug_assertions) && named() {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+}
+
 /// Writes `psh: line N: message`, or its JSON line, to standard error. `offset` is a byte offset
 /// into `src`.
 pub(crate) fn report(src: &str, offset: usize, message: impl Display) {

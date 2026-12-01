@@ -328,6 +328,7 @@ fn run_loop(
                         .as_deref()
                         .unwrap_or_else(|| src.get(offset..next.end).unwrap_or_default().trim());
                     if top {
+                        prompt::wait(sh)?;
                         lua::fire(sh, "pre_exec", command)?;
                     }
                     let started = Instant::now();

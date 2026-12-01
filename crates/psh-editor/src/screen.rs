@@ -85,8 +85,9 @@ static SIGNALED: AtomicBool = AtomicBool::new(false);
 /// a key polls the read end, so a signal that comes just before the wait still ends it.
 static WAKE: OnceLock<(OwnedFd, OwnedFd)> = OnceLock::new();
 
-/// Writes the byte. A full pipe already holds a wake-up, so the error is dropped.
-fn poke() {
+/// Writes the byte, which ends a poll of `wake_fd`. A full pipe already holds a wake-up, so the
+/// error is dropped. Only a `write`, so it is safe in a signal handler.
+pub fn poke() {
     if let Some((_, write)) = WAKE.get() {
         let _ = nix::unistd::write(write, &[1]);
     }
@@ -121,13 +122,14 @@ pub(crate) fn watch_resize() -> io::Result<()> {
     Ok(())
 }
 
-/// The read end of the pipe, once `watch_resize` made it.
-pub(crate) fn wake_fd() -> Option<BorrowedFd<'static>> {
+/// The read end of the pipe, once the editor made it.
+#[must_use]
+pub fn wake_fd() -> Option<BorrowedFd<'static>> {
     WAKE.get().map(|(read, _)| read.as_fd())
 }
 
 /// Empties the pipe.
-pub(crate) fn drain() {
+pub fn drain() {
     if let Some(read) = wake_fd() {
         let mut buf = [0_u8; 64];
         while matches!(nix::unistd::read(read, &mut buf), Ok(1..)) {}

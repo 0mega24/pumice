@@ -1,5 +1,6 @@
 //! System calls. The only module that uses `nix` or `unsafe`.
 
+use std::cell::Cell;
 use std::ffi::{CStr, CString, OsStr, c_int};
 use std::fs::File;
 use std::io;
@@ -182,6 +183,154 @@ extern "C" fn on_signal(sig: c_int) {
     psh_editor::wake();
 }
 
+/// The time that a hook of `psh.hook` or a function of `psh.async` has, and that a command of the
+/// prompt waits for the command of `psh.async` (0046).
+pub(crate) const HOOK_LIMIT: Duration = Duration::from_secs(1);
+
+/// How long after the signal that asks a process group to end it gets `SIGKILL`: in a hook, and for
+/// the command of an async segment or of `psh.async`.
+pub(crate) const GRACE: Duration = Duration::from_millis(500);
+
+thread_local! {
+    /// The end of the time of the hook that runs. A child of a fork has none: the signals to its
+    /// group end it.
+    static DEADLINE: Cell<Option<Instant>> = const { Cell::new(None) };
+}
+
+pub(crate) fn deadline() -> Option<Instant> {
+    DEADLINE.get()
+}
+
+pub(crate) fn set_deadline(end: Option<Instant>) {
+    DEADLINE.set(end);
+}
+
+/// True when a hook runs and its time is over.
+pub(crate) fn time_over() -> bool {
+    deadline().is_some_and(|end| end <= Instant::now())
+}
+
+/// Takes back a pending SIGINT: the one that the stop of a hook made.
+pub(crate) fn clear_interrupt() {
+    if let Some(flag) = usize::try_from(SIGINT).ok().and_then(|sig| PENDING.get(sig)) {
+        flag.store(false, Ordering::SeqCst);
+    }
+}
+
+/// Sends the group of a child of a hook the signals that are due: `SIGINT` and `SIGCONT` at the end
+/// of the time, or after a Ctrl-C, which does not reach a group that has not the terminal, and
+/// `SIGKILL` `GRACE` after the end. Gives when to look again.
+fn stop(group: i32, end: Instant) -> Instant {
+    let (now, last) = (Instant::now(), end + GRACE);
+    if now >= last {
+        drop(kill(-group, SIGKILL));
+        // Later than now, so that the wait does not become a loop.
+        return now.checked_add(GRACE).unwrap_or(last);
+    }
+    let over = now >= end;
+    if over || is_pending(SIGINT) {
+        // A process that stopped gets the signal only after `SIGCONT`.
+        for number in [SIGINT, SIGCONT] {
+            drop(kill(-group, number));
+        }
+    }
+    if over { last } else { end }
+}
+
+/// When a wait must look again: for the hook that runs, which stops `group`, or at `until`.
+fn due(group: Option<i32>, until: Option<Instant>) -> Option<Instant> {
+    let hook = deadline().map(|end| group.map_or(end, |group| stop(group, end)));
+    hook.into_iter().chain(until).min()
+}
+
+/// Sleeps until `end`, or until a signal comes or `input` has bytes. True for the bytes.
+fn doze(end: Option<Instant>, input: Option<BorrowedFd<'_>>) -> bool {
+    let wake = psh_editor::wake_fd();
+    // With no pipe, a signal that comes just before the sleep does not end it: the sleep is short.
+    let most = if wake.is_some() { HOOK_LIMIT } else { Duration::from_millis(2) };
+    let left = end.map_or(most, |end| end.saturating_duration_since(Instant::now()).min(most));
+    let mut fds: Vec<_> =
+        input.into_iter().chain(wake).map(|fd| PollFd::new(fd, PollFlags::POLLIN)).collect();
+    // Rounded up, so that the last part of a millisecond is not a busy loop.
+    let millis = left.as_micros().div_ceil(1000);
+    let _ = poll(&mut fds, PollTimeout::try_from(millis).unwrap_or(PollTimeout::MAX));
+    let first = fds.first().and_then(PollFd::revents);
+    input.is_some() && first.is_some_and(|ready| !ready.is_empty())
+}
+
+extern "C" fn on_child(_: c_int) {
+    psh_editor::poke();
+}
+
+/// Runs `body` with a `SIGCHLD` that ends a sleep. A handler of the shell stays: it ends one too,
+/// and marks the signal for its trap.
+fn waking_on_child<T>(body: impl FnOnce() -> T) -> T {
+    let wake = SigAction::new(SigHandler::Handler(on_child), SaFlags::empty(), SigSet::empty());
+    #[expect(unsafe_code, reason = "sigaction() is unsafe because a handler can be any function")]
+    // SAFETY: `on_child` only writes to a pipe, which is async-signal-safe.
+    let before = unsafe { sigaction(Signal::SIGCHLD, &wake) }.ok();
+    if let Some(before) = before.filter(|old| matches!(old.handler(), SigHandler::Handler(_))) {
+        put_back(Signal::SIGCHLD, &before);
+    }
+    let result = body();
+    if let Some(before) = before {
+        put_back(Signal::SIGCHLD, &before);
+    }
+    result
+}
+
+/// Puts back an action that `sigaction` gave.
+fn put_back(sig: Signal, old: &SigAction) {
+    #[expect(unsafe_code, reason = "sigaction() is unsafe because a handler can be any function")]
+    // SAFETY: the old action was in place before; it is put back as it was.
+    let _ = unsafe { sigaction(sig, old) };
+}
+
+/// Looks for a change of the child `pid`, and blocks as `waitpid` does. In a hook, or with a time
+/// `until`, it does not block: with no change it stops the `group` of a hook when that is due, sleeps
+/// until a signal comes or a time is due, and gives `Running`.
+pub(crate) fn await_pid(
+    pid: i32,
+    stops: bool,
+    group: Option<i32>,
+    until: Option<Instant>,
+) -> Waited {
+    if deadline().is_none() && until.is_none() {
+        return wait_pid(pid, true, stops);
+    }
+    waking_on_child(|| {
+        // Emptied before the look: a signal that comes after it ends the sleep.
+        psh_editor::drain();
+        let waited = wait_pid(pid, false, stops);
+        crate::shell::pause("wait");
+        if waited == Waited::Running {
+            doze(due(group, until), None);
+        } else if pending_signal().is_some() {
+            // The editor can wait for a byte that was emptied.
+            psh_editor::wake();
+        }
+        waited
+    })
+}
+
+/// As `await_pid`, for the input `fd`: true when a read does not block. `None` when the input of a
+/// stopped group does not end: a process outside of the group holds it.
+pub(crate) fn await_input(
+    fd: BorrowedFd<'_>,
+    group: Option<i32>,
+    until: Option<Instant>,
+) -> Option<bool> {
+    let end = deadline();
+    if end.is_none() && until.is_none() {
+        return Some(true);
+    }
+    if group.is_some() && end.is_some_and(|end| end + GRACE * 2 <= Instant::now()) {
+        return None;
+    }
+    psh_editor::drain();
+    Some(doze(due(group, until), Some(fd)))
+}
+
 /// What the shell does when a signal arrives.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Disposition {
@@ -293,12 +442,7 @@ pub(crate) fn ignoring<T>(numbers: &[i32], body: impl FnOnce() -> T) -> T {
         .collect();
     let result = body();
     for (sig, old) in changed {
-        #[expect(
-            unsafe_code,
-            reason = "sigaction() is unsafe because a handler can be any function"
-        )]
-        // SAFETY: the old action was in place before; it is put back as it was.
-        let _ = unsafe { sigaction(sig, &old) };
+        put_back(sig, &old);
     }
     result
 }
@@ -397,6 +541,8 @@ pub(crate) struct Group {
 /// Starts a child process that runs `body` and exits with the status it returns. With a `group`,
 /// the child joins it and the stop signals get their default action.
 pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Result<Child> {
+    // In a hook each child leads a group, so that the signals of the stop reach all that it starts.
+    let group = group.or_else(|| deadline().map(|_| Group { id: 0, tty: None }));
     #[expect(unsafe_code, reason = "fork() is unsafe in a process with more than one thread")]
     // SAFETY: the shell has one thread, so the child gets a consistent copy of all memory and
     // locks.
@@ -410,6 +556,8 @@ pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Resu
             Ok(Child(child))
         }
         ForkResult::Child => {
+            set_deadline(None);
+            crate::shell::pause("fork");
             if let Some(group) = group {
                 let _ = setpgid(Pid::from_raw(0), Pid::from_raw(group.id));
                 if let Some(fd) = group.tty {
@@ -502,12 +650,19 @@ pub(crate) fn signal_text(number: i32) -> String {
 
 /// Waits for `child` to end. Gives its exit status, or 128 plus the signal number that ended it.
 pub(crate) fn wait(child: &Child) -> io::Result<u8> {
+    wait_with(child, || None)
+}
+
+/// As `wait`. `until` gives the time to look again, for the other work of the caller.
+pub(crate) fn wait_with(
+    child: &Child,
+    mut until: impl FnMut() -> Option<Instant>,
+) -> io::Result<u8> {
     loop {
-        match waitpid(child.0, None) {
-            Ok(WaitStatus::Exited(_, code)) => return Ok(u8::try_from(code & 0xff).unwrap_or(1)),
-            Ok(WaitStatus::Signaled(_, sig, _)) => return Ok(signal_status(sig)),
-            Ok(_) | Err(Errno::EINTR) => {}
-            Err(err) => return Err(err.into()),
+        match await_pid(child.id(), false, Some(child.id()), until()) {
+            Waited::Changed(change) => return Ok(change.status()),
+            Waited::Running | Waited::Interrupted => {}
+            Waited::NotChild => return Err(Errno::ECHILD.into()),
         }
     }
 }
@@ -789,6 +944,12 @@ pub(crate) fn end_by(number: i32) {
     drop(kill(pid(), number));
 }
 
+/// Holds back the signal `number` until `unblock_signals`.
+pub(crate) fn block_signal(number: i32) {
+    // The only error is for a bad argument.
+    let _ = Signal::try_from(number).map(|sig| SigSet::from(sig).thread_block());
+}
+
 /// Lets all signals through: a parent can start the shell with some blocked.
 pub(crate) fn unblock_signals() {
     // The only error is for a bad argument.
@@ -823,10 +984,6 @@ pub(crate) fn default_path() -> &'static [u8] {
         };
         if value.is_empty() { b"/usr/bin:/bin".to_vec() } else { value }
     })
-}
-
-fn signal_status(sig: Signal) -> u8 {
-    u8::try_from(libc_signal(sig).saturating_add(128)).unwrap_or(u8::MAX)
 }
 
 pub(crate) fn exit(status: u8) -> ! {

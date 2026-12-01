@@ -86,9 +86,11 @@ pub(crate) fn foreground(sh: &mut Shell, index: usize, resume: bool) -> Vec<u8> 
     if resume {
         drop(sys::kill(-job.pgid, sys::SIGCONT));
     }
+    let group = job.pgid;
     for (pid, change) in job.procs.iter_mut().filter(|(_, change)| change.is_none()) {
         *change = Some(loop {
-            match sys::wait_pid(*pid, true, true) {
+            let until = sh.prompt.kill_due();
+            match sys::await_pid(*pid, true, Some(group), until) {
                 Waited::Changed(new) => break new,
                 Waited::NotChild => break Change::Exited(127),
                 Waited::Running | Waited::Interrupted => sh.ipc.hang_up(&sh.traps),
@@ -442,11 +444,13 @@ fn wait_job(sh: &mut Shell, index: usize) -> Result<ControlFlow<u8>, Flow> {
             let waited = if signal.is_some() {
                 Waited::Interrupted
             } else {
-                sys::wait_pid(pid, true, sh.job_control)
+                sys::await_pid(pid, sh.job_control, None, None)
             };
             match waited {
                 Waited::Changed(change) => break change,
                 Waited::NotChild => break Change::Exited(127),
+                // The time of a hook is over: this does not give the status of the wait.
+                Waited::Running if sys::time_over() => trap::run_pending(sh)?,
                 Waited::Running => {}
                 Waited::Interrupted => {
                     let Some(number) = signal.or_else(sys::pending_signal) else {
