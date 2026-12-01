@@ -440,8 +440,8 @@ pub(crate) fn settle(src: &str, offset: usize, result: Exec) -> Exec {
     Ok(1)
 }
 
-/// True when the built-in with the words `argv` must not run: it runs a text as code, or it
-/// defines an alias.
+/// True when the built-in with the words `argv` must not run: it runs a text as code, it defines
+/// an alias, or it reads a file that the profile does not list.
 pub(crate) fn builtin(
     sh: &Shell,
     src: &str,
@@ -456,8 +456,13 @@ pub(crate) fn builtin(
     let defines = |arg: &Vec<u8>| arg.iter().skip(1).any(|&b| b == b'=');
     let alias = builtin == Builtin::Alias && argv.iter().skip(1).any(defines);
     let name = String::from_utf8_lossy(argv.first().map_or(&[][..], Vec::as_slice));
+    #[cfg(feature = "data")]
+    let unlisted = crate::data::unlisted(sh, argv);
+    #[cfg(not(feature = "data"))]
+    let unlisted = None::<String>;
     let what = if alias { "an alias definition" } else { &name };
-    let refused = (code || alias) && forbid(sh, src, offset, what);
+    let what = unlisted.as_deref().unwrap_or(what);
+    let refused = (code || alias || unlisted.is_some()) && forbid(sh, src, offset, what);
     log(!refused, argv);
     refused
 }
@@ -511,7 +516,7 @@ pub(crate) fn is_closed(sh: &Shell, folder: &Path) -> bool {
 
 /// True when the profile lists the file or folder `path`, or a folder that holds it, in
 /// `paths.write` (`write`) or `paths.read`.
-fn listed(path: &[u8], write: bool) -> bool {
+pub(crate) fn listed(path: &[u8], write: bool) -> bool {
     // shortcut: a link that changes between this check and the open is not seen; only the
     // Landlock layer closes that, so a profile that has it off keeps the race.
     let found = resolve(Path::new(OsStr::from_bytes(path)));

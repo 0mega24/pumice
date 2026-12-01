@@ -134,6 +134,162 @@ fn data_rows() {
         // An empty field alone is not an empty line, which a reader skips.
         (r"echo '[null]' |> from json |> to csv", "value\n\"\"\n", 0, ""),
         (r#"printf 'a,b\n1,"x,y"\n,z\n' |> from csv |> to csv"#, "a,b\n1,\"x,y\"\n,z\n", 0, ""),
+        // The examples of 0048: `where` reads its comparison with no quotes.
+        (
+            r"printf 'USER %%CPU %%MEM\na 20 1\nb 5 9\nc 30 3\nd 11 2\n' |> from ssv |> where %CPU > 10 |> sort-by %MEM -r |> first 2",
+            "{\"USER\":\"c\",\"%CPU\":30,\"%MEM\":3}\n{\"USER\":\"d\",\"%CPU\":11,\"%MEM\":2}\n",
+            0,
+            "",
+        ),
+        (
+            r"printf 'region,total,note\nn,120,x\ns,7,y\n' >sales.csv; open sales.csv |> select region total |> where total >= 100",
+            "{\"region\":\"n\",\"total\":120}\n",
+            0,
+            "",
+        ),
+        (
+            r#"printf '{"level":"%s"}\n' error info error |> from jsonl |> where level == error |> length"#,
+            "2\n",
+            0,
+            "",
+        ),
+        (
+            r#"echo '{"servers":["a","b"]}' >c.json; open c.json |> get servers"#,
+            "\"a\"\n\"b\"\n",
+            0,
+            "",
+        ),
+        // `where`: each operator on numbers.
+        (
+            r#"printf '{"n":%s}\n' 1 2 3 >f.jsonl; for op in '<' '<=' '>' '>=' == '!='; do echo "$op" $(open f.jsonl |> where n "$op" 2.0 |> get n); done"#,
+            "< 1\n<= 1 2\n> 3\n>= 2 3\n== 2\n!= 1 3\n",
+            0,
+            "",
+        ),
+        // A number cell and a number value compare as numbers, all else as text by its bytes.
+        (
+            r#"echo '[{"v":2},{"v":10},{"v":"9"},{"v":"10"}]' |> from json |> where v > 2"#,
+            "{\"v\":10}\n{\"v\":\"9\"}\n",
+            0,
+            "",
+        ),
+        (
+            r#"printf '{"s":"%s"}\n' b B a10 a9 |> from jsonl |> where s < a9 |> get s"#,
+            "\"B\"\n\"a10\"\n",
+            0,
+            "",
+        ),
+        (
+            r#"echo '[{"c":"007"},{"c":7},{"c":true},{"c":[1]}]' >f.json; for v in 007 7 true '[1]'; do open f.json |> where c == $v; done; open f.json |> where c == 7x |> length"#,
+            "{\"c\":\"007\"}\n{\"c\":7}\n{\"c\":true}\n{\"c\":[1]}\n0\n",
+            0,
+            "",
+        ),
+        // A missing column and `null` differ from each value and have no order.
+        (
+            r#"echo '[{"a":null},{"b":1},{"a":1}]' >f.json; for op in == '<' '>' '<=' '>=' '!='; do echo "$op" $(open f.json |> where a "$op" null |> to json); done"#,
+            "== []\n< [{\"a\":1}]\n> []\n<= [{\"a\":1}]\n>= []\n!= [{\"a\":null},{\"b\":1},{\"a\":1}]\n",
+            0,
+            "",
+        ),
+        (
+            r"echo x |> where a>=1; echo *",
+            "*\n",
+            0,
+            "where: the input is not data; read it with `from` first",
+        ),
+        (
+            r#"echo '[{"a":1},2]' |> from json |> where a == 1"#,
+            "",
+            1,
+            "psh: line 1: where: row 2 is not an object",
+        ),
+        (
+            r"echo 1 |> from json |> where a",
+            "",
+            2,
+            "where: usage: where column ==|!=|<|>|<=|>= value",
+        ),
+        (r"echo 1 |> from json |> where a '~' 1", "", 2, "where: usage: where"),
+        (r"echo 1 |> from json |> where a == 1 and", "", 2, "where: usage: where"),
+        // `select`: the order of the operands; a missing key is `null`.
+        (
+            r#"echo '[{"a":1,"b":2,"c":3},{"c":4}]' |> from json |> select c a"#,
+            "{\"c\":3,\"a\":1}\n{\"c\":4,\"a\":null}\n",
+            0,
+            "",
+        ),
+        (r#"echo '{"a":1}' |> from json |> select a |> to json"#, "[{\"a\":1}]\n", 0, ""),
+        (r"echo '[[1]]' |> from json |> select a", "", 1, "select: row 1 is not an object"),
+        (r"echo 1 |> from json |> select", "", 2, "select: usage: select column..."),
+        // `sort-by`: numbers, then text, then `null` and no value, also with `-r`; stable.
+        (
+            r#"echo '[{"k":"b","i":1},{"k":10,"i":2},{"i":3},{"k":"B","i":4},{"k":2.5,"i":5},{"k":null,"i":6},{"k":10,"i":7}]' >f.json; open f.json |> sort-by k |> get i |> to json; open f.json |> sort-by k -r |> get i |> to json"#,
+            "[5,2,7,4,1,3,6]\n[1,4,2,7,5,3,6]\n",
+            0,
+            "",
+        ),
+        // Large numbers keep their order, also beside a float that rounds to the same value.
+        (
+            r#"echo '[{"n":9007199254740993},{"n":9007199254740992.0},{"n":18446744073709551615},{"n":9007199254740992},{"n":-1}]' |> from json |> sort-by n |> get n |> to json"#,
+            "[-1,9007199254740992.0,9007199254740992,9007199254740993,18446744073709551615]\n",
+            0,
+            "",
+        ),
+        (r"echo 1 |> from json |> sort-by", "", 2, "sort-by: usage: sort-by column [-r]"),
+        (r"echo 1 |> from json |> sort-by a -x", "", 2, "sort-by: usage: sort-by"),
+        // `first` and `last`: a list, also of one row and past the end.
+        (
+            r#"echo '[1,2,3]' >f.json; for c in first 'first 2' 'first 9' 'first 0' last 'last 2' 'last 9'; do open f.json |> ${c% *} ${c#"${c% *}"} |> to json; done"#,
+            "[1]\n[1,2]\n[1,2,3]\n[]\n[3]\n[2,3]\n[1,2,3]\n",
+            0,
+            "",
+        ),
+        (r#"echo '{"a":1}' |> from json |> last |> to json"#, "[{\"a\":1}]\n", 0, ""),
+        (r"echo 1 |> from json |> first -1", "", 2, "first: usage: first [count]"),
+        (r"echo 1 |> from json |> last 1 2", "", 2, "last: usage: last [count]"),
+        // `get`: a list gives a list, an object its value.
+        (r#"echo '[{"a":1},{}]' |> from json |> get a |> to json"#, "[1,null]\n", 0, ""),
+        (r#"echo '{"b":1}' |> from json |> get a"#, "null\n", 0, ""),
+        (r"echo 1 |> from json |> get a", "", 1, "get: row 1 is not an object"),
+        (r"echo 1 |> from json |> get", "", 2, "get: usage: get column"),
+        // `length`.
+        (
+            r#"for v in '[1,2,3]' '[]' '{"a":1,"b":2}' '"ab"'; do echo "$v" |> from json |> length; done"#,
+            "3\n0\n1\n1\n",
+            0,
+            "",
+        ),
+        (r"echo 1 |> from json |> length x", "", 2, "length: usage: length"),
+        // `open`: the format of each extension, also after `|>`, where it reads no input.
+        (
+            r#"echo 1 >f.json; echo '[2]' >f.jsonl; echo 3 >f.ndjson; printf 'a\n4\n' >f.csv; printf 'a\n5\n' >'f g.tsv'; for f in f*; do 'open' "$f" |> to jsonl; done; echo x |> open f.json"#,
+            "{\"a\":5}\n{\"a\":4}\n1\n[2]\n3\n1\n",
+            0,
+            "",
+        ),
+        (
+            r"set -o pipefail; open f.yaml |> length; echo $?",
+            "0\n1\n",
+            0,
+            "psh: line 1: open: f.yaml: unknown extension; use .json, .jsonl, .ndjson, .csv or .tsv",
+        ),
+        (
+            r"set -e; open no.json |> length; echo yes",
+            "0\nyes\n",
+            0,
+            "open: no.json: No such file or directory",
+        ),
+        (r"echo '{' >f.json; set -o pipefail; open f.json |> cat", "", 1, "open: f.json: EOF"),
+        (r"open |> cat", "", 0, "open: usage: open file"),
+        (r"set -o pipefail; open a b |> cat", "", 2, "open: usage: open file"),
+        // `open` is the program on `PATH` unless a `|>` follows it as the first command.
+        (
+            r#"printf '#!/bin/sh\necho program "$@"\n' >open; chmod +x open; PATH=$PWD:$PATH; open a; open b | cat |> cat; echo | open c |> cat; command open d |> cat"#,
+            "program a\nprogram b\nprogram c\nprogram d\n",
+            0,
+            "",
+        ),
     ];
     check_rows(&[], ROWS);
 }
@@ -147,18 +303,36 @@ fn data_in_restricted_mode() {
     use std::os::unix::fs::PermissionsExt as _;
     use std::os::unix::{net::UnixDatagram, process::CommandExt as _};
 
-    const POLICY: &str = "profile.p={match={},pipes=true,\
-        layers={landlock='off',seccomp='off',net=true,tmp='shared'}}";
     const REFUSED: &str = "psh: restricted: command substitution is not allowed";
     for (script, want_out, want_err, want_log) in [
-        ("echo 1 |> from jsonl", "1\n", "", &["echo 1", "from jsonl"][..]),
-        (r#"echo 1 |> from "$(echo jsonl)"; echo $?"#, "1\n", REFUSED, &["echo 1", "echo 1"]),
-        (r#"echo 1 |> "$(echo from)" jsonl; echo $?"#, "1\n", REFUSED, &["echo 1"]),
+        ("echo 1 |> from jsonl", "1\n", "", &["yes argv=echo 1", "yes argv=from jsonl"][..]),
+        (
+            r#"echo 1 |> from "$(echo jsonl)"; echo $?"#,
+            "1\n",
+            REFUSED,
+            &["yes argv=echo 1", "yes argv=echo 1"],
+        ),
+        (r#"echo 1 |> "$(echo from)" jsonl; echo $?"#, "1\n", REFUSED, &["yes argv=echo 1"]),
+        // `open` reads a listed file only.
+        ("open ok.json |> length", "1\n", "", &["yes argv=open ok.json", "yes argv=length"]),
+        (
+            "open no.json |> length",
+            "0\n",
+            "psh: restricted: a read of no.json is not allowed",
+            &["no argv=open no.json", "yes argv=length"],
+        ),
     ] {
         let dir = TempDir::new();
         let mode = std::fs::Permissions::from_mode(0o755);
         std::fs::set_permissions(&dir.0, mode).expect("chmod");
-        dir.file("restricted.toml", POLICY.as_bytes(), 0o644);
+        let policy = format!(
+            "profile.p={{match={{}},pipes=true,paths={{read=['{}/ok.json']}},\
+            layers={{landlock='off',seccomp='off',net=true,tmp='shared'}}}}",
+            dir.0.display()
+        );
+        dir.file("restricted.toml", policy.as_bytes(), 0o644);
+        dir.file("ok.json", b"1", 0o644);
+        dir.file("no.json", b"1", 0o644);
         let socket = UnixDatagram::bind(dir.0.join("log")).expect("bind the log socket");
         socket.set_nonblocking(true).expect("nonblocking socket");
         let mut command = std::process::Command::new(PSH);
@@ -170,7 +344,7 @@ fn data_in_restricted_mode() {
         let next = || {
             let size = socket.recv(&mut buffer).ok()?;
             let line = String::from_utf8_lossy(&buffer[..size]);
-            line.split_once(" argv=").map(|(_, argv)| argv.to_owned())
+            line.split_once(" allowed=").map(|(_, entry)| entry.to_owned())
         };
         let log: Vec<_> = std::iter::from_fn(next).collect();
         assert_eq!(log, want_log, "log of {script}");

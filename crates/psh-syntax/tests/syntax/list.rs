@@ -26,6 +26,7 @@ fn errors() {
 const TOKENS_OF_LISTS_AND_COMMENTS: &[(&str, &str)] = &[
     ("# c\n", r##"Comment:"# c" Newline:"\n""##),
     ("a |>b || c", "Word:a _ Operator:|> Word:b _ Operator:|| _ Word:c"),
+    ("a |>where x>=1", "Word:a _ Operator:|> Word:where _ Word:x Word:>= Word:1"),
 ];
 
 #[test]
@@ -175,6 +176,78 @@ fn data_joins() {
         ("a || b", false, "(|| [a] [b])"),
         ("a |>", false, "! 1:5 Incomplete expected a command, found end of input"),
         ("a |>", true, "! 1:5 Incomplete expected a file name, found end of input"),
+        // The comparisons of `where` after `|>` are words.
+        ("a |> where a > 1", false, "(| [a] |> [where a > 1])"),
+        (
+            "a |> where a>=1 < b <= $(c > d) | e > f",
+            false,
+            "(| [a] |> [where a >= 1 < b <= (cs [c (> d)])] [e (> f)])",
+        ),
+        (
+            "a |> x=1 >f where 2>3; b > c",
+            false,
+            "(; (| [a] |> [(= x 1) (> f) where 2 > 3]) [b (> c)])",
+        ),
+        ("a |> where x >\\\n= 1 && b", false, "(&& (| [a] |> [where x >= 1]) [b])"),
+        ("(a |> where x >(c) <(d))", false, "(sub (| [a] |> [where x (ps> [c]) (ps< [d])]))"),
+        (
+            "a |> where x >> 1",
+            false,
+            "! 1:14 Unexpected expected `<`, `>`, `<=` or `>=`, found `>>`",
+        ),
+        (
+            "a |> where x << 1",
+            false,
+            "! 1:14 Unexpected expected `<`, `>`, `<=` or `>=`, found `<<`",
+        ),
+        (
+            "a |> where x <<- 1",
+            false,
+            "! 1:14 Unexpected expected `<`, `>`, `<=` or `>=`, found `<<-`",
+        ),
+        (
+            "a |> where x <<< 1",
+            false,
+            "! 1:14 Unexpected expected `<`, `>`, `<=` or `>=`, found `<<<`",
+        ),
+        (
+            "a |> where x <& 1",
+            false,
+            "! 1:14 Unexpected expected `<`, `>`, `<=` or `>=`, found `<&`",
+        ),
+        (
+            "a |> where x >& 1",
+            false,
+            "! 1:14 Unexpected expected `<`, `>`, `<=` or `>=`, found `>&`",
+        ),
+        (
+            "a |> where x <> 1",
+            false,
+            "! 1:14 Unexpected expected `<`, `>`, `<=` or `>=`, found `<>`",
+        ),
+        (
+            "a |> where x >| 1",
+            false,
+            "! 1:14 Unexpected expected `<`, `>`, `<=` or `>=`, found `>|`",
+        ),
+        (
+            "a |> where x &> 1",
+            false,
+            "! 1:14 Unexpected expected `<`, `>`, `<=` or `>=`, found `&>`",
+        ),
+        (
+            "a |> where x &>> 1",
+            false,
+            "! 1:14 Unexpected expected `<`, `>`, `<=` or `>=`, found `&>>`",
+        ),
+        ("a |> where x >", false, "! 1:15 Incomplete expected a value, found end of input"),
+        ("a |> where x > ;", false, "! 1:16 Unexpected expected a value, found `;`"),
+        // Only the literal word `where` right after `|>`.
+        ("a |> cmd where > f", false, "(| [a] |> [cmd where (> f)])"),
+        ("a |> \\where > f", false, "(| [a] |> [(w \\w here) (> f)])"),
+        ("a |> b | where > f", false, "(| [a] |> [b] [where (> f)])"),
+        ("where > f", false, "[where (> f)]"),
+        ("a |> where a > 1", true, "(| [a] [(> where) a (> 1)])"),
     ] {
         let next = parse_next(src, 0, posix, &|_, _, _| false);
         let commands: Vec<_> = next.command.into_iter().collect();

@@ -132,8 +132,8 @@ the `data` build. A slice that adds one writes its decision record first.
 | I2 `psh --ctl` | The client (`psh --ctl [--pid N | --all] OP ...`, an option by the user's choice, so no script name clashes); `reload`, `set`, `event` apply at the next prompt, never during a command. | checklist: ctl | 0014 |
 | S1-S3 Snappy | Between I2 and D1 (the user's order, bd epic psh-7ui): S1 a fresh bench baseline (psh-8ql) and a plugin-heavy bench config; S2 a startup and hook profile; S3 async hooks with a time limit. | bench-check; pty tests | 0017 |
 | D1 `\|>` core (D1a JSON, D1b CSV) | Feature `data`; `\|>` in the parser only with the feature and without `--posix`; the minimal build's error; values in memory; `from json/jsonl/csv/ssv`, `to json/csv/tsv`; a table on a terminal, JSON lines to a pipe or file. | checklist: `\|>`, `--posix` | 0004; 0047 (value model, CSV) |
-| D2 Data commands | `where`, `select`, `sort-by`, `first`, `last`, `get`, `length`, `open`. | checklist: data commands | 0004 |
-| D3 SQL | `sql "..."` on the input table through `rusqlite` (`bundled`); CI builds and tests the `data` build; the minimal build has no SQL crate. | checklist: sql, minimal build | 0004; 0048 (`rusqlite`) |
+| D2 Data commands | `where`, `select`, `sort-by`, `first`, `last`, `get`, `length`, `open`. | checklist: data commands | 0004; 0048 (`where` syntax, `open`) |
+| D3 SQL | `sql "..."` on the input table through `rusqlite` (`bundled`); CI builds and tests the `data` build; the minimal build has no SQL crate. | checklist: sql, minimal build | 0004; 0049 (`rusqlite`) |
 | D4 Lua | `psh.data` sees the same values. | checklist line | 0004 |
 | X Close | The M6 exit check, the Rust line count, README, bench. | all M6 lines | |
 
