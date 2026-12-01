@@ -1895,6 +1895,23 @@ const LIMIT_ROWS: &[Row] = &[
         &[("", "$ "), ("cd .\r", "took over 1 s: stopped"), GONE],
         0,
     ),
+    // Also when the leader ends on `SIGINT` and a process of the group ignores it.
+    (
+        stuck!("", "psh.run([[sh -c 'sleep 30 & echo $! >p; wait']])"),
+        &[("", "$ "), ("cd .\r", "took over 1 s: stopped"), GONE],
+        0,
+    ),
+    (
+        stuck!("psh.run('set +m')", "psh.run([[sh -c 'sleep 30 & echo $! >p; wait']])"),
+        &[("", "$ "), ("cd .\r", "took over 1 s: stopped"), GONE],
+        0,
+    ),
+    // That process has the same moment before `SIGKILL`.
+    (
+        stuck!("", "psh.run([[sh -c '(sleep 1.2; echo cleaned >/dev/tty) & wait']])"),
+        &[("", "$ "), ("cd .\r", "cleaned")],
+        0,
+    ),
     // The trap of `CHLD` of the shell stays after a wait in a hook.
     (
         "psh.run([[trap 'echo $((1+1))chld >/dev/tty' CHLD]]) psh.hook('cd', function() psh.run('sleep 0.1') end)",
