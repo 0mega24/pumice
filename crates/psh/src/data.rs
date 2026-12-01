@@ -14,6 +14,10 @@ use std::path::Path;
 
 use psh_editor::{RESET, Style, Theme, push_fit, size_of, text_width};
 use psh_syntax::{Command, Join, Pipeline, SimpleItem, Word, WordPart};
+use rusqlite::Error::InvalidColumnType;
+use rusqlite::limits::Limit;
+use rusqlite::types::{Type, Value as SqlValue, ValueRef};
+use rusqlite::{Connection, params_from_iter};
 use serde_json::{Map, Number, Value};
 
 use crate::exec::{command_word, push_words, run_children, run_command};
@@ -34,6 +38,7 @@ pub(crate) fn is_command(name: &[u8]) -> bool {
             | b"get"
             | b"length"
             | b"open"
+            | b"sql"
     )
 }
 
@@ -373,7 +378,74 @@ fn query(name: &str, operands: &[&str], input: Piped) -> Result<Value, Failure> 
             Ok(if list { Value::Array(cells) } else { cells.pop().unwrap_or_default() })
         }
         ("length", []) => Ok(Value::from(rows(&values()?).len())),
+        ("sql", &[statement]) => {
+            sql(statement, rows(&values()?)).map_err(|err| failed(err.to_string()))
+        }
         _ => Err(usage(name)),
+    }
+}
+
+/// The result of the read-only `statement` on the table `it` that holds `rows` (0050).
+fn sql(statement: &str, rows: &[Value]) -> rusqlite::Result<Value> {
+    let mut db = Connection::open_in_memory()?;
+    // `ATTACH` counts as read-only, but it opens a file.
+    db.set_limit(Limit::SQLITE_LIMIT_ATTACHED, 0)?;
+    let columns = columns(rows);
+    if !columns.is_empty() {
+        let names: Vec<_> =
+            columns.iter().map(|key| key.unwrap_or("value").replace('"', "\"\"")).collect();
+        let list = format!("\"{}\"", names.join("\",\""));
+        let marks = vec!["?"; names.len()].join(",");
+        let tx = db.transaction()?;
+        tx.execute(&format!("create table it ({list})"), [])?;
+        let mut insert = tx.prepare(&format!("insert into it values ({marks})"))?;
+        for row in rows {
+            insert
+                .execute(params_from_iter(columns.iter().map(|&key| sql_cell(cell(row, key)))))?;
+        }
+        drop(insert);
+        tx.commit()?;
+    }
+    let mut query = db.prepare(statement)?;
+    if !query.readonly() {
+        return Err(rusqlite::Error::InvalidQuery);
+    }
+    let names: Vec<String> = query.column_names().map(str::to_owned).collect();
+    let mut result = Vec::new();
+    let mut found = query.query([])?;
+    while let Some(row) = found.next()? {
+        let mut record = Map::new();
+        for (index, name) in names.iter().enumerate() {
+            let value = match row.get_ref(index)? {
+                ValueRef::Null => Value::Null,
+                ValueRef::Integer(number) => number.into(),
+                ValueRef::Real(number) => {
+                    Number::from_f64(number).map_or(Value::Null, Value::Number)
+                }
+                ValueRef::Text(text) => Value::String(String::from_utf8_lossy(text).into_owned()),
+                ValueRef::Blob(_) => {
+                    return Err(InvalidColumnType(index, name.clone(), Type::Blob));
+                }
+            };
+            record.insert(name.clone(), value);
+        }
+        result.push(Value::Object(record));
+    }
+    Ok(Value::Array(result))
+}
+
+/// The SQLite value of a cell: a list or a record becomes its JSON text.
+fn sql_cell(cell: Option<&Value>) -> SqlValue {
+    match cell {
+        None | Some(Value::Null) => SqlValue::Null,
+        Some(Value::Bool(flag)) => SqlValue::Integer(i64::from(*flag)),
+        // A number that is not an i64 is a REAL, as SQLite reads such a literal.
+        Some(Value::Number(number)) => number.as_i64().map_or_else(
+            || number.as_f64().map_or(SqlValue::Null, SqlValue::Real),
+            SqlValue::Integer,
+        ),
+        Some(Value::String(text)) => SqlValue::Text(text.clone()),
+        Some(other) => SqlValue::Text(other.to_string()),
     }
 }
 
@@ -385,6 +457,7 @@ fn usage(name: &str) -> Failure {
         "sort-by" => " column [-r]",
         "first" | "last" => " [count]",
         "get" => " column",
+        "sql" => " statement",
         "open" => " file",
         "from ssv" => " [-m count] [-a] [-n]",
         _ => "",

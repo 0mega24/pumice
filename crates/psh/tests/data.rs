@@ -362,6 +362,63 @@ fn data_rows() {
             0,
             "",
         ),
+        // `sql` (0050): the table `it`, the names of the statement, and the types of the cells.
+        (
+            r#"printf 'region,total\nEU,10\nUS,5\nEU,2.5\n' >s.csv; open s.csv |> sql "select region, sum(total) as total from it group by 1""#,
+            "{\"region\":\"EU\",\"total\":12.5}\n{\"region\":\"US\",\"total\":5}\n",
+            0,
+            "",
+        ),
+        (
+            r#"printf 'USER %%CPU\na 20\nb 5\n' |> from ssv -m 1 |> sql 'select USER from it where "%CPU" > 10'"#,
+            "{\"USER\":\"a\"}\n",
+            0,
+            "",
+        ),
+        (
+            r#"echo '[{"a":1},{"b":2}]' |> from json |> sql "select a, b from it order by coalesce(a, 9)""#,
+            "{\"a\":1,\"b\":null}\n{\"a\":null,\"b\":2}\n",
+            0,
+            "",
+        ),
+        (
+            r#"echo '[3,4]' |> from json |> sql "select value from it""#,
+            "{\"value\":3}\n{\"value\":4}\n",
+            0,
+            "",
+        ),
+        (
+            r#"echo '[{"t":["eu","us"]},{"t":{"k":1}}]' |> from json |> sql "select json_extract(t, '\$[0]') as f, json_extract(t, '\$.k') as k from it""#,
+            "{\"f\":\"eu\",\"k\":null}\n{\"f\":null,\"k\":1}\n",
+            0,
+            "",
+        ),
+        (
+            r#"echo '[{"b":true,"f":false,"big":18446744073709551615}]' |> from json |> sql "select b, f, typeof(big) as t, big > 1e19 as huge from it""#,
+            "{\"b\":1,\"f\":0,\"t\":\"real\",\"huge\":1}\n",
+            0,
+            "",
+        ),
+        (r#"printf '' |> from csv |> sql "select 1 as x""#, "{\"x\":1}\n", 0, ""),
+        // `sql` refuses a second statement, a write, a file, and a BLOB; an error gives no values.
+        (r#"echo '[{"a":1}]' |> from json |> sql "select 1; select 2""#, "", 1, "sql: "),
+        (r#"echo '[{"a":1}]' |> from json |> sql "insert into it values (2)""#, "", 1, "sql: "),
+        (
+            r#"echo '[{"a":1}]' |> from json |> sql "attach 'x.db' as x"; test -e x.db || echo none"#,
+            "none\n",
+            0,
+            "sql: ",
+        ),
+        (
+            r#"echo '[{"a":1}]' |> from json |> sql "vacuum into 'x.db'"; test -e x.db || echo none"#,
+            "none\n",
+            0,
+            "sql: ",
+        ),
+        (r#"echo '[{"a":1}]' |> from json |> sql "select x'00' as b""#, "", 1, "name: b"),
+        (r#"echo '[{"a":1}]' |> from json |> sql "selec 1" |> cat"#, "", 0, "sql: "),
+        (r"echo 1 |> from json |> sql", "", 2, "sql: usage: sql statement"),
+        (r"echo 1 |> from json |> sql a b", "", 2, "sql: usage: sql statement"),
     ];
     check_rows(&[], ROWS);
 }
