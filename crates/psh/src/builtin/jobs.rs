@@ -415,6 +415,15 @@ pub(super) fn wait(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
             // An unknown pid counts as a process that exited with 127 (XCU `wait`).
             let found = sh.jobs.iter().position(|job| job.procs.iter().any(|&(p, _)| p == pid));
             let Some(index) = found else {
+                // A process substitution that still runs.
+                if let Some(at) = sh.process_pids.iter().position(|&p| p == pid) {
+                    sh.process_pids.swap_remove(at);
+                    match await_change(sh, pid)? {
+                        Ok(change) => status = change.status(),
+                        Err(signal) => return Ok(signal),
+                    }
+                    continue;
+                }
                 status = sh.reported.remove(&pid).map_or(127, Change::status);
                 continue;
             };
@@ -440,29 +449,9 @@ fn wait_job(sh: &mut Shell, index: usize) -> Result<ControlFlow<u8>, Flow> {
         job.procs.iter().filter(|(_, change)| change.is_none()).map(|&(pid, _)| pid).collect()
     });
     for pid in running {
-        let change = loop {
-            // A signal that arrived before the wait would not stop it, so look first. A signal
-            // that arrives between this check and the system call is still missed.
-            let signal = sys::pending_signal();
-            let waited = if signal.is_some() {
-                Waited::Interrupted
-            } else {
-                sys::await_pid(pid, sh.job_control, None, None)
-            };
-            match waited {
-                Waited::Changed(change) => break change,
-                Waited::NotChild => break Change::Exited(127),
-                // The time of a hook is over: this does not give the status of the wait.
-                Waited::Running if sys::time_over() => trap::run_pending(sh)?,
-                Waited::Running => {}
-                Waited::Interrupted => {
-                    let Some(number) = signal.or_else(sys::pending_signal) else {
-                        continue;
-                    };
-                    trap::run_pending(sh)?;
-                    return Ok(ControlFlow::Break(u8::try_from(128 + number).unwrap_or(u8::MAX)));
-                }
-            }
+        let change = match await_change(sh, pid)? {
+            Ok(change) => change,
+            Err(signal) => return Ok(ControlFlow::Break(signal)),
         };
         if let Some(job) = sh.jobs.get_mut(index) {
             job.changed = true;
@@ -475,6 +464,35 @@ fn wait_job(sh: &mut Shell, index: usize) -> Result<ControlFlow<u8>, Flow> {
         job.waited = ended(job);
     }
     Ok(ControlFlow::Continue(()))
+}
+
+/// Waits for the process `pid` to end or stop. A signal that stops the wait gives `Err` with 128
+/// plus its number, after its trap ran.
+fn await_change(sh: &mut Shell, pid: i32) -> Result<Result<Change, u8>, Flow> {
+    loop {
+        // A signal that arrived before the wait would not stop it, so look first. A signal
+        // that arrives between this check and the system call is still missed.
+        let signal = sys::pending_signal();
+        let waited = if signal.is_some() {
+            Waited::Interrupted
+        } else {
+            sys::await_pid(pid, sh.job_control, None, None)
+        };
+        match waited {
+            Waited::Changed(change) => return Ok(Ok(change)),
+            Waited::NotChild => return Ok(Ok(Change::Exited(127))),
+            // The time of a hook is over: this does not give the status of the wait.
+            Waited::Running if sys::time_over() => trap::run_pending(sh)?,
+            Waited::Running => {}
+            Waited::Interrupted => {
+                let Some(number) = signal.or_else(sys::pending_signal) else {
+                    continue;
+                };
+                trap::run_pending(sh)?;
+                return Ok(Err(u8::try_from(128 + number).unwrap_or(u8::MAX)));
+            }
+        }
+    }
 }
 
 /// `kill [-s name | -name | -number] pid...` and `kill -l [status]`.

@@ -195,7 +195,15 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> E
     });
     // The names of process substitutions end with their command.
     sh.process_fds.drain(outer..).for_each(sys::close);
-    sh.process_pids.retain(|&pid| sys::wait_pid(pid, false, false) == sys::Waited::Running);
+    sh.process_pids.retain(|&pid| match sys::wait_pid(pid, false, false) {
+        sys::Waited::Running => true,
+        // `wait` can still ask for the status.
+        sys::Waited::Changed(change) => {
+            sh.reported.insert(pid, change);
+            false
+        }
+        _ => false,
+    });
     let status = result?;
     sh.status = if pipeline.negated { u8::from(status == 0) } else { status };
     trap::run_pending(sh)?;
