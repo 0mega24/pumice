@@ -38,8 +38,14 @@ fn data_rows() {
         // Errors, and the status of the pipeline.
         (r"echo '{' |> from json; echo $?", "1\n", 0, "psh: line 1: from json: EOF"),
         (r"printf '1\nx\n' |> from jsonl", "", 1, "from jsonl: line 2: expected value"),
-        (r"echo 1 |> from yaml", "", 1, "from yaml: unknown format"),
-        (r"echo 1 |> to", "", 1, "to: needs one format: json or jsonl"),
+        (
+            r"echo 1 |> from yaml",
+            "",
+            1,
+            "from yaml: unknown format; use json, jsonl, csv, ssv or tsv",
+        ),
+        (r"echo 1 |> to ssv", "", 1, "to ssv: unknown format; use json, jsonl, csv or tsv"),
+        (r"echo 1 |> to", "", 1, "to: needs one format: json, jsonl, csv or tsv"),
         (r"echo 1 |> to json", "", 1, "to json: the input is not data"),
         (r"echo x |> from json |> to jsonl; echo $?", "0\n", 0, "from json"),
         (r"set -o pipefail; echo x |> from json |> to jsonl; echo $?", "1\n", 0, "from json"),
@@ -48,6 +54,63 @@ fn data_rows() {
         (r"! echo x |> from json; echo $?", "0\n", 0, "from json"),
         (r"set -e; echo x |> from json; echo no", "", 1, "from json"),
         (r"set -e; echo x |> from json |> cat; echo yes", "yes\n", 0, "from json"),
+        // CSV: quotes, a quoted newline, a short record, empty and repeated header names.
+        (
+            r#"printf 'a,b\n"x,y","say ""hi"""\n"two\nlines"\n' |> from csv"#,
+            "{\"a\":\"x,y\",\"b\":\"say \\\"hi\\\"\"}\n{\"a\":\"two\\nlines\",\"b\":null}\n",
+            0,
+            "",
+        ),
+        (
+            r"printf 'a,,a,a_3\n1,2,3,4\n' |> from csv",
+            "{\"a\":1,\"column2\":2,\"a_3\":3,\"a_3_4\":4}\n",
+            0,
+            "",
+        ),
+        (r"printf '' |> from csv", "", 0, ""),
+        // The line of an error counts empty lines and CRLF ends.
+        (
+            r"printf 'a,b\r\n\r\n1,2,3\r\n' |> from csv",
+            "",
+            1,
+            "psh: line 1: from csv: line 3: 3 fields, but the header has 2",
+        ),
+        (r"printf 'a\n\377\n' |> from csv", "", 1, "from csv: line 2: invalid UTF-8"),
+        // The number rule.
+        (
+            r#"printf 'i,f,e,p,h,s,n,big\n-7,2.5,1e3,+1,0x10,"",NaN,99999999999999999999\n' |> from csv"#,
+            "{\"i\":-7,\"f\":2.5,\"e\":1000.0,\"p\":\"+1\",\"h\":\"0x10\",\"s\":\"\",\"n\":\"NaN\",\"big\":1e+20}\n",
+            0,
+            "",
+        ),
+        (r"printf 'a\tb\n1\tx y,z\n' |> from tsv", "{\"a\":1,\"b\":\"x y,z\"}\n", 0, ""),
+        // SSV, as `ps aux` writes: the last column keeps its spaces.
+        (
+            r"printf '\nUSER  PID %%CPU COMMAND\nroot    1  0.5 init  --log  \n\n me 42 12 sh -c x\nme 7\n' |> from ssv",
+            "{\"USER\":\"root\",\"PID\":1,\"%CPU\":0.5,\"COMMAND\":\"init  --log\"}\n\
+             {\"USER\":\"me\",\"PID\":42,\"%CPU\":12,\"COMMAND\":\"sh -c x\"}\n\
+             {\"USER\":\"me\",\"PID\":7,\"%CPU\":null,\"COMMAND\":null}\n",
+            0,
+            "",
+        ),
+        (r"printf 'a\n\377\n' |> from ssv", "", 1, "from ssv: line 2: invalid UTF-8"),
+        // CSV and TSV out: the union of the keys, `null`, nested values, quotes and escapes.
+        (
+            r#"printf %s '[{"a":1,"b":null},{"c":{"d":[1,true]},"a":"x,\"y\""},"s"]' |> from json |> to csv"#,
+            "a,b,c,value\n1,,,\n\"x,\"\"y\"\"\",,\"{\"\"d\"\":[1,true]}\",\n,,,s\n",
+            0,
+            "",
+        ),
+        (
+            r#"printf %s '{"a":"t\tn\n\\","b\t":"\"q\""}' |> from json |> to tsv"#,
+            "a\tb\\t\nt\\tn\\n\\\\\t\"q\"\n",
+            0,
+            "",
+        ),
+        (r"echo '[]' |> from json |> to csv", "", 0, ""),
+        // An empty field alone is not an empty line, which a reader skips.
+        (r"echo '[null]' |> from json |> to csv", "value\n\"\"\n", 0, ""),
+        (r#"printf 'a,b\n1,"x,y"\n,z\n' |> from csv |> to csv"#, "a,b\n1,\"x,y\"\n,z\n", 0, ""),
     ];
     check_rows(&[], ROWS);
 }
