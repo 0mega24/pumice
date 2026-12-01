@@ -121,6 +121,8 @@ The table on a terminal:
   dropped from the right, and a last column of `…` shows that. The index column is never cut. No cell wraps. When not
   even the index column and the column `…` fit, the values are written as JSON lines, as to a pipe.
 
+The options of the table and the styles for each type of cell are in 0052.
+
 `from ssv`, as in nushell:
 
 - The first line that is not blank is the header. Header names stay as they are written; the CSV rule applies to empty

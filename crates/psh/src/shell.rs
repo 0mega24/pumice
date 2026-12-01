@@ -189,6 +189,10 @@ pub(crate) struct Shell {
     /// The colors of `psh.theme`.
     pub(crate) theme: Theme,
 
+    /// The options of `psh.table` (0052).
+    #[cfg(feature = "data")]
+    pub(crate) table: data::TableOptions,
+
     /// The commands of the async segments of `psh.prompt`.
     pub(crate) prompt: Commands,
 
