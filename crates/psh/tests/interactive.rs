@@ -1081,7 +1081,7 @@ const PROMPT_COMMAND_ROWS: &[Row] = &[
         "local n = 0\n\
          psh.prompt { left = { { async = { 'sh', '-c', 'echo X; echo E >&2' }, render = function(out)\n\
          n = n + 1; return n .. out:gsub('\\n', '') end }, '> ' } }",
-        &[("", "1X> "), ("exec >&-\r", "\r\n2X> ")],
+        &[("", "1X> "), ("exec >&-\r", "2X> ")],
         0,
     ),
     // A segment that sets `PS1` gives the prompt back, at a new prompt and when its command ends.
