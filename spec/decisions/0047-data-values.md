@@ -41,7 +41,8 @@ Output of the last data stage:
 
 - A terminal: a table, cut to the terminal width (below, "Table and SSV (T1)"). The columns are the keys in the order
   of their first appearance. Values that are not objects are in one column, `value`. Control characters are shown as
-  escapes, so data can not drive the terminal.
+  escapes, so data can not drive the terminal. JSON that is written to a terminal (also the narrow case of the table)
+  has DEL and U+0080 to U+009F as `\u` escapes, which keeps its values; JSON escapes the other controls itself.
 - A pipe or a file: one JSON value per line, one line for each element of an array.
 - `to json` writes one JSON document, indented on a terminal. `to jsonl` always writes JSON lines.
 

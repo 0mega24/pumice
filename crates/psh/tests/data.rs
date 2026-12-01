@@ -538,6 +538,17 @@ fn data_on_a_terminal() {
              │ 0 │ … │\n\
              ╰───┴───╯\n",
         ),
+        // JSON for a terminal has DEL and the C1 controls as escapes; a pipe gets it as it is.
+        (
+            8,
+            r#"["\u007f\u009b\u001b"]"#,
+            "cat f |> from json; cat f |> from json |> to jsonl; cat f |> from json |> to json; \
+             cat f |> from json | cat",
+            "\"\\u007f\\u009b\\u001b\"\n\
+             \"\\u007f\\u009b\\u001b\"\n\
+             [\n  \"\\u007f\\u009b\\u001b\"\n]\n\
+             \"\u{7f}\u{9b}\\u001b\"\n",
+        ),
         (80, "[]", "cat f |> from json", ""),
         (80, "[1]", "cat f |> from json |> to json", "[\n  1\n]\n"),
         (80, "[1,2]", "cat f |> from json |> to jsonl", "1\n2\n"),

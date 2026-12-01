@@ -259,7 +259,7 @@ pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
             Piped::Values(value) if terminal => {
                 let theme = color.then_some(&sh.theme);
                 let table = table(&value, size_of(io::stdout().as_fd()).0, theme);
-                table.map_or_else(|| lines(&value), String::into_bytes)
+                table.map_or_else(|| for_terminal(&lines(&value)), String::into_bytes)
             }
             other @ (Piped::Text(_) | Piped::Values(_)) => other.into_text(),
         };
@@ -307,7 +307,8 @@ fn convert(words: &[&str], input: Piped, terminal: bool) -> Result<Piped, String
                     _ if terminal => format!("{value:#}\n").into_bytes(),
                     _ => format!("{value}\n").into_bytes(),
                 };
-                Ok(Piped::Text(text))
+                let json = matches!(*format, "json" | "jsonl");
+                Ok(Piped::Text(if terminal && json { for_terminal(&text) } else { text }))
             })
         }
         [name, _] => Err(format!("unknown format; use {}", formats(name))),
@@ -961,6 +962,21 @@ fn table(value: &Value, width: usize, theme: Option<&Theme>) -> Option<String> {
     }
     rule(&mut out, ["╰", "┴", "╯"]);
     Some(out)
+}
+
+/// The JSON `text` for a terminal: DEL and the C1 controls, which a JSON string can hold as they
+/// are, as its escapes, so that data can not drive the terminal. The other controls are escapes in
+/// each JSON string.
+fn for_terminal(text: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(text.len());
+    for c in String::from_utf8_lossy(text).chars() {
+        // A write to a vector does not fail.
+        drop(match c {
+            '\u{7f}'..='\u{9f}' => write!(out, "\\u{:04x}", u32::from(c)),
+            _ => write!(out, "{c}"),
+        });
+    }
+    out
 }
 
 /// `text` with its control characters as escapes, so that data can not drive the terminal.
