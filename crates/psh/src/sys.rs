@@ -286,6 +286,21 @@ fn put_back(sig: Signal, old: &SigAction) {
     let _ = unsafe { sigaction(sig, old) };
 }
 
+/// Ends what is left of the `group` of a program that was waited for, when the time of the hook is
+/// over: its leader can end on `SIGINT` while another process ignores it. That one has until `GRACE`
+/// after the end.
+pub(crate) fn end_group(group: i32) {
+    let Some(end) = deadline().filter(|&end| end <= Instant::now()) else { return };
+    while kill(-group, 0).is_ok() {
+        // A zombie keeps the group, so there is no wait for an empty one after this.
+        if Instant::now() >= end + GRACE {
+            drop(kill(-group, SIGKILL));
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
 /// Looks for a change of the child `pid`, and blocks as `waitpid` does. In a hook, or with a time
 /// `until`, it does not block: with no change it stops the `group` of a hook when that is due, sleeps
 /// until a signal comes or a time is due, and gives `Running`.
@@ -660,7 +675,10 @@ pub(crate) fn wait_with(
 ) -> io::Result<u8> {
     loop {
         match await_pid(child.id(), false, Some(child.id()), until()) {
-            Waited::Changed(change) => return Ok(change.status()),
+            Waited::Changed(change) => {
+                end_group(child.id());
+                return Ok(change.status());
+            }
             Waited::Running | Waited::Interrupted => {}
             Waited::NotChild => return Err(Errno::ECHILD.into()),
         }

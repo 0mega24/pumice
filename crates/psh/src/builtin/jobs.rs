@@ -100,6 +100,9 @@ pub(crate) fn foreground(sh: &mut Shell, index: usize, resume: bool) -> Vec<u8> 
     let statuses = job.procs.iter().map(|(_, change)| change.map_or(0, Change::status)).collect();
     let state = state(job);
     let number = job.number;
+    if !matches!(state, Some(Change::Stopped(_))) {
+        sys::end_group(group);
+    }
     if let Some(terminal) = &mut sh.terminal {
         let tty = terminal.fd.as_fd();
         sys::set_foreground(tty, sys::pid());
