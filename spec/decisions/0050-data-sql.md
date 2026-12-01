@@ -9,7 +9,7 @@ for a shell; SQLite is public domain, small, and the user knows its dialect (`js
 
 ## Decision
 
-- Dependency (approved by the user on 2026-11-30): `rusqlite` with the feature `bundled` only, optional, in the `data`
+- Dependency (approved by the user on 2026-11-30): `rusqlite` with the features `bundled` and `limits` (it sets `SQLITE_LIMIT_ATTACHED`), optional, in the `data`
   feature. The minimal build has no SQL crate. The feature `load_extension` stays off, so no extension loads.
 - `sql "<statement>"` is a data command with exactly one operand. Its input values become the table `it` of a new
   in-memory database, one row for each value.
