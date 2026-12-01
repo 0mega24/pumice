@@ -56,8 +56,48 @@ Minimal build:
 - A pipeline with `|>` runs no command: `structured pipelines need a psh built with data`, status 2. This changes 0004,
   where such a build has no `|>` token: a script for the `data` build must fail, not create files.
 
+## CSV, SSV and TSV
+
+Dependency:
+
+- The crate `csv` reads CSV and TSV and writes CSV. RFC 4180 quoting, quoted newlines and a header are easy to get
+  wrong in a reader of our own. It is optional and only in the `data` feature.
+- It adds three crates to the `data` build: `csv`, `csv-core` and `ryu` (`cargo tree -e normal -p psh --features data`).
+  Their other dependencies are in that build already. The minimal build does not change.
+
+Readers:
+
+- `from csv`: the first record is the header; each other record is one object, with the keys in header order. A record
+  with fewer fields than the header gives `null` for the missing ones. More fields is an error with the line of the
+  record. An empty header name becomes `column<N>`, where N is the column from 1. A repeated name gets `_<N>`, more than
+  one time when that name is also taken, so no column is lost. Empty lines are skipped.
+- `from tsv` is the same reader with a tab, so quotes act as in CSV.
+- `from ssv`, for text in columns as `ps aux` writes: the first line is the header, split on runs of ASCII white space.
+  Each other line is split at most (header count - 1) times, so the last column keeps its spaces. White space at the
+  ends of a line is dropped, blank lines are skipped, and the header names follow the CSV rule. There are no options.
+- The input is UTF-8. A field that is not is an error with its line.
+
+Numbers, one rule for the three readers:
+
+- A field that is a whole decimal integer that fits `i64` is an integer.
+- Else a field in plain decimal or exponent form that is a finite `f64` is a float. An integer over 64 bits is such a
+  field.
+- All other fields are strings: also the empty field, `NaN`, `0x10`, `1_000`, a number with a leading `+` and a number
+  with white space around it.
+- Leading zeros do not make a string: `007` is 7.
+
+Writers:
+
+- `to csv` and `to tsv`: the header has the keys of all objects in the order of their first appearance, and the column
+  `value` for what is not an object, as the table has. No keys and no values give no output.
+- A missing key and `null` are an empty field. A string is written as it is. A number or a boolean is its JSON text, an
+  array or an object its compact JSON text.
+- `to csv` quotes a field when RFC 4180 needs it. `to tsv` quotes nothing and writes a tab, a newline and a backslash
+  in a field as `\t`, `\n` and `\\`.
+- Lines end with a newline.
+
 ## Consequences
 
 - Data of any size is in memory, as text and as values.
 - The commands before a data stage are not one job: job control acts on them as on a command substitution.
-- CSV, SSV and TSV need their own readers and writers on the same values.
+- `from tsv` does not undo the escapes of `to tsv`, and reads a field that starts with a quote as a quoted field.
