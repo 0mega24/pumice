@@ -26,12 +26,6 @@ slow-timeout = { period = "10s", terminate-after = 1, grace-period = "1s" }
 filter = "binary(restricted)"
 slow-timeout = { period = "10s", terminate-after = 1, grace-period = "1s" }
 
-# The limit rows sleep for seconds: about 3 s alone, but more than 5 s when the other checks of
-# `make check` load the machine.
-[[profile.default.overrides]]
-filter = "test(=limits_end_a_run_or_a_command)"
-slow-timeout = { period = "10s", terminate-after = 1, grace-period = "1s" }
-
 # The IPC rows wait for the 5 s limit of `psh --ctl`, one or two times: about 10 s alone.
 [[profile.default.overrides]]
 filter = "binary(ipc)"
