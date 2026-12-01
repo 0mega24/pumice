@@ -45,13 +45,15 @@ clean: ## Remove build output
 
 ##@ Aggregate
 # check runs quick first: it fails fast, before any compile. The parallel step is output-synced so
-# each target prints whole.
+# each target prints whole. clippy-data runs alone: beside the tests, its compile makes them reach
+# their time limits.
 .PHONY: quick check fix
 quick: fmt-check comments typos ## No-compile checks: format, comments, spelling
 
-check: ## Merge gate: quick, then clippy test machete deny in parallel, then mutants
+check: ## Merge gate: quick, clippy test machete deny in parallel, clippy-data, mutants
 	$(MAKE) quick
 	$(MAKE) -j4 --output-sync=target clippy test machete deny
+	$(MAKE) clippy-data
 	$(MAKE) mutants
 
 fix: ## Apply every automatic fix: clippy, format, nix lints, spelling
@@ -64,8 +66,8 @@ fix: ## Apply every automatic fix: clippy, format, nix lints, spelling
 	@echo "Review the changes with 'git diff' before you commit."
 
 ##@ Quality
-.PHONY: lint lint-nix lint-actions fmt fmt-check clippy test deny machete typos comments
-lint: clippy comments typos machete lint-nix lint-actions ## All linters
+.PHONY: lint lint-nix lint-actions fmt fmt-check clippy clippy-data test deny machete typos comments
+lint: clippy clippy-data comments typos machete lint-nix lint-actions ## All linters
 
 lint-nix: ## statix (anti-patterns) and deadnix (unused code)
 	$(DEV) statix check .
@@ -85,6 +87,8 @@ fmt-check: ## Fail if a Rust or Nix file needs formatting
 
 clippy: ## Clippy with warnings as errors
 	$(DEV) cargo clippy --workspace --all-targets --locked -- -D warnings
+
+clippy-data: ## Clippy of the build with the data feature
 	$(DEV) cargo clippy --workspace --all-targets --locked --features psh/data -- -D warnings
 
 test: ## Tests (cargo nextest)
