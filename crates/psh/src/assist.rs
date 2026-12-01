@@ -686,4 +686,40 @@ mod tests {
         eprintln!("highlight of a key press, {} characters: {each:?}", line.len());
         assert!(each < Duration::from_millis(8), "{each:?}");
     }
+
+    /// After `|>`, a data command is a command and a comparison of `where` an operator, also for
+    /// `open` before the first `|>`. Posix mode has no `|>`.
+    #[cfg(feature = "data")]
+    #[test]
+    fn highlighting_the_data_commands() {
+        use Style::{Command as C, Operator as O, Unknown as U};
+
+        let mut sh = Shell::default();
+        for (posix, line, want) in [
+            (
+                false,
+                "x |> where a > 1 |> from",
+                &[("x", U), ("|>", O), ("where", C), (">", O), ("|>", O), ("from", C)][..],
+            ),
+            (false, "x |> where a != b", &[("x", U), ("|>", O), ("where", C), ("!=", O)]),
+            (
+                false,
+                "x |> select == |> zz == 1",
+                &[("x", U), ("|>", O), ("select", C), ("|>", O), ("zz", U)],
+            ),
+            (false, "open f |> length", &[("open", C), ("|>", O), ("length", C)]),
+            (false, "open f; where", &[("open", U), (";", O), ("where", U)]),
+            (false, "open f | x |> y", &[("open", U), ("|", O), ("x", U), ("|>", O), ("y", U)]),
+            (false, "x | open |> y", &[("x", U), ("|", O), ("open", U), ("|>", O), ("y", U)]),
+            (false, "x | where == 1", &[("x", U), ("|", O), ("where", U)]),
+            (true, "x |> where", &[("x", U), ("|>", O), ("where", U)]),
+        ] {
+            sh.options.posix = posix;
+            let mut assist = Assist::new(&mut sh, Prompt::default(), false);
+            let spans = assist.highlight(line).into_iter();
+            let got: Vec<_> =
+                spans.map(|(range, style)| (line.get(range).unwrap_or_default(), style)).collect();
+            assert_eq!(got, want, "{line}");
+        }
+    }
 }

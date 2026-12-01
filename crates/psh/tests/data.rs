@@ -109,7 +109,7 @@ fn data_rows() {
         ),
         // SSV, as `ps aux` writes: the last column keeps its spaces.
         (
-            r"printf '\nUSER  PID %%CPU COMMAND\nroot    1  0.5 init  --log  \n\n me 42 12 sh -c x\nme 7\n' |> from ssv",
+            r"printf '\nUSER  PID %%CPU COMMAND\nroot    1  0.5 init  --log  \n\n me 42 12 sh -c x\nme 7\n' |> from ssv -m 1",
             "{\"USER\":\"root\",\"PID\":1,\"%CPU\":0.5,\"COMMAND\":\"init  --log\"}\n\
              {\"USER\":\"me\",\"PID\":42,\"%CPU\":12,\"COMMAND\":\"sh -c x\"}\n\
              {\"USER\":\"me\",\"PID\":7,\"%CPU\":null,\"COMMAND\":null}\n",
@@ -117,6 +117,55 @@ fn data_rows() {
             "",
         ),
         (r"printf 'a\n\377\n' |> from ssv", "", 1, "from ssv: line 2: invalid UTF-8"),
+        // Two spaces or a tab end a column; the header names stay as they are written.
+        (
+            r"printf 'Name  Full Name  nOtE\nab c  Ann Lee  x   y\nd\te f\n' |> from ssv",
+            "{\"Name\":\"ab c\",\"Full Name\":\"Ann Lee\",\"nOtE\":\"x   y\"}\n\
+             {\"Name\":\"d\",\"Full Name\":\"e f\",\"nOtE\":null}\n",
+            0,
+            "",
+        ),
+        (
+            r"printf 'a   b\n1  2   3   4\n5 \t6\n' |> from ssv --minimum-spaces 3",
+            "{\"a\":\"1  2\",\"b\":\"3   4\"}\n{\"a\":5,\"b\":6}\n",
+            0,
+            "",
+        ),
+        // Aligned: the lines are cut where the names start, also an empty cell and a short line.
+        (
+            r"printf 'Filesystem  Size  Mounted on\n/dev/sda1   50G   /\ntmpfs             /run/a b\n\nx\n' |> from ssv -a",
+            "{\"Filesystem\":\"/dev/sda1\",\"Size\":\"50G\",\"Mounted on\":\"/\"}\n\
+             {\"Filesystem\":\"tmpfs\",\"Size\":\"\",\"Mounted on\":\"/run/a b\"}\n\
+             {\"Filesystem\":\"x\",\"Size\":null,\"Mounted on\":null}\n",
+            0,
+            "",
+        ),
+        // The positions are characters; the first column starts at the start of its line.
+        (
+            r"printf '  A  B\néé1  x  y\n' |> from ssv --aligned-columns",
+            "{\"A\":\"éé1\",\"B\":\"x  y\"}\n",
+            0,
+            "",
+        ),
+        (
+            r"printf 'a b  1\nc  2  3\nd\n' |> from ssv -n",
+            "{\"column0\":\"a b\",\"column1\":1}\n{\"column0\":\"c\",\"column1\":\"2  3\"}\n\
+             {\"column0\":\"d\",\"column1\":null}\n",
+            0,
+            "",
+        ),
+        (
+            r"printf 'a   1\nbb  2 3\n' |> from ssv --noheaders -a",
+            "{\"column0\":\"a\",\"column1\":1}\n{\"column0\":\"bb\",\"column1\":\"2 3\"}\n",
+            0,
+            "",
+        ),
+        (
+            r#"for o in '-m 0' '-m x' -m -x; do echo a |> from ssv $o; echo $?; done"#,
+            "2\n2\n2\n2\n",
+            0,
+            "from ssv: usage: from ssv [-m count] [-a] [-n]",
+        ),
         // CSV and TSV out: the union of the keys, `null`, nested values, quotes and escapes.
         (
             r#"printf %s '[{"a":1,"b":null},{"c":{"d":[1,true]},"a":"x,\"y\""},"s"]' |> from json |> to csv"#,
@@ -136,7 +185,7 @@ fn data_rows() {
         (r#"printf 'a,b\n1,"x,y"\n,z\n' |> from csv |> to csv"#, "a,b\n1,\"x,y\"\n,z\n", 0, ""),
         // The examples of 0048: `where` reads its comparison with no quotes.
         (
-            r"printf 'USER %%CPU %%MEM\na 20 1\nb 5 9\nc 30 3\nd 11 2\n' |> from ssv |> where %CPU > 10 |> sort-by %MEM -r |> first 2",
+            r"printf 'USER %%CPU %%MEM\na 20 1\nb 5 9\nc 30 3\nd 11 2\n' |> from ssv -m 1 |> where %CPU > 10 |> sort-by %MEM -r |> first 2",
             "{\"USER\":\"c\",\"%CPU\":30,\"%MEM\":3}\n{\"USER\":\"d\",\"%CPU\":11,\"%MEM\":2}\n",
             0,
             "",
@@ -351,34 +400,125 @@ fn data_in_restricted_mode() {
     }
 }
 
-/// A table on a terminal: the columns of the terminal, a command, and what it shows.
+/// A table on a terminal: the columns of the terminal, the file `f`, a script that reads it, and
+/// what the terminal shows. The editor's terminal is `dumb`, so a row with no `TERM` has no color.
 #[test]
+#[expect(clippy::too_many_lines, reason = "one table of rows")]
 fn data_on_a_terminal() {
-    const MIXED: &str = r#"[{"name":"a","n":1},{"n":22,"x":null},"s",[1]]"#;
-    for (cols, json, command, want) in [
+    const PS: &str = "USER   PID %CPU COMMAND\n\
+                      a     4121 12.4 cargo\n\
+                      a        1  0.0 init\n\
+                      b     3310 31.0 firefox\n";
+    const LONG: &str = r#"{"PID":4121,"COMMAND":"firefox-esr-long","%CPU":31.0}"#;
+    const ONE: &str = r#"[{"s":"a","n":12}]"#;
+    for (cols, file, script, want) in [
         (
             80,
-            MIXED,
-            "from json",
-            "name  n   x     value\r\na     1\r\n      22  null\r\n                s\r\n\
-             \u{20}               [1]\r\n",
+            PS,
+            "TERM=xterm NO_COLOR=1; cat f |> from ssv -m 1 |> where %CPU > 10 |> select PID COMMAND %CPU",
+            "╭───┬──────┬─────────┬──────╮\n\
+             │ # │ PID  │ COMMAND │ %CPU │\n\
+             ├───┼──────┼─────────┼──────┤\n\
+             │ 0 │ 4121 │ cargo   │ 12.4 │\n\
+             │ 1 │ 3310 │ firefox │ 31.0 │\n\
+             ╰───┴──────┴─────────┴──────╯\n",
         ),
-        (12, MIXED, "from json", "name  n   x\r\na     1\r\n      22  nu\r\n\r\n\r\n"),
-        (80, r#"[1,"\u001b[2J"]"#, "from json", "value\r\n1\r\n\\u{1b}[2J\r\n"),
-        (80, "[1]", "from json |> to json", "[\r\n  1\r\n]\r\n"),
-        (80, "[1,2]", "from json |> to jsonl", "1\r\n2\r\n"),
+        // The default theme, in a script, which an empty `NO_COLOR` does not change.
+        (
+            80,
+            ONE,
+            "TERM=xterm NO_COLOR= $PSH -c 'cat f |> from json'",
+            "\x1b[2m╭───┬───┬────╮\x1b[0m\n\
+             \x1b[2m│\x1b[0m \x1b[1;35m#\x1b[0m \x1b[2m│\x1b[0m \x1b[1;35ms\x1b[0m \
+             \x1b[2m│\x1b[0m \x1b[1;35mn\x1b[0m  \x1b[2m│\x1b[0m\n\
+             \x1b[2m├───┼───┼────┤\x1b[0m\n\
+             \x1b[2m│\x1b[0m \x1b[2m0\x1b[0m \x1b[2m│\x1b[0m a \
+             \x1b[2m│\x1b[0m \x1b[36m12\x1b[0m \x1b[2m│\x1b[0m\n\
+             \x1b[2m╰───┴───┴────╯\x1b[0m\n",
+        ),
+        // `psh.theme`; an empty color is none.
+        (
+            80,
+            ONE,
+            r#"TERM=xterm NO_COLOR=; lua 'psh.theme{table_index="\27[4m", table_border=""}'; cat f |> from json"#,
+            "╭───┬───┬────╮\n\
+             │ \x1b[1;35m#\x1b[0m │ \x1b[1;35ms\x1b[0m │ \x1b[1;35mn\x1b[0m  │\n\
+             ├───┼───┼────┤\n\
+             │ \x1b[4m0\x1b[0m │ a │ \x1b[36m12\x1b[0m │\n\
+             ╰───┴───┴────╯\n",
+        ),
+        // Values that are no objects, nested values, `null` and a missing key.
+        (
+            80,
+            r#"[{"l":[1,2],"o":{"a":1},"z":null},{"l":[],"o":{}},"s"]"#,
+            "cat f |> from json",
+            "╭───┬────────────────┬───────────────────┬───┬───────╮\n\
+             │ # │ l              │ o                 │ z │ value │\n\
+             ├───┼────────────────┼───────────────────┼───┼───────┤\n\
+             │ 0 │ [list 2 items] │ {record 1 fields} │   │       │\n\
+             │ 1 │ [list 0 items] │ {record 0 fields} │   │       │\n\
+             │ 2 │                │                   │   │ s     │\n\
+             ╰───┴────────────────┴───────────────────┴───┴───────╯\n",
+        ),
+        // Too wide: the widest cell is cut first, then columns go from the right.
+        (
+            34,
+            LONG,
+            "cat f |> from json",
+            "╭───┬──────┬──────────────┬──────╮\n\
+             │ # │ PID  │ COMMAND      │ %CPU │\n\
+             ├───┼──────┼──────────────┼──────┤\n\
+             │ 0 │ 4121 │ firefox-esr… │ 31.0 │\n\
+             ╰───┴──────┴──────────────┴──────╯\n",
+        ),
+        (
+            24,
+            LONG,
+            "cat f |> from json",
+            "╭───┬──────┬───╮\n\
+             │ # │ PID  │ … │\n\
+             ├───┼──────┼───┤\n\
+             │ 0 │ 4121 │ … │\n\
+             ╰───┴──────┴───╯\n",
+        ),
+        // A character of two columns that does not fit leaves a blank.
+        (
+            16,
+            r#"[{"k":"日本語日本語"}]"#,
+            "cat f |> from json",
+            "╭───┬──────────╮\n\
+             │ # │ k        │\n\
+             ├───┼──────────┤\n\
+             │ 0 │ 日本語…  │\n\
+             ╰───┴──────────╯\n",
+        ),
+        (
+            80,
+            r#"[1,"\u001b[2J"]"#,
+            "cat f |> from json",
+            "╭───┬───────────╮\n\
+             │ # │ value     │\n\
+             ├───┼───────────┤\n\
+             │ 0 │         1 │\n\
+             │ 1 │ \\u{1b}[2J │\n\
+             ╰───┴───────────╯\n",
+        ),
+        (80, "[]", "cat f |> from json", ""),
+        (80, "[1]", "cat f |> from json |> to json", "[\n  1\n]\n"),
+        (80, "[1,2]", "cat f |> from json |> to jsonl", "1\n2\n"),
     ] {
         let dir = TempDir::new();
-        dir.file("f", json.as_bytes(), 0o644);
+        dir.file("f", file.as_bytes(), 0o644);
         let mut pty = Pty::start(&dir);
         pty.expect("$ ");
         pty.resize(cols);
         // A short line: the editor does not wrap it in a narrow terminal.
-        dir.file("s", format!("cat f |> {command}; echo end").as_bytes(), 0o644);
+        dir.file("s", format!("{script}; echo end").as_bytes(), 0o644);
         pty.send(". ./s\r");
         pty.expect("./s");
         pty.expect("\r\n");
-        assert_eq!(pty.expect("end\r\n"), want, "{command} of {json} in {cols} columns");
-        assert_eq!(pty.finish(), 0, "status after {command}");
+        let want = want.replace('\n', "\r\n");
+        assert_eq!(pty.expect("end\r\n"), want, "{script} of {file} in {cols} columns");
+        assert_eq!(pty.finish(), 0, "status after {script}");
     }
 }
