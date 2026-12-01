@@ -161,7 +161,7 @@ fn data_rows() {
             "",
         ),
         (
-            r#"for o in '-m 0' '-m x' -m -x; do echo a |> from ssv $o; echo $?; done"#,
+            r"for o in '-m 0' '-m x' -m -x; do echo a |> from ssv $o; echo $?; done",
             "2\n2\n2\n2\n",
             0,
             "from ssv: usage: from ssv [-m count] [-a] [-n]",

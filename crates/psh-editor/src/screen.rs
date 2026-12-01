@@ -15,7 +15,8 @@ use unicode_width::UnicodeWidthChar;
 
 use crate::menu::Menu;
 
-/// The look of a part of the line: one for each kind of token, one for the suggestion and two for the menu.
+/// The look of a part of what the shell shows: one for each kind of token of the line, one for the
+/// suggestion, two for the menu and four for the table of data.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Style {
     Command,
@@ -29,13 +30,17 @@ pub enum Style {
     Suggestion,
     Description,
     Chosen,
+    TableBorder,
+    TableIndex,
+    TableHeader,
+    TableNumber,
 }
 
 /// The SGR sequences that take the place of the default ones.
 pub type Theme = BTreeMap<Style, String>;
 
 /// Each style with its name in a theme and its default SGR sequence.
-const STYLES: [(Style, &str, &str); 11] = [
+const STYLES: [(Style, &str, &str); 15] = [
     (Style::Command, "command", "\x1b[32m"),
     (Style::Unknown, "unknown", "\x1b[31m"),
     (Style::Keyword, "keyword", "\x1b[34m"),
@@ -47,6 +52,10 @@ const STYLES: [(Style, &str, &str); 11] = [
     (Style::Suggestion, "suggestion", "\x1b[2m"),
     (Style::Description, "description", "\x1b[33m"),
     (Style::Chosen, "chosen", "\x1b[7m"),
+    (Style::TableBorder, "table_border", "\x1b[2m"),
+    (Style::TableIndex, "table_index", "\x1b[2m"),
+    (Style::TableHeader, "table_header", "\x1b[1;35m"),
+    (Style::TableNumber, "table_number", "\x1b[36m"),
 ];
 
 impl Style {
@@ -57,7 +66,8 @@ impl Style {
     }
 
     /// The SGR sequence of the style in `theme`.
-    pub(crate) fn sgr(self, theme: &Theme) -> &str {
+    #[must_use]
+    pub fn sgr(self, theme: &Theme) -> &str {
         let default = || STYLES.iter().find(|style| style.0 == self).map_or("", |style| style.2);
         theme.get(&self).map_or_else(default, String::as_str)
     }
@@ -73,7 +83,7 @@ pub fn is_sgr(text: &str) -> bool {
 }
 
 /// Ends the colors of a row.
-pub(crate) const RESET: &str = "\x1b[0m";
+pub const RESET: &str = "\x1b[0m";
 
 /// Set by the `SIGWINCH` handler; `take_resize` reads and clears it.
 static RESIZED: AtomicBool = AtomicBool::new(false);

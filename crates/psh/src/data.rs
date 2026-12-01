@@ -12,7 +12,7 @@ use std::os::fd::AsFd;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
-use psh_editor::{push_fit, size_of, text_width};
+use psh_editor::{RESET, Style, Theme, push_fit, size_of, text_width};
 use psh_syntax::{Command, Join, Pipeline, SimpleItem, Word, WordPart};
 use serde_json::{Map, Number, Value};
 
@@ -223,6 +223,9 @@ pub(crate) fn unlisted(sh: &Shell, argv: &[Vec<u8>]) -> Option<String> {
 /// Runs the data command `argv` of the stage that the shell is in. It writes its result when no
 /// stage follows or its standard output is redirected; else the result goes to the next stage.
 pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]) -> u8 {
+    // The color rule of the editor, and `NO_COLOR`.
+    let color = sh.var(b"NO_COLOR").is_none_or(<[u8]>::is_empty)
+        && sh.var(b"TERM").is_some_and(|term| term != b"dumb");
     let Some(stage) = &mut sh.stage else { return 2 };
     let writes = stage.last || sh.stdout_moved;
     let terminal = writes && sys::is_tty(1);
@@ -254,7 +257,8 @@ pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
         }
         let text = match result {
             Piped::Values(value) if terminal => {
-                table(&value, size_of(io::stdout().as_fd()).0).into_bytes()
+                let theme = color.then_some(&sh.theme);
+                table(&value, size_of(io::stdout().as_fd()).0, theme).into_bytes()
             }
             other @ (Piped::Text(_) | Piped::Values(_)) => other.into_text(),
         };
@@ -274,6 +278,11 @@ fn apply(argv: &[Vec<u8>], input: Piped, terminal: bool) -> Result<Piped, Failur
     let words: Vec<_> = argv.iter().map(|word| String::from_utf8_lossy(word)).collect();
     let words: Vec<&str> = words.iter().map(AsRef::as_ref).collect();
     match words.split_first() {
+        Some((&"from", ["ssv", operands @ ..])) => {
+            let options = ssv_options(operands).ok_or_else(|| usage("from ssv"))?;
+            let values = from_ssv(&input.into_text(), &options);
+            values.map(Piped::Values).map_err(|message| (1, format!("from ssv: {message}")))
+        }
         Some((&name, operands)) if !matches!(name, "from" | "to") => {
             query(name, operands, input).map(Piped::Values)
         }
@@ -288,7 +297,6 @@ fn convert(words: &[&str], input: Piped, terminal: bool) -> Result<Piped, String
         ["from", "jsonl"] => from_lines(&input.into_text()).map(Piped::Values),
         ["from", "csv"] => from_csv(&input.into_text()).map(Piped::Values),
         ["from", "tsv"] => from_tsv(&input.into_text()).map(Piped::Values),
-        ["from", "ssv"] => from_ssv(&input.into_text()).map(Piped::Values),
         ["to", format @ ("json" | "jsonl" | "csv" | "tsv")] => {
             input.into_values().and_then(|value| {
                 let text = match *format {
@@ -376,6 +384,7 @@ fn usage(name: &str) -> Failure {
         "first" | "last" => " [count]",
         "get" => " column",
         "open" => " file",
+        "from ssv" => " [-m count] [-a] [-n]",
         _ => "",
     };
     (2, format!("{name}: usage: {name}{operands}"))
@@ -553,29 +562,106 @@ fn not_utf8(line: usize) -> String {
     format!("line {line}: invalid UTF-8")
 }
 
-/// One object for each line of `text` after the first that is not blank, which names the keys. The
-/// fields are split on white space; the last one keeps the rest of its line.
-fn from_ssv(text: &[u8]) -> Result<Value, String> {
+/// The options of `from ssv`.
+struct Ssv {
+    least: usize,
+    aligned: bool,
+    headerless: bool,
+}
+
+/// The options in `operands`; `None` when one is not known or has no good value.
+fn ssv_options(operands: &[&str]) -> Option<Ssv> {
+    let mut options = Ssv { least: 2, aligned: false, headerless: false };
+    let mut operands = operands.iter();
+    while let Some(&operand) = operands.next() {
+        match operand {
+            "-m" | "--minimum-spaces" => {
+                options.least = operands.next()?.parse().ok().filter(|&least| least > 0)?;
+            }
+            "-a" | "--aligned-columns" => options.aligned = true,
+            "-n" | "--noheaders" => options.headerless = true,
+            _ => return None,
+        }
+    }
+    Some(options)
+}
+
+/// One object for each line of `text` that is not blank, after the first, which names the keys; with
+/// no header, for the first one too.
+fn from_ssv(text: &[u8], options: &Ssv) -> Result<Value, String> {
     let (mut names, mut values) = (None::<Vec<String>>, Vec::new());
+    // Where each aligned column starts, in characters.
+    let mut starts = Vec::new();
     for (index, line) in text.split(|&b| b == b'\n').enumerate() {
-        let mut rest = str::from_utf8(line).map_err(|_| not_utf8(index + 1))?.trim_ascii();
-        if rest.is_empty() {
+        let line = str::from_utf8(line).map_err(|_| not_utf8(index + 1))?;
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        if line.trim_ascii().is_empty() {
             continue;
         }
-        // The header has no limit: it gives the one of the other lines.
-        let most = names.as_ref().map_or(usize::MAX, Vec::len);
-        let mut fields = Vec::new();
-        while fields.len() + 1 < most {
-            let Some((field, tail)) = rest.split_once(|c: char| c.is_ascii_whitespace()) else {
-                break;
-            };
-            fields.push(field);
-            rest = tail.trim_ascii_start();
+        if names.is_none() {
+            // The first line gives the columns: how many, and where each one starts.
+            let found = split_columns(line, options.least, usize::MAX);
+            if options.aligned {
+                let before = |name: &&str| line.get(..name.as_ptr().addr() - line.as_ptr().addr());
+                starts = found.iter().filter_map(before).map(|head| head.chars().count()).collect();
+                // Text before the first name belongs to its column.
+                if let Some(first) = starts.first_mut() {
+                    *first = 0;
+                }
+            }
+            if !options.headerless {
+                add_record(&mut names, &mut values, &found, || index + 1)?;
+                continue;
+            }
+            names = Some((0..found.len()).map(|column| format!("column{column}")).collect());
         }
-        fields.push(rest);
+        let fields = if options.aligned {
+            cut_columns(line, &starts)
+        } else {
+            split_columns(line, options.least, names.as_ref().map_or(0, Vec::len))
+        };
         add_record(&mut names, &mut values, &fields, || index + 1)?;
     }
     Ok(Value::Array(values))
+}
+
+/// The columns of `line`, at most `most` of them: a run of `least` blanks or more, or one with a
+/// tab, ends a column, and the last one keeps the rest.
+fn split_columns(line: &str, least: usize, most: usize) -> Vec<&str> {
+    const BLANKS: [char; 2] = [' ', '\t'];
+    let mut rest = line.trim_ascii();
+    // `seen`: the start of `rest` that has no end of a column.
+    let (mut fields, mut seen) = (Vec::new(), 0);
+    while fields.len() + 1 < most {
+        let Some(at) = rest.get(seen..).and_then(|text| text.find(BLANKS)) else { break };
+        let (field, after) = rest.split_at(seen + at);
+        let tail = after.trim_start_matches(BLANKS);
+        let run = after.len() - tail.len();
+        if run >= least || after.get(..run).is_some_and(|run| run.contains('\t')) {
+            fields.push(field);
+            (rest, seen) = (tail, 0);
+        } else {
+            seen = rest.len() - tail.len();
+        }
+    }
+    fields.push(rest);
+    fields
+}
+
+/// The cells of `line` cut at the characters `starts`, which go up; none for a column that starts
+/// after the end of the line.
+fn cut_columns<'a>(line: &'a str, starts: &[usize]) -> Vec<&'a str> {
+    let mut chars = line.char_indices();
+    let mut next = 0;
+    let offsets = starts.iter().map_while(|&start| {
+        let (offset, _) = chars.nth(start - next)?;
+        next = start + 1;
+        Some(offset)
+    });
+    let offsets: Vec<_> = offsets.collect();
+    let ends = offsets.iter().copied().skip(1).chain([line.len()]);
+    let cells = offsets.iter().zip(ends);
+    cells.map(|(&from, to)| line.get(from..to).unwrap_or_default().trim_ascii()).collect()
 }
 
 /// The keys that the header `fields` give: no key is empty, and no two are the same.
@@ -711,42 +797,119 @@ fn lines(value: &Value) -> Vec<u8> {
     out
 }
 
-/// The table of `value`, cut to `width` columns: a column for each key in the order of its first
-/// appearance, and the column `value` for what is not an object.
-fn table(value: &Value, width: usize) -> String {
+/// The narrowest that a column of a table is cut to, so that short cells, as most numbers, stay
+/// whole.
+const NARROWEST: usize = 8;
+
+/// A cell of a table, and how it shows.
+struct Cell {
+    text: String,
+    style: Option<Style>,
+    right: bool,
+}
+
+/// The cell of a row that has `value` in its column.
+fn table_cell(value: Option<&Value>) -> Cell {
+    let text = match value {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::Array(items)) => format!("[list {} items]", items.len()),
+        Some(Value::Object(object)) => format!("{{record {} fields}}", object.len()),
+        Some(other) => shown(&cell_text(other)),
+    };
+    let number = value.is_some_and(Value::is_number);
+    Cell { text, style: number.then_some(Style::TableNumber), right: number }
+}
+
+/// The table of `value` in `width` columns of the terminal, in the colors of `theme` or with none:
+/// the index of each row, a column for each key in the order of its first appearance, and the column
+/// `value` for what is not an object (0047).
+fn table(value: &Value, width: usize, theme: Option<&Theme>) -> String {
     let rows = rows(value);
-    let mut columns = columns(rows);
     if rows.is_empty() {
         return String::new();
     }
-    // Each column takes two or more: the others can not show, and their cells would fill the
-    // memory when each row has keys of its own.
-    columns.truncate(width / 2 + 1);
-    let header = columns.iter().map(|key| shown(key.unwrap_or("value"))).collect();
-    let body = rows.iter().map(|row| {
-        let text = |found: &Value| shown(&cell_text(found));
-        columns.iter().map(|&key| cell(row, key).map_or_else(String::new, text)).collect()
+    let header = |text, right| Cell { text, style: Some(Style::TableHeader), right };
+    let widest = |cells: &[Cell]| cells.iter().map(|c| text_width(&c.text)).max().unwrap_or(0);
+    let index = (0..rows.len()).map(|number| Cell {
+        text: number.to_string(),
+        style: Some(Style::TableIndex),
+        right: true,
     });
-    let cells: Vec<Vec<String>> = std::iter::once(header).chain(body).collect();
-    let mut widths = vec![0; columns.len()];
-    for row in &cells {
-        for (widest, cell) in widths.iter_mut().zip(row) {
-            *widest = text_width(cell).max(*widest).min(width);
+    let index: Vec<_> = std::iter::once(header("#".to_owned(), true)).chain(index).collect();
+    // The columns of the terminal that the table takes at least: its left border, and for each
+    // column its narrowest cells, two blanks and a border.
+    let mut least = widest(&index) + 4;
+    let mut table = vec![(widest(&index), index)];
+    let mut missing = false;
+    // Only the columns up to the first one that does not fit get cells: data with keys of its own
+    // in each row stays small.
+    for key in columns(rows) {
+        let body = rows.iter().map(|row| table_cell(cell(row, key)));
+        let head = header(shown(key.unwrap_or("value")), false);
+        let cells: Vec<_> = std::iter::once(head).chain(body).collect();
+        let natural = widest(&cells).min(width);
+        if least + natural.min(NARROWEST) + 3 > width {
+            missing = true;
+            break;
         }
+        least += natural.min(NARROWEST) + 3;
+        table.push((natural, cells));
     }
-    let mut out = String::new();
-    let mut line = String::new();
-    for row in &cells {
-        line.clear();
-        for (index, (cell, &widest)) in row.iter().zip(&widths).enumerate() {
-            line.push_str(if index == 0 { "" } else { "  " });
-            line.push_str(cell);
-            line.extend(std::iter::repeat_n(' ', widest.saturating_sub(text_width(cell))));
+    if missing {
+        // Room for the column that says so.
+        while least + 4 > width && table.len() > 1 {
+            least -= table.pop().map_or(0, |(natural, _)| natural.min(NARROWEST) + 3);
         }
-        let _columns = push_fit(&mut out, &line, width);
-        out.truncate(out.trim_end_matches(' ').len());
+        let mark = |row| Cell {
+            text: "…".to_owned(),
+            style: (row == 0).then_some(Style::TableHeader),
+            right: false,
+        };
+        table.push((1, (0..=rows.len()).map(mark).collect()));
+    }
+    let mut total = 1 + table.iter().map(|(wide, _)| wide + 3).sum::<usize>();
+    while total > width {
+        let cut = table.iter_mut().skip(1).map(|(wide, _)| wide).filter(|w| **w > NARROWEST);
+        let Some(wide) = cut.max_by_key(|w| **w) else { break };
+        *wide -= 1;
+        total -= 1;
+    }
+    let paint = |out: &mut String, text: &str, style: Option<Style>| {
+        let sgr = style.zip(theme).map_or("", |(style, theme)| style.sgr(theme));
+        out.extend([sgr, text, if sgr.is_empty() { "" } else { RESET }]);
+    };
+    let border = Some(Style::TableBorder);
+    let rule = |out: &mut String, [left, middle, right]: [&str; 3]| {
+        let parts: Vec<_> = table.iter().map(|(wide, _)| "─".repeat(wide + 2)).collect();
+        paint(out, &format!("{left}{}{right}", parts.join(middle)), border);
         out.push('\n');
+    };
+    let mut out = String::new();
+    rule(&mut out, ["╭", "┬", "╮"]);
+    for row in 0..=rows.len() {
+        for (wide, cells) in &table {
+            let Some(cell) = cells.get(row) else { continue };
+            let mut text = Cow::Borrowed(cell.text.as_str());
+            if text_width(&text) > *wide {
+                let mut cut = String::new();
+                let _columns = push_fit(&mut cut, &text, wide.saturating_sub(1));
+                cut.push('…');
+                text = Cow::Owned(cut);
+            }
+            let pad = " ".repeat(wide.saturating_sub(text_width(&text)));
+            let (before, after) = if cell.right { (pad.as_str(), "") } else { ("", pad.as_str()) };
+            paint(&mut out, "│", border);
+            out.extend([" ", before]);
+            paint(&mut out, &text, cell.style);
+            out.extend([after, " "]);
+        }
+        paint(&mut out, "│", border);
+        out.push('\n');
+        if row == 0 {
+            rule(&mut out, ["├", "┼", "┤"]);
+        }
     }
+    rule(&mut out, ["╰", "┴", "╯"]);
     out
 }
 
