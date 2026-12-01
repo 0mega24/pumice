@@ -135,9 +135,11 @@ the `data` build. A slice that adds one writes its decision record first.
 | D2 Data commands | `where`, `select`, `sort-by`, `first`, `last`, `get`, `length`, `open`. | checklist: data commands | 0004; 0048 (`where` syntax, `open`) |
 | T1 Table | The table of the README mockup (`docs/demo/mockups.py` `table()`): rounded borders, `#` index, styled header and numbers, theme colors; `from ssv` as nushell's (`-m`, `-a`, `-n`, headers as they are); data command names highlighted. | checklist: `\|>` table | 0047 |
 | L1-L2 Lean | Before D3 (the user's order, 2026-12-01): L1 the Lua prelude compiled or loaded lazily (psh-n98, 0049), L2 a lean pass on the data and hook code and a new bench baseline. | bench-check | 0049 |
+| Q1 Tests | After L1 (the user's order, 2026-12-01; zero open beads before the trial): test reliability (psh-6vx, 03o, nwl, cmt, 96h, ijb, 5zi, rk2). Done, PR 90. | make check under load | |
 | D3 SQL | `sql "..."` on the input table through `rusqlite` (`bundled`); CI builds and tests the `data` build; the minimal build has no SQL crate. | checklist: sql, minimal build | 0004; 0050 (`rusqlite`) |
 | D4 Lua | `psh.data` sees the same values. | checklist line | 0004 |
 | Themes | After D4: table themes and tooling (bd epic psh-pv2): `psh.table` options, styles per type, column formatters, a `table` command and `to md`, themes as plugins. | checklist lines | |
+| Q2-Q6 Beads | After the themes, by area: Q2 editor, Q3 text and patterns, Q4 processes, Q5 restricted and agent, Q6 the rest. Each slice closes its beads and the beads it finds. | bd: no open bead but the trial | |
 | X Close | The M6 exit check, the Rust line count, README, bench. | all M6 lines | |
 
 Not in M6: the `psh-full` Nix package (M7), Polars or DuckDB.
