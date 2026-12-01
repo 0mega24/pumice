@@ -73,6 +73,8 @@ Not part of this decision: hooks that are coroutines.
 - With no job control, and in `$(...)`, a program of a hook is not in the group that has the terminal. A program that
   reads the terminal or changes its mode stops, and runs no more until the limit ends it.
 - With job control, a program of a hook that stops stays as a stopped job.
+- The shell sends the signals while it waits. When the program that it waits for ends on SIGINT, a process of its
+  group that ignores SIGINT gets no SIGKILL and runs on. A `$(...)` waits for its output, so there it gets one.
 - A loop of built-ins that waits for nothing delays the SIGKILL of an ended `psh.async` command.
 - A `cd` and a command on one line, `cd dir && make`, run with no wait between them. An integration that works at `cd`
   has not set its variables for the second command.
