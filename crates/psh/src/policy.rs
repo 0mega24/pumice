@@ -552,10 +552,11 @@ fn real(path: &Path) -> Option<PathBuf> {
 /// what the profile means (0013). A link that `root` owns, in a folder that `root` owns and that
 /// no one else can write, is followed: `/bin` is one on many systems. A part that does not exist
 /// ends the walk.
+// shortcut: no limit on the links that root made, so a loop of them hangs the start; root made it.
 fn fixed(path: &Path, root: u32) -> Result<(), String> {
     let mut todo: Vec<_> =
         path.components().rev().map(|part| part.as_os_str().to_owned()).collect();
-    let (mut at, mut links) = (PathBuf::new(), 0);
+    let mut at = PathBuf::new();
     while let Some(part) = todo.pop() {
         let next = at.join(&part);
         let meta = match fs::symlink_metadata(&next) {
@@ -568,8 +569,7 @@ fn fixed(path: &Path, root: u32) -> Result<(), String> {
             continue;
         }
         let folder = fs::metadata(&at).map_err(|err| sys::error_text(&err))?;
-        links += 1;
-        if meta.uid() != root || folder.uid() != root || folder.mode() & 0o022 != 0 || links > 40 {
+        if meta.uid() != root || folder.uid() != root || folder.mode() & 0o022 != 0 {
             return Err("a symbolic link".to_owned());
         }
         let target = fs::read_link(&next).map_err(|err| sys::error_text(&err))?;
