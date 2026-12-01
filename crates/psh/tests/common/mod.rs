@@ -218,9 +218,21 @@ impl Pty {
         command.env_remove("XDG_RUNTIME_DIR");
         command.arg0(arg0).env("TERM", "dumb").envs(envs.iter().copied());
         #[expect(unsafe_code, reason = "the child makes the terminal its controlling terminal")]
-        // SAFETY: setsid and ioctl are async-signal-safe and touch no memory of the parent.
+        // SAFETY: setsid, ioctl and close_range are async-signal-safe and touch no memory of the parent.
         unsafe {
             command.pre_exec(|| {
+                // The terminals of the other tests in this process would else stay open in psh, at
+                // descriptor numbers that a row names (100). CLOEXEC keeps the pipe of `spawn`.
+                const CLOSE_RANGE_CLOEXEC: nix::libc::c_uint = 4;
+                let range = nix::libc::syscall(
+                    nix::libc::SYS_close_range,
+                    3,
+                    u32::MAX,
+                    CLOSE_RANGE_CLOEXEC,
+                );
+                if range == -1 {
+                    return Err(std::io::Error::last_os_error());
+                }
                 nix::unistd::setsid()?;
                 if nix::libc::ioctl(0, nix::libc::TIOCSCTTY, 0) == -1 {
                     return Err(std::io::Error::last_os_error());
