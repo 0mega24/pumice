@@ -1,10 +1,10 @@
 {
-  "c_true_ms": 2.201059433333333,
-  "script_ms": 69.2915165,
-  "prompt_ms": 3.70916,
-  "redraw_ms": 0.07989,
-  "first_prompt_ms": 4.09,
-  "first_prompt_heavy_ms": 9.93,
-  "first_prompt_zsh_ms": 118.45,
-  "first_prompt_fish_ms": 45.33
+  "c_true_ms": 2.4182031666666663,
+  "script_ms": 68.57944926666667,
+  "prompt_ms": 3.72209,
+  "redraw_ms": 0.083095,
+  "first_prompt_ms": 4.23,
+  "first_prompt_heavy_ms": 10.58,
+  "first_prompt_zsh_ms": 119.15,
+  "first_prompt_fish_ms": 46.85
 }
