@@ -1,4 +1,7 @@
-//! The stages of a `|>` pipeline: values in memory, JSON in and out, and the table.
+//! The stages of a `|>` pipeline: values in memory, text formats in and out, and the table.
+
+#[cfg(test)]
+mod tests;
 
 use std::borrow::Cow;
 use std::collections::HashSet;
@@ -7,7 +10,7 @@ use std::os::fd::AsFd;
 
 use psh_editor::{push_fit, size_of, text_width};
 use psh_syntax::{Command, Join, Pipeline, SimpleItem, Word, WordPart};
-use serde_json::Value;
+use serde_json::{Number, Value};
 
 use crate::exec::{command_word, push_words, run_children, run_command};
 use crate::shell::{Exec, Flow, Shell, report};
@@ -226,21 +229,229 @@ fn apply(argv: &[Vec<u8>], input: Piped, terminal: bool) -> Result<Piped, String
             .map(Piped::Values)
             .map_err(|err| err.to_string()),
         ["from", "jsonl"] => from_lines(&input.into_text()).map(Piped::Values),
-        ["to", format @ ("json" | "jsonl")] => match input {
+        ["from", "csv"] => from_csv(&input.into_text()).map(Piped::Values),
+        ["from", "tsv"] => from_tsv(&input.into_text()).map(Piped::Values),
+        ["from", "ssv"] => from_ssv(&input.into_text()).map(Piped::Values),
+        ["to", format @ ("json" | "jsonl" | "csv" | "tsv")] => match input {
             Piped::Text(_) => Err("the input is not data; read it with `from` first".to_owned()),
             Piped::Values(value) if *format == "jsonl" => Ok(Piped::Text(lines(&value))),
+            Piped::Values(value) if *format == "csv" => to_csv(&value).map(Piped::Text),
+            Piped::Values(value) if *format == "tsv" => Ok(Piped::Text(to_tsv(&value))),
             Piped::Values(value) if terminal => {
                 Ok(Piped::Text(format!("{value:#}\n").into_bytes()))
             }
             Piped::Values(value) => Ok(Piped::Text(format!("{value}\n").into_bytes())),
         },
-        [_, _] => Err("unknown format; use json or jsonl".to_owned()),
+        [name, _] => Err(format!("unknown format; use {}", formats(name))),
         _ => {
             let name = words.first().copied().unwrap_or_default();
-            return Err(format!("{name}: needs one format: json or jsonl"));
+            return Err(format!("{name}: needs one format: {}", formats(name)));
         }
     };
     done.map_err(|message| format!("{}: {message}", words.join(" ")))
+}
+
+/// The formats of the data command `name`.
+fn formats(name: &str) -> &'static str {
+    if name == "from" { "json, jsonl, csv, ssv or tsv" } else { "json, jsonl, csv or tsv" }
+}
+
+/// One object for each record of `text` after the first, which names the keys.
+fn from_csv(text: &[u8]) -> Result<Value, String> {
+    let mut reader = csv::ReaderBuilder::new();
+    reader.has_headers(false).flexible(true);
+    // A last record of its own: a quote that never closes takes it into its field.
+    let mut reader = reader.from_reader(text.chain(&b"\n\x01"[..]));
+    let mut records = reader.byte_records().peekable();
+    let (mut names, mut values) = (None, Vec::new());
+    while let Some(record) = records.next().transpose().map_err(|err| err.to_string())? {
+        // The position of a record is before the line ends that the reader skips to find it.
+        let line = || {
+            let from = record.position().and_then(|at| usize::try_from(at.byte()).ok());
+            let from = from.unwrap_or_default();
+            let skipped = text.iter().skip(from).take_while(|&&b| matches!(b, b'\r' | b'\n'));
+            1 + text.iter().take(from + skipped.count()).filter(|&&b| b == b'\n').count()
+        };
+        if records.peek().is_none() {
+            if record.iter().eq([b"\x01"]) {
+                break;
+            }
+            return Err(format!("line {}: unclosed quote", line()));
+        }
+        let fields: Result<Vec<_>, _> = record.iter().map(str::from_utf8).collect();
+        let fields = fields.map_err(|_| not_utf8(line()))?;
+        add_record(&mut names, &mut values, &fields, line)?;
+    }
+    Ok(Value::Array(values))
+}
+
+/// One object for each line of `text` after the first, which names the keys. A tab ends a field,
+/// no field is quoted, and the escapes are those of [`to_tsv`].
+fn from_tsv(text: &[u8]) -> Result<Value, String> {
+    // A byte order mark, which some programs write first.
+    let text = text.strip_prefix(b"\xef\xbb\xbf").unwrap_or(text);
+    let (mut names, mut values) = (None, Vec::new());
+    for (number, line) in (1..).zip(text.split_inclusive(|&b| b == b'\n')) {
+        let end = line.strip_suffix(b"\r\n").or_else(|| line.strip_suffix(b"\n"));
+        let line = str::from_utf8(end.unwrap_or(line)).map_err(|_| not_utf8(number))?;
+        let fields: Vec<_> = line.split('\t').map(unescaped).collect();
+        add_record(&mut names, &mut values, &fields, || number)?;
+    }
+    Ok(Value::Array(values))
+}
+
+/// `field` with the escapes of [`to_tsv`] undone. Another backslash stays.
+fn unescaped(field: &str) -> String {
+    // Between the pairs, no backslash follows another one.
+    let parts = field.split(r"\\");
+    let parts = parts.map(|p| p.replace(r"\t", "\t").replace(r"\n", "\n").replace(r"\r", "\r"));
+    parts.collect::<Vec<_>>().join("\\")
+}
+
+/// Adds a record of a text table: the first one gives the `names`, each other one is an object
+/// with `null` for each name that has no field.
+fn add_record(
+    names: &mut Option<Vec<String>>,
+    values: &mut Vec<Value>,
+    fields: &[impl AsRef<str>],
+    line: impl FnOnce() -> usize,
+) -> Result<(), String> {
+    let Some(known) = names else {
+        *names = Some(header(fields));
+        return Ok(());
+    };
+    if fields.len() > known.len() {
+        let (line, found, known) = (line(), fields.len(), known.len());
+        return Err(format!("line {line}: {found} fields, but the header has {known}"));
+    }
+    let fields = fields.iter().map(|text| field(text.as_ref()));
+    let fields = fields.chain(std::iter::repeat(Value::Null));
+    values.push(Value::Object(known.iter().cloned().zip(fields).collect()));
+    Ok(())
+}
+
+fn not_utf8(line: usize) -> String {
+    format!("line {line}: invalid UTF-8")
+}
+
+/// One object for each line of `text` after the first that is not blank, which names the keys. The
+/// fields are split on white space; the last one keeps the rest of its line.
+fn from_ssv(text: &[u8]) -> Result<Value, String> {
+    let (mut names, mut values) = (None::<Vec<String>>, Vec::new());
+    for (index, line) in text.split(|&b| b == b'\n').enumerate() {
+        let mut rest = str::from_utf8(line).map_err(|_| not_utf8(index + 1))?.trim_ascii();
+        if rest.is_empty() {
+            continue;
+        }
+        // The header has no limit: it gives the one of the other lines.
+        let most = names.as_ref().map_or(usize::MAX, Vec::len);
+        let mut fields = Vec::new();
+        while fields.len() + 1 < most {
+            let Some((field, tail)) = rest.split_once(|c: char| c.is_ascii_whitespace()) else {
+                break;
+            };
+            fields.push(field);
+            rest = tail.trim_ascii_start();
+        }
+        fields.push(rest);
+        add_record(&mut names, &mut values, &fields, || index + 1)?;
+    }
+    Ok(Value::Array(values))
+}
+
+/// The keys that the header `fields` give: no key is empty, and no two are the same.
+fn header(fields: &[impl AsRef<str>]) -> Vec<String> {
+    let mut seen = HashSet::new();
+    let names = (1..).zip(fields).map(|(column, field)| {
+        let field = field.as_ref();
+        let mut name = if field.is_empty() { format!("column{column}") } else { field.to_owned() };
+        while !seen.insert(name.clone()) {
+            name = format!("{name}_{column}");
+        }
+        name
+    });
+    names.collect()
+}
+
+/// The value of a field of a text table: a number when all of it is one in decimal form. An
+/// integer stays text when a number would lose its leading zero or some of its digits.
+fn field(text: &str) -> Value {
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    let number = if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) {
+        let plain = digits == "0" || !digits.starts_with('0');
+        text.parse::<i64>().ok().filter(|_| plain).map(Number::from)
+    } else {
+        // The bytes leave out `inf` and `NaN`, which Rust reads as floats.
+        let decimal = !text.starts_with('+')
+            && text.bytes().all(|b| b.is_ascii_digit() || b"+-.eE".contains(&b));
+        decimal.then(|| text.parse().ok().and_then(Number::from_f64)).flatten()
+    };
+    number.map_or_else(|| Value::String(text.to_owned()), Value::Number)
+}
+
+/// `value` as CSV, with a header.
+fn to_csv(value: &Value) -> Result<Vec<u8>, String> {
+    let mut writer = csv::Writer::from_writer(Vec::new());
+    for record in records(value) {
+        writer
+            .write_record(record.iter().map(|text| text.as_bytes()))
+            .map_err(|e| e.to_string())?;
+    }
+    writer.into_inner().map_err(|err| err.to_string())
+}
+
+/// `value` as tab-separated lines, with a header.
+fn to_tsv(value: &Value) -> Vec<u8> {
+    let mut out = String::new();
+    for record in records(value) {
+        for (index, text) in record.iter().enumerate() {
+            out.push_str(if index == 0 { "" } else { "\t" });
+            // The backslash first: the other escapes add one.
+            let text = text.replace('\\', r"\\").replace('\t', r"\t");
+            out.push_str(&text.replace('\n', r"\n").replace('\r', r"\r"));
+        }
+        out.push('\n');
+    }
+    out.into_bytes()
+}
+
+/// The header and the rows of `value` as text fields; nothing when it has no column.
+fn records(value: &Value) -> impl Iterator<Item = Vec<Cow<'_, str>>> {
+    let rows = rows(value);
+    let columns = columns(rows);
+    let header = columns.iter().map(|key| Cow::Borrowed(key.unwrap_or("value"))).collect();
+    let header = (!columns.is_empty()).then_some(header);
+    let rows = if columns.is_empty() { &[] } else { rows };
+    let body = rows.iter().map(move |row| {
+        let text = |key: Option<&str>| match cell(row, key) {
+            None | Some(Value::Null) => Cow::Borrowed(""),
+            Some(Value::String(text)) => Cow::Borrowed(text.as_str()),
+            Some(other) => Cow::Owned(other.to_string()),
+        };
+        columns.iter().copied().map(text).collect()
+    });
+    header.into_iter().chain(body)
+}
+
+/// The columns of `rows`: each key in the order of its first appearance. `None` is the column of
+/// the values that are not objects.
+fn columns(rows: &[Value]) -> Vec<Option<&str>> {
+    let mut columns = Vec::new();
+    let mut seen = HashSet::new();
+    for row in rows {
+        let keys = row.as_object().into_iter().flat_map(|object| object.keys());
+        let keys = keys.map(|key| Some(key.as_str())).chain((!row.is_object()).then_some(None));
+        columns.extend(keys.filter(|&key| seen.insert(key)));
+    }
+    columns
+}
+
+/// What `row` has in the column `key`.
+fn cell<'a>(row: &'a Value, key: Option<&str>) -> Option<&'a Value> {
+    match key {
+        Some(key) => row.get(key),
+        None => (!row.is_object()).then_some(row),
+    }
 }
 
 /// One value for each line of `text` that is not blank.
@@ -275,14 +486,7 @@ fn lines(value: &Value) -> Vec<u8> {
 /// appearance, and the column `value` for what is not an object.
 fn table(value: &Value, width: usize) -> String {
     let rows = rows(value);
-    // `None` is the column of the values that are not objects.
-    let mut columns = Vec::new();
-    let mut seen = HashSet::new();
-    for row in rows {
-        let keys = row.as_object().into_iter().flat_map(|object| object.keys());
-        let keys = keys.map(|key| Some(key.as_str())).chain((!row.is_object()).then_some(None));
-        columns.extend(keys.filter(|&key| seen.insert(key)));
-    }
+    let mut columns = columns(rows);
     if rows.is_empty() {
         return String::new();
     }
@@ -291,12 +495,8 @@ fn table(value: &Value, width: usize) -> String {
     columns.truncate(width / 2 + 1);
     let header = columns.iter().map(|key| shown(key.unwrap_or("value"))).collect();
     let body = rows.iter().map(|row| {
-        let cell = |key: Option<&str>| match key {
-            Some(key) => row.get(key),
-            None => (!row.is_object()).then_some(row),
-        };
         let text = |found: &Value| found.as_str().map_or_else(|| shown(&found.to_string()), shown);
-        columns.iter().map(|&key| cell(key).map_or_else(String::new, text)).collect()
+        columns.iter().map(|&key| cell(row, key).map_or_else(String::new, text)).collect()
     });
     let cells: Vec<Vec<String>> = std::iter::once(header).chain(body).collect();
     let mut widths = vec![0; columns.len()];
