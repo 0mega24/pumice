@@ -18,6 +18,6 @@ Gotchas and open problems. Remove an entry when it is fixed.
 - A script (file, `-c` or standard input) that is not valid UTF-8 is rejected, because `psh-syntax` takes
   `&str`.
 - Run `make posix-record` on dev-02 only. The smoosh test `semantics.errexit.carryover` needs `/bin/echo`: a host with it (the laptop) writes a different `tests/posix/smoosh-ref.txt`.
-- `setopt HIST_REDUCE_BLANKS` is accepted and does nothing (psh-2fa). `unsetopt` of `APPEND_HISTORY`, `INC_APPEND_HISTORY` or `SHARE_HISTORY` is an error: psh always has them (0011).
+- `unsetopt` of `APPEND_HISTORY`, `INC_APPEND_HISTORY` or `SHARE_HISTORY` is an error: psh always has them (0011).
 - Two `make test` runs at the same time in one worktree fail with `Text file busy`: both use `target/debug/psh`, and with the build dir on another filesystem (dev VMs: `/var/cache`) each build copies it again. Give each run its own worktree (`tdm new`).
 - `make mutants` ends a mutant that hangs only at the limit of cargo-mutants (180 s) and reports it as `timeout`, which fails the check: give the hanging test a deadline of its own.

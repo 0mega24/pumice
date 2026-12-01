@@ -858,6 +858,19 @@ const LUA_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // `hist_reduce_blanks`: off by default; on, blanks outside quotes collapse, and `setopt` is the same switch.
+    (
+        "psh.opt.hist_reduce_blanks = true\npsh.var.R = tostring(psh.opt.hist_reduce_blanks)",
+        &[
+            ("", "$ "),
+            ("echo  a   \"b   c\"  \\  d  $R\r", "\r\na b   c   d true\r\n"),
+            ("fc -l\r", "1\techo a \"b   c\" \\  d $R\r\n"),
+            ("setopt | grep -c histreduce; unsetopt histreduceblanks; echo  x    y\r", "\r\n1\r\n"),
+            ("echo  x    y\r", "\r\nx y\r\n"),
+            ("fc -l 4\r", "4\techo  x    y\r\n"),
+        ],
+        0,
+    ),
     // A Lua command named like a zsh built-in (`print`, `setopt`) keeps its place.
     (
         "psh.command('print', function(a) io.write('lua ', table.concat(a, ','), '\\n') end)",
