@@ -182,6 +182,27 @@ function host.invoke(name, args)
     return commands[name](args)
 end
 
+-- The data commands (0051), in the data build only.
+local data_commands = {}
+function host.data_command(name, fn)
+    check(host.call("data command", name))
+    data_commands[name] = fn
+end
+function host.invoke_data(name, rows, args)
+    return data_commands[name](rows, args)
+end
+if host.has_data then
+    psh.data = {
+        command = function(name, fn)
+            if host.staged and type(name) == "string" then
+                table.insert(host.staged, { name, fn, data = true })
+            else
+                host.data_command(name, fn)
+            end
+        end,
+    }
+end
+
 -- The parts of the prompt, each a list of segments with their text, and the async segments of all.
 local parts, async = {}, {}
 

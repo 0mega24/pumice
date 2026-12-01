@@ -91,6 +91,8 @@ pub(crate) fn reset(sh: &mut Shell) {
     sh.prompt.reset();
     sh.lua = None;
     sh.commands.clear();
+    #[cfg(feature = "data")]
+    sh.data_commands.clear();
     if let Some(ps1) = sh.vars.get_mut(&b"PS1"[..]) {
         ps1.lua = false;
     }
@@ -137,6 +139,31 @@ pub(crate) fn command(sh: &mut Shell, name: &[u8], args: &[Vec<u8>]) -> Exec {
         let status: Option<i64> = invoke.call((lua.create_string(name)?, args))?;
         Ok(status.unwrap_or(0).to_le_bytes()[0])
     })
+}
+
+/// Runs the function of the data command `name` of `psh.data.command` (0051) on `rows` and the operands
+/// `args`. Gives the rows it returns, or the message of its error.
+#[cfg(feature = "data")]
+pub(crate) fn data(
+    sh: &mut Shell,
+    name: &[u8],
+    rows: &serde_json::Value,
+    args: &[Vec<u8>],
+) -> Outcome<serde_json::Value> {
+    let leave = Cell::new(None);
+    let result = enter(sh, &leave, |lua, host| {
+        let invoke: Function = host.raw_get("invoke_data")?;
+        let rows = helper::from_json(lua, rows).map_err(Error::runtime)?;
+        let args = lua.create_sequence_from(
+            args.iter().map(|arg| lua.create_string(arg)).collect::<Result<Vec<_>>>()?,
+        )?;
+        let out: Value = invoke.call((lua.create_string(name)?, rows, args))?;
+        helper::to_json(&out, 0).map_err(Error::runtime)
+    });
+    match leave.take() {
+        Some(flow) => Err(flow),
+        None => Ok(result.map_err(|err| message(&err))),
+    }
 }
 
 /// Makes an entry that runs `body`. Gives its status, 1 after it reports an error, or the flow that
@@ -357,6 +384,7 @@ fn state(sh: &mut Shell) -> Result<Lua> {
     let host = lua.create_table()?;
     timings::install(&lua, &host, &sh.timings)?;
     limit(&lua, &host)?;
+    host.set("has_data", cfg!(feature = "data"))?;
     lua.load(PRELUDE).call::<()>(&host)?;
     lua.set_named_registry_value(HOST, host)?;
     sh.lua = Some(lua.clone());
@@ -516,6 +544,18 @@ fn call(
                 drop(sh.docs.insert(name.clone(), text(lua, value)?));
             }
             sh.commands.insert(name);
+            Ok(MultiValue::new())
+        }
+        #[cfg(feature = "data")]
+        "data command" => {
+            let name = text(lua, key)?;
+            if crate::data::is_builtin(&name) {
+                return Err(Error::runtime(format!(
+                    "{}: a built-in data command",
+                    String::from_utf8_lossy(&name)
+                )));
+            }
+            sh.data_commands.insert(name);
             Ok(MultiValue::new())
         }
         "abbr" | "abbr anywhere" => {
