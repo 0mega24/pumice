@@ -922,7 +922,7 @@ $
 
 ────────────────────────────────────────────────────────────────────────────────
 $ # another redirection after where is a syntax error, and writes no file
-$ open x.csv |> where total >> out; echo $?; ls
+$ open x.csv |> where total >> out
 
 
 
@@ -945,7 +945,7 @@ $ open x.csv |> where total >> out; echo $?; ls
 
 ────────────────────────────────────────────────────────────────────────────────
 $ # another redirection after where is a syntax error, and writes no file
-$ open x.csv |> where total >> out; echo $?; ls
+$ open x.csv |> where total >> out
 
 
 
@@ -968,7 +968,7 @@ $ open x.csv |> where total >> out; echo $?; ls
 
 ────────────────────────────────────────────────────────────────────────────────
 $ # another redirection after where is a syntax error, and writes no file
-$ open x.csv |> where total >> out; echo $?; ls
+$ open x.csv |> where total >> out
 psh: line 8: syntax error: expected `<`, `>`, `<=` or `>=`, found `>>`
 $
 
@@ -991,7 +991,7 @@ $
 
 ────────────────────────────────────────────────────────────────────────────────
 $ # another redirection after where is a syntax error, and writes no file
-$ open x.csv |> where total >> out; echo $?; ls
+$ open x.csv |> where total >> out
 psh: line 8: syntax error: expected `<`, `>`, `<=` or `>=`, found `>>`
 $
 
@@ -1014,8 +1014,102 @@ $
 
 ────────────────────────────────────────────────────────────────────────────────
 $ # another redirection after where is a syntax error, and writes no file
-$ open x.csv |> where total >> out; echo $?; ls
+$ open x.csv |> where total >> out
 psh: line 8: syntax error: expected `<`, `>`, `<=` or `>=`, found `>>`
+$ ls
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # another redirection after where is a syntax error, and writes no file
+$ open x.csv |> where total >> out
+psh: line 8: syntax error: expected `<`, `>`, `<=` or `>=`, found `>>`
+$ ls
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # another redirection after where is a syntax error, and writes no file
+$ open x.csv |> where total >> out
+psh: line 8: syntax error: expected `<`, `>`, `<=` or `>=`, found `>>`
+$ ls
+ps.txt  x.csv
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # another redirection after where is a syntax error, and writes no file
+$ open x.csv |> where total >> out
+psh: line 8: syntax error: expected `<`, `>`, `<=` or `>=`, found `>>`
+$ ls
+ps.txt  x.csv
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # another redirection after where is a syntax error, and writes no file
+$ open x.csv |> where total >> out
+psh: line 8: syntax error: expected `<`, `>`, `<=` or `>=`, found `>>`
+$ ls
+ps.txt  x.csv
 $ # an unknown extension names the ones that open reads
 
 
@@ -1033,12 +1127,12 @@ $ # an unknown extension names the ones that open reads
 
 
 
-
-
 ────────────────────────────────────────────────────────────────────────────────
 $ # another redirection after where is a syntax error, and writes no file
-$ open x.csv |> where total >> out; echo $?; ls
+$ open x.csv |> where total >> out
 psh: line 8: syntax error: expected `<`, `>`, `<=` or `>=`, found `>>`
+$ ls
+ps.txt  x.csv
 $ # an unknown extension names the ones that open reads
 $
 
@@ -1056,12 +1150,12 @@ $
 
 
 
-
-
 ────────────────────────────────────────────────────────────────────────────────
 $ # another redirection after where is a syntax error, and writes no file
-$ open x.csv |> where total >> out; echo $?; ls
+$ open x.csv |> where total >> out
 psh: line 8: syntax error: expected `<`, `>`, `<=` or `>=`, found `>>`
+$ ls
+ps.txt  x.csv
 $ # an unknown extension names the ones that open reads
 $
 
@@ -1079,12 +1173,12 @@ $
 
 
 
-
-
 ────────────────────────────────────────────────────────────────────────────────
 $ # another redirection after where is a syntax error, and writes no file
-$ open x.csv |> where total >> out; echo $?; ls
+$ open x.csv |> where total >> out
 psh: line 8: syntax error: expected `<`, `>`, `<=` or `>=`, found `>>`
+$ ls
+ps.txt  x.csv
 $ # an unknown extension names the ones that open reads
 $ open x.yaml |> length
 
@@ -1102,12 +1196,12 @@ $ open x.yaml |> length
 
 
 
-
-
 ────────────────────────────────────────────────────────────────────────────────
 $ # another redirection after where is a syntax error, and writes no file
-$ open x.csv |> where total >> out; echo $?; ls
+$ open x.csv |> where total >> out
 psh: line 8: syntax error: expected `<`, `>`, `<=` or `>=`, found `>>`
+$ ls
+ps.txt  x.csv
 $ # an unknown extension names the ones that open reads
 $ open x.yaml |> length
 
@@ -1125,15 +1219,15 @@ $ open x.yaml |> length
 
 
 
-
-
 ────────────────────────────────────────────────────────────────────────────────
 $ # another redirection after where is a syntax error, and writes no file
-$ open x.csv |> where total >> out; echo $?; ls
+$ open x.csv |> where total >> out
 psh: line 8: syntax error: expected `<`, `>`, `<=` or `>=`, found `>>`
+$ ls
+ps.txt  x.csv
 $ # an unknown extension names the ones that open reads
 $ open x.yaml |> length
-psh: line 2: open: x.yaml: unknown extension; use .json, .jsonl, .ndjson,
+psh: line 3: open: x.yaml: unknown extension; use .json, .jsonl, .ndjson,
 .csv or .tsv
 value
 0
@@ -1148,15 +1242,15 @@ $
 
 
 
-
-
 ────────────────────────────────────────────────────────────────────────────────
 $ # another redirection after where is a syntax error, and writes no file
-$ open x.csv |> where total >> out; echo $?; ls
+$ open x.csv |> where total >> out
 psh: line 8: syntax error: expected `<`, `>`, `<=` or `>=`, found `>>`
+$ ls
+ps.txt  x.csv
 $ # an unknown extension names the ones that open reads
 $ open x.yaml |> length
-psh: line 2: open: x.yaml: unknown extension; use .json, .jsonl, .ndjson,
+psh: line 3: open: x.yaml: unknown extension; use .json, .jsonl, .ndjson,
 .csv or .tsv
 value
 0
@@ -1171,15 +1265,15 @@ $
 
 
 
-
-
 ────────────────────────────────────────────────────────────────────────────────
 $ # another redirection after where is a syntax error, and writes no file
-$ open x.csv |> where total >> out; echo $?; ls
+$ open x.csv |> where total >> out
 psh: line 8: syntax error: expected `<`, `>`, `<=` or `>=`, found `>>`
+$ ls
+ps.txt  x.csv
 $ # an unknown extension names the ones that open reads
 $ open x.yaml |> length
-psh: line 2: open: x.yaml: unknown extension; use .json, .jsonl, .ndjson,
+psh: line 3: open: x.yaml: unknown extension; use .json, .jsonl, .ndjson,
 .csv or .tsv
 value
 0
@@ -1194,15 +1288,15 @@ $ exit
 
 
 
-
-
 ────────────────────────────────────────────────────────────────────────────────
 $ # another redirection after where is a syntax error, and writes no file
-$ open x.csv |> where total >> out; echo $?; ls
+$ open x.csv |> where total >> out
 psh: line 8: syntax error: expected `<`, `>`, `<=` or `>=`, found `>>`
+$ ls
+ps.txt  x.csv
 $ # an unknown extension names the ones that open reads
 $ open x.yaml |> length
-psh: line 2: open: x.yaml: unknown extension; use .json, .jsonl, .ndjson,
+psh: line 3: open: x.yaml: unknown extension; use .json, .jsonl, .ndjson,
 .csv or .tsv
 value
 0
@@ -1217,15 +1311,15 @@ $ exit
 
 
 
-
-
 ────────────────────────────────────────────────────────────────────────────────
 $ # another redirection after where is a syntax error, and writes no file
-$ open x.csv |> where total >> out; echo $?; ls
+$ open x.csv |> where total >> out
 psh: line 8: syntax error: expected `<`, `>`, `<=` or `>=`, found `>>`
+$ ls
+ps.txt  x.csv
 $ # an unknown extension names the ones that open reads
 $ open x.yaml |> length
-psh: line 2: open: x.yaml: unknown extension; use .json, .jsonl, .ndjson,
+psh: line 3: open: x.yaml: unknown extension; use .json, .jsonl, .ndjson,
 .csv or .tsv
 value
 0
@@ -1240,21 +1334,19 @@ $ exit
 
 
 
-
-
 ────────────────────────────────────────────────────────────────────────────────
 $ # another redirection after where is a syntax error, and writes no file
-$ open x.csv |> where total >> out; echo $?; ls
+$ open x.csv |> where total >> out
 psh: line 8: syntax error: expected `<`, `>`, `<=` or `>=`, found `>>`
+$ ls
+ps.txt  x.csv
 $ # an unknown extension names the ones that open reads
 $ open x.yaml |> length
-psh: line 2: open: x.yaml: unknown extension; use .json, .jsonl, .ndjson,
+psh: line 3: open: x.yaml: unknown extension; use .json, .jsonl, .ndjson,
 .csv or .tsv
 value
 0
 $ exit
-
-
 
 
 
