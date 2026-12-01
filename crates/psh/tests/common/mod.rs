@@ -23,7 +23,18 @@ impl TempDir {
 
     pub(crate) fn file(&self, name: &str, text: &[u8], mode: u32) -> PathBuf {
         let path = self.0.join(name);
-        fs::write(&path, text).expect("write file");
+        if mode & 0o111 == 0 {
+            fs::write(&path, text).expect("write file");
+        } else {
+            // A child writes a program: a fork in another test thread copies a descriptor that this
+            // process writes with, and the program can not start (ETXTBSY) until that child execs.
+            adopt_orphans();
+            let mut tee = Command::new("tee");
+            let mut tee = tee.arg(&path).stdin(Stdio::piped()).stdout(Stdio::null()).spawn();
+            let tee = tee.as_mut().expect("start tee");
+            tee.stdin.take().expect("stdin is piped").write_all(text).expect("write file");
+            assert!(tee.wait().expect("wait for tee").success(), "write {name}");
+        }
         fs::set_permissions(&path, fs::Permissions::from_mode(mode)).expect("chmod");
         path
     }
