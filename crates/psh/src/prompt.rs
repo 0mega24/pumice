@@ -15,7 +15,7 @@ use crate::lua::{self, Ended};
 use crate::redir::{capture, high};
 use crate::script::marks;
 use crate::shell::{Flow, Shell};
-use crate::sys::{self, GRACE, Group, Open, Waited};
+use crate::sys::{self, Disposition, GRACE, Group, Open, Waited};
 
 /// The most output that a command of an async segment can have.
 const LIMIT: usize = 64 * 1024;
@@ -486,6 +486,10 @@ pub(crate) fn start(
         sys::close(read_raw);
         drop(std::mem::take(&mut sh.prompt));
         trap::set_interactive(sh, false);
+        // The handler of a trap would take a `SIGTERM` that waits, and the exec would drop it.
+        if sh.traps.get(&sys::SIGTERM).is_some_and(|action| !action.is_empty()) {
+            sys::set_disposition(sys::SIGTERM, Disposition::Default);
+        }
         sys::unblock_signals();
         let placed =
             sys::dup_to(null.as_raw_fd(), 0).and_then(|()| sys::dup_to(errors, 2)).and_then(|()| {

@@ -1921,11 +1921,11 @@ fn async_rows() {
 
 /// Races: the place where psh pauses so that one happens, the config and the steps.
 const PAUSE_ROWS: &[(&str, &str, Steps)] = &[
-    // A command that is ended as it starts, before it has its own signal actions, still ends.
+    // A command ended as it starts, before it has its own signal actions, ends, also with a trap.
     (
         "fork",
-        "psh.hook('cd', function() for _ = 1, 2 do\n\
-         psh.async({'sh', '-c', 'sleep 0.2; echo . >>ran'}, function() end) end end)",
+        "psh.hook('cd', function() for _ = 1, 3 do\n\
+         psh.async({'sh', '-c', 'sleep 0.2; echo . >>ran'}, function() end) psh.run('trap : TERM') end end)",
         &[("", "$ "), ("cd .\r", "$ "), ("sleep 0.3; echo $(wc -l <ran)x\r", "\r\n1x\r\n")],
     ),
     // A program that ends just before the wait for it sleeps ends that sleep.
