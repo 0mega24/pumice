@@ -5,6 +5,7 @@ use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::time::{Duration, Instant};
 
+use mlua::chunk::ChunkMode;
 use mlua::{
     Error, FromLua, Function, HookTriggers, IntoLua, IntoLuaMulti, Lua, LuaString, MultiValue,
     Result, Table, Value, VmState,
@@ -78,7 +79,9 @@ pub(crate) fn config(sh: &mut Shell) -> Outcome<()> {
     // It sets `psh.plugin`, and `host.load` that loads the plugins.
     finish(sh, "psh.plugin", |lua, host| lua.load(PLUGIN).call::<()>(host).map(|()| 0))?;
     let name = format!("@{}", path.display());
-    let ran = attempt(sh, &name, |lua, _| lua.load(&text).set_name(&name).exec())?;
+    let ran = attempt(sh, &name, |lua, _| {
+        lua.load(&text).set_name(&name).set_mode(ChunkMode::Text).exec()
+    })?;
     if let Err(message) = &ran {
         warn(message);
     }
@@ -125,7 +128,9 @@ pub(crate) type Outcome<T> = std::result::Result<std::result::Result<T, String>,
 /// Runs `chunk`, called `name` in messages, with the table `psh` on the shell `sh`. Gives 1 after it
 /// reports an error, or the flow that ends the shell.
 pub(crate) fn run(sh: &mut Shell, name: &str, chunk: &[u8]) -> Exec {
-    finish(sh, name, |lua, _| lua.load(chunk).set_name(name).exec().map(|()| 0))
+    finish(sh, name, |lua, _| {
+        lua.load(chunk).set_name(name).set_mode(ChunkMode::Text).exec().map(|()| 0)
+    })
 }
 
 /// Runs the function of the command `name` of `psh.command` with the operands `args`. Gives its

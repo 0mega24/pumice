@@ -432,6 +432,24 @@ fn lua_errors_are_json_lines() {
     }
 }
 
+/// A chunk of bytecode can crash Lua: `load`, `loadfile` and `dofile` of user code read text only.
+#[test]
+fn lua_loads_text_only() {
+    let dir = common::TempDir::new();
+    std::fs::create_dir_all(dir.0.join("c/pumice")).expect("folder");
+    let bin = dir.0.join("bin.luac");
+    let config = format!(
+        "local f = io.open('{0}', 'wb'); f:write(string.dump(function() end)); f:close()\n\
+         io.write(load('return 1')(), tostring(load(string.dump(function() end))), \
+         tostring(loadfile('{0}')), tostring(pcall(dofile, '{0}')))",
+        bin.display()
+    );
+    dir.file("c/pumice/config.lua", config.as_bytes(), 0o644);
+    let mut command = Command::new(common::PSH);
+    command.args(["-i", "-c", ":"]).env("HOME", &dir.0).env("XDG_CONFIG_HOME", dir.0.join("c"));
+    assert_eq!(stdout(&common::run_with(&mut command)), "1nilnilfalse");
+}
+
 /// Rows: flags, script, stdout, status and the start of standard error (empty: none). Each row ends
 /// before its sleeps do, also when a program or its child ignores SIGTERM, and leaves no `sleep LEFT`
 /// of a group that it made.

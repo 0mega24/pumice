@@ -4,6 +4,20 @@ local host = ...
 -- `require` reads the folders of loaded plugins only, never the current folder or a C module.
 package.path, package.cpath = "", ""
 
+-- A binary chunk can crash Lua, so the code of the user loads text only. The loader keeps the
+-- original `load` for the bytecode that is embedded in psh (0049).
+local load, loadfile = load, loadfile
+host.load_binary = load
+function _G.load(chunk, name, _, ...)
+    return load(chunk, name, "t", ...)
+end
+function _G.loadfile(file, _, ...)
+    return loadfile(file, "t", ...)
+end
+function _G.dofile(file)
+    return assert(loadfile(file, "t"))()
+end
+
 -- The caller is the level 2, because each call of `check` is a tail call.
 local function check(ok, ...)
     if ok then

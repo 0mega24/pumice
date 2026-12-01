@@ -553,7 +553,8 @@ fn real(path: &Path) -> Option<PathBuf> {
 /// no one else can write, is followed: `/bin` is one on many systems. A part that does not exist
 /// ends the walk.
 fn fixed(path: &Path, root: u32) -> Result<(), String> {
-    let mut todo: Vec<_> = path.components().rev().map(|part| part.as_os_str().to_owned()).collect();
+    let mut todo: Vec<_> =
+        path.components().rev().map(|part| part.as_os_str().to_owned()).collect();
     let (mut at, mut links) = (PathBuf::new(), 0);
     while let Some(part) = todo.pop() {
         let next = at.join(&part);
