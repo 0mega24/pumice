@@ -263,7 +263,7 @@ fn data_rows() {
         (r"echo 1 |> from json |> length x", "", 2, "length: usage: length"),
         // `open`: the format of each extension, also after `|>`, where it reads no input.
         (
-            r"echo 1 >f.json; echo '[2]' >f.jsonl; echo 3 >f.ndjson; printf 'a\n4\n' >f.csv; printf 'a\n5\n' >'f g.tsv'; for f in f*; do 'open' $f |> to jsonl; done; echo x |> open f.json",
+            r#"echo 1 >f.json; echo '[2]' >f.jsonl; echo 3 >f.ndjson; printf 'a\n4\n' >f.csv; printf 'a\n5\n' >'f g.tsv'; for f in f*; do 'open' "$f" |> to jsonl; done; echo x |> open f.json"#,
             "{\"a\":5}\n{\"a\":4}\n1\n[2]\n3\n1\n",
             0,
             "",

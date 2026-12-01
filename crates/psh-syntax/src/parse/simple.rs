@@ -12,16 +12,25 @@ use crate::tree::{
 const DECLARE: [&str; 5] = ["declare", "typeset", "local", "export", "readonly"];
 
 impl Parser<'_> {
-    pub(super) fn simple_command(&mut self) -> PResult<Command> {
+    /// A simple command or a function definition; `data` is true after `|>`.
+    pub(super) fn simple_command(&mut self, data: bool) -> PResult<Command> {
         let start = self.pos;
         let mut items = Vec::new();
         let mut command_name = false;
         let mut assignments = true;
         let mut literal = false;
+        // The command is `where` after `|>`, whose `<` and `>` compare (0048).
+        let mut compares = false;
         loop {
             self.skip_space();
             let before = self.pos;
-            if let Some(redirect) = self.redirect()? {
+            if compares {
+                if let Some(words) = self.comparison()? {
+                    items.extend(words.map(SimpleItem::Word));
+                    self.progress(before)?;
+                    continue;
+                }
+            } else if let Some(redirect) = self.redirect()? {
                 items.push(SimpleItem::Redirect(redirect));
                 self.progress(before)?;
                 continue;
@@ -45,6 +54,7 @@ impl Parser<'_> {
                 _ => "",
             };
             literal |= !command_name && text == "let";
+            compares |= data && !command_name && text == "where";
             assignments &= command_name || literal || DECLARE.contains(&text);
             command_name = true;
             items.push(SimpleItem::Word(word));
@@ -124,6 +134,39 @@ impl Parser<'_> {
             items.push(ArrayItem { key, append, value: word_from_parts(value_start, parts) });
             self.progress(before)?;
         }
+    }
+
+    /// The `<`, `>`, `<=` or `>=` at the position as a word, and the value after it; `None` when
+    /// the position has no redirection operator. Another one is an error (0048).
+    fn comparison(&mut self) -> PResult<Option<[Word; 2]>> {
+        if self.at_process_substitution() {
+            return Ok(None);
+        }
+        match self.peek_operator() {
+            Some(Op::Less | Op::Great) => {}
+            Some(
+                Op::DLess
+                | Op::DLessDash
+                | Op::TLess
+                | Op::DGreat
+                | Op::LessAnd
+                | Op::GreatAnd
+                | Op::LessGreat
+                | Op::Clobber
+                | Op::AmpGreat
+                | Op::AmpDGreat,
+            ) => return Err(self.expected("`<`, `>`, `<=` or `>=`")),
+            _ => return Ok(None),
+        }
+        let length = 1 + usize::from(self.cooked().nth(1) == Some('='));
+        let text = self.cooked().take(length).collect();
+        let span = self.consume(TokenKind::Word, length);
+        let operator = Word { span, parts: vec![WordPart::Literal(span, text)] };
+        self.alias_word(false, &[])?;
+        let Some(value) = self.word()? else {
+            return Err(self.expected("a value"));
+        };
+        Ok(Some([operator, value]))
     }
 
     /// A redirection at the position, or `None` when none starts there (XCU 2.7).

@@ -4,13 +4,17 @@
 mod tests;
 
 use std::borrow::Cow;
+use std::cmp::Ordering;
 use std::collections::HashSet;
+use std::ffi::OsStr;
 use std::io::{self, Read, Write};
 use std::os::fd::AsFd;
+use std::os::unix::ffi::OsStrExt;
+use std::path::Path;
 
 use psh_editor::{push_fit, size_of, text_width};
 use psh_syntax::{Command, Join, Pipeline, SimpleItem, Word, WordPart};
-use serde_json::{Number, Value};
+use serde_json::{Map, Number, Value};
 
 use crate::exec::{command_word, push_words, run_children, run_command};
 use crate::shell::{Exec, Flow, Shell, report};
@@ -18,8 +22,23 @@ use crate::{policy, redir, subst, sys};
 
 /// True for the name of a data command.
 pub(crate) fn is_command(name: &[u8]) -> bool {
-    matches!(name, b"from" | b"to")
+    matches!(
+        name,
+        b"from"
+            | b"to"
+            | b"where"
+            | b"select"
+            | b"sort-by"
+            | b"first"
+            | b"last"
+            | b"get"
+            | b"length"
+            | b"open"
+    )
 }
+
+/// The status of a data command that failed, and its message.
+type Failure = (u8, String);
 
 /// The data command that the shell runs.
 #[derive(Debug)]
@@ -50,6 +69,14 @@ impl Piped {
         match self {
             Self::Text(text) => text,
             Self::Values(value) => lines(&value),
+        }
+    }
+
+    /// The values that a command works on.
+    fn into_values(self) -> Result<Value, String> {
+        match self {
+            Self::Text(_) => Err("the input is not data; read it with `from` first".to_owned()),
+            Self::Values(value) => Ok(value),
         }
     }
 }
@@ -94,18 +121,22 @@ fn named<'a>(
     Ok(commands)
 }
 
-/// The command at `index`, when it is a data command: its name comes after `|>`.
+/// The command at `index`, when it is a data command: its name comes after `|>`, or it is `open`
+/// before the first `|>`.
 fn data_command<'a>(
     src: &str,
     commands: &'a [Command],
     joins: &[Join],
     index: usize,
 ) -> Option<&'a Command> {
-    let join = joins.get(index.checked_sub(1)?)?;
     let command = commands.get(index)?;
     let Command::Simple(simple) = command else { return None };
     let name = command_word(simple)?.unquoted(src);
-    (*join == Join::Data && is_command(name.as_bytes())).then_some(command)
+    let found = match index.checked_sub(1) {
+        Some(before) => joins.get(before) == Some(&Join::Data) && is_command(name.as_bytes()),
+        None => joins.first() == Some(&Join::Data) && name == "open",
+    };
+    found.then_some(command)
 }
 
 /// Runs a pipeline that has a `|>`, one part after the other: each data command in the shell, and
@@ -184,21 +215,41 @@ pub(crate) fn run<'a>(
 /// Runs the data command `argv` of the stage that the shell is in. It writes its result when no
 /// stage follows or its standard output is redirected; else the result goes to the next stage.
 pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]) -> u8 {
+    // `open` reads a file as an input redirection does: restricted mode needs it listed.
+    if let [name, path] = argv
+        && name == b"open"
+        && sh.options.restricted
+        && !policy::listed(path, false)
+    {
+        let what = format!("a read of {}", String::from_utf8_lossy(path));
+        policy::forbid(sh, src, offset, &what);
+        return 1;
+    }
     let Some(stage) = &mut sh.stage else { return 2 };
     let writes = stage.last || sh.stdout_moved;
     let terminal = writes && sys::is_tty(1);
     let failed = |err: io::Error| {
         let name = String::from_utf8_lossy(&argv.join(&b' ')).into_owned();
-        format!("{name}: {}", sys::error_text(&err))
+        (1, format!("{name}: {}", sys::error_text(&err)))
     };
-    let input = stage.input.take().map_or_else(
-        || {
-            let mut text = Vec::new();
-            io::stdin().read_to_end(&mut text).map(|_| Piped::Text(text)).map_err(failed)
+    let input = stage.input.take();
+    let done = match argv {
+        // `open` reads its file, not the input.
+        [name, operands @ ..] if name == b"open" => match operands {
+            [path] => open(path).map(Piped::Values).map_err(|message| (1, message)),
+            _ => Err(usage("open")),
         },
-        Ok,
-    );
-    let done = input.and_then(|input| apply(argv, input, terminal)).and_then(|result| {
+        _ => input
+            .map_or_else(
+                || {
+                    let mut text = Vec::new();
+                    io::stdin().read_to_end(&mut text).map(|_| Piped::Text(text)).map_err(failed)
+                },
+                Ok,
+            )
+            .and_then(|input| apply(argv, input, terminal)),
+    };
+    let done = done.and_then(|result| {
         if !writes {
             stage.output = result;
             return Ok(());
@@ -212,36 +263,46 @@ pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
         sys::write_stdout(&text).map_err(failed)
     });
     done.map_or_else(
-        |message| {
+        |(status, message)| {
             report(src, offset, message);
-            1
+            status
         },
         |()| 0,
     )
 }
 
-/// The result of the data command `argv` for `input`, or the message of its error.
-fn apply(argv: &[Vec<u8>], input: Piped, terminal: bool) -> Result<Piped, String> {
+/// The result of the data command `argv` for `input`.
+fn apply(argv: &[Vec<u8>], input: Piped, terminal: bool) -> Result<Piped, Failure> {
     let words: Vec<_> = argv.iter().map(|word| String::from_utf8_lossy(word)).collect();
     let words: Vec<&str> = words.iter().map(AsRef::as_ref).collect();
-    let done = match words.as_slice() {
-        ["from", "json"] => serde_json::from_slice(&input.into_text())
-            .map(Piped::Values)
-            .map_err(|err| err.to_string()),
+    match words.split_first() {
+        Some((&name, operands)) if !matches!(name, "from" | "to") => {
+            query(name, operands, input).map(Piped::Values)
+        }
+        _ => convert(&words, input, terminal).map_err(|message| (1, message)),
+    }
+}
+
+/// The result of `from` or `to` with its format in `words`.
+fn convert(words: &[&str], input: Piped, terminal: bool) -> Result<Piped, String> {
+    let done = match words {
+        ["from", "json"] => from_json(&input.into_text()).map(Piped::Values),
         ["from", "jsonl"] => from_lines(&input.into_text()).map(Piped::Values),
         ["from", "csv"] => from_csv(&input.into_text()).map(Piped::Values),
         ["from", "tsv"] => from_tsv(&input.into_text()).map(Piped::Values),
         ["from", "ssv"] => from_ssv(&input.into_text()).map(Piped::Values),
-        ["to", format @ ("json" | "jsonl" | "csv" | "tsv")] => match input {
-            Piped::Text(_) => Err("the input is not data; read it with `from` first".to_owned()),
-            Piped::Values(value) if *format == "jsonl" => Ok(Piped::Text(lines(&value))),
-            Piped::Values(value) if *format == "csv" => to_csv(&value).map(Piped::Text),
-            Piped::Values(value) if *format == "tsv" => Ok(Piped::Text(to_tsv(&value))),
-            Piped::Values(value) if terminal => {
-                Ok(Piped::Text(format!("{value:#}\n").into_bytes()))
-            }
-            Piped::Values(value) => Ok(Piped::Text(format!("{value}\n").into_bytes())),
-        },
+        ["to", format @ ("json" | "jsonl" | "csv" | "tsv")] => {
+            input.into_values().and_then(|value| {
+                let text = match *format {
+                    "jsonl" => lines(&value),
+                    "csv" => to_csv(&value)?,
+                    "tsv" => to_tsv(&value),
+                    _ if terminal => format!("{value:#}\n").into_bytes(),
+                    _ => format!("{value}\n").into_bytes(),
+                };
+                Ok(Piped::Text(text))
+            })
+        }
         [name, _] => Err(format!("unknown format; use {}", formats(name))),
         _ => {
             let name = words.first().copied().unwrap_or_default();
@@ -249,6 +310,166 @@ fn apply(argv: &[Vec<u8>], input: Piped, terminal: bool) -> Result<Piped, String
         }
     };
     done.map_err(|message| format!("{}: {message}", words.join(" ")))
+}
+
+/// The result of the command `name`, which works on the values of `input` (0048).
+fn query(name: &str, operands: &[&str], input: Piped) -> Result<Value, Failure> {
+    let values = || input.into_values().map_err(|message| (1, format!("{name}: {message}")));
+    let failed = |message| (1, format!("{name}: {message}"));
+    match (name, operands) {
+        ("where", &[column, operator, value]) => {
+            let holds: fn(Ordering) -> bool = match operator {
+                "==" => Ordering::is_eq,
+                "!=" => Ordering::is_ne,
+                "<" => Ordering::is_lt,
+                ">" => Ordering::is_gt,
+                "<=" => Ordering::is_le,
+                ">=" => Ordering::is_ge,
+                _ => return Err(usage(name)),
+            };
+            filter(into_rows(values()?), column, operator == "!=", holds, value).map_err(failed)
+        }
+        ("select", [_, ..]) => {
+            let rows = (1..).zip(into_rows(values()?)).map(|(number, row)| {
+                let object = object(&row, number)?;
+                let pick =
+                    |&key: &&str| (key.to_owned(), object.get(key).cloned().unwrap_or(Value::Null));
+                Ok(Value::Object(operands.iter().map(pick).collect()))
+            });
+            rows.collect::<Result<_, _>>().map(Value::Array).map_err(failed)
+        }
+        ("sort-by", &[column] | &[column, "-r"]) => {
+            let mut rows = into_rows(values()?);
+            sort(&mut rows, column, operands.len() == 2);
+            Ok(Value::Array(rows))
+        }
+        ("first" | "last", &[] | &[_]) => {
+            let count = operands.first().map_or(Ok(1), |count| count.parse::<usize>());
+            let count = count.map_err(|_| usage(name))?;
+            let mut rows = into_rows(values()?);
+            if name == "first" {
+                rows.truncate(count);
+            } else {
+                drop(rows.drain(..rows.len().saturating_sub(count)));
+            }
+            Ok(Value::Array(rows))
+        }
+        ("get", &[column]) => {
+            let value = values()?;
+            let cells = (1..).zip(rows(&value)).map(|(number, row)| {
+                Ok(object(row, number)?.get(column).cloned().unwrap_or(Value::Null))
+            });
+            let mut cells = cells.collect::<Result<Vec<_>, _>>().map_err(failed)?;
+            // A list gives a list, and another value its one cell.
+            let list = value.is_array();
+            Ok(if list { Value::Array(cells) } else { cells.pop().unwrap_or_default() })
+        }
+        ("length", []) => Ok(Value::from(rows(&values()?).len())),
+        _ => Err(usage(name)),
+    }
+}
+
+/// The failure of the command `name` for operands that it does not take.
+fn usage(name: &str) -> Failure {
+    let operands = match name {
+        "where" => " column ==|!=|<|>|<=|>= value",
+        "select" => " column...",
+        "sort-by" => " column [-r]",
+        "first" | "last" => " [count]",
+        "get" => " column",
+        "open" => " file",
+        _ => "",
+    };
+    (2, format!("{name}: usage: {name}{operands}"))
+}
+
+/// The values of the file `path`, which its extension says how to read.
+fn open(path: &[u8]) -> Result<Value, String> {
+    let path = Path::new(OsStr::from_bytes(path));
+    let shown = path.display();
+    let read = match path.extension().and_then(OsStr::to_str) {
+        Some("json") => from_json,
+        Some("jsonl" | "ndjson") => from_lines,
+        Some("csv") => from_csv,
+        Some("tsv") => from_tsv,
+        _ => {
+            let known = ".json, .jsonl, .ndjson, .csv or .tsv";
+            return Err(format!("open: {shown}: unknown extension; use {known}"));
+        }
+    };
+    let text = std::fs::read(path).map_err(|err| sys::error_text(&err));
+    text.and_then(|text| read(&text)).map_err(|message| format!("open: {shown}: {message}"))
+}
+
+/// The object of the row `number`, counted from 1.
+fn object(row: &Value, number: usize) -> Result<&Map<String, Value>, String> {
+    row.as_object().ok_or_else(|| format!("row {number} is not an object"))
+}
+
+/// The rows for which the cell of `column` compares to `value` as `holds` says. A row with no
+/// cell, or with `null`, gives `missing`.
+fn filter(
+    rows: Vec<Value>,
+    column: &str,
+    missing: bool,
+    holds: fn(Ordering) -> bool,
+    value: &str,
+) -> Result<Value, String> {
+    let number = Some(field(value)).filter(Value::is_number);
+    let mut kept = Vec::new();
+    for (index, row) in (1..).zip(rows) {
+        let keep = match object(&row, index)?.get(column) {
+            None | Some(Value::Null) => missing,
+            Some(cell) => holds(match &number {
+                Some(number) if cell.is_number() => compare(cell, number),
+                _ => cell_text(cell).as_ref().cmp(value),
+            }),
+        };
+        if keep {
+            kept.push(row);
+        }
+    }
+    Ok(Value::Array(kept))
+}
+
+/// Sorts `rows` by the cells of `column`, in `reverse` order or not. Rows with no cell or with
+/// `null` come last.
+fn sort(rows: &mut [Value], column: &str, reverse: bool) {
+    rows.sort_by(|left, right| {
+        let cells = [left, right].map(|row| row.get(column).filter(|cell| !cell.is_null()));
+        match cells.into() {
+            (Some(a), Some(b)) if reverse => compare(b, a),
+            (Some(a), Some(b)) => compare(a, b),
+            (a, b) => b.is_some().cmp(&a.is_some()),
+        }
+    });
+}
+
+/// The order of two cells: numbers by value and before all others, which go by the bytes of
+/// their text.
+fn compare(a: &Value, b: &Value) -> Ordering {
+    match (a, b) {
+        (Value::Number(a), Value::Number(b)) => {
+            let float = |n: &Number| n.as_f64().unwrap_or_default();
+            #[expect(
+                clippy::as_conversions,
+                clippy::cast_possible_truncation,
+                reason = "floats that tie are equal, and one that ties an integer is whole"
+            )]
+            let integer = |n: &Number| n.as_i128().unwrap_or_else(|| float(n) as i128);
+            // Rounding to a float keeps the order, so the integers decide a tie only.
+            let rough = float(a).partial_cmp(&float(b)).unwrap_or(Ordering::Equal);
+            rough.then_with(|| integer(a).cmp(&integer(b)))
+        }
+        (Value::Number(_), _) => Ordering::Less,
+        (_, Value::Number(_)) => Ordering::Greater,
+        _ => cell_text(a).cmp(&cell_text(b)),
+    }
+}
+
+/// A string as it is, another value as its JSON text.
+fn cell_text(value: &Value) -> Cow<'_, str> {
+    value.as_str().map_or_else(|| Cow::Owned(value.to_string()), Cow::Borrowed)
 }
 
 /// The formats of the data command `name`.
@@ -425,8 +646,7 @@ fn records(value: &Value) -> impl Iterator<Item = Vec<Cow<'_, str>>> {
     let body = rows.iter().map(move |row| {
         let text = |key: Option<&str>| match cell(row, key) {
             None | Some(Value::Null) => Cow::Borrowed(""),
-            Some(Value::String(text)) => Cow::Borrowed(text.as_str()),
-            Some(other) => Cow::Owned(other.to_string()),
+            Some(other) => cell_text(other),
         };
         columns.iter().copied().map(text).collect()
     });
@@ -454,6 +674,11 @@ fn cell<'a>(row: &'a Value, key: Option<&str>) -> Option<&'a Value> {
     }
 }
 
+/// The value of the JSON document `text`.
+fn from_json(text: &[u8]) -> Result<Value, String> {
+    serde_json::from_slice(text).map_err(|err| err.to_string())
+}
+
 /// One value for each line of `text` that is not blank.
 fn from_lines(text: &[u8]) -> Result<Value, String> {
     let lines = text.split(|&b| b == b'\n').enumerate();
@@ -470,6 +695,12 @@ fn from_lines(text: &[u8]) -> Result<Value, String> {
 /// The rows of `value`: the elements of an array, else the value.
 fn rows(value: &Value) -> &[Value] {
     value.as_array().map_or(std::slice::from_ref(value), Vec::as_slice)
+}
+
+/// The rows of `value`, as [`rows`] gives them.
+fn into_rows(value: Value) -> Vec<Value> {
+    let Value::Array(rows) = value else { return vec![value] };
+    rows
 }
 
 /// `value` as JSON lines.
@@ -495,7 +726,7 @@ fn table(value: &Value, width: usize) -> String {
     columns.truncate(width / 2 + 1);
     let header = columns.iter().map(|key| shown(key.unwrap_or("value"))).collect();
     let body = rows.iter().map(|row| {
-        let text = |found: &Value| found.as_str().map_or_else(|| shown(&found.to_string()), shown);
+        let text = |found: &Value| shown(&cell_text(found));
         columns.iter().map(|&key| cell(row, key).map_or_else(String::new, text)).collect()
     });
     let cells: Vec<Vec<String>> = std::iter::once(header).chain(body).collect();

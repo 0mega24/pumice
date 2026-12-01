@@ -511,7 +511,7 @@ pub(crate) fn is_closed(sh: &Shell, folder: &Path) -> bool {
 
 /// True when the profile lists the file or folder `path`, or a folder that holds it, in
 /// `paths.write` (`write`) or `paths.read`.
-fn listed(path: &[u8], write: bool) -> bool {
+pub(crate) fn listed(path: &[u8], write: bool) -> bool {
     // shortcut: a link that changes between this check and the open is not seen; only the
     // Landlock layer closes that, so a profile that has it off keeps the race.
     let found = resolve(Path::new(OsStr::from_bytes(path)));

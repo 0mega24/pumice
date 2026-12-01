@@ -217,7 +217,7 @@ impl Parser<'_> {
         // One call of `command`: each call site adds to the frame of this recursion.
         loop {
             let before = self.pos;
-            commands.push(self.command()?);
+            commands.push(self.command(joins.last() == Some(&Join::Data))?);
             self.progress(before)?;
             let Some(join) = self.join_operator() else { break };
             joins.push(join);
@@ -235,7 +235,8 @@ impl Parser<'_> {
         self.eat_operator(Op::PipeData).then_some(Join::Data)
     }
 
-    fn command(&mut self) -> PResult<Command> {
+    /// The command after a join; `data` is true after `|>`.
+    fn command(&mut self, data: bool) -> PResult<Command> {
         self.skip_space();
         self.enter()?;
         let command = match self.peek_reserved() {
@@ -256,7 +257,7 @@ impl Parser<'_> {
             None if self.peek_operator() == Some(Op::LParen) => {
                 self.compound_command().map(Command::Compound)
             }
-            None => self.simple_command(),
+            None => self.simple_command(data),
         };
         self.leave();
         command
