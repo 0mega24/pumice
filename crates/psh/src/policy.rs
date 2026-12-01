@@ -576,7 +576,7 @@ fn fixed(path: &Path, root: u32) -> Result<(), String> {
         if target.is_absolute() {
             at = PathBuf::new();
         }
-        todo.extend(target.components().rev().map(|part| part.as_os_str().to_owned()));
+        todo.extend(target.components().rev().map(|one| one.as_os_str().to_owned()));
     }
     Ok(())
 }

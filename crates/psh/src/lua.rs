@@ -423,7 +423,13 @@ fn limit(lua: &Lua, host: &Table) -> Result<()> {
     })?;
     host.set("limited", limited)?;
     // The reports of Lua code of psh itself; the `io.stderr` of the user is the user's output.
-    host.set("warn", lua.create_function(|_, text: String| Ok(warn(&format!("psh: {text}"))))?)
+    host.set(
+        "warn",
+        lua.create_function(|_, text: String| {
+            warn(&format!("psh: {text}"));
+            Ok(())
+        })?,
+    )
 }
 
 /// Makes Ctrl-C and the end of the time of a hook stop the chunk. Looks for them after each `every`
