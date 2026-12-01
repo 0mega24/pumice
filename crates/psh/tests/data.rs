@@ -39,6 +39,7 @@ fn data_rows() {
         // Errors, and the status of the pipeline.
         (r"echo '{' |> from json; echo $?", "1\n", 0, "psh: line 1: from json: EOF"),
         (r"printf '1\nx\n' |> from jsonl", "", 1, "from jsonl: line 2: expected value"),
+        (r"echo 1 |> from jsonl |> top-lua; echo $?", "127\n", 0, "top-lua"),
         (
             r"echo 1 |> from yaml",
             "",
@@ -627,6 +628,14 @@ fn data_on_a_terminal() {
              [\n  \"\\u007f\\u009b\\u001b\"\n]\n\
              \"\u{7f}\u{9b}\\u001b\"\n",
         ),
+        // CSV and TSV for a terminal have the controls as escapes; a pipe gets the bytes.
+        (
+            80,
+            r#"["\u007f\u001b"]"#,
+            "cat f |> from json |> to csv; cat f |> from json |> to tsv; \
+             cat f |> from json |> to csv | cat",
+            "value\n\\u{7f}\\u{1b}\nvalue\n\\u{7f}\\u{1b}\nvalue\n\u{7f}\u{1b}\n",
+        ),
         (80, "[]", "cat f |> from json", ""),
         (80, "[1]", "cat f |> from json |> to json", "[\n  1\n]\n"),
         (80, "[1,2]", "cat f |> from json |> to jsonl", "1\n2\n"),
@@ -645,4 +654,86 @@ fn data_on_a_terminal() {
         assert_eq!(pty.expect("end\r\n"), want, "{script} of {file} in {cols} columns");
         assert_eq!(pty.finish(), 0, "status after {script}");
     }
+}
+
+/// 0051: a data command in Lua. The config, a pipeline, and a text that its output holds.
+#[test]
+fn data_lua_rows() {
+    const TOP: &str = "psh.data.command('top', function(rows, args)\n\
+        table.sort(rows, function(a, b) return (a.size or 0) > (b.size or 0) end)\n\
+        return { table.unpack(rows, 1, tonumber(args[1]) or 5) } end)";
+    const SIZES: &str = r#"echo '[{"name":"a","size":1},{"name":"b","size":3},{"name":"c","size":2}]' |> from json"#;
+    const WIDE: &str = r#"echo '[{"b":1,"a":2}]' |> from json"#;
+    for (config, line, want) in [
+        (
+            TOP,
+            &format!("{SIZES} |> top 2 |> select name size |> to jsonl"),
+            "{\"name\":\"b\",\"size\":3}\r\n{\"name\":\"c\",\"size\":2}\r\n",
+        ),
+        // The columns of the input first, then the new ones by name.
+        (
+            "psh.data.command('f', function(rows) rows[1].a = 9; rows[1].d = 1; rows[1].c = 2; return rows end)",
+            &format!("{WIDE} |> f |> to jsonl"),
+            "{\"b\":1,\"a\":9,\"c\":2,\"d\":1}\r\n",
+        ),
+        (
+            "psh.data.command('n', function() end)",
+            &format!("{WIDE} |> n |> to json | cat"),
+            "[]\r\n",
+        ),
+        // The first stage has no input.
+        (
+            "psh.data.command('n', function(rows) return { { n = #rows } } end)",
+            &"echo 1 |> n < /dev/null |> to jsonl".to_owned(),
+            "{\"n\":0}",
+        ),
+        (
+            "psh.data.command('bad', function() error('boom') end)",
+            &format!("{WIDE} |> bad |> to json | cat"),
+            "psh: line 1: bad: ",
+        ),
+        (
+            "psh.data.command('bad', function() return print end)",
+            &format!("{WIDE} |> bad"),
+            "bad: a function can not be JSON",
+        ),
+        // A pipeline inside the function does not end the stage.
+        (
+            "psh.data.command('f', function(rows) psh.run(\"echo '[]' |> from json\"); return rows end)",
+            &format!("{WIDE} |> f |> to jsonl; echo s$?"),
+            "{\"b\":1,\"a\":2}\r\ns0",
+        ),
+        ("psh.data.command('sql', print)", &"echo".to_owned(), "sql: a built-in data command"),
+    ] {
+        let dir = TempDir::new();
+        std::fs::create_dir_all(dir.0.join("config/pumice")).expect("folder");
+        dir.file("config/pumice/config.lua", config.as_bytes(), 0o644);
+        let mut pty = Pty::start(&dir);
+        let mut out = pty.expect("$ ");
+        dir.file("s", format!("{line}; echo end").as_bytes(), 0o644);
+        pty.send(". ./s\r");
+        out += &pty.expect("end\r\n");
+        assert!(out.contains(want), "{line} of {config}: {out:?}");
+        assert_eq!(pty.finish(), 0);
+    }
+}
+
+/// 0051: a plugin that fails on a built-in name keeps none of its data commands.
+#[test]
+fn a_failed_plugin_keeps_no_data_command() {
+    let dir = TempDir::new();
+    std::fs::create_dir_all(dir.0.join("config/pumice")).expect("folder");
+    std::fs::create_dir_all(dir.0.join("d/lua/d")).expect("folder");
+    dir.file("config/pumice/config.lua", b"psh.plugin('~/d')", 0o644);
+    dir.file("d/plugin.lua", b"return { name = 'd' }", 0o644);
+    let init = "psh.data.command('kept', print); psh.data.command('sql', print)";
+    dir.file("d/lua/d/init.lua", init.as_bytes(), 0o644);
+    let mut pty = Pty::start(&dir);
+    let out = pty.expect("$ ");
+    assert!(out.contains("sql: a built-in data command"), "{out:?}");
+    dir.file("s", b"echo '[1]' |> from json |> kept; echo s$?; echo end", 0o644);
+    pty.send(". ./s\r");
+    let ran = pty.expect("end\r\n");
+    assert!(ran.contains("kept: not found") && ran.contains("s127"), "{ran:?}");
+    assert_eq!(pty.finish(), 0);
 }
