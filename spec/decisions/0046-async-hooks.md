@@ -76,6 +76,8 @@ Not part of this decision: hooks that are coroutines.
 - With job control, a program of a hook that stops stays as a stopped job.
 - The shell sends the signals while it waits for a program. A group that it does not wait for gets none: the one of a
   job of `&`, or what a program that ended before the time was over left behind.
+- The shell ends a `psh.spawn` helper with SIGKILL only (`close`, a reload, the time limit, the end of the shell), so a
+  helper starts with SIGTERM not blocked: one that another process sends before the helper has its own actions is lost.
 - A loop of built-ins that waits for nothing delays the SIGKILL of an ended `psh.async` command.
 - A `cd` and a command on one line, `cd dir && make`, run with no wait between them. An integration that works at `cd`
   has not set its variables for the second command.
