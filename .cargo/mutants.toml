@@ -22,6 +22,7 @@ cap_lints = true
 # profile has time limits that load does not reach.
 additional_cargo_test_args = ["--profile", "mutants", "--max-fail", "1:immediate", "-E", "not binary(corpus)"]
 
-# The limit of cargo-mutants for one test run, in seconds. It is above the nextest limit, so a loop
-# with no end fails its test first; a run that stops at this limit fails the check.
+# The limit of cargo-mutants for one test run, in seconds. A test with its own deadline fails at it
+# (caught). A run that stops at this limit has a test with no deadline that hangs: the mutant is
+# reported as `timeout` and fails the check.
 minimum_test_timeout = 180
