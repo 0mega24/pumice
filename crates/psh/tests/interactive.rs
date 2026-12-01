@@ -1505,12 +1505,16 @@ const COMPLETION_ROWS: &[Row] = &[
     // The specs that ship in psh; one of the user replaces it.
     (
         "psh.run([[printf 'all: x\\n\\nclean: ## Remove output\\nX := 1\\n\\techo a: b\\n' >Makefile\n\
-         mkdir .ssh; printf 'Host box \"qbox\" \"my host\" *.x # note\\n  HostName a\\n' >.ssh/config]])",
+         mkdir .ssh; printf 'Host box \"qbox\" \"my host\" *.x # note\\n  HostName a\\n' >.ssh/config\n\
+         printf 'zed:\\n' >Other.mk; printf 'Host other\\n' >other.conf]])",
         &[
             ("", "$ "),
             ("make \t", "\r\nall    "),
             ("", "clean  \x1b[33m(Remove output)\x1b[0m"),
             ("\x15ssh \t", "\r\nbox   qbox\x1b"),
+            // A flag that names the file or the folder moves the list there.
+            ("\x15make -f Other.mk \t", "make -f Other.mk zed"),
+            ("\x15ssh -F other.conf \t", "ssh -F other.conf other"),
             ("\x15cargo clip\t", "cargo clippy"),
             ("\x15git sta\tg", "git stag"),
             ("\x15", "$ "),
@@ -1543,12 +1547,16 @@ fn git_checkout_completes_the_branches() {
     }
     run_lua_rows(&[(
         "psh.run([[git init -q -b main && git -c user.name=t -c user.email=t@example.invalid \
-         commit -q --allow-empty -m t && git branch feature]])",
+         commit -q --allow-empty -m t && git branch feature\n\
+         git init -q -b main sub && git -C sub -c user.name=t -c user.email=t@example.invalid \
+         commit -q --allow-empty -m t && git -C sub branch other]])",
         &[
             ("", "$ "),
             ("git checkout fe\t", "git checkout feature"),
             ("\x15git switch \t", "\r\nfeature"),
             ("", "main"),
+            ("\x15", "\x1b[J"),
+            ("git -C sub checkout \t", "other    "),
             ("\x15", "\x1b[J"),
         ],
         0,
