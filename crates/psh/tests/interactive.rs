@@ -3193,6 +3193,22 @@ fn highlight_suggestion_and_completion() {
     assert_eq!(pty.finish(), 0);
 }
 
+/// psh-2vz: keys typed before the first prompt (during the terminal query and the startup) are
+/// drawn at once, with the menu of a Tab. Not seen in a pty or tmux; the vhs case stays open.
+#[test]
+fn keys_typed_at_startup_are_drawn() {
+    let dir = TempDir::new();
+    fs::create_dir_all(dir.0.join("docs")).expect("folder");
+    for name in ["xa1", "xa2"] {
+        fs::write(dir.0.join("docs").join(name), "").expect("file");
+    }
+    let mut pty = Pty::start_as(&dir, PSH, &[("TERM", "xterm")]);
+    pty.send("ls docs/x\t\t");
+    pty.expect("\r\n\x1b[1;4mdocs/xa\x1b[22;24m1  \x1b[1;4mdocs/xa\x1b[22;24m2");
+    type_(&mut pty, "\x15", "\x1b[J");
+    assert_eq!(pty.finish(), 0);
+}
+
 /// How many times the kernel put psh to sleep and woke it for a reason of its own (a timer, a
 /// signal, a key): a shell that polls with a time limit counts up while it waits.
 fn wakeups(pty: &Pty) -> u64 {
