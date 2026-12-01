@@ -19,7 +19,8 @@ written in Lua. A user can then add a stage such as `top` to `|>` without Rust.
   `null` is `nil`); with no input it is an empty table. `args` is the list of operand strings.
 - Result: the return value is converted with `helper::to_json`. `nil` is no rows (an empty list). A Lua error, or a
   value that cannot be JSON (a function, deep nesting), is the error of a data command (0048): `<name>: <message>`,
-  status 1, no values to the next stage.
+  status 1, no values to the next stage. A value that is not a list of records is an error too:
+  `<name>: a list of records expected`.
 - Column order: a Lua table has no key order. In each output record, the keys that the input columns have come first, in
   the input order; the other keys follow, sorted by name. So rows that come back with changed values show the same columns.
 - Highlight: the name of a Lua data command after `|>` is a data command for the highlight.
