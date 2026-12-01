@@ -43,14 +43,42 @@ pub(crate) fn stderr(out: &Output) -> String {
     String::from_utf8_lossy(&out.stderr).into_owned()
 }
 
-/// Makes the test process the reaper of its orphans, once; call it before a process starts. A
-/// script that runs `kill $PPID` after its parent ended then signals the test, never the user's
-/// session manager.
+/// Makes the test process the reaper of its orphans and starts the guard, once; call it before a
+/// process starts. A script that runs `kill $PPID` after its parent ended then signals the test,
+/// never the user's session manager.
 pub(crate) fn adopt_orphans() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         nix::sys::prctl::set_child_subreaper(true).expect("become a child subreaper");
+        guard();
     });
+}
+
+/// Ends the processes that the test leaves, also when it fails or nextest kills it, which runs no
+/// `Drop`. A shell in its own process group reads a pipe that closes when the test process ends, then
+/// kills each process that has the attempt ID of the test in its environment, also in a new session.
+// shortcut: no guard without nextest (`cargo test` in the nix sandbox, which ends all processes of
+// a build) and none for a process that clears its environment; use a PID namespace if one gets out.
+fn guard() {
+    use std::os::unix::process::CommandExt;
+
+    // The pipe must stay open until the process ends.
+    static GUARD: std::sync::OnceLock<std::process::Child> = std::sync::OnceLock::new();
+    const SCRIPT: &str = r#"cat >/dev/null
+        while found=$(grep -lazxF "NEXTEST_ATTEMPT_ID=$1" /proc/[0-9]*/environ 2>/dev/null); [ "$found" ]; do
+            for p in $found; do p=${p#/proc/}; kill -s KILL "${p%/environ}"; done
+        done"#;
+    let Ok(id) = std::env::var("NEXTEST_ATTEMPT_ID") else { return };
+    let guard = Command::new("sh")
+        .args(["-c", SCRIPT, "sh", &id])
+        .env_remove("NEXTEST_ATTEMPT_ID")
+        .process_group(0)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("start the guard");
+    let _first = GUARD.set(guard);
 }
 
 /// Reaps the ended orphans in the session that `leader` leads, so that `kill -0` in a script sees
