@@ -1049,7 +1049,6 @@ impl Border {
 
     /// The characters of the border: the side and the line of a rule, and the left, middle and right
     /// of the top rule, the header rule and the bottom rule. A border with no rule has `None`.
-    #[expect(clippy::type_complexity, reason = "one table of characters, used once")]
     fn parts(self) -> (&'static str, &'static str, [Option<[&'static str; 3]>; 3]) {
         let rules = |top, mid, bottom| [Some(top), Some(mid), Some(bottom)];
         match self {
@@ -1099,12 +1098,25 @@ fn table_cell(value: Option<&Value>) -> Cell {
             let style = match other {
                 Value::Number(_) => Style::TableNumber,
                 Value::Bool(_) => Style::TableBool,
-                _ => Style::TableString,
+                Value::Null | Value::String(_) | Value::Array(_) | Value::Object(_) => {
+                    Style::TableString
+                }
             };
             (shown(&cell_text(other)), style)
         }
     };
     Cell { text, style: Some(style), right: value.is_some_and(Value::is_number) }
+}
+
+/// `text`, cut to `wide` columns with a `…` when it is wider.
+fn cut_to(text: &str, wide: usize) -> Cow<'_, str> {
+    if text_width(text) <= wide {
+        return Cow::Borrowed(text);
+    }
+    let mut cut = String::new();
+    let _columns = push_fit(&mut cut, text, wide.saturating_sub(1));
+    cut.push('…');
+    Cow::Owned(cut)
 }
 
 /// The table of `value` in `width` columns of the terminal, in the colors of `theme` or with none:
@@ -1138,8 +1150,7 @@ fn table(value: &Value, width: usize, theme: Option<&Theme>, opts: TableOptions)
         least += widest(&index) + gap;
         table.push((widest(&index), index));
     }
-    // The index column is never cut.
-    let fixed = table.len();
+    let fixed = table.len(); // the index column is never cut
     let mut missing = false;
     // Only the columns up to the first one that does not fit get cells: data with keys of its own
     // in each row stays small.
@@ -1199,13 +1210,7 @@ fn table(value: &Value, width: usize, theme: Option<&Theme>, opts: TableOptions)
     for row in 0..=rows.len() {
         for (wide, cells) in &table {
             let Some(cell) = cells.get(row) else { continue };
-            let mut text = Cow::Borrowed(cell.text.as_str());
-            if text_width(&text) > *wide {
-                let mut cut = String::new();
-                let _columns = push_fit(&mut cut, &text, wide.saturating_sub(1));
-                cut.push('…');
-                text = Cow::Owned(cut);
-            }
+            let text = cut_to(&cell.text, *wide);
             let fill = " ".repeat(wide.saturating_sub(text_width(&text)));
             let (before, after) =
                 if cell.right { (fill.as_str(), "") } else { ("", fill.as_str()) };

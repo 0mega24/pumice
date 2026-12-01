@@ -808,9 +808,10 @@ fn set_table(sh: &mut Shell, options: &Table) -> Result<MultiValue> {
     let mut table = sh.table;
     for pair in options.pairs::<String, Value>() {
         let (name, value) = pair?;
-        let flag = || match value {
-            Value::Boolean(on) => Ok(on),
-            _ => Err(Error::runtime(format_args!("{name}: true or false expected"))),
+        let flag = || {
+            value
+                .as_boolean()
+                .ok_or_else(|| Error::runtime(format_args!("{name}: true or false expected")))
         };
         match name.as_str() {
             "border" => {
