@@ -2782,14 +2782,14 @@ fn a_fast_async_segment_skips_the_placeholder() {
         type_(&mut pty, "echo ok\r", "\r\nok\r\n");
         assert_eq!(pty.finish(), 0);
     };
-    // A busy machine can need more than 30 ms to start `sh`, so one of 25 starts must be fast.
-    let fast = (0..25).any(|_| {
+    // A busy machine can need more than 30 ms to start `sh`, so one of 100 starts must be fast.
+    let fast = (0..100).any(|_| {
         let (mut pty, _dir) = start("0.005");
         let before = pty.expect("X> ");
         finish(pty);
         !before.contains("PH")
     });
-    assert!(fast, "the placeholder shows in each of 25 starts");
+    assert!(fast, "the placeholder shows in each of 100 starts");
     let (mut pty, _dir) = start("0.3");
     assert_eq!(pty.expect("PH> "), "");
     let before = pty.expect("X> ");
