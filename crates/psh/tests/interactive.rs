@@ -2509,7 +2509,7 @@ fn integration_dir(config: &str) -> TempDir {
     let scripts = [
         (
             "bin/starship",
-            r#"echo "$STARSHIP_SHELL" >"$HOME/shell.log"; case "$*" in *--right*) echo "$*" >"$HOME/right.log"; echo R;; *) echo "S[$*]";; esac"#,
+            r#"echo "$STARSHIP_SHELL" >"$HOME/shell.$$" && mv "$HOME/shell.$$" "$HOME/shell.log"; case "$*" in *--right*) echo "$*" >"$HOME/right.$$" && mv "$HOME/right.$$" "$HOME/right.log"; echo R;; *) echo "S[$*]";; esac"#,
         ),
         (
             "bin/zoxide",
