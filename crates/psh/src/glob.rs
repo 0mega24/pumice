@@ -203,10 +203,10 @@ fn matching(bytes: &[u8], origin: &[Origin], options: &Options) -> Vec<Vec<u8>> 
         if recursive && after_recursion && !last {
             continue;
         }
-        after_recursion = recursive && !last;
+        let after = std::mem::replace(&mut after_recursion, recursive && !last);
         paths = if recursive {
             listed = true;
-            paths.iter().flat_map(|dir| below(dir, options.dotglob, last)).collect()
+            paths.iter().flat_map(|dir| below(dir, options.dotglob, last, !after)).collect()
         } else if listed {
             let matcher = Pattern::new(component, options)
                 .folded(options.nocaseglob)
@@ -231,15 +231,16 @@ fn matching(bytes: &[u8], origin: &[Origin], options: &Options) -> Vec<Vec<u8>> 
     paths
 }
 
-/// `dir` and the folders below it, or with `files` the names below it. A link to a folder is
+/// `dir` and the folders below it, or with `files` the names below it, and with `slash` also `dir/`
+/// (not after another `**`, bash). A link to a folder is
 /// not entered, and a folder that starts with `.` only with `dotglob`.
-fn below(dir: &[u8], dotglob: bool, files: bool) -> Vec<Vec<u8>> {
+fn below(dir: &[u8], dotglob: bool, files: bool, slash: bool) -> Vec<Vec<u8>> {
     let mut found = Vec::new();
     // An explicit stack: a deep tree does not overflow the call stack.
     let mut stack = vec![dir.to_vec()];
     while let Some(folder) = stack.pop() {
         // `dir/**` also gives `dir/`, but `**` alone does not give the current folder.
-        if !files || folder != dir {
+        if !files || folder != dir || !slash {
             found.push(folder.clone());
         } else if !dir.is_empty() {
             found.push(join(folder.clone(), b""));

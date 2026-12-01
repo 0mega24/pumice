@@ -52,7 +52,10 @@ impl Scratch {
             Ok(None) => "-".to_owned(),
             Ok(Some(found)) => found
                 .iter()
-                .map(|f| String::from_utf8_lossy(&f.parts().0[skip..]).into_owned())
+                .map(|f| {
+                    String::from_utf8_lossy(f.parts().0.get(skip..).unwrap_or_default())
+                        .into_owned()
+                })
                 .collect::<Vec<_>>()
                 .join(" "),
         }
@@ -101,7 +104,8 @@ fn a_folder_that_can_not_be_read_gives_no_match() {
 
 /// Pattern, flags (see `Scratch::show`), result. The files: a b c d e t.md with sizes 3 1 2 4 0 5
 /// and times 2 4 1 3 6 5; `e` runs; `l` links to `a`; `s/x.md`; `.h/y.md`. A last `**` also gives
-/// the scratch folder itself, as an empty name at the start.
+/// the scratch folder itself, as an empty name at the start (also after another `**`, without the
+/// slash).
 const ROWS: &[(&str, &str, &str)] = &[
     ("*(.)", "", "a b c d e t.md"),
     ("*(/)", "", "s"),
@@ -172,6 +176,8 @@ const ROWS: &[(&str, &str, &str)] = &[
     ("@(/|s)/x.md", "e", "s/x.md"),
     ("*?(.)", "e", "a b c d e l s t.md"),
     ("s/**/**(.)", "g", "s/x.md"),
+    ("**/**", "g", " a b c d e l s s/x.md t.md"),
+    ("s/**/**", "g", "s s/x.md"),
 ];
 
 #[test]
