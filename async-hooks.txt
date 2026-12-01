@@ -535,29 +535,6 @@ $ cd proj
 $
 direnv: loading
 $ unset PROJECT; cd .
-$ echo project=$PROJ
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-> env -u PS1 psh
-$ cd proj
-$
-direnv: loading
-$ unset PROJECT; cd .
 $ echo project=$PROJECT
 
 
@@ -582,11 +559,11 @@ $
 direnv: loading
 $ unset PROJECT; cd .
 $ echo project=$PROJECT
-direnv: loading
-project=pumice
-$
-direnv: loading
-$
+
+
+
+
+
 
 
 
@@ -609,7 +586,7 @@ direnv: loading
 project=pumice
 $
 direnv: loading
-$ lua "psh.hook('cd', function() psh.run('sleep 30') end)"
+$
 
 
 
@@ -656,6 +633,29 @@ project=pumice
 $
 direnv: loading
 $ lua "psh.hook('cd', function() psh.run('sleep 30') end)"
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ cd proj
+$
+direnv: loading
+$ unset PROJECT; cd .
+$ echo project=$PROJECT
+direnv: loading
+project=pumice
+$
+direnv: loading
+$ lua "psh.hook('cd', function() psh.run('sleep 30') end)"
 $
 
 
@@ -682,29 +682,6 @@ $ lua "psh.hook('cd', function() psh.run('sleep 30') end)"
 $
 direnv: loading
 $
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-> env -u PS1 psh
-$ cd proj
-$
-direnv: loading
-$ unset PROJECT; cd .
-$ echo project=$PROJECT
-direnv: loading
-project=pumice
-$
-direnv: loading
-$ lua "psh.hook('cd', function() psh.run('sleep 30') end)"
-$
-direnv: loading
-$ cd .. && echo the line goes on
 
 
 
@@ -774,10 +751,10 @@ $ lua "psh.hook('cd', function() psh.run('sleep 30') end)"
 $
 direnv: loading
 $ cd .. && echo the line goes on
-psh: the cd hook of lua:1 took over 1 s: stopped
-the line goes on
-psh: hook cd from lua:1 took 1000.57 ms (timings)
-$
+
+
+
+
 
 
 
@@ -799,7 +776,7 @@ direnv: loading
 $ cd .. && echo the line goes on
 psh: the cd hook of lua:1 took over 1 s: stopped
 the line goes on
-psh: hook cd from lua:1 took 1000.57 ms (timings)
+psh: hook cd from lua:1 took 1001.80 ms (timings)
 $
 
 
@@ -822,7 +799,30 @@ direnv: loading
 $ cd .. && echo the line goes on
 psh: the cd hook of lua:1 took over 1 s: stopped
 the line goes on
-psh: hook cd from lua:1 took 1000.57 ms (timings)
+psh: hook cd from lua:1 took 1001.80 ms (timings)
+$
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ cd proj
+$
+direnv: loading
+$ unset PROJECT; cd .
+$ echo project=$PROJECT
+direnv: loading
+project=pumice
+$
+direnv: loading
+$ lua "psh.hook('cd', function() psh.run('sleep 30') end)"
+$
+direnv: loading
+$ cd .. && echo the line goes on
+psh: the cd hook of lua:1 took over 1 s: stopped
+the line goes on
+psh: hook cd from lua:1 took 1001.80 ms (timings)
 $
 >
 
