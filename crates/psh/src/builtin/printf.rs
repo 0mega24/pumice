@@ -485,6 +485,12 @@ fn convert(spec: &Spec, args: &[Vec<u8>], used: &mut usize, done: &mut Rendered)
         Some(Count::Star) => star(&next(), done).and_then(|value| usize::try_from(value).ok()),
         None => None,
     };
+    // As in bash, a size that no `int` holds is an error; one that memory can not hold is too.
+    let size = width.max(precision.unwrap_or(0));
+    if i32::try_from(size).is_err() || done.out.try_reserve(size).is_err() {
+        done.note(Some("Value too large for defined data type".to_owned()));
+        return false;
+    }
     if b"eEfFgG".contains(&spec.conversion) {
         let (value, note) = float(args.get(*used).map(Vec::as_slice));
         *used += 1;
