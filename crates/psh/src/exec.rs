@@ -241,10 +241,11 @@ pub(crate) fn run_children<'a>(
     mut input: Option<OwnedFd>,
     source: &mut Option<&'a Command>,
 ) -> Exec {
-    let own_last = std::mem::take(&mut sh.exec_last);
-    let lastpipe = sh.options.lastpipe && !sh.options.posix && !sh.job_control;
     // The last command can change it, for the pipelines after this one.
     let pipefail = sh.options.pipefail;
+    // With pipefail the shell must stay to wait for the others: the program would replace it.
+    let own_last = std::mem::take(&mut sh.exec_last) && !pipefail;
+    let lastpipe = sh.options.lastpipe && !sh.options.posix && !sh.job_control;
     let mut own_result = None;
     let mut children = Vec::new();
     let mut failed = false;
