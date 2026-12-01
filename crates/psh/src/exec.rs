@@ -1309,11 +1309,8 @@ fn run_program(
                 change.status()
             }
             Ok(None) => {
-                // The shell that has the run timeout reports it. It must see its end while this
-                // process runs: a script that ends first has ended in time.
-                if by_run {
-                    std::thread::sleep(Duration::from_millis(50));
-                } else {
+                // The shell that has the run timeout reports it, for an end at or after its deadline.
+                if !by_run {
                     report_timeout(position(src, offset), &command());
                 }
                 124

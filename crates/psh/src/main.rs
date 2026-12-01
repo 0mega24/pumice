@@ -215,6 +215,12 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
         run(&mut sh)
     };
     match sys::run_until(end, exec::GRACE, body, || (), None) {
+        // A script that ended with 124 at or after the deadline timed out: its own command was
+        // ended by the deadline, and left the report to this process.
+        Ok(Some(sys::Change::Exited(124))) if Instant::now() >= end => {
+            shell::report_timeout((0, 0), "");
+            124
+        }
         Ok(Some(change)) => {
             if let sys::Change::Killed(number) = change {
                 sys::end_by(number);
