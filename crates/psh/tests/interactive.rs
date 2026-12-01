@@ -542,9 +542,18 @@ fn run_rows(rows: &[Row]) {
     }
 }
 
-/// Writes `text` as the `config.lua` of the configuration folder `config` of `dir`.
+thread_local! {
+    /// Only the rows of `timings` want the warning for a slow hook in their output. In the others a
+    /// hook that load makes slow would put a line in the middle of the text that a row waits for.
+    static WARN_SLOW: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Writes `text` as the `config.lua` of the configuration folder `config` of `dir`, on its first
+/// line with the warning for slow hooks off (the lines of the text keep their numbers).
 fn config_lua(dir: &TempDir, config: &str, text: &str) {
     fs::create_dir_all(dir.0.join(config).join("pumice")).expect("folder");
+    let quiet = if WARN_SLOW.get() { "" } else { "psh.opt.timings_warn = false; " };
+    let text = format!("{quiet}{text}");
     let _path = dir.file(&format!("{config}/pumice/config.lua"), text.as_bytes(), 0o644);
 }
 
@@ -1706,6 +1715,7 @@ const TIMINGS_ROWS: &[Row] = &[
 
 #[test]
 fn timings_rows() {
+    WARN_SLOW.set(true);
     run_lua_rows(TIMINGS_ROWS);
     let script = "timings; echo $?";
     check_rows(&[], &[(script, "1\n", 0, "timings: only in an interactive shell")]);
