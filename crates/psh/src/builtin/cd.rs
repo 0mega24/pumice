@@ -50,7 +50,7 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
     }
     let go_args = Go { name: "cd", fail: 2, physical: letters.last() == Some(&b'P'), print_new };
     let autopushd = sh.options.autopushd && !sh.options.posix;
-    go(sh, src, offset, &dest, go_args, |sh, old| {
+    go(sh, (src, offset), (&dest, args), go_args, |sh, old| {
         if autopushd && current(sh) != old {
             dirstack::push_dir(sh, old);
         }
@@ -59,12 +59,12 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
 
 /// Changes the folder to `dest`, as `cd` does it: `CDPATH`, `PWD`, `OLDPWD`, the `cd` hook and the
 /// errors have one source. `commit` gets the old folder and runs, before the hook, only when the
-/// whole change worked, so a failure leaves the directory stack as it was.
+/// whole change worked, so a failure leaves the directory stack as it was. A `cd` (`args` is its
+/// operands) logs here, after restricted mode has decided on the folder.
 pub(super) fn go(
     sh: &mut Shell,
-    src: &str,
-    offset: usize,
-    dest: &[u8],
+    (src, offset): (&str, usize),
+    (dest, args): (&[u8], &[Vec<u8>]),
     Go { name, fail, physical, print_new }: Go,
     commit: impl FnOnce(&mut Shell, Vec<u8>),
 ) -> Exec {
@@ -80,6 +80,10 @@ pub(super) fn go(
         let closed = policy::is_closed(sh, folder);
         (closed || sys::chdir(folder)).then_some((target, from_cdpath, closed))
     });
+    if name == "cd" {
+        let closed = matches!(entered, Some((_, _, true)));
+        policy::log(!closed, &[&[b"cd".to_vec()], args].concat());
+    }
     if let Some((_, _, true)) = entered {
         let what = format!("{name} to {}", String::from_utf8_lossy(dest));
         policy::forbid(sh, src, offset, &what);

@@ -463,7 +463,10 @@ pub(crate) fn builtin(
     let what = if alias { "an alias definition" } else { &name };
     let what = unlisted.as_deref().unwrap_or(what);
     let refused = (code || alias || unlisted.is_some()) && forbid(sh, src, offset, what);
-    log(!refused, argv);
+    // `cd` logs when it knows the folder (`cd::go`).
+    if builtin != Builtin::Cd {
+        log(!refused, argv);
+    }
     refused
 }
 

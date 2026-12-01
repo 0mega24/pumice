@@ -111,7 +111,7 @@ pub(super) fn cd_entry(
     let Ok(index) = index else { return Ok(out_of_range(src, offset, "cd", args)) };
     let at = sh.dirstack.len().saturating_sub(index);
     let go = Go { name: "cd", fail: 2, physical: false, print_new: false };
-    cd::go(sh, src, offset, &entry(sh, index), go, move |sh, old| {
+    cd::go(sh, (src, offset), (&entry(sh, index), args), go, move |sh, old| {
         if index > 0 && at < sh.dirstack.len() {
             sh.dirstack.remove(at);
             if sh.options.autopushd {
@@ -132,7 +132,7 @@ fn shift(
     commit: impl FnOnce(&mut Shell, Vec<u8>),
 ) -> Exec {
     let go = Go { name, fail: 1, physical: false, print_new: false };
-    let status = cd::go(sh, src, offset, dest, go, commit)?;
+    let status = cd::go(sh, (src, offset), (dest, &[]), go, commit)?;
     Ok(write_stack(sh, src, offset, name, status))
 }
 

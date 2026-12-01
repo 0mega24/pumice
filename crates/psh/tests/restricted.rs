@@ -455,6 +455,9 @@ fn syslog() {
         ("export PATH=(x)", &["yes argv=export PATH=(x)"]),
         ("PATH=x declare a=($y)", &["no argv=declare a=($y)"]),
         ("other | tool", &["no argv=other | tool"]),
+        // A refused `cd` has one `no` line and no `yes` line.
+        ("cd -P bin", &["no argv=cd -P bin"]),
+        ("cd nowhere", &["yes argv=cd nowhere"]),
         ("echo $'a\\n\\001'", &["yes argv=echo a\\n\\x01"]),
         (&long, &[&cut]),
         // The text of `SSH_ORIGINAL_COMMAND`.
