@@ -93,7 +93,7 @@ clippy-data: ## Clippy of the build with the data feature
 
 test: ## Tests (cargo nextest)
 	$(DEV) cargo nextest run --workspace --locked --no-tests=pass
-	$(DEV) cargo nextest run -p psh --features data --test data --locked
+	$(DEV) cargo nextest run -p psh --features data --bin psh --test data --locked
 
 deny: ## Licenses and advisories
 	$(DEV) cargo deny check

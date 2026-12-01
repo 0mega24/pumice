@@ -229,8 +229,8 @@ fn apply(argv: &[Vec<u8>], input: Piped, terminal: bool) -> Result<Piped, String
             .map(Piped::Values)
             .map_err(|err| err.to_string()),
         ["from", "jsonl"] => from_lines(&input.into_text()).map(Piped::Values),
-        ["from", "csv"] => from_csv(&input.into_text(), b',').map(Piped::Values),
-        ["from", "tsv"] => from_csv(&input.into_text(), b'\t').map(Piped::Values),
+        ["from", "csv"] => from_csv(&input.into_text()).map(Piped::Values),
+        ["from", "tsv"] => from_tsv(&input.into_text()).map(Piped::Values),
         ["from", "ssv"] => from_ssv(&input.into_text()).map(Piped::Values),
         ["to", format @ ("json" | "jsonl" | "csv" | "tsv")] => match input {
             Piped::Text(_) => Err("the input is not data; read it with `from` first".to_owned()),
@@ -257,13 +257,14 @@ fn formats(name: &str) -> &'static str {
 }
 
 /// One object for each record of `text` after the first, which names the keys.
-fn from_csv(text: &[u8], delimiter: u8) -> Result<Value, String> {
+fn from_csv(text: &[u8]) -> Result<Value, String> {
     let mut reader = csv::ReaderBuilder::new();
-    reader.delimiter(delimiter).has_headers(false).flexible(true);
-    let mut names = None;
-    let mut values = Vec::new();
-    for record in reader.from_reader(text).byte_records() {
-        let record = record.map_err(|err| err.to_string())?;
+    reader.has_headers(false).flexible(true);
+    // A last record of its own: a quote that never closes takes it into its field.
+    let mut reader = reader.from_reader(text.chain(&b"\n\x01"[..]));
+    let mut records = reader.byte_records().peekable();
+    let (mut names, mut values) = (None, Vec::new());
+    while let Some(record) = records.next().transpose().map_err(|err| err.to_string())? {
         // The position of a record is before the line ends that the reader skips to find it.
         let line = || {
             let from = record.position().and_then(|at| usize::try_from(at.byte()).ok());
@@ -271,38 +272,81 @@ fn from_csv(text: &[u8], delimiter: u8) -> Result<Value, String> {
             let skipped = text.iter().skip(from).take_while(|&&b| matches!(b, b'\r' | b'\n'));
             1 + text.iter().take(from + skipped.count()).filter(|&&b| b == b'\n').count()
         };
-        let fields: Result<Vec<_>, _> = record.iter().map(str::from_utf8).collect();
-        let fields = fields.map_err(|_| format!("line {}: invalid UTF-8", line()))?;
-        let Some(names) = &names else {
-            names = Some(header(&fields));
-            continue;
-        };
-        if fields.len() > names.len() {
-            let (found, line, known) = (fields.len(), line(), names.len());
-            return Err(format!("line {line}: {found} fields, but the header has {known}"));
+        if records.peek().is_none() {
+            if record.iter().eq([b"\x01"]) {
+                break;
+            }
+            return Err(format!("line {}: unclosed quote", line()));
         }
-        values.push(object(names, &fields));
+        let fields: Result<Vec<_>, _> = record.iter().map(str::from_utf8).collect();
+        let fields = fields.map_err(|_| not_utf8(line()))?;
+        add_record(&mut names, &mut values, &fields, line)?;
     }
     Ok(Value::Array(values))
+}
+
+/// One object for each line of `text` after the first, which names the keys. A tab ends a field,
+/// no field is quoted, and the escapes are those of [`to_tsv`].
+fn from_tsv(text: &[u8]) -> Result<Value, String> {
+    // A byte order mark, which some programs write first.
+    let text = text.strip_prefix(b"\xef\xbb\xbf").unwrap_or(text);
+    let (mut names, mut values) = (None, Vec::new());
+    for (number, line) in (1..).zip(text.split_inclusive(|&b| b == b'\n')) {
+        let end = line.strip_suffix(b"\r\n").or_else(|| line.strip_suffix(b"\n"));
+        let line = str::from_utf8(end.unwrap_or(line)).map_err(|_| not_utf8(number))?;
+        let fields: Vec<_> = line.split('\t').map(unescaped).collect();
+        add_record(&mut names, &mut values, &fields, || number)?;
+    }
+    Ok(Value::Array(values))
+}
+
+/// `field` with the escapes of [`to_tsv`] undone. Another backslash stays.
+fn unescaped(field: &str) -> String {
+    // Between the pairs, no backslash follows another one.
+    let parts = field.split(r"\\");
+    let parts = parts.map(|p| p.replace(r"\t", "\t").replace(r"\n", "\n").replace(r"\r", "\r"));
+    parts.collect::<Vec<_>>().join("\\")
+}
+
+/// Adds a record of a text table: the first one gives the `names`, each other one is an object
+/// with `null` for each name that has no field.
+fn add_record(
+    names: &mut Option<Vec<String>>,
+    values: &mut Vec<Value>,
+    fields: &[impl AsRef<str>],
+    line: impl FnOnce() -> usize,
+) -> Result<(), String> {
+    let Some(known) = names else {
+        *names = Some(header(fields));
+        return Ok(());
+    };
+    if fields.len() > known.len() {
+        let (line, found, known) = (line(), fields.len(), known.len());
+        return Err(format!("line {line}: {found} fields, but the header has {known}"));
+    }
+    let fields = fields.iter().map(|text| field(text.as_ref()));
+    let fields = fields.chain(std::iter::repeat(Value::Null));
+    values.push(Value::Object(known.iter().cloned().zip(fields).collect()));
+    Ok(())
+}
+
+fn not_utf8(line: usize) -> String {
+    format!("line {line}: invalid UTF-8")
 }
 
 /// One object for each line of `text` after the first that is not blank, which names the keys. The
 /// fields are split on white space; the last one keeps the rest of its line.
 fn from_ssv(text: &[u8]) -> Result<Value, String> {
-    let mut names: Option<Vec<String>> = None;
-    let mut values = Vec::new();
+    let (mut names, mut values) = (None::<Vec<String>>, Vec::new());
     for (index, line) in text.split(|&b| b == b'\n').enumerate() {
-        let line = str::from_utf8(line);
-        let mut rest = line.map_err(|_| format!("line {}: invalid UTF-8", index + 1))?.trim_ascii();
+        let mut rest = str::from_utf8(line).map_err(|_| not_utf8(index + 1))?.trim_ascii();
         if rest.is_empty() {
             continue;
         }
-        let Some(names) = &names else {
-            names = Some(header(&rest.split_ascii_whitespace().collect::<Vec<_>>()));
-            continue;
-        };
-        let mut fields = Vec::with_capacity(names.len());
-        while fields.len() + 1 < names.len() {
+        // The header has no limit: it gives the one of the other lines.
+        let most = names.as_ref().map_or(usize::MAX, Vec::len);
+        let mut fields = Vec::new();
+        while fields.len() + 1 < most {
             let Some((field, tail)) = rest.split_once(|c: char| c.is_ascii_whitespace()) else {
                 break;
             };
@@ -310,15 +354,16 @@ fn from_ssv(text: &[u8]) -> Result<Value, String> {
             rest = tail.trim_ascii_start();
         }
         fields.push(rest);
-        values.push(object(names, &fields));
+        add_record(&mut names, &mut values, &fields, || index + 1)?;
     }
     Ok(Value::Array(values))
 }
 
 /// The keys that the header `fields` give: no key is empty, and no two are the same.
-fn header(fields: &[&str]) -> Vec<String> {
+fn header(fields: &[impl AsRef<str>]) -> Vec<String> {
     let mut seen = HashSet::new();
-    let names = (1..).zip(fields).map(|(column, &field)| {
+    let names = (1..).zip(fields).map(|(column, field)| {
+        let field = field.as_ref();
         let mut name = if field.is_empty() { format!("column{column}") } else { field.to_owned() };
         while !seen.insert(name.clone()) {
             name = format!("{name}_{column}");
@@ -328,22 +373,20 @@ fn header(fields: &[&str]) -> Vec<String> {
     names.collect()
 }
 
-/// The object of one record: `null` for each name that has no field.
-fn object(names: &[String], fields: &[&str]) -> Value {
-    let values = fields.iter().map(|text| field(text)).chain(std::iter::repeat(Value::Null));
-    Value::Object(names.iter().cloned().zip(values).collect())
-}
-
-/// The value of a field of a text table: a number when all of it is one in decimal form.
+/// The value of a field of a text table: a number when all of it is one in decimal form. An
+/// integer stays text when a number would lose its leading zero or some of its digits.
 fn field(text: &str) -> Value {
-    // The bytes leave out `inf` and `NaN`, which Rust reads as floats.
-    let decimal =
-        !text.starts_with('+') && text.bytes().all(|b| b.is_ascii_digit() || b"+-.eE".contains(&b));
-    let number = decimal.then(|| {
-        let integer = text.parse::<i64>().ok().map(Number::from);
-        integer.or_else(|| text.parse().ok().and_then(Number::from_f64))
-    });
-    number.flatten().map_or_else(|| Value::String(text.to_owned()), Value::Number)
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    let number = if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) {
+        let plain = digits == "0" || !digits.starts_with('0');
+        text.parse::<i64>().ok().filter(|_| plain).map(Number::from)
+    } else {
+        // The bytes leave out `inf` and `NaN`, which Rust reads as floats.
+        let decimal = !text.starts_with('+')
+            && text.bytes().all(|b| b.is_ascii_digit() || b"+-.eE".contains(&b));
+        decimal.then(|| text.parse().ok().and_then(Number::from_f64)).flatten()
+    };
+    number.map_or_else(|| Value::String(text.to_owned()), Value::Number)
 }
 
 /// `value` as CSV, with a header.
@@ -364,7 +407,8 @@ fn to_tsv(value: &Value) -> Vec<u8> {
         for (index, text) in record.iter().enumerate() {
             out.push_str(if index == 0 { "" } else { "\t" });
             // The backslash first: the other escapes add one.
-            out.push_str(&text.replace('\\', r"\\").replace('\t', r"\t").replace('\n', r"\n"));
+            let text = text.replace('\\', r"\\").replace('\t', r"\t");
+            out.push_str(&text.replace('\n', r"\n").replace('\r', r"\r"));
         }
         out.push('\n');
     }

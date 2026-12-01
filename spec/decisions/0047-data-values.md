@@ -60,8 +60,9 @@ Minimal build:
 
 Dependency:
 
-- The crate `csv` reads CSV and TSV and writes CSV. RFC 4180 quoting, quoted newlines and a header are easy to get
-  wrong in a reader of our own. It is optional and only in the `data` feature.
+- The crate `csv` reads and writes CSV. RFC 4180 quoting, quoted newlines and a header are easy to get wrong in a
+  reader of our own. TSV and SSV have no quoting, and `psh` reads and writes them itself. The crate is optional and
+  only in the `data` feature.
 - It adds three crates to the `data` build: `csv`, `csv-core` and `ryu` (`cargo tree -e normal -p psh --features data`).
   Their other dependencies are in that build already. The minimal build does not change.
 
@@ -70,8 +71,12 @@ Readers:
 - `from csv`: the first record is the header; each other record is one object, with the keys in header order. A record
   with fewer fields than the header gives `null` for the missing ones. More fields is an error with the line of the
   record. An empty header name becomes `column<N>`, where N is the column from 1. A repeated name gets `_<N>`, more than
-  one time when that name is also taken, so no column is lost. Empty lines are skipped.
-- `from tsv` is the same reader with a tab, so quotes act as in CSV.
+  one time when that name is also taken, so no column is lost. Empty lines are skipped. A quote that is open at the end
+  of the input is an error with the line of the quote.
+- `from tsv` has the header, record and name rules of `from csv`, but no quoting: a quote is text. Each line is one
+  record and a tab ends a field; a CR before the newline is dropped. `\t`, `\n`, `\r` and `\\` in a field, also in
+  the header, are a tab, a newline, a CR and a backslash; another backslash stays. An empty line is a record with one
+  empty field, so a table of one column keeps its empty rows.
 - `from ssv`, for text in columns as `ps aux` writes: the first line is the header, split on runs of ASCII white space.
   Each other line is split at most (header count - 1) times, so the last column keeps its spaces. White space at the
   ends of a line is dropped, blank lines are skipped, and the header names follow the CSV rule. There are no options.
@@ -79,12 +84,12 @@ Readers:
 
 Numbers, one rule for the three readers:
 
-- A field that is a whole decimal integer that fits `i64` is an integer.
-- Else a field in plain decimal or exponent form that is a finite `f64` is a float. An integer over 64 bits is such a
-  field.
+- A whole decimal integer (digits, with or without `-`) that fits `i64` is an integer.
+- An integer with a leading zero (`007`, `-01`; not `0`) is a string, and so is one that does not fit `i64`: codes and
+  long identifiers keep all of their digits.
+- Another field in plain decimal or exponent form that is a finite `f64` is a float.
 - All other fields are strings: also the empty field, `NaN`, `0x10`, `1_000`, a number with a leading `+` and a number
   with white space around it.
-- Leading zeros do not make a string: `007` is 7.
 
 Writers:
 
@@ -92,12 +97,15 @@ Writers:
   `value` for what is not an object, as the table has. No keys and no values give no output.
 - A missing key and `null` are an empty field. A string is written as it is. A number or a boolean is its JSON text, an
   array or an object its compact JSON text.
-- `to csv` quotes a field when RFC 4180 needs it. `to tsv` quotes nothing and writes a tab, a newline and a backslash
-  in a field as `\t`, `\n` and `\\`.
+- `to csv` quotes a field when RFC 4180 needs it. `to tsv` quotes nothing and writes a tab, a newline, a CR and a
+  backslash in a field as `\t`, `\n`, `\r` and `\\`.
+- `to tsv |> from tsv` gives each key and each text as it was. Types are not kept: `null` comes back as an empty string,
+  a text that the number rule takes as a number, and a nested value as its JSON text. An empty key comes back as
+  `column<N>`.
 - Lines end with a newline.
 
 ## Consequences
 
 - Data of any size is in memory, as text and as values.
 - The commands before a data stage are not one job: job control acts on them as on a command substitution.
-- `from tsv` does not undo the escapes of `to tsv`, and reads a field that starts with a quote as a quoted field.
+- CSV, SSV and TSV are text: a reader finds the types again from the text.

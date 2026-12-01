@@ -9,6 +9,7 @@ mod common;
 use common::{Pty, Row, TempDir, check_rows};
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "one table of rows")]
 fn data_rows() {
     const ROWS: &[Row] = &[
         // JSON in, JSON lines into a pipe; the keys keep their order.
@@ -78,12 +79,34 @@ fn data_rows() {
         (r"printf 'a\n\377\n' |> from csv", "", 1, "from csv: line 2: invalid UTF-8"),
         // The number rule.
         (
-            r#"printf 'i,f,e,p,h,s,n,big\n-7,2.5,1e3,+1,0x10,"",NaN,99999999999999999999\n' |> from csv"#,
-            "{\"i\":-7,\"f\":2.5,\"e\":1000.0,\"p\":\"+1\",\"h\":\"0x10\",\"s\":\"\",\"n\":\"NaN\",\"big\":1e+20}\n",
+            r#"printf 'i,f,e,p,h,s,n,big,z\n-7,2.5,1e3,+1,0x10,"",NaN,99999999999999999999,007\n' |> from csv"#,
+            "{\"i\":-7,\"f\":2.5,\"e\":1000.0,\"p\":\"+1\",\"h\":\"0x10\",\"s\":\"\",\"n\":\"NaN\",\"big\":\"99999999999999999999\",\"z\":\"007\"}\n",
             0,
             "",
         ),
-        (r"printf 'a\tb\n1\tx y,z\n' |> from tsv", "{\"a\":1,\"b\":\"x y,z\"}\n", 0, ""),
+        // A quote that never closes is an error; a quote inside a field is text.
+        (r#"printf 'a\n1\n"x""\n2\n' |> from csv"#, "", 1, "from csv: line 3: unclosed quote"),
+        (r#"printf 'a,b\n5" x,"y"""' |> from csv"#, "{\"a\":\"5\\\" x\",\"b\":\"y\\\"\"}\n", 0, ""),
+        // TSV has no quotes: a BOM, CRLF ends, an unknown escape and a short line.
+        (
+            r#"printf '\357\273\277a\tb\r\n"x\\q\t\r\n1\n' |> from tsv"#,
+            "{\"a\":\"\\\"x\\\\q\",\"b\":\"\"}\n{\"a\":1,\"b\":null}\n",
+            0,
+            "",
+        ),
+        (
+            r"printf 'a\n1\t2\n' |> from tsv",
+            "",
+            1,
+            "from tsv: line 2: 2 fields, but the header has 1",
+        ),
+        // `to tsv |> from tsv` keeps each text, also an empty one that is alone on its line.
+        (
+            r#"printf %s '[{"a\t":"x\r\ny"},{"a\t":"\"q"},{"a\t":"\\t\\"},{"a\t":""}]' |> from json |> to tsv |> from tsv"#,
+            "{\"a\\t\":\"x\\r\\ny\"}\n{\"a\\t\":\"\\\"q\"}\n{\"a\\t\":\"\\\\t\\\\\"}\n{\"a\\t\":\"\"}\n",
+            0,
+            "",
+        ),
         // SSV, as `ps aux` writes: the last column keeps its spaces.
         (
             r"printf '\nUSER  PID %%CPU COMMAND\nroot    1  0.5 init  --log  \n\n me 42 12 sh -c x\nme 7\n' |> from ssv",
