@@ -23,7 +23,18 @@ impl TempDir {
 
     pub(crate) fn file(&self, name: &str, text: &[u8], mode: u32) -> PathBuf {
         let path = self.0.join(name);
-        fs::write(&path, text).expect("write file");
+        if mode & 0o111 == 0 {
+            fs::write(&path, text).expect("write file");
+        } else {
+            // A child writes a program: a fork in another test thread copies a descriptor that this
+            // process writes with, and the program can not start (ETXTBSY) until that child execs.
+            adopt_orphans();
+            let mut tee = Command::new("tee");
+            let mut tee = tee.arg(&path).stdin(Stdio::piped()).stdout(Stdio::null()).spawn();
+            let tee = tee.as_mut().expect("start tee");
+            tee.stdin.take().expect("stdin is piped").write_all(text).expect("write file");
+            assert!(tee.wait().expect("wait for tee").success(), "write {name}");
+        }
         fs::set_permissions(&path, fs::Permissions::from_mode(mode)).expect("chmod");
         path
     }
@@ -43,14 +54,42 @@ pub(crate) fn stderr(out: &Output) -> String {
     String::from_utf8_lossy(&out.stderr).into_owned()
 }
 
-/// Makes the test process the reaper of its orphans, once; call it before a process starts. A
-/// script that runs `kill $PPID` after its parent ended then signals the test, never the user's
-/// session manager.
+/// Makes the test process the reaper of its orphans and starts the guard, once; call it before a
+/// process starts. A script that runs `kill $PPID` after its parent ended then signals the test,
+/// never the user's session manager.
 pub(crate) fn adopt_orphans() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         nix::sys::prctl::set_child_subreaper(true).expect("become a child subreaper");
+        guard();
     });
+}
+
+/// Ends the processes that the test leaves, also when it fails or nextest kills it, which runs no
+/// `Drop`. A shell in its own process group reads a pipe that closes when the test process ends, then
+/// kills each process that has the attempt ID of the test in its environment, also in a new session.
+// shortcut: no guard without nextest (`cargo test` in the nix sandbox, which ends all processes of
+// a build) and none for a process that clears its environment; use a PID namespace if one gets out.
+fn guard() {
+    use std::os::unix::process::CommandExt;
+
+    // The pipe must stay open until the process ends.
+    static GUARD: std::sync::OnceLock<std::process::Child> = std::sync::OnceLock::new();
+    const SCRIPT: &str = r#"cat >/dev/null
+        while found=$(grep -lazxF "NEXTEST_ATTEMPT_ID=$1" /proc/[0-9]*/environ 2>/dev/null); [ "$found" ]; do
+            for p in $found; do p=${p#/proc/}; kill -s KILL "${p%/environ}"; done
+        done"#;
+    let Ok(id) = std::env::var("NEXTEST_ATTEMPT_ID") else { return };
+    let guard = Command::new("sh")
+        .args(["-c", SCRIPT, "sh", &id])
+        .env_remove("NEXTEST_ATTEMPT_ID")
+        .process_group(0)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("start the guard");
+    let _first = GUARD.set(guard);
 }
 
 /// Reaps the ended orphans in the session that `leader` leads, so that `kill -0` in a script sees
@@ -179,9 +218,21 @@ impl Pty {
         command.env_remove("XDG_RUNTIME_DIR");
         command.arg0(arg0).env("TERM", "dumb").envs(envs.iter().copied());
         #[expect(unsafe_code, reason = "the child makes the terminal its controlling terminal")]
-        // SAFETY: setsid and ioctl are async-signal-safe and touch no memory of the parent.
+        // SAFETY: setsid, ioctl and close_range are async-signal-safe and touch no memory of the parent.
         unsafe {
             command.pre_exec(|| {
+                // The terminals of the other tests in this process would else stay open in psh, at
+                // descriptor numbers that a row names (100). CLOEXEC keeps the pipe of `spawn`.
+                const CLOSE_RANGE_CLOEXEC: nix::libc::c_uint = 4;
+                let range = nix::libc::syscall(
+                    nix::libc::SYS_close_range,
+                    3,
+                    u32::MAX,
+                    CLOSE_RANGE_CLOEXEC,
+                );
+                if range == -1 {
+                    return Err(std::io::Error::last_os_error());
+                }
                 nix::unistd::setsid()?;
                 if nix::libc::ioctl(0, nix::libc::TIOCSCTTY, 0) == -1 {
                     return Err(std::io::Error::last_os_error());
@@ -206,7 +257,15 @@ impl Pty {
         // psh leads the session of all that it starts.
         let leader = child.id();
         drop(std::thread::spawn(move || {
-            while reap_session(leader) {
+            let leader_entry = PathBuf::from(format!("/proc/{leader}"));
+            loop {
+                // A scan lists `/proc` before it reads it, so it can miss a process that started
+                // after the list when the leader ends before its read. Only a scan that starts after
+                // the leader is gone can end the thread.
+                let leads = leader_entry.exists();
+                if !reap_session(leader) && !leads {
+                    break;
+                }
                 std::thread::sleep(std::time::Duration::from_millis(20));
             }
         }));
@@ -271,10 +330,14 @@ impl Pty {
         use nix::sys::termios::{LocalFlags, tcgetattr};
 
         let deadline = std::time::Instant::now() + PTY_WAIT;
+        let mut again = std::time::Instant::now();
         let status = loop {
             // A Ctrl-D that comes while a command runs is taken by the old mode, not by psh; one
-            // that comes after psh ends has no reader.
-            drop(self.master.write_all(b"\x04"));
+            // that comes after psh ends has no reader. The end of psh is seen sooner than that.
+            if std::time::Instant::now() >= again {
+                drop(self.master.write_all(b"\x04"));
+                again += std::time::Duration::from_millis(20);
+            }
             if let Some(status) = self.child.try_wait().expect("wait for psh") {
                 break status;
             }
@@ -282,7 +345,7 @@ impl Pty {
                 drop(self.child.kill());
                 panic!("psh did not end; output {:?}", String::from_utf8_lossy(&self.seen));
             }
-            std::thread::sleep(std::time::Duration::from_millis(20));
+            std::thread::sleep(std::time::Duration::from_millis(1));
         };
         let mode = tcgetattr(&self.master).expect("read the terminal mode");
         let cooked = LocalFlags::ICANON | LocalFlags::ECHO | LocalFlags::ISIG;

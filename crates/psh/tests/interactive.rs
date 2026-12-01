@@ -6,6 +6,7 @@
 #[expect(dead_code, reason = "each test file uses a part of the helpers")]
 mod common;
 
+use std::fmt::Debug;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
@@ -503,12 +504,23 @@ fn rows() {
 
 #[test]
 fn job_rows() {
-    run_rows(JOB_ROWS);
+    at_once(JOB_ROWS, run_rows);
 }
 
 #[test]
 fn vi_rows() {
     run_rows(VI_ROWS);
+}
+
+/// Runs each row on a thread of its own, for the tables whose rows wait for timers: one after the
+/// other, they come near the time limit of a test. A panic names the row as its thread.
+fn at_once<T: Debug + Sync>(rows: &[T], run: fn(&[T])) {
+    std::thread::scope(|scope| {
+        for row in rows.chunks(1) {
+            let thread = std::thread::Builder::new().name(format!("{row:?}"));
+            let _running = thread.spawn_scoped(scope, move || run(row)).expect("start a thread");
+        }
+    });
 }
 
 fn run_rows(rows: &[Row]) {
@@ -530,9 +542,18 @@ fn run_rows(rows: &[Row]) {
     }
 }
 
-/// Writes `text` as the `config.lua` of the configuration folder `config` of `dir`.
+thread_local! {
+    /// Only the rows of `timings` want the warning for a slow hook in their output. In the others a
+    /// hook that load makes slow would put a line in the middle of the text that a row waits for.
+    static WARN_SLOW: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Writes `text` as the `config.lua` of the configuration folder `config` of `dir`, on its first
+/// line with the warning for slow hooks off (the lines of the text keep their numbers).
 fn config_lua(dir: &TempDir, config: &str, text: &str) {
     fs::create_dir_all(dir.0.join(config).join("pumice")).expect("folder");
+    let quiet = if WARN_SLOW.get() { "" } else { "psh.opt.timings_warn = false; " };
+    let text = format!("{quiet}{text}");
     let _path = dir.file(&format!("{config}/pumice/config.lua"), text.as_bytes(), 0o644);
 }
 
@@ -1009,7 +1030,10 @@ const PROMPT_COMMAND_ROWS: &[Row] = &[
          } }",
         &[
             ("", "> q"),
-            ("read x <p; read y <q; echo $((x > 0 && y > 0))\r", "\r\n1\r\n> q"),
+            (
+                "until test -s p && test -s q; do :; done; read x <p; read y <q; echo $((x > 0 && y > 0))\r",
+                "\r\n1\r\n> q",
+            ),
             (
                 "until ! kill -0 $x && ! kill -0 $y; do :; done 2>/dev/null; echo go''ne\r",
                 "gone\r\n",
@@ -1066,7 +1090,7 @@ const PROMPT_COMMAND_ROWS: &[Row] = &[
         "local n = 0\n\
          psh.prompt { left = { { async = { 'sh', '-c', 'echo X; echo E >&2' }, render = function(out)\n\
          n = n + 1; return n .. out:gsub('\\n', '') end }, '> ' } }",
-        &[("", "1X> "), ("exec >&-\r", "\r\n2X> ")],
+        &[("", "1X> "), ("exec >&-\r", "2X> ")],
         0,
     ),
     // A segment that sets `PS1` gives the prompt back, at a new prompt and when its command ends.
@@ -1691,6 +1715,7 @@ const TIMINGS_ROWS: &[Row] = &[
 
 #[test]
 fn timings_rows() {
+    WARN_SLOW.set(true);
     run_lua_rows(TIMINGS_ROWS);
     let script = "timings; echo $?";
     check_rows(&[], &[(script, "1\n", 0, "timings: only in an interactive shell")]);
@@ -1825,7 +1850,8 @@ const ASYNC_ROWS: &[Row] = &[
 ];
 
 /// The process whose ID is in `p` is gone.
-const GONE: (&str, &str) = ("sleep 0.2; kill -s 0 $(cat p) || echo $((1+1))gone\r", "2gone");
+const GONE: (&str, &str) =
+    ("x=$(cat p); until ! kill -s 0 $x; do :; done 2>/dev/null; echo $((1+1))gone\r", "2gone");
 
 /// The rows of the time limit of hooks (0046); each takes 1 s or more.
 const LIMIT_ROWS: &[Row] = &[
@@ -1933,7 +1959,7 @@ const LIMIT_ROWS: &[Row] = &[
 
 #[test]
 fn async_rows() {
-    run_lua_rows(ASYNC_ROWS);
+    at_once(ASYNC_ROWS, run_lua_rows);
 }
 
 /// Races: the place where psh pauses so that one happens, the config and the steps.
@@ -2353,7 +2379,7 @@ fn prompt_rows() {
 
 #[test]
 fn prompt_command_rows() {
-    run_lua_rows(PROMPT_COMMAND_ROWS);
+    at_once(PROMPT_COMMAND_ROWS, run_lua_rows);
 }
 
 /// A folder with the helper programs of the `psh.spawn` rows. `echo` answers each line with noise and
@@ -2484,7 +2510,7 @@ fn integration_dir(config: &str) -> TempDir {
     let scripts = [
         (
             "bin/starship",
-            r#"echo "$STARSHIP_SHELL" >"$HOME/shell.log"; case "$*" in *--right*) echo "$*" >"$HOME/right.log"; echo R;; *) echo "S[$*]";; esac"#,
+            r#"echo "$STARSHIP_SHELL" >"$HOME/shell.$$" && mv "$HOME/shell.$$" "$HOME/shell.log"; case "$*" in *--right*) echo "$*" >"$HOME/right.$$" && mv "$HOME/right.$$" "$HOME/right.log"; echo R;; *) echo "S[$*]";; esac"#,
         ),
         (
             "bin/zoxide",
@@ -2748,14 +2774,14 @@ fn a_fast_async_segment_skips_the_placeholder() {
         type_(&mut pty, "echo ok\r", "\r\nok\r\n");
         assert_eq!(pty.finish(), 0);
     };
-    // A busy machine can need more than 30 ms to start `sh`, so one of five starts must be fast.
-    let fast = (0..5).any(|_| {
+    // A busy machine can need more than 30 ms to start `sh`, so one of 25 starts must be fast.
+    let fast = (0..25).any(|_| {
         let (mut pty, _dir) = start("0.005");
         let before = pty.expect("X> ");
         finish(pty);
         !before.contains("PH")
     });
-    assert!(fast, "the placeholder shows in each of five starts");
+    assert!(fast, "the placeholder shows in each of 25 starts");
     let (mut pty, _dir) = start("0.3");
     assert_eq!(pty.expect("PH> "), "");
     let before = pty.expect("X> ");

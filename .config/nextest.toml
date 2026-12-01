@@ -1,40 +1,29 @@
-# A test that runs too long fails. Then a mutant that makes a loop with no end is caught in a few
-# seconds and does not hold a test thread until the cargo-mutants timeout.
+# A test that runs too long fails. A test that is fast alone can take 20 times as long when a second
+# test run or the other checks of `make check` load the machine and these run at low priority
+# (LOWPRIO), so the limit is far above the time of a test alone and ends only a hang.
 [profile.default]
-slow-timeout = { period = "5s", terminate-after = 1, grace-period = "1s" }
+slow-timeout = { period = "20s", terminate-after = 1, grace-period = "1s" }
 
-# The corpus tests parse line prefixes of hundreds of scripts: about 4 s in a debug build.
-[[profile.default.overrides]]
-filter = "binary(corpus)"
-slow-timeout = { period = "10s", terminate-after = 2, grace-period = "1s" }
-
-# The must-pass cases run on all cores, each one killed after 2 s: about 1 s alone, but more than 5 s
-# when other checks load the machine.
+# The must-pass cases run on all cores, each one killed after 2 s: 1 s alone, 20 s under that load.
 [[profile.default.overrides]]
 filter = "binary(posix)"
-slow-timeout = { period = "10s", terminate-after = 2, grace-period = "1s" }
+slow-timeout = { period = "20s", terminate-after = 2, grace-period = "1s" }
 
-# The plugin rows run git many times: about 2 s alone, but more than 5 s when the other checks
-# of `make check` load the machine.
-[[profile.default.overrides]]
-filter = "test(=plugin_git_rows)"
-slow-timeout = { period = "10s", terminate-after = 1, grace-period = "1s" }
-
-# The restricted rows start many shells: about 3 s alone, but more than 5 s when the other checks
-# of `make check` load the machine.
+# The restricted rows start many shells: about 3 s alone, 18 s under that load.
 [[profile.default.overrides]]
 filter = "binary(restricted)"
-slow-timeout = { period = "10s", terminate-after = 1, grace-period = "1s" }
+slow-timeout = { period = "20s", terminate-after = 2, grace-period = "1s" }
 
 # The IPC rows wait for the 5 s limit of `psh --ctl`, one or two times: about 10 s alone.
 [[profile.default.overrides]]
 filter = "binary(ipc)"
-slow-timeout = { period = "20s", terminate-after = 1, grace-period = "1s" }
+slow-timeout = { period = "20s", terminate-after = 2, grace-period = "1s" }
 
 # Only cargo-mutants uses this profile (.cargo/mutants.toml). There a failed test means a caught
-# mutant, so a limit that the load of parallel mutants reaches hides a mutant that no test kills.
-# This limit is far above the slowest test under that load, and it ends a loop with no end. It is
-# an override for all tests because the overrides above come before a plain profile setting.
+# mutant, so nextest must not end a test that runs on: a hang would count as caught, also when the
+# mutant has nothing to do with that test. The test goes on until cargo-mutants stops the run, and
+# the mutant is then reported as `timeout`. It is an override for all tests because the overrides
+# above come before a plain profile setting.
 [[profile.mutants.overrides]]
 filter = "all()"
-slow-timeout = { period = "30s", terminate-after = 2, grace-period = "1s" }
+slow-timeout = { period = "60s" }

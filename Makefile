@@ -130,16 +130,27 @@ else ifneq ($(CI),true)
 mutants mutants-all: no-jail
 no-jail: ; @echo 'mutants: no PID namespace on this host; run them in CI or on a host with unshare' >&2; exit 1
 endif
-mutants: ## Mutants of the diff against BASE (zero missed)
+# The check fails on a missed mutant and on a timeout (a test with no deadline hangs). The two lists
+# print apart, so that a hang is not read as a miss.
+mutants_report = for kind in missed timeout; do \
+	if [ -s $(1)/mutants.out/$$kind.txt ]; then echo "mutants $$kind:"; cat $(1)/mutants.out/$$kind.txt; fi; done
+
+mutants: ## Mutants of the diff against BASE (zero missed, zero timeout)
 	mkdir -p $(MUTANTS_DIR)
+	rm -rf $(MUTANTS_DIR)/mutants.out
 	git diff $(BASE) -- '*.rs' > $(MUTANTS_DIR)/changes.diff
 	if [ -s $(MUTANTS_DIR)/changes.diff ]; then \
-		$(DEV) sh -c '$(SCCACHE_FIRST) ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR)'; \
+		status=0; \
+		$(DEV) sh -c '$(SCCACHE_FIRST) ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR)' || status=$$?; \
+		$(call mutants_report,$(MUTANTS_DIR)); exit $$status; \
 	else echo "mutants: no Rust changes since $(BASE)"; fi
 
 mutants-all: ## Mutants of the whole workspace
 	mkdir -p target
-	$(DEV) sh -c '$(SCCACHE_FIRST) ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --output target/mutants-all'
+	rm -rf target/mutants-all/mutants.out
+	status=0; \
+	$(DEV) sh -c '$(SCCACHE_FIRST) ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --output target/mutants-all' || status=$$?; \
+	$(call mutants_report,target/mutants-all); exit $$status
 
 ##@ Nix and POSIX suites
 .PHONY: flake-check static posix posix-record l2 l3 compat prune

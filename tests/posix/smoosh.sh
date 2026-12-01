@@ -30,13 +30,20 @@ smoosh_one() {
     tdir=$sdir/run.$2
     rm -rf "$tdir"
     mkdir "$tdir"
+    # The case needs that no process has the ID $$+5, which depends on the host: it runs in a PID
+    # namespace of its own, where the host permits one.
+    own_pids=
+    if [ "$2" = builtin.kill0_+5 ]; then
+        own_pids="unshare --user --map-current-user --pid --fork --mount-proc"
+        $own_pids true 2>/dev/null || own_pids=
+    fi
     # The link stays when it is right already: parallel runs share it.
     [ "$(readlink "$sdir/shells/tsut")" = "$1" ] || ln -sf "$1" "$sdir/shells/tsut"
     (
         cd "$tdir" || exit 1
         TEST_SHELL=tsut
         export TEST_SHELL
-        env PSH_POSIX_CASE="$sdir/$2" "$limit_bin" "$limit" "$1" "$src" >"$tdir.out" 2>"$tdir.err" </dev/null
+        $own_pids env PSH_POSIX_CASE="$sdir/$2" "$limit_bin" "$limit" "$1" "$src" >"$tdir.out" 2>"$tdir.err" </dev/null
         echo $? >"$tdir.ec"
         reap "$sdir/$2"
     )

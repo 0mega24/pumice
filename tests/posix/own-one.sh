@@ -11,7 +11,9 @@ rm -rf "$run"
 mkdir "$run"
 (
     cd "$run" || exit 1
-    env PSH_POSIX_CASE="$odir/$2" TMP="$run" "$limit_bin" "$limit" "$psh" "$src" >"$run.out" 2>"$run.err" </dev/null
+    # A harness in the background of a script has SIGINT and SIGQUIT ignored, and a shell can not
+    # trap or reset a signal that was ignored at its start (XCU 2.14).
+    env --default-signal=INT,QUIT PSH_POSIX_CASE="$odir/$2" TMP="$run" "$limit_bin" "$limit" "$psh" "$src" >"$run.out" 2>"$run.err" </dev/null
     echo $? >"$run.ec"
 )
 reap "$odir/$2"
