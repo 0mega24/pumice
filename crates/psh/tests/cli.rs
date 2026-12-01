@@ -422,7 +422,8 @@ fn limits_end_a_run_or_a_command() {
     const STAGE: &str = r#""$0" --timeout 0.3 --trace t -c 'true | sh -c "trap \"\" TERM; sleep 30"'
         grep -c '"status":124' t"#;
     // A signal to the shell, or to the process that waits for a command, goes on to the group.
-    const KILL: &str = r#""$0" --timeout 9 -c 'sleep 30; :' & sleep 0.2; kill $!; wait $!; echo $?"#;
+    const KILL: &str =
+        r#""$0" --timeout 9 -c 'sleep 30; :' & sleep 0.2; kill $!; wait $!; echo $?"#;
     const WAITER: &str = "sh -c 'kill $PPID; sleep 30'; echo $?";
     // Not timed: a builtin, a function and the process of `$!`. Timed: a program of a list.
     const OWN: &str = "f() { sleep 0.5 & wait $!; }; f; echo $?; { sleep 30; echo $?; } & wait";
