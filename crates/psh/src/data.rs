@@ -80,8 +80,8 @@ pub(crate) fn run<'a>(
             if end == count {
                 run_children(sh, src, part, input, &mut failed)?
             } else {
-                // shortcut: these commands are no job and all of their output is read first;
-                // stream them when a data command can work on part of its input.
+                // shortcut: these commands are no job, and all of their output is read first.
+                // Stream them when a data command can work on part of its input.
                 let (text, code) = subst::capture(sh, src, offset, |sh| {
                     sh.exec_last = true;
                     run_children(sh, src, part, input, &mut None)
