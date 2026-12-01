@@ -18,7 +18,7 @@ fn field(text: &str) -> Field {
 
 #[test]
 fn matcher_cases() {
-    let cases: [(&str, &str, bool); 78] = [
+    let cases: [(&str, &str, bool); 84] = [
         ("abc", "abc", true),
         ("abc", "ab", false),
         ("abc", "abcd", false),
@@ -39,7 +39,6 @@ fn matcher_cases() {
         ("?", "a", true),
         ("?", "ab", false),
         ("a?c", "abc", true),
-        ("??", "\u{e9}", true),
         ("\\*", "*", true),
         ("\\*", "a", false),
         ("a\\?", "a?", true),
@@ -75,8 +74,15 @@ fn matcher_cases() {
         ("a[", "a[", true),
         ("[!", "[!", true),
         ("[]", "[]", true),
-        ("?", "\u{e9}", false),
-        ("??", "\u{e9}", true),
+        ("?", "\u{e9}", true),
+        ("??", "\u{e9}", false),
+        ("?", "\u{1f600}", true),
+        ("[\u{e9}]", "\u{e9}", true),
+        ("[\u{e0}-\u{ff}]", "\u{e9}", true),
+        ("[!a]", "\u{e9}", true),
+        ("*?", "\u{e9}", true),
+        ("a*?", "a\u{e9}", true),
+        ("?*?", "\u{e9}", false),
         ("[a-z]", "\u{e9}", false),
         ("[[:lower:]]", "a", true),
         ("[[:alnum:]]", "5", true),
@@ -106,7 +112,10 @@ fn matcher_cases() {
 
 #[test]
 fn longest_cases() {
-    let cases: [(&str, &str, Option<usize>); 15] = [
+    let cases: [(&str, &str, Option<usize>); 18] = [
+        ("?", "\u{e9}x", Some(2)),
+        ("*?", "\u{e9}", Some(2)),
+        ("\u{e9}*", "\u{e9}a", Some(3)),
         ("ab", "abc", Some(2)),
         ("ab", "ac", None),
         ("abc", "ab", None),
@@ -172,4 +181,22 @@ fn nested_groups_are_bounded() {
     assert!(Pattern::test(&field(&deep(66))).matches(b"@(@(a))"));
     assert!(!Pattern::test(&field(&deep(20_000))).matches(b"a"));
     assert!(start.elapsed() < std::time::Duration::from_secs(1), "took {:?}", start.elapsed());
+}
+
+/// Characters of a text with an invalid byte: each bad byte is one character.
+#[test]
+fn character_helpers() {
+    use super::{count, decode, offset, starts};
+    let text = "a\u{e9}\u{1f600}".as_bytes().to_vec();
+    let bad = [b'a', 0xff, 0xc3, b'b'];
+    assert_eq!(decode(&text[1..]), (0xe9, 2));
+    assert_eq!(decode(&text[3..]), (0x1f600, 4));
+    assert_eq!(decode(&bad[1..]), (0x11_0000 + 0xff, 1));
+    assert_eq!(decode(&bad[2..]), (0x11_0000 + 0xc3, 1));
+    assert_eq!(decode(b""), (0, 0));
+    assert_eq!((count(&text), count(&bad), count(b"")), (3, 4, 0));
+    assert_eq!((offset(&text, 0), offset(&text, 2), offset(&text, 9)), (0, 3, 7));
+    let at: Vec<bool> = (0..=7).map(|i| starts(&text, i)).collect();
+    assert_eq!(at, [true, true, false, true, false, false, false, true]);
+    assert!(starts(&bad, 2) && starts(&bad, 3));
 }

@@ -1,0 +1,13 @@
+# Characters, not bytes: length, slices, patterns and case change work on UTF-8 characters; a byte
+# that is not valid UTF-8 is one character (bash).
+v=$'éab'; echo ${#v} "${v:1:1}|${v:0:1}|${v: -1}"
+case $'é' in ?) echo q ;; *) echo noq ;; esac
+case $'é' in ??) echo two ;; *) echo notwo ;; esac
+[[ $'é' == ? ]] && echo dq; [[ $'é' == [$'é'] ]] && echo set; [[ $'é' == [a-z] ]] || echo nr
+[[ $'é' == [!a-z] ]] && echo neg; [[ $'é' == [$'à'-$'ÿ'] ]] && echo range
+echo "${v#?}|${v%?}|${v##?}|${v/?/X}|${v//?/X}|${v/#?/X}|${v/%?/X}"
+echo "${v^}|${v^^}|${v^^[$'é']}|${v,,}"; w=$'ÉAB'; echo "${w,}|${w,,}"
+x=$'a\377b'; echo ${#x} "${x//?/_}" "${x:1:1}" | od -An -c
+y=$'\U0001f600z'; echo ${#y} "${y#?}" "${y:1}"
+# Globs.
+d=$(mktemp -d); touch "$d/$(printf '\303\251')" "$d/ab"; cd "$d"; echo ? ?? [!a]*; cd /; rm -r "$d"
