@@ -27,6 +27,8 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 use crate::arith::Number;
+#[cfg(feature = "data")]
+use crate::data;
 use crate::exec::{exec_external, program, run_found, unguarded};
 use crate::shell::{Exec, Flow, Shell, report};
 use crate::{arith, ipc, policy, script, sys};
@@ -101,6 +103,10 @@ pub(crate) enum Builtin {
     Help,
     Unguarded,
     Timings,
+
+    /// A data command, which only a stage after `|>` finds.
+    #[cfg(feature = "data")]
+    Data,
 }
 
 impl Builtin {
@@ -176,6 +182,10 @@ impl Builtin {
     /// mode, and a command that a Lua config gave the same name keeps its place. Restricted mode has
     /// no `timings`.
     pub(crate) fn find_in(sh: &Shell, name: &[u8]) -> Option<Self> {
+        #[cfg(feature = "data")]
+        if sh.stage.is_some() && data::is_command(name) {
+            return Some(Self::Data);
+        }
         Self::find(name)
             .filter(|b| !b.is_zsh() || !(sh.options.posix || sh.commands.contains(name)))
             .filter(|&b| b != Self::Timings || !sh.options.restricted)
@@ -266,6 +276,8 @@ impl Builtin {
             _ => operands,
         };
         match self {
+            #[cfg(feature = "data")]
+            Self::Data => Ok(data::command(sh, src, offset, argv)),
             Self::Break => leave(sh, src, offset, "break", operands, Flow::Break),
             Self::Colon | Self::True => Ok(0),
             Self::Continue => leave(sh, src, offset, "continue", operands, Flow::Continue),

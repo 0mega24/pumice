@@ -20,6 +20,8 @@ use serde_json::json;
 use crate::arith;
 use crate::builtin::compgen::Completions;
 use crate::builtin::timings::Timings;
+#[cfg(feature = "data")]
+use crate::data;
 use crate::helper::Live;
 use crate::history::History;
 use crate::ipc::Ipc;
@@ -66,6 +68,10 @@ pub(crate) struct Shell {
 
     /// A command that runs now redirects its descriptor 1: its programs are not capped (0012).
     pub(crate) stdout_moved: bool,
+
+    /// The data command that runs now.
+    #[cfg(feature = "data")]
+    pub(crate) stage: Option<data::Stage>,
 
     /// The processes of process substitutions that are not reaped.
     pub(crate) process_pids: Vec<i32>,
@@ -1015,8 +1021,8 @@ pub(crate) fn json_error(
     let on = JSON_ERRORS.load(Ordering::Relaxed);
     if on {
         let message = message.to_string();
-        let error = json!({"type": "error", "kind": kind, "line": line, "col": column,
-            "command": command, "status": status, "message": message.trim_end()});
+        let error = json!({"col": column, "command": command, "kind": kind, "line": line,
+            "message": message.trim_end(), "status": status, "type": "error"});
         // One write, so that the lines of the commands of a pipeline do not mix.
         drop(io::stderr().write_all(format!("{error}\n").as_bytes()));
     }

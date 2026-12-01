@@ -1,0 +1,335 @@
+//! The stages of a `|>` pipeline: values in memory, JSON in and out, and the table.
+
+use std::borrow::Cow;
+use std::collections::HashSet;
+use std::io::{self, Read, Write};
+use std::os::fd::AsFd;
+
+use psh_editor::{push_fit, size_of, text_width};
+use psh_syntax::{Command, Join, Pipeline, SimpleItem, Word, WordPart};
+use serde_json::Value;
+
+use crate::exec::{command_word, push_words, run_children, run_command};
+use crate::shell::{Exec, Flow, Shell, report};
+use crate::{policy, redir, subst, sys};
+
+/// True for the name of a data command.
+pub(crate) fn is_command(name: &[u8]) -> bool {
+    matches!(name, b"from" | b"to")
+}
+
+/// The data command that the shell runs.
+#[derive(Debug)]
+pub(crate) struct Stage {
+    /// What the stage before gave; `None` when a redirection gives the standard input.
+    input: Option<Piped>,
+
+    /// No command follows.
+    last: bool,
+
+    /// What goes to the next stage.
+    output: Piped,
+}
+
+/// What a stage gives to the next one.
+#[derive(Debug)]
+enum Piped {
+    /// The output of byte commands, or of `to`.
+    Text(Vec<u8>),
+
+    /// An array is a list of values, one for each line or row.
+    Values(Value),
+}
+
+impl Piped {
+    /// The bytes that a command reads: JSON lines for values.
+    fn into_text(self) -> Vec<u8> {
+        match self {
+            Self::Text(text) => text,
+            Self::Values(value) => lines(&value),
+        }
+    }
+}
+
+/// The commands of `pipeline`, with the name of each command after `|>` expanded in the shell, so
+/// that a data command is found by what its name expands to.
+fn named<'a>(
+    sh: &mut Shell,
+    src: &str,
+    pipeline: &'a Pipeline,
+) -> Result<Cow<'a, [Command]>, Flow> {
+    let mut commands = Cow::Borrowed(pipeline.commands.as_slice());
+    for (index, join) in (1..).zip(&pipeline.joins) {
+        let Some(Command::Simple(simple)) = pipeline.commands.get(index) else { continue };
+        let words = simple.items.iter().enumerate().find_map(|(at, item)| match item {
+            SimpleItem::Word(word) => Some((at, word)),
+            SimpleItem::Assignment(_) | SimpleItem::Redirect(_) => None,
+        });
+        let Some((at, word)) = words.filter(|_| *join == Join::Data) else { continue };
+        redir::avoid(sh, &simple.items);
+        let mut fields = Vec::new();
+        push_words(sh, src, word, &mut fields)?;
+        if fields == [word.unquoted(src).into_bytes()] {
+            continue;
+        }
+        // A name that is not UTF-8 is no data command: its command expands it again.
+        let Ok(fields) = fields.into_iter().map(String::from_utf8).collect::<Result<Vec<_>, _>>()
+        else {
+            continue;
+        };
+        // Quoted, so that the command does not expand them a second time.
+        let quoted = fields.into_iter().map(|field| {
+            let parts = vec![WordPart::SingleQuoted(word.span, field)];
+            SimpleItem::Word(Word { span: word.span, parts })
+        });
+        let mut simple = simple.clone();
+        drop(simple.items.splice(at..=at, quoted));
+        if let Some(command) = commands.to_mut().get_mut(index) {
+            *command = Command::Simple(simple);
+        }
+    }
+    Ok(commands)
+}
+
+/// The command at `index`, when it is a data command: its name comes after `|>`.
+fn data_command<'a>(
+    src: &str,
+    commands: &'a [Command],
+    joins: &[Join],
+    index: usize,
+) -> Option<&'a Command> {
+    let join = joins.get(index.checked_sub(1)?)?;
+    let command = commands.get(index)?;
+    let Command::Simple(simple) = command else { return None };
+    let name = command_word(simple)?.unquoted(src);
+    (*join == Join::Data && is_command(name.as_bytes())).then_some(command)
+}
+
+/// Runs a pipeline that has a `|>`, one part after the other: each data command in the shell, and
+/// the commands between them as a byte pipeline. Gives the status as [`run_children`] does.
+pub(crate) fn run<'a>(
+    sh: &mut Shell,
+    src: &str,
+    pipeline: &'a Pipeline,
+    source: &mut Option<&'a Command>,
+) -> Exec {
+    // No command replaces this process: a later part runs in it.
+    sh.exec_last = false;
+    let pipefail = sh.options.pipefail;
+    let commands = match named(sh, src, pipeline) {
+        Ok(commands) => commands,
+        Err(flow) => return policy::settle(src, pipeline.span.start, Err(flow)),
+    };
+    let data_command = |index| data_command(src, &commands, &pipeline.joins, index);
+    let count = commands.len();
+    let (mut start, mut status, mut piped) = (0, 0, None);
+    while start < count {
+        let data = data_command(start);
+        let end = match data {
+            Some(_) => start + 1,
+            None => (start + 1..count).find(|&next| data_command(next).is_some()).unwrap_or(count),
+        };
+        let part = commands.get(start..end).unwrap_or_default();
+        let mut failed = part.last();
+        let code = if let Some(command) = data {
+            let redirected = matches!(command, Command::Simple(simple)
+                if simple.items.iter().any(|item| matches!(item,
+                    SimpleItem::Redirect(redirect) if redir::target(redirect) == Ok(0))));
+            let input = piped.take().filter(|_| !redirected);
+            let output = Piped::Values(Value::Array(Vec::new()));
+            sh.stage = Some(Stage { input, last: end == count, output });
+            // Only a redirection of the stage itself makes it write.
+            let moved = std::mem::take(&mut sh.stdout_moved);
+            let result = run_command(sh, src, command);
+            sh.stdout_moved = moved;
+            piped = sh.stage.take().map(|stage| stage.output);
+            result?
+        } else {
+            let offset = part.first().map_or(0, |c| c.span().start);
+            let input = piped.take().map(|piped| redir::here_file(&piped.into_text()));
+            let input = input.transpose().map_err(|err| {
+                report(src, offset, format_args!("pipe: {}", sys::error_text(&err)));
+                Flow::Fatal(2)
+            })?;
+            if end == count {
+                run_children(sh, src, part, input, &mut failed)?
+            } else {
+                // shortcut: these commands are no job, and all of their output is read first.
+                // Stream them when a data command can work on part of its input.
+                let (text, code) = subst::capture(sh, src, offset, |sh| {
+                    // With more commands, this process waits for all of them: their statuses.
+                    sh.exec_last = part.len() == 1;
+                    run_children(sh, src, part, input, &mut None)
+                })?;
+                if sys::is_pending(sys::SIGINT) {
+                    return Ok(code);
+                }
+                piped = Some(Piped::Text(text));
+                code
+            }
+        };
+        if code != 0 || !pipefail {
+            let at = failed.and_then(|failed| part.iter().position(|c| std::ptr::eq(c, failed)));
+            let at = at.map_or(end - 1, |at| start + at);
+            (status, *source) = (code, pipeline.commands.get(at));
+        }
+        start = end;
+    }
+    Ok(status)
+}
+
+/// Runs the data command `argv` of the stage that the shell is in. It writes its result when no
+/// stage follows or its standard output is redirected; else the result goes to the next stage.
+pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]) -> u8 {
+    let Some(stage) = &mut sh.stage else { return 2 };
+    let writes = stage.last || sh.stdout_moved;
+    let terminal = writes && sys::is_tty(1);
+    let failed = |err: io::Error| {
+        let name = String::from_utf8_lossy(&argv.join(&b' ')).into_owned();
+        format!("{name}: {}", sys::error_text(&err))
+    };
+    let input = stage.input.take().map_or_else(
+        || {
+            let mut text = Vec::new();
+            io::stdin().read_to_end(&mut text).map(|_| Piped::Text(text)).map_err(failed)
+        },
+        Ok,
+    );
+    let done = input.and_then(|input| apply(argv, input, terminal)).and_then(|result| {
+        if !writes {
+            stage.output = result;
+            return Ok(());
+        }
+        let text = match result {
+            Piped::Values(value) if terminal => {
+                table(&value, size_of(io::stdout().as_fd()).0).into_bytes()
+            }
+            other @ (Piped::Text(_) | Piped::Values(_)) => other.into_text(),
+        };
+        sys::write_stdout(&text).map_err(failed)
+    });
+    done.map_or_else(
+        |message| {
+            report(src, offset, message);
+            1
+        },
+        |()| 0,
+    )
+}
+
+/// The result of the data command `argv` for `input`, or the message of its error.
+fn apply(argv: &[Vec<u8>], input: Piped, terminal: bool) -> Result<Piped, String> {
+    let words: Vec<_> = argv.iter().map(|word| String::from_utf8_lossy(word)).collect();
+    let words: Vec<&str> = words.iter().map(AsRef::as_ref).collect();
+    let done = match words.as_slice() {
+        ["from", "json"] => serde_json::from_slice(&input.into_text())
+            .map(Piped::Values)
+            .map_err(|err| err.to_string()),
+        ["from", "jsonl"] => from_lines(&input.into_text()).map(Piped::Values),
+        ["to", format @ ("json" | "jsonl")] => match input {
+            Piped::Text(_) => Err("the input is not data; read it with `from` first".to_owned()),
+            Piped::Values(value) if *format == "jsonl" => Ok(Piped::Text(lines(&value))),
+            Piped::Values(value) if terminal => {
+                Ok(Piped::Text(format!("{value:#}\n").into_bytes()))
+            }
+            Piped::Values(value) => Ok(Piped::Text(format!("{value}\n").into_bytes())),
+        },
+        [_, _] => Err("unknown format; use json or jsonl".to_owned()),
+        _ => {
+            let name = words.first().copied().unwrap_or_default();
+            return Err(format!("{name}: needs one format: json or jsonl"));
+        }
+    };
+    done.map_err(|message| format!("{}: {message}", words.join(" ")))
+}
+
+/// One value for each line of `text` that is not blank.
+fn from_lines(text: &[u8]) -> Result<Value, String> {
+    let lines = text.split(|&b| b == b'\n').enumerate();
+    let values = lines.filter(|(_, line)| !line.trim_ascii().is_empty()).map(|(index, line)| {
+        serde_json::from_slice(line).map_err(|err| {
+            // The line of the error is always 1: the line of the input replaces it.
+            let message = err.to_string().replace(" at line 1 ", " at ");
+            format!("line {}: {message}", index + 1)
+        })
+    });
+    values.collect::<Result<_, _>>().map(Value::Array)
+}
+
+/// The rows of `value`: the elements of an array, else the value.
+fn rows(value: &Value) -> &[Value] {
+    value.as_array().map_or(std::slice::from_ref(value), Vec::as_slice)
+}
+
+/// `value` as JSON lines.
+fn lines(value: &Value) -> Vec<u8> {
+    let mut out = Vec::new();
+    for row in rows(value) {
+        // A write to a vector does not fail.
+        drop(writeln!(out, "{row}"));
+    }
+    out
+}
+
+/// The table of `value`, cut to `width` columns: a column for each key in the order of its first
+/// appearance, and the column `value` for what is not an object.
+fn table(value: &Value, width: usize) -> String {
+    let rows = rows(value);
+    // `None` is the column of the values that are not objects.
+    let mut columns = Vec::new();
+    let mut seen = HashSet::new();
+    for row in rows {
+        let keys = row.as_object().into_iter().flat_map(|object| object.keys());
+        let keys = keys.map(|key| Some(key.as_str())).chain((!row.is_object()).then_some(None));
+        columns.extend(keys.filter(|&key| seen.insert(key)));
+    }
+    if rows.is_empty() {
+        return String::new();
+    }
+    // Each column takes two or more: the others can not show, and their cells would fill the
+    // memory when each row has keys of its own.
+    columns.truncate(width / 2 + 1);
+    let header = columns.iter().map(|key| shown(key.unwrap_or("value"))).collect();
+    let body = rows.iter().map(|row| {
+        let cell = |key: Option<&str>| match key {
+            Some(key) => row.get(key),
+            None => (!row.is_object()).then_some(row),
+        };
+        let text = |found: &Value| found.as_str().map_or_else(|| shown(&found.to_string()), shown);
+        columns.iter().map(|&key| cell(key).map_or_else(String::new, text)).collect()
+    });
+    let cells: Vec<Vec<String>> = std::iter::once(header).chain(body).collect();
+    let mut widths = vec![0; columns.len()];
+    for row in &cells {
+        for (widest, cell) in widths.iter_mut().zip(row) {
+            *widest = text_width(cell).max(*widest).min(width);
+        }
+    }
+    let mut out = String::new();
+    let mut line = String::new();
+    for row in &cells {
+        line.clear();
+        for (index, (cell, &widest)) in row.iter().zip(&widths).enumerate() {
+            line.push_str(if index == 0 { "" } else { "  " });
+            line.push_str(cell);
+            line.extend(std::iter::repeat_n(' ', widest.saturating_sub(text_width(cell))));
+        }
+        let _columns = push_fit(&mut out, &line, width);
+        out.truncate(out.trim_end_matches(' ').len());
+        out.push('\n');
+    }
+    out
+}
+
+/// `text` with its control characters as escapes, so that data can not drive the terminal.
+fn shown(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if c.is_control() {
+            out.extend(c.escape_default());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}

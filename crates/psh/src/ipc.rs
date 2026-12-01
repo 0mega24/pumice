@@ -336,11 +336,11 @@ fn answer(sh: &mut Shell, stream: &Rc<UnixStream>, line: &[u8]) -> (Option<Value
     }
     let job = jobs::running(sh).map(str::to_owned);
     let state = json!({
-        "pid": sh.pid,
-        "tty": sys::tty_name(),
         "cwd": String::from_utf8_lossy(&sh.cwd),
         "job": job,
+        "pid": sh.pid,
         "status": sh.status,
+        "tty": sys::tty_name(),
     });
     (Some(json!({"id": id, "ok": state})), true)
 }
@@ -399,7 +399,7 @@ fn run(sh: &mut Shell, request: &Value) -> Outcome<()> {
 }
 
 fn failure(id: &Value, error: &str) -> Value {
-    json!({"id": id, "ok": false, "error": error})
+    json!({"error": error, "id": id, "ok": false})
 }
 
 /// `psh --ctl`: sends one request to the shells of the user (0044). Gives the exit status.
@@ -418,10 +418,10 @@ pub(crate) fn ctl(args: &[OsString]) -> u8 {
         ["query"] => ("query", Value::Null),
         ["reload", what @ ("lua" | "rc" | "all")] => ("reload", json!({"what": what})),
         ["set", scope @ ("var" | "env"), name, value] => {
-            ("set", json!({"scope": scope, "name": name, "value": value}))
+            ("set", json!({"name": name, "scope": scope, "value": value}))
         }
         ["event", name, ref data @ ..] if data.len() <= 1 => {
-            ("event", json!({"name": name, "data": data.first()}))
+            ("event", json!({"data": data.first(), "name": name}))
         }
         _ => return usage(format_args!("{USAGE}")),
     };
@@ -434,11 +434,11 @@ pub(crate) fn ctl(args: &[OsString]) -> u8 {
         let pids = pids.join(" ");
         return usage(format_args!("--ctl: more than one shell: {pids}; use --pid or --all"));
     }
-    let request = json!({"id": 1, "op": op, "args": fields});
+    let request = json!({"args": fields, "id": 1, "op": op});
     let mut status = 0;
     for (shell, path) in shells {
         let mut reply = ask(path, request.clone()).unwrap_or_else(|why| {
-            let failed = [("id", json!(1)), ("ok", json!(false)), ("error", json!(why))];
+            let failed = [("error", json!(why)), ("id", json!(1)), ("ok", json!(false))];
             failed.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
         });
         if reply.get("ok").is_none_or(|ok| *ok == false) {

@@ -19,7 +19,7 @@ use crate::expand::expand_single;
 use crate::field::Field;
 use crate::prompt::Commands;
 use crate::script::run_text;
-use crate::shell::{Flow, Shell, report};
+use crate::shell::{Exec, Flow, Shell, report};
 use crate::sys::{self, Group, Waited};
 use crate::{policy, redir};
 
@@ -55,9 +55,25 @@ pub(crate) fn output(
         bytes.truncate(bytes.iter().rposition(|&b| b != b'\n').map_or(0, |last| last + 1));
         return Ok(bytes);
     }
+    let (mut bytes, status) = capture(sh, src, offset, |sh| {
+        substituted(sh, src, offset, (program, again, name.as_deref()))
+    })?;
+    sh.subst_status = status;
+    let end = bytes.iter().rposition(|&b| b != b'\n').map_or(0, |last| last + 1);
+    bytes.truncate(end);
+    Ok(bytes)
+}
+
+/// Runs `body` in a child with its standard output on a pipe. Gives all of that output, and the
+/// status of the child.
+pub(crate) fn capture(
+    sh: &mut Shell,
+    src: &str,
+    offset: usize,
+    body: impl FnOnce(&mut Shell) -> Exec,
+) -> Result<(Vec<u8>, u8), Flow> {
     let (read, write) = sys::pipe().or_else(|err| fail(src, offset, "pipe", &err))?;
-    let started =
-        start(sh, src, offset, (program, again, name.as_deref()), (write, 1), read.as_raw_fd());
+    let started = start(sh, src, offset, (write, 1), read.as_raw_fd(), body);
     let child = started.or_else(|err| fail(src, offset, "fork", &err))?;
     // The parent reads to the end before it waits: a child that fills the pipe would block.
     let mut bytes = Vec::new();
@@ -66,10 +82,7 @@ pub(crate) fn output(
     drop(output);
     let status = sys::wait(&child).or_else(|err| fail(src, offset, "wait", &err))?;
     read_result.or_else(|err| fail(src, offset, "read", &err))?;
-    sh.subst_status = status;
-    let end = bytes.iter().rposition(|&b| b != b'\n').map_or(0, |last| last + 1);
-    bytes.truncate(end);
-    Ok(bytes)
+    Ok((bytes, status))
 }
 
 /// The output of a command substitution. In a hook it ends with the time of the hook, and while it
@@ -136,15 +149,15 @@ fn copy_file(src: &str, offset: usize, name: &[u8]) -> u8 {
     )
 }
 
-/// Starts `program` in a child, as [`output`] does. The child has the pipe end `end` at the number
-/// `target`, and closes the other end `other`.
+/// Runs `body` in a child that has the pipe end `end` at the number `target`, and that closes the
+/// other end `other`.
 fn start(
     sh: &mut Shell,
     src: &str,
     offset: usize,
-    (program, again, file): (&Program, Option<&str>, Option<&[u8]>),
     (end, target): (OwnedFd, RawFd),
     other: RawFd,
+    body: impl FnOnce(&mut Shell) -> Exec,
 ) -> io::Result<sys::Child> {
     sys::spawn(None, || {
         sys::close(other);
@@ -152,18 +165,27 @@ fn start(
             report(src, offset, format_args!("pipe: {}", sys::error_text(&err)));
             return 2;
         }
-        trap::in_child(sh, |sh| {
-            if let Some(text) = again {
-                return run_text(sh, text.to_owned());
-            }
-            if let Some(name) = file {
-                return Ok(copy_file(src, offset, name));
-            }
-            // One simple command is replaced by its program, so that its `$PPID` is the shell.
-            sh.exec_last = matches!(program.commands.as_slice(), [list] if is_lone_list(list));
-            program.commands.iter().try_fold(0, |_, list| run_list(sh, src, list))
-        })
+        trap::in_child(sh, body)
     })
+}
+
+/// What the child of a substitution runs: the text `again`, the copy of the file `file`, or
+/// `program`.
+fn substituted(
+    sh: &mut Shell,
+    src: &str,
+    offset: usize,
+    (program, again, file): (&Program, Option<&str>, Option<&[u8]>),
+) -> Exec {
+    if let Some(text) = again {
+        return run_text(sh, text.to_owned());
+    }
+    if let Some(name) = file {
+        return Ok(copy_file(src, offset, name));
+    }
+    // One simple command is replaced by its program, so that its `$PPID` is the shell.
+    sh.exec_last = matches!(program.commands.as_slice(), [list] if is_lone_list(list));
+    program.commands.iter().try_fold(0, |_, list| run_list(sh, src, list))
 }
 
 /// Starts `program` in a child and gives the name of a pipe from it (`Input`) or to it. The shell
@@ -187,7 +209,9 @@ pub(crate) fn process(
     let started = redir::copy_above(own.as_raw_fd(), &sh.redirect_fds).and_then(|copy| {
         drop(own);
         let fd = copy.as_raw_fd();
-        let child = start(sh, src, offset, (program.0, program.1, None), end, fd)?;
+        let child = start(sh, src, offset, end, fd, |sh| {
+            substituted(sh, src, offset, (program.0, program.1, None))
+        })?;
         sh.process_pids.push(child.id());
         // Not close-on-exec, so that the command can open the name.
         sys::move_fd(copy, fd)?;

@@ -20,5 +20,8 @@ toml = { version = "1.2.3", default-features = false, features = ["parse", "std"
 landlock = "0.4.8"
 seccompiler = "0.5.0"
 
+[features]
+data = ["serde_json/preserve_order"]
+
 [lints]
 workspace = true

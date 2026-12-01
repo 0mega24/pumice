@@ -149,13 +149,19 @@ pub(crate) fn take_resize() -> bool {
 /// The columns and the rows of the terminal; 80 and 24 when they are not known.
 #[must_use]
 pub fn size() -> (usize, usize) {
+    size_of(io::stdin().as_fd())
+}
+
+/// [`size`] of the terminal `terminal`.
+#[must_use]
+pub fn size_of(terminal: BorrowedFd<'_>) -> (usize, usize) {
     use std::os::fd::AsRawFd;
 
     let mut size = nix::libc::winsize { ws_row: 0, ws_col: 0, ws_xpixel: 0, ws_ypixel: 0 };
     #[expect(unsafe_code, reason = "ioctl has no safe wrapper")]
     // SAFETY: TIOCGWINSZ writes one `winsize` through a valid pointer.
     let status =
-        unsafe { nix::libc::ioctl(io::stdin().as_raw_fd(), nix::libc::TIOCGWINSZ, &mut size) };
+        unsafe { nix::libc::ioctl(terminal.as_raw_fd(), nix::libc::TIOCGWINSZ, &mut size) };
     let known = |n: u16, other| if status == -1 || n == 0 { other } else { usize::from(n) };
     (known(size.ws_col, 80), known(size.ws_row, 24))
 }

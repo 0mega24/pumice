@@ -32,6 +32,7 @@ pub(crate) enum Op {
     AmpDGreat,
     LessGreat,
     Clobber,
+    PipeData,
     Pipe,
     Amp,
     Semi,
@@ -42,7 +43,7 @@ pub(crate) enum Op {
 }
 
 /// Longest operators first, so that the first match is the longest one (XCU 2.3 rule 2).
-const OPERATORS: [(&str, Op); 22] = [
+const OPERATORS: [(&str, Op); 23] = [
     ("<<-", Op::DLessDash),
     ("<<<", Op::TLess),
     (";;&", Op::DSemiAnd),
@@ -58,6 +59,7 @@ const OPERATORS: [(&str, Op); 22] = [
     (">&", Op::GreatAnd),
     ("<>", Op::LessGreat),
     (">|", Op::Clobber),
+    ("|>", Op::PipeData),
     ("|", Op::Pipe),
     ("&", Op::Amp),
     (";", Op::Semi),
@@ -293,10 +295,12 @@ impl<'a> Parser<'a> {
         // Compared character by character: a `memcmp` call for each operator costs more.
         let found = OPERATORS.iter().find(|(text, _)| text.chars().zip(ahead).all(|(a, b)| a == b));
         let found = found.map(|&(_, op)| op);
-        // `&>` is POSIX `&` and then `>` (0035); `;;&` is `;;` and then `&` (0037).
+        // `&>` is POSIX `&` and then `>` (0035); `;;&` is `;;` and then `&` (0037); `|>` is `|`
+        // and then `>` (0047).
         match found {
             Some(Op::AmpGreat | Op::AmpDGreat) if self.posix => Some(Op::Amp),
             Some(Op::DSemiAnd) if self.posix => Some(Op::DSemi),
+            Some(Op::PipeData) if self.posix => Some(Op::Pipe),
             other => other,
         }
     }

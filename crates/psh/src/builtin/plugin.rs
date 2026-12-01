@@ -204,14 +204,17 @@ fn change_lock(sh: &Shell, change: impl FnOnce(&mut Lock)) -> Result<(), String>
     let mut lock = lock(sh)?;
     change(&mut lock);
     let entry = |(name, (url, commit, tag))| {
-        let mut entry = json!({ "url": url, "commit": commit });
-        if let (Some(tag), Some(fields)) = (tag, entry.as_object_mut()) {
-            drop(fields.insert("tag".to_owned(), Value::String(tag)));
+        let mut entry = json!({ "commit": commit });
+        if let Some(fields) = entry.as_object_mut() {
+            if let Some(tag) = tag {
+                drop(fields.insert("tag".to_owned(), Value::String(tag)));
+            }
+            drop(fields.insert("url".to_owned(), Value::String(url)));
         }
         (name, entry)
     };
     let plugins: serde_json::Map<_, _> = lock.into_iter().map(entry).collect();
-    let text = format!("{:#}\n", json!({ "version": 1, "plugins": plugins }));
+    let text = format!("{:#}\n", json!({ "plugins": plugins, "version": 1 }));
     let dir = config(sh)?;
     fs::create_dir_all(&dir).map_err(|err| at(&dir, &err))?;
     // A lock file that is a link into another folder stays one.

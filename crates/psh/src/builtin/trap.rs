@@ -177,6 +177,11 @@ pub(crate) fn in_child(sh: &mut Shell, body: impl FnOnce(&mut Shell) -> Exec) ->
     sh.job_control = false;
     sh.terminal = None;
     sh.trap_status = None;
+    // A command of a child is no data command of the stage that expands it.
+    #[cfg(feature = "data")]
+    {
+        sh.stage = None;
+    }
     let result = body(sh);
     exit(sh, result)
 }

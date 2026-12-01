@@ -14,7 +14,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use psh_syntax::{
     AndOr, AndOrOp, ArithmeticFor, Assignment, AssignmentValue, CaseClause, CaseTerminator,
-    Command, CompoundCommand, CompoundKind, ForClause, IfClause, List, LoopClause, Pipeline,
+    Command, CompoundCommand, CompoundKind, ForClause, IfClause, Join, List, LoopClause, Pipeline,
     Redirect, SimpleCommand, SimpleItem, Word, WordPart,
 };
 use serde_json::json;
@@ -23,6 +23,8 @@ use crate::arith::Number;
 use crate::array::Item;
 use crate::builtin::test::conditional;
 use crate::builtin::{Builtin, jobs, trap};
+#[cfg(feature = "data")]
+use crate::data;
 use crate::expand::{Mode, expand, expand_assignment, expand_body, expand_single};
 use crate::field::Field;
 use crate::pattern::Pattern;
@@ -181,7 +183,15 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> E
     let result = with_errexit_ignored(sh, ignored, |sh| match pipeline.commands.as_slice() {
         [command] => run_command(sh, src, command),
         _ if policy::pipeline(sh, src, pipeline.span) => Ok(1),
-        commands => run_children(sh, src, commands, &mut source),
+        #[cfg(feature = "data")]
+        _ if pipeline.joins.contains(&Join::Data) => data::run(sh, src, pipeline, &mut source),
+        #[cfg(not(feature = "data"))]
+        _ if pipeline.joins.contains(&Join::Data) => {
+            let message = "structured pipelines need a psh built with data";
+            report(src, pipeline.span.start, message);
+            Ok(2)
+        }
+        commands => run_children(sh, src, commands, None, &mut source),
     });
     // The names of process substitutions end with their command.
     sh.process_fds.drain(outer..).for_each(sys::close);
@@ -218,15 +228,17 @@ fn errexit(sh: &Shell, src: &str, command: Option<&Command>, lone: bool, status:
     Ok(status)
 }
 
-/// Runs each command in a child, the output of each one connected to the input of the next.
+/// Runs each command in a child, the output of each one connected to the input of the next. The
+/// first one reads `input`, when there is one.
 /// Gives the status of the last one, or 2 when a pipe or a child could not be made. The shell runs
 /// the last command itself when it is a child that has only this pipeline to run (`exec_last`),
 /// and with `lastpipe` and no job control. With `lastpipe`, an `exit`, a `return`, an error or a
 /// `set -e` failure of that command does not wait for the others, as in bash.
-fn run_children<'a>(
+pub(crate) fn run_children<'a>(
     sh: &mut Shell,
     src: &str,
     commands: &'a [Command],
+    mut input: Option<OwnedFd>,
     source: &mut Option<&'a Command>,
 ) -> Exec {
     let own_last = std::mem::take(&mut sh.exec_last);
@@ -235,7 +247,6 @@ fn run_children<'a>(
     let pipefail = sh.options.pipefail;
     let mut own_result = None;
     let mut children = Vec::new();
-    let mut input: Option<OwnedFd> = None;
     let mut failed = false;
     for (index, command) in commands.iter().enumerate() {
         let (next_input, output) = if index + 1 < commands.len() {
@@ -328,7 +339,7 @@ fn run_children<'a>(
     Ok(if failed { 2 } else { status })
 }
 
-fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
+pub(crate) fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec {
     let result = match command {
         Command::Simple(simple) => run_simple(sh, src, simple),
         Command::Compound(compound) => run_compound(sh, src, compound),
@@ -757,6 +768,19 @@ fn run_nameless(
     Ok(if redirect_status == 0 { status } else { redirect_status })
 }
 
+/// Appends the fields of the operand `word` to `argv`.
+pub(crate) fn push_words(
+    sh: &mut Shell,
+    src: &str,
+    word: &Word,
+    argv: &mut Vec<Vec<u8>>,
+) -> Result<(), Flow> {
+    for one in brace::words(sh, src, word)?.iter() {
+        argv.extend(operand_fields(sh, src, one, argv)?);
+    }
+    Ok(())
+}
+
 /// Runs a simple command (XCU 2.9.1).
 fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     let last = std::mem::take(&mut sh.exec_last);
@@ -776,11 +800,7 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     let mut redirects = Vec::new();
     for item in &simple.items {
         match item {
-            SimpleItem::Word(word) => {
-                for one in brace::words(sh, src, word)?.iter() {
-                    argv.extend(operand_fields(sh, src, one, &argv)?);
-                }
-            }
+            SimpleItem::Word(word) => push_words(sh, src, word, &mut argv)?,
             SimpleItem::Assignment(assignment) if argv.is_empty() => assignments.push(assignment),
             SimpleItem::Assignment(assignment) => {
                 let name = assignment.name.as_bytes();
@@ -881,6 +901,9 @@ fn run_named(
         });
     }
     let function = sh.functions.get(name).map(Rc::clone);
+    // A data command comes before a function.
+    #[cfg(feature = "data")]
+    let function = function.filter(|_| builtin != Some(Builtin::Data));
     let lua_command = function.is_none() && builtin.is_none() && sh.commands.contains(name);
     if function.is_some() || lua_command || builtin.is_some() {
         // The redirections happen before the assignments of a function or built-in.
@@ -1100,8 +1123,8 @@ fn end_line(src: &str, offset: usize, status: Option<u8>) -> bool {
     }
     let dur = status.map_or(0, |_| line.clock.elapsed().as_millis());
     let Line { argv, cwd, start, .. } = line;
-    let json = json!({"type": "cmd", "argv": argv, "cwd": cwd, "start": start, "dur_ms": dur,
-        "status": status.unwrap_or(0)});
+    let json = json!({"argv": argv, "cwd": cwd, "dur_ms": dur, "start": start,
+        "status": status.unwrap_or(0), "type": "cmd"});
     // One write, so that the lines of the commands of a pipeline do not mix. A reader that is
     // gone must not end the shell.
     let text = format!("{json}\n");

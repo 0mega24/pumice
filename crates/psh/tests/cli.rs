@@ -70,6 +70,25 @@ fn invocation() {
         (&["--agent", "-i", "-c", ":"], b"", "", 2, AGENT_TTY),
         (&["--env", "A", "-c", ":"], b"", "", 2, "psh: --env: needs --clean-env\n"),
         (&["--clean-env", "--env"], b"", "", 2, "psh: --env: needs a name\n"),
+        #[cfg(not(feature = "data"))]
+        (
+            &["-c", "echo a |> /dev/null; echo $?"],
+            b"",
+            "2\n",
+            0,
+            "psh: line 1: structured pipelines need a psh built with data\n",
+        ),
+        (
+            &[
+                "--posix",
+                "-c",
+                "cd \"$(mktemp -d)\" && echo a |> b && echo * && rm b && rmdir \"$PWD\"",
+            ],
+            b"",
+            "b\n",
+            0,
+            "",
+        ),
     ];
     for &(args, input, want_out, want_status, want_err) in cases {
         let out = psh_stdin(args, input);

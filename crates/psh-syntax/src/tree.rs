@@ -44,7 +44,7 @@ pub enum AndOrOp {
     Or,
 }
 
-/// Commands joined by `|`, with an optional `!` before them.
+/// Commands joined by `|` or `|>`, with an optional `!` before them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pipeline {
     /// From `!` or the first command to the end of the last command.
@@ -55,6 +55,19 @@ pub struct Pipeline {
 
     /// The commands, at least one.
     pub commands: Vec<Command>,
+
+    /// The operator after each command but the last one.
+    pub joins: Vec<Join>,
+}
+
+/// The operator between two commands of a [`Pipeline`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Join {
+    /// `|`
+    Pipe,
+
+    /// `|>`, which is not an operator in posix mode.
+    Data,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

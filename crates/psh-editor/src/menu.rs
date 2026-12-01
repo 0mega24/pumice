@@ -98,7 +98,8 @@ impl Menu {
 }
 
 /// The columns of `text`; a control character has none and is not shown.
-fn text_width(text: &str) -> usize {
+#[must_use]
+pub fn text_width(text: &str) -> usize {
     text.chars().map(char_width).sum()
 }
 
@@ -123,7 +124,7 @@ fn push_typed(row: &mut String, text: &str, typed: &str, (split, width): (bool, 
 }
 
 /// Appends what fits of `text` in `width` columns. Gives the columns that it takes.
-fn push_fit(row: &mut String, text: &str, width: usize) -> usize {
+pub fn push_fit(row: &mut String, text: &str, width: usize) -> usize {
     let mut used = 0;
     for c in text.chars().filter(|c| c.width().is_some()) {
         if used + char_width(c) > width {
