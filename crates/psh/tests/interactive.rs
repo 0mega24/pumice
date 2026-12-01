@@ -14,7 +14,9 @@ use common::{PSH, Pty, TempDir, check_rows, run_in, run_with, stderr, stdout};
 
 /// The text of `$HOME/env` (no file when empty); the steps, each the keys to type and a text
 /// that the terminal then shows; the exit status after Ctrl-D at the next prompt.
-type Row = (&'static str, &'static [(&'static str, &'static str)], i32);
+type Row = (&'static str, Steps, i32);
+
+type Steps = &'static [(&'static str, &'static str)];
 
 const ROWS: &[Row] = &[
     // A non-root user gets the default prompt; a line runs and the next prompt follows.
@@ -1763,13 +1765,6 @@ const ASYNC_ROWS: &[Row] = &[
         ],
         0,
     ),
-    // A command that is ended at once, as it starts, still ends.
-    (
-        "psh.hook('cd', function() for _ = 1, 20 do\n\
-         psh.async({'sh', '-c', 'sleep 0.2; echo . >>ran'}, function() end) end end)",
-        &[("", "$ "), ("cd .\r", "$ "), ("echo $(wc -l <ran)x\r", "\r\n1x\r\n")],
-        0,
-    ),
     (
         on_cd!("exec sleep 5", "psh.var.R = 'no'"),
         &[
@@ -1829,6 +1824,9 @@ const ASYNC_ROWS: &[Row] = &[
     ),
 ];
 
+/// The process whose ID is in `p` is gone.
+const GONE: (&str, &str) = ("sleep 0.2; kill -s 0 $(cat p) || echo $((1+1))gone\r", "2gone");
+
 /// The rows of the time limit of hooks (0046); each takes 1 s or more.
 const LIMIT_ROWS: &[Row] = &[
     // The limit stops Lua code, and shell code and programs of `psh.run`. A trap of INT does not run.
@@ -1862,23 +1860,16 @@ const LIMIT_ROWS: &[Row] = &[
     // The stop reaches what a command substitution starts, and a program that stopped itself.
     (
         stuck!("", "psh.run([[x=$(sh -c 'echo $$ >p; exec sleep 30'; :)]])"),
-        &[
-            ("", "$ "),
-            ("cd .; echo r$R.\r", "took over 1 s: stopped"),
-            ("", "r.\r\n"),
-            ("sleep 0.2; kill -s 0 $(cat p) || echo $((1+1))gone\r", "2gone"),
-        ],
+        &[("", "$ "), ("cd .; echo r$R.\r", "took over 1 s: stopped"), ("", "r.\r\n"), GONE],
         0,
     ),
     (stuck!("psh.run('set +m')", "psh.run([[sh -c 'kill -s STOP $$; sleep 30']])"), STOPPED, 0),
-    // The built-ins that wait, a call of a helper, and an output that a process outside the group
-    // holds.
+    // The built-ins that wait, a call of a helper and the output of a completion.
     (stuck!("", "psh.run('read x </dev/tty')"), STOPPED, 0),
     (stuck!("", "psh.run('sleep 30 & wait')"), STOPPED, 0),
     (stuck!("", "psh.spawn({'sleep', '30'}):call('m')"), STOPPED, 0),
     ("psh.hook('cd', function() psh.args.from('sleep 30')() end)", STOPPED, 0),
-    // A process outside of the group holds the pipe of a substitution: the wait for it ends too,
-    // 1 s after the time of the hook.
+    // A process outside the group holds the pipe: the read ends 1 s after the time of the hook.
     (
         "psh.hook('cd', function() psh.run([[x=$($PSH -c 'set -m; { sleep 0.7; echo mid >/dev/tty; sleep 1; echo late >/dev/tty; sleep 3; } & :')]]) end)",
         &[("", "$ "), ("cd .\r", "mid"), ("", "late"), ("", "took over 1 s: stopped")],
@@ -1888,6 +1879,26 @@ const LIMIT_ROWS: &[Row] = &[
     (
         stuck!("psh.run('set +m')", "psh.run([[sh -c 'echo up >/dev/tty; exec sleep 30']])"),
         &[("", "$ "), ("cd .\r", "up"), ("\x03", "interrupted"), ("echo r$R.\r", "r.\r\n")],
+        0,
+    ),
+    // The whole group gets `SIGINT` at the end of the time, and a moment before `SIGKILL`.
+    (
+        "io.open('t', 'w'):write(\"trap 'sleep 0.2; echo cleaned >/dev/tty; exit' INT; sleep 30\"):close()\n\
+         psh.hook('cd', function() psh.run([[sh -c 'sh t; :']]) end)",
+        &[("", "$ "), ("cd .\r", "cleaned")],
+        0,
+    ),
+    // `SIGKILL` reaches the whole group.
+    (
+        "io.open('k', 'w'):write('echo $$ >p; exec sleep 30'):close()\n\
+         psh.hook('cd', function() psh.run([[sh -c \"trap '' INT; sh k; :\"]]) end)",
+        &[("", "$ "), ("cd .\r", "took over 1 s: stopped"), GONE],
+        0,
+    ),
+    // The trap of `CHLD` of the shell stays after a wait in a hook.
+    (
+        "psh.run([[trap 'echo $((1+1))chld >/dev/tty' CHLD]]) psh.hook('cd', function() psh.run('sleep 0.1') end)",
+        &[("", "$ "), ("cd .\r", "$ "), ("sleep 0.01\r", "2chld")],
         0,
     ),
     // A script with no `#!` that replaces the shell has no limit.
@@ -1908,12 +1919,32 @@ fn async_rows() {
     run_lua_rows(ASYNC_ROWS);
 }
 
+/// Races: the place where psh pauses so that one happens, the config and the steps.
+const PAUSE_ROWS: &[(&str, &str, Steps)] = &[
+    // A command that is ended as it starts, before it has its own signal actions, still ends.
+    (
+        "fork",
+        "psh.hook('cd', function() for _ = 1, 2 do\n\
+         psh.async({'sh', '-c', 'sleep 0.2; echo . >>ran'}, function() end) end end)",
+        &[("", "$ "), ("cd .\r", "$ "), ("sleep 0.3; echo $(wc -l <ran)x\r", "\r\n1x\r\n")],
+    ),
+    // A program that ends just before the wait for it sleeps ends that sleep.
+    (
+        "wait",
+        "psh.hook('cd', function() psh.run('sleep 0.05; echo $((1+1))ran >/dev/tty') end)",
+        &[("", "$ "), ("cd .\r", "2ran")],
+    ),
+];
+
 /// The rows run at the same time: one after the other, they pass the time limit of a test.
 #[test]
 fn hook_limit_rows() {
     std::thread::scope(|scope| {
         for row in LIMIT_ROWS {
             scope.spawn(|| run_lua_rows(std::slice::from_ref(row)));
+        }
+        for &(place, config, steps) in PAUSE_ROWS {
+            scope.spawn(move || run_lua_row((config, steps, 0), &[("PSH_TEST_PAUSE", place)]));
         }
     });
 }
@@ -2766,18 +2797,22 @@ fn spawn_helpers_end_with_the_shell() {
 }
 
 fn run_lua_rows(rows: &[Row]) {
-    for &(config, steps, want_status) in rows {
-        eprintln!("row: {config:?} {steps:?}");
-        let dir = TempDir::new();
-        if !config.is_empty() {
-            config_lua(&dir, "config", config);
-        }
-        let mut pty = Pty::start(&dir);
-        for &(keys, want) in steps {
-            type_(&mut pty, keys, want);
-        }
-        assert_eq!(pty.finish(), want_status, "status of {config:?} {steps:?}");
+    for &row in rows {
+        run_lua_row(row, &[]);
     }
+}
+
+fn run_lua_row((config, steps, want_status): Row, envs: &[(&str, &str)]) {
+    eprintln!("row: {config:?} {steps:?}");
+    let dir = TempDir::new();
+    if !config.is_empty() {
+        config_lua(&dir, "config", config);
+    }
+    let mut pty = Pty::start_as(&dir, PSH, envs);
+    for &(keys, want) in steps {
+        type_(&mut pty, keys, want);
+    }
+    assert_eq!(pty.finish(), want_status, "status of {config:?} {steps:?}");
 }
 
 /// 0003: only an interactive shell loads `config.lua`, after `~/.profile` and before the rest.

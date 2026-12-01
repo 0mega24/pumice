@@ -224,15 +224,17 @@ fn stop(group: i32, end: Instant) -> Instant {
     let (now, last) = (Instant::now(), end + GRACE);
     if now >= last {
         drop(kill(-group, SIGKILL));
-        return now + GRACE;
+        // Later than now, so that the wait does not become a loop.
+        return now.checked_add(GRACE).unwrap_or(last);
     }
-    if now >= end || is_pending(SIGINT) {
+    let over = now >= end;
+    if over || is_pending(SIGINT) {
         // A process that stopped gets the signal only after `SIGCONT`.
         for number in [SIGINT, SIGCONT] {
             drop(kill(-group, number));
         }
     }
-    if now < end { end } else { last }
+    if over { last } else { end }
 }
 
 /// When a wait must look again: for the hook that runs, which stops `group`, or at `until`.
@@ -250,8 +252,8 @@ fn doze(end: Option<Instant>, input: Option<BorrowedFd<'_>>) -> bool {
     let mut fds: Vec<_> =
         input.into_iter().chain(wake).map(|fd| PollFd::new(fd, PollFlags::POLLIN)).collect();
     // Rounded up, so that the last part of a millisecond is not a busy loop.
-    let left = left + Duration::from_millis(1);
-    let _ = poll(&mut fds, PollTimeout::try_from(left).unwrap_or(PollTimeout::MAX));
+    let millis = left.as_micros().div_ceil(1000);
+    let _ = poll(&mut fds, PollTimeout::try_from(millis).unwrap_or(PollTimeout::MAX));
     let first = fds.first().and_then(PollFd::revents);
     input.is_some() && first.is_some_and(|ready| !ready.is_empty())
 }
@@ -300,6 +302,7 @@ pub(crate) fn await_pid(
         // Emptied before the look: a signal that comes after it ends the sleep.
         psh_editor::drain();
         let waited = wait_pid(pid, false, stops);
+        crate::shell::pause("wait");
         if waited == Waited::Running {
             doze(due(group, until), None);
         } else if pending_signal().is_some() {
@@ -554,6 +557,7 @@ pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Resu
         }
         ForkResult::Child => {
             set_deadline(None);
+            crate::shell::pause("fork");
             if let Some(group) = group {
                 let _ = setpgid(Pid::from_raw(0), Pid::from_raw(group.id));
                 if let Some(fd) = group.tty {
