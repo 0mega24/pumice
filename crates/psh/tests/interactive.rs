@@ -3131,6 +3131,10 @@ const ASSIST_ROWS: &[(&str, &str)] = &[
     // Alt-F takes one word of the suggestion.
     ("echo suggested\r", "suggested\r\n"),
     ("echo s\x1bf\r", "\x1b]133;C\x07suggested\r\n"),
+    // Enter and Ctrl-C redraw the line without the suggestion, so the scrollback keeps what ran.
+    ("echo sug\r", "sug\r\x1b[10C\r\n\x1b]133;C\x07sug\r\n"),
+    ("echo sug", "\x1b[2mgested"),
+    ("\x03", "sug\r\x1b[10C^C\r\n"),
     // Tab: a command, a folder, a file in a folder, a variable.
     ("is-inter\t", "is-interactive"),
     ("\x15ls do\t", "\x1b[0m docs/"),

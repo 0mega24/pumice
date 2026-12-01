@@ -133,12 +133,15 @@ impl Session<'_> {
         other.map_or((left, right), |other| (other, ""))
     }
 
-    /// Draws `line` with the transient prompt, if there is one, and goes below it.
-    fn accept(&self, screen: &mut Screen, line: &str) -> io::Result<()> {
-        if let Some(transient) = &self.host.prompt().transient {
-            screen.draw((transient, ""), line, line.len())?;
+    /// Draws `line` with no suggestion, and with the transient prompt if there is one, and goes
+    /// below it, so the scrollback shows what ran. `end` follows the line.
+    fn accept(&self, screen: &mut Screen, line: &str, end: &[u8]) -> io::Result<()> {
+        let Prompt { left, right, transient } = self.host.prompt();
+        let prompt = transient.as_deref().map_or((left.as_str(), right.as_str()), |t| (t, ""));
+        if screen.drop_hint() || transient.is_some() {
+            screen.draw(prompt, line, line.len())?;
         }
-        screen.finish(b"\n")
+        screen.finish(end)
     }
 }
 
@@ -220,7 +223,7 @@ impl Editor {
             let mut screen = Screen::new(session.host.theme());
             match edit(&mut screen, &mut session, (&mut line, &mut cursor), kill, vi, &raw) {
                 Err(err) if err.kind() == io::ErrorKind::Interrupted => {
-                    screen.finish(b"\n")?;
+                    session.accept(&mut screen, &line, b"\n")?;
                     drop(raw);
                     if !session.host.signal() {
                         return Ok(Input::Interrupt);
@@ -507,11 +510,11 @@ fn edit(
                 if let Some(vi) = vi {
                     vi.escape(line, cursor);
                 }
-                session.accept(screen, line)?;
+                session.accept(screen, line, b"\n")?;
                 return Ok(Input::Line(std::mem::take(line)));
             }
             Some(Action::Interrupt) => {
-                screen.finish(b"^C\n")?;
+                session.accept(screen, line, b"^C\n")?;
                 return Ok(Input::Interrupt);
             }
             Some(Action::EndOfFile) if line.is_empty() => {
@@ -526,7 +529,7 @@ fn edit(
             }
             Some(Action::ReverseSearch) => {
                 if let Some(text) = search(screen, session, line, cursor)? {
-                    session.accept(screen, &text)?;
+                    session.accept(screen, &text, b"\n")?;
                     return Ok(Input::Line(text));
                 }
             }
