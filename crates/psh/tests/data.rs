@@ -305,16 +305,21 @@ fn data_in_restricted_mode() {
 
     const REFUSED: &str = "psh: restricted: command substitution is not allowed";
     for (script, want_out, want_err, want_log) in [
-        ("echo 1 |> from jsonl", "1\n", "", &["echo 1", "from jsonl"][..]),
-        (r#"echo 1 |> from "$(echo jsonl)"; echo $?"#, "1\n", REFUSED, &["echo 1", "echo 1"]),
-        (r#"echo 1 |> "$(echo from)" jsonl; echo $?"#, "1\n", REFUSED, &["echo 1"]),
+        ("echo 1 |> from jsonl", "1\n", "", &["yes argv=echo 1", "yes argv=from jsonl"][..]),
+        (
+            r#"echo 1 |> from "$(echo jsonl)"; echo $?"#,
+            "1\n",
+            REFUSED,
+            &["yes argv=echo 1", "yes argv=echo 1"],
+        ),
+        (r#"echo 1 |> "$(echo from)" jsonl; echo $?"#, "1\n", REFUSED, &["yes argv=echo 1"]),
         // `open` reads a listed file only.
-        ("open ok.json |> length", "1\n", "", &["open ok.json", "length"]),
+        ("open ok.json |> length", "1\n", "", &["yes argv=open ok.json", "yes argv=length"]),
         (
             "open no.json |> length",
             "0\n",
             "psh: restricted: a read of no.json is not allowed",
-            &["open no.json", "length"],
+            &["no argv=open no.json", "yes argv=length"],
         ),
     ] {
         let dir = TempDir::new();
@@ -339,7 +344,7 @@ fn data_in_restricted_mode() {
         let next = || {
             let size = socket.recv(&mut buffer).ok()?;
             let line = String::from_utf8_lossy(&buffer[..size]);
-            line.split_once(" argv=").map(|(_, argv)| argv.to_owned())
+            line.split_once(" allowed=").map(|(_, entry)| entry.to_owned())
         };
         let log: Vec<_> = std::iter::from_fn(next).collect();
         assert_eq!(log, want_log, "log of {script}");

@@ -212,19 +212,17 @@ pub(crate) fn run<'a>(
     Ok(status)
 }
 
+/// What restricted mode refuses in the words `argv`: `open` of a file that the profile does not
+/// list, as for an input redirection.
+pub(crate) fn unlisted(sh: &Shell, argv: &[Vec<u8>]) -> Option<String> {
+    let [name, path] = argv else { return None };
+    let refused = name == b"open" && sh.options.restricted && !policy::listed(path, false);
+    refused.then(|| format!("a read of {}", String::from_utf8_lossy(path)))
+}
+
 /// Runs the data command `argv` of the stage that the shell is in. It writes its result when no
 /// stage follows or its standard output is redirected; else the result goes to the next stage.
 pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]) -> u8 {
-    // `open` reads a file as an input redirection does: restricted mode needs it listed.
-    if let [name, path] = argv
-        && name == b"open"
-        && sh.options.restricted
-        && !policy::listed(path, false)
-    {
-        let what = format!("a read of {}", String::from_utf8_lossy(path));
-        policy::forbid(sh, src, offset, &what);
-        return 1;
-    }
     let Some(stage) = &mut sh.stage else { return 2 };
     let writes = stage.last || sh.stdout_moved;
     let terminal = writes && sys::is_tty(1);
