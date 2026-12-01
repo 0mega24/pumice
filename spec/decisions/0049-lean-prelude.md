@@ -15,8 +15,8 @@ configs of the bench. Thousands of instructions:
 | prelude | 1,331 | 1,331 | 1,336 |
 | `plugin.lua` | 235 | 235 | 235 |
 | `loader.lua` | - | 758 | 757 |
-| integrations | - | 138 | 583 |
-| the plugins of the user | - | - | 253 |
+| integrations | - | 138 | 582 |
+| the plugins of the user | - | - | 257 |
 | `config.lua` | 93 | 11 | 1,832 |
 | parser, all | 1,657 | 2,472 | 4,993 |
 | psh, all | 3,779 | 4,908 | 10,228 |
