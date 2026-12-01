@@ -25,7 +25,7 @@ Type "env -u PS1 psh" Sleep 300ms Enter Sleep 800ms
 Type "cd proj" Sleep 400ms Enter Sleep 2s
 
 # A command typed at once waits for it, so it sees the variable.
-Type "unset PROJECT; cd ." Enter Sleep 100ms Type "echo project=$PROJECT" Enter Sleep 2s
+Type "unset PROJECT; cd ." Enter Sleep 100ms Type@5ms "echo project=$PROJECT" Enter Sleep 2s
 
 # A sync hook that does not end is stopped after 1 s.
 Type `lua "psh.hook('cd', function() psh.run('sleep 30') end)"` Sleep 400ms Enter Sleep 800ms
