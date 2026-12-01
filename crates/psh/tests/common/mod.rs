@@ -234,7 +234,15 @@ impl Pty {
         // psh leads the session of all that it starts.
         let leader = child.id();
         drop(std::thread::spawn(move || {
-            while reap_session(leader) {
+            let leader_entry = PathBuf::from(format!("/proc/{leader}"));
+            loop {
+                // A scan lists `/proc` before it reads it, so it can miss a process that started
+                // after the list when the leader ends before its read. Only a scan that starts after
+                // the leader is gone can end the thread.
+                let leads = leader_entry.exists();
+                if !reap_session(leader) && !leads {
+                    break;
+                }
                 std::thread::sleep(std::time::Duration::from_millis(20));
             }
         }));
