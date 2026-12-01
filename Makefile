@@ -137,6 +137,7 @@ mutants_report = for kind in missed timeout; do \
 
 mutants: ## Mutants of the diff against BASE (zero missed, zero timeout)
 	mkdir -p $(MUTANTS_DIR)
+	rm -rf $(MUTANTS_DIR)/mutants.out
 	git diff $(BASE) -- '*.rs' > $(MUTANTS_DIR)/changes.diff
 	if [ -s $(MUTANTS_DIR)/changes.diff ]; then \
 		status=0; \
@@ -146,6 +147,7 @@ mutants: ## Mutants of the diff against BASE (zero missed, zero timeout)
 
 mutants-all: ## Mutants of the whole workspace
 	mkdir -p target
+	rm -rf target/mutants-all/mutants.out
 	status=0; \
 	$(DEV) sh -c '$(SCCACHE_FIRST) ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --output target/mutants-all' || status=$$?; \
 	$(call mutants_report,target/mutants-all); exit $$status
