@@ -120,16 +120,6 @@ host.specs, host.found = {}, {}
 function host.wake() end
 host.spec = host.wake
 
--- The place of the caller of the function that calls this, for `timings`. In a plugin that loads,
--- its name stands for the file.
-function host.from()
-    local place = select(2, pcall(error, "", 4)):sub(1, -3)
-    if host.owner then
-        return "plugin " .. host.owner .. (place:match(":%d+$") or "")
-    end
-    return place
-end
-
 function psh.hook(event, fn)
     if not events[event] then
         error(tostring(event) .. ": no such event", 2)
@@ -137,7 +127,8 @@ function psh.hook(event, fn)
         error("a function expected", 2)
     end
     hooks[event] = hooks[event] or {}
-    table.insert(hooks[event], { fn = fn, fails = 0, id = host.stat(true, event, host.from()) })
+    local id = host.stat(true, event, host.from(host.owner))
+    table.insert(hooks[event], { fn = fn, fails = 0, id = id })
 end
 
 -- Runs the functions of `event`. False when one gave `false`. A hook that fails 3 times in a row is
@@ -229,7 +220,7 @@ local function add(part, commands, value)
 end
 
 function psh.prompt(spec)
-    local from = host.from()
+    local from = host.from(host.owner)
     return check(pcall(function()
         local new, commands = { left = {}, right = {} }, {}
         for name, value in pairs(spec) do
@@ -264,9 +255,7 @@ function host.prompt(status, ended, out, code)
         for _, part in pairs(parts) do
             for _, segment in ipairs(part) do
                 if segment.draw then
-                    local since = host.now()
-                    segment.text = shown(segment.draw())
-                    host.ran(segment.id, since)
+                    segment.text = shown(host.timed(segment.id, segment.draw))
                     host.call("status", status)
                 end
             end

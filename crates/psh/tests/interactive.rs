@@ -1638,6 +1638,31 @@ const TIMINGS_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // Two files whose long paths end the same are two hooks.
+    (
+        "for _, d in ipairs { 'a', 'b' } do\n\
+         local dir = psh.var.HOME .. '/' .. d .. ('x'):rep(80)\n\
+         psh.run('mkdir ' .. dir .. ' && echo \"psh.hook([[cd]], print)\" >' .. dir .. '/h.lua')\n\
+         dofile(dir .. '/h.lua') end",
+        &[
+            ("", "$ "),
+            (
+                concat!("cd .; ", timings!("#t.hooks, t.hooks[1].from:match([[x/h.lua:1$]])")),
+                "\r\n2\tx/h.lua:1\r\n",
+            ),
+        ],
+        0,
+    ),
+    // A segment that fails is timed too.
+    (
+        "psh.prompt { left = function() os.execute('sleep 0.08') error('broken') end }",
+        &[
+            ("", "config.lua:1: broken\r\n"),
+            ("", "psh: segment left 1 from "),
+            (timings!("t.segments[1].segment, t.segments[1].count"), "\r\nleft 1\t1\r\n"),
+        ],
+        0,
+    ),
     // A lazy plugin appears after its trigger, and its hook has its name.
     (
         plugin!(

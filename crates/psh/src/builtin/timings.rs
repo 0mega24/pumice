@@ -8,7 +8,7 @@ use std::io::{self, Write};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use mlua::{Lua, Table};
+use mlua::{Function, Lua, Table};
 use serde_json::{Value, json};
 
 use super::write_out;
@@ -230,7 +230,7 @@ fn cell(value: &Value) -> String {
     }
 }
 
-/// The functions of `host` that record a time. A run of a hook or a segment allocates nothing.
+/// The functions of `host` for `timings`. A run of a hook or a segment does not grow the store.
 pub(crate) fn install(lua: &Lua, host: &Table, timings: &Rc<RefCell<Timings>>) -> mlua::Result<()> {
     // The time since the start, in nanoseconds.
     let now = |t: &Timings| u64::try_from(t.elapsed().as_nanos()).unwrap_or(u64::MAX);
@@ -243,6 +243,30 @@ pub(crate) fn install(lua: &Lua, host: &Table, timings: &Rc<RefCell<Timings>>) -
         Ok(names.borrow_mut().stat(kind, &name, &from))
     };
     host.set("stat", lua.create_function(stat)?)?;
+    // A draw of a segment. An error goes on with no Lua instruction between, where an interrupt
+    // would fail and name that place.
+    let segments = Rc::clone(timings);
+    let timed = move |_: &Lua, (index, draw): (usize, Function)| {
+        let then = Instant::now();
+        let drawn = draw.call::<mlua::Value>(());
+        segments.borrow_mut().ran(index, then.elapsed());
+        drawn
+    };
+    host.set("timed", lua.create_function(timed)?)?;
+    // The place of the caller of the function that calls `from`. In a plugin that loads, its name
+    // stands for the file.
+    let from = |vm: &Lua, owner: Option<String>| {
+        let place = vm.inspect_stack(2, |debug| {
+            let line = debug.current_line().map_or_else(String::new, |line| format!(":{line}"));
+            let source = debug.source();
+            // `short_src` cuts a long path; a chunk from a string has no name but that.
+            let path = source.source.as_deref().and_then(|name| name.strip_prefix(['@', '=']));
+            let file = path.or(source.short_src.as_deref()).unwrap_or_default();
+            owner.map_or_else(|| format!("{file}{line}"), |owner| format!("plugin {owner}{line}"))
+        });
+        Ok(place.unwrap_or_default())
+    };
+    host.set("from", lua.create_function(from)?)?;
     let runs = Rc::clone(timings);
     let ran = move |_: &Lua, (index, then): (usize, u64)| {
         let mut store = runs.borrow_mut();
