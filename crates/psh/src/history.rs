@@ -124,8 +124,8 @@ impl History {
         let cwd = std::env::current_dir().unwrap_or_default();
         let dur_ms = u64::try_from(took.as_millis()).unwrap_or(u64::MAX);
         let entry = json!({
-            "t": unix_ms(), "cmd": cmd, "cwd": cwd, "exit": status, "dur_ms": dur_ms,
-            "sid": self.sid,
+            "cmd": cmd, "cwd": cwd, "dur_ms": dur_ms, "exit": status, "sid": self.sid,
+            "t": unix_ms(),
         });
         if let Some(file) = self.file()
             && let Ok(mut file) = Flock::lock(file, FlockArg::LockExclusive)
@@ -241,7 +241,7 @@ pub(crate) fn import(sh: &Shell, args: &[Vec<u8>]) -> Result<usize, String> {
         .collect();
     let mut added = 0;
     for (t, cmd) in entries {
-        let entry = json!({"t": t, "cmd": cmd, "cwd": "", "exit": 0, "dur_ms": 0, "sid": "import"});
+        let entry = json!({"cmd": cmd, "cwd": "", "dur_ms": 0, "exit": 0, "sid": "import", "t": t});
         if seen.insert((t, cmd)) {
             writeln!(file, "{entry}").map_err(|e| e.to_string())?;
             added += 1;

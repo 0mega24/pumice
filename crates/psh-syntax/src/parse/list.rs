@@ -4,7 +4,7 @@ use crate::parse::lexer::{Op, PResult, Parser, Stop};
 use crate::parse::span_of;
 use crate::parse::word::WordMode;
 use crate::token::{Span, TokenKind};
-use crate::tree::{AndOr, AndOrOp, Command, List, ListItem, Pipeline, Program};
+use crate::tree::{AndOr, AndOrOp, Command, Join, List, ListItem, Pipeline, Program};
 
 /// The result of one top-level step of the parser.
 #[derive(Debug)]
@@ -213,18 +213,26 @@ impl Parser<'_> {
         self.skip_space();
         let start = self.pos;
         let negated = self.eat_reserved("!");
-        let mut commands = vec![self.command()?];
+        let (mut commands, mut joins) = (Vec::new(), Vec::new());
+        // One call of `command`: each call site adds to the frame of this recursion.
         loop {
             let before = self.pos;
-            if !self.eat_operator(Op::Pipe) {
-                break;
-            }
-            self.linebreak()?;
             commands.push(self.command()?);
             self.progress(before)?;
+            let Some(join) = self.join_operator() else { break };
+            joins.push(join);
+            self.linebreak()?;
         }
         let end = commands.last().map_or(start, |c| c.span().end);
-        Ok(Pipeline { span: span_of(start, end), negated, commands })
+        Ok(Pipeline { span: span_of(start, end), negated, commands, joins })
+    }
+
+    /// Consumes `|` or `|>` between two commands of a pipeline.
+    fn join_operator(&mut self) -> Option<Join> {
+        if self.eat_operator(Op::Pipe) {
+            return Some(Join::Pipe);
+        }
+        self.eat_operator(Op::PipeData).then_some(Join::Data)
     }
 
     fn command(&mut self) -> PResult<Command> {

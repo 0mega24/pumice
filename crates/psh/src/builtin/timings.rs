@@ -191,10 +191,13 @@ impl Timings {
             .collect();
         let runs = self.runs.iter().filter_map(|&(index, took)| {
             let stat = self.stats.get(index)?;
-            Some(json!({"ms": ms(took), "name": stat.name, "from": stat.from}))
+            Some(json!({"from": stat.from, "ms": ms(took), "name": stat.name}))
         });
         all.insert("runs".to_owned(), runs.collect());
-        format!("{}\n", Value::Object(all))
+        let mut all = Value::Object(all);
+        // The keys of the rows follow the table, which `preserve_order` would keep.
+        all.sort_all_objects();
+        format!("{all}\n")
     }
 
     /// Each part with a line of column names; the numbers are right-aligned.

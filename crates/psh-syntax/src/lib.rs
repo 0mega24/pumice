@@ -10,7 +10,7 @@ pub use token::{Span, Token, TokenKind};
 pub use tree::{
     AndOr, AndOrOp, ArithmeticFor, ArrayItem, Assignment, AssignmentValue, Backquoted, CaseClause,
     CaseItem, CaseTerminator, Command, CompoundCommand, CompoundKind, ForClause,
-    FunctionDefinition, HereDoc, IfClause, List, ListItem, LoopClause, Modifier, ParamFlag,
+    FunctionDefinition, HereDoc, IfClause, Join, List, ListItem, LoopClause, Modifier, ParamFlag,
     ParamOp, Parameter, Pipeline, Program, Redirect, RedirectKind, RedirectOp, ReplacePlace,
     SimpleCommand, SimpleItem, Subscript, Test, Word, WordPart,
 };
@@ -57,7 +57,7 @@ pub fn parse(src: &str) -> Parse {
 /// Parses the next complete command of `src` from byte offset `offset` (XCU 2.10). Blank lines
 /// and comments before the command are skipped. `alias` is called with the text and offset of each
 /// unquoted literal word of a simple command, and true for the command name (0026). With `posix`,
-/// `((` is two subshells, not arithmetic (0034).
+/// `((` is two subshells, not arithmetic (0034), and `|>` is `|` and then `>`.
 #[must_use]
 pub fn parse_next(
     src: &str,

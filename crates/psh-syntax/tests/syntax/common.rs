@@ -1,8 +1,8 @@
 use psh_syntax::{
     AndOr, AndOrOp, ArrayItem, AssignmentValue, CaseItem, CaseTerminator, Command, CompoundCommand,
-    CompoundKind, List, ListItem, Modifier, ParamOp, Pipeline, Program, Redirect, RedirectKind,
-    RedirectOp, ReplacePlace, SimpleCommand, SimpleItem, Span, Subscript, SyntaxError, Test, Token,
-    TokenKind, Word, WordPart, parse, parse_arithmetic,
+    CompoundKind, Join, List, ListItem, Modifier, ParamOp, Pipeline, Program, Redirect,
+    RedirectKind, RedirectOp, ReplacePlace, SimpleCommand, SimpleItem, Span, Subscript,
+    SyntaxError, Test, Token, TokenKind, Word, WordPart, parse, parse_arithmetic,
 };
 
 /// The text of `span` in `src`.
@@ -167,6 +167,11 @@ impl Printer {
     fn pipeline(&mut self, pipeline: &Pipeline) -> String {
         self.mark("pipe", pipeline.span);
         let mut commands: Vec<String> = pipeline.commands.iter().map(|c| self.command(c)).collect();
+        for (command, join) in commands.iter_mut().skip(1).zip(&pipeline.joins) {
+            if *join == Join::Data {
+                *command = format!("|> {command}");
+            }
+        }
         let out = if commands.len() == 1 { commands.remove(0) } else { group("|", commands) };
         if pipeline.negated { group("!", [out]) } else { out }
     }

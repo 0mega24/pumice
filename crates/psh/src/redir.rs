@@ -438,7 +438,7 @@ fn open_target(noclobber: bool, op: RedirectOp, name: &[u8]) -> io::Result<Owned
 
 /// A file that holds `body`, read from its start. A pipe would block a writer that has more than
 /// the pipe holds, and the shell is the only writer.
-fn here_file(body: &[u8]) -> io::Result<OwnedFd> {
+pub(crate) fn here_file(body: &[u8]) -> io::Result<OwnedFd> {
     let mut file = sys::tmpfile()?;
     file.write_all(body)?;
     let _start = file.seek(SeekFrom::Start(0))?;

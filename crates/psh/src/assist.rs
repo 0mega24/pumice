@@ -241,10 +241,10 @@ impl Host for Assist<'_> {
                     }
                     TokenKind::Operator => {
                         // The word after a redirection is a file.
-                        if text.contains(['<', '>']) {
+                        if redirects(text) {
                             redirect = Some(expect);
                         }
-                        (expect, assign) = (!text.contains(['<', '>']), false);
+                        (expect, assign) = (!redirects(text), false);
                         Some(Style::Operator)
                     }
                     TokenKind::IoNumber => Some(Style::Operator),
@@ -549,6 +549,11 @@ struct Typed {
     backquoted: bool,
 }
 
+/// True when the operator `text` is a redirection.
+fn redirects(text: &str) -> bool {
+    text.contains(['<', '>']) && text != "|>"
+}
+
 /// Finds the word at the end of `text`; `None` when nothing can be completed there.
 fn typed(text: &str) -> Option<Typed> {
     let parse = psh_syntax::parse(text);
@@ -579,7 +584,7 @@ fn typed(text: &str) -> Option<Typed> {
         let part = text.get(token.span.start..token.span.end).unwrap_or_default();
         match token.kind {
             TokenKind::Blank => open = false,
-            TokenKind::Operator if part.contains(['<', '>']) => (open, target) = (false, true),
+            TokenKind::Operator if redirects(part) => (open, target) = (false, true),
             TokenKind::Operator | TokenKind::Newline | TokenKind::Reserved => {
                 words.clear();
                 (open, target) = (false, false);

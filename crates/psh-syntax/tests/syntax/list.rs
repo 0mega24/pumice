@@ -174,7 +174,7 @@ fn data_joins() {
         ("a |> b", true, "(| [a] [(> b)])"),
         ("a || b", false, "(|| [a] [b])"),
         ("a |>", false, "! 1:5 Incomplete expected a command, found end of input"),
-        ("a |>", true, "! 1:5 Incomplete expected a word, found end of input"),
+        ("a |>", true, "! 1:5 Incomplete expected a file name, found end of input"),
     ] {
         let next = parse_next(src, 0, posix, &|_, _, _| false);
         let commands: Vec<_> = next.command.into_iter().collect();
