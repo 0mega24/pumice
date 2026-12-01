@@ -1,0 +1,1452 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$ cat ps.txt
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$ cat ps.txt
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$ cat ps.txt
+USER  PID %CPU COMMAND
+root    1  0.0 /sbin/init splash
+ann    42 12.5 sh -c  "sleep 60"
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$ cat ps.txt
+USER  PID %CPU COMMAND
+root    1  0.0 /sbin/init splash
+ann    42 12.5 sh -c  "sleep 60"
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$ cat ps.txt
+USER  PID %CPU COMMAND
+root    1  0.0 /sbin/init splash
+ann    42 12.5 sh -c  "sleep 60"
+$ cat ps.txt |> from ssv
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$ cat ps.txt
+USER  PID %CPU COMMAND
+root    1  0.0 /sbin/init splash
+ann    42 12.5 sh -c  "sleep 60"
+$ cat ps.txt |> from ssv
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$ cat ps.txt
+USER  PID %CPU COMMAND
+root    1  0.0 /sbin/init splash
+ann    42 12.5 sh -c  "sleep 60"
+$ cat ps.txt |> from ssv
+USER  PID  %CPU  COMMAND
+root  1    0.0   /sbin/init splash
+ann   42   12.5  sh -c  "sleep 60"
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$ cat ps.txt
+USER  PID %CPU COMMAND
+root    1  0.0 /sbin/init splash
+ann    42 12.5 sh -c  "sleep 60"
+$ cat ps.txt |> from ssv
+USER  PID  %CPU  COMMAND
+root  1    0.0   /sbin/init splash
+ann   42   12.5  sh -c  "sleep 60"
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$ cat ps.txt
+USER  PID %CPU COMMAND
+root    1  0.0 /sbin/init splash
+ann    42 12.5 sh -c  "sleep 60"
+$ cat ps.txt |> from ssv
+USER  PID  %CPU  COMMAND
+root  1    0.0   /sbin/init splash
+ann   42   12.5  sh -c  "sleep 60"
+$ # a CSV file into a table; a short record gives null
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$ cat ps.txt
+USER  PID %CPU COMMAND
+root    1  0.0 /sbin/init splash
+ann    42 12.5 sh -c  "sleep 60"
+$ cat ps.txt |> from ssv
+USER  PID  %CPU  COMMAND
+root  1    0.0   /sbin/init splash
+ann   42   12.5  sh -c  "sleep 60"
+$ # a CSV file into a table; a short record gives null
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$ cat ps.txt
+USER  PID %CPU COMMAND
+root    1  0.0 /sbin/init splash
+ann    42 12.5 sh -c  "sleep 60"
+$ cat ps.txt |> from ssv
+USER  PID  %CPU  COMMAND
+root  1    0.0   /sbin/init splash
+ann   42   12.5  sh -c  "sleep 60"
+$ # a CSV file into a table; a short record gives null
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$ cat ps.txt
+USER  PID %CPU COMMAND
+root    1  0.0 /sbin/init splash
+ann    42 12.5 sh -c  "sleep 60"
+$ cat ps.txt |> from ssv
+USER  PID  %CPU  COMMAND
+root  1    0.0   /sbin/init splash
+ann   42   12.5  sh -c  "sleep 60"
+$ # a CSV file into a table; a short record gives null
+$ cat sales.csv
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$ cat ps.txt
+USER  PID %CPU COMMAND
+root    1  0.0 /sbin/init splash
+ann    42 12.5 sh -c  "sleep 60"
+$ cat ps.txt |> from ssv
+USER  PID  %CPU  COMMAND
+root  1    0.0   /sbin/init splash
+ann   42   12.5  sh -c  "sleep 60"
+$ # a CSV file into a table; a short record gives null
+$ cat sales.csv
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$ cat ps.txt
+USER  PID %CPU COMMAND
+root    1  0.0 /sbin/init splash
+ann    42 12.5 sh -c  "sleep 60"
+$ cat ps.txt |> from ssv
+USER  PID  %CPU  COMMAND
+root  1    0.0   /sbin/init splash
+ann   42   12.5  sh -c  "sleep 60"
+$ # a CSV file into a table; a short record gives null
+$ cat sales.csv
+region,total,note
+north,120,"first, best"
+south,7.5
+$
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$ cat ps.txt
+USER  PID %CPU COMMAND
+root    1  0.0 /sbin/init splash
+ann    42 12.5 sh -c  "sleep 60"
+$ cat ps.txt |> from ssv
+USER  PID  %CPU  COMMAND
+root  1    0.0   /sbin/init splash
+ann   42   12.5  sh -c  "sleep 60"
+$ # a CSV file into a table; a short record gives null
+$ cat sales.csv
+region,total,note
+north,120,"first, best"
+south,7.5
+$
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$ cat ps.txt
+USER  PID %CPU COMMAND
+root    1  0.0 /sbin/init splash
+ann    42 12.5 sh -c  "sleep 60"
+$ cat ps.txt |> from ssv
+USER  PID  %CPU  COMMAND
+root  1    0.0   /sbin/init splash
+ann   42   12.5  sh -c  "sleep 60"
+$ # a CSV file into a table; a short record gives null
+$ cat sales.csv
+region,total,note
+north,120,"first, best"
+south,7.5
+$ cat sales.csv |> from csv
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$ cat ps.txt
+USER  PID %CPU COMMAND
+root    1  0.0 /sbin/init splash
+ann    42 12.5 sh -c  "sleep 60"
+$ cat ps.txt |> from ssv
+USER  PID  %CPU  COMMAND
+root  1    0.0   /sbin/init splash
+ann   42   12.5  sh -c  "sleep 60"
+$ # a CSV file into a table; a short record gives null
+$ cat sales.csv
+region,total,note
+north,120,"first, best"
+south,7.5
+$ cat sales.csv |> from csv
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$ cat ps.txt
+USER  PID %CPU COMMAND
+root    1  0.0 /sbin/init splash
+ann    42 12.5 sh -c  "sleep 60"
+$ cat ps.txt |> from ssv
+USER  PID  %CPU  COMMAND
+root  1    0.0   /sbin/init splash
+ann   42   12.5  sh -c  "sleep 60"
+$ # a CSV file into a table; a short record gives null
+$ cat sales.csv
+region,total,note
+north,120,"first, best"
+south,7.5
+$ cat sales.csv |> from csv
+region  total  note
+north   120    first, best
+south   7.5    null
+$
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$ cat ps.txt
+USER  PID %CPU COMMAND
+root    1  0.0 /sbin/init splash
+ann    42 12.5 sh -c  "sleep 60"
+$ cat ps.txt |> from ssv
+USER  PID  %CPU  COMMAND
+root  1    0.0   /sbin/init splash
+ann   42   12.5  sh -c  "sleep 60"
+$ # a CSV file into a table; a short record gives null
+$ cat sales.csv
+region,total,note
+north,120,"first, best"
+south,7.5
+$ cat sales.csv |> from csv
+region  total  note
+north   120    first, best
+south   7.5    null
+$
+
+
+────────────────────────────────────────────────────────────────────────────────
+env -u PS1 psh
+$ # text in columns, as ps aux writes: COMMAND keeps its spaces
+$ cat ps.txt
+USER  PID %CPU COMMAND
+root    1  0.0 /sbin/init splash
+ann    42 12.5 sh -c  "sleep 60"
+$ cat ps.txt |> from ssv
+USER  PID  %CPU  COMMAND
+root  1    0.0   /sbin/init splash
+ann   42   12.5  sh -c  "sleep 60"
+$ # a CSV file into a table; a short record gives null
+$ cat sales.csv
+region,total,note
+north,120,"first, best"
+south,7.5
+$ cat sales.csv |> from csv
+region  total  note
+north   120    first, best
+south   7.5    null
+$ clear
+
+
+────────────────────────────────────────────────────────────────────────────────
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$ cat ps.txt |> from ssv |> to csv | grep ann
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$ cat ps.txt |> from ssv |> to csv | grep ann
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$ cat ps.txt |> from ssv |> to csv | grep ann
+ann,42,12.5,"sh -c  ""sleep 60"""
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$ cat ps.txt |> from ssv |> to csv | grep ann
+ann,42,12.5,"sh -c  ""sleep 60"""
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$ cat ps.txt |> from ssv |> to csv | grep ann
+ann,42,12.5,"sh -c  ""sleep 60"""
+$ cat sales.csv |> from csv |> to tsv | cat -A
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$ cat ps.txt |> from ssv |> to csv | grep ann
+ann,42,12.5,"sh -c  ""sleep 60"""
+$ cat sales.csv |> from csv |> to tsv | cat -A
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$ cat ps.txt |> from ssv |> to csv | grep ann
+ann,42,12.5,"sh -c  ""sleep 60"""
+$ cat sales.csv |> from csv |> to tsv | cat -A
+region^Itotal^Inote$
+north^I120^Ifirst, best$
+south^I7.5^I$
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$ cat ps.txt |> from ssv |> to csv | grep ann
+ann,42,12.5,"sh -c  ""sleep 60"""
+$ cat sales.csv |> from csv |> to tsv | cat -A
+region^Itotal^Inote$
+north^I120^Ifirst, best$
+south^I7.5^I$
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$ cat ps.txt |> from ssv |> to csv | grep ann
+ann,42,12.5,"sh -c  ""sleep 60"""
+$ cat sales.csv |> from csv |> to tsv | cat -A
+region^Itotal^Inote$
+north^I120^Ifirst, best$
+south^I7.5^I$
+$ # a record with too many fields is an error with status 1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$ cat ps.txt |> from ssv |> to csv | grep ann
+ann,42,12.5,"sh -c  ""sleep 60"""
+$ cat sales.csv |> from csv |> to tsv | cat -A
+region^Itotal^Inote$
+north^I120^Ifirst, best$
+south^I7.5^I$
+$ # a record with too many fields is an error with status 1
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$ cat ps.txt |> from ssv |> to csv | grep ann
+ann,42,12.5,"sh -c  ""sleep 60"""
+$ cat sales.csv |> from csv |> to tsv | cat -A
+region^Itotal^Inote$
+north^I120^Ifirst, best$
+south^I7.5^I$
+$ # a record with too many fields is an error with status 1
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$ cat ps.txt |> from ssv |> to csv | grep ann
+ann,42,12.5,"sh -c  ""sleep 60"""
+$ cat sales.csv |> from csv |> to tsv | cat -A
+region^Itotal^Inote$
+north^I120^Ifirst, best$
+south^I7.5^I$
+$ # a record with too many fields is an error with status 1
+$ printf 'a,b\n1,2,3\n' |> from csv; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$ cat ps.txt |> from ssv |> to csv | grep ann
+ann,42,12.5,"sh -c  ""sleep 60"""
+$ cat sales.csv |> from csv |> to tsv | cat -A
+region^Itotal^Inote$
+north^I120^Ifirst, best$
+south^I7.5^I$
+$ # a record with too many fields is an error with status 1
+$ printf 'a,b\n1,2,3\n' |> from csv; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$ cat ps.txt |> from ssv |> to csv | grep ann
+ann,42,12.5,"sh -c  ""sleep 60"""
+$ cat sales.csv |> from csv |> to tsv | cat -A
+region^Itotal^Inote$
+north^I120^Ifirst, best$
+south^I7.5^I$
+$ # a record with too many fields is an error with status 1
+$ printf 'a,b\n1,2,3\n' |> from csv; echo "status $?"
+psh: line 12: from csv: line 2: 3 fields, but the header has 2
+status 1
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$ cat ps.txt |> from ssv |> to csv | grep ann
+ann,42,12.5,"sh -c  ""sleep 60"""
+$ cat sales.csv |> from csv |> to tsv | cat -A
+region^Itotal^Inote$
+north^I120^Ifirst, best$
+south^I7.5^I$
+$ # a record with too many fields is an error with status 1
+$ printf 'a,b\n1,2,3\n' |> from csv; echo "status $?"
+psh: line 12: from csv: line 2: 3 fields, but the header has 2
+status 1
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$ cat ps.txt |> from ssv |> to csv | grep ann
+ann,42,12.5,"sh -c  ""sleep 60"""
+$ cat sales.csv |> from csv |> to tsv | cat -A
+region^Itotal^Inote$
+north^I120^Ifirst, best$
+south^I7.5^I$
+$ # a record with too many fields is an error with status 1
+$ printf 'a,b\n1,2,3\n' |> from csv; echo "status $?"
+psh: line 12: from csv: line 2: 3 fields, but the header has 2
+status 1
+$ exit
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$ cat ps.txt |> from ssv |> to csv | grep ann
+ann,42,12.5,"sh -c  ""sleep 60"""
+$ cat sales.csv |> from csv |> to tsv | cat -A
+region^Itotal^Inote$
+north^I120^Ifirst, best$
+south^I7.5^I$
+$ # a record with too many fields is an error with status 1
+$ printf 'a,b\n1,2,3\n' |> from csv; echo "status $?"
+psh: line 12: from csv: line 2: 3 fields, but the header has 2
+status 1
+$ exit
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$ cat ps.txt |> from ssv |> to csv | grep ann
+ann,42,12.5,"sh -c  ""sleep 60"""
+$ cat sales.csv |> from csv |> to tsv | cat -A
+region^Itotal^Inote$
+north^I120^Ifirst, best$
+south^I7.5^I$
+$ # a record with too many fields is an error with status 1
+$ printf 'a,b\n1,2,3\n' |> from csv; echo "status $?"
+psh: line 12: from csv: line 2: 3 fields, but the header has 2
+status 1
+$ exit
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # CSV and TSV into a pipe
+$ cat ps.txt |> from ssv |> to csv | grep ann
+ann,42,12.5,"sh -c  ""sleep 60"""
+$ cat sales.csv |> from csv |> to tsv | cat -A
+region^Itotal^Inote$
+north^I120^Ifirst, best$
+south^I7.5^I$
+$ # a record with too many fields is an error with status 1
+$ printf 'a,b\n1,2,3\n' |> from csv; echo "status $?"
+psh: line 12: from csv: line 2: 3 fields, but the header has 2
+status 1
+$ exit
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
