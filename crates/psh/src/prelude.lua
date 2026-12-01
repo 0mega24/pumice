@@ -195,6 +195,8 @@ if host.has_data then
     psh.data = {
         command = function(name, fn)
             if host.staged and type(name) == "string" then
+                -- The error is in the plugin, so that it leaves no command.
+                check(host.call("data command", name, true))
                 table.insert(host.staged, { name, fn, data = true })
             else
                 host.data_command(name, fn)

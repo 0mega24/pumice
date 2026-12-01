@@ -547,7 +547,7 @@ fn call(
             Ok(MultiValue::new())
         }
         #[cfg(feature = "data")]
-        "data command" => data_command(sh, &text(lua, key)?),
+        "data command" => data_command(sh, &text(lua, key)?, !value.is_nil()),
         "abbr" | "abbr anywhere" => {
             drop(sh.abbrs.insert(text(lua, key)?, (text(lua, value)?, op == "abbr anywhere")));
             Ok(MultiValue::new())
@@ -573,14 +573,17 @@ fn call(
     }
 }
 
-/// Adds the data command `name` (0051), unless psh has one of that name.
+/// Adds the data command `name` (0051), unless psh has one of that name. With `only_check` it adds
+/// nothing.
 #[cfg(feature = "data")]
-fn data_command(sh: &mut Shell, name: &[u8]) -> Result<MultiValue> {
+fn data_command(sh: &mut Shell, name: &[u8], only_check: bool) -> Result<MultiValue> {
     if crate::data::is_builtin(name) {
         let name = String::from_utf8_lossy(name);
         return Err(Error::runtime(format!("{name}: a built-in data command")));
     }
-    sh.data_commands.insert(name.to_vec());
+    if !only_check {
+        sh.data_commands.insert(name.to_vec());
+    }
     Ok(MultiValue::new())
 }
 

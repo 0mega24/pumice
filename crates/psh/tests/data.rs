@@ -697,6 +697,12 @@ fn data_lua_rows() {
             &format!("{WIDE} |> bad"),
             "bad: a function can not be JSON",
         ),
+        // A pipeline inside the function does not end the stage.
+        (
+            "psh.data.command('f', function(rows) psh.run(\"echo '[]' |> from json\"); return rows end)",
+            &format!("{WIDE} |> f |> to jsonl; echo s$?"),
+            "{\"b\":1,\"a\":2}\r\ns0",
+        ),
         ("psh.data.command('sql', print)", &"echo".to_owned(), "sql: a built-in data command"),
     ] {
         let dir = TempDir::new();
@@ -710,4 +716,24 @@ fn data_lua_rows() {
         assert!(out.contains(want), "{line} of {config}: {out:?}");
         assert_eq!(pty.finish(), 0);
     }
+}
+
+/// 0051: a plugin that fails on a built-in name keeps none of its data commands.
+#[test]
+fn a_failed_plugin_keeps_no_data_command() {
+    let dir = TempDir::new();
+    std::fs::create_dir_all(dir.0.join("config/pumice")).expect("folder");
+    std::fs::create_dir_all(dir.0.join("d/lua/d")).expect("folder");
+    dir.file("config/pumice/config.lua", b"psh.plugin('~/d')", 0o644);
+    dir.file("d/plugin.lua", b"return { name = 'd' }", 0o644);
+    let init = "psh.data.command('kept', print); psh.data.command('sql', print)";
+    dir.file("d/lua/d/init.lua", init.as_bytes(), 0o644);
+    let mut pty = Pty::start(&dir);
+    let out = pty.expect("$ ");
+    assert!(out.contains("sql: a built-in data command"), "{out:?}");
+    dir.file("s", b"echo '[1]' |> from json |> kept; echo s$?; echo end", 0o644);
+    pty.send(". ./s\r");
+    let out = pty.expect("end\r\n");
+    assert!(out.contains("kept: not found") && out.contains("s127"), "{out:?}");
+    assert_eq!(pty.finish(), 0);
 }

@@ -307,7 +307,11 @@ fn lua_stage(
     };
     let first: Vec<String> =
         columns(rows(&input)).into_iter().flatten().map(str::to_owned).collect();
-    let result = crate::lua::data(sh, name, &input, operands)?;
+    // A pipeline that the function runs ends its own stage, not this one.
+    let stage = sh.stage.take();
+    let result = crate::lua::data(sh, name, &input, operands);
+    sh.stage = stage;
+    let result = result?;
     Ok(result
         .and_then(|value| match value {
             Value::Null => Ok(Value::Array(Vec::new())),
@@ -315,7 +319,7 @@ fn lua_stage(
                 records.into_iter().map(|record| in_order(record, &first)).collect(),
             )),
             Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Object(_) => {
-                Err("a list of records expected".to_owned())
+                Err("a list expected".to_owned())
             }
         })
         .map(Piped::Values)
