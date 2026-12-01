@@ -140,6 +140,29 @@ fn data_rows() {
             0,
             "",
         ),
+        // `df -h` as it writes: a value can be wider than its name, and `Mounted on` is one name.
+        (
+            r"printf 'Filesystem      Size  Used Avail Use%% Mounted on\n/dev/sda2       511G  342G  168G  68%% /\n/dev/sda1      1022M   67M  956M   7%% /boot\n/dev/sdb        128G  4.4G  122G   4%% /home\n' |> from ssv -a",
+            "{\"Filesystem\":\"/dev/sda2\",\"Size\":\"511G\",\"Used\":\"342G\",\"Avail\":\"168G\",\"Use%\":\"68%\",\"Mounted on\":\"/\"}\n\
+             {\"Filesystem\":\"/dev/sda1\",\"Size\":\"1022M\",\"Used\":\"67M\",\"Avail\":\"956M\",\"Use%\":\"7%\",\"Mounted on\":\"/boot\"}\n\
+             {\"Filesystem\":\"/dev/sdb\",\"Size\":\"128G\",\"Used\":\"4.4G\",\"Avail\":\"122G\",\"Use%\":\"4%\",\"Mounted on\":\"/home\"}\n",
+            0,
+            "",
+        ),
+        // A column that is empty in each line stays one: two blanks part its name.
+        (
+            r"printf 'CONTAINER ID   IMAGE     STATUS       PORTS     NAMES\nf3a1c2d4e5b6   nginx     Up 2 hours             web\n' |> from ssv -a",
+            "{\"CONTAINER ID\":\"f3a1c2d4e5b6\",\"IMAGE\":\"nginx\",\"STATUS\":\"Up 2 hours\",\"PORTS\":\"\",\"NAMES\":\"web\"}\n",
+            0,
+            "",
+        ),
+        // An empty column past the end of each line leaves the one before it.
+        (
+            r"printf 'ID NAME   NOTE\n1  bob\n' |> from ssv -a",
+            "{\"ID\":1,\"NAME\":\"bob\",\"NOTE\":null}\n",
+            0,
+            "",
+        ),
         // The positions are characters; the first column starts at the start of its line.
         (
             r"printf '  A  B\néé1  x  y\n' |> from ssv --aligned-columns",

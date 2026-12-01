@@ -562,6 +562,9 @@ fn not_utf8(line: usize) -> String {
     format!("line {line}: invalid UTF-8")
 }
 
+/// What can part two columns of `from ssv`.
+const BLANKS: [char; 2] = [' ', '\t'];
+
 /// The options of `from ssv`.
 struct Ssv {
     least: usize,
@@ -589,46 +592,88 @@ fn ssv_options(operands: &[&str]) -> Option<Ssv> {
 /// One object for each line of `text` that is not blank, after the first, which names the keys; with
 /// no header, for the first one too.
 fn from_ssv(text: &[u8], options: &Ssv) -> Result<Value, String> {
-    let (mut names, mut values) = (None::<Vec<String>>, Vec::new());
-    // Where each aligned column starts, in characters.
-    let mut starts = Vec::new();
-    for (index, line) in text.split(|&b| b == b'\n').enumerate() {
-        let line = str::from_utf8(line).map_err(|_| not_utf8(index + 1))?;
+    // The lines that are not blank, with their numbers.
+    let mut lines = Vec::new();
+    for (number, line) in (1..).zip(text.split(|&b| b == b'\n')) {
+        let line = str::from_utf8(line).map_err(|_| not_utf8(number))?;
         let line = line.strip_suffix('\r').unwrap_or(line);
-        if line.trim_ascii().is_empty() {
-            continue;
+        if !line.trim_ascii().is_empty() {
+            lines.push((number, line));
         }
-        if names.is_none() {
-            // The first line gives the columns: how many, and where each one starts.
-            let found = split_columns(line, options.least, usize::MAX);
-            if options.aligned {
-                let before = |name: &&str| line.get(..name.as_ptr().addr() - line.as_ptr().addr());
-                starts = found.iter().filter_map(before).map(|head| head.chars().count()).collect();
-                // Text before the first name belongs to its column.
-                if let Some(first) = starts.first_mut() {
-                    *first = 0;
-                }
-            }
-            if !options.headerless {
-                add_record(&mut names, &mut values, &found, || index + 1)?;
-                continue;
-            }
-            names = Some((0..found.len()).map(|column| format!("column{column}")).collect());
-        }
-        let fields = if options.aligned {
-            cut_columns(line, &starts)
-        } else {
-            split_columns(line, options.least, names.as_ref().map_or(0, Vec::len))
+    }
+    let starts = lines.first().filter(|_| options.aligned).map(|&(_, header)| {
+        // With no header, the first line is data too.
+        let data = lines.get(usize::from(!options.headerless)..).unwrap_or_default();
+        aligned_starts(header, data)
+    });
+    let (mut names, mut values) = (None::<Vec<String>>, Vec::new());
+    if options.headerless
+        && let Some(&(_, first)) = lines.first()
+    {
+        let words = || split_columns(first, options.least, usize::MAX).len();
+        let count = starts.as_ref().map_or_else(words, Vec::len);
+        names = Some((0..count).map(|column| format!("column{column}")).collect());
+    }
+    for &(number, line) in &lines {
+        // The header has no limit: it gives the one of the other lines.
+        let most = names.as_ref().map_or(usize::MAX, Vec::len);
+        let fields = match &starts {
+            Some(starts) => cut_columns(line, starts),
+            None => split_columns(line, options.least, most),
         };
-        add_record(&mut names, &mut values, &fields, || index + 1)?;
+        add_record(&mut names, &mut values, &fields, || number)?;
     }
     Ok(Value::Array(values))
+}
+
+/// Where each aligned column of `header` and its `data` lines starts, in characters; the first one
+/// at the start of the line. A later word of the header starts a column at the nearest position at
+/// or left of it, over the blanks before it, where no data line has a character just before: a value
+/// can be wider than its name. After one blank, the column also needs a character of a data line,
+/// or else the word is one more of the name before it, as in `Mounted on`; after two or more it is a
+/// name of its own, also when no line has a value for it (0047).
+fn aligned_starts(header: &str, data: &[(usize, &str)]) -> Vec<usize> {
+    // Whether a data line has a character at each position.
+    let mut filled = Vec::new();
+    for (_, line) in data {
+        filled.resize(filled.len().max(line.chars().count()), false);
+        for (slot, c) in filled.iter_mut().zip(line.chars()) {
+            *slot |= !BLANKS.contains(&c);
+        }
+    }
+    // Where each word of the header starts, and the number of blanks before it.
+    let (mut words, mut gap) = (Vec::new(), 0);
+    for (at, c) in header.chars().enumerate() {
+        if BLANKS.contains(&c) {
+            gap += 1;
+        } else {
+            if gap > 0 || at == 0 {
+                words.push((at, gap));
+            }
+            gap = 0;
+        }
+    }
+    // From the right: a column ends where the next one starts.
+    let mut next = usize::MAX;
+    let later = words.iter().skip(1).rev().filter_map(|&(word, blanks)| {
+        let before = (word - blanks..word).rev().find(|&at| filled.get(at) != Some(&true))?;
+        let start = before + 1;
+        // A column can start after the end of each data line.
+        let column = filled.get(start..next.min(filled.len())).unwrap_or_default();
+        if blanks < 2 && !column.contains(&true) {
+            return None;
+        }
+        next = start;
+        Some(start)
+    });
+    let mut starts: Vec<_> = later.chain([0]).collect();
+    starts.reverse();
+    starts
 }
 
 /// The columns of `line`, at most `most` of them: a run of `least` blanks or more, or one with a
 /// tab, ends a column, and the last one keeps the rest.
 fn split_columns(line: &str, least: usize, most: usize) -> Vec<&str> {
-    const BLANKS: [char; 2] = [' ', '\t'];
     let mut rest = line.trim_ascii();
     // `seen`: the start of `rest` that has no end of a column.
     let (mut fields, mut seen) = (Vec::new(), 0);

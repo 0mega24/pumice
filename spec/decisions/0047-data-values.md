@@ -126,10 +126,17 @@ The table on a terminal:
 - A run of at least 2 spaces ends a column, and so does a run with a tab. `-m N` or `--minimum-spaces N` sets the
   length of the run, N from 1. The blanks at the ends of a line are dropped.
 - The last column keeps the rest of its line. A line with fewer columns than the header gives `null` for the rest.
-- `-a` or `--aligned-columns`: each column starts at the character where its name starts in the header line (the first
-  one at the start of the line), and each later line is cut there. A cell loses the blanks at its ends; a cell of
-  blanks is an empty string, and a column that starts after the end of its line is `null`. The names come from the run
-  rule, so a header with one space between two names needs `-m 1`, which also splits a name with a space.
+- `-a` or `--aligned-columns`: the columns are found by position, in characters, and `-m` has no effect. The first
+  column starts at the start of the line. A later word of the header line starts a column at the nearest position at
+  or left of the word, over the blanks before it in the header, where the character before is blank in each data line
+  (a line that ends before it is blank there): a value can be wider than its name, as `1022M` under `Size` in `df -h`.
+  With no such position, the word is part of the name before it.
+- After one blank in the header, such a column also needs a character of a data line before the next column starts.
+  Without one, the word is part of the name before it: `Mounted on` is one name, and `Used Avail` are two. After two
+  or more blanks it needs none, so a column that is empty in each line stays, as `PORTS` of `docker ps`.
+- Each later line is cut at the starts, and the name of a column is the header text between them. A cell loses the
+  blanks at its ends; a cell of blanks is an empty string, and a column that starts after the end of its line is
+  `null`.
 - `-n` or `--noheaders`: the first line is data, and the columns are `column0`, `column1` and so on, as many as that
   line has.
 - Another operand gives status 2.
