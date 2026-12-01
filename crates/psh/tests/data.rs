@@ -733,7 +733,7 @@ fn a_failed_plugin_keeps_no_data_command() {
     assert!(out.contains("sql: a built-in data command"), "{out:?}");
     dir.file("s", b"echo '[1]' |> from json |> kept; echo s$?; echo end", 0o644);
     pty.send(". ./s\r");
-    let out = pty.expect("end\r\n");
-    assert!(out.contains("kept: not found") && out.contains("s127"), "{out:?}");
+    let ran = pty.expect("end\r\n");
+    assert!(ran.contains("kept: not found") && ran.contains("s127"), "{ran:?}");
     assert_eq!(pty.finish(), 0);
 }
