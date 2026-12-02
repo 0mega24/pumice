@@ -14,6 +14,18 @@ end
 function _G.loadfile(file, _, ...)
     return loadfile(file, "t", ...)
 end
+-- `require` of a module: the loader of Lua reads a binary chunk too.
+package.searchers[2] = function(name)
+    local file, err = package.searchpath(name, package.path)
+    if not file then
+        return err
+    end
+    local chunk, why = loadfile(file, "t")
+    if not chunk then
+        error("error loading module '" .. name .. "' from file '" .. file .. "':\n\t" .. why, 0)
+    end
+    return chunk, file
+end
 function _G.dofile(file)
     return assert(loadfile(file, "t"))()
 end

@@ -441,13 +441,16 @@ fn lua_loads_text_only() {
     let config = format!(
         "local f = io.open('{0}', 'wb'); f:write(string.dump(function() end)); f:close()\n\
          io.write(load('return 1')(), tostring(load(string.dump(function() end))), \
-         tostring(loadfile('{0}')), tostring(pcall(dofile, '{0}')))",
-        bin.display()
+         tostring(loadfile('{0}')), tostring(pcall(dofile, '{0}')))\n\
+         package.path = '{1}/?.lua'; io.open('{1}/probe.lua', 'wb'):write(string.dump(function() \
+         return 42 end)):close(); io.write(tostring(pcall(require, 'probe')))",
+        bin.display(),
+        dir.0.display()
     );
     dir.file("c/pumice/config.lua", config.as_bytes(), 0o644);
     let mut command = Command::new(common::PSH);
     command.args(["-i", "-c", ":"]).env("HOME", &dir.0).env("XDG_CONFIG_HOME", dir.0.join("c"));
-    assert_eq!(stdout(&common::run_with(&mut command)), "1nilnilfalse");
+    assert_eq!(stdout(&common::run_with(&mut command)), "1nilnilfalsefalse");
 }
 
 /// Rows: flags, script, stdout, status and the start of standard error (empty: none). Each row ends
