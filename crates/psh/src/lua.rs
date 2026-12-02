@@ -523,6 +523,8 @@ fn call(
             lua.create_userdata(helper::start(sh, &argv)?)?.into_lua_multi(lua)
         }
         "theme" => set_theme(sh, &Table::from_lua(key, lua)?),
+        #[cfg(feature = "data")]
+        "table" => set_table(sh, &Table::from_lua(key, lua)?),
         "run" => run_code(sh, lua, leave, key),
         "bind" => bind(lua, key, value),
         "editor" => set_editor(sh, lua, key),
@@ -581,6 +583,7 @@ fn call(
             b"history_size" => history::size(sh).into_lua_multi(lua),
             b"ignore_dups" => (!sh.history.keep_dups).into_lua_multi(lua),
             b"ignore_space" => (!sh.history.keep_spaced).into_lua_multi(lua),
+            b"hist_reduce_blanks" => sh.history.reduce_blanks.into_lua_multi(lua),
             b"ipc" => (!sh.ipc.off).into_lua_multi(lua),
             b"timings_warn" => (!sh.timings_quiet).into_lua_multi(lua),
             name => Err(no_option(name)),
@@ -787,10 +790,15 @@ fn set_option(sh: &mut Shell, lua: &Lua, name: &[u8], value: Value) -> Result<Mu
         let size = usize::from_lua(value, lua)?.into_lua(lua)?;
         return set_variable(sh, lua, b"HISTSIZE", size, false);
     }
-    // Each field holds the opposite of its option.
+    // Each field holds the opposite of its option, except `hist_reduce_blanks`.
+    let mut same = false;
     let field = match name {
         b"ignore_dups" => &mut sh.history.keep_dups,
         b"ignore_space" => &mut sh.history.keep_spaced,
+        b"hist_reduce_blanks" => {
+            same = true;
+            &mut sh.history.reduce_blanks
+        }
         b"ipc" => &mut sh.ipc.off,
         b"timings_warn" => &mut sh.timings_quiet,
         _ => return Err(no_option(name)),
@@ -799,7 +807,7 @@ fn set_option(sh: &mut Shell, lua: &Lua, name: &[u8], value: Value) -> Result<Mu
         let name = String::from_utf8_lossy(name);
         return Err(Error::runtime(format_args!("{name}: true or false expected")));
     };
-    *field = !on;
+    *field = on == same;
     if sh.ipc.off {
         ipc::close(sh);
     }
@@ -817,6 +825,42 @@ fn set_theme(sh: &mut Shell, theme: &Table) -> Result<MultiValue> {
         }
         drop(sh.theme.insert(style, sgr));
     }
+    Ok(MultiValue::new())
+}
+
+/// `psh.table` (0052): changes the options that it names. A wrong one changes none.
+#[cfg(feature = "data")]
+fn set_table(sh: &mut Shell, options: &Table) -> Result<MultiValue> {
+    let mut table = sh.table;
+    for pair in options.pairs::<String, Value>() {
+        let (name, value) = pair?;
+        let flag = || {
+            value
+                .as_boolean()
+                .ok_or_else(|| Error::runtime(format_args!("{name}: true or false expected")))
+        };
+        match name.as_str() {
+            "border" => {
+                let named = value.as_string().and_then(|s| s.to_str().ok());
+                let named = named.and_then(|text| crate::data::Border::named(&text));
+                table.border = named.ok_or_else(|| {
+                    Error::runtime(
+                        "border: no such border (rounded, light, heavy, ascii, markdown, none)",
+                    )
+                })?;
+            }
+            "index" => table.index = flag()?,
+            "header_rule" => table.header_rule = flag()?,
+            "padding" => {
+                let padding = value.as_integer().filter(|n| (0..=4).contains(n));
+                table.padding = padding
+                    .and_then(|n| usize::try_from(n).ok())
+                    .ok_or_else(|| Error::runtime("padding: 0 to 4 expected"))?;
+            }
+            _ => return Err(Error::runtime(format_args!("{name}: no such option"))),
+        }
+    }
+    sh.table = table;
     Ok(MultiValue::new())
 }
 

@@ -64,7 +64,7 @@ pub(super) fn setopt(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>],
         let is_set = |opt: &str| match opt {
             "histignoredups" => !sh.history.keep_dups,
             "histignorespace" => !sh.history.keep_spaced,
-            "histreduceblanks" => false,
+            "histreduceblanks" => sh.history.reduce_blanks,
             "appendhistory" | "incappendhistory" | "sharehistory" => true,
             _ => sh.options.is_on(opt.as_bytes()),
         };
@@ -84,7 +84,8 @@ pub(super) fn setopt(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>],
                     report(src, offset, format_args!("{command}: {name}: always on in psh"));
                     status = 1;
                 }
-                "histreduceblanks" | "appendhistory" | "incappendhistory" | "sharehistory" => {}
+                "histreduceblanks" => sh.history.reduce_blanks = value,
+                "appendhistory" | "incappendhistory" | "sharehistory" => {}
                 _ => drop(sh.options.set_named(opt.as_bytes(), value)),
             }
         } else {

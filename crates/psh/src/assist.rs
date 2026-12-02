@@ -118,7 +118,10 @@ impl<'a> Assist<'a> {
         }
         if let Some((kept, path)) = from.and_then(|from| value.split_at_checked(from)) {
             found.extend(
-                files(path).into_iter().map(|f| (format!("{kept}{f}"), String::new(), None)),
+                files(path.as_bytes())
+                    .into_iter()
+                    .filter_map(|f| String::from_utf8(f).ok())
+                    .map(|f| (format!("{kept}{f}"), String::new(), None)),
             );
         }
         Ok((found, sort))
@@ -716,21 +719,31 @@ fn typed(text: &str) -> Option<Typed> {
 
 /// The files that `word` starts: the folder part of it, then the names in that folder that start
 /// with the rest; a folder ends with `/`. `word` is the text after the shell reads it.
-pub(crate) fn files(word: &str) -> Vec<String> {
-    let prefix = word.rsplit_once('/').map_or(word, |(_, rest)| rest);
-    let folder = word.strip_suffix(prefix).unwrap_or_default();
-    let entries =
-        std::fs::read_dir(if folder.is_empty() { Path::new(".") } else { Path::new(folder) });
-    entries
+pub(crate) fn files(word: &[u8]) -> Vec<Vec<u8>> {
+    let split = word.iter().rposition(|&b| b == b'/').map_or(0, |at| at + 1);
+    let (folder, prefix) = word.split_at(split);
+    let entries = std::fs::read_dir(if folder.is_empty() {
+        Path::new(".")
+    } else {
+        Path::new(OsStr::from_bytes(folder))
+    });
+    let mut names: Vec<Vec<u8>> = entries
         .into_iter()
         .flatten()
         .flatten()
         .filter_map(|entry| {
-            let name = entry.file_name().into_string().ok()?;
-            (name.starts_with(prefix) && (!name.starts_with('.') || prefix.starts_with('.')))
-                .then(|| format!("{folder}{name}{}", if entry.path().is_dir() { "/" } else { "" }))
+            let name = entry.file_name().as_bytes().to_vec();
+            let shown = name.starts_with(prefix)
+                && (name.first() != Some(&b'.') || prefix.first() == Some(&b'.'));
+            shown.then(|| {
+                let slash: &[u8] = if entry.path().is_dir() { b"/" } else { b"" };
+                [folder, &name, slash].concat()
+            })
         })
-        .collect()
+        .collect();
+    // `read_dir` has no order.
+    names.sort_unstable();
+    names
 }
 
 #[cfg(test)]

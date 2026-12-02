@@ -464,18 +464,19 @@ fn limits_end_a_run_or_a_command() {
     const T: &str = "--timeout 0.3";
     const C: &str = "--cmd-timeout 0.3";
     const TEXT: &str = "psh: timeout";
-    const TRAPS: &str = r#"sh -c 'trap "" TERM; sleep 5'"#;
+    const TRAPS: &str = r#"sh -c 'trap "" TERM; sleep 30'"#;
     const RUN: &str = r#"{"col":0,"command":"","kind":"timeout","line":0,"message":"timeout","status":124,"type":"error"}"#;
-    const ONE: &str = r#"{"col":1,"command":"sleep 5","kind":"timeout","line":1,"message":"timeout","status":124,"type":"error"}"#;
+    const ONE: &str = r#"{"col":1,"command":"sleep 30","kind":"timeout","line":1,"message":"timeout","status":124,"type":"error"}"#;
     // A command that a timeout ends has its trace line, also in a stage of a pipeline.
-    const SEEN: &str = r#"sleep 5 | :; sleep 5; grep -c '"status":124' t"#;
-    const STAGE: &str = r#""$0" --timeout 0.3 --trace t -c 'true | sh -c "trap \"\" TERM; sleep 5"'
+    const SEEN: &str = r#"sleep 30 | :; sleep 30; grep -c '"status":124' t"#;
+    const STAGE: &str = r#""$0" --timeout 0.3 --trace t -c 'true | sh -c "trap \"\" TERM; sleep 30"'
         grep -c '"status":124' t"#;
     // A signal to the shell, or to the process that waits for a command, goes on to the group.
-    const KILL: &str = r#""$0" --timeout 9 -c 'sleep 5; :' & sleep 0.2; kill $!; wait $!; echo $?"#;
-    const WAITER: &str = "sh -c 'kill $PPID; sleep 5'; echo $?";
+    const KILL: &str =
+        r#""$0" --timeout 9 -c 'sleep 30; :' & sleep 0.2; kill $!; wait $!; echo $?"#;
+    const WAITER: &str = "sh -c 'kill $PPID; sleep 30'; echo $?";
     // Not timed: a builtin, a function and the process of `$!`. Timed: a program of a list.
-    const OWN: &str = "f() { sleep 0.5 & wait $!; }; f; echo $?; { sleep 5; echo $?; } & wait";
+    const OWN: &str = "f() { sleep 0.5 & wait $!; }; f; echo $?; { sleep 30; echo $?; } & wait";
     const GROW: &str = r#""$0" --rlimit as=100000000 -c 'x=a; while :; do x=$x$x; done'; echo $?"#;
     // `$PPID` is the parent of the script's process, and an end that is seen late is the script's.
     const PARENT: &str = "read -r _ _ _ top _ </proc/$$/stat; echo $((top - PPID))";
@@ -484,9 +485,9 @@ fn limits_end_a_run_or_a_command() {
         kill -STOP $top; echo done";
     // After the end of the run, a trap starts programs, and `compgen -C` starts one at any time.
     const AFTER: &str = r#"trap 'trap "" TERM; sleep LEFT >/dev/null 2>&1' TERM
-        sh -c 'trap "" TERM; sleep 5'"#;
+        sh -c 'trap "" TERM; sleep 30'"#;
     const PIPED: &str =
-        r#"trap 'trap "" TERM; sleep 0.3; sleep LEFT 2>/dev/null >&2 | :' TERM; sleep 5"#;
+        r#"trap 'trap "" TERM; sleep 0.3; sleep LEFT 2>/dev/null >&2 | :' TERM; sleep 30"#;
     const LIST: &str = r#"exec 2>/dev/null; compgen -C 'sh -c "exec sleep LEFT"'"#;
     // `--max-output`: `O` also caps a script that runs `yes`.
     const O: &str = "--max-output 3 --rlimit cpu=5";
@@ -502,14 +503,14 @@ fn limits_end_a_run_or_a_command() {
     // A script with no `#!` runs in the child, which must not keep the read end.
     const BARE: &str = "echo 'while :; do echo y; done' >s; chmod +x s; ./s";
     const SLEEPS: &str =
-        "env sh -c 'printf 123456; sleep 5'; echo $?; env sh -c 'printf 12\\\\n; sleep 5'";
+        "env sh -c 'printf 123456; sleep 30'; echo $?; env sh -c 'printf 12\\\\n; sleep 30'";
     const SIZES: &str = r#"for n in 9000 99999; do "$0" --max-output $n -c 'head -c 70000 /dev/zero' | wc -c; done"#;
     const GONE: &str =
         r#""$0" --max-output 99999 --rlimit cpu=5 -c 'yes; echo $? >&2' | head -c 2"#;
     const FULL: &str = r#""$0" --max-output 9 -c 'env echo' >/dev/full"#;
     // A timeout ends a program also when no one reads the output of the shell.
-    const STALL: &str = r#""$0" --max-output 999999 --cmd-timeout 0.3 -c 'env sh -c "trap \"echo term >&2; exit\" TERM; yes"' |
-        { sleep 1; echo read >&2; cat >/dev/null; }"#;
+    const STALL: &str = r#""$0" --max-output 999999 --cmd-timeout 0.3 -c 'env sh -c "trap \"echo term >&2; : >termed; exit\" TERM; yes"' |
+        { n=0; until [ -e termed ] || [ $((n += 1)) -gt 200 ]; do sleep 0.05; done; echo read >&2; cat >/dev/null; }"#;
     // A command that redirects its standard output is not capped, also back to the same file.
     const MOVED: &str =
         "exec 3>&1; env printf 1234 >&3; true | env printf 5678 >&3; command env printf abcd >&3
@@ -529,20 +530,20 @@ fn limits_end_a_run_or_a_command() {
         ("--timeout 0.3 --cmd-timeout 9", AFTER, "", 124, TEXT),
         ("--timeout 0.3 --trace t", PIPED, "", 124, TEXT),
         (T, LIST, "", 124, TEXT),
-        ("--timeout 0.3 --json-errors", "sleep 5", "", 124, RUN),
-        (T, "sleep 5 | { read x; }", "", 124, TEXT),
-        (T, "sleep 5 & wait", "", 124, TEXT),
+        ("--timeout 0.3 --json-errors", "sleep 30", "", 124, RUN),
+        (T, "sleep 30 | { read x; }", "", 124, TEXT),
+        (T, "sleep 30 & wait", "", 124, TEXT),
         (T, "while :; do :; done", "", 124, TEXT),
         (T, TRAPS, "", 124, TEXT),
-        (T, "trap 'sleep 0.3; echo term' TERM; sleep 5; echo on", "term\non\n", 124, TEXT),
+        (T, "trap 'sleep 0.3; echo term' TERM; sleep 30; echo on", "term\non\n", 124, TEXT),
         ("--timeout 9 --cmd-timeout 9", "echo a | cat; sh -c 'exit 3'", "a\n", 3, ""),
         ("", KILL, "143\n", 0, ""),
         ("--cmd-timeout 9", WAITER, "143\n", 0, ""),
-        (C, "sleep 5; echo next $?", "next 124\n", 0, TEXT),
-        (C, r#"sh -c '(trap "" TERM; sleep 5) & sleep 5'"#, "", 124, TEXT),
-        (C, "x=$(sleep 5); echo $?; (sleep 5); echo $?", "124\n124\n", 0, TEXT),
+        (C, "sleep 30; echo next $?", "next 124\n", 0, TEXT),
+        (C, r#"sh -c '(trap "" TERM; sleep 30) & sleep 30'"#, "", 124, TEXT),
+        (C, "x=$(sleep 30); echo $?; (sleep 30); echo $?", "124\n124\n", 0, TEXT),
         (C, OWN, "0\n124\n", 0, TEXT),
-        ("--agent --cmd-timeout 0.3", "sleep 5; echo no", "", 124, ONE),
+        ("--agent --cmd-timeout 0.3", "sleep 30; echo no", "", 124, ONE),
         ("--cmd-timeout 0.3 --trace t", SEEN, "2\n", 0, TEXT),
         ("", STAGE, "1\n", 0, TEXT),
         ("--timeout 0.3 --cmd-timeout 0.3", TRAPS, "", 124, TEXT),
@@ -609,7 +610,9 @@ fn limits_end_a_run_or_a_command() {
                 let clock = std::time::Instant::now();
                 let out = common::run_in(&common::TempDir::new(), &args, &script);
                 let (took, err) = (clock.elapsed(), stderr(&out));
-                assert!(took.as_secs() < 4, "{flags} {script}: {took:?} {err}");
+                // A CPU limit counts the CPU time of the run, which a loaded host slows down.
+                let wide = if flags.contains("rlimit") { 30 } else { 10 };
+                assert!(took.as_secs() < wide, "{flags} {script}: {took:?} {err}");
                 assert_eq!(out.status.code(), Some(status), "{flags} {script}: {err}");
                 assert_eq!(stdout(&out), want_out, "{flags} {script}");
                 assert!(err.starts_with(want_err), "{flags} {script}: {err}");

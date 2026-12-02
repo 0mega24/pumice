@@ -88,10 +88,29 @@ psh = {
     editor = call("editor"),
     history = { search = call("history_search"), add = call("history_add") },
     args = {
-        from = function(command)
-            return function()
+        -- The value of the last `-<short>` or `--<long>` (long is optional) flag in `words`: the next word, or the rest
+        -- of the same word (`-Cdir`, `--directory=dir`).
+        flag = function(words, short, long)
+            local found
+            for at = 2, #words do
+                local word = words[at]
+                if word == "-" .. short or (long and word == "--" .. long) then
+                    found = words[at + 1]
+                elseif word:sub(1, 2) == "-" .. short then
+                    found = word:sub(3)
+                elseif long and word:sub(1, #long + 3) == "--" .. long .. "=" then
+                    found = word:sub(#long + 4)
+                end
+            end
+            return found
+        end,
+        -- With `flag` (`{ short, long }`), the shell code sees its value as `$FLAG`.
+        from = function(command, flag)
+            return function(words)
+                local value = flag and psh.args.flag(words, flag[1], flag[2])
+                local set = value and "FLAG='" .. value:gsub("'", "'\\''") .. "'\n" or ""
                 local found = {}
-                for line in check(host.call("output", command)):gmatch("[^\n]+") do
+                for line in check(host.call("output", set .. command)):gmatch("[^\n]+") do
                     found[#found + 1] = { line:match("^([^\t]*)\t?(.*)$") }
                 end
                 return found
@@ -218,6 +237,7 @@ function host.invoke_data(name, rows, args)
     return data_commands[name](rows, args)
 end
 if host.has_data then
+    psh.table = call("table")
     psh.data = {
         command = function(name, fn)
             if host.staged and type(name) == "string" then

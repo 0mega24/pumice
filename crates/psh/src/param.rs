@@ -11,7 +11,7 @@ use crate::array;
 use crate::builtin::vars::quote;
 use crate::expand::{Mode, Words, expand_operand, expand_single, join_separator, push_list};
 use crate::field::{Field, Origin};
-use crate::pattern::Pattern;
+use crate::pattern::{self, Pattern};
 use crate::shell::{Flow, Key, Shell, Value, report};
 
 /// Appends the expansion of `param` to `words`. `quoted` is true inside double quotes or a
@@ -115,7 +115,7 @@ fn expand_target(
             if values.is_empty() {
                 check_nounset(sh, src, param)?;
             }
-            let one = values.first().map_or(0, |value| value.len());
+            let one = values.first().map_or(0, |value| pattern::count(value, sh.options.bytes));
             let length = if is_whole(sh, param) { values.len() } else { one };
             words.field.push(length.to_string().as_bytes(), origin);
             return Ok(());
@@ -201,7 +201,10 @@ fn changed(
             let pattern = expand_single(sh, src, pattern)?;
             let matcher =
                 (pattern != Field::default()).then(|| Pattern::new(&pattern, &sh.options));
-            found.iter().map(|value| change_case(matcher.as_ref(), value, *upper, *all)).collect()
+            found
+                .iter()
+                .map(|value| change_case(matcher.as_ref(), value, (*upper, *all), sh.options.bytes))
+                .collect()
         }
         Modifier::Replace { place, pattern, text } => {
             let matcher = Pattern::new(&expand_single(sh, src, pattern)?, &sh.options);
@@ -489,8 +492,15 @@ fn fail_unset<T>(sh: &mut Shell, src: &str, param: &Parameter, word: &Word) -> R
 /// the smallest or the largest first.
 fn cut<'a>(pattern: &Pattern, value: &'a [u8], op: ParamOp) -> &'a [u8] {
     let mut all = 0..=value.len();
-    let prefix = |n: &usize| value.get(..*n).is_some_and(|part| pattern.matches(part));
-    let suffix = |n: &usize| value.get(*n..).is_some_and(|part| pattern.matches(part));
+    let ascii = value.is_ascii() || pattern.literal();
+    let prefix = |n: &usize| {
+        (ascii || pattern::starts(value, *n, pattern.bytes()))
+            && value.get(..*n).is_some_and(|part| pattern.matches(part))
+    };
+    let suffix = |n: &usize| {
+        (ascii || pattern::starts(value, *n, pattern.bytes()))
+            && value.get(*n..).is_some_and(|part| pattern.matches(part))
+    };
     let rest = match op {
         ParamOp::SmallestPrefix => all.find(prefix).and_then(|n| value.get(n..)),
         ParamOp::LargestPrefix => all.rev().find(prefix).and_then(|n| value.get(n..)),
@@ -501,14 +511,26 @@ fn cut<'a>(pattern: &Pattern, value: &'a [u8], op: ParamOp) -> &'a [u8] {
     rest.unwrap_or(value)
 }
 
-/// Changes the case of the first byte or of `all`, where no `pattern` matches each byte.
-fn change_case(pattern: Option<&Pattern>, value: &[u8], upper: bool, all: bool) -> Vec<u8> {
-    let convert = |(index, &byte): (usize, &u8)| match byte {
-        _ if (index > 0 && !all) || pattern.is_some_and(|p| !p.matches(&[byte])) => byte,
-        _ if upper => byte.to_ascii_uppercase(),
-        _ => byte.to_ascii_lowercase(),
-    };
-    value.iter().enumerate().map(convert).collect()
+/// Changes the case of the first character or of `all`, where no `pattern` matches each character.
+fn change_case(
+    pattern: Option<&Pattern>,
+    value: &[u8],
+    (to_upper, all): (bool, bool),
+    bytes: bool,
+) -> Vec<u8> {
+    let mut out = Vec::with_capacity(value.len());
+    let mut rest = value;
+    while !rest.is_empty() {
+        let (one, tail) = rest.split_at(pattern::decode(rest, bytes).1);
+        let change = (all || out.is_empty()) && pattern.is_none_or(|p| p.matches(one));
+        out.extend(match change {
+            true if to_upper => upper(one),
+            true => lower(one),
+            false => one.to_vec(),
+        });
+        rest = tail;
+    }
+    out
 }
 
 /// `value` with the longest matches of `pattern` at `place` replaced.
@@ -538,8 +560,9 @@ fn replace(pattern: &Pattern, value: &[u8], place: ReplacePlace, text: &Field) -
             break;
         }
         if found.is_none_or(|length| length == 0) {
-            out.extend(rest.first());
-            at += 1;
+            let (one, _) = rest.split_at(pattern::decode(rest, pattern.bytes()).1);
+            out.extend(one);
+            at += one.len().max(1);
         }
     }
     out.extend_from_slice(value.get(at..).unwrap_or_default());
@@ -579,7 +602,7 @@ fn slice(
         // As in bash, the first item of an associative array is also at 0.
         _ => (usize::from(list && !positional)..).take(found.len()).collect(),
     };
-    let text = found.first().map_or(0, Vec::len);
+    let text = found.first().map_or(0, |value| pattern::count(value, sh.options.bytes));
     let end = if list { indexes.last().map_or(0, |last| last + 1) } else { text };
     let start = array::position(array::number(sh, src, offset)?, end);
     let limit = end + usize::from(!list || positional);
@@ -596,6 +619,7 @@ fn slice(
     }
     let stop = count.map(|count| start.saturating_add(count).min(end));
     let stop = stop.or_else(|| array::position(length?, end));
-    let part = found.first().and_then(|value| value.get(start..stop?));
+    let bytes = |value: &[u8], at| pattern::offset(value, at, sh.options.bytes);
+    let part = found.first().and_then(|value| value.get(bytes(value, start)..bytes(value, stop?)));
     part.map_or_else(bad, |part| Ok(vec![part.to_vec()]))
 }

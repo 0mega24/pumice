@@ -1,8 +1,12 @@
-local branches = psh.args.from(
-    "git for-each-ref --format='%(refname:short)%09%(contents:subject)' refs/heads refs/remotes"
+-- `git -C dir` names the repository that the lists come from.
+local function from(command)
+    return psh.args.from("git ${FLAG:+-C \"$FLAG\"} " .. command, { "C" })
+end
+local branches = from(
+    "for-each-ref --format='%(refname:short)%09%(contents:subject)' refs/heads refs/remotes"
 )
-local remotes = psh.args.from("git remote")
-local stashes = psh.args.from("git stash list --format='%gd%x09%s'")
+local remotes = from("remote")
+local stashes = from("stash list --format='%gd%x09%s'")
 
 local all = { short = "a", long = "all", desc = "All" }
 local force = { short = "f", long = "force", desc = "Force" }

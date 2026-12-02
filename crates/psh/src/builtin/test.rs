@@ -270,7 +270,7 @@ pub(crate) fn conditional(
     let right = operand(sh, src, right)?;
     match op {
         "==" | "=" | "!=" => {
-            let pattern = Pattern::test(&right).folded(sh.options.nocasematch);
+            let pattern = Pattern::test(&right, &sh.options).folded(sh.options.nocasematch);
             Ok(pattern.matches(&left) == (op != "!="))
         }
         "=~" => {

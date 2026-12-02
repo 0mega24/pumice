@@ -16,7 +16,7 @@ use unicode_width::UnicodeWidthChar;
 use crate::menu::Menu;
 
 /// The look of a part of what the shell shows: one for each kind of token of the line, one for the
-/// suggestion, two for the menu and four for the table of data.
+/// suggestion, two for the menu and seven for the table of data.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Style {
     Command,
@@ -34,13 +34,16 @@ pub enum Style {
     TableIndex,
     TableHeader,
     TableNumber,
+    TableString,
+    TableBool,
+    TableNested,
 }
 
 /// The SGR sequences that take the place of the default ones.
 pub type Theme = BTreeMap<Style, String>;
 
 /// Each style with its name in a theme and its default SGR sequence.
-const STYLES: [(Style, &str, &str); 15] = [
+const STYLES: [(Style, &str, &str); 18] = [
     (Style::Command, "command", "\x1b[32m"),
     (Style::Unknown, "unknown", "\x1b[31m"),
     (Style::Keyword, "keyword", "\x1b[34m"),
@@ -56,6 +59,9 @@ const STYLES: [(Style, &str, &str); 15] = [
     (Style::TableIndex, "table_index", "\x1b[2m"),
     (Style::TableHeader, "table_header", "\x1b[1;35m"),
     (Style::TableNumber, "table_number", "\x1b[36m"),
+    (Style::TableString, "table_string", ""),
+    (Style::TableBool, "table_bool", "\x1b[36m"),
+    (Style::TableNested, "table_nested", "\x1b[2m"),
 ];
 
 impl Style {
@@ -363,6 +369,11 @@ impl Screen {
     pub(crate) fn look(&mut self, spans: Vec<(Range<usize>, Style)>, hint: &str) {
         self.spans = spans;
         hint.clone_into(&mut self.hint);
+    }
+
+    /// Forgets the suggestion, so the next draw leaves it out. Tells whether there was one.
+    pub(crate) fn drop_hint(&mut self) -> bool {
+        !std::mem::take(&mut self.hint).is_empty()
     }
 
     /// Draws the prompt (the left and the right one) and the line again, and puts the terminal

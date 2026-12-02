@@ -356,8 +356,10 @@ pub(crate) fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec 
             if guard::definition(sh, src, definition) {
                 return Ok(1);
             }
-            // dash rejects these names when it parses the definition.
-            if Builtin::find(name).is_some_and(Builtin::is_special) {
+            // dash rejects these names when it parses the definition (XCU 2.9.5); bash accepts
+            // them, and psh does so for the `function` form only, out of posix mode.
+            let special = Builtin::find(name).is_some_and(Builtin::is_special);
+            if special && (sh.options.posix || !definition.keyword) {
                 report(src, definition.span.start, "syntax error: Bad function name");
                 return Err(Flow::Fatal(2));
             }
@@ -456,10 +458,11 @@ pub(crate) fn call(sh: &mut Shell, function: &Function, args: &[Vec<u8>]) -> Exe
     let trap_status = sh.trap_status.take();
     sh.frames.push(Frame::default());
     sh.calls.push((Rc::clone(&function.name), Rc::clone(&function.file)));
+    let holes = sh.funcname_holes.len();
     let result = run_compound(sh, &function.src, &function.body);
     // The EXIT trap sees the locals and the calls of the functions that `exit` ends.
     if !matches!(result, Err(Flow::Exit(_))) {
-        drop(sh.calls.pop());
+        sh.return_call(holes);
         let Frame { vars, getopts, .. } = sh.frames.pop().unwrap_or_default();
         restore(sh, vars);
         sh.getopts = getopts.unwrap_or(sh.getopts);
@@ -881,7 +884,9 @@ fn run_named(
         policy::log(false, &written(src, &argv, &arrays));
         return Ok(1);
     }
-    if let Some(builtin) = builtin.filter(|builtin| builtin.is_special()) {
+    // Out of posix mode a function hides a special built-in, as in bash.
+    let hidden = !sh.options.posix && sh.functions.contains_key(name);
+    if let Some(builtin) = builtin.filter(|builtin| builtin.is_special() && !hidden) {
         // The assignments before a special built-in stay in the shell (XCU 2.9.1.1), and a
         // redirection error ends the shell. With `exec` the redirections stay in the shell, and
         // the assignments go to the new program.
@@ -909,6 +914,7 @@ fn run_named(
         // The redirections happen before the assignments of a function or built-in.
         return redir::with_saved(sh, src, &redirects, false, |sh| {
             let getopts = Some(sh.getopts);
+            let place = sh.getopts;
             let saved = assign_temporary(sh, src, assignments)?;
             trace(sh, src, assignments, &argv);
             // The assignments are a scope around the command (0038). It goes by its place: `exit`
@@ -922,10 +928,22 @@ fn run_named(
                 (None, None) => lua::command(sh, name, argv.get(1..).unwrap_or_default()),
             };
             let scope = sh.frames.remove(depth);
-            restore(sh, scope.vars);
+            // `OPTIND=1 cmd` leaves the place of `getopts`, but a function and `getopts` itself
+            // move it, and the `OPTIND` that `getopts` leaves stays (bash).
+            let target = argv.iter().skip(1).find(|arg| !arg.starts_with(b"-"));
+            let is_getopts = function.is_none()
+                && (builtin == Some(Builtin::Getopts)
+                    || builtin == Some(Builtin::Command)
+                        && target.is_some_and(|t| t == b"getopts"));
+            let kept = scope.vars.into_iter().filter(|(var, _)| !is_getopts || var != b"OPTIND");
+            restore(sh, kept.collect());
+            if function.is_none() && !is_getopts && !assignments.is_empty() {
+                sh.getopts = place;
+            }
             result
         });
     }
+    let place = sh.getopts;
     let saved = assign_temporary(sh, src, assignments)?;
     trace(sh, src, assignments, &argv);
     let path = search(sh, name);
@@ -936,6 +954,7 @@ fn run_named(
         Ok(run_found(sh, src, offset, &argv, path, &redirects, last))
     };
     restore(sh, saved);
+    sh.getopts = place;
     result
 }
 
@@ -1040,7 +1059,7 @@ fn written(
 /// Puts the variables of `saved` back, last first.
 fn restore(sh: &mut Shell, saved: Saved) {
     for (var, old) in saved.into_iter().rev() {
-        sh.restore_var(var, old);
+        sh.restore_var(&var, old);
     }
 }
 
@@ -1360,7 +1379,7 @@ fn assign_temporary(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> R
             var.value = first.map(|first| Value::Scalar(first.to_vec()));
         }
         if let Err(err) = sh.set_element(name, None, assignment.append, value) {
-            sh.restore_var(name.to_vec(), old);
+            sh.restore_var(name, old);
             return Err(array::refused(src, assignment, &err));
         }
         if let Some(var) = sh.vars.get_mut(name) {
