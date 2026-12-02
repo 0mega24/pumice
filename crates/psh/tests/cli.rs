@@ -840,6 +840,25 @@ fn the_hint_is_for_an_interactive_start_with_no_files() {
     }
 }
 
+/// Each Lua block of the reference in the book is a `config.lua` that starts with no error.
+#[test]
+fn the_book_lua_reference_stays_valid() {
+    let reference = include_str!("../../../docs/book/src/config/lua.md");
+    let dir = common::TempDir::new();
+    std::fs::create_dir_all(dir.0.join(".config/pumice")).expect("folder");
+    let blocks = reference.split("```lua\n").skip(1).filter_map(|rest| rest.split("```").next());
+    let mut count = 0;
+    // The plugin of the sample is not installed.
+    for block in blocks.filter(|block| !block.contains("psh.plugin")) {
+        std::fs::write(dir.0.join(".config/pumice/config.lua"), block).expect("write");
+        let out = in_home(&dir, &["-i"], "exit\n");
+        // A prompt of the block is drawn on standard error, an error of the block starts with `psh:`.
+        assert!(!stderr(&out).contains("psh:"), "{block}: {}", stderr(&out));
+        count += 1;
+    }
+    assert!(count > 20, "{count} blocks");
+}
+
 /// The examples work: no error at start, the commands that they define run.
 #[test]
 fn the_examples_stay_valid() {
