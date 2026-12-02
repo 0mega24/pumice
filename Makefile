@@ -107,8 +107,9 @@ typos: ## Spelling
 COMMENT_FILES = '*.rs' '*.toml' '*.nix' '*.sh' Makefile
 COMMENT_START = (//|^[[:space:]]*\#([[:space:]]|$$))
 COMMENT_WORDS = decision [0-9]|psh-[a-z0-9]{3}|brief|taken from|copied from|ported from|for now|previously|no longer|temporary|temporarily|TODO|FIXME|XXX|HACK
-comments: ## Comments say why: no history, origin or process words
+comments: ## Comments say why: no history, origin, process words or decision numbers
 	@! git grep -nIiE '$(COMMENT_START).*($(COMMENT_WORDS))' -- $(COMMENT_FILES)
+	@! git grep -nIE '$(COMMENT_START).*(\b00[0-9][0-9]\b|spec/decisions)' -- $(COMMENT_FILES)
 	@! git grep -nIE '^[[:space:]]*//[^/!].*[;{}][[:space:]]*$$' -- '*.rs'
 
 ##@ Mutation tests
