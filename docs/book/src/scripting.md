@@ -43,6 +43,8 @@ Each row is a feature that works, with one example. All of them are off under `-
 | `(( ))` and `for ((;;))` | `(( 3 > 2 )) && echo math` | `math` |
 | Brace expansion | `echo {1..5} file{.c,.h}` | `1 2 3 4 5 file.c file.h` |
 | Parameter operators | `v=banana; echo ${v//a/o} ${v^^} ${v:1:3}` | `bonono BANANA ana` |
+| `@` operators | `v='a b'; echo ${v@Q} ${v@U}` | `'a b' A B` (not `@P`) |
+| `builtin` | `echo() { :; }; builtin echo hi` | `hi` |
 | Here-strings | `cat <<< "here"` | `here` |
 | Process substitution | `diff <(echo a) <(echo b)` | a diff |
 | `function name { }` | `function g { echo g; }` | `g` |
@@ -78,6 +80,8 @@ conda hook and bash-completion 2.16 load and work. `make compat` runs them.
 | Directory stack | `pushd /usr; dirs -v; popd`, `hash -d proj=/tmp; echo ~proj` | the stack; `/tmp` |
 | Float arithmetic | `echo $((3.0/2)) $((2**0.5))` | `1.5 1.4142135623730951` |
 | `EPOCHSECONDS`, `EPOCHREALTIME` | `echo $EPOCHSECONDS` | the time |
+| `${+name}` | `x=1; echo ${+x} ${+nope}` | `1 0` |
+| `always` | `{ false; } always { echo clean; }` | `clean`, status 1 |
 
 ```sh
 $ psh -c 'echo *.rs(.om[1,2])'
