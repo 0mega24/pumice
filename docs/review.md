@@ -12,11 +12,11 @@ How a change gets to `main`, and what a review checks. AGENTS.md points here.
 4. CI runs on the PR. `ci-passed` must be green. CI runs on the merge result, so it is the merge
    check; the orchestrator does not run `make check` again.
 5. Review (below). The worker fixes the findings on the same branch.
-6. Merge: `gh pr merge <n> --merge --delete-branch`. A merge commit keeps the small commits, and
-   `git revert -m 1 <merge>` removes the whole topic. Use `--squash` only when the commits are
-   fix-ups with no value alone.
+6. Merge as one squash commit: `gh pr merge <n> --squash --delete-branch --subject "<type(scope): subject>"
+   --body "<3 to 10 lines: what changed and why>"`. The checkpoint commits of the branch stay on the PR, not on `main`;
+   `git revert <commit>` removes the whole topic. Never a merge commit or a fast-forward of a topic branch.
 7. The log lines (docs/progress.md, docs/model-routing.md) go on the branch before the merge, so that
-   `main` changes only through merges.
+   `main` changes only through squash commits of PRs.
 
 ## PR body
 
