@@ -503,19 +503,18 @@ fn unshield(text: &[u8]) -> Vec<u8> {
         let mut chars = chunk.valid().chars();
         while let Some(c) = chars.next() {
             let byte = (c == SHIELD).then(|| chars.clone().next()).flatten();
-            match byte.map(|next| u8::try_from(u32::from(next).wrapping_sub(BYTES))) {
-                Some(Ok(b)) => {
-                    chars.next();
-                    out.push(b);
-                }
-                // A `SHIELD` of the text stands twice.
-                _ => {
-                    if c == SHIELD && byte == Some(SHIELD) {
-                        chars.next();
-                    }
-                    out.extend(c.encode_utf8(&mut [0; 4]).as_bytes());
-                }
+            let shielded =
+                byte.and_then(|next| u8::try_from(u32::from(next).wrapping_sub(BYTES)).ok());
+            if let Some(b) = shielded {
+                chars.next();
+                out.push(b);
+                continue;
             }
+            // A `SHIELD` of the text stands twice.
+            if c == SHIELD && byte == Some(SHIELD) {
+                chars.next();
+            }
+            out.extend(c.encode_utf8(&mut [0; 4]).as_bytes());
         }
         out.extend(chunk.invalid());
     }
