@@ -290,8 +290,9 @@ psh.opt.ignore_space = false
 ### `psh.use(name)`
 
 Turns on a built-in integration when its program is on `PATH`, and does nothing otherwise. They load after
-`.pshrc`, so a `PATH` set there counts. The names: `starship`, `zoxide`, `fzf`, `atuin`, `direnv`, `mise`, `carapace`
-and `command-not-found`. Of `fzf` and `atuin` the last one gets `Ctrl-R`.
+`.pshrc`, so a `PATH` set there counts. The names: `starship`, `zoxide`, `fzf`, `atuin`, `direnv`, `mise`, `carapace`,
+`ghostty` and `command-not-found`. `ghostty` needs no program: it works when the terminal is Ghostty.
+Of `fzf` and `atuin` the last one gets `Ctrl-R`.
 
 ```lua
 psh.use("starship")

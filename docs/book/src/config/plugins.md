@@ -12,7 +12,7 @@ Three rules hold for every plugin:
 
 ## Built-in integrations: `psh.use`
 
-Eight integrations come inside the binary and use the same format as a plugin. `psh.use("zoxide")` turns one on when
+Nine integrations come inside the binary and use the same format as a plugin. `psh.use("zoxide")` turns one on when
 its program is on `PATH`, and does nothing when it is not:
 
 ```lua
@@ -20,7 +20,7 @@ psh.use("starship")
 psh.use("zoxide")
 ```
 
-The names are `starship`, `zoxide`, `fzf`, `atuin`, `direnv`, `mise`, `carapace` and `command-not-found`.
+The names are `starship`, `zoxide`, `fzf`, `atuin`, `direnv`, `mise`, `carapace`, `ghostty` and `command-not-found`.
 
 ## Your own plugin
 
