@@ -43,6 +43,40 @@ use sys::Resource;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+// A short form of man/psh.1, for a reader with no man page (a static binary, cargo install).
+const HELP: &str = "\
+Usage: psh [options] [-c command [name [argument ...]]]
+       psh [options] [-s] [file [argument ...]]
+       psh --ctl [--pid N | --all] operation ...
+       psh --init-config
+
+Options:
+  -c                    read commands from the first operand
+  -s                    read commands from standard input
+  -i                    interactive, also when standard input is not a terminal
+  -o NAME, +o NAME      set or unset a named option, as set does
+  --pure                read no startup file
+  --posix               POSIX behavior: no bash and zsh extensions, no |>
+  --init-config         write a starter config.lua and ~/.pshrc, keep files that exist
+  --json-errors         write errors to standard error as JSON lines
+  --agent               agent mode: no startup files, strict, JSON errors
+  --trace FILE          append one JSON line for each command to FILE
+  --trace-fd N          write the trace lines to descriptor N
+  --timeout SECONDS     end the whole run after SECONDS (status 124)
+  --cmd-timeout SECONDS the same limit for each program
+  --max-output BYTES    cut the output of each program after BYTES
+  --rlimit cpu=N,as=N,nofile=N
+                        resource limits for each program
+  --clean-env           keep only PATH, HOME, LANG, TERM and each --env NAME
+  --env NAME            keep NAME too (with --clean-env)
+  --restricted          restricted mode
+  --profile NAME        restricted mode with the profile NAME
+  --ctl                 control a running interactive shell (first option)
+  --version, -V         write the version
+  --help                write this help
+
+More: man psh";
+
 fn main() -> ExitCode {
     sys::init();
     let mut args = std::env::args_os();
@@ -303,6 +337,7 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
     while let Some(text) = args.get(index).and_then(|arg| arg.to_str()) {
         match text {
             "--version" | "-V" => return Err(say(format_args!("psh (pumice) {VERSION}"))),
+            "--help" => return Err(say(format_args!("{HELP}"))),
             "--ctl" if index == 0 => {
                 inv.ctl = args.get(1..);
                 return Ok(inv);
