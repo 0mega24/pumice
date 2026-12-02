@@ -356,8 +356,10 @@ pub(crate) fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec 
             if guard::definition(sh, src, definition) {
                 return Ok(1);
             }
-            // dash rejects these names when it parses the definition.
-            if Builtin::find(name).is_some_and(Builtin::is_special) {
+            // dash rejects these names when it parses the definition (XCU 2.9.5); bash accepts
+            // them, and psh does so for the `function` form only, out of posix mode.
+            let special = Builtin::find(name).is_some_and(Builtin::is_special);
+            if special && (sh.options.posix || !definition.keyword) {
                 report(src, definition.span.start, "syntax error: Bad function name");
                 return Err(Flow::Fatal(2));
             }
@@ -881,7 +883,9 @@ fn run_named(
         policy::log(false, &written(src, &argv, &arrays));
         return Ok(1);
     }
-    if let Some(builtin) = builtin.filter(|builtin| builtin.is_special()) {
+    // Out of posix mode a function hides a special built-in, as in bash.
+    let hidden = !sh.options.posix && sh.functions.contains_key(name);
+    if let Some(builtin) = builtin.filter(|builtin| builtin.is_special() && !hidden) {
         // The assignments before a special built-in stay in the shell (XCU 2.9.1.1), and a
         // redirection error ends the shell. With `exec` the redirections stay in the shell, and
         // the assignments go to the new program.

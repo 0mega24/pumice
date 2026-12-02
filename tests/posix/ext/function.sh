@@ -10,3 +10,6 @@ function if { echo if; }; 'if'
 echo function; x=function; echo $x
 function outer { function inner { echo inner; }; }; outer; inner
 a-b() { echo "a-b $1"; }; a-b x; f.g () ( echo f.g ); f.g; 2x() { echo 2x; }; 2x; a::b() { echo a::b; }; a::b
+# Out of posix mode a function can have the name of a special built-in, and then it runs first.
+function export { echo f "$@"; }; export x; type export | head -1 | cut -d' ' -f1-3; unset -f export; export y=1; echo $y
+function eval { echo ev "$@"; }; eval a; unset -f eval; eval 'echo real'

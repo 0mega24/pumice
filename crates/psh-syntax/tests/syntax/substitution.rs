@@ -13,7 +13,8 @@ const TREES: &[(&str, &str)] = &[
     ("a=<(b) c=(<(d))", "[(= a (ps< [b])) (= c (array (ps< [d])))]"),
     ("a < <(e) 2> >(f)", "[a (< (ps< [e])) (2> (ps> [f]))]"),
     ("cat < (a", "! 1:7 Unexpected expected a file name, found `(`"),
-    ("echo \"<(a)\" ${x-<(a)}", r#"[echo (dq "<(a)") ($ x - "<(a)")]"#),
+    ("echo \"<(a)\" ${x-<(a)}", r#"[echo (dq "<(a)") ($ x - (ps< [a]))]"#),
+    ("echo \"${x-<(a)}\"", r#"[echo (dq ($ x - "<(a)"))]"#),
 ];
 
 #[test]
