@@ -120,3 +120,6 @@ psh asks the terminal for the kitty keyboard protocol and falls back to the lega
 terminal does not answer. It writes the semantic marks (OSC 133) and the current folder (OSC 7), so terminals that
 read them can jump between prompts and open new tabs in the same folder. The terminal returns to its normal mode on
 exit, on suspend and before each command.
+
+In Ghostty, set `shell-integration = none` and add `psh.use("ghostty")` to `config.lua`: it gives the bar cursor, `sudo` and
+`ssh` that keep the terminal setup, and Ghostty's folder on `PATH`.

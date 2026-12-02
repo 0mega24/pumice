@@ -2628,6 +2628,8 @@ fn integration_dir(config: &str) -> TempDir {
             "bin/carapace",
             r#"echo "$*" >>"$HOME/carapace.log"; test -f "$HOME/carapace.json" && cat "$HOME/carapace.json"; exit 0"#,
         ),
+        ("bin/sudo", r#"echo "sudo $*""#),
+        ("bin/ssh", r#"echo "ssh TERM=$TERM $*""#),
         ("bin/pkgfile", r#"case "$3" in pkgthing) echo extra/foo-pkg;; esac; exit 0"#),
         ("bin/nix-locate", r#"case "$*" in *nixy*) echo hello.out;; esac; exit 0"#),
     ];
@@ -2771,6 +2773,26 @@ const INTEGRATION_ROWS: &[(&str, &[(&str, &str)])] = &[
             ("foo tf\t\r", "\r\ntfile\r\n"),
             ("grep -c bar $HOME/carapace.log; :\r", "\r\n0\r\n"),
         ],
+    ),
+    // ghostty: in Ghostty a bar cursor at the prompt and the default one before a command; `sudo` keeps
+    // TERMINFO but not for `-e`; `ssh` sets the options and TERM. The hooks write the mark of the cursor.
+    (
+        "psh.env.TERM_PROGRAM = 'ghostty'; psh.env.TERMINFO = '/ti'; psh.use('ghostty')",
+        &[
+            ("", "\x1b[5 q"),
+            ("sudo ls\r", "\x1b[0 q"),
+            ("", "sudo --preserve-env=TERMINFO ls\r\n"),
+            ("sudo -e f\r", "sudo -e f\r\n"),
+            (
+                "ssh host\r",
+                "ssh TERM=xterm-256color -o SetEnv COLORTERM=truecolor -o SendEnv TERM_PROGRAM TERM_PROGRAM_VERSION host\r\n",
+            ),
+        ],
+    ),
+    // Outside Ghostty the integration does nothing: `sudo` is the program and the cursor stays.
+    (
+        "psh.env.TERM_PROGRAM = 'other'; psh.use('ghostty')",
+        &[("sudo ls\r", "\r\nsudo ls\r\n$ "), ("echo \"$TERM_PROGRAM\"\r", "\r\nother\r\n$ ")],
     ),
     // command-not-found: the packages of `pkgfile`, else the attribute of `nix-locate`, else nothing.
     (

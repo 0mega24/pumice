@@ -26,7 +26,8 @@ end
 local queue = {}
 
 local function enable(name, code)
-    if name == "command-not-found" or select(2, host.call("program", name)) then
+    -- These two have no program of their name: `ghostty` checks its terminal itself.
+    if name == "command-not-found" or name == "ghostty" or select(2, host.call("program", name)) then
         loader().enable(name, code)
     end
 end
