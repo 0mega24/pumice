@@ -171,6 +171,51 @@ pub(crate) fn data(
     }
 }
 
+/// The cells that the formatters of `psh.table.format` (0052) give for the rows of `value`: a list of
+/// `[row, column, text, style]` with the row from 1, and the first problem. Null when no formatter is set.
+#[cfg(feature = "data")]
+pub(crate) fn format_cells(
+    sh: &mut Shell,
+    value: &serde_json::Value,
+    count: usize,
+) -> std::result::Result<(serde_json::Value, Option<String>), String> {
+    if sh.lua.is_none() {
+        return Ok((serde_json::Value::Null, None));
+    }
+    let mut skip = 0;
+    loop {
+        let leave = Cell::new(None);
+        let result = enter(sh, &leave, |lua, host| {
+            let formatters: Table = host.raw_get("formatters")?;
+            if formatters.is_empty() {
+                return Ok((serde_json::Value::Null, None));
+            }
+            let invoke: Function = host.raw_get("format_cells")?;
+            let rows = if value.is_array() {
+                helper::from_json(lua, value)
+            } else {
+                helper::from_json(lua, &serde_json::Value::Array(vec![value.clone()]))
+            };
+            let (cells, problem): (Value, Option<String>) =
+                invoke.call((rows.map_err(Error::runtime)?, count, skip))?;
+            Ok((helper::to_json(&cells, 0).map_err(Error::runtime)?, problem))
+        });
+        if leave.take().is_none() {
+            return result.map_err(|err| message(&err));
+        }
+        // `os.exit` in a formatter does not end the shell: its cell stays raw, the next ones go on.
+        let host = state(sh).and_then(|lua| lua.named_registry_value::<Table>(HOST));
+        let next = host.and_then(|host| {
+            if host.raw_get::<Option<String>>("problem")?.is_none() {
+                let column: String = host.raw_get("column")?;
+                host.raw_set("problem", format!("{column}: the shell can not end here"))?;
+            }
+            host.raw_get::<usize>("tried")
+        });
+        skip = next.map_err(|err| message(&err))?;
+    }
+}
+
 /// Makes an entry that runs `body`. Gives its status, 1 after it reports an error, or the flow that
 /// ends the shell.
 fn finish(sh: &mut Shell, name: &str, body: impl FnOnce(&Lua, &Table) -> Result<u8>) -> Exec {

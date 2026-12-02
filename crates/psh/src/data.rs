@@ -45,6 +45,7 @@ pub(crate) fn is_builtin(name: &[u8]) -> bool {
             | b"length"
             | b"open"
             | b"sql"
+            | b"table"
     )
 }
 
@@ -236,9 +237,6 @@ pub(crate) fn unlisted(sh: &Shell, argv: &[Vec<u8>]) -> Option<String> {
 /// Runs the data command `argv` of the stage that the shell is in. It writes its result when no
 /// stage follows or its standard output is redirected; else the result goes to the next stage.
 pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]) -> Exec {
-    // The color rule of the editor, and `NO_COLOR`.
-    let color = sh.var(b"NO_COLOR").is_none_or(<[u8]>::is_empty)
-        && sh.var(b"TERM").is_some_and(|term| term != b"dumb");
     let Some(stage) = &mut sh.stage else { return Ok(2) };
     let writes = stage.last || sh.stdout_moved;
     let terminal = writes && sys::is_tty(1);
@@ -253,6 +251,11 @@ pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
             [path] => open(path).map(Piped::Values).map_err(|message| (1, message)),
             _ => Err(usage("open")),
         },
+        [name, operands @ ..] if name == b"table" => {
+            let input = input.map_or_else(read_stdin, Ok);
+            let table = |piped| table_command(sh, (src, offset), operands, piped, terminal);
+            input.map_err(failed).and_then(table)
+        }
         [name, operands @ ..] if sh.data_commands.contains(name) => {
             lua_stage(sh, name, operands, input)?
         }
@@ -262,16 +265,19 @@ pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
         }
     };
     let Some(out) = &mut sh.stage else { return Ok(2) };
-    let done = done.and_then(|result| {
-        if !writes {
-            out.output = result;
-            return Ok(());
+    let done = done.map(|result| {
+        if writes {
+            return Some(result);
         }
+        out.output = result;
+        None
+    });
+    let done = done.and_then(|result| {
+        let Some(result) = result else { return Ok(()) };
         let text = match result {
             Piped::Values(value) if terminal => {
-                let theme = color.then_some(&sh.theme);
-                let table = table(&value, size_of(io::stdout().as_fd()).0, theme, sh.table);
-                table.map_or_else(|| for_terminal(&lines(&value)), String::into_bytes)
+                let drawn = draw(sh, (src, offset), &value, terminal_width(), sh.table, terminal);
+                drawn.map_or_else(|| for_terminal(&lines(&value)), String::into_bytes)
             }
             other @ (Piped::Text(_) | Piped::Values(_)) => other.into_text(),
         };
@@ -290,6 +296,93 @@ pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
 fn read_stdin() -> io::Result<Piped> {
     let mut text = Vec::new();
     io::stdin().read_to_end(&mut text).map(|_| Piped::Text(text))
+}
+
+/// The columns of the terminal.
+fn terminal_width() -> usize {
+    size_of(io::stdout().as_fd()).0
+}
+
+/// The result of `table` (0052): `operands` change the options of `psh.table` for this call. The
+/// text goes to a terminal in color, else it has none and no limit of width.
+fn table_command(
+    sh: &mut Shell,
+    at: (&str, usize),
+    operands: &[Vec<u8>],
+    input: Piped,
+    terminal: bool,
+) -> Result<Piped, Failure> {
+    let mut opts = sh.table;
+    let mut width = None;
+    let mut args = operands.iter().map(|arg| String::from_utf8_lossy(arg));
+    while let Some(arg) = args.next() {
+        match &*arg {
+            "-b" => {
+                let border = args.next().and_then(|name| Border::named(&name));
+                opts.border = border.ok_or_else(|| usage("table"))?;
+            }
+            "-i" | "--index" => opts.index = true,
+            "-I" | "--no-index" => opts.index = false,
+            "-e" | "--expand" => opts.expand = true,
+            "-w" => {
+                let wide = args.next().and_then(|n| n.parse().ok());
+                width = Some(wide.ok_or_else(|| usage("table"))?);
+            }
+            _ => return Err(usage("table")),
+        }
+    }
+    let value = input.into_values().map_err(|message| (1, format!("table: {message}")))?;
+    let width = width.unwrap_or_else(|| if terminal { terminal_width() } else { usize::MAX });
+    let text = draw(sh, at, &value, width, opts, terminal);
+    let text = text.ok_or_else(|| (1, format!("table: no room for a table in {width} columns")))?;
+    Ok(Piped::Text(text.into_bytes()))
+}
+
+/// The table of `value` in `width` columns as `opts` say. A terminal gets the colors of the theme,
+/// unless `NO_COLOR` is set or `TERM` is `dumb` (the rule of the editor), and the cells that
+/// formatters change; the first problem of a formatter is reported once.
+fn draw(
+    sh: &mut Shell,
+    at: (&str, usize),
+    value: &Value,
+    width: usize,
+    opts: TableOptions,
+    terminal: bool,
+) -> Option<String> {
+    let color = terminal
+        && sh.var(b"NO_COLOR").is_none_or(<[u8]>::is_empty)
+        && sh.var(b"TERM").is_some_and(|term| term != b"dumb");
+    let formats = if terminal { formats(sh, at, value) } else { Formats::new() };
+    table(value, width, color.then_some(&sh.theme), opts, &formats)
+}
+
+/// The cells that `psh.table.format` changes, for each column and row.
+fn formats(sh: &mut Shell, (src, offset): (&str, usize), value: &Value) -> Formats {
+    let (cells, mut problem) = crate::lua::format_cells(sh, value, rows(value).len())
+        .unwrap_or_else(|message| (Value::Null, Some(message)));
+    let mut formats = Formats::new();
+    for cell in cells.as_array().into_iter().flatten() {
+        let Some([row, column, text, style @ ..]) = cell.as_array().map(Vec::as_slice) else {
+            continue;
+        };
+        let (Some(row), Some(column), Some(text)) = (row.as_u64(), column.as_str(), text.as_str())
+        else {
+            continue;
+        };
+        let style = style.first().and_then(Value::as_str);
+        let style = style.map(|name| Style::named(name).ok_or(name));
+        if let Some(Err(name)) = style {
+            problem.get_or_insert(format!("{column}: {name}: no such color"));
+            continue;
+        }
+        let row = usize::try_from(row.saturating_sub(1)).unwrap_or_default();
+        let found = (text.to_owned(), style.and_then(Result::ok));
+        drop(formats.entry(column.to_owned()).or_default().insert(row, found));
+    }
+    if let Some(message) = problem {
+        report(src, offset, format_args!("table: format of {message}"));
+    }
+    formats
 }
 
 /// The result of the Lua data command `name` (0051) for `input`. No input is an empty list. The
@@ -378,10 +471,16 @@ fn convert(words: &[&str], input: Piped, terminal: bool) -> Result<Piped, String
                 Ok(Piped::Text(if terminal && json { for_terminal(&text) } else { text }))
             })
         }
-        [name, _] => Err(format!("unknown format; use {}", formats(name))),
+        ["to", "md"] => input.into_values().map(|value| {
+            let md =
+                TableOptions { border: Border::Markdown, index: false, ..TableOptions::default() };
+            let text = table(&value, usize::MAX, None, md, &Formats::new());
+            Piped::Text(text.unwrap_or_default().into_bytes())
+        }),
+        [name, _] => Err(format!("unknown format; use {}", format_names(name))),
         _ => {
             let name = words.first().copied().unwrap_or_default();
-            return Err(format!("{name}: needs one format: {}", formats(name)));
+            return Err(format!("{name}: needs one format: {}", format_names(name)));
         }
     };
     done.map_err(|message| format!("{}: {message}", words.join(" ")))
@@ -550,6 +649,7 @@ fn usage(name: &str) -> Failure {
         "sql" => " statement",
         "open" => " file",
         "from ssv" => " [-m count] [-a] [-n]",
+        "table" => " [-b border] [-i|-I] [-w width] [-e]",
         _ => "",
     };
     (2, format!("{name}: usage: {name}{operands}"))
@@ -645,8 +745,8 @@ fn cell_text(value: &Value) -> Cow<'_, str> {
 }
 
 /// The formats of the data command `name`.
-fn formats(name: &str) -> &'static str {
-    if name == "from" { "json, jsonl, csv, ssv or tsv" } else { "json, jsonl, csv or tsv" }
+fn format_names(name: &str) -> &'static str {
+    if name == "from" { "json, jsonl, csv, ssv or tsv" } else { "json, jsonl, csv, tsv or md" }
 }
 
 /// One object for each record of `text` after the first, which names the keys.
@@ -1071,16 +1171,28 @@ pub(crate) struct TableOptions {
 
     /// The spaces on each side of a cell.
     pub(crate) padding: usize,
+
+    /// Nested values as JSON text, for one `table` call (`psh.table` does not set it).
+    pub(crate) expand: bool,
 }
 
 impl Default for TableOptions {
     fn default() -> Self {
-        Self { border: Border::default(), index: true, header_rule: true, padding: 1 }
+        Self {
+            border: Border::default(),
+            index: true,
+            header_rule: true,
+            padding: 1,
+            expand: false,
+        }
     }
 }
 
 /// The style of the border and the rules of a table.
 const BORDER: Option<Style> = Some(Style::TableBorder);
+
+/// The text and the style that formatters give: for each column, the rows that have one.
+type Formats = HashMap<String, HashMap<usize, (String, Option<Style>)>>;
 
 /// A cell of a table, and how it shows.
 struct Cell {
@@ -1090,9 +1202,16 @@ struct Cell {
 }
 
 /// The cell of a row that has `value` in its column.
-fn table_cell(value: Option<&Value>) -> Cell {
+fn table_cell(
+    value: Option<&Value>,
+    opts: TableOptions,
+    changed: Option<&(String, Option<Style>)>,
+) -> Cell {
     let (text, style) = match value {
         None | Some(Value::Null) => (String::new(), Style::TableString),
+        Some(nested @ (Value::Array(_) | Value::Object(_))) if opts.expand => {
+            (shown(&nested.to_string()), Style::TableNested)
+        }
         Some(Value::Array(items)) => (format!("[list {} items]", items.len()), Style::TableNested),
         Some(Value::Object(object)) => {
             (format!("{{record {} fields}}", object.len()), Style::TableNested)
@@ -1105,10 +1224,50 @@ fn table_cell(value: Option<&Value>) -> Cell {
                     Style::TableString
                 }
             };
-            (shown(&cell_text(other)), style)
+            (cell_shown(&cell_text(other), opts.border), style)
         }
     };
-    Cell { text, style: Some(style), right: value.is_some_and(Value::is_number) }
+    let right = value.is_some_and(Value::is_number);
+    // A formatter gives the text, and the style when it names one.
+    match changed {
+        Some((found, named)) => {
+            Cell { text: cell_shown(found, opts.border), style: named.or(Some(style)), right }
+        }
+        None => Cell { text, style: Some(style), right },
+    }
+}
+
+/// `text` for a cell, with its controls as escapes. In markdown a newline is `<br>`: it would end the row.
+fn cell_shown(text: &str, border: Border) -> String {
+    if border == Border::Markdown { shown(&text.replace('\n', "<br>")) } else { shown(text) }
+}
+
+/// True for a column of numbers: its cells are numbers, and the cells with no value do not count.
+fn numbers(cells: &[Cell]) -> bool {
+    let body = cells.get(1..).unwrap_or_default();
+    body.iter().any(|c| c.right) && body.iter().all(|c| c.right || c.text.is_empty())
+}
+
+/// The column of the row numbers, with its header.
+fn index_column(count: usize) -> Vec<Cell> {
+    let cell = |text: String, style| Cell { text, style: Some(style), right: true };
+    let numbers = (0..count).map(|number| cell(number.to_string(), Style::TableIndex));
+    std::iter::once(cell("#".to_owned(), Style::TableHeader)).chain(numbers).collect()
+}
+
+/// The column `…` that says that columns are missing.
+fn more_column(count: usize) -> Vec<Cell> {
+    let mark = |row| Cell {
+        text: "…".to_owned(),
+        style: (row == 0).then_some(Style::TableHeader),
+        right: false,
+    };
+    (0..=count).map(mark).collect()
+}
+
+/// The line over a column of `dashes`; for a column of numbers in markdown it ends in a colon.
+fn rule_part(line: &str, dashes: usize, right: bool) -> String {
+    if right && dashes > 1 { format!("{}:", line.repeat(dashes - 1)) } else { line.repeat(dashes) }
 }
 
 /// The `|` of the cells as `\|`: in markdown it would start a cell.
@@ -1133,7 +1292,13 @@ fn cut_to(text: &str, wide: usize) -> Cow<'_, str> {
 /// the index of each row, a column for each key in the order of its first appearance, and the column
 /// `value` for what is not an object (0047), drawn as `opts` say (0052). `None` when no table is
 /// that narrow.
-fn table(value: &Value, width: usize, theme: Option<&Theme>, opts: TableOptions) -> Option<String> {
+fn table(
+    value: &Value,
+    width: usize,
+    theme: Option<&Theme>,
+    opts: TableOptions,
+    formats: &Formats,
+) -> Option<String> {
     let rows = rows(value);
     if rows.is_empty() {
         return Some(String::new());
@@ -1151,12 +1316,7 @@ fn table(value: &Value, width: usize, theme: Option<&Theme>, opts: TableOptions)
     let mut least = side_width;
     let mut table = Vec::new();
     if opts.index {
-        let index = (0..rows.len()).map(|number| Cell {
-            text: number.to_string(),
-            style: Some(Style::TableIndex),
-            right: true,
-        });
-        let index: Vec<_> = std::iter::once(header("#".to_owned(), true)).chain(index).collect();
+        let index = index_column(rows.len());
         least += widest(&index) + gap;
         table.push((widest(&index), index));
     }
@@ -1165,8 +1325,11 @@ fn table(value: &Value, width: usize, theme: Option<&Theme>, opts: TableOptions)
     // Only the columns up to the first one that does not fit get cells: data with keys of its own
     // in each row stays small.
     for key in columns(rows) {
-        let body = rows.iter().map(|row| table_cell(cell(row, key)));
-        let head = header(shown(key.unwrap_or("value")), false);
+        let changed = key.and_then(|key| formats.get(key));
+        let body = rows.iter().enumerate().map(|(number, row)| {
+            table_cell(cell(row, key), opts, changed.and_then(|found| found.get(&number)))
+        });
+        let head = header(cell_shown(key.unwrap_or("value"), opts.border), false);
         let mut cells: Vec<_> = std::iter::once(head).chain(body).collect();
         if opts.border == Border::Markdown {
             escape_bars(&mut cells);
@@ -1189,12 +1352,7 @@ fn table(value: &Value, width: usize, theme: Option<&Theme>, opts: TableOptions)
         while least + 1 + gap > width && table.len() > fixed {
             least -= table.pop().map_or(0, |(natural, _)| natural.min(NARROWEST) + gap);
         }
-        let mark = |row| Cell {
-            text: "…".to_owned(),
-            style: (row == 0).then_some(Style::TableHeader),
-            right: false,
-        };
-        table.push((1, (0..=rows.len()).map(mark).collect()));
+        table.push((1, more_column(rows.len())));
     }
     let mut total = side_width + table.iter().map(|(wide, _)| wide + gap).sum::<usize>();
     while total > width {
@@ -1216,8 +1374,13 @@ fn table(value: &Value, width: usize, theme: Option<&Theme>, opts: TableOptions)
     };
     let rule = |out: &mut String, rule: Option<[&str; 3]>| {
         let Some([left, middle, right]) = rule else { return };
-        let parts: Vec<_> =
-            table.iter().map(|(wide, _)| line.repeat(wide + 2 * opts.padding)).collect();
+        let parts: Vec<_> = table
+            .iter()
+            .map(|(wide, cells)| {
+                let aligned = opts.border == Border::Markdown && numbers(cells);
+                rule_part(line, wide + 2 * opts.padding, aligned)
+            })
+            .collect();
         paint(out, &format!("{left}{}{right}", parts.join(middle)), BORDER);
         out.push('\n');
     };

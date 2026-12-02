@@ -795,6 +795,8 @@ mod tests {
                 &[("x", U), ("|>", O), ("select", C), ("|>", O), ("zz", U)],
             ),
             (false, "open f |> length", &[("open", C), ("|>", O), ("length", C)]),
+            (false, "x |> table -b ascii", &[("x", U), ("|>", O), ("table", C)]),
+            (false, "x | table", &[("x", U), ("|", O), ("table", U)]),
             (false, "open f; where", &[("open", U), (";", O), ("where", U)]),
             (false, "open f | x |> y", &[("open", U), ("|", O), ("x", U), ("|>", O), ("y", U)]),
             (false, "x | open |> y", &[("x", U), ("|", O), ("open", U), ("|>", O), ("y", U)]),

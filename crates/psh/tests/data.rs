@@ -46,8 +46,8 @@ fn data_rows() {
             1,
             "from yaml: unknown format; use json, jsonl, csv, ssv or tsv",
         ),
-        (r"echo 1 |> to ssv", "", 1, "to ssv: unknown format; use json, jsonl, csv or tsv"),
-        (r"echo 1 |> to", "", 1, "to: needs one format: json, jsonl, csv or tsv"),
+        (r"echo 1 |> to ssv", "", 1, "to ssv: unknown format; use json, jsonl, csv, tsv or md"),
+        (r"echo 1 |> to", "", 1, "to: needs one format: json, jsonl, csv, tsv or md"),
         (r"echo 1 |> to json", "", 1, "to json: the input is not data"),
         (r"echo x |> from json |> to jsonl; echo $?", "0\n", 0, "from json"),
         (r"set -o pipefail; echo x |> from json |> to jsonl; echo $?", "1\n", 0, "from json"),
@@ -441,6 +441,72 @@ fn data_rows() {
         ),
         (r"echo 1 |> from json |> sql", "", 2, "sql: usage: sql statement"),
         (r"echo 1 |> from json |> sql a b", "", 2, "sql: usage: sql statement"),
+        // `to md` (0052): `|` and newlines in cells, numbers right-aligned, no index, nothing cut.
+        (
+            r#"printf '%s' '[{"a":1,"b":"x|y","c":"l1\nl2"}]' |> from json |> to md"#,
+            "| a | b    | c        |\n|--:|------|----------|\n| 1 | x\\|y | l1<br>l2 |\n",
+            0,
+            "",
+        ),
+        (r"echo '[]' |> from json |> to md", "", 0, ""),
+        // A column of numbers ignores null; a column with text and numbers stays left; a key with a newline.
+        (
+            r#"echo '[{"n":null},{"n":12}]' |> from json |> to md"#,
+            "| n  |\n|---:|\n|    |\n| 12 |\n",
+            0,
+            "",
+        ),
+        (
+            r#"echo '[{"n":"a"},{"n":1}]' |> from json |> to md"#,
+            "| n |\n|---|\n| a |\n| 1 |\n",
+            0,
+            "",
+        ),
+        (
+            r#"printf '%s' '[{"a\nb":1}]' |> from json |> to md"#,
+            "| a<br>b |\n|-------:|\n|      1 |\n",
+            0,
+            "",
+        ),
+        // `table` writes a table to a pipe too, with no color and no cut; its options are for one call.
+        (
+            r#"echo '[{"a":1,"b":"x"}]' |> from json |> table -b ascii"#,
+            "+---+---+---+\n| # | a | b |\n+---+---+---+\n| 0 | 1 | x |\n+---+---+---+\n",
+            0,
+            "",
+        ),
+        (r#"echo '[{"a":1}]' |> from json |> table --no-index -b none | cat"#, " a \n 1 \n", 0, ""),
+        (r#"echo '[{"a":1}]' |> from json |> table -I -i -b none"#, " #  a \n 0  1 \n", 0, ""),
+        (
+            r#"echo '[{"l":[1,2]}]' |> from json |> table -I -b ascii -e"#,
+            "+-------+\n| l     |\n+-------+\n| [1,2] |\n+-------+\n",
+            0,
+            "",
+        ),
+        (
+            r#"echo '[{"l":[1,2]}]' |> from json |> table --expand -I -b ascii -w 12"#,
+            "+-------+\n| l     |\n+-------+\n| [1,2] |\n+-------+\n",
+            0,
+            "",
+        ),
+        (
+            r#"echo '[{"s":"abcdefghijklmnopqrstuvwxyz"}]' |> from json |> table -I -b ascii -w 14"#,
+            "+------------+\n| s          |\n+------------+\n| abcdefghi\u{2026} |\n+------------+\n",
+            0,
+            "",
+        ),
+        (
+            r"echo '[1]' |> from json |> table -w 5",
+            "",
+            1,
+            "table: no room for a table in 5 columns",
+        ),
+        (r"echo 1 |> table", "", 1, "table: the input is not data"),
+        (r"echo '[1]' |> from json |> table -x", "", 2, "table: usage: table"),
+        (r"echo '[1]' |> from json |> table -b", "", 2, "table: usage: table"),
+        (r"echo '[1]' |> from json |> table -b nope", "", 2, "table: usage: table"),
+        (r"echo '[1]' |> from json |> table -w x", "", 2, "table: usage: table"),
+        (r"echo '[1]' |> from json |> table extra", "", 2, "table: usage: table"),
     ];
     check_rows(&[], ROWS);
 }
@@ -513,6 +579,7 @@ fn data_on_a_terminal() {
                       b     3310 31.0 firefox\n";
     const LONG: &str = r#"{"PID":4121,"COMMAND":"firefox-esr-long","%CPU":31.0}"#;
     const ONE: &str = r#"[{"s":"a","n":12}]"#;
+    const SIZES: &str = r#"[{"n":"a","size":1258291}]"#;
     const BOOLS: &str = r#"[{"b":true,"l":[1],"s":"x"}]"#;
     for (cols, file, script, want) in [
         (
@@ -586,7 +653,7 @@ fn data_on_a_terminal() {
             ONE,
             "TERM=xterm NO_COLOR=1; lua 'psh.table{border=\"markdown\", header_rule=false}'; cat f |> from json",
             "| # | s | n  |\n\
-             |---|---|----|\n\
+             |--:|---|---:|\n\
              | 0 | a | 12 |\n",
         ),
         (
@@ -771,6 +838,117 @@ fn data_on_a_terminal() {
             "cat f |> from json |> to csv; cat f |> from json |> to tsv; \
              cat f |> from json |> to csv | cat",
             "value\n\\u{7f}\\u{1b}\nvalue\n\\u{7f}\\u{1b}\nvalue\n\u{7f}\u{1b}\n",
+        ),
+        // 0052 T3: a formatter gives the text and the style, only for the terminal; `table` takes
+        // `-i` over the option of `psh.table`; a formatter that fails shows the raw cell, one report.
+        (
+            80,
+            SIZES,
+            r#"TERM=xterm NO_COLOR=1; lua 'psh.table.format("size", function(v) return string.format("%.1f MiB", v / 1048576) end)'; cat f |> from json"#,
+            "╭───┬───┬─────────╮\n\
+             │ # │ n │ size    │\n\
+             ├───┼───┼─────────┤\n\
+             │ 0 │ a │ 1.2 MiB │\n\
+             ╰───┴───┴─────────╯\n",
+        ),
+        (
+            80,
+            SIZES,
+            r#"TERM=xterm NO_COLOR=1; lua 'psh.table.format("size", function(v) return "big" end); psh.table.format("size", nil); psh.table{index=false}'; cat f |> from json |> table -i"#,
+            "╭───┬───┬─────────╮\n\
+             │ # │ n │ size    │\n\
+             ├───┼───┼─────────┤\n\
+             │ 0 │ a │ 1258291 │\n\
+             ╰───┴───┴─────────╯\n",
+        ),
+        (
+            80,
+            ONE,
+            r#"TERM=xterm NO_COLOR=; lua 'psh.theme{table_border="", table_index="", table_header=""}; psh.table.format("s", function(v) return v .. "!", "table_number" end)'; cat f |> from json"#,
+            "╭───┬────┬────╮\n\
+             │ # │ s  │ n  │\n\
+             ├───┼────┼────┤\n\
+             │ 0 │ \x1b[36ma!\x1b[0m │ \x1b[36m12\x1b[0m │\n\
+             ╰───┴────┴────╯\n",
+        ),
+        (
+            80,
+            SIZES,
+            r#"TERM=xterm NO_COLOR=1; lua 'psh.table.format("size", function(v) return v end)'; cat f |> from json |> to jsonl; cat f |> from json | cat; cat f |> from json |> table -b ascii | cat"#,
+            "{\"n\":\"a\",\"size\":1258291}\n\
+             {\"n\":\"a\",\"size\":1258291}\n\
+             +---+---+---------+\n\
+             | # | n | size    |\n\
+             +---+---+---------+\n\
+             | 0 | a | 1258291 |\n\
+             +---+---+---------+\n",
+        ),
+        (
+            80,
+            r#"[{"n":1},{"n":2}]"#,
+            r#"TERM=xterm NO_COLOR=1; lua 'psh.table.format("n", function(v) return v end)'; cat f |> from json"#,
+            "psh: line 1: table: format of n: a string and a style name expected\n\
+             ╭───┬───╮\n\
+             │ # │ n │\n\
+             ├───┼───┤\n\
+             │ 0 │ 1 │\n\
+             │ 1 │ 2 │\n\
+             ╰───┴───╯\n",
+        ),
+        (
+            80,
+            r#"[{"n":1}]"#,
+            r#"TERM=xterm NO_COLOR=1; lua 'psh.table.format("n", function(v) error("boom", 0) end)'; cat f |> from json"#,
+            "psh: line 1: table: format of n: boom\n\
+             ╭───┬───╮\n\
+             │ # │ n │\n\
+             ├───┼───┤\n\
+             │ 0 │ 1 │\n\
+             ╰───┴───╯\n",
+        ),
+        (
+            80,
+            r#"[{"n":1}]"#,
+            r#"TERM=xterm NO_COLOR=1; lua 'psh.table.format("n", function(v) while true do end end)'; cat f |> from json"#,
+            "psh: line 1: table: format of n: took over the time limit\n\
+             ╭───┬───╮\n\
+             │ # │ n │\n\
+             ├───┼───┤\n\
+             │ 0 │ 1 │\n\
+             ╰───┴───╯\n",
+        ),
+        // An error object whose `__tostring` never ends does not stop the table; `os.exit` in one cell
+        // leaves that cell raw and the others formatted; a newline in a markdown cell is `<br>`.
+        (
+            80,
+            r#"[{"n":1}]"#,
+            r#"TERM=xterm NO_COLOR=1; lua 'psh.table.format("n", function(v) error(setmetatable({}, {__tostring = function() while true do end end})) end)'; cat f |> from json"#,
+            "psh: line 1: table: format of n: an error\n\
+             ╭───┬───╮\n\
+             │ # │ n │\n\
+             ├───┼───┤\n\
+             │ 0 │ 1 │\n\
+             ╰───┴───╯\n",
+        ),
+        (
+            80,
+            r#"[{"n":1},{"n":2}]"#,
+            r#"TERM=xterm NO_COLOR=1; lua 'psh.table.format("n", function(v) if v == 1 then os.exit(3) end return "x" .. v end)'; cat f |> from json"#,
+            "psh: line 1: table: format of n: the shell can not end here\n\
+             ╭───┬────╮\n\
+             │ # │ n  │\n\
+             ├───┼────┤\n\
+             │ 0 │  1 │\n\
+             │ 1 │ x2 │\n\
+             ╰───┴────╯\n",
+        ),
+        (
+            80,
+            ONE,
+            r#"TERM=xterm NO_COLOR=1; lua 'psh.table{border="markdown", index=false}; psh.table.format("s", function(v) return "a\nb" end)'; cat f |> from json"#,
+            "| s      | n  |\n\
+             |--------|---:|\n\
+             | a<br>b | 12 |\n",
         ),
         (80, "[]", "cat f |> from json", ""),
         (80, "[1]", "cat f |> from json |> to json", "[\n  1\n]\n"),
