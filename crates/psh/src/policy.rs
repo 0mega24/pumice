@@ -623,8 +623,9 @@ impl Profile {
     /// Puts the layers on the process, each before the one that would forbid it: Landlock
     /// forbids a mount, and the filter forbids `unshare`. The error is the reason of the refusal.
     fn confine(&self) -> Result<(), String> {
-        let (read, write) = (open_listed(&self.read)?, open_listed(&self.write)?);
         self.isolate()?;
+        // After the private `/tmp`, so that a rule names the folder that the shell sees.
+        let (read, write) = (open_listed(&self.read)?, open_listed(&self.write)?);
         // A call that fails on a kernel with Landlock refuses the start at each level.
         if !matches!(self.landlock, Landlock::Off)
             && !self.restrict(&read, &write).is_ok_and(|kernel| enough(&self.landlock, kernel))
