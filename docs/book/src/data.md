@@ -1,0 +1,161 @@
+# Data and SQL
+
+> This chapter needs the `data` feature: the `psh-full` Nix package or `cargo build --features data`. The minimal
+> build gives `structured pipelines need a psh built with data` for `|>`.
+
+Some shells change `|` so that it moves tables. pumice does not. **`|` is always a POSIX byte pipe**, so `sort` is
+still `/usr/bin/sort` and an old script means what it always did. Structured data has its own operator, `|>`.
+
+Between two `|>` stages, values move in memory as rows. At the end, the result depends on where it goes: a table on a
+terminal, JSON lines into a file or a `|`.
+
+The examples use this `sales.csv`:
+
+```console
+$ cat sales.csv
+region,total,units
+north,120,4
+south,75,3
+east,310,9
+north,95,2
+```
+
+## Your first pipeline
+
+`open` reads a file by its extension (`.json`, `.jsonl`, `.ndjson`, `.csv`, `.tsv`). `where`, `sort-by` and the other
+commands work on the rows:
+
+```console
+$ open sales.csv |> sort-by total -r
+╭───┬────────┬───────┬───────╮
+│ # │ region │ total │ units │
+├───┼────────┼───────┼───────┤
+│ 0 │ east   │   310 │     9 │
+│ 1 │ north  │   120 │     4 │
+│ 2 │ north  │    95 │     2 │
+│ 3 │ south  │    75 │     3 │
+╰───┴────────┴───────┴───────╯
+```
+
+Send the same result to a file or a pipe and it becomes JSON lines, one object for each row:
+
+```console
+$ open sales.csv |> where total > 100 |> sort-by total -r
+{"region":"east","total":310,"units":9}
+{"region":"north","total":120,"units":4}
+```
+
+Note the `>` in `where total > 100`: it is not a redirection. After `|>`, the word `where` reads `<`, `>`, `<=` and
+`>=` as plain words, so you need no quotes. A data command name never hides a program of the same name, because it is
+only looked up after `|>`.
+
+## The commands
+
+| Command | Result |
+|---|---|
+| `open FILE` | The rows of a data file. |
+| `from FORMAT` | Turn text on standard input into rows. FORMAT: `json`, `jsonl`, `csv`, `tsv`, `ssv`. |
+| `to FORMAT` | Turn rows into text. FORMAT: `json`, `jsonl`, `csv`, `tsv`. |
+| `where COLUMN OP VALUE` | Keep the rows where the test holds. OP: `==`, `!=`, `<`, `>`, `<=`, `>=`. |
+| `select COLUMN...` | Keep only these columns, in this order. |
+| `sort-by COLUMN [-r]` | Sort the rows; `-r` reverses. Numbers sort before text. |
+| `first [N]`, `last [N]` | The first or last rows. |
+| `get COLUMN` | The values of one column. |
+| `length` | The number of rows. |
+| `sql "SELECT ..."` | Run a query. See below. |
+
+The input of a data command is data, so text needs `from` first. `ssv` is columns split by two or more spaces, which
+is what most command output looks like:
+
+```console
+$ printf "name  size\nfoo  3\nbar  10\n" |> from ssv |> to json
+[{"name":"foo","size":3},{"name":"bar","size":10}]
+$ cat sales.csv |> from csv |> get region
+"north"
+"south"
+"east"
+"north"
+```
+
+`to csv` ends the pipeline in text, so you can hand the result to a byte pipe:
+
+```sh
+cat log.json |> from jsonl |> select ts level |> to csv | gzip > out.gz
+```
+
+An error names the command and exits with status 1:
+
+```console
+$ echo 5 |> where x > 1
+psh: line 1: where: the input is not data; read it with `from` first
+```
+
+## SQL
+
+`sql` puts its input in an in-memory SQLite table called `it`, runs one statement and gives the result rows back. You
+have the whole SQLite dialect, `json_extract` and window functions included:
+
+```console
+$ open sales.csv |> sql "select region, sum(total) as total from it group by 1 order by 2 desc"
+╭───┬────────┬───────╮
+│ # │ region │ total │
+├───┼────────┼───────┤
+│ 0 │ east   │   310 │
+│ 1 │ north  │   215 │
+│ 2 │ south  │    75 │
+╰───┴────────┴───────╯
+$ open sales.csv |> sql "select region, sum(total) as total from it group by 1" |> to csv
+region,total
+east,310
+north,215
+south,75
+```
+
+The statement cannot touch the outside. It must be read-only and a single statement, a pragma cannot change the state
+of the process, and no file loads:
+
+```console
+$ open sales.csv |> sql "drop table it"
+psh: line 1: sql: not authorized
+```
+
+Data commands also work in script mode, so this runs from any shell: `psh -c 'open sales.csv |> sql "..."'`. With
+`--posix`, `|>` is off and has its POSIX meaning again (a pipe into an empty command).
+
+## Table looks
+
+`psh.table` in `config.lua` sets how a table prints on a terminal. The keys are `border` (`"rounded"`, `"light"`,
+`"heavy"`, `"ascii"`, `"markdown"` or `"none"`), `index` (the `#` column), `header_rule` and `padding`:
+
+```lua
+if psh.table then
+    psh.table { border = "markdown", index = false }
+end
+```
+
+The same `open sales.csv |> first 2` then prints:
+
+```console
+$ open sales.csv |> first 2
+| region | total | units |
+|--------|------:|------:|
+| north  |   120 |     4 |
+| south  |    75 |     3 |
+```
+
+`psh.table.theme(name, options)` saves a look under a name, `psh.table { theme = name }` applies it, and `psh.table.format`
+turns the values of one column into text (sizes, dates). The [Lua API](config/lua.md#tables) has each call with an
+example. The colors come from the `table_*` styles of `psh.theme`, and `NO_COLOR` turns them off. Script mode reads no
+`config.lua`, so a script always gets the default look.
+
+## Your own data command
+
+`psh.data.command` adds a command after `|>` in Lua. It gets the rows as a list of tables and gives rows back:
+
+```lua
+if psh.data then
+    psh.data.command("top", function(rows, args) return { table.unpack(rows, 1, tonumber(args[1]) or 5) } end)
+end
+```
+
+A plugin can bring its own commands and themes the same way, so one repository can add `|>` features to a shell.

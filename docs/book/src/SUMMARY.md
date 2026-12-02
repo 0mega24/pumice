@@ -12,11 +12,11 @@
 # Configure
 
 - [The Lua API](config/lua.md)
-- [Plugins]()
+- [Plugins](config/plugins.md)
 
 # Go further
 
-- [Data and SQL]()
-- [Agent mode]()
-- [Restricted profiles]()
-- [Control a running shell]()
+- [Data and SQL](data.md)
+- [Agent mode](agent.md)
+- [Restricted profiles](restricted.md)
+- [Control a running shell](ipc.md)
