@@ -143,3 +143,15 @@ the `data` build. A slice that adds one writes its decision record first.
 | X Close | The M6 exit check, the Rust line count, README, bench. | all M6 lines | |
 
 Not in M6: the `psh-full` Nix package (M7), Polars or DuckDB.
+
+## M7 slices
+
+One slice at a time, each about 250 source lines. The user approved the plan on 2026-12-02: a man page in plain roff (no
+generator), `nfpm` from nixpkgs in the dev shell (no flake input), no CI change (0018: upload by hand).
+
+| Slice | Scope | Proof | Decision |
+|---|---|---|---|
+| P1 Full builds and man page | `psh-full` and static `-full` builds; `man/psh.1` installed by each package; a test that each option is in it. | checklist: `psh-full`, man page | 0018 |
+| P2 Release | `make release`: tarballs, deb and rpm (`nfpm`, `pumice` with a `psh` symlink), AUR `pumice-bin` and `pumice`. | checklist: tarballs, AUR, deb, rpm | 0005, 0018 |
+| P3 Nix modules | home-manager and NixOS `programs.pumice`; a NixOS VM test: psh as login shell and a restricted profile. | checklist: modules; psh-68c.2 | 0018 |
+| X Close | The budgets of 0017, each M7 checklist row, README install part. Then the trial (psh-68c.3). | all M7 lines | 0019 |
