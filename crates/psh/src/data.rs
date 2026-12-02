@@ -251,6 +251,7 @@ pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
             [path] => open(path).map(Piped::Values).map_err(|message| (1, message)),
             _ => Err(usage("open")),
         },
+        [name, flag] if name == b"table" && flag == b"--themes" => Ok(Piped::Text(theme_names(sh))),
         [name, operands @ ..] if name == b"table" => {
             let input = input.map_or_else(read_stdin, Ok);
             let table = |piped| table_command(sh, (src, offset), operands, piped, terminal);
@@ -296,6 +297,17 @@ pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
 fn read_stdin() -> io::Result<Piped> {
     let mut text = Vec::new();
     io::stdin().read_to_end(&mut text).map(|_| Piped::Text(text))
+}
+
+/// `table --themes`: `default` and the defined names, one on each line.
+fn theme_names(sh: &Shell) -> Vec<u8> {
+    let names = sh.table_themes.iter().map(String::as_str);
+    ["default"]
+        .into_iter()
+        .chain(names)
+        .flat_map(|name| [name, "\n"])
+        .collect::<String>()
+        .into_bytes()
 }
 
 /// The columns of the terminal.
@@ -649,7 +661,7 @@ fn usage(name: &str) -> Failure {
         "sql" => " statement",
         "open" => " file",
         "from ssv" => " [-m count] [-a] [-n]",
-        "table" => " [-b border] [-i|-I] [-w width] [-e]",
+        "table" => " [-b border] [-i|-I] [-w width] [-e] | --themes",
         _ => "",
     };
     (2, format!("{name}: usage: {name}{operands}"))

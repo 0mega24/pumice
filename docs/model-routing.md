@@ -168,3 +168,4 @@ The orchestrator adds a row after each worker job.
 | 2026-12-02 | 0096 process bugs, dev-02 | Claude Sonnet medium | accepted: six beads; asked before the larger after-fork change; found the real cause of the CI timeout line in exec.rs, not where I pointed | 1 |
 | 2026-12-02 | 0098 restricted bugs, dev-02 | Claude Sonnet medium | accepted: four beads on the security boundary; the critical fix walks with descriptors; its local mutants run missed what CI found after the merge | 2 |
 | 2026-12-02 | 0100 table tools, dev-01 | Claude Sonnet medium | accepted: on budget, one markdown writer for both uses; review fixes folded as fixups under the new git rules | 1 |
+| 2026-12-02 | 0101 table named, dev-01 | Claude Sonnet medium | accepted: inside the budget; the gate failed three times (fmt, then too_many_lines twice) before it passed, against the two-failures rule | 1 |
