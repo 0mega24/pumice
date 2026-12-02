@@ -1208,6 +1208,22 @@ const COMPLETION_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // The menu moves with the arrows (both encodings), Ctrl-N; a letter (also in the kitty
+    // encoding) closes the menu and is text, also when a match is chosen.
+    (
+        "psh.complete('echo', { files = false, args = { 'aa', 'ab', 'ac' } })",
+        &[
+            ("", "$ "),
+            ("echo a\t\x1b[B\r\r", "\r\naa\r\n$ "),
+            ("echo a\t\x1bOB\x1bOB\r\r", "\r\nab\r\n$ "),
+            ("echo a\t\x0e\x0e\x10\r\r", "\r\naa\r\n$ "),
+            ("echo a\t\tj\r", "\r\naj\r\n$ "),
+            ("echo a\t\t\x1b[106u\r", "\r\naj\r\n$ "),
+            ("echo a\t\x1b[B\x1b[B\r\r", "\r\nab\r\n$ "),
+            ("echo a\tj\r", "\r\naj\r\n$ "),
+        ],
+        0,
+    ),
     // Arguments: a list with files after it, a command in a subshell, and a function.
     (
         "psh.run('>tfile'); psh.complete('echo', { args = { 'one', { 'two', 'Second' } } })",

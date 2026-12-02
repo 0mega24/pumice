@@ -304,8 +304,9 @@ fn complete(
     Ok(())
 }
 
-/// Gives `key` to the menu, if it is open: Tab and Shift-Tab choose a match, Enter puts the chosen
-/// one in the line, ESC closes the menu. Any other key closes it too and is given back.
+/// Gives `key` to the menu, if it is open: Tab, Shift-Tab, Ctrl-N, Ctrl-P and the arrows choose a
+/// match, Enter puts the chosen one in the line, ESC closes
+/// the menu. Any other key closes it too and is given back.
 fn menu_key(
     screen: &mut Screen,
     session: &mut Session<'_>,
@@ -315,20 +316,42 @@ fn menu_key(
     let Some(mut menu) = screen.menu.take() else { return Ok(Some(key)) };
     let bytes = if let Key::Seq(bytes) = &key { bytes.as_slice() } else { b"" };
     let chosen = menu.chosen.and_then(|at| menu.found.get(at));
-    let rest = match (bytes, chosen) {
-        (b"\t" | b"\x1b[Z", _) => {
-            menu.step(bytes == b"\t");
-            screen.menu = Some(menu);
-            None
+    // The list runs down the columns: Down and Up are one match, Right and Left one column.
+    let (mut open, mut sideways) = (true, false);
+    let forward = match bytes {
+        b"\t" | b"\x1b[B" | b"\x1bOB" | b"\x0e" => Some(true),
+        b"\x1b[Z" | b"\x1b[A" | b"\x1bOA" | b"\x10" => Some(false),
+        b"\x1b[C" | b"\x1bOC" => {
+            sideways = true;
+            Some(true)
         }
-        (b"\r" | b"\n", Some((word, ..))) => {
-            *cursor = menu.place.start + word.len();
-            line.replace_range(menu.place.clone(), word);
-            None
+        b"\x1b[D" | b"\x1bOD" => {
+            sideways = true;
+            Some(false)
         }
-        (b"\x1b", _) => None,
-        _ => Some(key),
+        _ => None,
     };
+    let mut rest = None;
+    if let Some(forward) = forward {
+        if sideways {
+            menu.sideways(forward, size().0);
+        } else {
+            menu.step(forward);
+        }
+    } else {
+        open = false;
+        match (bytes, chosen) {
+            (b"\r" | b"\n", Some((word, ..))) => {
+                *cursor = menu.place.start + word.len();
+                line.replace_range(menu.place.clone(), word);
+            }
+            (b"\x1b", _) => {}
+            _ => rest = Some(key),
+        }
+    }
+    if open {
+        screen.menu = Some(menu);
+    }
     show(screen, session, line, *cursor)?;
     Ok(rest)
 }
