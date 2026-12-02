@@ -913,6 +913,7 @@ fn run_named(
         // The redirections happen before the assignments of a function or built-in.
         return redir::with_saved(sh, src, &redirects, false, |sh| {
             let getopts = Some(sh.getopts);
+            let place = sh.getopts;
             let saved = assign_temporary(sh, src, assignments)?;
             trace(sh, src, assignments, &argv);
             // The assignments are a scope around the command (0038). It goes by its place: `exit`
@@ -926,10 +927,18 @@ fn run_named(
                 (None, None) => lua::command(sh, name, argv.get(1..).unwrap_or_default()),
             };
             let scope = sh.frames.remove(depth);
-            restore(sh, scope.vars);
+            // `OPTIND=1 cmd` leaves the place of `getopts`, but a function and `getopts` itself
+            // move it, and the `OPTIND` that `getopts` leaves stays (bash).
+            let getopts = function.is_none() && builtin == Some(Builtin::Getopts);
+            let kept = scope.vars.into_iter().filter(|(var, _)| !getopts || var != b"OPTIND");
+            restore(sh, kept.collect());
+            if function.is_none() && !getopts {
+                sh.getopts = place;
+            }
             result
         });
     }
+    let place = sh.getopts;
     let saved = assign_temporary(sh, src, assignments)?;
     trace(sh, src, assignments, &argv);
     let path = search(sh, name);
@@ -940,6 +949,7 @@ fn run_named(
         Ok(run_found(sh, src, offset, &argv, path, &redirects, last))
     };
     restore(sh, saved);
+    sh.getopts = place;
     result
 }
 

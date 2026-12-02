@@ -1,0 +1,17 @@
+o=b O=3
+O=3
+o=c O=4
+O=4
+o=? O=4
+O=4
+o=a O=2
+in a
+O=2
+o=b O=3
+o=? O=4
+in: o=a
+O=2
+o=b O=3
+f o=? O=1
+O=3
+o=a O=2
