@@ -366,10 +366,16 @@ pub(crate) fn regex(field: &Field) -> Vec<u8> {
     let mut i = 0;
     while let Some(&(b, special)) = chars.get(i) {
         let set = chars.get(i + 1..).filter(|_| special && b == b'[').and_then(parse_set);
-        // A set, or a backslash from an expansion and its byte, stay as they are.
+        // A set, or a backslash from an expansion and its byte, stay as they are. A `[` after the
+        // backslash still starts a set (bash): its quoted bytes need no backslash.
         let len = match set {
             Some((_, used)) => 1 + used,
-            None if special && b == b'\\' && !chars.get(i + 1).is_some_and(quoted) => 2,
+            None if special
+                && b == b'\\'
+                && !chars.get(i + 1).is_some_and(|c| quoted(c) || c.0 == b'[') =>
+            {
+                2
+            }
             None => 1,
         };
         if quoted(&(b, special)) {
