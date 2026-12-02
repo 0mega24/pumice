@@ -43,3 +43,26 @@ Lua error with its place, as other `psh.*` calls give.
   is not in T2.
 - Not in this decision (YAGNI): theme files on disk (`psh.theme` has none), column formatters, the `table` command,
   `to md`, plugins (later parts of the epic psh-pv2).
+
+## Formatters and the table command (T3)
+
+Status: accepted, 2026-12-01.
+
+- `psh.table.format(column, fn)` (data build, Lua). `psh.table { ... }` stays callable. `fn(value)` gets the cell value
+  and returns the text, and an optional theme style name (for example `"table_number"`). A later call for a column
+  replaces the earlier one; `psh.table.format(column, nil)` removes it. Only columns of records have formatters; a cell
+  with no value (`null` or no key) is not formatted.
+- A formatter runs only when a table is drawn on a terminal. JSON lines, `to csv` and the other `to` commands, and a
+  `table` that writes to a file or pipe, keep the raw values. The widths and the cuts of 0047 use the formatted text.
+- Each call has the time limit of a hook (0046). An error, a time-out, a result that is not a string or a style name
+  that does not exist shows the raw cell, and the shell reports the first problem once for each table. The formatter
+  stays on after an error.
+- `table [-b border] [-i|--index] [-I|--no-index] [-w width] [-e|--expand]`: a data command that draws its input as a
+  table with these options for this call only. `-b` takes the names of `psh.table`. `-w` is the width to fit; with no
+  `-w` the width is that of the terminal, or no limit when the output is not a terminal. `-e` shows nested values as
+  JSON text, not as `[list N items]` and `{record N fields}`. It writes the table also when its output is not a
+  terminal, with no color then. Its output is text for the next stage of a pipeline. A width too small for a table is
+  an error.
+- `to md`: a Markdown table with no index, no color and no width cut, drawn by the code of the `markdown` border. A
+  column of numbers has `---:` in the rule. A newline in a cell is `<br>` (also with the `markdown` border).
+- Not in T3 (YAGNI): formatters for types, a width option in `psh.table`, other `table` options, `to html`.
