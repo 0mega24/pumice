@@ -11,6 +11,9 @@ use crate::screen::{RESET, char_width};
 const TYPED: &str = "\x1b[1;4m";
 const TYPED_END: &str = "\x1b[22;24m";
 
+/// A match: the word, its description and the text to show instead of the word.
+type Entry = (String, String, Option<String>);
+
 /// The matches of a word of the line.
 #[derive(Debug)]
 pub(crate) struct Menu {
@@ -22,13 +25,43 @@ pub(crate) struct Menu {
 
     /// The words, each with its description, which can be empty, and the text to show instead of the
     /// word: the forms of a flag, two spaces apart.
-    pub(crate) found: Vec<(String, String, Option<String>)>,
+    pub(crate) found: Vec<Entry>,
 
     /// The place in `found` of the chosen match.
     pub(crate) chosen: Option<usize>,
+
+    /// Ctrl-S: the filter typed so far and all the matches, of which `found` keeps those that hold it.
+    pub(crate) search: Option<(String, Vec<Entry>)>,
 }
 
 impl Menu {
+    /// Shows the chosen match in the line in place of the word, the cursor at its end.
+    pub(crate) fn put(&mut self, line: &mut String, cursor: &mut usize) {
+        let Some((word, ..)) = self.chosen.and_then(|at| self.found.get(at)) else {
+            return self.restore(line, cursor);
+        };
+        line.replace_range(self.place.clone(), word);
+        self.place.end = self.place.start + word.len();
+        *cursor = self.place.end;
+    }
+
+    /// Puts the typed word back in the line.
+    pub(crate) fn restore(&mut self, line: &mut String, cursor: &mut usize) {
+        line.replace_range(self.place.clone(), &self.typed);
+        self.place.end = self.place.start + self.typed.len();
+        *cursor = self.place.end;
+    }
+
+    /// Changes the filter of the search with `edit`, and chooses the first match that holds it.
+    pub(crate) fn filter(&mut self, edit: impl FnOnce(&mut String)) {
+        let Some((text, all)) = &mut self.search else { return };
+        edit(text);
+        let needle = text.to_lowercase();
+        let holds = |(word, ..): &&Entry| word.to_lowercase().contains(&needle);
+        self.found = all.iter().filter(holds).cloned().collect();
+        self.chosen = (!self.found.is_empty()).then_some(0);
+    }
+
     /// Chooses the next match, or the one before; the ends of the list join.
     pub(crate) fn step(&mut self, forward: bool) {
         let last = self.found.len().saturating_sub(1);
@@ -74,12 +107,20 @@ impl Menu {
         if width == 0 || height < 2 {
             return Vec::new();
         }
+        let mut rows = Vec::new();
+        let mut height = height;
+        if let Some((text, _)) = &self.search {
+            let mut row = String::from(describe);
+            let _ = push_fit(&mut row, &format!("search: {text}"), width);
+            row.push_str(RESET);
+            rows.push(row);
+            height -= 1;
+        }
         let (word_cols, cell, count) = self.layout(width);
         let page = if count > height { height - 1 } else { count };
         let chosen_row = self.chosen.unwrap_or(0) % count;
         let top = chosen_row - chosen_row % page;
         let end = count.min(top + page);
-        let mut rows = Vec::with_capacity(end - top + 1);
         for first in top..end {
             let (mut row, mut used) = (String::new(), 0);
             let cells = self.found.iter().enumerate().skip(first).step_by(count);
@@ -160,7 +201,8 @@ mod tests {
     #[test]
     fn sideways_moves_one_column_and_stops_at_the_ends() {
         let found = (0..7).map(|n| (format!("w{n}"), String::new(), None)).collect();
-        let mut menu = Menu { place: 0..0, typed: String::new(), found, chosen: None };
+        let mut menu =
+            Menu { place: 0..0, typed: String::new(), found, chosen: None, search: None };
         let mut at = |forward| {
             menu.sideways(forward, 12);
             menu.chosen

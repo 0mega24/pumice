@@ -1209,7 +1209,7 @@ const COMPLETION_ROWS: &[Row] = &[
         0,
     ),
     // The menu moves with the arrows (both encodings), Ctrl-N; a letter (also in the kitty
-    // encoding) closes the menu and is text, also when a match is chosen.
+    // encoding) closes the menu and is text, after a chosen match too (the line goes on from it).
     (
         "psh.complete('echo', { files = false, args = { 'aa', 'ab', 'ac' } })",
         &[
@@ -1217,10 +1217,50 @@ const COMPLETION_ROWS: &[Row] = &[
             ("echo a\t\x1b[B\r\r", "\r\naa\r\n$ "),
             ("echo a\t\x1bOB\x1bOB\r\r", "\r\nab\r\n$ "),
             ("echo a\t\x0e\x0e\x10\r\r", "\r\naa\r\n$ "),
-            ("echo a\t\tj\r", "\r\naj\r\n$ "),
-            ("echo a\t\t\x1b[106u\r", "\r\naj\r\n$ "),
+            ("echo a\t\tj\r", "\r\naaj\r\n$ "),
+            ("echo a\t\t\x1b[106u\r", "\r\naaj\r\n$ "),
             ("echo a\t\x1b[B\x1b[B\r\r", "\r\nab\r\n$ "),
             ("echo a\tj\r", "\r\naj\r\n$ "),
+        ],
+        0,
+    ),
+    // A chosen match shows in the line at once and typing goes on from it; Esc puts the typed word back
+    // and Enter keeps the match without running the line.
+    (
+        "psh.complete('echo', { files = false, args = { 'aa', 'ab', 'ac' } })",
+        &[
+            ("", "$ "),
+            ("echo a\t\x1b[B", "$ echo aa"),
+            ("j\r", "\r\naaj\r\n$ "),
+            ("echo a\t\x1b[B\x1b", "\x1b[J"),
+            ("\r", "\r\na\r\n$ "),
+            ("echo a\t\x1b[B\x03\r", "\r\na\r\n$ "),
+            ("echo a\t\x1b[B\r", "$ echo aa"),
+            ("\x15", "\x1b[J"),
+        ],
+        0,
+    ),
+    // Ctrl-S: text filters the matches, case does not matter, Backspace widens the filter.
+    (
+        "psh.complete('echo', { files = false, args = { 'aa', 'ab', 'Ac' } })",
+        &[
+            ("", "$ "),
+            ("echo \t\x13", "search: "),
+            ("C", "search: C"),
+            ("\r\r", "\r\nAc\r\n$ "),
+            ("echo \t\x13c\x7fb\r\r", "\r\nab\r\n$ "),
+            ("echo \t\x13b\x1b", "\x1b[J"),
+            ("\r", "\r\n\r\n$ "),
+        ],
+        0,
+    ),
+    // Tab after Enter took a folder lists what is in it.
+    (
+        "psh.run('mkdir da db sub; >da/ff; >da/gg; >sua')",
+        &[
+            ("", "$ "),
+            ("echo d\t\t\r\t", "da/\x1b[22;24mgg"),
+            ("\x15", "$ "),
         ],
         0,
     ),
@@ -1294,7 +1334,7 @@ const COMPLETION_ROWS: &[Row] = &[
             ("\t", "\x1b[7m10\x1b[0m  20  30"),
             ("\x1b[Z", "10  20  \x1b[7m30\x1b[0m"),
             ("\t\t", "10  \x1b[7m20\x1b[0m  30"),
-            ("\r", "$ echo 20\x1b[J"),
+            ("\r", "\x1b[J"),
             ("\r", "\r\n20\r\n$ "),
             ("echo \t", "30"),
             ("\t", "\x1b[7m10"),
@@ -1307,7 +1347,7 @@ const COMPLETION_ROWS: &[Row] = &[
             // A late answer of the terminal to the kitty query is not a key: the menu stays open.
             ("echo \t", "\r\n10  20  30"),
             ("\t", "\x1b[7m10\x1b[0m"),
-            ("\x1b[?0u\r", "$ echo 10\x1b[J"),
+            ("\x1b[?0u\r", "\x1b[J"),
             ("\r", "\r\n10\r\n"),
         ],
         0,
