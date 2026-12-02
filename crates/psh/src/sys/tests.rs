@@ -73,3 +73,11 @@ fn floats_are_read_and_written_as_c_does() {
     );
     assert_eq!(format_float(b"", 0, 0, b's', 2.5).unwrap_or_default(), b"", "no float conversion");
 }
+
+#[test]
+fn a_mark_is_seen_after_it_is_written() {
+    let (read, write) = pipe().expect("pipe");
+    assert!(!marked(read.as_fd()), "an empty pipe has no mark");
+    mark(write.as_fd());
+    assert!(marked(read.as_fd()), "a written byte is a mark");
+}

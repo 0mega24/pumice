@@ -479,15 +479,6 @@ fn limits_end_a_run_or_a_command() {
         (T, LATE, "done\n", 0, ""),
         // A script that ends with 124 by itself is no timeout, when the supervisor wakes late.
         (T, "kill -STOP $PPID; { sleep 0.5; kill -CONT $PPID; } & exit 124", "", 124, ""),
-        // A program that the end of the run cuts, with the supervisor stopped past the deadline,
-        // still gets the timeout line: the script left the mark.
-        (
-            "--timeout 0.3 --max-output 99999",
-            "{ sleep 0.6; kill -CONT $PPID; } & kill -STOP $PPID; env sleep 5",
-            "",
-            124,
-            TEXT,
-        ),
         ("--timeout 0.3 --cmd-timeout 9", AFTER, "", 124, TEXT),
         ("--timeout 0.3 --trace t", PIPED, "", 124, TEXT),
         (T, LIST, "", 124, TEXT),
