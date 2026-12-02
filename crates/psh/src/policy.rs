@@ -574,7 +574,7 @@ fn real(path: &Path) -> Option<PathBuf> {
 /// `root` owns and that no one else can write, is followed: `/bin` is one on many systems. `None`
 /// when a part does not exist.
 fn open_fixed(path: &Path, root: u32) -> Result<Option<File>, String> {
-    let flags = OFlag::O_PATH | OFlag::O_NOFOLLOW | OFlag::O_CLOEXEC;
+    let flags = OFlag::O_PATH.union(OFlag::O_NOFOLLOW).union(OFlag::O_CLOEXEC);
     let step = |at: &File, name: &OsStr| openat(at, name, flags, Mode::empty()).map(File::from);
     let why = |err: Errno| sys::error_text(&err.into());
     let top = || openat(AT_FDCWD, "/", flags, Mode::empty()).map(File::from).map_err(why);
@@ -595,7 +595,8 @@ fn open_fixed(path: &Path, root: u32) -> Result<Option<File>, String> {
         let (link, folder) = (meta(&next)?, meta(&cur)?);
         links += 1;
         // 40 is the limit of the kernel for `ELOOP`.
-        if link.uid() != root || folder.uid() != root || folder.mode() & 0o022 != 0 || links > 40 {
+        let owned = [link.uid(), folder.uid()] == [root, root];
+        if !owned || folder.mode() & 0o022 != 0 || links > 40 {
             return Err("a symbolic link".to_owned());
         }
         let target = readlinkat(&next, "").map_err(why)?;
