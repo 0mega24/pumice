@@ -36,3 +36,7 @@ setup
 pushd ../q >/dev/null
 (popd +1 | sed "s|$base|B|g")
 (popd -0 | sed "s|$base|B|g")
+# No current folder (removed, PWD unset): pushd fails and stores nothing, as in bash.
+cd "$base"; dirs -c
+mkdir gone
+(cd gone && rmdir ../gone && unset PWD && pushd "$base"; echo $?; popd; echo $?)

@@ -189,9 +189,9 @@ pub(crate) struct Pty {
     seen: Vec<u8>,
 }
 
-/// How long `Pty` waits for a text or for psh to end. Less than the nextest limit, so that the
-/// panic message shows the output.
-const PTY_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
+/// How long `Pty` waits for a text or for psh to end. Less than the nextest limit (20 s), so that
+/// the panic message shows the output. A row takes 0.1 s alone, and a loaded host is far slower.
+const PTY_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 
 impl Pty {
     /// Starts `psh` with no operands in `dir`, with `HOME` set to it, `XDG_CONFIG_HOME` and

@@ -25,8 +25,13 @@ use crate::exec::{command_word, push_words, run_children, run_command};
 use crate::shell::{Exec, Flow, Shell, report};
 use crate::{policy, redir, subst, sys};
 
-/// True for the name of a data command.
-pub(crate) fn is_command(name: &[u8]) -> bool {
+/// True for the name of a data command, also one that `psh.data.command` made.
+pub(crate) fn is_command(sh: &Shell, name: &[u8]) -> bool {
+    is_builtin(name) || sh.data_commands.contains(name)
+}
+
+/// True for the name of a data command that psh has.
+pub(crate) fn is_builtin(name: &[u8]) -> bool {
     matches!(
         name,
         b"from"
@@ -130,6 +135,7 @@ fn named<'a>(
 /// The command at `index`, when it is a data command: its name comes after `|>`, or it is `open`
 /// before the first `|>`.
 fn data_command<'a>(
+    sh: &Shell,
     src: &str,
     commands: &'a [Command],
     joins: &[Join],
@@ -139,7 +145,7 @@ fn data_command<'a>(
     let Command::Simple(simple) = command else { return None };
     let name = command_word(simple)?.unquoted(src);
     let found = match index.checked_sub(1) {
-        Some(before) => joins.get(before) == Some(&Join::Data) && is_command(name.as_bytes()),
+        Some(before) => joins.get(before) == Some(&Join::Data) && is_command(sh, name.as_bytes()),
         None => joins.first() == Some(&Join::Data) && name == "open",
     };
     found.then_some(command)
@@ -160,14 +166,15 @@ pub(crate) fn run<'a>(
         Ok(commands) => commands,
         Err(flow) => return policy::settle(src, pipeline.span.start, Err(flow)),
     };
-    let data_command = |index| data_command(src, &commands, &pipeline.joins, index);
     let count = commands.len();
     let (mut start, mut status, mut piped) = (0, 0, None);
     while start < count {
-        let data = data_command(start);
+        let data = data_command(sh, src, &commands, &pipeline.joins, start);
         let end = match data {
             Some(_) => start + 1,
-            None => (start + 1..count).find(|&next| data_command(next).is_some()).unwrap_or(count),
+            None => (start + 1..count)
+                .find(|&next| data_command(sh, src, &commands, &pipeline.joins, next).is_some())
+                .unwrap_or(count),
         };
         let part = commands.get(start..end).unwrap_or_default();
         let mut failed = part.last();
@@ -228,11 +235,11 @@ pub(crate) fn unlisted(sh: &Shell, argv: &[Vec<u8>]) -> Option<String> {
 
 /// Runs the data command `argv` of the stage that the shell is in. It writes its result when no
 /// stage follows or its standard output is redirected; else the result goes to the next stage.
-pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]) -> u8 {
+pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]) -> Exec {
     // The color rule of the editor, and `NO_COLOR`.
     let color = sh.var(b"NO_COLOR").is_none_or(<[u8]>::is_empty)
         && sh.var(b"TERM").is_some_and(|term| term != b"dumb");
-    let Some(stage) = &mut sh.stage else { return 2 };
+    let Some(stage) = &mut sh.stage else { return Ok(2) };
     let writes = stage.last || sh.stdout_moved;
     let terminal = writes && sys::is_tty(1);
     let failed = |err: io::Error| {
@@ -246,19 +253,18 @@ pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
             [path] => open(path).map(Piped::Values).map_err(|message| (1, message)),
             _ => Err(usage("open")),
         },
-        _ => input
-            .map_or_else(
-                || {
-                    let mut text = Vec::new();
-                    io::stdin().read_to_end(&mut text).map(|_| Piped::Text(text)).map_err(failed)
-                },
-                Ok,
-            )
-            .and_then(|input| apply(argv, input, terminal)),
+        [name, operands @ ..] if sh.data_commands.contains(name) => {
+            lua_stage(sh, name, operands, input)?
+        }
+        _ => {
+            let input = input.map_or_else(read_stdin, Ok);
+            input.map_err(failed).and_then(|input| apply(argv, input, terminal))
+        }
     };
+    let Some(out) = &mut sh.stage else { return Ok(2) };
     let done = done.and_then(|result| {
         if !writes {
-            stage.output = result;
+            out.output = result;
             return Ok(());
         }
         let text = match result {
@@ -271,13 +277,68 @@ pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
         };
         sys::write_stdout(&text).map_err(failed)
     });
-    done.map_or_else(
+    Ok(done.map_or_else(
         |(status, message)| {
             report(src, offset, message);
             status
         },
         |()| 0,
-    )
+    ))
+}
+
+/// The bytes of the standard input, for a stage that a redirection feeds.
+fn read_stdin() -> io::Result<Piped> {
+    let mut text = Vec::new();
+    io::stdin().read_to_end(&mut text).map(|_| Piped::Text(text))
+}
+
+/// The result of the Lua data command `name` (0051) for `input`. No input is an empty list. The
+/// keys of each record are in the order of the columns of the input, then the others by name.
+fn lua_stage(
+    sh: &mut Shell,
+    name: &[u8],
+    operands: &[Vec<u8>],
+    input: Option<Piped>,
+) -> Result<Result<Piped, Failure>, Flow> {
+    let label = String::from_utf8_lossy(name).into_owned();
+    let input = match input.map(Piped::into_values).transpose() {
+        Ok(values) => values.unwrap_or_else(|| Value::Array(Vec::new())),
+        Err(message) => return Ok(Err((1, format!("{label}: {message}")))),
+    };
+    let first: Vec<String> =
+        columns(rows(&input)).into_iter().flatten().map(str::to_owned).collect();
+    // A pipeline that the function runs ends its own stage, not this one.
+    let stage = sh.stage.take();
+    let result = crate::lua::data(sh, name, &input, operands);
+    sh.stage = stage;
+    let result = result?;
+    Ok(result
+        .and_then(|value| match value {
+            Value::Null => Ok(Value::Array(Vec::new())),
+            Value::Array(records) => Ok(Value::Array(
+                records.into_iter().map(|record| in_order(record, &first)).collect(),
+            )),
+            Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Object(_) => {
+                Err("a list expected".to_owned())
+            }
+        })
+        .map(Piped::Values)
+        .map_err(|message| (1, format!("{label}: {message}"))))
+}
+
+/// The record `value` with the keys of `first` that it has, in that order, then the others by name.
+fn in_order(value: Value, first: &[String]) -> Value {
+    let Value::Object(mut object) = value else { return value };
+    let mut ordered = Map::new();
+    for key in first {
+        if let Some(item) = object.remove(key) {
+            drop(ordered.insert(key.clone(), item));
+        }
+    }
+    let mut rest: Vec<_> = object.into_iter().collect();
+    rest.sort_by(|a, b| a.0.cmp(&b.0));
+    ordered.extend(rest);
+    Value::Object(ordered)
 }
 
 /// The result of the data command `argv` for `input`.
@@ -308,8 +369,8 @@ fn convert(words: &[&str], input: Piped, terminal: bool) -> Result<Piped, String
             input.into_values().and_then(|value| {
                 let text = match *format {
                     "jsonl" => lines(&value),
-                    "csv" => to_csv(&value)?,
-                    "tsv" => to_tsv(&value),
+                    "csv" => to_csv(&value, terminal)?,
+                    "tsv" => to_tsv(&value, terminal),
                     _ if terminal => format!("{value:#}\n").into_bytes(),
                     _ => format!("{value}\n").into_bytes(),
                 };
@@ -844,25 +905,26 @@ fn field(text: &str) -> Value {
 }
 
 /// `value` as CSV, with a header.
-fn to_csv(value: &Value) -> Result<Vec<u8>, String> {
+fn to_csv(value: &Value, terminal: bool) -> Result<Vec<u8>, String> {
     let mut writer = csv::Writer::from_writer(Vec::new());
     for record in records(value) {
+        let fields: Vec<_> = record.iter().map(|text| safe(text, terminal)).collect();
         writer
-            .write_record(record.iter().map(|text| text.as_bytes()))
+            .write_record(fields.iter().map(|text| text.as_bytes()))
             .map_err(|e| e.to_string())?;
     }
     writer.into_inner().map_err(|err| err.to_string())
 }
 
 /// `value` as tab-separated lines, with a header.
-fn to_tsv(value: &Value) -> Vec<u8> {
+fn to_tsv(value: &Value, terminal: bool) -> Vec<u8> {
     let mut out = String::new();
     for record in records(value) {
         for (index, text) in record.iter().enumerate() {
             out.push_str(if index == 0 { "" } else { "\t" });
             // The backslash first: the other escapes add one.
             let text = text.replace('\\', r"\\").replace('\t', r"\t");
-            out.push_str(&text.replace('\n', r"\n").replace('\r', r"\r"));
+            out.push_str(&safe(&text.replace('\n', r"\n").replace('\r', r"\r"), terminal));
         }
         out.push('\n');
     }
@@ -873,7 +935,7 @@ fn to_tsv(value: &Value) -> Vec<u8> {
 fn records(value: &Value) -> impl Iterator<Item = Vec<Cow<'_, str>>> {
     let rows = rows(value);
     let columns = columns(rows);
-    let header = columns.iter().map(|key| Cow::Borrowed(key.unwrap_or("value"))).collect();
+    let header: Vec<_> = columns.iter().map(|key| Cow::Borrowed(key.unwrap_or("value"))).collect();
     let header = (!columns.is_empty()).then_some(header);
     let rows = if columns.is_empty() { &[] } else { rows };
     let body = rows.iter().map(move |row| {
@@ -884,6 +946,15 @@ fn records(value: &Value) -> impl Iterator<Item = Vec<Cow<'_, str>>> {
         columns.iter().copied().map(text).collect()
     });
     header.into_iter().chain(body)
+}
+
+/// `field`, with its controls as escapes on a terminal.
+fn safe(field: &str, terminal: bool) -> Cow<'_, str> {
+    if terminal && field.chars().any(char::is_control) {
+        Cow::Owned(shown(field))
+    } else {
+        Cow::Borrowed(field)
+    }
 }
 
 /// The columns of `rows`: each key in the order of its first appearance. `None` is the column of
