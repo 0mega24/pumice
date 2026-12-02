@@ -457,8 +457,19 @@ fn is_data_command(sh: &Shell, name: &str) -> bool {
     }
 }
 
+/// Is `name` that of a row source: `ls` before `|>` is one? A build with no data commands has none.
+fn is_source(name: &str) -> bool {
+    #[cfg(feature = "data")]
+    return crate::data::is_source(name.as_bytes());
+    #[cfg(not(feature = "data"))]
+    {
+        let _ = name;
+        false
+    }
+}
+
 /// Does the command name `name` run a data command? One does when its name comes after `|>`, the
-/// operator `join` before it, and `open` also when it starts a pipeline whose first join is `|>`:
+/// operator `join` before it, and `open` and the row sources also when one starts a pipeline whose first join is `|>`:
 /// the operator that ends its command, in the tokens `rest` of `line`.
 fn names_data(sh: &Shell, name: &str, join: &str, (line, rest): (&str, &[Token])) -> bool {
     // The substitutions of its words that are open: what they hold ends no command of this level.
@@ -476,7 +487,7 @@ fn names_data(sh: &Shell, name: &str, join: &str, (line, rest): (&str, &[Token])
     match join {
         "|>" => is_data_command(sh, name),
         "|" | "|&" => false,
-        _ if name != "open" => false,
+        _ if name != "open" && !is_source(name) => false,
         _ => rest.iter().find(ends).is_some_and(|end| token_text(line, end) == "|>"),
     }
 }
@@ -808,6 +819,7 @@ mod tests {
                 &[("x", U), ("|>", O), ("select", C), ("|>", O), ("zz", U)],
             ),
             (false, "open f |> length", &[("open", C), ("|>", O), ("length", C)]),
+            (false, "ls -a |> length", &[("ls", C), ("|>", O), ("length", C)]),
             (false, "x |> table -b ascii", &[("x", U), ("|>", O), ("table", C)]),
             (false, "x | table", &[("x", U), ("|", O), ("table", U)]),
             (false, "open f; where", &[("open", U), (";", O), ("where", U)]),

@@ -51,9 +51,7 @@ impl History {
     /// Opens the history file of `$XDG_DATA_HOME/pumice/history`, `~/.local/share` by default,
     /// and keeps its last `HISTSIZE` entries.
     pub(crate) fn open(sh: &Shell) -> Self {
-        // Restricted mode has no history file.
-        let data = sh.xdg_dir(b"XDG_DATA_HOME", ".local/share").filter(|_| !sh.options.restricted);
-        let dir = data.map(|data| data.join("pumice"));
+        let dir = dir(sh);
         let ready = dir
             .as_ref()
             .is_some_and(|dir| DirBuilder::new().recursive(true).mode(0o700).create(dir).is_ok());
@@ -175,6 +173,33 @@ impl History {
             drop(fs::remove_file(&tmp));
         }
     }
+}
+
+/// The folder of the history file. Restricted mode has no history file.
+fn dir(sh: &Shell) -> Option<PathBuf> {
+    let data = sh.xdg_dir(b"XDG_DATA_HOME", ".local/share").filter(|_| !sh.options.restricted);
+    data.map(|data| data.join("pumice"))
+}
+
+/// The rows of `history |> ...`: each entry of the file, oldest first. A line that is no entry
+/// is left out; a missing file has no rows.
+#[cfg(feature = "data")]
+pub(crate) fn rows(sh: &Shell) -> Vec<Value> {
+    let text = dir(sh).and_then(|dir| fs::read(dir.join("history")).ok()).unwrap_or_default();
+    let lines = text.split(|&b| b == b'\n');
+    let entries = lines.filter_map(|line| serde_json::from_slice::<Value>(line).ok());
+    // `when` is Unix seconds, as `modified` of `ls`.
+    entries
+        .filter(|entry| entry.get("cmd").is_some())
+        .map(|entry| {
+            let at = |key| entry.get(key).cloned().unwrap_or(Value::Null);
+            let when = entry.get("t").and_then(Value::as_u64).map(|ms| ms / 1000);
+            json!({
+                "cmd": at("cmd"), "cwd": at("cwd"), "exit": at("exit"), "when": when,
+                "ms": at("dur_ms"),
+            })
+        })
+        .collect()
 }
 
 /// The entries that the file keeps: `HISTSIZE`.
