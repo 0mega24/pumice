@@ -183,7 +183,7 @@ impl Builtin {
     /// no `timings`.
     pub(crate) fn find_in(sh: &Shell, name: &[u8]) -> Option<Self> {
         #[cfg(feature = "data")]
-        if sh.stage.is_some() && data::is_command(name) {
+        if sh.stage.is_some() && data::is_command(sh, name) {
             return Some(Self::Data);
         }
         Self::find(name)
@@ -277,7 +277,7 @@ impl Builtin {
         };
         match self {
             #[cfg(feature = "data")]
-            Self::Data => Ok(data::command(sh, src, offset, argv)),
+            Self::Data => data::command(sh, src, offset, argv),
             Self::Break => leave(sh, src, offset, "break", operands, Flow::Break),
             Self::Colon | Self::True => Ok(0),
             Self::Continue => leave(sh, src, offset, "continue", operands, Flow::Continue),

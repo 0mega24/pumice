@@ -283,7 +283,7 @@ impl Host for Assist<'_> {
                     expect = false;
                     let join = std::mem::take(&mut join);
                     let rest = parse.tokens.get(n + 1..).unwrap_or_default();
-                    let command = data && names_data(text, join, (line, rest));
+                    let command = data && names_data(self.sh, text, join, (line, rest));
                     compares = command && text == "where";
                     let alone = parse.tokens.get(n + 1).is_none_or(|next| {
                         next.span.start != range.end
@@ -431,12 +431,12 @@ fn word_start(head: &str) -> usize {
 }
 
 /// Is `name` that of a data command? A build with no data commands has none.
-fn is_data_command(name: &str) -> bool {
+fn is_data_command(sh: &Shell, name: &str) -> bool {
     #[cfg(feature = "data")]
-    return crate::data::is_command(name.as_bytes());
+    return crate::data::is_command(sh, name.as_bytes());
     #[cfg(not(feature = "data"))]
     {
-        let _ = name;
+        let _ = (sh, name);
         false
     }
 }
@@ -444,7 +444,7 @@ fn is_data_command(name: &str) -> bool {
 /// Does the command name `name` run a data command? One does when its name comes after `|>`, the
 /// operator `join` before it, and `open` also when it starts a pipeline whose first join is `|>`:
 /// the operator that ends its command, in the tokens `rest` of `line`.
-fn names_data(name: &str, join: &str, (line, rest): (&str, &[Token])) -> bool {
+fn names_data(sh: &Shell, name: &str, join: &str, (line, rest): (&str, &[Token])) -> bool {
     // The substitutions of its words that are open: what they hold ends no command of this level.
     // Below zero, the substitution that holds the command ends it.
     let mut depth = 0_i32;
@@ -458,7 +458,7 @@ fn names_data(name: &str, join: &str, (line, rest): (&str, &[Token])) -> bool {
         depth < 0 || depth == 0 && (newline || operator)
     };
     match join {
-        "|>" => is_data_command(name),
+        "|>" => is_data_command(sh, name),
         "|" | "|&" => false,
         _ if name != "open" => false,
         _ => rest.iter().find(ends).is_some_and(|end| token_text(line, end) == "|>"),
@@ -762,7 +762,14 @@ mod tests {
         use Style::{Comment, Keyword as K, String as S, Variable as V};
 
         let mut sh = Shell::default();
+        // 0051: a name that `psh.data.command` made, after `|>` only.
+        sh.data_commands.insert(b"tally".to_vec());
         for (posix, line, want) in [
+            (
+                false,
+                "x |> tally | tally",
+                &[("x", U), ("|>", O), ("tally", C), ("|", O), ("tally", U)][..],
+            ),
             (
                 false,
                 "x |> where a > 1 |> from",
