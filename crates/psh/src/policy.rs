@@ -460,7 +460,7 @@ pub(crate) fn builtin(
     let alias = builtin == Builtin::Alias && argv.iter().skip(1).any(defines);
     let name = String::from_utf8_lossy(argv.first().map_or(&[][..], Vec::as_slice));
     #[cfg(feature = "data")]
-    let unlisted = crate::data::unlisted(sh, argv).filter(|_| builtin == Builtin::Data);
+    let unlisted = crate::data::unlisted(sh, argv);
     #[cfg(not(feature = "data"))]
     let unlisted = None::<String>;
     let what = if alias { "an alias definition" } else { &name };

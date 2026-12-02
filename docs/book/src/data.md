@@ -49,6 +49,42 @@ Note the `>` in `where total > 100`: it is not a redirection. After `|>`, the wo
 `>=` as plain words, so you need no quotes. A data command name never hides a program of the same name, because it is
 only looked up after `|>`.
 
+## Sources
+
+Four commands start a pipeline with rows, so you need no `open` or `from`:
+
+| Source | Rows |
+|---|---|
+| `ls [-a] [PATH...]` | `name`, `type` (`file`, `dir`, `link`, `other`), `size` (bytes), `modified` (Unix seconds), `mode` (`rwxr-xr-x`). Sorted by name; `-a` adds names that start with `.`. |
+| `ps` | `pid`, `ppid`, `name`, `state`, `rss` (bytes), `cpu` (seconds). Linux only. |
+| `history` | `cmd`, `cwd`, `exit`, `when` (Unix seconds), `ms`. Oldest first. |
+| `env` | `name`, `value` of the exported variables, sorted by name. |
+
+```console
+$ ls |> sort-by size -r |> first 3
+╭───┬───────────┬──────┬─────────┬────────────┬───────────╮
+│ # │ name      │ type │ size    │ modified   │ mode      │
+├───┼───────────┼──────┼─────────┼────────────┼───────────┤
+│ 0 │ big.bin   │ file │ 5000000 │ 1796250078 │ rw-r--r-- │
+│ 1 │ mid.bin   │ file │     300 │ 1796250078 │ rw-r--r-- │
+│ 2 │ small.txt │ file │       3 │ 1796250078 │ rw-r--r-- │
+╰───┴───────────┴──────┴─────────┴────────────┴───────────╯
+$ ps |> sort-by rss -r |> first 5
+╭───┬─────────┬─────────┬────────────┬───────┬────────────┬─────────╮
+│ # │ pid     │ ppid    │ name       │ state │ rss        │ cpu     │
+├───┼─────────┼─────────┼────────────┼───────┼────────────┼─────────┤
+│ 0 │ 1629117 │     775 │ java       │ S     │ 4498767872 │ 1613.01 │
+│ 1 │ 1629327 │ 1629117 │ java       │ S     │ 2078289920 │  287.05 │
+│ 2 │ 1497828 │ 1497806 │ MainThread │ S     │  654327808 │   37.37 │
+│ 3 │  818355 │    2817 │ claude     │ S     │  588955648 │ 1042.17 │
+│ 4 │ 2035310 │    2817 │ claude     │ S     │  468508672 │    21.3 │
+╰───┴─────────┴─────────┴────────────┴───────┴────────────┴─────────╯
+```
+
+A source name wins over an alias or a function of the same name only when `|>` follows it. `ls` alone still runs
+your own `ls`. To pipe the bytes of the program into `|>`, write `command ls |> from ssv`. In restricted mode `ls`
+reads only the paths that the profile lists, `history` has no file, and `ps` and `env` are refused.
+
 ## The commands
 
 | Command | Result |
