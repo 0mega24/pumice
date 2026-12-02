@@ -50,3 +50,5 @@ compopt -o nospace; echo $?; compopt -o nope; echo $?
 (complete -r; complete; echo sub)
 complete -r a nope; echo $?; complete -p a; echo $?
 complete -r -D; complete -p -D; echo $?
+# Bytes that are not UTF-8 stay in the words of -W and in file names.
+compgen -W $'a\377 b' | od -An -c; : > "$(printf 'z\377')"; compgen -f z | od -An -c; compgen -d z; echo $?
