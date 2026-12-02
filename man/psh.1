@@ -272,6 +272,7 @@ The build without the feature gives a clear error for
 .RS
 .nf
 ps aux |> from ssv \-m 1 |> where %CPU > 0 |> select PID COMMAND |> first 4
+df \-h |> from ssv \-a |> select Filesystem "Mounted on"
 .fi
 .RE
 .SH ENVIRONMENT

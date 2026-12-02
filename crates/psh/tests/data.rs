@@ -151,6 +151,27 @@ fn data_rows() {
             0,
             "",
         ),
+        // `ps`: right-aligned numbers start before their name, and the last column keeps the rest.
+        (
+            r"printf '    PID COMMAND           RSS\n      1 systemd         16960\n  12345 pool_workqueue_     0\n' |> from ssv -a",
+            "{\"PID\":1,\"COMMAND\":\"systemd\",\"RSS\":16960}\n\
+             {\"PID\":12345,\"COMMAND\":\"pool_workqueue_\",\"RSS\":0}\n",
+            0,
+            "",
+        ),
+        // `lsblk`: tree characters in the first column, and a line that continues the last one.
+        (
+            r"printf 'NAME   MAJ:MIN RM SIZE RO TYPE MOUNTPOINTS\nsda      8:0    0 256G  0 disk \n├─sda1   8:1    0   1G  0 part /boot\n└─sda2   8:2    0 255G  0 part /srv\n                               /nix/store\n' |> from ssv -a",
+            "{\"NAME\":\"sda\",\"MAJ:MIN\":\"8:0\",\"RM\":0,\"SIZE\":\"256G\",\"RO\":0,\"TYPE\":\"disk\",\"MOUNTPOINTS\":null}\n\
+             {\"NAME\":\"├─sda1\",\"MAJ:MIN\":\"8:1\",\"RM\":0,\"SIZE\":\"1G\",\"RO\":0,\"TYPE\":\"part\",\"MOUNTPOINTS\":\"/boot\"}\n\
+             {\"NAME\":\"└─sda2\",\"MAJ:MIN\":\"8:2\",\"RM\":0,\"SIZE\":\"255G\",\"RO\":0,\"TYPE\":\"part\",\"MOUNTPOINTS\":\"/srv\"}\n\
+             {\"NAME\":\"\",\"MAJ:MIN\":\"\",\"RM\":\"\",\"SIZE\":\"\",\"RO\":\"\",\"TYPE\":\"\",\"MOUNTPOINTS\":\"/nix/store\"}\n",
+            0,
+            "",
+        ),
+        // A header alone and no input give no rows.
+        (r"printf 'A  B\n' |> from ssv -a |> to json", "[]\n", 0, ""),
+        (r"printf '' |> from ssv -a |> to json", "[]\n", 0, ""),
         // A column that is empty in each line stays one: two blanks part its name.
         (
             r"printf 'CONTAINER ID   IMAGE     STATUS       PORTS     NAMES\nf3a1c2d4e5b6   nginx     Up 2 hours             web\n' |> from ssv -a",

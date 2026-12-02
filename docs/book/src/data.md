@@ -54,7 +54,7 @@ only looked up after `|>`.
 | Command | Result |
 |---|---|
 | `open FILE` | The rows of a data file. |
-| `from FORMAT` | Turn text on standard input into rows. FORMAT: `json`, `jsonl`, `csv`, `tsv`, `ssv`. |
+| `from FORMAT` | Turn text on standard input into rows. FORMAT: `json`, `jsonl`, `csv`, `tsv`, `ssv` (`-a` reads aligned columns). |
 | `to FORMAT` | Turn rows into text. FORMAT: `json`, `jsonl`, `csv`, `tsv`. |
 | `where COLUMN OP VALUE` | Keep the rows where the test holds. OP: `==`, `!=`, `<`, `>`, `<=`, `>=`. |
 | `select COLUMN...` | Keep only these columns, in this order. |
@@ -65,11 +65,17 @@ only looked up after `|>`.
 | `sql "SELECT ..."` | Run a query. See below. |
 
 The input of a data command is data, so text needs `from` first. `ssv` is columns split by two or more spaces, which
-is what most command output looks like:
+is what most command output looks like. For output with single spaces between aligned columns, such as `df -h`,
+use `from ssv -a`: it reads the column positions from the header, and `Mounted on` stays one name. `-n` means no
+header, and `-m count` sets the least number of spaces.
 
 ```console
 $ printf "name  size\nfoo  3\nbar  10\n" |> from ssv |> to json
 [{"name":"foo","size":3},{"name":"bar","size":10}]
+$ df -h |> from ssv -a |> select Filesystem Use% "Mounted on" |> first 2 |> to json
+[{"Filesystem":"/dev/sda2","Use%":"47%","Mounted on":"/"},{"Filesystem":"tmpfs","Use%":"1%","Mounted on":"/run"}]
+$ ps -eo pid,comm,rss |> from ssv -a |> first 2 |> to json
+[{"PID":1,"COMMAND":"systemd","RSS":16960},{"PID":2,"COMMAND":"kthreadd","RSS":0}]
 $ cat sales.csv |> from csv |> get region
 "north"
 "south"
