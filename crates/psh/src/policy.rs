@@ -631,16 +631,13 @@ fn open_listed(paths: &[PathBuf]) -> Result<Vec<File>, String> {
     paths.iter().filter_map(open).collect()
 }
 
-/// The rules of `access` for the `files`, as `path_beneath_rules` makes them for paths.
+/// The rules of `access` for the `files`, as `path_beneath_rules` makes them for paths. Landlock
+/// leaves the rights of a folder out for a file.
 fn beneath(
     files: &[File],
     access: BitFlags<AccessFs>,
 ) -> impl Iterator<Item = Result<PathBeneath<&File>, RulesetError>> {
-    files.iter().map(move |file| {
-        let regular = file.metadata().is_ok_and(|meta| meta.is_file());
-        let rights = if regular { access & AccessFs::from_file(ABI::V10) } else { access };
-        Ok(PathBeneath::new(file, rights))
-    })
+    files.iter().map(move |file| Ok(PathBeneath::new(file, access)))
 }
 
 impl Profile {

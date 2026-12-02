@@ -40,9 +40,9 @@ const TOOL: &str = "$ mkdir bin; printf '#!/bin/sh\\necho ran \"$@\"\\n' >bin/to
 /// only. It permits `cat`, `touch` and `tool`, which is in no listed folder; the `sh` that runs it
 /// is in one. A command line that names a folder or a device opens nothing.
 #[cfg(debug_assertions)]
-const LAYER: &str = "$ mkdir in out; echo data >in/data; echo hidden >deny; ln -s ../deny in/link; \
+const LAYER: &str = "$ mkdir in out; echo data >in/data; echo hidden >deny; echo file >f; ln -s ../deny in/link; \
     echo 'echo ran' >s; printf '#!%s\\necho ran\\n' $(command -v sh) >tool; chmod 755 tool; \
-    c=\"match={},env={set={PATH='$PATH'}},paths={read=['/nix/store','$PWD/in'],\
+    c=\"match={},env={set={PATH='$PATH'}},paths={read=['/nix/store','$PWD/in','$PWD/f'],\
     write=['$PWD/out']},commands=[{path='$(command -v cat)',args=['*']},\
     {path='$(command -v touch)',args=['*']},{path='$PWD/tool'},{path='$PWD'},{path='/dev/null'}]\"; \
     echo \"profile.p={$c,layers={landlock='required',$OPEN}}\nprofile.off={$c,layers={landlock='off',$OPEN}}\n\
@@ -379,6 +379,8 @@ fn landlock() {
     let rows: &[Row] = &[
         (LAYER, "rpsh -c cat in/data", 0, "data"),
         (LAYER, "rpsh -c cat deny", 1, NO),
+        // A listed file gets the rights of a file only.
+        (LAYER, "rpsh -c cat f", 0, "file"),
         // Only the regular file of a command gets a rule.
         (LAYER, "rpsh -c cat /dev/null", 1, NO),
         (LAYER, "rpsh -c cat in/link", 1, NO),
