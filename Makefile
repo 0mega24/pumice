@@ -70,7 +70,7 @@ release: ## Tarballs, deb, rpm and SHA256SUMS of the static builds in dist/
 # each target prints whole. clippy-data runs alone: beside the tests, its compile makes them reach
 # their time limits.
 .PHONY: quick check fix
-quick: fmt-check comments typos ## No-compile checks: format, comments, spelling
+quick: fmt-check comments typos lint-nix lint-actions ## No-compile checks: format, comments, spelling, Nix and workflows
 
 check: ## Merge gate: quick, clippy test machete deny in parallel, clippy-data, mutants
 	$(MAKE) quick
