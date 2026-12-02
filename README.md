@@ -76,16 +76,12 @@ allowlist, says what may run, read and connect, with Landlock, seccomp and names
   <img alt="psh in agent mode printing JSON errors and status 124 after a timeout, the guard refusing rm -rf /, and a restricted profile that runs cat but refuses ls, a pipeline, a command substitution, a read of /etc/passwd and a network connect" src="docs/demo/locked-down.gif" width="100%">
 </p>
 
-## Where it's going
-
-Mockups of the v1 output, rendered from [docs/demo/mockups.py](docs/demo/mockups.py). psh does not print
-these yet.
-
-**`|` stays a pipe, `|>` gives you tables.** Data commands exist only after `|>`, so `sort` is still
-`/usr/bin/sort` and no script breaks. SQLite runs on any table.
+**`|` stays a pipe, `|>` gives you tables.** Data commands exist only after `|>`, so `sort` is still `/usr/bin/sort` and no
+script breaks. `ps aux` becomes a table, SQLite runs on any table, a named table theme comes from `config.lua`, and
+`psh --ctl` changes the running shell from outside ([tape](docs/demo/data.tape)):
 
 <p align="center">
-  <img alt="Mockup: ps aux |> from ssv -m 1 |> where %CPU > 10 |> select PID COMMAND %CPU, shown as a table" src="docs/demo/mockup-tables.png" width="100%">
+  <img alt="psh with the data build: ps aux piped through from ssv, where, select and first into a table, sort still a plain pipe, a SQL group by on the same table, psh --ctl setting a variable and reloading config.lua for a heavy-bordered table theme, and the table as markdown" src="docs/demo/data.gif" width="100%">
 </p>
 
 ## Status
@@ -97,8 +93,8 @@ these yet.
 | M3 Config and extension | Lua config, completions, plugins | done |
 | M4 Extensions | bash and zsh features | done |
 | M5 Agent and restricted | `--agent`, sandboxed profiles | done |
-| M6 IPC and data | `psh --ctl`, `\|>` and SQL | next |
-| M7 Packaging | Releases, distro packages, man page | planned |
+| M6 IPC and data | `psh --ctl`, `\|>` and SQL | done |
+| M7 Packaging | Releases, distro packages, man page | next |
 
 ### POSIX conformance
 
