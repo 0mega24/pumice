@@ -119,7 +119,7 @@ pub(super) fn go(
 }
 
 /// The paths that `cd dest` tries in order, each with whether it came from `CDPATH`.
-pub(super) fn candidates(sh: &Shell, dest: &[u8]) -> Vec<(Vec<u8>, bool)> {
+pub(crate) fn candidates(sh: &Shell, dest: &[u8]) -> Vec<(Vec<u8>, bool)> {
     let rooted = dest.starts_with(b"/")
         || [&b"."[..], b"..", b"./", b"../"]
             .iter()

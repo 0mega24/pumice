@@ -1254,12 +1254,13 @@ const COMPLETION_ROWS: &[Row] = &[
         ],
         0,
     ),
-    // Tab after Enter took a folder lists what is in it.
+    // Tab after Enter took a folder lists what is in it; `cd` has folders only.
     (
         "psh.run('mkdir da db sub; >da/ff; >da/gg; >sua')",
         &[
             ("", "$ "),
             ("echo d\t\t\r\t", "da/\x1b[22;24mgg"),
+            ("\x15cd su\t", "cd sub/"),
             ("\x15", "$ "),
         ],
         0,
