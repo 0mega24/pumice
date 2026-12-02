@@ -3,21 +3,23 @@
 use std::collections::BTreeMap;
 use std::ffi::{CString, OsStr, OsString};
 use std::fmt::Display;
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read as _, Write as _};
 use std::os::unix::ffi::{OsStrExt, OsStringExt as _};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::os::unix::net::UnixDatagram;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
 use landlock::{
-    ABI, Access as _, AccessFs, LandlockStatus, PathBeneath, Ruleset, RulesetAttr as _,
+    ABI, Access as _, AccessFs, BitFlags, LandlockStatus, PathBeneath, Ruleset, RulesetAttr as _,
     RulesetCreatedAttr as _, RulesetError, make_bitflags, path_beneath_rules,
 };
-use nix::fcntl::OFlag;
+use nix::errno::Errno;
+use nix::fcntl::{AT_FDCWD, OFlag, openat, readlinkat};
 use nix::libc;
+use nix::sys::stat::Mode;
 use psh_syntax::{Redirect, RedirectKind, RedirectOp, Span, TokenKind};
 use seccompiler::{
     BpfProgram, SeccompAction, SeccompCmpArgLen, SeccompCmpOp, SeccompCondition, SeccompFilter,
@@ -548,50 +550,84 @@ fn real(path: &Path) -> Option<PathBuf> {
     }
 }
 
-/// Refuses a listed `path` that has a link in it which a user can change, so that the rule opens
-/// what the profile means (0013). A link that `root` owns, in a folder that `root` owns and that
-/// no one else can write, is followed: `/bin` is one on many systems. A part that does not exist
-/// ends the walk.
-// shortcut: no limit on the links that root made, so a loop of them hangs the start; root made it.
-fn fixed(path: &Path, root: u32) -> Result<(), String> {
-    let mut todo: Vec<_> =
-        path.components().rev().map(|part| part.as_os_str().to_owned()).collect();
-    let mut at = PathBuf::new();
+/// Opens the listed `path` one part at a time with no link followed that a user can change, so
+/// that the rule of Landlock is built from the object that was checked (0013): a rename and a new
+/// link between the check and the rule change nothing. A link that `root` owns, in a folder that
+/// `root` owns and that no one else can write, is followed: `/bin` is one on many systems. `None`
+/// when a part does not exist.
+fn open_fixed(path: &Path, root: u32) -> Result<Option<File>, String> {
+    let flags = OFlag::O_PATH | OFlag::O_NOFOLLOW | OFlag::O_CLOEXEC;
+    let step = |at: &File, name: &OsStr| openat(at, name, flags, Mode::empty()).map(File::from);
+    let why = |err: Errno| sys::error_text(&err.into());
+    let top = || openat(AT_FDCWD, "/", flags, Mode::empty()).map(File::from).map_err(why);
+    let mut todo = Vec::new();
+    push_parts(&mut todo, path);
+    let (mut cur, mut links) = (top()?, 0);
     while let Some(part) = todo.pop() {
-        let next = at.join(&part);
-        let meta = match fs::symlink_metadata(&next) {
-            Ok(meta) => meta,
-            Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(()),
-            Err(err) => return Err(sys::error_text(&err)),
+        let next = match step(&cur, &part) {
+            Ok(next) => next,
+            Err(Errno::ENOENT) => return Ok(None),
+            Err(err) => return Err(why(err)),
         };
-        if !meta.is_symlink() {
-            at = next;
+        let meta = |file: &File| file.metadata().map_err(|err| sys::error_text(&err));
+        if !meta(&next)?.is_symlink() {
+            cur = next;
             continue;
         }
-        let folder = fs::metadata(&at).map_err(|err| sys::error_text(&err))?;
-        if meta.uid() != root || folder.uid() != root || folder.mode() & 0o022 != 0 {
+        let (link, folder) = (meta(&next)?, meta(&cur)?);
+        links += 1;
+        // 40 is the limit of the kernel for `ELOOP`.
+        if link.uid() != root || folder.uid() != root || folder.mode() & 0o022 != 0 || links > 40 {
             return Err("a symbolic link".to_owned());
         }
-        let target = fs::read_link(&next).map_err(|err| sys::error_text(&err))?;
-        if target.is_absolute() {
-            at = PathBuf::new();
+        let target = readlinkat(&next, "").map_err(why)?;
+        if Path::new(&target).is_absolute() {
+            cur = top()?;
         }
-        todo.extend(target.components().rev().map(|one| one.as_os_str().to_owned()));
+        push_parts(&mut todo, Path::new(&target));
     }
-    Ok(())
+    Ok(Some(cur))
+}
+
+/// Puts the parts of `path` on `todo` in reverse, so that `pop` gives the first.
+fn push_parts(todo: &mut Vec<OsString>, path: &Path) {
+    let parts = path.components().rev().filter_map(|part| match part {
+        Component::Normal(name) => Some(name.to_owned()),
+        Component::ParentDir => Some("..".into()),
+        _ => None,
+    });
+    todo.extend(parts);
+}
+
+/// The opened files of the listed `paths`, each checked by [`open_fixed`].
+fn open_listed(paths: &[PathBuf]) -> Result<Vec<File>, String> {
+    let open = |path: &PathBuf| {
+        open_fixed(path, 0).map_err(|why| format!("{}: {why}", path.display())).transpose()
+    };
+    paths.iter().filter_map(open).collect()
+}
+
+/// The rules of `access` for the `files`, as `path_beneath_rules` makes them for paths.
+fn beneath<'a>(
+    files: &'a [File],
+    access: BitFlags<AccessFs>,
+) -> impl Iterator<Item = Result<PathBeneath<&'a File>, RulesetError>> {
+    files.iter().map(move |file| {
+        let regular = file.metadata().is_ok_and(|meta| meta.is_file());
+        let rights = if regular { access & AccessFs::from_file(ABI::V10) } else { access };
+        Ok(PathBeneath::new(file, rights))
+    })
 }
 
 impl Profile {
     /// Puts the layers on the process, each before the one that would forbid it: Landlock
     /// forbids a mount, and the filter forbids `unshare`. The error is the reason of the refusal.
     fn confine(&self) -> Result<(), String> {
-        for path in self.read.iter().chain(&self.write) {
-            fixed(path, 0).map_err(|why| format!("{}: {why}", path.display()))?;
-        }
+        let (read, write) = (open_listed(&self.read)?, open_listed(&self.write)?);
         self.isolate()?;
         // A call that fails on a kernel with Landlock refuses the start at each level.
         if !matches!(self.landlock, Landlock::Off)
-            && !self.restrict().is_ok_and(|kernel| enough(&self.landlock, kernel))
+            && !self.restrict(&read, &write).is_ok_and(|kernel| enough(&self.landlock, kernel))
         {
             return Err("landlock is not available".to_owned());
         }
@@ -624,7 +660,7 @@ impl Profile {
     }
 
     /// Applies the rules of the Landlock layer (0042). Gives what the kernel has.
-    fn restrict(&self) -> Result<LandlockStatus, RulesetError> {
+    fn restrict(&self, read: &[File], write: &[File]) -> Result<LandlockStatus, RulesetError> {
         // The highest ABI that the crate knows. A kernel leaves out the rights that it lacks.
         let all = AccessFs::from_all(ABI::V10);
         // One open for each command, so that the file that is checked is the one that gets the
@@ -642,9 +678,9 @@ impl Profile {
         let status = Ruleset::default()
             .handle_access(all)?
             .create()?
-            .add_rules(path_beneath_rules(&self.read, AccessFs::from_read(ABI::V10)))?
+            .add_rules(beneath(read, AccessFs::from_read(ABI::V10)))?
             .add_rules(programs)?
-            .add_rules(path_beneath_rules(&self.write, all))?
+            .add_rules(beneath(write, all))?
             .add_rules(path_beneath_rules([&self.log.0], AccessFs::ResolveUnix))?
             .restrict_self()?;
         Ok(status.landlock)
@@ -736,7 +772,7 @@ fn failed(path: &Path, err: &io::Error) -> String {
 
 /// Opens `path` and checks it on the open descriptor, so that the file that is checked is the one
 /// that is read. `None` when it does not exist.
-fn open(path: &Path, owner: u32, folder: bool) -> Result<Option<fs::File>, String> {
+fn open(path: &Path, owner: u32, folder: bool) -> Result<Option<File>, String> {
     let refused = |check: &str| Err(format!("{}: {check}", path.display()));
     // The open of a pipe must not wait for a writer.
     let flags = OFlag::O_NOFOLLOW.union(OFlag::O_NONBLOCK).bits();
