@@ -1,4 +1,4 @@
-# In posix mode the parser does not read an extended pattern, and the option has no effect (0036).
+# In posix mode the parser does not read an extended pattern, and the option has no effect.
 shopt -s extglob
 touch a 'x(y)'
 g='@(a)' v=aab p='+(a)'

@@ -38,7 +38,7 @@ for src in "$here"/*/*.sh "$here"/../l3/*/*.sh "$here"/../compat/*/*.sh; do
     if [ -s "$work/err" ]; then : >"$base.stderr"; else rm -f "$base.stderr"; fi
 done
 
-# smoosh target list (0020). Tests that start "sh" get dash, as in run.sh.
+# smoosh target list. Tests that start "sh" get dash, as in run.sh.
 : "${PUMICE_SMOOSH_TESTS:?not set (enter nix develop)}"
 mkdir "$work/bin"
 ln -s "$dash_bin" "$work/bin/sh"

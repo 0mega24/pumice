@@ -1,7 +1,7 @@
 test_tool = "nextest"
 exclude_re = []
 
-# Only the critical modules need zero missed mutants (spec/decisions/0028).
+# Only the critical modules need zero missed mutants.
 examine_globs = [
     "crates/psh-syntax/src/parse/**",
     "crates/psh/src/arith.rs",

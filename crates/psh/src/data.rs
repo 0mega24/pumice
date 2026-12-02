@@ -58,7 +58,7 @@ pub(crate) struct Stage {
     /// What the stage before gave; `None` when a redirection gives the standard input.
     input: Option<Piped>,
 
-    /// No command follows.
+    /// The last stage writes its result to the standard output of the shell.
     last: bool,
 
     /// What goes to the next stage.
@@ -315,7 +315,7 @@ fn terminal_width() -> usize {
     size_of(io::stdout().as_fd()).0
 }
 
-/// The result of `table` (0052): `operands` change the options of `psh.table` for this call. The
+/// The result of `table`: `operands` change the options of `psh.table` for this call. The
 /// text goes to a terminal in color, else it has none and no limit of width.
 fn table_command(
     sh: &mut Shell,
@@ -397,7 +397,7 @@ fn formats(sh: &mut Shell, (src, offset): (&str, usize), value: &Value) -> Forma
     formats
 }
 
-/// The result of the Lua data command `name` (0051) for `input`. No input is an empty list. The
+/// The result of the Lua data command `name` for `input`. No input is an empty list. The
 /// keys of each record are in the order of the columns of the input, then the others by name.
 fn lua_stage(
     sh: &mut Shell,
@@ -498,7 +498,7 @@ fn convert(words: &[&str], input: Piped, terminal: bool) -> Result<Piped, String
     done.map_err(|message| format!("{}: {message}", words.join(" ")))
 }
 
-/// The result of the command `name`, which works on the values of `input` (0048).
+/// The result of the command `name`, which works on the values of `input`.
 fn query(name: &str, operands: &[&str], input: Piped) -> Result<Value, Failure> {
     let values = || input.into_values().map_err(|message| (1, format!("{name}: {message}")));
     let failed = |message| (1, format!("{name}: {message}"));
@@ -573,7 +573,7 @@ fn distinct(columns: &[Option<&str>]) -> Result<(), String> {
     Ok(())
 }
 
-/// The result of the read-only `statement` on the table `it` that holds `rows` (0050).
+/// The result of the read-only `statement` on the table `it` that holds `rows`.
 fn sql(statement: &str, rows: &[Value]) -> rusqlite::Result<Value> {
     let mut db = Connection::open_in_memory()?;
     // `ATTACH` counts as read-only, but it opens a file.
@@ -908,7 +908,7 @@ fn from_ssv(text: &[u8], options: &Ssv) -> Result<Value, String> {
 /// or left of it, over the blanks before it, where no data line has a character just before: a value
 /// can be wider than its name. After one blank, the column also needs a character of a data line,
 /// or else the word is one more of the name before it, as in `Mounted on`; after two or more it is a
-/// name of its own, also when no line has a value for it (0047).
+/// name of its own, also when no line has a value for it.
 fn aligned_starts(header: &str, data: &[(usize, &str)]) -> Vec<usize> {
     // Whether a data line has a character at each position.
     let mut filled = Vec::new();
@@ -1133,7 +1133,7 @@ fn lines(value: &Value) -> Vec<u8> {
 /// whole.
 const NARROWEST: usize = 8;
 
-/// The border of a table (0052).
+/// The border of a table.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Border {
     #[default]
@@ -1174,7 +1174,7 @@ impl Border {
     }
 }
 
-/// How a table looks, as `psh.table` sets it (0052).
+/// How a table looks, as `psh.table` sets it.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct TableOptions {
     pub(crate) border: Border,
@@ -1302,7 +1302,7 @@ fn cut_to(text: &str, wide: usize) -> Cow<'_, str> {
 
 /// The table of `value` in `width` columns of the terminal, in the colors of `theme` or with none:
 /// the index of each row, a column for each key in the order of its first appearance, and the column
-/// `value` for what is not an object (0047), drawn as `opts` say (0052). `None` when no table is
+/// `value` for what is not an object, drawn as `opts` say. `None` when no table is
 /// that narrow.
 fn table(
     value: &Value,

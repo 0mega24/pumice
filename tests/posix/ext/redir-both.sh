@@ -1,4 +1,4 @@
-# `&>` and `&>>` send standard output and standard error to a file (0035). The output is that of bash.
+# `&>` and `&>>` send standard output and standard error to a file. The output is that of bash.
 cd "$TMP" || exit 1
 f() { echo out; echo err >&2; }
 f &>a; echo "status $?"; cat a

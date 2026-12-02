@@ -1,5 +1,5 @@
 # Posix mode has no call stack variables, no `-v`, no `%q` and no `;;&`, and the options of `shopt`
-# have no effect (0034, 0037).
+# have no effect.
 shopt -s failglob nocasematch
 set -o posix
 f() { echo "${FUNCNAME-u} ${BASH_SOURCE-u}"; }; f

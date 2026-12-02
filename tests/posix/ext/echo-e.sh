@@ -1,4 +1,4 @@
-# `echo -e`, `-E` and the joined forms are options (0035). The output is that of bash.
+# `echo -e`, `-E` and the joined forms are options. The output is that of bash.
 echo -e 'a\tb'
 echo -e
 echo -ne 'x\n'; echo

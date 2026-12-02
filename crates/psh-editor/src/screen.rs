@@ -493,7 +493,7 @@ mod tests {
         }
     }
 
-    /// 0017: a key press on a buffer of 1,000 characters redraws in less than 16 ms.
+    /// A key press on a buffer of 1,000 characters redraws in less than 16 ms.
     #[test]
     fn a_key_press_on_a_long_buffer_redraws_within_the_budget() {
         let mut line = "x\u{65e5}".repeat(500);

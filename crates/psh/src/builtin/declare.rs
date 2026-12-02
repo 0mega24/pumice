@@ -1,4 +1,4 @@
-//! `declare`, `typeset` and `local` (0008 L2).
+//! `declare`, `typeset` and `local`.
 
 use std::collections::BTreeMap;
 

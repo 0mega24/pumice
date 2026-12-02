@@ -8,7 +8,7 @@ use crate::tree::{
     SimpleCommand, SimpleItem, Word, WordPart,
 };
 
-/// The commands whose operands can be assignments (0008).
+/// The commands whose operands can be assignments.
 const DECLARE: [&str; 5] = ["declare", "typeset", "local", "export", "readonly"];
 
 impl Parser<'_> {
@@ -19,7 +19,7 @@ impl Parser<'_> {
         let mut command_name = false;
         let mut assignments = true;
         let mut literal = false;
-        // The command is `where` after `|>`, whose `<` and `>` compare (0048).
+        // The command is `where` after `|>`, whose `<` and `>` compare.
         let mut compares = false;
         loop {
             self.skip_space();
@@ -137,7 +137,7 @@ impl Parser<'_> {
     }
 
     /// The `<`, `>`, `<=` or `>=` at the position as a word, and the value after it; `None` when
-    /// the position has no redirection operator. Another one is an error (0048).
+    /// the position has no redirection operator. Another one is an error.
     fn comparison(&mut self) -> PResult<Option<[Word; 2]>> {
         if self.at_process_substitution() {
             return Ok(None);

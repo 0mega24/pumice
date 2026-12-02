@@ -9,7 +9,7 @@ use crate::pattern::MARKS;
 use crate::shell::{DEFAULT_IFS, Flow, Options, Shell, json_exit, report};
 use crate::{arith, dollar, glob, param, subst, sys};
 
-/// The expansion steps that a word gets (0023).
+/// The expansion steps that a word gets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Mode {
     /// All steps, for command words: zero or more fields.

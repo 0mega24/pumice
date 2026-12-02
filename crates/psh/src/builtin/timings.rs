@@ -1,5 +1,5 @@
 //! The `timings` built-in, and the times of the start, the plugins, the hooks and the segments that
-//! it prints (0045).
+//! it prints.
 
 use std::cell::RefCell;
 use std::cmp::Reverse;

@@ -168,7 +168,7 @@ impl Parser<'_> {
                 continue;
             }
             let ends = match mode {
-                // What is in an extended pattern belongs to the word (0036).
+                // What is in an extended pattern belongs to the word.
                 WordMode::Unquoted | WordMode::Command => {
                     depth == 0
                         && is_delimiter(c)
@@ -234,7 +234,7 @@ impl Parser<'_> {
         Ok(parts)
     }
 
-    /// True at the `(` of an extended pattern, after the open unquoted `text` (0036).
+    /// True at the `(` of an extended pattern, after the open unquoted `text`.
     fn at_extended(&self, mode: WordMode, text: &str) -> bool {
         let mut ahead = self.cooked();
         !self.posix

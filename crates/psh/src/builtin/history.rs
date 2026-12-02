@@ -1,4 +1,4 @@
-//! `history import zsh|bash|fish [file]` (0011): adds the entries of an old history file.
+//! `history import zsh|bash|fish [file]`: adds the entries of an old history file.
 
 use super::write_out;
 use crate::history::import;

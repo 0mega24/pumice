@@ -1,6 +1,6 @@
 //! Arithmetic expansion (XCU 2.6.4), `(( ))` and `let`.
 
-use psh_syntax::WordPart;
+use psh_syntax::{WordPart, is_name_char, is_name_start};
 
 use crate::array;
 use crate::expand::expand_body;
@@ -114,7 +114,7 @@ const NO_OPERAND: &str = "syntax error: operand expected";
 
 pub(crate) type Num<T = Number> = Result<T, &'static str>;
 
-/// An integer, or outside posix mode a float, as in zsh (0039).
+/// An integer, or outside posix mode a float, as in zsh.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Number {
     Int(i64),
@@ -235,7 +235,7 @@ impl<'a> Parser<'a> {
     fn word(&mut self) -> &'a [u8] {
         self.skip_blanks();
         let rest = self.rest();
-        let len = rest.iter().take_while(|b| b.is_ascii_alphanumeric() || **b == b'_').count();
+        let len = rest.iter().take_while(|b| is_name_char(**b)).count();
         rest.get(..len).unwrap_or_default()
     }
 
@@ -327,7 +327,7 @@ impl<'a> Parser<'a> {
         let op = self.peek_op();
         let after = self.rest().get(2..).unwrap_or_default().trim_ascii_start();
         if let Some(step) = self.step()
-            && after.first().is_some_and(|b| b.is_ascii_alphabetic() || *b == b'_')
+            && after.first().is_some_and(|b| is_name_start(*b))
         {
             self.pos += 2;
             let word = self.word();

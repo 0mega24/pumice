@@ -107,15 +107,16 @@ typos: ## Spelling
 COMMENT_FILES = '*.rs' '*.toml' '*.nix' '*.sh' Makefile
 COMMENT_START = (//|^[[:space:]]*\#([[:space:]]|$$))
 COMMENT_WORDS = decision [0-9]|psh-[a-z0-9]{3}|brief|taken from|copied from|ported from|for now|previously|no longer|temporary|temporarily|TODO|FIXME|XXX|HACK
-comments: ## Comments say why: no history, origin or process words
+comments: ## Comments say why: no history, origin, process words or decision numbers
 	@! git grep -nIiE '$(COMMENT_START).*($(COMMENT_WORDS))' -- $(COMMENT_FILES)
+	@! git grep -nIE '$(COMMENT_START).*(\b00[0-9][0-9]\b|spec/decisions)' -- $(COMMENT_FILES)
 	@! git grep -nIE '^[[:space:]]*//[^/!].*[;{}][[:space:]]*$$' -- '*.rs'
 
 ##@ Mutation tests
 .PHONY: mutants mutants-all no-jail
 BASE ?= origin/main
 MUTANTS_DIR = target/mutants-diff
-# Parallel mutants. CI and dev-02 have more cores and pass a higher number.
+# Parallel mutants. CI and hosts with more cores pass a higher number.
 MUTANTS_JOBS ?= 3
 # A mutant of a process ID can make psh signal pid -1, that is every process of the user. Each test
 # then runs in its own PID namespace, where such a signal ends only that test (tests/mutants-jail.sh). A

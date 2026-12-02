@@ -1,4 +1,4 @@
-# `unset` of a local of a caller removes that local, and what it hid is seen again (bash, 0038).
+# `unset` of a local of a caller removes that local, and what it hid is seen again (bash).
 # In the function that declared it, it stays a local with no value.
 inner() { unset -v x; x=inner; }
 mid() { local x=mid; inner; echo "mid $x"; }

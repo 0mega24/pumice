@@ -71,10 +71,10 @@ struct Invocation<'a> {
     /// in posix mode.
     guard: Option<bool>,
 
-    /// The operands, after the options.
+    /// The words after the options: the script file or, with `-c`, the text, then the arguments.
     operands: &'a [OsString],
 
-    /// `--agent`: the shell is never interactive (0012).
+    /// `--agent`: the shell is never interactive.
     agent: bool,
 
     /// `--clean-env`: the shell gets only a few variables of its environment.
@@ -86,7 +86,7 @@ struct Invocation<'a> {
     /// `--trace` and `--trace-fd` with their values. They open after restricted mode is decided.
     traces: Vec<(&'a str, Option<&'a OsString>)>,
 
-    /// The limits of `--rlimit`.
+    /// The limits of `--rlimit`, set once before the script runs, as soft and hard limit.
     rlimits: Option<Vec<(Resource, u64)>>,
 
     /// `--restricted`.
@@ -363,7 +363,7 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
     Ok(inv)
 }
 
-/// Sets the time of `--timeout SECS`, from now, or of `--cmd-timeout SECS` (0012).
+/// Sets the time of `--timeout SECS`, from now, or of `--cmd-timeout SECS`.
 fn set_timeout(option: &str, value: Option<&OsString>) -> Result<(), u8> {
     let value = value.map_or_default(|v| v.to_string_lossy());
     // The upper bound keeps the end of the run in the range of the clock.
@@ -381,7 +381,7 @@ fn set_timeout(option: &str, value: Option<&OsString>) -> Result<(), u8> {
     if first { Ok(()) } else { Err(usage(format_args!("{option}: given twice"))) }
 }
 
-/// Sets the cap of `--max-output BYTES`, with the standard output that the shell got (0012).
+/// Sets the cap of `--max-output BYTES`, with the standard output that the shell got.
 fn set_max_output(value: Option<&OsString>) -> Result<(), u8> {
     let value = value.map_or_default(|v| v.to_string_lossy());
     let refused = |why| Err(usage(format_args!("--max-output: {why}")));
@@ -392,7 +392,7 @@ fn set_max_output(value: Option<&OsString>) -> Result<(), u8> {
     if first { Ok(()) } else { refused(format_args!("given twice")) }
 }
 
-/// Sets the trace of `--trace FILE` or `--trace-fd N` (0012). Its descriptor is high and
+/// Sets the trace of `--trace FILE` or `--trace-fd N`. Its descriptor is high and
 /// close-on-exec, and `N` is closed unless it is a standard stream, so that the script and its
 /// programs do not see the trace.
 fn open_trace(option: &str, value: Option<&OsString>) -> Result<(), u8> {

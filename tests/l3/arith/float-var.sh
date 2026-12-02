@@ -1,4 +1,4 @@
-# A variable with float text is a float, and a float result is stored as it prints (0039).
+# A variable with float text is a float, and a float result is stored as it prints.
 x=1.5; echo $((x)) $((x+1)) $((x++)) $((x)) $((++x)) $((x--)) $((--x)) $((x))
 x=3.; echo $((x/2)); x=-1.5; echo $((x)) $((-x)); x=" 1.5 "; echo $((x)); x=+1.5; echo $((x))
 x="1.5+1"; echo $((x*2)); x=010.5; echo $((x)); x=1e3; echo $((x))

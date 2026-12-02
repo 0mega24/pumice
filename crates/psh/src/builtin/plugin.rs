@@ -1,5 +1,5 @@
-//! `plugin add|update|remove|list`: the plugins of the user as git clones, and their lock file (0015,
-//! 0033). The clones are read with git only: no hook and no other file of a clone runs here.
+//! `plugin add|update|remove|list`: the plugins of the user as git clones, and their lock file. The clones are read with git only: no hook and no other file of a
+//! clone runs here.
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;

@@ -1,4 +1,4 @@
-//! Brace expansion (0008 L2). Posix mode turns it off (0034).
+//! Brace expansion. Posix mode turns it off.
 
 use std::borrow::Cow;
 use std::collections::HashMap;

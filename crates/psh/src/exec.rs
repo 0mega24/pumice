@@ -34,11 +34,11 @@ use crate::shell::{
 };
 use crate::{arith, array, brace, guard, lua, policy, redir, script, sys};
 
-/// The trace of `--trace` or `--trace-fd` (0012). A global, so that a script with no `#!` that the
+/// The trace of `--trace` or `--trace-fd`. A global, so that a script with no `#!` that the
 /// shell runs itself writes its lines too, and so that the exec path can write them.
 static TRACE: OnceLock<Mutex<Trace>> = OnceLock::new();
 
-/// The end of the run of `--timeout` and the time of `--cmd-timeout` (0012). Globals, as the trace.
+/// The end of the run of `--timeout` and the time of `--cmd-timeout`. Globals, as the trace.
 pub(crate) static RUN_END: OnceLock<Instant> = OnceLock::new();
 pub(crate) static CMD_TIMEOUT: OnceLock<Duration> = OnceLock::new();
 
@@ -47,7 +47,7 @@ pub(crate) static CMD_TIMEOUT: OnceLock<Duration> = OnceLock::new();
 pub(crate) static RUN_MARK: OnceLock<OwnedFd> = OnceLock::new();
 
 /// The bytes of `--max-output`, and the file of the standard output that the shell got: only
-/// output that goes there is capped (0012).
+/// output that goes there is capped.
 pub(crate) static MAX_OUTPUT: OnceLock<(u64, Option<(u64, u64)>)> = OnceLock::new();
 
 /// The time from `SIGTERM` to `SIGKILL` after a timeout.
@@ -931,7 +931,7 @@ fn run_named(
             let place = sh.getopts;
             let saved = assign_temporary(sh, src, assignments)?;
             trace(sh, src, assignments, &argv);
-            // The assignments are a scope around the command (0038). It goes by its place: `exit`
+            // The assignments are a scope around the command. It goes by its place: `exit`
             // leaves the frames of its functions above it.
             let depth = sh.frames.len();
             sh.frames.push(Frame { vars: saved, getopts, temporary: true });
@@ -1099,7 +1099,6 @@ fn trace(sh: &mut Shell, src: &str, assignments: &[&Assignment], argv: &[Vec<u8>
     drop(io::stderr().write_all(&line));
 }
 
-/// Writes the trace lines to `file` from now on.
 pub(crate) fn set_trace(file: File) {
     // `main` sets it once.
     drop(TRACE.set(Mutex::new(Trace { file, failed: false, open: Vec::new() })));
@@ -1268,7 +1267,7 @@ fn run_program(
     // After the end of the run no command gets a group: the `SIGKILL` of the run reaches it here.
     let over = RUN_END.get().is_some_and(|&run| run <= Instant::now());
     let limit = CMD_TIMEOUT.get().filter(|_| program.path.is_some() && !becomes && !over);
-    // A command that redirects its standard output is not capped (0012).
+    // A command that redirects its standard output is not capped.
     let moved = sh.stdout_moved || sh.redirect_fds.contains(&1);
     let cap = MAX_OUTPUT.get().filter(|&&(_, start)| {
         program.path.is_some() && !becomes && !moved && sys::file_id(1) == start

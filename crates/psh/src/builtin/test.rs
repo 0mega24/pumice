@@ -1,5 +1,5 @@
 //! `test` and `[` (XCU test): the parser of dash, where `-a` binds tighter than `-o`. Also the tests
-//! of `[[ ]]` (0008 L2).
+//! of `[[ ]]`.
 
 use std::os::fd::RawFd;
 
@@ -147,7 +147,7 @@ impl<'a> Parser<'a> {
     }
 }
 
-/// `==` is `=` outside posix mode (0035).
+/// `==` is `=` outside posix mode.
 fn is_binary(sh: &Shell, op: &[u8]) -> bool {
     BINARY.contains(&op) || (op == b"==" && !sh.options.posix)
 }

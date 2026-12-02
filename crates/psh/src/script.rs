@@ -142,7 +142,7 @@ fn leave(sh: &mut Shell, result: Exec) -> u8 {
     trap::exit(sh, result)
 }
 
-/// Runs the startup files (0003). An interactive login shell runs `~/.profile`; an interactive
+/// Runs the startup files. An interactive login shell runs `~/.profile`; an interactive
 /// shell runs `config.lua`, then the file that `ENV` names, after expansion (XCU 2.5.3). Then every
 /// shell runs `~/.pshrc`, which a script stops at its guard. `--pure` runs none of them.
 fn startup(sh: &mut Shell) -> Exec {
@@ -178,7 +178,7 @@ fn home_file(sh: &Shell, name: &str) -> Option<PathBuf> {
 }
 
 /// Runs the file `path` as `.` does: a `return` ends it. A file that can not be read is passed
-/// over, as in dash. An interactive shell goes on after an error in it (0003).
+/// over, as in dash. An interactive shell goes on after an error in it.
 fn source(sh: &mut Shell, path: &Path) -> Exec {
     match sourced(sh, path) {
         Err(Flow::Error(status) | Flow::Fatal(status)) if sh.options.interactive => Ok(status),
@@ -198,7 +198,7 @@ fn sourced(sh: &mut Shell, path: &Path) -> Exec {
 }
 
 /// Runs `config.lua` (`lua`) and `.pshrc` (`rc`) again, in the order of [`startup`], for the IPC
-/// socket (0044). Gives why a file failed.
+/// socket. Gives why a file failed.
 pub(crate) fn reload(sh: &mut Shell, lua: bool, rc: bool) -> lua::Outcome<()> {
     let mut done = Ok(());
     if lua {
@@ -221,7 +221,7 @@ pub(crate) fn reload(sh: &mut Shell, lua: bool, rc: bool) -> lua::Outcome<()> {
     Ok(done)
 }
 
-/// The text of an alias value that replaced a word of the command that is read (0026).
+/// The text of an alias value that replaced a word of the command that is read.
 struct Substituted {
     name: String,
     start: usize,
@@ -257,7 +257,7 @@ fn is_alias(
             }))
 }
 
-/// Replaces the word at `span` with the value of its alias, and updates `done` (0026).
+/// Replaces the word at `span` with the value of its alias, and updates `done`.
 fn substitute(sh: &Shell, src: &mut String, done: &mut Vec<Substituted>, span: Span) {
     let name = src.get(span.start..span.end).unwrap_or("").replace("\\\n", "");
     let value =
@@ -377,7 +377,7 @@ fn run_loop(
     }
 }
 
-/// Does the terminal get the semantic marks (0009)? Only the editor's prompts have them, and not on
+/// Does the terminal get the semantic marks? Only the editor's prompts have them, and not on
 /// a `dumb` terminal.
 pub(crate) fn marks(editor: bool) -> bool {
     editor && std::env::var_os("TERM").is_some_and(|term| term != "dumb")

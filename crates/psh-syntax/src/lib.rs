@@ -17,6 +17,16 @@ pub use tree::{
 
 use parse::{Parser, Step, WordMode, word_from_parts};
 
+/// True for the first character of a name (XCU 3.216): a letter or `_`. A byte or a char.
+pub fn is_name_start(c: impl Into<char>) -> bool {
+    matches!(c.into(), 'a'..='z' | 'A'..='Z' | '_')
+}
+
+/// True for a later character of a name: also a digit. A byte or a char.
+pub fn is_name_char(c: impl Into<char>) -> bool {
+    matches!(c.into(), 'a'..='z' | 'A'..='Z' | '0'..='9' | '_')
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Parse {
     /// The tokens. Their texts, joined, give back the input.
@@ -32,7 +42,7 @@ pub struct Parse {
 /// The result of [`parse_next`]. `tokens` run from the start offset to `end`. `command` is `None`
 /// at the end of input or after a syntax error. `end` is the offset after the command, its newline
 /// and its here-document bodies. `alias` is the word that the lookup took as an alias: the parser
-/// stopped before it, with no error and no command (0026).
+/// stopped before it, with no error and no command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NextCommand {
     pub tokens: Vec<Token>,
@@ -56,8 +66,8 @@ pub fn parse(src: &str) -> Parse {
 
 /// Parses the next complete command of `src` from byte offset `offset` (XCU 2.10). Blank lines
 /// and comments before the command are skipped. `alias` is called with the text and offset of each
-/// unquoted literal word of a simple command, and true for the command name (0026). With `posix`,
-/// `((` is two subshells, not arithmetic (0034), and `|>` is `|` and then `>`.
+/// unquoted literal word of a simple command, and true for the command name. With `posix`,
+/// `((` is two subshells, not arithmetic, and `|>` is `|` and then `>`.
 #[must_use]
 pub fn parse_next(
     src: &str,
@@ -81,7 +91,7 @@ pub fn parse_next(
     }
 }
 
-/// Parses the text of `$((..))` (0021); `posix` is as for [`parse_next`]. The text is read as the
+/// Parses the text of `$((..))`; `posix` is as for [`parse_next`]. The text is read as the
 /// body of an unquoted here-document: `$`, `` ` `` and `\` are special, `"` and `'` are literal, as
 /// in dash. Spans are offsets into `text`.
 ///

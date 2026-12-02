@@ -3,6 +3,7 @@ use std::iter::Peekable;
 use crate::error::{ErrorKind, RawError};
 use crate::parse::heredoc::HereDocs;
 use crate::token::{Span, Token, TokenKind};
+use crate::{is_name_char, is_name_start};
 
 /// Nesting depth at which the parser stops with [`ErrorKind::TooDeep`]. The recursion uses
 /// several stack frames per level, and test threads have 2 MiB of stack.
@@ -82,8 +83,7 @@ pub(crate) const fn is_delimiter(c: char) -> bool {
 /// True for a name of XCU 3.216: letters, digits and underscores, not starting with a digit.
 pub(crate) fn is_name(s: &str) -> bool {
     let mut chars = s.chars();
-    chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
-        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+    chars.next().is_some_and(is_name_start) && chars.all(is_name_char)
 }
 
 /// True when `ahead` has an optional subscript and then `=` or `+=`.
@@ -123,7 +123,7 @@ fn skip_subscript(ahead: &mut Peekable<impl Iterator<Item = char>>) -> bool {
     false
 }
 
-/// The lookup of `parse_next`: word text, start offset, true for the command name (0026).
+/// The lookup of `parse_next`: word text, start offset, true for the command name.
 pub(crate) type AliasLookup<'a> = &'a dyn Fn(&str, usize, bool) -> bool;
 
 /// Recursive-descent parser that also produces the token list.
@@ -295,8 +295,8 @@ impl<'a> Parser<'a> {
         // Compared character by character: a `memcmp` call for each operator costs more.
         let found = OPERATORS.iter().find(|(text, _)| text.chars().zip(ahead).all(|(a, b)| a == b));
         let found = found.map(|&(_, op)| op);
-        // `&>` is POSIX `&` and then `>` (0035); `;;&` is `;;` and then `&` (0037); `|>` is `|`
-        // and then `>` (0047).
+        // `&>` is POSIX `&` and then `>`; `;;&` is `;;` and then `&`; `|>` is `|`
+        // and then `>`.
         match found {
             Some(Op::AmpGreat | Op::AmpDGreat) if self.posix => Some(Op::Amp),
             Some(Op::DSemiAnd) if self.posix => Some(Op::DSemi),
@@ -337,7 +337,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Gives the word at the position to the alias lookup when it is unquoted literal text and not
-    /// one of the reserved words `skip` (0026). Skips blanks first. Stops the parser when the lookup takes it. At
+    /// one of the reserved words `skip`. Skips blanks first. Stops the parser when the lookup takes it. At
     /// `command` position the lookup also takes a word that starts a command.
     pub(crate) fn alias_word(&mut self, command: bool, skip: &[&str]) -> PResult<()> {
         self.skip_space();
@@ -387,11 +387,10 @@ impl<'a> Parser<'a> {
         if self.eat_reserved(word) { Ok(()) } else { Err(self.expected(&format!("`{word}`"))) }
     }
 
-    /// The name of an assignment word at the position (XCU 2.10.2 rule 7; 0008 adds the subscript
+    /// The name of an assignment word at the position (XCU 2.10.2 rule 7, plus the subscript
     /// and `+=`).
     pub(crate) fn peek_assignment_name(&self) -> Option<String> {
-        let name: String =
-            self.cooked().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+        let name: String = self.cooked().take_while(|c| is_name_char(*c)).collect();
         (is_name(&name) && is_assignment_end(self.cooked().skip(name.len()))).then_some(name)
     }
 

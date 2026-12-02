@@ -311,7 +311,7 @@ impl Parser<'_> {
         Ok(CaseItem { span: span_of(start, end), patterns, body, terminator })
     }
 
-    /// The definition of the function `word`, after the `function` that starts at `keyword` (0008) or
+    /// The definition of the function `word`, after the `function` that starts at `keyword` or
     /// with no keyword. With it the `()` is optional, and a `(` before other text starts the body.
     pub(super) fn function_definition(
         &mut self,

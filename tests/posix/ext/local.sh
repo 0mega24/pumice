@@ -33,7 +33,7 @@ OPTIND=1; o1; getopts abc o -a -b -c; echo "$o"
 OPTIND=1; getopts abc o -abc; o1; getopts abc o -abc; echo "$o"
 o2() { local OPTIND; getopts abc o -c; echo "$o"; }; o2; getopts abc o -abc; echo "$o"
 # After an assignment before it, `local` makes the local of the function, which keeps the value of
-# the assignment (0038).
+# the assignment.
 x=g; f() { x=t local x=in; echo $x; }; f; echo $x
 f() { x=t local x; echo "${x-unset}"; "$SH" -c 'echo "env ${x-unset}"'; }; f; echo $x
 f() { local x=a; x=t local x=in; echo $x; }; f; echo $x

@@ -1,4 +1,4 @@
-//! Assignments and the subscripts of arrays (0008 L2).
+//! Assignments and the subscripts of arrays.
 
 use psh_syntax::{ArrayItem, Assignment, AssignmentValue, Word, WordPart};
 
@@ -15,7 +15,7 @@ pub(crate) struct Item {
     pub(crate) value: Vec<u8>,
 }
 
-/// The error of an L2 form of `assignment` in posix mode (0034).
+/// The error of an L2 form of `assignment` in posix mode.
 pub(crate) fn check_posix(sh: &Shell, src: &str, assignment: &Assignment) -> Result<(), Flow> {
     if sh.options.posix && (assignment.append || !assignment.is_scalar()) {
         report(src, assignment.span.start, "arrays and `+=` are off in posix mode");

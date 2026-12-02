@@ -1,5 +1,5 @@
 //! The prompt: `PS1` and `PS2` (XCU 2.5.3), or the one of `psh.prompt`, and the commands of its async
-//! segments and of `psh.async` (0009, 0010, 0046).
+//! segments and of `psh.async`.
 
 use std::fs::File;
 use std::io::{self, Read, Seek, Write};
@@ -248,7 +248,7 @@ fn ready(commands: &Commands, pause: Duration) -> Option<usize> {
 }
 
 /// What the editor draws for `text`. A prompt that is not a `PS2` has the mark of the place where the
-/// input starts (0009).
+/// input starts.
 pub(crate) fn shown(text: Text, more: bool) -> Prompt {
     let mut prompt = text.unwrap_or_else(|bytes| Prompt {
         left: String::from_utf8_lossy(&bytes).into_owned(),

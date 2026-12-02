@@ -1,4 +1,4 @@
-//! The completion of bash: `complete`, `compgen`, `compopt` and their part of the menu (0008 L2).
+//! The completion of bash: `complete`, `compgen`, `compopt` and their part of the menu.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;

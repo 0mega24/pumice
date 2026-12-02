@@ -134,7 +134,7 @@ pub(super) fn unescape(text: &[u8], out: &mut Vec<u8>, style: Style) -> bool {
 }
 
 /// `echo [-n] [string...]`: only `-n` as the first argument is an option. Outside posix mode `-e`,
-/// `-E` and the joined forms are options too, as in bash (0035); `-E` keeps backslashes.
+/// `-E` and the joined forms are options too, as in bash; `-E` keeps backslashes.
 pub(super) fn echo(src: &str, offset: usize, args: &[Vec<u8>], posix: bool) -> u8 {
     let (mut newline, mut strings) = match args.split_first() {
         Some((first, rest)) if first == b"-n" => (false, rest),
