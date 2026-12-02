@@ -607,7 +607,7 @@ fn open_fixed(path: &Path, root: u32) -> Result<Option<File>, String> {
     Ok(Some(cur))
 }
 
-/// Puts the parts of `path` on `todo` in reverse, so that `pop` gives them in order.
+/// Pushes the parts of `path` in reverse, so that `pop` gives them in order.
 fn push_parts(todo: &mut Vec<OsString>, path: &Path) {
     let parts = path.components().rev().filter_map(|part| match part {
         Component::Normal(name) => Some(name.to_owned()),
