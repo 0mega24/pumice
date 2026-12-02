@@ -1,0 +1,17 @@
+# Starter ~/.pshrc: shell commands, as a .zshrc. `psh --init-config` writes it.
+
+# Environment: scripts and agents get this too.
+export PATH="$HOME/.local/bin:$PATH"
+export EDITOR=vi
+
+# Everything below is for people at a prompt, so scripts stop here.
+[[ $- == *i* ]] || return
+
+alias ll='ls -lh'
+alias la='ls -lAh'
+alias ..='cd ..'
+
+# A function: make a folder and go in.
+mkcd() {
+    mkdir -p -- "$1" && cd -- "$1"
+}

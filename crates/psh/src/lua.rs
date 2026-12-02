@@ -66,13 +66,17 @@ const SPECS: [(&[u8], &str); 4] = [
     (b"ssh", include_str!("../completions/ssh.lua")),
 ];
 
+/// The place of `config.lua`.
+pub(crate) fn config_path(sh: &Shell) -> Option<std::path::PathBuf> {
+    Some(sh.xdg_dir(b"XDG_CONFIG_HOME", ".config")?.join("pumice/config.lua"))
+}
+
 /// Runs `config.lua`, then loads the plugins of it. A file that can not be read is passed over, as the
 /// other startup files. Gives the error of the file, which is shown too.
 pub(crate) fn config(sh: &mut Shell) -> Outcome<()> {
-    let Some(dir) = sh.xdg_dir(b"XDG_CONFIG_HOME", ".config") else {
+    let Some(path) = config_path(sh) else {
         return Ok(Ok(()));
     };
-    let path = dir.join("pumice/config.lua");
     let Ok(text) = std::fs::read(&path) else {
         return Ok(Ok(()));
     };

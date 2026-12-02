@@ -136,10 +136,13 @@ pub(crate) fn run_in(dir: &TempDir, flags: &[&str], script: &str) -> Output {
 
 /// Runs `psh args` with `input` on standard input.
 pub(crate) fn psh_stdin(args: &[&str], input: &[u8]) -> Output {
+    run_stdin(Command::new(PSH).args(args).env("HOME", "/nonexistent"), input)
+}
+
+/// Runs `command` with `input` on standard input and collects its output.
+pub(crate) fn run_stdin(command: &mut Command, input: &[u8]) -> Output {
     adopt_orphans();
-    let mut child = Command::new(PSH)
-        .args(args)
-        .env("HOME", "/nonexistent")
+    let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -216,6 +219,12 @@ impl Pty {
         use std::os::unix::process::CommandExt;
 
         adopt_orphans();
+        // Without a startup file the shell prints a hint that no row waits for.
+        let config = dir.0.join("config/pumice/config.lua");
+        if !config.exists() && !dir.0.join(".pshrc").exists() {
+            fs::create_dir_all(config.parent().expect("parent")).expect("folder");
+            fs::write(&config, "").expect("write");
+        }
         let pty = nix::pty::openpty(None, None).expect("open a pseudo-terminal");
         // psh must not get the master: after a test that panics, it would keep its own terminal open
         // and never get the hangup, so it would run on after the test.
