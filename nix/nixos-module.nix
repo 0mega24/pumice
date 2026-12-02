@@ -28,17 +28,19 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    environment.systemPackages = [ cfg.package ];
-    environment.shells = [ "${cfg.package}/bin/psh" ];
-    # psh refuses a link and a file that root does not own, so the files are copies with a mode.
-    environment.etc = lib.mapAttrs' (
-      name: profile:
-      lib.nameValuePair "pumice/restricted.d/${name}.toml" {
-        source = toml.generate "${name}.toml" { profile.${name} = profile; };
-        mode = "0644";
-        uid = 0;
-        gid = 0;
-      }
-    ) cfg.restricted.profiles;
+    environment = {
+      systemPackages = [ cfg.package ];
+      shells = [ "${cfg.package}/bin/psh" ];
+      # psh refuses a link and a file that root does not own, so the files are copies with a mode.
+      etc = lib.mapAttrs' (
+        name: profile:
+        lib.nameValuePair "pumice/restricted.d/${name}.toml" {
+          source = toml.generate "${name}.toml" { profile.${name} = profile; };
+          mode = "0644";
+          uid = 0;
+          gid = 0;
+        }
+      ) cfg.restricted.profiles;
+    };
   };
 }
