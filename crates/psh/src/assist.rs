@@ -14,7 +14,7 @@ use psh_editor::{Bound, Found, Host, Prompt, Style, Theme, Woke};
 use psh_syntax::{ErrorKind, SyntaxError, Token, TokenKind};
 
 use crate::builtin::compgen::{self, Line};
-use crate::builtin::{Builtin, is_command, jobs, trap};
+use crate::builtin::{Builtin, cd, is_command, jobs, trap};
 use crate::prompt;
 use crate::shell::{Flow, Shell};
 use crate::sys;
@@ -117,12 +117,25 @@ impl<'a> Assist<'a> {
             from = files;
         }
         if let Some((kept, path)) = from.and_then(|from| value.split_at_checked(from)) {
-            found.extend(
-                files(path.as_bytes())
-                    .into_iter()
-                    .filter_map(|f| String::from_utf8(f).ok())
-                    .map(|f| (format!("{kept}{f}"), String::new(), None)),
-            );
+            // These take a folder: only folders, and for `cd` also those of `CDPATH`.
+            let name = words.first().map(String::as_str);
+            let folders = matches!(name, Some("cd" | "pushd" | "z"));
+            let places = if name == Some("cd") {
+                cd::candidates(self.sh, path.as_bytes())
+            } else {
+                vec![(path.as_bytes().to_vec(), false)]
+            };
+            for (place, in_path) in places {
+                // A folder of `CDPATH` is not part of the word.
+                let cut = if in_path { place.len() - path.len() } else { 0 };
+                found.extend(
+                    files(&place)
+                        .into_iter()
+                        .filter(|f| !folders || f.ends_with(b"/"))
+                        .filter_map(|f| String::from_utf8(f.get(cut..)?.to_vec()).ok())
+                        .map(|f| (format!("{kept}{f}"), String::new(), None)),
+                );
+            }
         }
         Ok((found, sort))
     }

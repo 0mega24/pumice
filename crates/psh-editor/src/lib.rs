@@ -299,14 +299,16 @@ fn complete(
     }
     if words.len() > 1 {
         let typed = line.get(start..*cursor).unwrap_or_default().to_owned();
-        screen.menu = Some(Menu { place: start..*cursor, typed, found: words, chosen: None });
+        screen.menu =
+            Some(Menu { place: start..*cursor, typed, found: words, chosen: None, search: None });
     }
     Ok(())
 }
 
-/// Gives `key` to the menu, if it is open: Tab, Shift-Tab, Ctrl-N, Ctrl-P and the arrows choose a
-/// match, Enter puts the chosen one in the line, ESC closes
-/// the menu. Any other key closes it too and is given back.
+/// Gives `key` to the menu, if it is open. Tab, Shift-Tab, Ctrl-N, Ctrl-P and the arrows choose a
+/// match, which shows in the line at once; Ctrl-S starts a search, where text filters the matches.
+/// Enter keeps the chosen match, ESC and Ctrl-C put the typed word back, and both close the menu. Any
+/// other key closes it too and is given back.
 fn menu_key(
     screen: &mut Screen,
     session: &mut Session<'_>,
@@ -315,7 +317,6 @@ fn menu_key(
 ) -> io::Result<Option<Key>> {
     let Some(mut menu) = screen.menu.take() else { return Ok(Some(key)) };
     let bytes = if let Key::Seq(bytes) = &key { bytes.as_slice() } else { b"" };
-    let chosen = menu.chosen.and_then(|at| menu.found.get(at));
     // The list runs down the columns: Down and Up are one match, Right and Left one column.
     let (mut open, mut sideways) = (true, false);
     let forward = match bytes {
@@ -338,14 +339,20 @@ fn menu_key(
         } else {
             menu.step(forward);
         }
+        menu.put(line, cursor);
+    } else if bytes == b"\x13" && menu.search.is_none() {
+        menu.search = Some((String::new(), menu.found.clone()));
+    } else if let (Some(_), Key::Text(text)) = (&menu.search, &key) {
+        menu.filter(|filter| filter.push_str(text));
+        menu.put(line, cursor);
+    } else if let (Some(_), b"\x7f" | b"\x08") = (&menu.search, bytes) {
+        menu.filter(|filter| _ = filter.pop());
+        menu.put(line, cursor);
     } else {
         open = false;
-        match (bytes, chosen) {
-            (b"\r" | b"\n", Some((word, ..))) => {
-                *cursor = menu.place.start + word.len();
-                line.replace_range(menu.place.clone(), word);
-            }
-            (b"\x1b", _) => {}
+        match bytes {
+            b"\x1b" | b"\x03" => menu.restore(line, cursor),
+            b"\r" | b"\n" if menu.chosen.is_some() => {}
             _ => rest = Some(key),
         }
     }
