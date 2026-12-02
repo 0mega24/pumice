@@ -240,10 +240,10 @@ fn below(dir: &[u8], dotglob: bool, files: bool, slash: bool) -> Vec<Vec<u8>> {
     let mut stack = vec![dir.to_vec()];
     while let Some(folder) = stack.pop() {
         // `dir/**` also gives `dir/`, but `**` alone does not give the current folder.
-        if !files || folder != dir || !slash {
+        if !files || folder != dir {
             found.push(folder.clone());
         } else if !dir.is_empty() {
-            found.push(join(folder.clone(), b""));
+            found.push(if slash { join(folder.clone(), b"") } else { folder.clone() });
         }
         let Ok(entries) = std::fs::read_dir(to_path(&folder)) else {
             continue;
