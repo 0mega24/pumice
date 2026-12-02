@@ -890,6 +890,9 @@ fn the_examples_stay_valid() {
     // A script runs `.pshrc` to its guard.
     let script = in_home(&dir, &["-c", "echo $EDITOR; alias ll"], "");
     assert_eq!((stdout(&script), stderr(&script).contains("ll")), ("vi\n".into(), true));
+    // The guard is POSIX, so `sh` and `--posix` read `.pshrc` too.
+    let posix = in_home(&dir, &["--posix", "-c", "echo $EDITOR"], "");
+    assert_eq!((stdout(&posix), stderr(&posix)), ("vi\n".into(), String::new()));
     // A plugin of a local folder.
     config(&format!("psh.plugin('{}')", examples.join("plugin").display()));
     let plugin = in_home(&dir, &["-i"], "hello you\nexit\n");

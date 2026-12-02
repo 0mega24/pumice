@@ -30,7 +30,7 @@ export PATH="$HOME/.local/bin:$PATH"
 export EDITOR=vi
 
 # Everything below is for people at a prompt, so scripts stop here.
-[[ $- == *i* ]] || return
+case $- in *i*) ;; *) return ;; esac
 
 alias ll='ls -lh'
 alias la='ls -lAh'
