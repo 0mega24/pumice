@@ -122,7 +122,7 @@ struct Session<'a> {
     keymap: Keymap,
     host: &'a mut dyn Host,
     styled: bool,
-    kitty: bool,
+    kitty: &'a mut bool,
     typed: &'a mut Vec<Key>,
 }
 
@@ -203,23 +203,22 @@ impl Editor {
         watch_resize()?;
         // `dumb` is a terminal that has no escape sequences.
         let styled = std::env::var_os("TERM").is_some_and(|term| term != "dumb");
-        let kitty = if let Some(kitty) = self.kitty {
-            kitty
-        } else {
+        if self.kitty.is_none() {
             let _raw = Raw::enter(false)?;
             let (kitty, keys) = if styled { query_kitty()? } else { (false, Vec::new()) };
             // shortcut: a key that a foreground command should read is read here, so a command that
             // starts before the editor has read its keys never gets them; fix with a tty push-back.
             self.typed = keys;
-            *self.kitty.insert(kitty)
-        };
-        let Self { kill, vi, typed, .. } = self;
+            self.kitty = Some(kitty);
+        }
+        let Self { kill, vi, typed, kitty, .. } = self;
+        let kitty = kitty.get_or_insert(false);
         let mut session = Session { history, keymap, host, styled, kitty, typed };
         let (mut line, mut cursor) = (String::new(), 0);
         loop {
             // The prompt goes out in raw mode: a key typed after it is never echoed or taken by
             // the old mode.
-            let raw = Raw::enter(kitty)?;
+            let raw = Raw::enter(*session.kitty)?;
             let mut screen = Screen::new(session.host.theme());
             match edit(&mut screen, &mut session, (&mut line, &mut cursor), kill, vi, &raw) {
                 Err(err) if err.kind() == io::ErrorKind::Interrupted => {
@@ -287,7 +286,7 @@ fn complete(
     (line, cursor): (&mut String, &mut usize),
 ) -> io::Result<()> {
     let found = {
-        let _signals = Signals::enter(session.kitty)?;
+        let _signals = Signals::enter(*session.kitty)?;
         session.host.complete(line, *cursor)
     };
     let Found { start, shared, words } = match found {
@@ -789,9 +788,12 @@ fn next_key(
             }
         } else if key {
             let read = read_key(None)?;
-            // An answer of the terminal to `query_kitty` that came after its wait is not a key.
-            if answer(&read).is_none() {
-                return Ok(read);
+            // An answer of the terminal to `query_kitty` that came after its wait is not a key. A
+            // late kitty answer turns the protocol on: the flags are pushed at the next prompt.
+            match answer(&read) {
+                None => return Ok(read),
+                Some(b'u') => *session.kitty = true,
+                Some(_) => {}
             }
         }
     }

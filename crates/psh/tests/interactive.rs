@@ -2979,6 +2979,8 @@ fn kitty_keys_decode_to_the_keys_of_the_tables() {
             ("set -o vi\recho k\x1b[27u0wiX\r", "\r\n\x1b[<u"),
             ("", "Xk\r\n"),
         ],
+        // An answer after the wait (a slow link) still turns the protocol on, at the next prompt.
+        &[("", "\x1b[?u"), ("", "$ "), ("\x1b[?1uecho a\r", "a\r\n"), ("", "\x1b[>1u$ ")],
     ];
     for steps in ROWS {
         eprintln!("row: {steps:?}");
