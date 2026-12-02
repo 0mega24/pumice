@@ -1184,7 +1184,10 @@ fn give_up_pipes(keep_error: bool, capped: Option<RawFd>) {
             found.is_ok_and(|found| found.file_type().is_fifo())
         };
         let copies = capped.is_some_and(|read| [read, 1, 2].contains(&fd));
-        let kept = fd == null.as_raw_fd() || is_trace(fd) || (keep_error && fd == 2) || copies;
+        // The mark of a timeout is a pipe too: it must reach the supervisor.
+        let mark = RUN_MARK.get().is_some_and(|mark| mark.as_raw_fd() == fd);
+        let kept =
+            fd == null.as_raw_fd() || is_trace(fd) || (keep_error && fd == 2) || copies || mark;
         if !kept && (fd < 2 || is_pipe()) {
             // Fails only for a number that is not open, which holds nothing.
             drop(sys::dup_to(null.as_raw_fd(), fd));
