@@ -2415,6 +2415,7 @@ fn spawn_dir(config: &str) -> TempDir {
         ("bin/quiet", "echo >>q; cat >/dev/null"),
         ("bin/gone", "exit 0"),
         ("bin/pidgone", "echo $$ >p"),
+        ("bin/tree", "sleep 600 & echo $! >child"),
         ("bin/stubborn", "trap '' TERM; echo $$ >>p; for i in $(seq 600); do sleep 0.05; done"),
         ("data/pumice/plugins/plug", "cat >/dev/null"),
     ];
@@ -2483,6 +2484,10 @@ const SPAWN_ROWS: &[&str] = &[
     "local h = psh.spawn { 'pidgone' }\n\
      psh.run('sleep 0.3')\n\
      psh.var.R = select(2, psh.run('read p <p; test -e /proc/$p && printf zombie || printf reaped'))",
+    // `close` of a helper that the shell reaped ends the rest of its group.
+    "local h = psh.spawn { 'tree' }\n\
+     psh.run('sleep 0.3'); h:close()\n\
+     psh.var.R = select(2, psh.run('read c <child; sleep 0.2; s=$(cut -d\" \" -f3 /proc/$c/stat 2>/dev/null); case $s in S|R|D) printf alive;; *) printf dead;; esac'))",
 ];
 
 #[test]
@@ -2498,6 +2503,7 @@ fn spawn_rows() {
         "0",
         "1",
         "reaped",
+        "dead",
     ];
     for (config, want) in SPAWN_ROWS.iter().zip(wants) {
         eprintln!("row: {config:?}");

@@ -286,6 +286,8 @@ fn parse(format: &[u8], posix: bool) -> Vec<Piece> {
 }
 
 /// The message of bash and dash for a number that does not fit.
+const TOO_LARGE: &str = "Value too large for defined data type";
+
 const RANGE: &str = "Numerical result out of range";
 
 /// The value of a number argument as `strtoimax` (`signed`) or `strtoumax` reads it, which gives
@@ -351,9 +353,15 @@ fn float(arg: Option<&[u8]>) -> (f64, Option<String>) {
     (value, note.map(|note| format!("{}: {note}", String::from_utf8_lossy(arg))))
 }
 
-/// The integer conversions (`d i o u x X`) of `value` with the flags, width and precision. `value`
-/// is the number as dash reads it; the unsigned conversions read its bits.
-fn integer(spec: &Spec, width: usize, left: bool, precision: Option<usize>, value: i64) -> Vec<u8> {
+/// Writes the integer conversions (`d i o u x X`) of `value` with the flags, width and precision to
+/// `out`, which has the room for them. `value` is the number as dash reads it; the unsigned
+/// conversions read its bits.
+fn integer(
+    out: &mut Vec<u8>,
+    spec: &Spec,
+    (width, left, precision): (usize, bool, Option<usize>),
+    value: i64,
+) {
     let flag = |f: u8| spec.flags.contains(&f);
     let signed = matches!(spec.conversion, b'd' | b'i');
     let negative = signed && value < 0;
@@ -367,11 +375,10 @@ fn integer(spec: &Spec, width: usize, left: bool, precision: Option<usize>, valu
     if precision == Some(0) && magnitude == 0 {
         digits.clear();
     }
-    if let Some(min) = precision {
-        digits = format!("{digits:0>min$}");
-    }
-    if flag(b'#') && spec.conversion == b'o' && !digits.starts_with('0') {
-        digits.insert(0, '0');
+    // The zeros in front of the digits are counted, not made, so that no buffer has the width.
+    let mut zeros = precision.map_or(0, |min| min.saturating_sub(digits.len()));
+    if flag(b'#') && spec.conversion == b'o' && zeros == 0 && !digits.starts_with('0') {
+        zeros = 1;
     }
     let mut prefix = String::new();
     if negative {
@@ -385,22 +392,30 @@ fn integer(spec: &Spec, width: usize, left: bool, precision: Option<usize>, valu
         prefix.push_str(if spec.conversion == b'x' { "0x" } else { "0X" });
     }
     if flag(b'0') && !left && precision.is_none() {
-        let room = width.saturating_sub(prefix.len());
-        digits = format!("{digits:0>room$}");
+        zeros = width.saturating_sub(prefix.len() + digits.len()).max(zeros);
     }
-    pad(format!("{prefix}{digits}").into_bytes(), width, left)
+    let fill = width.saturating_sub(prefix.len() + zeros + digits.len());
+    if !left {
+        out.resize(out.len() + fill, b' ');
+    }
+    out.extend_from_slice(prefix.as_bytes());
+    out.resize(out.len() + zeros, b'0');
+    out.extend_from_slice(digits.as_bytes());
+    if left {
+        out.resize(out.len() + fill, b' ');
+    }
 }
 
-/// `text` filled with spaces to `width`, on the right when `left`.
-fn pad(mut text: Vec<u8>, width: usize, left: bool) -> Vec<u8> {
+/// Writes `text` to `out`, which has the room for it, filled with spaces to `width`, on the right
+/// when `left`.
+fn pad(out: &mut Vec<u8>, text: &[u8], width: usize, left: bool) {
     let fill = width.saturating_sub(text.len());
+    if !left {
+        out.resize(out.len() + fill, b' ');
+    }
+    out.extend_from_slice(text);
     if left {
-        text.resize(text.len() + fill, b' ');
-        text
-    } else {
-        let mut out = vec![b' '; fill];
-        out.append(&mut text);
-        out
+        out.resize(out.len() + fill, b' ');
     }
 }
 
@@ -486,9 +501,11 @@ fn convert(spec: &Spec, args: &[Vec<u8>], used: &mut usize, done: &mut Rendered)
         None => None,
     };
     // As in bash, a size that no `int` holds is an error; one that memory can not hold is too.
+    // The room has the width and the precision, and some bytes for a sign and a prefix. The
+    // conversions write to `done.out`, so that no other buffer has the size of the width.
     let size = width.max(precision.unwrap_or(0));
-    if i32::try_from(size).is_err() || done.out.try_reserve(size).is_err() {
-        done.note(Some("Value too large for defined data type".to_owned()));
+    if i32::try_from(size).is_err() || done.out.try_reserve(size + 32).is_err() {
+        done.note(Some(TOO_LARGE.to_owned()));
         return false;
     }
     if b"eEfFgG".contains(&spec.conversion) {
@@ -498,7 +515,11 @@ fn convert(spec: &Spec, args: &[Vec<u8>], used: &mut usize, done: &mut Rendered)
         let limit = |n| i32::try_from(n).unwrap_or(i32::MAX);
         let width = if left { -limit(width) } else { limit(width) };
         let precision = precision.map_or(-1, limit);
-        let text = sys::format_float(&spec.flags, width, precision, spec.conversion, value);
+        let Some(text) = sys::format_float(&spec.flags, width, precision, spec.conversion, value)
+        else {
+            done.note(Some(TOO_LARGE.to_owned()));
+            return false;
+        };
         done.out.extend(text);
         return false;
     }
@@ -516,14 +537,14 @@ fn convert(spec: &Spec, args: &[Vec<u8>], used: &mut usize, done: &mut Rendered)
         _ => {
             let (value, note) = number(&arg, matches!(spec.conversion, b'd' | b'i'));
             done.note(note);
-            done.out.extend(integer(spec, width, left, precision, value));
+            integer(&mut done.out, spec, (width, left, precision), value);
             return false;
         }
     };
     if let (b's' | b'b' | b'q', Some(n)) = (spec.conversion, precision) {
         text.truncate(n);
     }
-    done.out.extend(pad(text, width, left));
+    pad(&mut done.out, &text, width, left);
     stop
 }
 

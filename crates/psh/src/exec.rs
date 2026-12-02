@@ -4,7 +4,7 @@ use std::ffi::{CStr, CString, OsStr};
 use std::fs::File;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
-use std::os::fd::{AsRawFd, OwnedFd, RawFd};
+use std::os::fd::{AsFd, AsRawFd, OwnedFd, RawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::FileTypeExt;
 use std::path::{Path, PathBuf};
@@ -41,6 +41,10 @@ static TRACE: OnceLock<Mutex<Trace>> = OnceLock::new();
 /// The end of the run of `--timeout` and the time of `--cmd-timeout` (0012). Globals, as the trace.
 pub(crate) static RUN_END: OnceLock<Instant> = OnceLock::new();
 pub(crate) static CMD_TIMEOUT: OnceLock<Duration> = OnceLock::new();
+
+/// The write end of the pipe where a script that the end of the run cut leaves a mark, for the
+/// shell that reports the timeout (a late wake of that shell can not tell it from `exit 124`).
+pub(crate) static RUN_MARK: OnceLock<OwnedFd> = OnceLock::new();
 
 /// The bytes of `--max-output`, and the file of the standard output that the shell got: only
 /// output that goes there is capped (0012).
@@ -1309,9 +1313,10 @@ fn run_program(
                 change.status()
             }
             Ok(None) => {
-                // The shell that has the run timeout reports it, for an end at or after its deadline.
-                if !by_run {
-                    report_timeout(position(src, offset), &command());
+                // The shell that has the run timeout reports it, after it reads the mark.
+                match RUN_MARK.get().filter(|_| by_run) {
+                    Some(fd) => sys::mark(fd.as_fd()),
+                    None => report_timeout(position(src, offset), &command()),
                 }
                 124
             }

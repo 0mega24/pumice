@@ -163,7 +163,7 @@ impl Number {
             Self::Float(value) if value == f64::NEG_INFINITY => return b"-Inf".to_vec(),
             Self::Float(value) => value,
         };
-        let mut text = sys::format_float(b"", 0, 17, b'g', value);
+        let mut text = sys::format_float(b"", 0, 17, b'g', value).unwrap_or_default();
         if !text.iter().any(|b| matches!(b, b'.' | b'e')) {
             text.push(b'.');
         }

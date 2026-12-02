@@ -31,6 +31,7 @@ mod sys;
 use std::ffi::{OsStr, OsString};
 use std::fs::OpenOptions;
 use std::io::{self, Write};
+use std::os::fd::AsFd;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
@@ -207,6 +208,13 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     let Some(&end) = run_end else {
         return run(&mut sh);
     };
+    // The pipe of the mark: high numbers, so that scripts do not see them.
+    let Ok((mark_read, mark_write)) = sys::pipe() else {
+        return usage(format_args!("--timeout: pipe failed"));
+    };
+    if let Ok(write) = redir::high(mark_write) {
+        drop(exec::RUN_MARK.set(write));
+    }
     // The script runs in a child, so that this process outlives the signals to its group.
     let body = || {
         sh.pid = sys::pid();
@@ -214,10 +222,10 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
         drop(sh.set_var(b"PPID", sys::ppid().to_string().into_bytes()));
         run(&mut sh)
     };
+    let mark = redir::high(mark_read).ok();
     match sys::run_until(end, exec::GRACE, body, || (), None) {
-        // A script that ended with 124 at or after the deadline timed out: its own command was
-        // ended by the deadline, and left the report to this process.
-        Ok(Some(sys::Change::Exited(124))) if Instant::now() >= end => {
+        // The script left the mark when the end of the run cut it; `exit 124` leaves none.
+        Ok(Some(sys::Change::Exited(124))) if mark.as_ref().is_some_and(|fd| sys::marked(fd.as_fd())) => {
             shell::report_timeout((0, 0), "");
             124
         }

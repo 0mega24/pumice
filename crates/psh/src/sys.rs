@@ -1025,6 +1025,17 @@ pub(crate) fn exec(path: &CStr, argv: &[CString], envp: &[CString]) -> io::Error
     }
 }
 
+/// Writes one byte to `fd`: a mark that `marked` finds. A failure leaves no mark.
+pub(crate) fn mark(fd: BorrowedFd<'_>) {
+    let _written = write(fd, b"1");
+}
+
+/// True when `fd` holds a byte, which it does not wait for.
+pub(crate) fn marked(fd: BorrowedFd<'_>) -> bool {
+    let mut found = [PollFd::new(fd, PollFlags::POLLIN)];
+    poll(&mut found, PollTimeout::ZERO).is_ok_and(|ready| ready > 0)
+}
+
 /// Gives a pipe: the read end and the write end. Both are close-on-exec.
 pub(crate) fn pipe() -> io::Result<(OwnedFd, OwnedFd)> {
     pipe2(OFlag::O_CLOEXEC).map_err(io::Error::from)
@@ -1423,12 +1434,12 @@ pub(crate) fn format_float(
     precision: i32,
     conversion: u8,
     value: f64,
-) -> Vec<u8> {
+) -> Option<Vec<u8>> {
     let flags = flags.iter().copied().filter(|flag| b"-+ #0".contains(flag));
     let format: Vec<u8> =
         b"%".iter().copied().chain(flags).chain([b'*', b'.', b'*', conversion]).collect();
     let (true, Ok(format)) = (b"eEfFgG".contains(&conversion), CString::new(format)) else {
-        return Vec::new();
+        return Some(Vec::new());
     };
     let write = |buffer: &mut [u8]| {
         let (start, size) = (buffer.as_mut_ptr().cast(), buffer.len());
@@ -1438,10 +1449,14 @@ pub(crate) fn format_float(
             unsafe { nix::libc::snprintf(start, size, format.as_ptr(), width, precision, value) };
         usize::try_from(len).unwrap_or(0)
     };
-    let mut out = vec![0; write(&mut []) + 1];
+    let size = write(&mut []) + 1;
+    let mut out = Vec::new();
+    // The width sizes it: memory that is short is no abort.
+    out.try_reserve_exact(size).ok()?;
+    out.resize(size, 0);
     let len = write(&mut out);
     out.truncate(len);
-    out
+    Some(out)
 }
 
 /// The number at the start of `text` as C `strtod` reads it, the count of the bytes it used, and
