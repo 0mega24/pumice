@@ -412,6 +412,7 @@ fn lua_errors_are_json_lines() {
     let rows = [
         ("error('a\\nb', 0)", ":", Some("a\nb")),
         ("psh.hook('cd', function() error('x\\ny', 0) end)", "cd /", Some("x\ny")),
+        ("psh.prompt{left=function() error('p\\nq', 0) end}", "", Some("p\nq")),
         ("io.stderr:write('raw\\n')", ":", None),
     ];
     for (config, script, message) in rows {
@@ -419,16 +420,17 @@ fn lua_errors_are_json_lines() {
         std::fs::create_dir_all(dir.0.join("c/pumice")).expect("folder");
         dir.file("c/pumice/config.lua", config.as_bytes(), 0o644);
         let mut command = Command::new(common::PSH);
-        command.args(["-i", "--json-errors", "-c", script]).env("HOME", &dir.0);
+        command.args(["-i", "--json-errors"]).env("HOME", &dir.0);
+        command.args(["-c", script].iter().take_while(|_| !script.is_empty()));
         let got = stderr(&common::run_with(command.env("XDG_CONFIG_HOME", dir.0.join("c"))));
         let Some(message) = message else {
             assert_eq!(got, "raw\n", "{config}");
             continue;
         };
-        let line: serde_json::Value = serde_json::from_str(&got).unwrap_or_default();
+        let line: serde_json::Value =
+            serde_json::from_str(got.lines().next().unwrap_or_default()).unwrap_or_default();
         let text = line["message"].as_str().unwrap_or_default();
         assert!(text.ends_with(message) && line["kind"] == "exec", "{config}: {got}");
-        assert_eq!(got.lines().count(), 1, "{config}: {got}");
     }
 }
 

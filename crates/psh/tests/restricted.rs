@@ -468,6 +468,10 @@ fn syslog() {
         // A refused `cd` has one `no` line and no `yes` line.
         ("cd -P bin", &["no argv=cd -P bin"]),
         ("cd nowhere", &["yes argv=cd nowhere"]),
+        ("pushd bin", &["no argv=pushd bin"]),
+        ("cd ''", &["yes argv=cd "]),
+        ("cd -Z", &["yes argv=cd -Z"]),
+        ("cd +999", &["yes argv=cd +999"]),
         ("echo $'a\\n\\001'", &["yes argv=echo a\\n\\x01"]),
         (&long, &[&cut]),
         // The text of `SSH_ORIGINAL_COMMAND`.

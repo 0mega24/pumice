@@ -9,6 +9,7 @@ use std::os::unix::ffi::{OsStrExt, OsStringExt as _};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::os::unix::net::UnixDatagram;
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
@@ -465,11 +466,28 @@ pub(crate) fn builtin(
     let what = if alias { "an alias definition" } else { &name };
     let what = unlisted.as_deref().unwrap_or(what);
     let refused = (code || alias || unlisted.is_some()) && forbid(sh, src, offset, what);
-    // `cd` logs when it knows the folder (`cd::go`).
-    if builtin != Builtin::Cd {
+    if !changes_folder(builtin) {
         log(!refused, argv);
     }
     refused
+}
+
+/// True for the built-ins that log after they run: only then is the folder decided.
+pub(crate) const fn changes_folder(builtin: Builtin) -> bool {
+    matches!(builtin, Builtin::Cd | Builtin::Pushd | Builtin::Popd)
+}
+
+/// Set by [`forbid_folder`], taken by [`log_folder`].
+static FOLDER_REFUSED: AtomicBool = AtomicBool::new(false);
+
+/// [`forbid`] for a folder of the profile's `paths` that a `cd` leaves out.
+pub(crate) fn forbid_folder(sh: &Shell, src: &str, offset: usize, what: &str) {
+    FOLDER_REFUSED.store(forbid(sh, src, offset, what), Ordering::Relaxed);
+}
+
+/// The one line of a `cd`, `pushd` or `popd` with the words `argv`, after it ran.
+pub(crate) fn log_folder(argv: &[Vec<u8>]) {
+    log(!FOLDER_REFUSED.swap(false, Ordering::Relaxed), argv);
 }
 
 /// True when the variable `name` must keep its value and attributes.

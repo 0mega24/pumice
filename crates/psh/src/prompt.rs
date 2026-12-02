@@ -203,8 +203,7 @@ pub(crate) fn next(sh: &mut Shell, more: bool) -> Result<Text, Flow> {
     let drawn = if is_lua(sh) { draw(sh, None)? } else { (Err(ps1(sh)), None) };
     let (text, message) = first(sh, drawn)?;
     if let Some(message) = message {
-        // A diagnostic that can not be written has nowhere else to go.
-        drop(writeln!(io::stderr(), "{message}"));
+        lua::warn(&message);
     }
     // A Ctrl-C that stopped a segment.
     trap::run_pending(sh)?;
@@ -379,9 +378,8 @@ pub(crate) fn wait(sh: &mut Shell) -> Result<(), Flow> {
         }
         let moment = sh.prompt.pause().unwrap_or(GRACE).min(Duration::from_millis(10));
         let source = ready(&sh.prompt, moment);
-        // A diagnostic that can not be written has nowhere else to go.
         if let Some((_, message)) = source.and_then(|n| take(&mut sh.prompt, n)) {
-            drop(writeln!(io::stderr(), "{message}"));
+            lua::warn(&message);
         }
         // Output that is there is read first, but output with no end does not hold the line.
         if source.is_none() || since.elapsed() >= sys::HOOK_LIMIT {

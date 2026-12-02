@@ -240,7 +240,7 @@ fn attempt<T>(
 
 /// Writes the message of an error, or with `--json-errors` its JSON line (0012). It has nowhere else
 /// to go when it can not be written.
-fn warn(text: &str) {
+pub(crate) fn warn(text: &str) {
     let message = text.strip_prefix("psh: ").unwrap_or(text);
     if !json_error("exec", (0, 0), "", 0, message) {
         drop(writeln!(io::stderr(), "{text}"));
