@@ -91,6 +91,8 @@ pub(crate) fn reset(sh: &mut Shell) {
     sh.prompt.reset();
     sh.lua = None;
     sh.commands.clear();
+    #[cfg(feature = "data")]
+    sh.data_commands.clear();
     if let Some(ps1) = sh.vars.get_mut(&b"PS1"[..]) {
         ps1.lua = false;
     }
@@ -137,6 +139,31 @@ pub(crate) fn command(sh: &mut Shell, name: &[u8], args: &[Vec<u8>]) -> Exec {
         let status: Option<i64> = invoke.call((lua.create_string(name)?, args))?;
         Ok(status.unwrap_or(0).to_le_bytes()[0])
     })
+}
+
+/// Runs the function of the data command `name` of `psh.data.command` (0051) on `rows` and the operands
+/// `args`. Gives the rows it returns, or the message of its error.
+#[cfg(feature = "data")]
+pub(crate) fn data(
+    sh: &mut Shell,
+    name: &[u8],
+    rows: &serde_json::Value,
+    args: &[Vec<u8>],
+) -> Outcome<serde_json::Value> {
+    let leave = Cell::new(None);
+    let result = enter(sh, &leave, |lua, host| {
+        let invoke: Function = host.raw_get("invoke_data")?;
+        let rows = helper::from_json(lua, rows).map_err(Error::runtime)?;
+        let args = lua.create_sequence_from(
+            args.iter().map(|arg| lua.create_string(arg)).collect::<Result<Vec<_>>>()?,
+        )?;
+        let out: Value = invoke.call((lua.create_string(name)?, rows, args))?;
+        helper::to_json(&out, 0).map_err(Error::runtime)
+    });
+    match leave.take() {
+        Some(flow) => Err(flow),
+        None => Ok(result.map_err(|err| message(&err))),
+    }
 }
 
 /// Makes an entry that runs `body`. Gives its status, 1 after it reports an error, or the flow that
@@ -357,6 +384,7 @@ fn state(sh: &mut Shell) -> Result<Lua> {
     let host = lua.create_table()?;
     timings::install(&lua, &host, &sh.timings)?;
     limit(&lua, &host)?;
+    host.set("has_data", cfg!(feature = "data"))?;
     lua.load(PRELUDE).call::<()>(&host)?;
     lua.set_named_registry_value(HOST, host)?;
     sh.lua = Some(lua.clone());
@@ -518,6 +546,8 @@ fn call(
             sh.commands.insert(name);
             Ok(MultiValue::new())
         }
+        #[cfg(feature = "data")]
+        "data command" => data_command(sh, &text(lua, key)?, !value.is_nil()),
         "abbr" | "abbr anywhere" => {
             drop(sh.abbrs.insert(text(lua, key)?, (text(lua, value)?, op == "abbr anywhere")));
             Ok(MultiValue::new())
@@ -531,6 +561,7 @@ fn call(
             b"history_size" => history::size(sh).into_lua_multi(lua),
             b"ignore_dups" => (!sh.history.keep_dups).into_lua_multi(lua),
             b"ignore_space" => (!sh.history.keep_spaced).into_lua_multi(lua),
+            b"hist_reduce_blanks" => sh.history.reduce_blanks.into_lua_multi(lua),
             b"ipc" => (!sh.ipc.off).into_lua_multi(lua),
             b"timings_warn" => (!sh.timings_quiet).into_lua_multi(lua),
             name => Err(no_option(name)),
@@ -541,6 +572,20 @@ fn call(
             set_variable(sh, lua, &text(lua, key)?, value, op == "set env")
         }
     }
+}
+
+/// Adds the data command `name` (0051), unless psh has one of that name. With `only_check` it adds
+/// nothing.
+#[cfg(feature = "data")]
+fn data_command(sh: &mut Shell, name: &[u8], only_check: bool) -> Result<MultiValue> {
+    if crate::data::is_builtin(name) {
+        let name = String::from_utf8_lossy(name);
+        return Err(Error::runtime(format!("{name}: a built-in data command")));
+    }
+    if !only_check {
+        sh.data_commands.insert(name.to_vec());
+    }
+    Ok(MultiValue::new())
 }
 
 /// Starts the command of an async segment (`start`), whose number is `key`, or of `psh.async`
@@ -723,10 +768,15 @@ fn set_option(sh: &mut Shell, lua: &Lua, name: &[u8], value: Value) -> Result<Mu
         let size = usize::from_lua(value, lua)?.into_lua(lua)?;
         return set_variable(sh, lua, b"HISTSIZE", size, false);
     }
-    // Each field holds the opposite of its option.
+    // Each field holds the opposite of its option, except `hist_reduce_blanks`.
+    let mut same = false;
     let field = match name {
         b"ignore_dups" => &mut sh.history.keep_dups,
         b"ignore_space" => &mut sh.history.keep_spaced,
+        b"hist_reduce_blanks" => {
+            same = true;
+            &mut sh.history.reduce_blanks
+        }
         b"ipc" => &mut sh.ipc.off,
         b"timings_warn" => &mut sh.timings_quiet,
         _ => return Err(no_option(name)),
@@ -735,7 +785,7 @@ fn set_option(sh: &mut Shell, lua: &Lua, name: &[u8], value: Value) -> Result<Mu
         let name = String::from_utf8_lossy(name);
         return Err(Error::runtime(format_args!("{name}: true or false expected")));
     };
-    *field = !on;
+    *field = on == same;
     if sh.ipc.off {
         ipc::close(sh);
     }

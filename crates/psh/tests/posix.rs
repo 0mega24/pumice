@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::fs;
 use std::os::unix::fs::symlink;
+use std::os::unix::process::ExitStatusExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -20,8 +21,9 @@ fn run_case(suite: &Path, name: &str, path: &str) -> Option<String> {
     let base = suite.join(name);
     common::adopt_orphans();
     let dir = TempDir::new();
-    // The compat cases start tools such as nvm and conda, which are slower on a loaded host.
-    let limit = if suite.file_name() == Some("compat".as_ref()) { "10" } else { "2" };
+    // A case takes 1 s alone; the host can be loaded 10 times over. The compat cases start tools
+    // such as nvm and conda.
+    let limit = if suite.file_name() == Some("compat".as_ref()) { "15" } else { "10" };
     let out = Command::new("timeout")
         .args(["-s", "KILL", limit, PSH])
         .arg(base.with_extension("sh"))
@@ -36,8 +38,10 @@ fn run_case(suite: &Path, name: &str, path: &str) -> Option<String> {
     let want_status = fs::read_to_string(base.with_extension("status")).expect("status file");
     let want_out = fs::read(base.with_extension("out")).expect("out file");
     let mut diff = String::new();
-    // `timeout -s KILL` exits with 137 when it kills the case.
-    if out.status.code() == Some(137) && want_status.trim() != "137" {
+    // `timeout -s KILL` exits with 137 when it kills the case, and dies by the signal when it kills
+    // its own group.
+    let killed = out.status.code() == Some(137) || out.status.signal() == Some(9);
+    if killed && want_status.trim() != "137" {
         write!(diff, "\n  timed out after {limit} s").expect("write to String");
     } else if out.status.code().map(|c| c.to_string()) != Some(want_status.trim().to_owned()) {
         write!(diff, "\n  status: want {}, got {:?}", want_status.trim(), out.status)

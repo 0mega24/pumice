@@ -176,6 +176,10 @@ pub(crate) struct Shell {
     /// The names of the commands that `psh.command` made. The functions stay in the Lua state.
     pub(crate) commands: HashSet<Vec<u8>>,
 
+    /// The names of the data commands that `psh.data.command` made (0051).
+    #[cfg(feature = "data")]
+    pub(crate) data_commands: HashSet<Vec<u8>>,
+
     /// The abbreviations of `psh.abbr` by word: the text, and whether it also works after the
     /// command name.
     pub(crate) abbrs: HashMap<Vec<u8>, (Vec<u8>, bool)>,

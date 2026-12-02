@@ -1,7 +1,13 @@
--- The targets of the Makefile in the folder; `## text` after the rule is the description.
-local function targets()
+-- The targets of the Makefile in the folder (or the one that `-f` names); `## text` after the rule
+-- is the description. The file is read as text, never run.
+local function targets(words)
     local found = {}
-    for _, name in ipairs({ "GNUmakefile", "makefile", "Makefile" }) do
+    local names = { "GNUmakefile", "makefile", "Makefile" }
+    local named = psh.args.flag(words, "f", "file")
+    if named then
+        names = { named }
+    end
+    for _, name in ipairs(names) do
         local file = io.open(name)
         if file then
             for line in file:lines() do

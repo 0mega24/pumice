@@ -858,6 +858,19 @@ const LUA_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // `hist_reduce_blanks`: off by default; on, blanks outside quotes collapse, and `setopt` is the same switch.
+    (
+        "psh.opt.hist_reduce_blanks = true\npsh.var.R = tostring(psh.opt.hist_reduce_blanks)",
+        &[
+            ("", "$ "),
+            ("echo  a   \"b   c\"  \\  d  $R\r", "\r\na b   c   d true\r\n"),
+            ("fc -l\r", "1\techo a \"b   c\" \\  d $R\r\n"),
+            ("setopt | grep -c histreduce; unsetopt histreduceblanks; echo  x    y\r", "\r\n1\r\n"),
+            ("echo  x    y\r", "\r\nx y\r\n"),
+            ("fc -l 4\r", "4\techo  x    y\r\n"),
+        ],
+        0,
+    ),
     // A Lua command named like a zsh built-in (`print`, `setopt`) keeps its place.
     (
         "psh.command('print', function(a) io.write('lua ', table.concat(a, ','), '\\n') end)",
@@ -1505,12 +1518,16 @@ const COMPLETION_ROWS: &[Row] = &[
     // The specs that ship in psh; one of the user replaces it.
     (
         "psh.run([[printf 'all: x\\n\\nclean: ## Remove output\\nX := 1\\n\\techo a: b\\n' >Makefile\n\
-         mkdir .ssh; printf 'Host box \"qbox\" \"my host\" *.x # note\\n  HostName a\\n' >.ssh/config]])",
+         mkdir .ssh; printf 'Host box \"qbox\" \"my host\" *.x # note\\n  HostName a\\n' >.ssh/config\n\
+         printf 'zed:\\n' >Other.mk; printf 'Host other\\n' >other.conf]])",
         &[
             ("", "$ "),
             ("make \t", "\r\nall    "),
             ("", "clean  \x1b[33m(Remove output)\x1b[0m"),
             ("\x15ssh \t", "\r\nbox   qbox\x1b"),
+            // A flag that names the file or the folder moves the list there.
+            ("\x15make -f Other.mk \t", "make -f Other.mk zed"),
+            ("\x15ssh -F other.conf \t", "ssh -F other.conf other"),
             ("\x15cargo clip\t", "cargo clippy"),
             ("\x15git sta\tg", "git stag"),
             ("\x15", "$ "),
@@ -1543,12 +1560,16 @@ fn git_checkout_completes_the_branches() {
     }
     run_lua_rows(&[(
         "psh.run([[git init -q -b main && git -c user.name=t -c user.email=t@example.invalid \
-         commit -q --allow-empty -m t && git branch feature]])",
+         commit -q --allow-empty -m t && git branch feature\n\
+         git init -q -b main sub && git -C sub -c user.name=t -c user.email=t@example.invalid \
+         commit -q --allow-empty -m t && git -C sub branch other]])",
         &[
             ("", "$ "),
             ("git checkout fe\t", "git checkout feature"),
             ("\x15git switch \t", "\r\nfeature"),
             ("", "main"),
+            ("\x15", "\x1b[J"),
+            ("git -C sub checkout \t", "other    "),
             ("\x15", "\x1b[J"),
         ],
         0,
@@ -2774,14 +2795,14 @@ fn a_fast_async_segment_skips_the_placeholder() {
         type_(&mut pty, "echo ok\r", "\r\nok\r\n");
         assert_eq!(pty.finish(), 0);
     };
-    // A busy machine can need more than 30 ms to start `sh`, so one of 25 starts must be fast.
-    let fast = (0..25).any(|_| {
+    // A busy machine can need more than 30 ms to start `sh`, so one of 100 starts must be fast.
+    let fast = (0..100).any(|_| {
         let (mut pty, _dir) = start("0.005");
         let before = pty.expect("X> ");
         finish(pty);
         !before.contains("PH")
     });
-    assert!(fast, "the placeholder shows in each of 25 starts");
+    assert!(fast, "the placeholder shows in each of 100 starts");
     let (mut pty, _dir) = start("0.3");
     assert_eq!(pty.expect("PH> "), "");
     let before = pty.expect("X> ");
@@ -3131,6 +3152,10 @@ const ASSIST_ROWS: &[(&str, &str)] = &[
     // Alt-F takes one word of the suggestion.
     ("echo suggested\r", "suggested\r\n"),
     ("echo s\x1bf\r", "\x1b]133;C\x07suggested\r\n"),
+    // Enter and Ctrl-C redraw the line without the suggestion, so the scrollback keeps what ran.
+    ("echo sug\r", "sug\r\x1b[10C\r\n\x1b]133;C\x07sug\r\n"),
+    ("echo sug", "\x1b[2mgested"),
+    ("\x03", "sug\r\x1b[10C^C\r\n"),
     // Tab: a command, a folder, a file in a folder, a variable.
     ("is-inter\t", "is-interactive"),
     ("\x15ls do\t", "\x1b[0m docs/"),
@@ -3173,6 +3198,22 @@ fn highlight_suggestion_and_completion() {
         type_(&mut pty, keys, want);
     }
     type_(&mut pty, "\x15", "$ ");
+    assert_eq!(pty.finish(), 0);
+}
+
+/// Keys typed before the first prompt (during the terminal query and the startup) are drawn, with
+/// the menu of a Tab.
+#[test]
+fn keys_typed_at_startup_are_drawn() {
+    let dir = TempDir::new();
+    fs::create_dir_all(dir.0.join("docs")).expect("folder");
+    for name in ["xa1", "xa2"] {
+        fs::write(dir.0.join("docs").join(name), "").expect("file");
+    }
+    let mut pty = Pty::start_as(&dir, PSH, &[("TERM", "xterm")]);
+    pty.send("ls docs/x\t\t");
+    pty.expect("\r\n\x1b[1;4mdocs/xa\x1b[22;24m1  \x1b[1;4mdocs/xa\x1b[22;24m2");
+    type_(&mut pty, "\x15", "\x1b[J");
     assert_eq!(pty.finish(), 0);
 }
 

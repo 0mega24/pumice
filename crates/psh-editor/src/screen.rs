@@ -365,6 +365,11 @@ impl Screen {
         hint.clone_into(&mut self.hint);
     }
 
+    /// Forgets the suggestion, so the next draw leaves it out. Tells whether there was one.
+    pub(crate) fn drop_hint(&mut self) -> bool {
+        !std::mem::take(&mut self.hint).is_empty()
+    }
+
     /// Draws the prompt (the left and the right one) and the line again, and puts the terminal
     /// cursor at the byte `cursor`.
     pub(crate) fn draw(&mut self, prompt: Pair<'_>, line: &str, cursor: usize) -> io::Result<()> {
