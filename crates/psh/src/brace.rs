@@ -152,6 +152,8 @@ fn range(units: &[WordPart], limit: usize) -> Option<Words> {
         let value = i128::from(from) + if from <= to { distance } else { -distance };
         let code = u32::try_from(value).ok().and_then(char::from_u32);
         vec![match code.filter(|_| numbers.is_none()) {
+            // bash writes an empty word for the backslash.
+            Some('\\') => WordPart::SingleQuoted(Span::default(), String::new()),
             Some(character) => WordPart::Escaped(Span::default(), character),
             None => literal(format!("{value:0width$}")),
         }]

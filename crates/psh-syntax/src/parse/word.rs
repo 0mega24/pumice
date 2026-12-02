@@ -204,7 +204,10 @@ impl Parser<'_> {
                 '\'' => mode != WordMode::QuotedBrace,
                 '$' => self.peek_dollar(mode.in_double_quotes()).is_some(),
                 '"' | '`' => true,
-                '<' | '>' => unquoted && depth == 0,
+                '<' | '>' => {
+                    unquoted && depth == 0
+                        || mode == WordMode::Brace && self.at_process_substitution()
+                }
                 _ => false,
             };
             if !special {

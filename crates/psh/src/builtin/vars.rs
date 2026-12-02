@@ -2,7 +2,7 @@
 //! `unset`, `shift` and `set` (XCU 2.15).
 
 use super::{fail, write_out};
-use crate::shell::{Exec, Flow, Shell, Value, Var, is_name, report};
+use crate::shell::{Exec, Flow, Key, Shell, Value, Var, is_name, report};
 use crate::{array, policy};
 
 /// The attribute that `export` and `readonly` give.
@@ -215,6 +215,16 @@ pub(super) fn unset(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
                 }
                 continue;
             }
+            // `FUNCNAME[i]` is a call of the stack: it leaves a hole. When the function returns,
+            // the call of its caller goes too, as in bash.
+            if base == "FUNCNAME" && sh.call_items(b"FUNCNAME").is_some() {
+                if let Some(Key::Index(index)) = array::data_key(sh, src, (offset, base), name)?
+                    && let Some(depth) = sh.calls.len().checked_sub(1 + index)
+                {
+                    sh.funcname_holes.push((depth, false));
+                }
+                continue;
+            }
             match array::data_key(sh, src, (offset, base), name)? {
                 Some(key) if sh.unset_element(base.as_bytes(), &key).is_err() => {
                     return fail(src, offset, format_args!("unset: {base}: is read only"));
@@ -257,7 +267,7 @@ pub(super) fn unset(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
             if key == b"OPTIND" {
                 sh.getopts = frame.getopts.take().unwrap_or(sh.getopts);
             }
-            sh.restore_var(key, hidden);
+            sh.restore_var(&key, hidden);
         } else if sh.unset_var(name).is_err() {
             let name = String::from_utf8_lossy(name);
             return fail(src, offset, format_args!("unset: {name}: is read only"));

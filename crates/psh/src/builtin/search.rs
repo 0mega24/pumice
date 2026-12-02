@@ -249,7 +249,9 @@ fn lookup(sh: &mut Shell, name: &[u8], default_path: bool, all: bool) -> Vec<Fou
     if KEYWORDS.iter().any(|word| word.as_bytes() == name) {
         found.push(Found::Keyword);
     }
-    if special && !all && found.is_empty() {
+    // Out of posix mode a function hides a special built-in, as in bash.
+    if special && !all && found.is_empty() && (sh.options.posix || !sh.functions.contains_key(name))
+    {
         found.push(Found::Special);
     }
     if sh.functions.contains_key(name) {

@@ -135,7 +135,7 @@ fn split_qualifiers<'a>(
 /// `N` is on. An error for a qualifier that is not supported.
 pub(crate) fn expand(pattern: &Field, options: &Options) -> Result<Option<Vec<Field>>, String> {
     // The glob options have no effect in posix mode (0034), also when it came after them.
-    let posix = Options { posix: true, ..Options::default() };
+    let posix = Options { posix: true, bytes: options.bytes, ..Options::default() };
     let options = if options.posix { &posix } else { options };
     let (bytes, origin) = pattern.parts();
     let split = split_qualifiers(bytes, origin, options.extended()).filter(|_| !options.posix);
@@ -203,10 +203,10 @@ fn matching(bytes: &[u8], origin: &[Origin], options: &Options) -> Vec<Vec<u8>> 
         if recursive && after_recursion && !last {
             continue;
         }
-        after_recursion = recursive && !last;
+        let after = std::mem::replace(&mut after_recursion, recursive && !last);
         paths = if recursive {
             listed = true;
-            paths.iter().flat_map(|dir| below(dir, options.dotglob, last)).collect()
+            paths.iter().flat_map(|dir| below(dir, options.dotglob, last, !after)).collect()
         } else if listed {
             let matcher = Pattern::new(component, options)
                 .folded(options.nocaseglob)
@@ -231,9 +231,10 @@ fn matching(bytes: &[u8], origin: &[Origin], options: &Options) -> Vec<Vec<u8>> 
     paths
 }
 
-/// `dir` and the folders below it, or with `files` the names below it. A link to a folder is
+/// `dir` and the folders below it, or with `files` the names below it, and with `slash` also `dir/`
+/// (not after another `**`, bash). A link to a folder is
 /// not entered, and a folder that starts with `.` only with `dotglob`.
-fn below(dir: &[u8], dotglob: bool, files: bool) -> Vec<Vec<u8>> {
+fn below(dir: &[u8], dotglob: bool, files: bool, slash: bool) -> Vec<Vec<u8>> {
     let mut found = Vec::new();
     // An explicit stack: a deep tree does not overflow the call stack.
     let mut stack = vec![dir.to_vec()];
@@ -242,7 +243,7 @@ fn below(dir: &[u8], dotglob: bool, files: bool) -> Vec<Vec<u8>> {
         if !files || folder != dir {
             found.push(folder.clone());
         } else if !dir.is_empty() {
-            found.push(join(folder.clone(), b""));
+            found.push(if slash { join(folder.clone(), b"") } else { folder.clone() });
         }
         let Ok(entries) = std::fs::read_dir(to_path(&folder)) else {
             continue;
