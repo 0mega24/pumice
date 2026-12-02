@@ -840,6 +840,25 @@ fn the_hint_is_for_an_interactive_start_with_no_files() {
     }
 }
 
+/// Each Lua block of the reference in the book is a `config.lua` that starts with no error.
+#[test]
+fn the_book_lua_reference_stays_valid() {
+    let reference = include_str!("../../../docs/book/src/config/lua.md");
+    let dir = common::TempDir::new();
+    std::fs::create_dir_all(dir.0.join(".config/pumice")).expect("folder");
+    let blocks = reference.split("```lua\n").skip(1).filter_map(|rest| rest.split("```").next());
+    let mut count = 0;
+    // The plugin of the sample is not installed.
+    for block in blocks.filter(|block| !block.contains("psh.plugin")) {
+        std::fs::write(dir.0.join(".config/pumice/config.lua"), block).expect("write");
+        let out = in_home(&dir, &["-i"], "exit\n");
+        // A prompt of the block is drawn on standard error, an error of the block starts with `psh:`.
+        assert!(!stderr(&out).contains("psh:"), "{block}: {}", stderr(&out));
+        count += 1;
+    }
+    assert!(count > 20, "{count} blocks");
+}
+
 /// The examples work: no error at start, the commands that they define run.
 #[test]
 fn the_examples_stay_valid() {
@@ -871,6 +890,9 @@ fn the_examples_stay_valid() {
     // A script runs `.pshrc` to its guard.
     let script = in_home(&dir, &["-c", "echo $EDITOR; alias ll"], "");
     assert_eq!((stdout(&script), stderr(&script).contains("ll")), ("vi\n".into(), true));
+    // The guard is POSIX, so `sh` and `--posix` read `.pshrc` too.
+    let posix = in_home(&dir, &["--posix", "-c", "echo $EDITOR"], "");
+    assert_eq!((stdout(&posix), stderr(&posix)), ("vi\n".into(), String::new()));
     // A plugin of a local folder.
     config(&format!("psh.plugin('{}')", examples.join("plugin").display()));
     let plugin = in_home(&dir, &["-i"], "hello you\nexit\n");

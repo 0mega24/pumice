@@ -33,12 +33,15 @@ help: ## Show this help
 	  /^[a-zA-Z0-9_.-]+:.*?## / {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 ##@ Build
-.PHONY: build run clean release
+.PHONY: build run book clean release
 build: ## Debug build of the workspace
 	$(DEV) cargo build --workspace --locked
 
 run: ## Run psh with ARGS, e.g. make run ARGS='-c "echo hi"'
 	$(DEV) cargo run -q -p psh --locked -- $(ARGS)
+
+book: ## Build the book (docs/book) to target/book
+	$(DEV) mdbook build docs/book
 
 clean: ## Remove build output
 	rm -rf target result result-* dist

@@ -199,7 +199,7 @@ More examples (integrations, a restricted profile, a plugin) are in `share/pumic
 ## Documentation
 
 `man psh`, the [design decisions](spec/decisions/), the [roadmap](docs/roadmap.md) and the
-[v1 checklist](docs/v1-checklist.md), which lists every feature with the test that proves it. A book is next.
+[v1 checklist](docs/v1-checklist.md), which lists every feature with the test that proves it. The book is in `docs/book/`: `make book` builds it to `target/book`.
 
 ## Status
 
