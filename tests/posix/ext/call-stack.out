@@ -33,3 +33,6 @@ unset|unset
 unset|unset
 mine|unset
 0
+f g main
+n=2 [g main]
+g: main

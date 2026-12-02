@@ -2,7 +2,7 @@
 //! `unset`, `shift` and `set` (XCU 2.15).
 
 use super::{fail, write_out};
-use crate::shell::{Exec, Flow, Shell, Value, Var, is_name, report};
+use crate::shell::{Exec, Flow, Key, Shell, Value, Var, is_name, report};
 use crate::{array, policy};
 
 /// The attribute that `export` and `readonly` give.
@@ -213,6 +213,19 @@ pub(super) fn unset(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
                 } else if value.is_some() && sh.make_array(base.as_bytes(), false).is_err() {
                     return fail(src, offset, format_args!("unset: {base}: is read only"));
                 }
+                continue;
+            }
+            // `FUNCNAME[i]` is a call of the stack; it goes, and its caller's call goes at the
+            // return, as in bash.
+            let shown = sh.call_items(base.as_bytes()).filter(|_| base == "FUNCNAME");
+            if let Some(shown) = shown.map(Iterator::count) {
+                let index = match array::data_key(sh, src, (offset, base), name)? {
+                    Some(Key::Index(index)) if index < shown => {
+                        sh.calls.len().checked_sub(1 + index)
+                    }
+                    _ => None,
+                };
+                index.into_iter().for_each(|at| drop(sh.calls.remove(at)));
                 continue;
             }
             match array::data_key(sh, src, (offset, base), name)? {
