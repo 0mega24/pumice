@@ -1208,6 +1208,22 @@ const COMPLETION_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // The menu moves with the arrows (both encodings), Ctrl-N; a letter (also in the kitty
+    // encoding) closes the menu and is text, also when a match is chosen.
+    (
+        "psh.complete('echo', { files = false, args = { 'aa', 'ab', 'ac' } })",
+        &[
+            ("", "$ "),
+            ("echo a\t\x1b[B\r\r", "\r\naa\r\n$ "),
+            ("echo a\t\x1bOB\x1bOB\r\r", "\r\nab\r\n$ "),
+            ("echo a\t\x0e\x0e\x10\r\r", "\r\naa\r\n$ "),
+            ("echo a\t\tj\r", "\r\naj\r\n$ "),
+            ("echo a\t\t\x1b[106u\r", "\r\naj\r\n$ "),
+            ("echo a\t\x1b[B\x1b[B\r\r", "\r\nab\r\n$ "),
+            ("echo a\tj\r", "\r\naj\r\n$ "),
+        ],
+        0,
+    ),
     // Arguments: a list with files after it, a command in a subshell, and a function.
     (
         "psh.run('>tfile'); psh.complete('echo', { args = { 'one', { 'two', 'Second' } } })",
@@ -3098,6 +3114,25 @@ fn pshrc_stops_at_the_guard_in_a_script_and_loads_whole_when_interactive() {
     type_(&mut login, "", "$ ");
     type_(&mut login, "echo $A$B$P\r", "\r\n121\r\n");
     login.finish();
+}
+
+/// A file that `.pshrc` sources and that has a syntax error fails alone: the rest of `.pshrc` runs. A
+/// script keeps the rule of XCU 2.8.1: the error ends it.
+#[test]
+fn a_syntax_error_in_a_sourced_file_does_not_end_pshrc() {
+    let dir = TempDir::new();
+    let _bad = dir.file("bad", b"echo before\nif then\n", 0o644);
+    let rc = format!(". {0}/bad\necho s=$?\nsource {0}/bad\nf() {{ echo f; }}\n", dir.0.display());
+    let _rc = dir.file(".pshrc", rc.as_bytes(), 0o644);
+    let mut pty = Pty::start(&dir);
+    type_(&mut pty, "", "$ ");
+    type_(&mut pty, "f\r", "\r\nf\r\n");
+    pty.finish();
+    let script = dir.0.join("bad");
+    let mut command = Command::new(PSH);
+    command.args(["--pure", "-c", &format!(". {}; echo after", script.display())]);
+    let out = run_with(&mut command);
+    assert_eq!((out.status.code(), stdout(&out).as_str()), (Some(2), "before\n"));
 }
 
 #[test]

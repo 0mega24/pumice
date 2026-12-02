@@ -40,6 +40,30 @@ impl Menu {
         });
     }
 
+    /// Chooses the match one column to the right, or to the left; at an end, none moves. The list
+    /// runs down the columns, so a column is `height` matches of a menu `width` columns wide.
+    pub(crate) fn sideways(&mut self, forward: bool, width: usize) {
+        let Some(at) = self.chosen else { return self.step(forward) };
+        let height = self.layout(width.saturating_sub(1)).2;
+        let to = if forward { at + height } else { at.wrapping_sub(height) };
+        if to < self.found.len() {
+            self.chosen = Some(to);
+        }
+    }
+
+    /// The columns of a word, of a cell, and the rows of the list, in `width` columns.
+    fn layout(&self, width: usize) -> (usize, usize, usize) {
+        let (mut word_cols, mut desc_cols) = (0, 0);
+        for (word, desc, shown) in &self.found {
+            word_cols = word_cols.max(text_width(shown.as_ref().unwrap_or(word)));
+            // The parentheses.
+            desc_cols = desc_cols.max(if desc.is_empty() { 0 } else { text_width(desc) + 2 });
+        }
+        let cell = word_cols + if desc_cols > 0 { 2 + desc_cols } else { 0 };
+        let cell = cell.clamp(1, width);
+        (word_cols, cell, self.found.len().div_ceil((width + 2) / (cell + 2)).max(1))
+    }
+
     /// The menu as rows of less than `width` columns, at most `height` of them: the list runs down
     /// the aligned columns. When it does not fit, the page with the chosen match, and its place.
     /// `colors` are the styles of a description and of the chosen match.
@@ -50,15 +74,7 @@ impl Menu {
         if width == 0 || height < 2 {
             return Vec::new();
         }
-        let (mut word_cols, mut desc_cols) = (0, 0);
-        for (word, desc, shown) in &self.found {
-            word_cols = word_cols.max(text_width(shown.as_ref().unwrap_or(word)));
-            // The parentheses.
-            desc_cols = desc_cols.max(if desc.is_empty() { 0 } else { text_width(desc) + 2 });
-        }
-        let cell = word_cols + if desc_cols > 0 { 2 + desc_cols } else { 0 };
-        let cell = cell.clamp(1, width);
-        let count = self.found.len().div_ceil((width + 2) / (cell + 2)).max(1);
+        let (word_cols, cell, count) = self.layout(width);
         let page = if count > height { height - 1 } else { count };
         let chosen_row = self.chosen.unwrap_or(0) % count;
         let top = chosen_row - chosen_row % page;
@@ -134,4 +150,28 @@ pub fn push_fit(row: &mut String, text: &str, width: usize) -> usize {
         row.push(c);
     }
     used
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Seven words of one column each fill three rows of a menu of 12 columns: the list runs down.
+    #[test]
+    fn sideways_moves_one_column_and_stops_at_the_ends() {
+        let found = (0..7).map(|n| (format!("w{n}"), String::new(), None)).collect();
+        let mut menu = Menu { place: 0..0, typed: String::new(), found, chosen: None };
+        let mut at = |forward| {
+            menu.sideways(forward, 12);
+            menu.chosen
+        };
+        // Nothing chosen: as Tab and Shift-Tab.
+        assert_eq!(at(true), Some(0));
+        assert_eq!(at(true), Some(3));
+        assert_eq!(at(true), Some(6));
+        assert_eq!(at(true), Some(6));
+        assert_eq!(at(false), Some(3));
+        assert_eq!(at(false), Some(0));
+        assert_eq!(at(false), Some(0));
+    }
 }

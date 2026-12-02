@@ -10,7 +10,8 @@ psh has its own line editor. It starts with the prompt and needs no plugin.
 - **Suggestions.** The rest of a line that history knows is shown dim after the cursor. `Right` takes all of it, and `Alt-F` takes one word.
 - **Completion.** `Tab` completes a command, a folder, a file or a variable. When more than one match is left, you
   get a menu, as in fish: one entry for each flag, the matching part marked, and a description in parentheses. In the
-  menu, `Tab` and `Shift-Tab` move, `Enter` takes the entry, `Esc` closes it, and any other key goes to the line.
+  menu, `Tab`, `Down` and `Ctrl-N` choose the next entry, and `Shift-Tab`, `Up` and `Ctrl-P` the one before. `Right` and
+  `Left` move one column. `Enter` takes the entry, `Esc` closes it, and any other key goes to the line.
 - **Multi-line input.** An unfinished command, such as an open quote or `if` with no `fi`, continues on the next line
   (`PS2`). `Up` and `Down` move inside a recalled multi-line command.
 
