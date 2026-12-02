@@ -5,6 +5,7 @@ use std::fs::File;
 use std::io::{self, Read, Write};
 use std::os::fd::{AsFd, AsRawFd, RawFd};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use mlua::{Error, Lua, Result, UserData, UserDataMethods, Value};
@@ -16,7 +17,7 @@ use crate::builtin::trap;
 use crate::exec::{exec_external, program_at, search};
 use crate::redir::high;
 use crate::shell::Shell;
-use crate::sys::{self, Disposition, Group, Open, Waited};
+use crate::sys::{self, Change, Disposition, Group, Open, Waited};
 
 /// The result of a step of a helper, with the text of the error for Lua.
 type Done<T> = std::result::Result<T, String>;
@@ -32,25 +33,49 @@ const DEPTH: usize = 64;
 #[derive(Debug, Default, Clone)]
 pub(crate) struct Live(Rc<RefCell<Vec<Entry>>>);
 
-/// The process group of a helper and its two descriptors.
-type Entry = (i32, [RawFd; 2]);
+/// The next `key` of an [`Entry`].
+static KEYS: AtomicU64 = AtomicU64::new(0);
+
+/// A helper that is open. The `key` is its own: the process ID can come again for a new helper.
+#[derive(Debug)]
+struct Entry {
+    key: u64,
+
+    /// The process, and its group.
+    pid: i32,
+    fds: [RawFd; 2],
+
+    /// Set when the shell reaped the process.
+    status: Option<Change>,
+}
 
 impl Live {
     /// Is `fd` a descriptor of a helper? A script can not name it.
     pub(crate) fn holds(&self, fd: RawFd) -> bool {
-        self.0.borrow().iter().any(|(_, fds)| fds.contains(&fd))
+        self.0.borrow().iter().any(|entry| entry.fds.contains(&fd))
     }
 
     /// Closes the descriptors in a child of the shell: a script with no `#!` runs in the child, so
     /// they do not close at an exec.
     fn close_all(&self) {
-        self.0.borrow().iter().flat_map(|(_, fds)| fds).for_each(|&fd| sys::close(fd));
+        self.0.borrow().iter().flat_map(|entry| entry.fds).for_each(sys::close);
     }
 
     /// Ends the groups at once, as the shell is replaced by a program (`exec`).
     pub(crate) fn kill_all(&self) {
-        for (pid, _) in self.0.borrow().iter() {
-            drop(sys::kill(-pid, sys::SIGKILL));
+        // A reaped leader can leave members; an empty group is as good as ended.
+        for entry in self.0.borrow().iter() {
+            drop(sys::kill(-entry.pid, sys::SIGKILL));
+        }
+    }
+
+    /// Reaps the helpers that ended, with the other children of the shell, and keeps their status
+    /// for `close`.
+    pub(crate) fn reap(&self) {
+        for entry in self.0.borrow_mut().iter_mut().filter(|entry| entry.status.is_none()) {
+            if let Waited::Changed(change) = sys::wait_pid(entry.pid, false, false) {
+                entry.status = Some(change);
+            }
         }
     }
 }
@@ -64,6 +89,7 @@ pub(crate) struct Helper {
     stdout: Option<File>,
     buf: Vec<u8>,
     id: u64,
+    key: u64,
     live: Live,
 }
 
@@ -118,8 +144,9 @@ pub(crate) fn start(sh: &mut Shell, argv: &[Vec<u8>]) -> Result<Helper> {
     nonblocking(&stdin).and_then(|()| nonblocking(&stdout)).map_err(os)?;
     let pid = child.id();
     let live = sh.helpers.clone();
-    live.0.borrow_mut().push((pid, parent));
-    Ok(Helper { pid, stdin: Some(stdin), stdout: Some(stdout), buf: Vec::new(), id: 0, live })
+    let key = KEYS.fetch_add(1, Ordering::Relaxed);
+    live.0.borrow_mut().push(Entry { key, pid, fds: parent, status: None });
+    Ok(Helper { pid, stdin: Some(stdin), stdout: Some(stdout), buf: Vec::new(), id: 0, key, live })
 }
 
 impl Helper {
@@ -129,8 +156,18 @@ impl Helper {
         if self.stdout.take().is_none() {
             return;
         }
-        self.live.0.borrow_mut().retain(|(pid, _)| *pid != self.pid);
+        let reaped = {
+            let mut live = self.live.0.borrow_mut();
+            let reaped = live.iter().any(|entry| entry.key == self.key && entry.status.is_some());
+            live.retain(|entry| entry.key != self.key);
+            reaped
+        };
         self.stdin = None;
+        if reaped {
+            // The leader is gone; its children are not.
+            drop(sys::kill(-self.pid, sys::SIGKILL));
+            return;
+        }
         let ended = (0..100).any(|_| match sys::wait_pid(self.pid, false, false) {
             Waited::Running | Waited::Interrupted => {
                 std::thread::sleep(Duration::from_millis(1));
