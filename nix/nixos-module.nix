@@ -22,7 +22,7 @@ in
     restricted.profiles = lib.mkOption {
       type = lib.types.attrsOf toml.type;
       default = { };
-      example = lib.literalExpression ''{ backup = { match.user = [ "backup" ]; commands = [ { path = "/usr/bin/rsync"; } ]; }; }'';
+      example = lib.literalExpression ''{ backup = { match.user = [ "backup" ]; commands = [ { path = "/run/current-system/sw/bin/rsync"; args = [ "*" ]; } ]; }; }'';
       description = "Restricted profiles by name. Each is the body of `[profile.<name>]` in a policy file.";
     };
   };
