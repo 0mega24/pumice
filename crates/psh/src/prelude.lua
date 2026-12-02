@@ -227,6 +227,38 @@ function host.invoke(name, args)
     return commands[name](args)
 end
 
+-- The cells of the first `count` `rows` that formatters change, each as {row, column, text, style}, and the
+-- first problem. A cell that is not there (null) has none. The first `skip` cells are done: a pass that
+-- `os.exit` ended starts again after its cell (`host.tried`).
+function host.format_cells(rows, count, skip)
+    if skip == 0 then
+        host.found, host.problem = {}, nil
+    end
+    local seen = 0
+    for row = 1, count do
+        local record = type(rows[row]) == "table" and rows[row] or {}
+        for column, fn in pairs(host.formatters) do
+            local value = record[column]
+            if value ~= nil then
+                seen = seen + 1
+                if seen > skip then
+                    host.tried, host.column = seen, column
+                    local ok, text, style = host.limited(fn, value)
+                    if ok and type(text) == "string" and (style == nil or type(style) == "string") then
+                        host.found[#host.found + 1] = { row, column, text, style }
+                    elseif not host.problem then
+                        local why = ok == nil and "took over the time limit"
+                            or ok and "a string and a style name expected"
+                        -- Not `tostring`: the `__tostring` of an error object runs outside the time limit.
+                        host.problem = column .. ": " .. (why or type(text) == "string" and text or "an error")
+                    end
+                end
+            end
+        end
+    end
+    return host.found, host.problem
+end
+
 -- The data commands (0051), in the data build only.
 local data_commands = {}
 function host.data_command(name, fn)
@@ -237,7 +269,22 @@ function host.invoke_data(name, rows, args)
     return data_commands[name](rows, args)
 end
 if host.has_data then
-    psh.table = call("table")
+    -- `psh.table { ... }` sets options (0052); `psh.table.format` sets a formatter for each column.
+    local set, formatters = call("table"), {}
+    host.formatters = formatters
+    psh.table = setmetatable({
+        format = function(column, fn)
+            if type(column) ~= "string" or fn ~= nil and type(fn) ~= "function" then
+                error("psh.table.format: a column name and a function or nil expected", 2)
+            end
+            formatters[column] = fn
+        end,
+    }, {
+        __call = function(_, options)
+            return set(options)
+        end,
+        __metatable = false,
+    })
     psh.data = {
         command = function(name, fn)
             if host.staged and type(name) == "string" then
