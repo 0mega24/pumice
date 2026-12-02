@@ -225,7 +225,9 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     let mark = redir::high(mark_read).ok();
     match sys::run_until(end, exec::GRACE, body, || (), None) {
         // The script left the mark when the end of the run cut it; `exit 124` leaves none.
-        Ok(Some(sys::Change::Exited(124))) if mark.as_ref().is_some_and(|fd| sys::marked(fd.as_fd())) => {
+        Ok(Some(sys::Change::Exited(124)))
+            if mark.as_ref().is_some_and(|fd| sys::marked(fd.as_fd())) =>
+        {
             shell::report_timeout((0, 0), "");
             124
         }
