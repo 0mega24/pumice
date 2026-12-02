@@ -1,0 +1,16 @@
+pkgbase = pumice-bin
+	pkgdesc = POSIX shell with bash and zsh extensions, a line editor, Lua config and structured pipelines (static binary)
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://github.com/0mega24/pumice
+	arch = x86_64
+	arch = aarch64
+	license = MIT OR Apache-2.0
+	provides = pumice
+	conflicts = pumice
+	source_x86_64 = https://github.com/0mega24/pumice/releases/download/v0.1.0/pumice-0.1.0-x86_64-linux-musl.tar.gz
+	sha256sums_x86_64 = 1dfcdbfab00f5b5cc0de348f7540072c0d8eb7f415ac632312dfb4ca96720338
+	source_aarch64 = https://github.com/0mega24/pumice/releases/download/v0.1.0/pumice-0.1.0-aarch64-linux-musl.tar.gz
+	sha256sums_aarch64 = 206da451f1d104805a0cc33434263d31fbf1b8d08516e2aa217d0e2ddab9e383
+
+pkgname = pumice-bin

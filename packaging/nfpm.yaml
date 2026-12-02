@@ -1,0 +1,36 @@
+# Built by `make release`; ARCH (amd64|arm64), VERSION and BIN (the static psh) come from the environment.
+name: pumice
+arch: ${ARCH}
+version: ${VERSION}
+maintainer: pumice authors
+description: POSIX shell with bash and zsh extensions, a line editor, Lua config and structured pipelines
+homepage: https://github.com/0mega24/pumice
+license: MIT OR Apache-2.0
+contents:
+  - src: ${BIN}/bin/psh
+    dst: /usr/bin/pumice
+    expand: true
+  # The Perl Shell also ships `psh`; the link is the only name that clashes.
+  - src: pumice
+    dst: /usr/bin/psh
+    type: symlink
+  - src: ${BIN}/share/man/man1/psh.1.gz
+    dst: /usr/share/man/man1/psh.1.gz
+    expand: true
+  - src: psh.1.gz
+    dst: /usr/share/man/man1/pumice.1.gz
+    type: symlink
+  - src: LICENSE-MIT
+    dst: /usr/share/licenses/pumice/LICENSE-MIT
+    type: license
+    packager: rpm
+  - src: LICENSE-APACHE
+    dst: /usr/share/licenses/pumice/LICENSE-APACHE
+    type: license
+    packager: rpm
+  - src: LICENSE-MIT
+    dst: /usr/share/doc/pumice/LICENSE-MIT
+    packager: deb
+  - src: LICENSE-APACHE
+    dst: /usr/share/doc/pumice/LICENSE-APACHE
+    packager: deb

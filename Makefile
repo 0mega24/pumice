@@ -33,7 +33,7 @@ help: ## Show this help
 	  /^[a-zA-Z0-9_.-]+:.*?## / {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 ##@ Build
-.PHONY: build run clean
+.PHONY: build run clean release
 build: ## Debug build of the workspace
 	$(DEV) cargo build --workspace --locked
 
@@ -41,7 +41,28 @@ run: ## Run psh with ARGS, e.g. make run ARGS='-c "echo hi"'
 	$(DEV) cargo run -q -p psh --locked -- $(ARGS)
 
 clean: ## Remove build output
-	rm -rf target result result-*
+	rm -rf target result result-* dist
+
+# Packages ship the static build with the data feature. Upload stays by hand. A fixed mtime and
+# gzip -n make the tarballs reproducible, so the AUR sums match a rebuild of the same commit.
+VERSION = $(shell sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+release: ## Tarballs, deb, rpm and SHA256SUMS of the static builds in dist/
+	rm -rf dist
+	mkdir dist
+	for a in x86_64:amd64 aarch64:arm64; do \
+		arch=$${a%:*}; deb=$${a#*:}; \
+		out=$$(nix build --no-update-lock-file --no-link --print-out-paths .#psh-static-$$arch-full); \
+		top=pumice-$(VERSION)-$$arch; \
+		mkdir -p dist/tmp/$$top; \
+		cp $$out/bin/psh $$out/share/man/man1/psh.1.gz LICENSE-MIT LICENSE-APACHE README.md dist/tmp/$$top/; \
+		tar -C dist/tmp --owner=0 --group=0 --numeric-owner --sort=name --mtime=@1 -cf - $$top \
+			| gzip -9n > dist/$$top-linux-musl.tar.gz; \
+		for fmt in deb rpm; do \
+			ARCH=$$deb VERSION=$(VERSION) BIN=$$out $(DEV) nfpm package -f packaging/nfpm.yaml -p $$fmt -t dist/; \
+		done; \
+	done
+	rm -rf dist/tmp
+	cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
 
 ##@ Aggregate
 # check runs quick first: it fails fast, before any compile. The parallel step is output-synced so
