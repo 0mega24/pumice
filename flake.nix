@@ -92,6 +92,8 @@
             || (pkgs.lib.hasSuffix "/examples" path || pkgs.lib.hasInfix "/examples/" path)
             # A test loads the Lua sample of the README, so it stays valid.
             || (path == toString ./README.md)
+            # A test loads the Lua reference of the book.
+            || (pkgs.lib.hasSuffix "/docs" path || pkgs.lib.hasInfix "/docs/book" path)
             || (pkgs.lib.hasSuffix ".lua" path);
           name = "source";
         };
@@ -211,6 +213,7 @@
                     deadnix
                     gnumake
                     hyperfine
+                    mdbook
                     nfpm
                     nixfmt
                     sccache
