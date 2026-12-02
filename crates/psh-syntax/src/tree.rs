@@ -479,6 +479,9 @@ pub enum Modifier {
     /// `${!name[@]}` or `${!name[*]}`.
     Keys,
 
+    /// `${+name}` (zsh): 1 when the parameter or element is set, else 0.
+    IsSet,
+
     /// `${name op word}`.
     Op {
         op: ParamOp,

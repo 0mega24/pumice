@@ -121,6 +121,13 @@ fn expand_target(
             words.field.push(length.to_string().as_bytes(), origin);
             return Ok(());
         }
+        Modifier::IsSet => {
+            let set = !values(sh, param, key.as_ref()).is_empty()
+                || param.subscript.is_none()
+                    && sh.vars.get(param.name.as_bytes()).is_some_and(|v| v.value.is_some());
+            words.field.push(if set { b"1" } else { b"0" }, origin);
+            return Ok(());
+        }
         Modifier::Op { op, word, .. } if op.is_pattern() => {
             let pattern = Pattern::new(&expand_single(sh, src, word)?, &sh.options);
             let cut = |value| match value {
@@ -217,7 +224,11 @@ fn changed(
         Modifier::Slice { offset, length } => {
             slice(sh, src, (param, found), (offset, length.as_ref()))?
         }
-        Modifier::Plain | Modifier::Length | Modifier::Keys | Modifier::Op { .. } => found,
+        Modifier::Plain
+        | Modifier::Length
+        | Modifier::Keys
+        | Modifier::IsSet
+        | Modifier::Op { .. } => found,
     };
     Ok(found.into_iter().map(Cow::Owned).collect())
 }
@@ -328,7 +339,7 @@ fn is_whole(sh: &Shell, param: &Parameter) -> bool {
 
 /// True for a form of `${a[@]}` that gives the result for each element.
 const fn is_each(modifier: &Modifier) -> bool {
-    !matches!(modifier, Modifier::Length)
+    !matches!(modifier, Modifier::Length | Modifier::IsSet)
         && !matches!(modifier, Modifier::Op { op, .. } if !op.is_pattern())
 }
 

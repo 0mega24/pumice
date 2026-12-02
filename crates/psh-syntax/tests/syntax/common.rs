@@ -380,6 +380,7 @@ impl Printer {
                 match &p.modifier {
                     Modifier::Plain => format!("${name}"),
                     Modifier::Length => format!("($# {name})"),
+                    Modifier::IsSet => format!("($+ {name})"),
                     Modifier::Keys => format!("($! {name})"),
                     Modifier::Op { op, colon, word } => {
                         let colon = if *colon { ":" } else { "" };

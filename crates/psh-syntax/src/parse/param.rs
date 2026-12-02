@@ -47,6 +47,11 @@ impl Parser<'_> {
         self.consume(TokenKind::Parameter, 2);
         self.enter()?;
         let flags = self.param_flags()?;
+        let is_set =
+            self.cooked().next() == Some('+') && self.cooked().nth(1).is_some_and(is_name_start);
+        if is_set {
+            self.consume(TokenKind::Parameter, 1);
+        }
         let length = self.is_length_form();
         let keys = self.is_keys_form();
         let indirect = !keys && self.is_indirect_form();
@@ -60,6 +65,7 @@ impl Parser<'_> {
         }
         let subscript = if is_name(&name) { self.parameter_subscript()? } else { None };
         let modifier = match (length, keys) {
+            _ if is_set => Modifier::IsSet,
             (true, _) => Modifier::Length,
             (_, true) => Modifier::Keys,
             _ => self.modifier(in_double_quotes)?,

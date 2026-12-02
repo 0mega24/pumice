@@ -439,6 +439,7 @@ fn fill_word_parts(parts: &mut [WordPart], bodies: &mut Bodies) {
                     Modifier::Plain
                     | Modifier::Length
                     | Modifier::Keys
+                    | Modifier::IsSet
                     | Modifier::Transform(_) => [None, None],
                 };
                 words.into_iter().flatten().for_each(|word| fill_word(word, bodies));
