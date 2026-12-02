@@ -166,3 +166,4 @@ The orchestrator adds a row after each worker job.
 | 2026-12-02 | 0097 table themes, dev-02 | Claude Sonnet medium | accepted: under budget, wrote the markdown and none rules into 0052; three review fixes, one row red first | 1 |
 | 2026-12-01 | 0095 text bugs, dev-02 | Claude Sonnet medium | accepted: seven beads in one slice under budget, one shared decoder, measured the speed; asked about the locale; seven review fixes in one round | 1 |
 | 2026-12-02 | 0096 process bugs, dev-02 | Claude Sonnet medium | accepted: six beads; asked before the larger after-fork change; found the real cause of the CI timeout line in exec.rs, not where I pointed | 1 |
+| 2026-12-02 | 0098 restricted bugs, dev-02 | Claude Sonnet medium | accepted: four beads on the security boundary; the critical fix walks with descriptors; its local mutants run missed what CI found after the merge | 2 |
