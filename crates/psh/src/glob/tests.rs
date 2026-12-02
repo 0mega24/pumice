@@ -221,7 +221,7 @@ fn repeated_recursion_is_fast() {
 /// In posix mode the glob keeps the locale of the shell: with `bytes`, `?` is one byte of a name.
 #[test]
 fn bytes_stay_in_posix_mode() {
-    let dir = Scratch::new("bytes");
+    let dir = Scratch::new("posix-bytes");
     std::fs::write(dir.0.join("\u{e9}"), "").expect("create file");
     let found = |pattern: &str, posix, bytes| {
         let mut field = Field::default();
