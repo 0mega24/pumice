@@ -4,7 +4,7 @@ use std::ffi::{CStr, CString, OsStr};
 use std::fs::File;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
-use std::os::fd::{AsRawFd, OwnedFd, RawFd};
+use std::os::fd::{AsFd, AsRawFd, OwnedFd, RawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::FileTypeExt;
 use std::path::{Path, PathBuf};
@@ -41,6 +41,10 @@ static TRACE: OnceLock<Mutex<Trace>> = OnceLock::new();
 /// The end of the run of `--timeout` and the time of `--cmd-timeout` (0012). Globals, as the trace.
 pub(crate) static RUN_END: OnceLock<Instant> = OnceLock::new();
 pub(crate) static CMD_TIMEOUT: OnceLock<Duration> = OnceLock::new();
+
+/// The write end of the pipe where a script that the end of the run cut leaves a mark, for the
+/// shell that reports the timeout (a late wake of that shell can not tell it from `exit 124`).
+pub(crate) static RUN_MARK: OnceLock<OwnedFd> = OnceLock::new();
 
 /// The bytes of `--max-output`, and the file of the standard output that the shell got: only
 /// output that goes there is capped (0012).
@@ -195,7 +199,16 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> E
     });
     // The names of process substitutions end with their command.
     sh.process_fds.drain(outer..).for_each(sys::close);
-    sh.process_pids.retain(|&pid| sys::wait_pid(pid, false, false) == sys::Waited::Running);
+    sh.process_pids.retain(|&pid| match sys::wait_pid(pid, false, false) {
+        sys::Waited::Running => true,
+        // `wait` can still ask for the status.
+        sys::Waited::Changed(change) => {
+            sh.reported.insert(pid, change);
+            false
+        }
+        sys::Waited::Interrupted | sys::Waited::NotChild => false,
+    });
+    sh.helpers.reap();
     let status = result?;
     sh.status = if pipeline.negated { u8::from(status == 0) } else { status };
     trap::run_pending(sh)?;
@@ -241,10 +254,11 @@ pub(crate) fn run_children<'a>(
     mut input: Option<OwnedFd>,
     source: &mut Option<&'a Command>,
 ) -> Exec {
-    let own_last = std::mem::take(&mut sh.exec_last);
-    let lastpipe = sh.options.lastpipe && !sh.options.posix && !sh.job_control;
     // The last command can change it, for the pipelines after this one.
     let pipefail = sh.options.pipefail;
+    // With pipefail the shell must stay to wait for the others: the program would replace it.
+    let own_last = std::mem::take(&mut sh.exec_last) && !pipefail;
+    let lastpipe = sh.options.lastpipe && !sh.options.posix && !sh.job_control;
     let mut own_result = None;
     let mut children = Vec::new();
     let mut failed = false;
@@ -1170,7 +1184,10 @@ fn give_up_pipes(keep_error: bool, capped: Option<RawFd>) {
             found.is_ok_and(|found| found.file_type().is_fifo())
         };
         let copies = capped.is_some_and(|read| [read, 1, 2].contains(&fd));
-        let kept = fd == null.as_raw_fd() || is_trace(fd) || (keep_error && fd == 2) || copies;
+        // The mark of a timeout is a pipe too: it must reach the supervisor.
+        let mark = RUN_MARK.get().is_some_and(|mark| mark.as_raw_fd() == fd);
+        let kept =
+            fd == null.as_raw_fd() || is_trace(fd) || (keep_error && fd == 2) || copies || mark;
         if !kept && (fd < 2 || is_pipe()) {
             // Fails only for a number that is not open, which holds nothing.
             drop(sys::dup_to(null.as_raw_fd(), fd));
@@ -1318,12 +1335,10 @@ fn run_program(
                 change.status()
             }
             Ok(None) => {
-                // The shell that has the run timeout reports it. It must see its end while this
-                // process runs: a script that ends first has ended in time.
-                if by_run {
-                    std::thread::sleep(Duration::from_millis(50));
-                } else {
-                    report_timeout(position(src, offset), &command());
+                // The shell that has the run timeout reports it, after it reads the mark.
+                match RUN_MARK.get().filter(|_| by_run) {
+                    Some(fd) => sys::mark(fd.as_fd()),
+                    None => report_timeout(position(src, offset), &command()),
                 }
                 124
             }

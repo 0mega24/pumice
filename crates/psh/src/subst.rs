@@ -213,6 +213,7 @@ pub(crate) fn process(
             substituted(sh, src, offset, (program.0, program.1, None))
         })?;
         sh.process_pids.push(child.id());
+        sh.last_bg = Some(child.id());
         // Not close-on-exec, so that the command can open the name.
         sys::move_fd(copy, fd)?;
         sh.process_fds.push(fd);

@@ -477,6 +477,8 @@ fn limits_end_a_run_or_a_command() {
     let rows: &[(&str, &str, &str, i32, &str)] = &[
         ("--timeout 9", PARENT, "0\n", 0, ""),
         (T, LATE, "done\n", 0, ""),
+        // A script that ends with 124 by itself is no timeout, when the supervisor wakes late.
+        (T, "kill -STOP $PPID; { sleep 0.5; kill -CONT $PPID; } & exit 124", "", 124, ""),
         ("--timeout 0.3 --cmd-timeout 9", AFTER, "", 124, TEXT),
         ("--timeout 0.3 --trace t", PIPED, "", 124, TEXT),
         (T, LIST, "", 124, TEXT),
