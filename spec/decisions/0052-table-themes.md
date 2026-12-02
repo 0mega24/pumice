@@ -66,3 +66,20 @@ Status: accepted, 2026-12-01.
 - `to md`: a Markdown table with no index, no color and no width cut, drawn by the code of the `markdown` border. A
   column of numbers has `---:` in the rule. A newline in a cell is `<br>` (also with the `markdown` border).
 - Not in T3 (YAGNI): formatters for types, a width option in `psh.table`, other `table` options, `to html`.
+
+## Themes by name (T4)
+
+Status: accepted, 2026-12-02.
+
+- `psh.table.theme(name, spec)` (data build, Lua) defines a named theme. `spec` has the keys of `psh.table { ... }`
+  (`border`, `index`, `header_rule`, `padding`) and `styles`: a table of the table style names (`table_border`,
+  `table_index`, `table_header`, `table_number`, `table_string`, `table_bool`, `table_nested`) with style text as
+  `psh.theme` takes it. A wrong key or value is an error with its place, at the definition. A later definition of the
+  same name replaces it. `default` is the README mockup and can not be defined.
+- `psh.table { theme = "name" }` applies the options and the styles of the theme, then the other keys of the same call.
+  The styles go through the path of `psh.theme`, so `NO_COLOR` turns them off. An unknown name is an error with its
+  place and changes nothing.
+- A plugin defines themes with the same call. In a plugin load the definition is staged, as `psh.command` is, so a
+  plugin that fails leaves no theme. No theme file, no download, no binary (0015).
+- `table --themes` writes the names, one on each line, sorted, `default` first. It needs no input.
+- Not in T4 (YAGNI): theme files, a registry, themes for the prompt or the editor, a preview command.
