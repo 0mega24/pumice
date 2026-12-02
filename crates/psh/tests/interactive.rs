@@ -3116,6 +3116,25 @@ fn pshrc_stops_at_the_guard_in_a_script_and_loads_whole_when_interactive() {
     login.finish();
 }
 
+/// A file that `.pshrc` sources and that has a syntax error fails alone: the rest of `.pshrc` runs. A
+/// script keeps the rule of XCU 2.8.1: the error ends it.
+#[test]
+fn a_syntax_error_in_a_sourced_file_does_not_end_pshrc() {
+    let dir = TempDir::new();
+    let _bad = dir.file("bad", b"echo before\nif then\n", 0o644);
+    let rc = format!(". {0}/bad\necho s=$?\nsource {0}/bad\nf() {{ echo f; }}\n", dir.0.display());
+    let _rc = dir.file(".pshrc", rc.as_bytes(), 0o644);
+    let mut pty = Pty::start(&dir);
+    type_(&mut pty, "", "$ ");
+    type_(&mut pty, "f\r", "\r\nf\r\n");
+    pty.finish();
+    let script = dir.0.join("bad");
+    let mut command = Command::new(PSH);
+    command.args(["--pure", "-c", &format!(". {}; echo after", script.display())]);
+    let out = run_with(&mut command);
+    assert_eq!((out.status.code(), stdout(&out).as_str()), (Some(2), "before\n"));
+}
+
 #[test]
 fn a_lone_escape_does_not_take_the_next_key() {
     let dir = TempDir::new();

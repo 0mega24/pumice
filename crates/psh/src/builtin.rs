@@ -429,7 +429,7 @@ fn fail(src: &str, offset: usize, message: impl std::fmt::Display) -> Exec {
 /// `. file [argument...]`: runs the commands of `file` in the shell, with the arguments, if there
 /// are any, as the positional parameters (bash). A `file` with no `/` is searched in the
 /// folders of `PATH` only, as in dash, and a file that is not readable is passed over. A `return` ends
-/// the file.
+/// the file. An error in the file ends it with its status, in an interactive shell.
 fn dot(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     let Some(name) = args.first() else {
         return Ok(0);
@@ -465,6 +465,8 @@ fn dot(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     }
     match result {
         Err(Flow::Return(status)) => Ok(status),
+        // An interactive shell does not exit for it (XCU 2.8.1); as in bash, only the file ends.
+        Err(Flow::Error(status) | Flow::Fatal(status)) if sh.options.interactive => Ok(status),
         result => result,
     }
 }
