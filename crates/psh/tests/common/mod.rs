@@ -203,6 +203,16 @@ impl Pty {
 
     /// Like `start`, with `arg0` as the name of the shell and `envs` added to its environment.
     pub(crate) fn start_as(dir: &TempDir, arg0: &str, envs: &[(&str, &str)]) -> Self {
+        Self::start_with(dir, arg0, envs, &[])
+    }
+
+    /// Like `start_as`, with the arguments `args`.
+    pub(crate) fn start_with(
+        dir: &TempDir,
+        arg0: &str,
+        envs: &[(&str, &str)],
+        args: &[&str],
+    ) -> Self {
         use std::os::unix::process::CommandExt;
 
         adopt_orphans();
@@ -216,7 +226,7 @@ impl Pty {
         // A terminal that is not `dumb` gets the kitty query, so a test asks for it with `TERM`.
         // A test makes no socket in the runtime folder of the user.
         command.env_remove("XDG_RUNTIME_DIR");
-        command.arg0(arg0).env("TERM", "dumb").envs(envs.iter().copied());
+        command.arg0(arg0).args(args).env("TERM", "dumb").envs(envs.iter().copied());
         #[expect(unsafe_code, reason = "the child makes the terminal its controlling terminal")]
         // SAFETY: setsid, ioctl and close_range are async-signal-safe and touch no memory of the parent.
         unsafe {

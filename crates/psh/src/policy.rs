@@ -604,6 +604,12 @@ fn open_fixed(path: &Path, root: u32) -> Result<Option<File>, String> {
         }
         push_parts(&mut todo, Path::new(&target));
     }
+    // `components` drops a trailing slash and dot, which only a folder takes.
+    let bytes = path.as_os_str().as_bytes();
+    let folder_only = bytes.ends_with(b"/") || bytes.ends_with(b"/.");
+    if folder_only && !cur.metadata().is_ok_and(|meta| meta.is_dir()) {
+        return Err("not a folder".to_owned());
+    }
     Ok(Some(cur))
 }
 

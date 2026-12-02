@@ -97,6 +97,7 @@ fn a_listed_path_follows_only_links_of_root_in_folders_of_root() {
         let target = if n == 0 { "real".into() } else { format!("c{}", n - 1) };
         std::os::unix::fs::symlink(target, dir.join(format!("c{n}"))).expect("link");
     }
+    fs::write(dir.join("file"), b"").expect("file");
     std::os::unix::fs::symlink("b", dir.join("a")).expect("link");
     std::os::unix::fs::symlink("a", dir.join("b")).expect("link");
     let me = fs::metadata(&dir).expect("metadata").uid();
@@ -108,6 +109,12 @@ fn a_listed_path_follows_only_links_of_root_in_folders_of_root() {
         (dir.join("c39"), me, true),
         (dir.join("c40"), me, false),
         (dir.join("a"), me, false),
+        // A slash or a dot after a part that is not a folder fails, as in the kernel.
+        (dir.join("file/"), me, false),
+        (dir.join("file/."), me, false),
+        (dir.join("link/"), me, true),
+        (dir.join("real/"), me, true),
+        (dir.join("real/."), me, true),
     ];
     for (path, root, want) in rows {
         assert_eq!(open_fixed(&path, root).is_ok(), want, "{path:?} {root}");

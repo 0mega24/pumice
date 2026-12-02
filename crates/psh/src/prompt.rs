@@ -203,7 +203,8 @@ pub(crate) fn next(sh: &mut Shell, more: bool) -> Result<Text, Flow> {
     let drawn = if is_lua(sh) { draw(sh, None)? } else { (Err(ps1(sh)), None) };
     let (text, message) = first(sh, drawn)?;
     if let Some(message) = message {
-        lua::warn(&message);
+        // A diagnostic that can not be written has nowhere else to go.
+        drop(io::stderr().write_all(message.as_bytes()));
     }
     // A Ctrl-C that stopped a segment.
     trap::run_pending(sh)?;
@@ -275,7 +276,7 @@ pub(crate) fn woke(
         return Ok(Some(if segment {
             settle(sh, Err(message))
         } else {
-            (redraw(sh, false)?.0, Some(message))
+            (redraw(sh, false)?.0, Some(lua::diagnostic(&message)))
         }));
     }
     sh.prompt.check();
@@ -298,7 +299,10 @@ pub(crate) fn woke(
         result?;
         // With no file for the output, the function runs at the next look.
         let text = outputs.map(|(_, both)| String::from_utf8_lossy(&both.concat()).into_owned());
-        text.ok().map(|text| text.trim_end().to_owned()).filter(|text| !text.is_empty())
+        text.ok()
+            .map(|text| text.trim_end().to_owned())
+            .filter(|text| !text.is_empty())
+            .map(|text| text + "\n")
     } else {
         call(sh, index)?;
         None
@@ -418,7 +422,7 @@ fn settle(sh: &mut Shell, drawn: Result<Prompt, String>) -> (Text, Option<String
     let message = match drawn {
         Ok(prompt) if is_lua(sh) => return (Ok(prompt), None),
         Ok(_) => None,
-        Err(message) => Some(message),
+        Err(message) => Some(lua::diagnostic(&message)),
     };
     sh.prompt.stop(Command::is_segment);
     if let Some(ps1) = sh.vars.get_mut(&b"PS1"[..]) {

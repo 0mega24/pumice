@@ -20,7 +20,7 @@ use crate::ipc;
 use crate::prompt;
 use crate::redir::capture;
 use crate::script::run_text;
-use crate::shell::{Exec, Flow, Key, Shell, json_error};
+use crate::shell::{Exec, Flow, Key, Shell, json_line};
 use crate::subst;
 use crate::sys;
 
@@ -238,13 +238,16 @@ fn attempt<T>(
     }))
 }
 
-/// Writes the message of an error, or with `--json-errors` its JSON line (0012). It has nowhere else
-/// to go when it can not be written.
-pub(crate) fn warn(text: &str) {
+/// The text of the diagnostic `text` as the shell writes it: with `--json-errors` its JSON line
+/// (0012), which has no `psh: ` and no newline of its own in the message.
+pub(crate) fn diagnostic(text: &str) -> String {
     let message = text.strip_prefix("psh: ").unwrap_or(text);
-    if !json_error("exec", (0, 0), "", 0, message) {
-        drop(writeln!(io::stderr(), "{text}"));
-    }
+    json_line("exec", (0, 0), "", 0, message).unwrap_or_else(|| format!("{text}\n"))
+}
+
+/// Writes the message of an error. It has nowhere else to go when it can not be written.
+pub(crate) fn warn(text: &str) {
+    drop(io::stderr().write_all(diagnostic(text).as_bytes()));
 }
 
 /// Runs the functions that `psh.hook` gave for `event`, with `args`. False when one answered

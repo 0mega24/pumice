@@ -721,3 +721,18 @@ fn footgun_guard() {
     pty.expect("ran -r /");
     assert_eq!(pty.finish(), 0, "status of the interactive shell");
 }
+
+/// 0012: the error of the render of an async segment, which comes after the first prompt, is a
+/// JSON line too.
+#[test]
+fn async_render_errors_are_json_lines() {
+    let dir = common::TempDir::new();
+    std::fs::create_dir_all(dir.0.join("config/pumice")).expect("folder");
+    let config = "psh.prompt{left={{async={'sh','-c','sleep 0.3'}, \
+                  render=function() error('p\\nq', 0) end}, '> '}}";
+    dir.file("config/pumice/config.lua", config.as_bytes(), 0o644);
+    let mut pty = common::Pty::start_with(&dir, common::PSH, &[], &["--json-errors"]);
+    let out = pty.expect(r#""message":"prompt: p\nq""#);
+    assert!(out.contains(r#""kind":"exec""#) || out.is_empty() || out.contains('{'), "{out:?}");
+    assert_eq!(pty.finish(), 0);
+}
