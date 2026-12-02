@@ -5,6 +5,7 @@ use crate::token::{Span, TokenKind};
 use crate::tree::{
     Modifier, ParamFlag, ParamOp, Parameter, ReplacePlace, Subscript, Word, WordPart,
 };
+use crate::{is_name_char, is_name_start};
 
 impl Parser<'_> {
     /// `$name`, `$1` or a special parameter such as `$@` (XCU 2.6.2). A digit after `$` is one
@@ -18,9 +19,8 @@ impl Parser<'_> {
         let mut name = String::new();
         if let Some(c) = self.bump() {
             name.push(c);
-            if c.is_ascii_alphabetic() || c == '_' {
-                let rest =
-                    self.cooked().take_while(|n| n.is_ascii_alphanumeric() || *n == '_').count();
+            if is_name_start(c) {
+                let rest = self.cooked().take_while(|n| is_name_char(*n)).count();
                 for _ in 0..rest {
                     self.skip_continuations();
                     if let Some(n) = self.bump() {
@@ -158,15 +158,14 @@ impl Parser<'_> {
         if ahead.next() != Some('!') {
             return false;
         }
-        let rest = ahead.skip_while(|c| c.is_ascii_alphanumeric() || *c == '_');
+        let rest = ahead.skip_while(|c| is_name_char(*c));
         matches!(rest.take(4).collect::<String>().as_str(), "[@]}" | "[*]}")
     }
 
     /// True for `${!name..}`. Before another character the `!` is the parameter (XCU 2.5.2).
     fn is_indirect_form(&self) -> bool {
         let mut ahead = self.cooked();
-        ahead.next() == Some('!')
-            && ahead.next().is_some_and(|c| c.is_ascii_alphanumeric() || c == '_')
+        ahead.next() == Some('!') && ahead.next().is_some_and(is_name_char)
     }
 
     /// True when the `#` after `${` asks for a length. `${#}` is the parameter `#`. A `#` and a
@@ -178,7 +177,7 @@ impl Parser<'_> {
             return false;
         }
         match ahead.next() {
-            Some(c) if c.is_ascii_alphanumeric() || c == '_' => true,
+            Some(c) if is_name_char(c) => true,
             Some('@' | '*' | '#' | '?' | '-' | '$' | '!') => ahead.next() == Some('}'),
             _ => false,
         }
@@ -186,8 +185,7 @@ impl Parser<'_> {
 
     /// The name in `${..}`: a variable name, digits, or one special parameter character.
     fn parameter_name(&mut self) -> String {
-        let ahead: String =
-            self.cooked().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+        let ahead: String = self.cooked().take_while(|c| is_name_char(*c)).collect();
         let name = if is_name(&ahead)
             || ahead.chars().all(|c| c.is_ascii_digit()) && !ahead.is_empty()
         {
@@ -198,10 +196,8 @@ impl Parser<'_> {
             c.to_string()
         } else if !self.posix && self.cooked().next() == Some('.') {
             // ksh: `${.sh.file}`, a name that psh never sets: `.name` and more `.name` parts.
-            let dotted: String = self
-                .cooked()
-                .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.'))
-                .collect();
+            let dotted: String =
+                self.cooked().take_while(|c| is_name_char(*c) || *c == '.').collect();
             let parts = dotted.split('.').skip(1);
             if parts.clone().all(is_name) { dotted } else { String::new() }
         } else {

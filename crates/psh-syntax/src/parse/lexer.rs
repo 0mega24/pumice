@@ -3,6 +3,7 @@ use std::iter::Peekable;
 use crate::error::{ErrorKind, RawError};
 use crate::parse::heredoc::HereDocs;
 use crate::token::{Span, Token, TokenKind};
+use crate::{is_name_char, is_name_start};
 
 /// Nesting depth at which the parser stops with [`ErrorKind::TooDeep`]. The recursion uses
 /// several stack frames per level, and test threads have 2 MiB of stack.
@@ -82,8 +83,7 @@ pub(crate) const fn is_delimiter(c: char) -> bool {
 /// True for a name of XCU 3.216: letters, digits and underscores, not starting with a digit.
 pub(crate) fn is_name(s: &str) -> bool {
     let mut chars = s.chars();
-    chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
-        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+    chars.next().is_some_and(is_name_start) && chars.all(is_name_char)
 }
 
 /// True when `ahead` has an optional subscript and then `=` or `+=`.
@@ -390,8 +390,7 @@ impl<'a> Parser<'a> {
     /// The name of an assignment word at the position (XCU 2.10.2 rule 7, plus the subscript
     /// and `+=`).
     pub(crate) fn peek_assignment_name(&self) -> Option<String> {
-        let name: String =
-            self.cooked().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+        let name: String = self.cooked().take_while(|c| is_name_char(*c)).collect();
         (is_name(&name) && is_assignment_end(self.cooked().skip(name.len()))).then_some(name)
     }
 

@@ -17,6 +17,16 @@ pub use tree::{
 
 use parse::{Parser, Step, WordMode, word_from_parts};
 
+/// True for the first character of a name (XCU 3.216): a letter or `_`. A byte or a char.
+pub fn is_name_start(c: impl Into<char>) -> bool {
+    matches!(c.into(), 'a'..='z' | 'A'..='Z' | '_')
+}
+
+/// True for a later character of a name: also a digit. A byte or a char.
+pub fn is_name_char(c: impl Into<char>) -> bool {
+    matches!(c.into(), 'a'..='z' | 'A'..='Z' | '0'..='9' | '_')
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Parse {
     /// The tokens. Their texts, joined, give back the input.

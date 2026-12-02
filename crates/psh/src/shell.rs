@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use psh_editor::Theme;
-use psh_syntax::CompoundCommand;
+use psh_syntax::{CompoundCommand, is_name_char, is_name_start};
 use serde_json::json;
 
 use crate::arith;
@@ -374,11 +374,9 @@ impl Var {
 /// The value of `IFS` at startup, and its effect when it is not set (XCU 2.5.3).
 pub(crate) const DEFAULT_IFS: &[u8] = b" \t\n";
 
-/// True when `name` is a valid variable name: a letter or `_`, then letters, digits and `_`
-/// (XCU 3.235).
+/// True when `name` is a valid variable name (XCU 3.235).
 pub(crate) fn is_name(name: &[u8]) -> bool {
-    let valid = |b: &u8| b.is_ascii_alphanumeric() || *b == b'_';
-    name.first().is_some_and(|b| !b.is_ascii_digit()) && name.iter().all(valid)
+    name.first().is_some_and(|b| is_name_start(*b)) && name.iter().all(|b| is_name_char(*b))
 }
 
 /// Why a variable keeps its value: it is read-only, or an integer and the expression is bad.
