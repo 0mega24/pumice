@@ -513,6 +513,7 @@ fn data_on_a_terminal() {
                       b     3310 31.0 firefox\n";
     const LONG: &str = r#"{"PID":4121,"COMMAND":"firefox-esr-long","%CPU":31.0}"#;
     const ONE: &str = r#"[{"s":"a","n":12}]"#;
+    const BOOLS: &str = r#"[{"b":true,"l":[1],"s":"x"}]"#;
     for (cols, file, script, want) in [
         (
             80,
@@ -548,6 +549,141 @@ fn data_on_a_terminal() {
              ├───┼───┼────┤\n\
              │ \x1b[4m0\x1b[0m │ a │ \x1b[36m12\x1b[0m │\n\
              ╰───┴───┴────╯\n",
+        ),
+        // 0052: the options of `psh.table`, one on each row, and none with `NO_COLOR`.
+        (
+            80,
+            ONE,
+            "TERM=xterm NO_COLOR=1; lua 'psh.table{border=\"light\"}'; cat f |> from json",
+            "┌───┬───┬────┐\n\
+             │ # │ s │ n  │\n\
+             ├───┼───┼────┤\n\
+             │ 0 │ a │ 12 │\n\
+             └───┴───┴────┘\n",
+        ),
+        (
+            80,
+            ONE,
+            "TERM=xterm NO_COLOR=1; lua 'psh.table{border=\"heavy\"}'; cat f |> from json",
+            "┏━━━┳━━━┳━━━━┓\n\
+             ┃ # ┃ s ┃ n  ┃\n\
+             ┣━━━╋━━━╋━━━━┫\n\
+             ┃ 0 ┃ a ┃ 12 ┃\n\
+             ┗━━━┻━━━┻━━━━┛\n",
+        ),
+        (
+            80,
+            ONE,
+            "TERM=xterm NO_COLOR=1; lua 'psh.table{border=\"ascii\"}'; cat f |> from json",
+            "+---+---+----+\n\
+             | # | s | n  |\n\
+             +---+---+----+\n\
+             | 0 | a | 12 |\n\
+             +---+---+----+\n",
+        ),
+        (
+            80,
+            ONE,
+            "TERM=xterm NO_COLOR=1; lua 'psh.table{border=\"markdown\", header_rule=false}'; cat f |> from json",
+            "| # | s | n  |\n\
+             |---|---|----|\n\
+             | 0 | a | 12 |\n",
+        ),
+        (
+            80,
+            ONE,
+            "TERM=xterm NO_COLOR=1; lua 'psh.table{border=\"none\"}'; cat f |> from json",
+            " #  s  n  \n\
+             \x200  a  12 \n",
+        ),
+        (
+            80,
+            ONE,
+            "TERM=xterm NO_COLOR=1; lua 'psh.table{index=false}'; cat f |> from json",
+            "╭───┬────╮\n\
+             │ s │ n  │\n\
+             ├───┼────┤\n\
+             │ a │ 12 │\n\
+             ╰───┴────╯\n",
+        ),
+        (
+            80,
+            ONE,
+            "TERM=xterm NO_COLOR=1; lua 'psh.table{header_rule=false}'; cat f |> from json",
+            "╭───┬───┬────╮\n\
+             │ # │ s │ n  │\n\
+             │ 0 │ a │ 12 │\n\
+             ╰───┴───┴────╯\n",
+        ),
+        (
+            80,
+            ONE,
+            "TERM=xterm NO_COLOR=1; lua 'psh.table{padding=0}'; cat f |> from json",
+            "╭─┬─┬──╮\n\
+             │#│s│n │\n\
+             ├─┼─┼──┤\n\
+             │0│a│12│\n\
+             ╰─┴─┴──╯\n",
+        ),
+        (
+            80,
+            ONE,
+            "TERM=xterm NO_COLOR=1; lua 'psh.table{padding=2}'; cat f |> from json",
+            "╭─────┬─────┬──────╮\n\
+             │  #  │  s  │  n   │\n\
+             ├─────┼─────┼──────┤\n\
+             │  0  │  a  │  12  │\n\
+             ╰─────┴─────┴──────╯\n",
+        ),
+        (
+            40,
+            LONG,
+            "TERM=xterm NO_COLOR=1; lua 'psh.table{border=\"ascii\", padding=2}'; cat f |> from json",
+            "+-----+--------+--------------+--------+\n\
+             |  #  |  PID   |  COMMAND     |  %CPU  |\n\
+             +-----+--------+--------------+--------+\n\
+             |  0  |  4121  |  firefox-e…  |  31.0  |\n\
+             +-----+--------+--------------+--------+\n",
+        ),
+        (
+            80,
+            BOOLS,
+            "TERM=xterm NO_COLOR=1; cat f |> from json",
+            "╭───┬──────┬────────────────┬───╮\n\
+             │ # │ b    │ l              │ s │\n\
+             ├───┼──────┼────────────────┼───┤\n\
+             │ 0 │ true │ [list 1 items] │ x │\n\
+             ╰───┴──────┴────────────────┴───╯\n",
+        ),
+        // A `|` is escaped in markdown cells and names; a column is not cut below its minimum for
+        // any border; no index and no keys give no table.
+        (
+            80,
+            r#"[{"k|":"a|b"}]"#,
+            r#"TERM=xterm NO_COLOR=1; lua 'psh.table{border="markdown", index=false}'; cat f |> from json"#,
+            "| k\\|  |\n\
+             |------|\n\
+             | a\\|b |\n",
+        ),
+        (
+            7,
+            r#"[{"k":"abcdefghij"}]"#,
+            r#"TERM=xterm NO_COLOR=1; lua 'psh.table{border="none", padding=0, index=false}'; cat f |> from json"#,
+            // The editor ends its 7-column line with a CR.
+            "\r\n…\n…\n",
+        ),
+        (80, "[{}]", "TERM=xterm NO_COLOR=1; lua 'psh.table{index=false}'; cat f |> from json", ""),
+        (8, "[{}]", "TERM=xterm NO_COLOR=1; lua 'psh.table{index=false}'; cat f |> from json", ""),
+        // Styles of a string, a bool and a nested cell; the others of the row are none.
+        (
+            80,
+            BOOLS,
+            r#"TERM=xterm NO_COLOR=; lua 'psh.theme{table_border="", table_index="", table_header="", table_string="\27[4m"}'; cat f |> from json"#,
+            "╭───┬──────┬────────────────┬───╮\n\
+             │ # │ b    │ l              │ s │\n\
+             ├───┼──────┼────────────────┼───┤\n\
+             │ 0 │ \x1b[36mtrue\x1b[0m │ \x1b[2m[list 1 items]\x1b[0m │ \x1b[4mx\x1b[0m │\n\
+             ╰───┴──────┴────────────────┴───╯\n",
         ),
         // Values that are no objects, nested values, `null` and a missing key.
         (
@@ -653,6 +789,29 @@ fn data_on_a_terminal() {
         let want = want.replace('\n', "\r\n");
         assert_eq!(pty.expect("end\r\n"), want, "{script} of {file} in {cols} columns");
         assert_eq!(pty.finish(), 0, "status after {script}");
+    }
+}
+
+/// 0052: a wrong option of `psh.table` is an error at its line, and changes nothing.
+#[test]
+fn table_option_errors() {
+    for (call, want) in [
+        ("psh.table { nope = 1 }", "config.lua:1: nope: no such option"),
+        ("psh.table { border = 'x' }", "config.lua:1: border: no such border"),
+        ("psh.table { index = 1 }", "config.lua:1: index: true or false expected"),
+        ("psh.table { header_rule = 'y' }", "config.lua:1: header_rule: true or false expected"),
+        ("psh.table { padding = 5 }", "config.lua:1: padding: 0 to 4 expected"),
+        ("psh.table { padding = 1.5 }", "config.lua:1: padding: 0 to 4 expected"),
+        // The whole call fails: the good key before the bad one does not stay.
+        ("psh.table { index = false, padding = 9 }", "config.lua:1: padding: 0 to 4 expected"),
+    ] {
+        let dir = TempDir::new();
+        std::fs::create_dir_all(dir.0.join("config/pumice")).expect("folder");
+        dir.file("config/pumice/config.lua", call.as_bytes(), 0o644);
+        let mut pty = Pty::start(&dir);
+        assert!(pty.expect("$ ").contains(want), "{call}");
+        pty.send("exit\r");
+        assert_eq!(pty.finish(), 0);
     }
 }
 

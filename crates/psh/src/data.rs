@@ -270,7 +270,7 @@ pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
         let text = match result {
             Piped::Values(value) if terminal => {
                 let theme = color.then_some(&sh.theme);
-                let table = table(&value, size_of(io::stdout().as_fd()).0, theme);
+                let table = table(&value, size_of(io::stdout().as_fd()).0, theme, sh.table);
                 table.map_or_else(|| for_terminal(&lines(&value)), String::into_bytes)
             }
             other @ (Piped::Text(_) | Piped::Values(_)) => other.into_text(),
@@ -1021,6 +1021,67 @@ fn lines(value: &Value) -> Vec<u8> {
 /// whole.
 const NARROWEST: usize = 8;
 
+/// The border of a table (0052).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Border {
+    #[default]
+    Rounded,
+    Light,
+    Heavy,
+    Ascii,
+    Markdown,
+    None,
+}
+
+impl Border {
+    /// The border that `psh.table` calls `name`.
+    pub(crate) fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "rounded" => Self::Rounded,
+            "light" => Self::Light,
+            "heavy" => Self::Heavy,
+            "ascii" => Self::Ascii,
+            "markdown" => Self::Markdown,
+            "none" => Self::None,
+            _ => return None,
+        })
+    }
+
+    /// The characters of the border: the side and the line of a rule, and the left, middle and right
+    /// of the top rule, the header rule and the bottom rule. A border with no rule has `None`.
+    fn parts(self) -> (&'static str, &'static str, [Option<[&'static str; 3]>; 3]) {
+        let rules = |top, mid, bottom| [Some(top), Some(mid), Some(bottom)];
+        match self {
+            Self::Rounded => ("│", "─", rules(["╭", "┬", "╮"], ["├", "┼", "┤"], ["╰", "┴", "╯"])),
+            Self::Light => ("│", "─", rules(["┌", "┬", "┐"], ["├", "┼", "┤"], ["└", "┴", "┘"])),
+            Self::Heavy => ("┃", "━", rules(["┏", "┳", "┓"], ["┣", "╋", "┫"], ["┗", "┻", "┛"])),
+            Self::Ascii => ("|", "-", rules(["+"; 3], ["+"; 3], ["+"; 3])),
+            Self::Markdown => ("|", "-", [None, Some(["|"; 3]), None]),
+            Self::None => ("", "", [None; 3]),
+        }
+    }
+}
+
+/// How a table looks, as `psh.table` sets it (0052).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct TableOptions {
+    pub(crate) border: Border,
+    pub(crate) index: bool,
+    pub(crate) header_rule: bool,
+
+    /// The spaces on each side of a cell.
+    pub(crate) padding: usize,
+}
+
+impl Default for TableOptions {
+    fn default() -> Self {
+        Self { border: Border::default(), index: true, header_rule: true, padding: 1 }
+    }
+}
+
+/// The style of the border and the rules of a table.
+const BORDER: Option<Style> = Some(Style::TableBorder);
+
 /// A cell of a table, and how it shows.
 struct Cell {
     text: String,
@@ -1030,55 +1091,103 @@ struct Cell {
 
 /// The cell of a row that has `value` in its column.
 fn table_cell(value: Option<&Value>) -> Cell {
-    let text = match value {
-        None | Some(Value::Null) => String::new(),
-        Some(Value::Array(items)) => format!("[list {} items]", items.len()),
-        Some(Value::Object(object)) => format!("{{record {} fields}}", object.len()),
-        Some(other) => shown(&cell_text(other)),
+    let (text, style) = match value {
+        None | Some(Value::Null) => (String::new(), Style::TableString),
+        Some(Value::Array(items)) => (format!("[list {} items]", items.len()), Style::TableNested),
+        Some(Value::Object(object)) => {
+            (format!("{{record {} fields}}", object.len()), Style::TableNested)
+        }
+        Some(other) => {
+            let style = match other {
+                Value::Number(_) => Style::TableNumber,
+                Value::Bool(_) => Style::TableBool,
+                Value::Null | Value::String(_) | Value::Array(_) | Value::Object(_) => {
+                    Style::TableString
+                }
+            };
+            (shown(&cell_text(other)), style)
+        }
     };
-    let number = value.is_some_and(Value::is_number);
-    Cell { text, style: number.then_some(Style::TableNumber), right: number }
+    Cell { text, style: Some(style), right: value.is_some_and(Value::is_number) }
+}
+
+/// The `|` of the cells as `\|`: in markdown it would start a cell.
+fn escape_bars(cells: &mut [Cell]) {
+    for cell in cells {
+        cell.text = cell.text.replace('|', "\\|");
+    }
+}
+
+/// `text`, cut to `wide` columns with a `…` when it is wider.
+fn cut_to(text: &str, wide: usize) -> Cow<'_, str> {
+    if text_width(text) <= wide {
+        return Cow::Borrowed(text);
+    }
+    let mut cut = String::new();
+    let _columns = push_fit(&mut cut, text, wide.saturating_sub(1));
+    cut.push('…');
+    Cow::Owned(cut)
 }
 
 /// The table of `value` in `width` columns of the terminal, in the colors of `theme` or with none:
 /// the index of each row, a column for each key in the order of its first appearance, and the column
-/// `value` for what is not an object (0047). `None` when no table is that narrow.
-fn table(value: &Value, width: usize, theme: Option<&Theme>) -> Option<String> {
+/// `value` for what is not an object (0047), drawn as `opts` say (0052). `None` when no table is
+/// that narrow.
+fn table(value: &Value, width: usize, theme: Option<&Theme>, opts: TableOptions) -> Option<String> {
     let rows = rows(value);
     if rows.is_empty() {
         return Some(String::new());
     }
+    let (side, line, [top, mid, bottom]) = opts.border.parts();
+    // The header rule of a markdown table is part of the format.
+    let mid = mid.filter(|_| opts.header_rule || opts.border == Border::Markdown);
+    let side_width = usize::from(!side.is_empty());
+    // The columns that a column takes beside its text: its padding and its right border.
+    let gap = 2 * opts.padding + side_width;
     let header = |text, right| Cell { text, style: Some(Style::TableHeader), right };
     let widest = |cells: &[Cell]| cells.iter().map(|c| text_width(&c.text)).max().unwrap_or(0);
-    let index = (0..rows.len()).map(|number| Cell {
-        text: number.to_string(),
-        style: Some(Style::TableIndex),
-        right: true,
-    });
-    let index: Vec<_> = std::iter::once(header("#".to_owned(), true)).chain(index).collect();
     // The columns of the terminal that the table takes at least: its left border, and for each
-    // column its narrowest cells, two blanks and a border.
-    let mut least = widest(&index) + 4;
-    let mut table = vec![(widest(&index), index)];
+    // column its narrowest cells, its padding and a border.
+    let mut least = side_width;
+    let mut table = Vec::new();
+    if opts.index {
+        let index = (0..rows.len()).map(|number| Cell {
+            text: number.to_string(),
+            style: Some(Style::TableIndex),
+            right: true,
+        });
+        let index: Vec<_> = std::iter::once(header("#".to_owned(), true)).chain(index).collect();
+        least += widest(&index) + gap;
+        table.push((widest(&index), index));
+    }
+    let fixed = table.len(); // the index column is never cut
     let mut missing = false;
     // Only the columns up to the first one that does not fit get cells: data with keys of its own
     // in each row stays small.
     for key in columns(rows) {
         let body = rows.iter().map(|row| table_cell(cell(row, key)));
         let head = header(shown(key.unwrap_or("value")), false);
-        let cells: Vec<_> = std::iter::once(head).chain(body).collect();
-        let natural = widest(&cells).min(width);
-        if least + natural.min(NARROWEST) + 3 > width {
+        let mut cells: Vec<_> = std::iter::once(head).chain(body).collect();
+        if opts.border == Border::Markdown {
+            escape_bars(&mut cells);
+        }
+        let natural = widest(&cells);
+        if least + natural.min(NARROWEST) + gap > width {
             missing = true;
             break;
         }
-        least += natural.min(NARROWEST) + 3;
-        table.push((natural, cells));
+        least += natural.min(NARROWEST) + gap;
+        // Not wider than the terminal, so that the cut below stays short.
+        table.push((natural.min(width), cells));
+    }
+    // No index and no keys: no column to show.
+    if table.is_empty() && !missing {
+        return Some(String::new());
     }
     if missing {
         // Room for the column that says so.
-        while least + 4 > width && table.len() > 1 {
-            least -= table.pop().map_or(0, |(natural, _)| natural.min(NARROWEST) + 3);
+        while least + 1 + gap > width && table.len() > fixed {
+            least -= table.pop().map_or(0, |(natural, _)| natural.min(NARROWEST) + gap);
         }
         let mark = |row| Cell {
             text: "…".to_owned(),
@@ -1087,9 +1196,9 @@ fn table(value: &Value, width: usize, theme: Option<&Theme>) -> Option<String> {
         };
         table.push((1, (0..=rows.len()).map(mark).collect()));
     }
-    let mut total = 1 + table.iter().map(|(wide, _)| wide + 3).sum::<usize>();
+    let mut total = side_width + table.iter().map(|(wide, _)| wide + gap).sum::<usize>();
     while total > width {
-        let cut = table.iter_mut().skip(1).map(|(wide, _)| wide).filter(|w| **w > NARROWEST);
+        let cut = table.iter_mut().skip(fixed).map(|(wide, _)| wide).filter(|w| **w > NARROWEST);
         let Some(wide) = cut.max_by_key(|w| **w) else { break };
         *wide -= 1;
         total -= 1;
@@ -1099,41 +1208,41 @@ fn table(value: &Value, width: usize, theme: Option<&Theme>) -> Option<String> {
         return None;
     }
     let paint = |out: &mut String, text: &str, style: Option<Style>| {
+        if text.is_empty() {
+            return;
+        }
         let sgr = style.zip(theme).map_or("", |(style, theme)| style.sgr(theme));
         out.extend([sgr, text, if sgr.is_empty() { "" } else { RESET }]);
     };
-    let border = Some(Style::TableBorder);
-    let rule = |out: &mut String, [left, middle, right]: [&str; 3]| {
-        let parts: Vec<_> = table.iter().map(|(wide, _)| "─".repeat(wide + 2)).collect();
-        paint(out, &format!("{left}{}{right}", parts.join(middle)), border);
+    let rule = |out: &mut String, rule: Option<[&str; 3]>| {
+        let Some([left, middle, right]) = rule else { return };
+        let parts: Vec<_> =
+            table.iter().map(|(wide, _)| line.repeat(wide + 2 * opts.padding)).collect();
+        paint(out, &format!("{left}{}{right}", parts.join(middle)), BORDER);
         out.push('\n');
     };
+    let pad = " ".repeat(opts.padding);
     let mut out = String::new();
-    rule(&mut out, ["╭", "┬", "╮"]);
+    rule(&mut out, top);
     for row in 0..=rows.len() {
         for (wide, cells) in &table {
             let Some(cell) = cells.get(row) else { continue };
-            let mut text = Cow::Borrowed(cell.text.as_str());
-            if text_width(&text) > *wide {
-                let mut cut = String::new();
-                let _columns = push_fit(&mut cut, &text, wide.saturating_sub(1));
-                cut.push('…');
-                text = Cow::Owned(cut);
-            }
-            let pad = " ".repeat(wide.saturating_sub(text_width(&text)));
-            let (before, after) = if cell.right { (pad.as_str(), "") } else { ("", pad.as_str()) };
-            paint(&mut out, "│", border);
-            out.extend([" ", before]);
+            let text = cut_to(&cell.text, *wide);
+            let fill = " ".repeat(wide.saturating_sub(text_width(&text)));
+            let (before, after) =
+                if cell.right { (fill.as_str(), "") } else { ("", fill.as_str()) };
+            paint(&mut out, side, BORDER);
+            out.extend([pad.as_str(), before]);
             paint(&mut out, &text, cell.style);
-            out.extend([after, " "]);
+            out.extend([after, pad.as_str()]);
         }
-        paint(&mut out, "│", border);
+        paint(&mut out, side, BORDER);
         out.push('\n');
         if row == 0 {
-            rule(&mut out, ["├", "┼", "┤"]);
+            rule(&mut out, mid);
         }
     }
-    rule(&mut out, ["╰", "┴", "╯"]);
+    rule(&mut out, bottom);
     Some(out)
 }
 

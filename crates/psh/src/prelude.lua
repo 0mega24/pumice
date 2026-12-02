@@ -211,6 +211,7 @@ function host.invoke_data(name, rows, args)
     return data_commands[name](rows, args)
 end
 if host.has_data then
+    psh.table = call("table")
     psh.data = {
         command = function(name, fn)
             if host.staged and type(name) == "string" then

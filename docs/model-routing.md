@@ -163,3 +163,4 @@ The orchestrator adds a row after each worker job.
 | 2026-12-01 | 0093 data lua, dev-02 | Claude Sonnet medium | accepted: on budget, wrote the extra list rule into 0051; four review fixes fast, each with a row | 1 |
 | 2026-12-01 | 0099 last beads, dev-01 | Claude Sonnet medium | accepted: small diff, proved the load fix with 24 of 24 double runs; raised tries to 100 without asking (same kind of change the user approved for 25) | 1 |
 | 2026-12-01 | 0094 editor bugs, dev-01 | Claude Sonnet medium | accepted: two fixes with rows; tried pty, tmux and vhs for the third and said plainly it did not reproduce | 1 |
+| 2026-12-02 | 0097 table themes, dev-02 | Claude Sonnet medium | accepted: under budget, wrote the markdown and none rules into 0052; three review fixes, one row red first | 1 |
