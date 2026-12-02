@@ -1,6 +1,7 @@
 # 0002: One binary, three runtime modes
 
-Status: accepted, 2026-11-15. Changed 2026-11-15: restricted mode has profiles (0013).
+Status: accepted, 2026-11-15. Changed 2026-11-15: restricted mode has profiles (0013). Changed 2026-12-02: a policy
+`match` does not start restricted mode (0041).
 
 ## Context
 
@@ -16,7 +17,7 @@ All modes share one parser and one executor. The mode only controls which featur
 | Interactive | stdin is a terminal and no script, or `-i` | Line editor, `config.lua`, plugins, completions, hints, job control. |
 | Script | `-c`, a script file, stdin not a terminal, or `--script` | No prompt and no line editor. POSIX defaults. |
 | Agent | `--agent` | Script mode with strict defaults, JSON errors, trace and limits (0012). |
-| Restricted | `--restricted`, `--profile`, started as `rpsh`, or a policy match (0013) | One profile from the policy file. |
+| Restricted | `--restricted`, `--profile`, or started as `rpsh` (0013); a policy `match` only selects the profile (0041) | One profile from the policy file. |
 
 Restricted mode:
 
