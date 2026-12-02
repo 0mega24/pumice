@@ -217,3 +217,19 @@ fn repeated_recursion_is_fast() {
     assert!(start.elapsed() < std::time::Duration::from_secs(1), "took {:?}", start.elapsed());
     assert_eq!(found.split(' ').count(), 12);
 }
+
+/// In posix mode the glob keeps the locale of the shell: with `bytes`, `?` is one byte of a name.
+#[test]
+fn bytes_stay_in_posix_mode() {
+    let dir = Scratch::new("bytes");
+    std::fs::write(dir.0.join("\u{e9}"), "").expect("create file");
+    let found = |pattern: &str, posix, bytes| {
+        let mut field = Field::default();
+        field.push(dir.0.as_os_str().as_bytes(), Origin::Quoted);
+        field.push(format!("/{pattern}").as_bytes(), Origin::Literal);
+        let options = Options { posix, bytes, ..Options::default() };
+        expand(&field, &options).unwrap_or_default().map_or(0, |found| found.len())
+    };
+    assert_eq!((found("?", true, false), found("?", true, true)), (1, 0));
+    assert_eq!((found("??", true, false), found("??", true, true)), (0, 1));
+}

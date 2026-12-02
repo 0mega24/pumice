@@ -54,17 +54,16 @@ impl Item {
     /// its letter when `fold`. `Star` and `Group` are handled by the caller.
     #[inline]
     fn step(&self, text: &[u8], at: usize, (fold, bytes): (bool, bool)) -> Option<usize> {
-        let rest = text.get(at..)?;
-        let &first = rest.first()?;
+        let &first = text.get(at)?;
+        let rest = || text.get(at..).unwrap_or_default();
         let within =
             |ranges: &[(u32, u32)], c| ranges.iter().any(|&(low, high)| low <= c && c <= high);
         match self {
-            Self::Byte(b) => (*b == first || fold && u32::from(*b) == swap_case(u32::from(first)))
-                .then_some(at + 1),
-            Self::Any => Some(at + decode(rest, bytes).1),
+            Self::Byte(b) => (*b == first).then_some(at + 1),
+            Self::Any => Some(at + decode(rest(), bytes).1),
             // The set folds before it is negated.
             Self::Set { negate, ranges, classes } => {
-                let (c, len) = decode(rest, bytes);
+                let (c, len) = decode(rest(), bytes);
                 let found = within(ranges, c) || fold && within(ranges, swap_case(c));
                 ((found || within(classes, c)) != *negate).then_some(at + len)
             }
@@ -235,9 +234,13 @@ impl Pattern {
             || matches!(self.items.first(), Some(Item::Star | Item::Group { kind: b'*', .. }))
     }
 
-    /// The same pattern, matching without case when `fold` is true.
-    pub(crate) const fn folded(mut self, fold: bool) -> Self {
+    /// The same pattern, matching without case when `fold` is true: a letter becomes a set of its
+    /// two cases.
+    pub(crate) fn folded(mut self, fold: bool) -> Self {
         self.fold = fold;
+        if fold {
+            self.items = fold_items(std::mem::take(&mut self.items));
+        }
         self
     }
 
@@ -323,8 +326,7 @@ impl Pattern {
                     star = Some((p, t));
                     continue;
                 }
-                // The hot case: a literal byte of ASCII text.
-                Some(&Item::Byte(b)) if !self.fold => {
+                Some(&Item::Byte(b)) => {
                     if text.get(t) == Some(&b) {
                         p += 1;
                         t += 1;
@@ -394,25 +396,42 @@ pub(crate) fn regex(field: &Field) -> Vec<u8> {
             .get(i + 1..)
             .filter(|_| special && b == b'[')
             .and_then(|rest| parse_set(rest, false));
-        // A set, or a backslash from an expansion and its byte, stay as they are. A `[` after the
-        // backslash still starts a set (bash): its quoted bytes need no backslash.
-        let len = match set {
-            Some((_, used)) => 1 + used,
-            None if special
-                && b == b'\\'
-                && !chars.get(i + 1).is_some_and(|c| quoted(c) || c.0 == b'[') =>
-            {
-                2
-            }
-            None => 1,
-        };
+        // A set stays as it is: its quoted bytes need no backslash, also after a backslash from an
+        // expansion (bash).
+        let used = set.map_or(0, |(_, used)| used);
         if quoted(&(b, special)) {
             out.push(b'\\');
         }
-        out.extend(bytes.iter().skip(i).take(len));
-        i += len;
+        // The byte, then the rest of a set as it is.
+        out.extend(bytes.iter().skip(i).take(1));
+        i += 1;
+        out.extend(bytes.iter().skip(i).take(used));
+        i += used;
     }
     out
+}
+
+/// `items` with each ASCII letter as a set of its two cases.
+fn fold_items(items: Vec<Item>) -> Vec<Item> {
+    let fold = |item| match item {
+        Item::Byte(b) => {
+            let other = swap_case(u32::from(b));
+            // A byte that has no other case stays a byte.
+            if other == u32::from(b) {
+                return Item::Byte(b);
+            }
+            Item::Set {
+                negate: false,
+                ranges: vec![(u32::from(b), u32::from(b)), (other, other)],
+                classes: Vec::new(),
+            }
+        }
+        Item::Group { kind, alternatives } => {
+            Item::Group { kind, alternatives: alternatives.into_iter().map(fold_items).collect() }
+        }
+        other @ (Item::Any | Item::Star | Item::Set { .. }) => other,
+    };
+    items.into_iter().map(fold).collect()
 }
 
 /// `c` with its letter case changed; only ASCII letters change.
@@ -447,20 +466,21 @@ pub(crate) fn decode(text: &[u8], bytes: bool) -> (u32, usize) {
 
 /// How many characters `text` has.
 pub(crate) fn count(text: &[u8], bytes: bool) -> usize {
-    if bytes || text.is_ascii() {
+    if text.is_ascii() {
         return text.len();
     }
-    let (mut at, mut n) = (0, 0);
-    while let Some(rest) = text.get(at..).filter(|rest| !rest.is_empty()) {
+    // Bounded: each step takes at least one byte.
+    let mut at = 0;
+    for n in 0..=text.len() {
+        let Some(rest) = text.get(at..).filter(|rest| !rest.is_empty()) else { return n };
         at += decode(rest, bytes).1;
-        n += 1;
     }
-    n
+    text.len()
 }
 
 /// The offset in `text` of character number `n`, or the end.
 pub(crate) fn offset(text: &[u8], n: usize, bytes: bool) -> usize {
-    if bytes || text.is_ascii() {
+    if text.is_ascii() {
         return n.min(text.len());
     }
     let mut at = 0;
