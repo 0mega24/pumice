@@ -1,0 +1,10 @@
+[book]
+title = "The pumice book"
+authors = ["pumice contributors"]
+language = "en"
+src = "src"
+
+[build]
+# Under target/, so that git ignores it and `make clean` removes it.
+build-dir = "../../target/book"
+create-missing = false
