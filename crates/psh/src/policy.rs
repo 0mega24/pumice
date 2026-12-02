@@ -569,7 +569,7 @@ fn real(path: &Path) -> Option<PathBuf> {
 }
 
 /// Opens the listed `path` one part at a time with no link followed that a user can change, so
-/// that the rule of Landlock is built from the object that was checked (0013): a rename and a new
+/// that the rule of Landlock is built from the object that was checked: a rename and a new
 /// link between the check and the rule change nothing. A link that `root` owns, in a folder that
 /// `root` owns and that no one else can write, is followed: `/bin` is one on many systems. `None`
 /// when a part does not exist.
@@ -682,7 +682,7 @@ impl Profile {
         })
     }
 
-    /// Applies the rules of the Landlock layer (0042). Gives what the kernel has.
+    /// Applies the rules of the Landlock layer. Gives what the kernel has.
     fn restrict(&self, read: &[File], write: &[File]) -> Result<LandlockStatus, RulesetError> {
         // The highest ABI that the crate knows. A kernel leaves out the rights that it lacks.
         let all = AccessFs::from_all(ABI::V10);

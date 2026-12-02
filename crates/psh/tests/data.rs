@@ -208,7 +208,7 @@ fn data_rows() {
         // An empty field alone is not an empty line, which a reader skips.
         (r"echo '[null]' |> from json |> to csv", "value\n\"\"\n", 0, ""),
         (r#"printf 'a,b\n1,"x,y"\n,z\n' |> from csv |> to csv"#, "a,b\n1,\"x,y\"\n,z\n", 0, ""),
-        // The examples of 0048: `where` reads its comparison with no quotes.
+        // `where` reads its comparison with no quotes.
         (
             r"printf 'USER %%CPU %%MEM\na 20 1\nb 5 9\nc 30 3\nd 11 2\n' |> from ssv -m 1 |> where %CPU > 10 |> sort-by %MEM -r |> first 2",
             "{\"USER\":\"c\",\"%CPU\":30,\"%MEM\":3}\n{\"USER\":\"d\",\"%CPU\":11,\"%MEM\":2}\n",
@@ -364,7 +364,7 @@ fn data_rows() {
             0,
             "",
         ),
-        // `sql` (0050): the table `it`, the names of the statement, and the types of the cells.
+        // `sql`: the table `it`, the names of the statement, and the types of the cells.
         (
             r#"printf 'region,total\nEU,10\nUS,5\nEU,2.5\n' >s.csv; open s.csv |> sql "select region, sum(total) as total from it group by 1""#,
             "{\"region\":\"EU\",\"total\":12.5}\n{\"region\":\"US\",\"total\":5}\n",
@@ -442,7 +442,7 @@ fn data_rows() {
         ),
         (r"echo 1 |> from json |> sql", "", 2, "sql: usage: sql statement"),
         (r"echo 1 |> from json |> sql a b", "", 2, "sql: usage: sql statement"),
-        // `to md` (0052): `|` and newlines in cells, numbers right-aligned, no index, nothing cut.
+        // `to md`: `|` and newlines in cells, numbers right-aligned, no index, nothing cut.
         (
             r#"printf '%s' '[{"a":1,"b":"x|y","c":"l1\nl2"}]' |> from json |> to md"#,
             "| a | b    | c        |\n|--:|------|----------|\n| 1 | x\\|y | l1<br>l2 |\n",
@@ -618,7 +618,7 @@ fn data_on_a_terminal() {
              │ \x1b[4m0\x1b[0m │ a │ \x1b[36m12\x1b[0m │\n\
              ╰───┴───┴────╯\n",
         ),
-        // 0052: the options of `psh.table`, one on each row, and none with `NO_COLOR`.
+        // The options of `psh.table`, one on each row, and none with `NO_COLOR`.
         (
             80,
             ONE,
@@ -840,7 +840,7 @@ fn data_on_a_terminal() {
              cat f |> from json |> to csv | cat",
             "value\n\\u{7f}\\u{1b}\nvalue\n\\u{7f}\\u{1b}\nvalue\n\u{7f}\u{1b}\n",
         ),
-        // 0052 T3: a formatter gives the text and the style, only for the terminal; `table` takes
+        // A formatter gives the text and the style, only for the terminal; `table` takes
         // `-i` over the option of `psh.table`; a formatter that fails shows the raw cell, one report.
         (
             80,
@@ -951,7 +951,7 @@ fn data_on_a_terminal() {
              |--------|---:|\n\
              | a<br>b | 12 |\n",
         ),
-        // 0052 T4: a named theme sets options and styles; the keys of the same call come on top.
+        // A named theme sets options and styles; the keys of the same call come on top.
         (
             80,
             ONE,
@@ -991,7 +991,7 @@ fn data_on_a_terminal() {
     }
 }
 
-/// 0052: a wrong option of `psh.table` is an error at its line, and changes nothing.
+/// A wrong option of `psh.table` is an error at its line, and changes nothing.
 #[test]
 fn table_option_errors() {
     for (call, want) in [
@@ -1033,7 +1033,7 @@ fn table_option_errors() {
     }
 }
 
-/// 0051: a data command in Lua. The config, a pipeline, and a text that its output holds.
+/// A data command in Lua. The config, a pipeline, and a text that its output holds.
 #[test]
 fn data_lua_rows() {
     const TOP: &str = "psh.data.command('top', function(rows, args)\n\
@@ -1095,7 +1095,7 @@ fn data_lua_rows() {
     }
 }
 
-/// 0051: a plugin that fails on a built-in name keeps none of its data commands.
+/// A plugin that fails on a built-in name keeps none of its data commands.
 #[test]
 fn a_failed_plugin_keeps_no_data_command() {
     let dir = TempDir::new();
@@ -1115,7 +1115,7 @@ fn a_failed_plugin_keeps_no_data_command() {
     assert_eq!(pty.finish(), 0);
 }
 
-/// 0052 T4: a plugin defines a theme that `table --themes` lists; one that fails after its call leaves none.
+/// A plugin defines a theme that `table --themes` lists; one that fails after its call leaves none.
 #[test]
 fn plugin_themes() {
     for (init, config, want) in [

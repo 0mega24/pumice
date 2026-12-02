@@ -184,7 +184,7 @@ extern "C" fn on_signal(sig: c_int) {
 }
 
 /// The time that a hook of `psh.hook` or a function of `psh.async` has, and that a command of the
-/// prompt waits for the command of `psh.async` (0046).
+/// prompt waits for the command of `psh.async`.
 pub(crate) const HOOK_LIMIT: Duration = Duration::from_secs(1);
 
 /// How long after the signal that asks a process group to end it gets `SIGKILL`: in a hook, and for
@@ -751,7 +751,7 @@ pub(crate) fn wait_pid(pid: i32, block: bool, stops: bool) -> Waited {
 }
 
 /// The standard output of a program under `--max-output`: the shell copies it from a pipe to its
-/// own standard output, up to the cap (0012).
+/// own standard output, up to the cap.
 pub(crate) struct Capped {
     /// The read end; `None` after the end of the output, the cut or a failed write.
     pipe: Option<OwnedFd>,

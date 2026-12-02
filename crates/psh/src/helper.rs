@@ -1,4 +1,4 @@
-//! `psh.spawn`: a helper program with a JSON-lines channel (0010, 0015).
+//! `psh.spawn`: a helper program with a JSON-lines channel.
 
 use std::cell::RefCell;
 use std::fs::File;
@@ -108,7 +108,7 @@ pub(crate) fn start(sh: &mut Shell, argv: &[Vec<u8>]) -> Result<Helper> {
     let path = search(sh, name).ok_or_else(|| Error::runtime(format!("{shown}: not found")))?;
     // The program that is checked is the one that runs, not a name that can change in between.
     let canonical = path.canonicalize().map_err(os)?;
-    // 0015: a plugin download never runs, also through a link or a `PATH` entry in the folder.
+    // A plugin download never runs, also through a link or a `PATH` entry in the folder.
     let plugins =
         sh.xdg_dir(b"XDG_DATA_HOME", ".local/share").map(|dir| dir.join("pumice/plugins"));
     if let Some(Ok(dir)) = plugins.map(|dir| dir.canonicalize())

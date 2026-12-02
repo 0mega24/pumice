@@ -1,4 +1,4 @@
-//! `shopt` for its own options and the names with a fixed value (0008 L2, 0037), and with `-o` for
+//! `shopt` for its own options and the names with a fixed value, and with `-o` for
 //! the options of `set -o`.
 
 use super::{options, write_out};

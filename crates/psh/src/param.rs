@@ -51,7 +51,7 @@ pub(crate) fn is_plain(param: &Parameter) -> bool {
     param.modifier == Modifier::Plain && !param.indirect && param.flags.is_none()
 }
 
-/// True for a form that is off in posix mode (0034).
+/// True for a form that is off in posix mode.
 const fn is_bash(param: &Parameter) -> bool {
     let posix = matches!(param.modifier, Modifier::Plain | Modifier::Length | Modifier::Op { .. });
     !posix || param.indirect || param.subscript.is_some() || param.flags.is_some()

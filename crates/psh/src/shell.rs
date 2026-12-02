@@ -66,7 +66,7 @@ pub(crate) struct Shell {
     /// The numbers that the redirections of the command that expands now change.
     pub(crate) redirect_fds: Vec<RawFd>,
 
-    /// A command that runs now redirects its descriptor 1: its programs are not capped (0012).
+    /// A command that runs now redirects its descriptor 1: its programs are not capped.
     pub(crate) stdout_moved: bool,
 
     /// The data command that runs now.
@@ -85,8 +85,8 @@ pub(crate) struct Shell {
     /// The function calls that run.
     pub(crate) frames: Vec<Frame>,
 
-    /// The name and the file of the script, and of each function call and sourced file that runs
-    /// (0037). It is not [`Self::frames`]: a sourced file is no scope of `local`.
+    /// The name and the file of the script, and of each function call and sourced file that runs.
+    /// It is not [`Self::frames`]: a sourced file is no scope of `local`.
     pub(crate) calls: Vec<Call>,
 
     /// `unset FUNCNAME` ran: it is then a variable like each other one, as in bash.
@@ -166,17 +166,17 @@ pub(crate) struct Shell {
     /// not exit there (XCU 2.8.1). A subshell and a function call keep it.
     pub(crate) errexit_ignored: bool,
 
-    /// The commands of an interactive shell, and the file that holds them (0011).
+    /// The commands of an interactive shell, and the file that holds them.
     pub(crate) history: History,
 
     /// The Lua state, made when `config.lua` or `lua` first needs it. Only an interactive shell and
-    /// its subshells have one (0003).
+    /// its subshells have one.
     pub(crate) lua: Option<mlua::Lua>,
 
     /// The names of the commands that `psh.command` made. The functions stay in the Lua state.
     pub(crate) commands: HashSet<Vec<u8>>,
 
-    /// The names of the data commands that `psh.data.command` made (0051).
+    /// The names of the data commands that `psh.data.command` made.
     #[cfg(feature = "data")]
     pub(crate) data_commands: HashSet<Vec<u8>>,
 
@@ -193,7 +193,7 @@ pub(crate) struct Shell {
     /// The colors of `psh.theme`.
     pub(crate) theme: Theme,
 
-    /// The options of `psh.table` (0052).
+    /// The options of `psh.table`.
     #[cfg(feature = "data")]
     pub(crate) table: data::TableOptions,
 
@@ -457,7 +457,7 @@ impl Shell {
         append: bool,
         mut value: Vec<u8>,
     ) -> Result<(), Refused> {
-        // A value that is computed when read takes no assignment (0037, 0039).
+        // A value that is computed when read takes no assignment.
         if self.call_items(name).is_some() || self.clock(name).is_some() {
             return Ok(());
         }
@@ -578,7 +578,7 @@ impl Shell {
         }
     }
 
-    /// The elements of `FUNCNAME` or `BASH_SOURCE`, which come from the calls that run (0037):
+    /// The elements of `FUNCNAME` or `BASH_SOURCE`, which come from the calls that run:
     /// the last call is element 0. `FUNCNAME` has none outside a function. `None` for another
     /// name.
     pub(crate) fn call_items(&self, name: &[u8]) -> Option<impl Iterator<Item = &[u8]>> {
@@ -597,7 +597,7 @@ impl Shell {
             .then(|| calls.map(move |(_, (caller, file))| if files { &**file } else { &**caller }))
     }
 
-    /// The value of `EPOCHSECONDS` or `EPOCHREALTIME`, from the clock (0039). `None` for another
+    /// The value of `EPOCHSECONDS` or `EPOCHREALTIME`, from the clock. `None` for another
     /// name.
     pub(crate) fn clock(&self, name: &[u8]) -> Option<Vec<u8>> {
         let real = match name {
@@ -628,7 +628,7 @@ impl Shell {
 
     /// Makes the variable `name` local to the function that runs, if one does: not set, and exported
     /// when the hidden one is. A local of a variable that an assignment before the command set keeps
-    /// its value and export (0038).
+    /// its value and export.
     pub(crate) fn make_local(&mut self, name: &[u8]) -> Result<(), Refused> {
         // A read-only local of a caller is hidden by this function's own local, as in bash.
         let caller_local =
@@ -812,20 +812,20 @@ pub(crate) struct Options {
     pub(crate) pushdsilent: bool,     // PUSHD_SILENT of zsh: `pushd` and `popd` write nothing
     pub(crate) pushdminus: bool,      // PUSHD_MINUS of zsh: `-N` counts from the left
     pub(crate) pushdtohome: bool,     // PUSHD_TO_HOME of zsh: `pushd` alone goes to `HOME`
-    pub(crate) login: bool,           // argv[0] starts with `-`: reads `~/.profile` (0003)
-    pub(crate) pure: bool,            // --pure: reads no startup file (0003)
-    pub(crate) posix: bool, // --posix, `-o posix`, argv0 `sh`: no L2, L3 or `|>` (0008, 0034)
+    pub(crate) login: bool,           // argv[0] starts with `-`: reads `~/.profile`
+    pub(crate) pure: bool,            // --pure: reads no startup file
+    pub(crate) posix: bool, // --posix, `-o posix`, argv0 `sh`: no L2, L3 or `|>`
     pub(crate) nullglob: bool, // shopt: a pattern with no match expands to nothing
     pub(crate) dotglob: bool, // shopt: patterns also match names that start with `.`
     pub(crate) nocaseglob: bool, // shopt: pattern components match without case
-    pub(crate) extglob: bool, // shopt: patterns have groups such as `@(a|b)` (0036)
+    pub(crate) extglob: bool, // shopt: patterns have groups such as `@(a|b)`
     pub(crate) globstar: bool, // shopt: a last `**` matches all names below
     pub(crate) failglob: bool, // shopt: a glob with no match is an error
     pub(crate) nocasematch: bool, // shopt: `case` and `[[` match without case
     pub(crate) lastpipe: bool, // shopt: the last command of a pipeline runs in the shell
     pub(crate) guard: bool, // -o guard: refuses a few destructive commands
     pub(crate) restricted: bool, // -r: restricted mode, which only the start turns on
-    pub(crate) bytes: bool, // the locale is C or POSIX: a character is a byte (0023)
+    pub(crate) bytes: bool, // the locale is C or POSIX: a character is a byte
 }
 
 /// One option of `set` (XCU 2.14).
@@ -930,7 +930,7 @@ impl Options {
         found.and_then(|opt| opt.flag).is_some_and(|flag| *flag(&mut self))
     }
 
-    /// True when a pattern can have groups. Posix mode turns them off (0036).
+    /// True when a pattern can have groups. Posix mode turns them off.
     pub(crate) const fn extended(&self) -> bool {
         self.extglob && !self.posix
     }
@@ -998,7 +998,7 @@ pub(crate) enum Flow {
     /// built-in or the shell is interactive (XCU 2.8.1).
     Error(u8),
 
-    /// An expansion, assignment or syntax error, also in the text of `eval` or `.` (0031): a
+    /// An expansion, assignment or syntax error, also in the text of `eval` or `.`: a
     /// non-interactive shell exits with this status, also under `command`, which removes only the
     /// special built-in properties (XCU 2.8.1). An interactive shell reads the next command.
     Fatal(u8),
@@ -1024,7 +1024,7 @@ pub(crate) const fn child_status(result: Exec) -> u8 {
     }
 }
 
-/// Set by `--json-errors`: the errors of the shell are JSON lines (0012). A global, because
+/// Set by `--json-errors`: the errors of the shell are JSON lines. A global, because
 /// [`report`] has no shell.
 static JSON_ERRORS: AtomicBool = AtomicBool::new(false);
 
@@ -1066,7 +1066,7 @@ pub(crate) fn position(src: &str, offset: usize) -> (usize, usize) {
     (before.matches('\n').count() + 1, before.len() - start + 1)
 }
 
-/// With `--json-errors`, the error line (0012) of `message`, with its newline. A column or a status
+/// With `--json-errors`, the error line of `message`, with its newline. A column or a status
 /// of 0 is not known.
 pub(crate) fn json_line(
     kind: &str,
@@ -1081,7 +1081,7 @@ pub(crate) fn json_line(
     JSON_ERRORS.load(Ordering::Relaxed).then(|| format!("{error}\n"))
 }
 
-/// With `--json-errors`, writes one error line (0012) and gives true.
+/// With `--json-errors`, writes one error line and gives true.
 pub(crate) fn json_error(
     kind: &str,
     at: (usize, usize),
@@ -1094,12 +1094,12 @@ pub(crate) fn json_error(
     line.inspect(|line| drop(io::stderr().write_all(line.as_bytes()))).is_some()
 }
 
-/// The error of the run, or of a command, that `--timeout` or `--cmd-timeout` ended (0012).
+/// The error of the run, or of a command, that `--timeout` or `--cmd-timeout` ended.
 pub(crate) fn report_timeout(at: (usize, usize), command: &str) {
     report_limit("timeout", at, command, 124, "timeout");
 }
 
-/// The error of a limit (0012): a JSON line of the kind `kind`, or the message.
+/// The error of a limit: a JSON line of the kind `kind`, or the message.
 pub(crate) fn report_limit(
     kind: &str,
     at: (usize, usize),

@@ -1,4 +1,4 @@
-# `$(<file)` reads the file, with no fork (0035). Only a lone redirection is this form. The output is that of bash.
+# `$(<file)` reads the file, with no fork. Only a lone redirection is this form. The output is that of bash.
 cd "$TMP" || exit 1
 printf 'one\ntwo\n\n\n' >f
 x=$(<f); echo "[$x]"

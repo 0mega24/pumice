@@ -55,7 +55,7 @@ impl Parser<'_> {
         self.enter()?;
         let outer = self.enter_substitution();
         // The shell reads the text again when it runs the substitution, with the aliases of that
-        // time (0026), so the lookup of the outer text is not used inside.
+        // time, so the lookup of the outer text is not used inside.
         let lookup = self.alias.take();
         let program = self.nested_program();
         self.alias = lookup;

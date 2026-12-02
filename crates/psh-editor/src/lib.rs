@@ -1,4 +1,4 @@
-//! The line editor of the interactive shell (0009). It reads keys from standard input, which must
+//! The line editor of the interactive shell. It reads keys from standard input, which must
 //! be a terminal, and draws on standard error, where the prompt goes (XCU 2.5.3).
 
 mod keymap;

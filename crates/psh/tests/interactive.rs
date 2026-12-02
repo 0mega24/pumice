@@ -1126,9 +1126,9 @@ const PROMPT_COMMAND_ROWS: &[Row] = &[
     ),
 ];
 
-/// The rows of completion (0010): the text of `config.lua`, then as in `Row`.
+/// The rows of completion: the text of `config.lua`, then as in `Row`.
 const COMPLETION_ROWS: &[Row] = &[
-    // bash-completion 2.16, unmodified, completes through its loader (0019).
+    // bash-completion 2.16, unmodified, completes through its loader.
     (
         "psh.run([[BASH_COMPLETION_COMPAT_DIR=$PUMICE_BASH_COMPLETION/bash_completion.d\n\
          unset BASH_COMPLETION_USER_DIR BASH_COMPLETION_USER_FILE\n\
@@ -1576,7 +1576,7 @@ fn git_checkout_completes_the_branches() {
     )]);
 }
 
-/// The completion of nvm v0.40.1, unmodified, with a fake `nvm` (0019).
+/// The completion of nvm v0.40.1, unmodified, with a fake `nvm`.
 #[test]
 fn nvm_completes_its_commands_versions_and_aliases() {
     if std::env::var_os("PUMICE_NVM").is_none() {
@@ -1792,7 +1792,7 @@ const STOPPED: &[(&str, &str)] = &[
     ("", "r.\r\n"),
 ];
 
-/// The rows of `psh.async` and of the time limit of hooks (0046).
+/// The rows of `psh.async` and of the time limit of hooks.
 const ASYNC_ROWS: &[Row] = &[
     // The prompt comes at once; the function runs later, with no key.
     (
@@ -1874,7 +1874,7 @@ const ASYNC_ROWS: &[Row] = &[
 const GONE: (&str, &str) =
     ("x=$(cat p); until ! kill -s 0 $x; do :; done 2>/dev/null; echo $((1+1))gone\r", "2gone");
 
-/// The rows of the time limit of hooks (0046); each takes 1 s or more.
+/// The rows of the time limit of hooks; each takes 1 s or more.
 const LIMIT_ROWS: &[Row] = &[
     // The limit stops Lua code, and shell code and programs of `psh.run`. A trap of INT does not run.
     (stuck!("", "while true do end"), STOPPED, 0),
@@ -2536,7 +2536,7 @@ fn spawn_rows() {
     }
 }
 
-/// Fake programs of the integrations (0016): each logs its arguments in `$HOME/<name>.log`.
+/// Fake programs of the integrations: each logs its arguments in `$HOME/<name>.log`.
 fn integration_dir(config: &str) -> TempDir {
     let dir = TempDir::new();
     fs::create_dir_all(dir.0.join("zdir")).expect("folder");
@@ -2891,7 +2891,7 @@ fn run_lua_row((config, steps, want_status): Row, envs: &[(&str, &str)]) {
     assert_eq!(pty.finish(), want_status, "status of {config:?} {steps:?}");
 }
 
-/// 0003: only an interactive shell loads `config.lua`, after `~/.profile` and before the rest.
+/// Only an interactive shell loads `config.lua`, after `~/.profile` and before the rest.
 #[test]
 fn config_lua_loads_only_in_an_interactive_shell() {
     let dir = TempDir::new();
@@ -3237,7 +3237,7 @@ fn wakeups(pty: &Pty) -> u64 {
     line.expect("a switches line").trim().parse().expect("a number")
 }
 
-/// 0009: the editor waits on one `poll` for keys and signals, so an idle prompt never wakes up.
+/// The editor waits on one `poll` for keys and signals, so an idle prompt never wakes up.
 #[test]
 fn an_idle_prompt_does_not_wake_up() {
     let dir = TempDir::new();
@@ -3250,7 +3250,7 @@ fn an_idle_prompt_does_not_wake_up() {
     pty.finish();
 }
 
-/// 0009: OSC 133 marks the prompt (A), where the input starts (B), the output (C) and its end with
+/// OSC 133 marks the prompt (A), where the input starts (B), the output (C) and its end with
 /// the status (D); OSC 7 gives the folder, percent-encoded, at each prompt. A `dumb` terminal gets
 /// none of them.
 #[test]
@@ -3279,7 +3279,7 @@ fn the_terminal_gets_semantic_marks_and_the_folder() {
     dumb.finish();
 }
 
-/// 0017: the time from the start of psh to its first prompt, the median of 21 starts, with a
+/// The time from the start of psh to its first prompt, the median of 21 starts, with a
 /// `config.lua` of 50 lines: 20 variables, 25 aliases and 5 runs of shell code with no fork. It is a
 /// timing, so `make test` skips it; `make bench` runs it in release.
 #[test]

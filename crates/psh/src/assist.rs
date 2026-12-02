@@ -73,7 +73,7 @@ impl<'a> Assist<'a> {
             .or_insert_with_key(|name| is_command(self.sh, name))
     }
 
-    /// What can replace `value`, the word after `words`: what the spec of their command has (0010),
+    /// What can replace `value`, the word after `words`: what the spec of their command has,
     /// and files unless it excludes them. A command with no such spec can have one of `complete`:
     /// `line` is its text. Also whether they can be sorted.
     fn arguments(
@@ -750,7 +750,7 @@ pub(crate) fn files(word: &[u8]) -> Vec<Vec<u8>> {
 mod tests {
     use super::*;
 
-    /// 0017: the colors of a buffer of 1,000 characters take less than 16 ms with the editor's
+    /// The colors of a buffer of 1,000 characters take less than 16 ms with the editor's
     /// redraw; the lookups of names are cached, so each key press parses the line again.
     #[test]
     fn highlighting_a_long_buffer_stays_within_the_budget() {
@@ -775,7 +775,7 @@ mod tests {
         use Style::{Comment, Keyword as K, String as S, Variable as V};
 
         let mut sh = Shell::default();
-        // 0051: a name that `psh.data.command` made, after `|>` only.
+        // A name that `psh.data.command` made, after `|>` only.
         sh.data_commands.insert(b"tally".to_vec());
         for (posix, line, want) in [
             (

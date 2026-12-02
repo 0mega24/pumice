@@ -10,7 +10,7 @@ use crate::sys;
 
 /// `read [-r] [-d delim] [-a array] var...`: reads a line from standard input, up to `delim` (the
 /// first byte of it, newline by default), and splits it into the variables, or with `-a` (not in
-/// posix mode, 0035) into the elements of `array`. Gives 1 when the input ends before the
+/// posix mode) into the elements of `array`. Gives 1 when the input ends before the
 /// delimiter; the variables are set anyway.
 pub(super) fn read(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     let (mut raw, mut delim, mut names) = (false, b'\n', args);

@@ -1,4 +1,4 @@
-# Float numbers in arithmetic (0039): the literals and the text of a result.
+# Float numbers in arithmetic: the literals and the text of a result.
 echo $((1.5)) $((1.)) $((.5)) $((2e3)) $((2E3)) $((1.5e-3)) $((1.5e+3)) $((1.e3)) $((010.5)) $((08e1))
 echo $((2.5)) $((3.)) $((1./3)) $((0.1+0.2)) $((100.0)) $((1e15)) $((1e16)) $((1e17)) $((1e20)) $((1e-7))
 echo $((100000000000000000000.0)) $((123456789012345678.0)) $((-2.5e-10)) $((4.9e-324)) $((-0.)) $((-0.0))

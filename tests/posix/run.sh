@@ -22,7 +22,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/psh-posix.XXXXXX") || exit 2
 trap 'chmod -R u+rwx "$work" 2>/dev/null; rm -rf "$work"' EXIT
 trap 'exit 130' INT TERM
 
-# Script mode reads ~/.pshrc (0003): the cases must not read the real one.
+# Script mode reads ~/.pshrc: the cases must not read the real one.
 mkdir "$work/home"
 HOME=$work/home
 export HOME
@@ -54,10 +54,10 @@ report_counts() {
     printf '%s %s\n' "$1" "$2"
 }
 
-# Yash cases that need job control, though they start the shell with no -i or -m: M2 (0020).
+# Yash cases that need job control, though they start the shell with no -i or -m: M2.
 yash_m2=" builtins-p.tst:344 "
 
-# Yash files whose cases all start the shell with -i or -m: M2 (0020). They run only when the suites
+# Yash files whose cases all start the shell with -i or -m: M2. They run only when the suites
 # hold "m2"; the slowest take minutes.
 yash_m2_files="
     job-p sigstop3-p sigstop7-p sigcont3-p
@@ -91,8 +91,8 @@ run_yash() {
     # name of the symlink, so tests that run the shell as "sh" still do.
     sed 's|^\([[:space:]]*\)exec "\$testee" "\$@"$|\1exec '"$work"'/limit '"$limit"' "$testee" "$@"|' "$ydir/run-test.sh" > "$ydir/run-test.limited"
     mv "$ydir/run-test.limited" "$ydir/run-test.sh"
-    # A case that starts the shell with -i or -m (an option word that holds i or m) counts for M2
-    # (0020); its title gets the prefix "[m2] ", which the counting below reads.
+    # A case that starts the shell with -i or -m (an option word that holds i or m) counts for M2;
+    # its title gets the prefix "[m2] ", which the counting below reads.
     sed '/^    test_case_name=/{n;s/$/\n    for arg; do case $arg in -[im]*|-[a-z]*[im]*) test_case_name="[m2] $test_case_name"; break ;; esac; done/;}' "$ydir/run-test.sh" > "$ydir/run-test.tagged"
     mv "$ydir/run-test.tagged" "$ydir/run-test.sh"
     chmod u+x "$ydir/run-test.sh"
@@ -120,7 +120,7 @@ run_yash() {
         awk -v cases=" $cases" -v f="$name.tst" '{ if (match($0, / [^ ]+\.tst:[0-9]+:/)) { at = substr($0, RSTART + 1, RLENGTH - 2); sub(/^.*:/, "", at); if (index(cases, " " at " ")) next } print }' "$trs" > "$trs.kept"
         # A case that yash itself reports as SKIPPED needs a yash-only feature: it counts nowhere.
         # A case marked as a known failure of yash (-f) that passes is a pass: its text is the
-        # POSIX behavior (0020).
+        # POSIX behavior.
         grep '^%%% ERROR\[' "$trs.kept" | grep -v PASSED_UNEXPECTEDLY | sed 's/^%%% /fail: yash /' >&2
         set -- $(awk -v m2cases="$yash_m2" '/^%%% (OK\[|ERROR\[)/ {
                 m = ($0 ~ /: \[m2\] /)
@@ -133,7 +133,7 @@ run_yash() {
     printf '%s %s %s %s\n' "$p1" "$t1" "$p2" "$t2"
 }
 
-# Smoosh target tests that need job control or an interactive shell: they count for M2 (0020).
+# Smoosh target tests that need job control or an interactive shell: they count for M2.
 smoosh_m2=" builtin.jobs builtin.kill.jobs builtin.readonly.assign.interactive sh.monitor.bg sh.monitor.fg "
 
 run_smoosh() {
@@ -252,5 +252,5 @@ case " $suites " in *" compat "*) line compat "$cp" "$ct" ;; esac
 case " $suites " in *" l2 "*) echo "$l2rates" | while read -r slice p t; do line "l2-$slice" "$p" "$t"; done ;; esac
 line total $((y1p + y2p + sp + op)) $((y1t + y2t + st + ot))
 
-# The M1 exit check (0020): yash-m1, the smoosh target and own at 100%.
+# The M1 exit check: yash-m1, the smoosh target and own at 100%.
 [ "$y1p" -eq "$y1t" ] && [ "$rp" -eq "$rt" ] && [ "$op" -eq "$ot" ] && [ "$l3p" -eq "$l3t" ] && [ "$cp" -eq "$ct" ]

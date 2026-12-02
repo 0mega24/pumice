@@ -402,7 +402,7 @@ fn failure(id: &Value, error: &str) -> Value {
     json!({"error": error, "id": id, "ok": false})
 }
 
-/// `psh --ctl`: sends one request to the shells of the user (0044). Gives the exit status.
+/// `psh --ctl`: sends one request to the shells of the user. Gives the exit status.
 pub(crate) fn ctl(args: &[OsString]) -> u8 {
     let words: Option<Vec<&str>> = args.iter().map(|arg| arg.to_str()).collect();
     let words = words.unwrap_or_default();

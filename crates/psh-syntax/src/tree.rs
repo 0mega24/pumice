@@ -258,7 +258,7 @@ pub enum CaseTerminator {
     /// `;&`: also run the body of the next item.
     FallThrough,
 
-    /// `;;&` of bash: also test the patterns of the next items (0037).
+    /// `;;&` of bash: also test the patterns of the next items.
     Continue,
 }
 
@@ -342,7 +342,7 @@ pub enum RedirectOp {
     /// `>&`
     DupOutput,
 
-    /// `&>`: standard output and standard error to the file (0035).
+    /// `&>`: standard output and standard error to the file.
     Both,
 
     /// `&>>`

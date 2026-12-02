@@ -118,7 +118,7 @@ const LIMITS: [(u8, &str, Resource, u64); 12] = [
     (b'r', "rtprio", Resource::RLIMIT_RTPRIO, 1),
 ];
 
-/// The resources and numbers of `--rlimit cpu=N,as=N,nofile=N` (0012): bytes for `as`, else the
+/// The resources and numbers of `--rlimit cpu=N,as=N,nofile=N`: bytes for `as`, else the
 /// unit of the resource.
 pub(crate) fn rlimits(text: &str) -> Option<Vec<(Resource, u64)>> {
     let one = |item: &str| {

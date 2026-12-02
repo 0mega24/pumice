@@ -1,4 +1,4 @@
-# The float conversions of `printf`, as bash and zsh give them (0039).
+# The float conversions of `printf`, as bash and zsh give them.
 for f in %f %F %e %E %g %G; do
     printf "[$f]" 0 2.5 -2.5 100000 1000000 1e-4 1e-5 123456789 0.000123456 -0.0 9.999999; echo
 done

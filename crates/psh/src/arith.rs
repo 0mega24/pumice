@@ -114,7 +114,7 @@ const NO_OPERAND: &str = "syntax error: operand expected";
 
 pub(crate) type Num<T = Number> = Result<T, &'static str>;
 
-/// An integer, or outside posix mode a float, as in zsh (0039).
+/// An integer, or outside posix mode a float, as in zsh.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Number {
     Int(i64),

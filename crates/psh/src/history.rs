@@ -1,4 +1,4 @@
-//! The history file that the interactive shells share (0011).
+//! The history file that the interactive shells share.
 
 use std::collections::HashSet;
 use std::ffi::OsStr;

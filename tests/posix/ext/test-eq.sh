@@ -1,4 +1,4 @@
-# In the default mode `==` is `=` in `test` and `[` (0035). The output is that of bash.
+# In the default mode `==` is `=` in `test` and `[`. The output is that of bash.
 test a == a; echo $?
 test a == b; echo $?
 [ a == a ]; echo $?

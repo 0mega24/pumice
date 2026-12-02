@@ -1,5 +1,5 @@
 #!/bin/sh
-# The measures of 0017. Run from the repo root in the dev shell, after `cargo build --release`.
+# The startup and line measures. Run from the repo root in the dev shell, after `cargo build --release`.
 #   bench/bench.sh run    hyperfine runs psh next to dash, bash and zsh and writes target/bench/*.json
 #                         and summary.json, and the redraw test runs in release; prints a table.
 #   bench/bench.sh check  fails when prompt_ms, first_prompt_ms, first_prompt_heavy_ms or redraw_ms of
@@ -28,7 +28,7 @@ run() {
     }
     hf start -n dash 'dash -c true' -n bash 'bash -c true' -n zsh 'zsh -c true' -n psh "$psh -c true"
     hf lines -n dash "dash $work/lines.sh" -n bash "bash $work/lines.sh" -n psh "$psh $work/lines.sh"
-    # The tests of 0017 print their time, like `98.5µs` or `12.3ms`; this turns it into ms.
+    # The tests print their time, like `98.5µs` or `12.3ms`; this turns it into ms.
     ms() {
         awk -v label="$1" 'index($0, label) { v = $NF; gsub(/[^0-9.a-zµ]/, "", v); u = v; sub(/^[0-9.]+/, "", u)
             sub(/[a-zµ]+$/, "", v); print v * (u == "ns" ? 1e-6 : u == "ms" ? 1 : u == "s" ? 1000 : 1e-3) }'

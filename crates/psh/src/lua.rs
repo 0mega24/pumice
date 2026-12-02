@@ -1,4 +1,4 @@
-//! The Lua state of an interactive shell: `config.lua`, the `lua` built-in and the table `psh` (0010).
+//! The Lua state of an interactive shell: `config.lua`, the `lua` built-in and the table `psh`.
 
 use std::cell::{Cell, RefCell};
 use std::io::{self, Write};
@@ -46,7 +46,7 @@ const PLUGIN: &[u8] = compiled!("plugin");
 /// Loads the plugins and integrations, loaded at the first one.
 const LOADER: &[u8] = compiled!("loader");
 
-/// The integrations of `psh.use` (0016): the name, which is also the program (not for `command-not-found`), and the code.
+/// The integrations of `psh.use`: the name, which is also the program (not for `command-not-found`), and the code.
 const INTEGRATIONS: [(&str, &[u8]); 8] = [
     ("atuin", compiled!("atuin")),
     ("carapace", compiled!("carapace")),
@@ -146,7 +146,7 @@ pub(crate) fn command(sh: &mut Shell, name: &[u8], args: &[Vec<u8>]) -> Exec {
     })
 }
 
-/// Runs the function of the data command `name` of `psh.data.command` (0051) on `rows` and the operands
+/// Runs the function of the data command `name` of `psh.data.command` on `rows` and the operands
 /// `args`. Gives the rows it returns, or the message of its error.
 #[cfg(feature = "data")]
 pub(crate) fn data(
@@ -171,7 +171,7 @@ pub(crate) fn data(
     }
 }
 
-/// The cells that the formatters of `psh.table.format` (0052) give for the rows of `value`: a list of
+/// The cells that the formatters of `psh.table.format` give for the rows of `value`: a list of
 /// `[row, column, text, style]` with the row from 1, and the first problem. Null when no formatter is set.
 #[cfg(feature = "data")]
 pub(crate) fn format_cells(
@@ -283,8 +283,8 @@ fn attempt<T>(
     }))
 }
 
-/// The text of the diagnostic `text` as the shell writes it: with `--json-errors` its JSON line
-/// (0012), which has no `psh: ` and no newline of its own in the message.
+/// The text of the diagnostic `text` as the shell writes it: with `--json-errors` its JSON line,
+/// which has no `psh: ` and no newline of its own in the message.
 pub(crate) fn diagnostic(text: &str) -> String {
     let message = text.strip_prefix("psh: ").unwrap_or(text);
     json_line("exec", (0, 0), "", 0, message).unwrap_or_else(|| format!("{text}\n"))
@@ -449,7 +449,7 @@ fn state(sh: &mut Shell) -> Result<Lua> {
     Ok(lua)
 }
 
-/// `host.limited(fn, ...)`: `pcall` with the time limit of a hook (0046), or nil when the time was
+/// `host.limited(fn, ...)`: `pcall` with the time limit of a hook, or nil when the time was
 /// over. No Lua code runs between the end of `fn` and the end of the limit: it would be stopped.
 fn limit(lua: &Lua, host: &Table) -> Result<()> {
     let pcall: Function = lua.globals().get("pcall")?;
@@ -552,7 +552,7 @@ fn call(
             drop(sh.aliases.insert(name, value));
             Ok(MultiValue::new())
         }
-        // `PS1` is marked, so that setting it later takes the prompt back (0003).
+        // `PS1` is marked, so that setting it later takes the prompt back.
         "prompt" => {
             sh.prompt.changed = true;
             sh.vars.entry(b"PS1".to_vec()).or_default().lua = true;
@@ -641,7 +641,7 @@ fn call(
     }
 }
 
-/// Adds the data command `name` (0051), unless psh has one of that name. With `only_check` it adds
+/// Adds the data command `name`, unless psh has one of that name. With `only_check` it adds
 /// nothing.
 #[cfg(feature = "data")]
 fn data_command(sh: &mut Shell, name: &[u8], only_check: bool) -> Result<MultiValue> {
@@ -829,7 +829,7 @@ fn set_variable(
     Ok(MultiValue::new())
 }
 
-/// `psh.opt` (0011). The size is `HISTSIZE`, so that a shell startup file can override it.
+/// `psh.opt`. The size is `HISTSIZE`, so that a shell startup file can override it.
 fn set_option(sh: &mut Shell, lua: &Lua, name: &[u8], value: Value) -> Result<MultiValue> {
     if name == b"history_size" {
         let size = usize::from_lua(value, lua)?.into_lua(lua)?;
@@ -878,7 +878,7 @@ fn apply_styles(colors: &mut Theme, theme: &Table) -> Result<()> {
     Ok(())
 }
 
-/// `psh.table` (0052). With no `value` it sets the options in `key`. For `psh.table.theme`, `false` only checks
+/// `psh.table`. With no `value` it sets the options in `key`. For `psh.table.theme`, `false` only checks
 /// them, and a name keeps them as a theme.
 #[cfg(feature = "data")]
 fn set_table_op(sh: &mut Shell, lua: &Lua, key: Value, name: Value) -> Result<MultiValue> {
@@ -907,7 +907,7 @@ fn table_styles(colors: &mut Theme, value: &Value) -> Result<()> {
     apply_styles(colors, styles)
 }
 
-/// `psh.table` (0052): changes the options that it names, and `styles`, the table styles of a theme.
+/// `psh.table`: changes the options that it names, and `styles`, the table styles of a theme.
 /// A wrong one changes none.
 #[cfg(feature = "data")]
 fn set_table(sh: &mut Shell, options: &Table) -> Result<MultiValue> {

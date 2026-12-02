@@ -477,7 +477,7 @@ fn eval(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     }
 }
 
-/// `lua chunk`: runs the Lua chunk in the state of `config.lua` (0010).
+/// `lua chunk`: runs the Lua chunk in the state of `config.lua`.
 fn lua(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     let message = match args {
         _ if sh.options.restricted => "off in restricted mode",

@@ -107,7 +107,7 @@ fn invocation() {
     assert!(stderr(&tty).contains("can not be interactive"), "{}", stderr(&tty));
 }
 
-/// Run as `sh`, psh is in POSIX mode (0034); with any other name it is not.
+/// Run as `sh`, psh is in POSIX mode; with any other name it is not.
 #[test]
 fn argv0_sh_turns_posix_on() {
     for (name, want) in
@@ -183,7 +183,7 @@ fn startup_variables() {
 }
 
 /// Rows: flags, script, stdout, status, a text of the one line of standard error (empty: none) and
-/// the lines of the trace file `t` (0012) as `status cwd argv`, two spaces apart; `.` is the
+/// the lines of the trace file `t` as `status cwd argv`, two spaces apart; `.` is the
 /// scratch folder.
 #[test]
 fn trace_lines() {
@@ -353,7 +353,7 @@ fn a_script_named_history_gets_its_operands() {
 
 type Line = (&'static str, u32, u32, &'static str, u8, &'static str);
 
-/// Rows: flags, script, status, and (kind, line, col, command, status, message) of each line (0012).
+/// Rows: flags, script, status, and (kind, line, col, command, status, message) of each line.
 #[test]
 fn json_error_lines() {
     const A: &str = "--agent";
@@ -405,7 +405,7 @@ fn json_error_lines() {
     }
 }
 
-/// With `--json-errors`, the Lua errors of `config.lua` and of a hook are JSON lines (0012), with a
+/// With `--json-errors`, the Lua errors of `config.lua` and of a hook are JSON lines, with a
 /// newline of the message inside the string. `io.stderr:write` of the user stays as written.
 #[test]
 fn lua_errors_are_json_lines() {
@@ -727,7 +727,7 @@ fn footgun_guard() {
     assert_eq!(pty.finish(), 0, "status of the interactive shell");
 }
 
-/// 0012: the error of the render of an async segment, which comes after the first prompt, is a
+/// The error of the render of an async segment, which comes after the first prompt, is a
 /// JSON line too.
 #[test]
 fn async_render_errors_are_json_lines() {

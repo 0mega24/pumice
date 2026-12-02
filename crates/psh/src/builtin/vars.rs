@@ -262,7 +262,7 @@ pub(super) fn unset(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
             && called
             && let Some((at, frame)) = local
         {
-            // A local of a caller goes away, and the variable that it hid is seen again (0038).
+            // A local of a caller goes away, and the variable that it hid is seen again.
             let (key, hidden) = frame.vars.remove(at);
             if key == b"OPTIND" {
                 sh.getopts = frame.getopts.take().unwrap_or(sh.getopts);

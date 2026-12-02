@@ -106,7 +106,7 @@ impl Read for Output<'_> {
     }
 }
 
-/// The file of `$(<file)` (0035): a program that is one `<word` and nothing else. POSIX leaves
+/// The file of `$(<file)`: a program that is one `<word` and nothing else. POSIX leaves
 /// such a command unspecified.
 fn lone_input(program: &Program) -> Option<&Word> {
     let [list] = program.commands.as_slice() else { return None };

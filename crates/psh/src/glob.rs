@@ -1,4 +1,4 @@
-//! Pathname expansion (XCU 2.6.6), with `**/` and the qualifiers of zsh (0008 L3).
+//! Pathname expansion (XCU 2.6.6), with `**/` and the qualifiers of zsh.
 
 use std::ffi::OsStr;
 use std::fs::Metadata;
@@ -134,7 +134,7 @@ fn split_qualifiers<'a>(
 /// matches and the pattern stays as it is; an empty list when nothing matches and `nullglob` or
 /// `N` is on. An error for a qualifier that is not supported.
 pub(crate) fn expand(pattern: &Field, options: &Options) -> Result<Option<Vec<Field>>, String> {
-    // The glob options have no effect in posix mode (0034), also when it came after them.
+    // The glob options have no effect in posix mode, also when it came after them.
     let posix = Options { posix: true, bytes: options.bytes, ..Options::default() };
     let options = if options.posix { &posix } else { options };
     let (bytes, origin) = pattern.parts();

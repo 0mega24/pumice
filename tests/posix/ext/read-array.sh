@@ -1,4 +1,4 @@
-# `read -a name` splits into an array that it empties first (0035). The output is that of bash.
+# `read -a name` splits into an array that it empties first. The output is that of bash.
 echo 'a b  c' | { read -a arr; echo "${#arr[@]} ${arr[0]}|${arr[2]}"; }
 arr=(x y z w); echo 'p q' | { read -a arr; echo "${#arr[@]}"; }
 echo 'a,b,c' | { IFS=, read -a arr; echo "${#arr[@]} ${arr[2]}"; }
