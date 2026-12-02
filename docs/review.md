@@ -16,8 +16,10 @@ How a change gets to `main`, and what a review checks. AGENTS.md points here.
    merging `main` into the branch; a fix to an earlier commit is `git commit --fixup=<sha>`; then
    `GIT_SEQUENCE_EDITOR=: git rebase -i --autosquash origin/main` folds the fixups, and each commit is one logical
    step that builds. Push with `git push --force-with-lease`; CI on that head is the merge check.
-7. Merge with a merge commit: `gh pr merge <n> --merge --delete-branch --subject "<type(scope): topic summary>"
-   --body "<3 to 10 lines: what changed and why>"`. `git revert -m 1 <merge>` removes the whole topic.
+7. Merge with a merge commit: `gh pr merge <n> --merge --subject "<type(scope): topic summary>"
+   --body "<3 to 10 lines: what changed and why>"`. `git revert -m 1 <merge>` removes the whole topic. The branch
+   `origin/<topic>` stays on GitHub as history; after the merge, only the local `tdm` spaces are deleted
+   (`tdm delete -d <topic>` on each machine).
 8. The log lines (docs/progress.md, docs/model-routing.md) are a commit on the branch before the merge, so that
    `main` changes only through merges of PRs.
 9. Before the merge, the docs that a user reads match the change: README ("Works today" and its demos, "Status"),
