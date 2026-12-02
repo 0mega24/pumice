@@ -471,33 +471,76 @@ fn fallback(options: &Names, word: &[u8], empty: bool) -> Vec<Vec<u8>> {
     found
 }
 
-/// The first of the 256 code points that stand for a byte that is not UTF-8, in the last plane of
-/// private use. The parser takes text only.
-const SHIELD: u32 = 0x10_ff00;
+/// The parser takes text only. A byte that is not UTF-8 goes in as `SHIELD` followed by the code
+/// point `BYTES + byte`, and a real `SHIELD` as two of them, so nothing in the text is taken for a
+/// byte by mistake.
+const SHIELD: char = '\u{10ffff}';
 
-/// `text` as a string: each byte that is not UTF-8 becomes a code point of [`SHIELD`].
+/// The first of the 256 code points that stand for the bytes.
+const BYTES: u32 = 0x10_fe00;
+
+/// `text` as a string, with the bytes that are not UTF-8 shielded.
 fn shield(text: &[u8]) -> String {
     let mut out = String::new();
     for chunk in text.utf8_chunks() {
-        out.push_str(chunk.valid());
-        out.extend(chunk.invalid().iter().filter_map(|&b| char::from_u32(SHIELD + u32::from(b))));
+        for c in chunk.valid().chars() {
+            out.push(c);
+            if c == SHIELD {
+                out.push(c);
+            }
+        }
+        for &b in chunk.invalid() {
+            out.extend([SHIELD, char::from_u32(BYTES + u32::from(b)).unwrap_or(SHIELD)]);
+        }
     }
     out
 }
 
-/// The bytes of `text`, with each code point of [`SHIELD`] back as its byte.
+/// The bytes of `text`, with what [`shield`] made back as it was.
 fn unshield(text: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     for chunk in text.utf8_chunks() {
-        for c in chunk.valid().chars() {
-            match u8::try_from(u32::from(c).wrapping_sub(SHIELD)) {
-                Ok(b) => out.push(b),
-                Err(_) => out.extend(c.encode_utf8(&mut [0; 4]).as_bytes()),
+        let mut chars = chunk.valid().chars();
+        while let Some(c) = chars.next() {
+            let byte = (c == SHIELD).then(|| chars.clone().next()).flatten();
+            match byte.map(|next| u8::try_from(u32::from(next).wrapping_sub(BYTES))) {
+                Some(Ok(b)) => {
+                    chars.next();
+                    out.push(b);
+                }
+                // A `SHIELD` of the text stands twice.
+                _ => {
+                    if c == SHIELD && byte == Some(SHIELD) {
+                        chars.next();
+                    }
+                    out.extend(c.encode_utf8(&mut [0; 4]).as_bytes());
+                }
             }
         }
         out.extend(chunk.invalid());
     }
     out
+}
+
+/// The parts of the shielded `text` between the bytes of `ifs`; a shielded byte is one of them.
+fn split_shielded(text: &str, ifs: &[u8]) -> Vec<String> {
+    let mut pieces = vec![String::new()];
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        let mut unit = c.to_string();
+        let mut byte = u8::try_from(c).ok().filter(u8::is_ascii);
+        if c == SHIELD
+            && let Some(next) = chars.next()
+        {
+            unit.push(next);
+            byte = u8::try_from(u32::from(next).wrapping_sub(BYTES)).ok();
+        }
+        match byte.filter(|b| ifs.contains(b)) {
+            Some(_) => pieces.push(String::new()),
+            None => pieces.last_mut().into_iter().for_each(|piece| piece.push_str(&unit)),
+        }
+    }
+    pieces
 }
 
 /// The words of `-W`: `text` is split at the characters of `IFS`, then each word is expanded, with
@@ -516,13 +559,12 @@ fn word_list(sh: &mut Shell, text: &[u8]) -> Result<Vec<Vec<u8>>, Flow> {
             words.last_mut().into_iter().for_each(|word| word.push(part.clone()));
             continue;
         };
-        let is_separator = |c: char| u8::try_from(c).is_ok_and(|b| b < 128 && ifs.contains(&b));
-        for (n, piece) in literal.split(is_separator).enumerate() {
+        for (n, piece) in split_shielded(literal, &ifs).into_iter().enumerate() {
             if n > 0 {
                 words.push(Vec::new());
             }
             if let Some(word) = words.last_mut().filter(|_| !piece.is_empty()) {
-                word.push(WordPart::Literal(*at, piece.to_owned()));
+                word.push(WordPart::Literal(*at, piece));
             }
         }
     }

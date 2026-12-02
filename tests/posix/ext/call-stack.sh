@@ -40,3 +40,5 @@ child() { sh -c 'echo "${FUNCNAME-unset}|${BASH_SOURCE-unset}"'; }
 export -p | grep -c 'FUNCNAME\|BASH_SOURCE'
 # `unset FUNCNAME[0]` takes the call off the stack; the caller's call goes at the return.
 f() { echo "${FUNCNAME[@]}"; unset "FUNCNAME[0]"; echo "n=${#FUNCNAME[@]} [${FUNCNAME[@]}]"; }; g() { f; echo "g: ${FUNCNAME[@]}"; }; g
+# The unset element is a hole: the others keep their index, and BASH_SOURCE keeps its entries.
+f() { unset 'FUNCNAME[0]'; printf '<%s>|<%s>|%s\n' "${FUNCNAME[0]-unset}" "${FUNCNAME[1]-unset}" "${#BASH_SOURCE[@]}"; }; g() { f; }; g

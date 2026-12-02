@@ -458,10 +458,11 @@ pub(crate) fn call(sh: &mut Shell, function: &Function, args: &[Vec<u8>]) -> Exe
     let trap_status = sh.trap_status.take();
     sh.frames.push(Frame::default());
     sh.calls.push((Rc::clone(&function.name), Rc::clone(&function.file)));
+    let holes = sh.funcname_holes.len();
     let result = run_compound(sh, &function.src, &function.body);
     // The EXIT trap sees the locals and the calls of the functions that `exit` ends.
     if !matches!(result, Err(Flow::Exit(_))) {
-        drop(sh.calls.pop());
+        sh.return_call(holes);
         let Frame { vars, getopts, .. } = sh.frames.pop().unwrap_or_default();
         restore(sh, vars);
         sh.getopts = getopts.unwrap_or(sh.getopts);
@@ -929,7 +930,11 @@ fn run_named(
             let scope = sh.frames.remove(depth);
             // `OPTIND=1 cmd` leaves the place of `getopts`, but a function and `getopts` itself
             // move it, and the `OPTIND` that `getopts` leaves stays (bash).
-            let is_getopts = function.is_none() && builtin == Some(Builtin::Getopts);
+            let target = argv.iter().skip(1).find(|arg| !arg.starts_with(b"-"));
+            let is_getopts = function.is_none()
+                && (builtin == Some(Builtin::Getopts)
+                    || builtin == Some(Builtin::Command)
+                        && target.is_some_and(|t| t == b"getopts"));
             let kept = scope.vars.into_iter().filter(|(var, _)| !is_getopts || var != b"OPTIND");
             restore(sh, kept.collect());
             if function.is_none() && !is_getopts && !assignments.is_empty() {

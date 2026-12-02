@@ -135,7 +135,7 @@ fn split_qualifiers<'a>(
 /// `N` is on. An error for a qualifier that is not supported.
 pub(crate) fn expand(pattern: &Field, options: &Options) -> Result<Option<Vec<Field>>, String> {
     // The glob options have no effect in posix mode (0034), also when it came after them.
-    let posix = Options { posix: true, ..Options::default() };
+    let posix = Options { posix: true, bytes: options.bytes, ..Options::default() };
     let options = if options.posix { &posix } else { options };
     let (bytes, origin) = pattern.parts();
     let split = split_qualifiers(bytes, origin, options.extended()).filter(|_| !options.posix);

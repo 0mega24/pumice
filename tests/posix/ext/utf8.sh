@@ -15,3 +15,9 @@ d=$(mktemp -d); touch "$d/$(printf '\303\251')" "$d/ab"; cd "$d"; echo ? ?? [!a]
 c=$'\u00e9'; LC_ALL=C; echo ${#c}; case $c in ?) echo one ;; ??) echo two ;; esac
 LC_ALL=POSIX; echo ${#c}; LC_ALL=; LANG=C; echo ${#c}; LC_CTYPE=C.UTF-8; echo ${#c}; LC_CTYPE= LANG= LC_ALL=C.UTF-8
 (LC_ALL=C; echo ${#c}); echo ${#c}; LC_ALL=C echo ${#c}; f() { local LC_ALL=C; echo ${#c}; }; f; echo ${#c}
+# `declare -g` in a function with a local of the same name: the flag follows the visible value.
+LC_ALL=C.UTF-8; v=$'é'; f() { local LC_ALL=C; declare -g LC_ALL=C.UTF-8; echo "$LC_ALL:${#v}"; }; f
+# With none of the three set or not empty, the locale is C.
+LC_ALL=; LC_CTYPE=; LANG=; echo ${#v}; LC_ALL=C.UTF-8
+# A cut of a byte inside a character removes the byte; a wildcard does not cut inside.
+p=$'\303'; echo "${v#$p}" | od -An -tx1; p=$'\251'; echo "${v%$p}" | od -An -tx1; echo "${v#?}|${v%?}|"

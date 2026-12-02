@@ -492,7 +492,7 @@ fn fail_unset<T>(sh: &mut Shell, src: &str, param: &Parameter, word: &Word) -> R
 /// the smallest or the largest first.
 fn cut<'a>(pattern: &Pattern, value: &'a [u8], op: ParamOp) -> &'a [u8] {
     let mut all = 0..=value.len();
-    let ascii = value.is_ascii();
+    let ascii = value.is_ascii() || pattern.literal();
     let prefix = |n: &usize| {
         (ascii || pattern::starts(value, *n, pattern.bytes()))
             && value.get(..*n).is_some_and(|part| pattern.matches(part))

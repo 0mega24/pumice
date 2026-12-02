@@ -204,6 +204,11 @@ impl Pattern {
         Self { items, groups: closed, hides: false, fold: false, bytes: in_c }
     }
 
+    /// True when the pattern is only bytes, so that a cut inside a character can match (bash).
+    pub(crate) fn literal(&self) -> bool {
+        self.items.iter().all(|item| matches!(item, Item::Byte(_)))
+    }
+
     /// True in the C locale, where a character is a byte.
     pub(crate) const fn bytes(&self) -> bool {
         self.bytes

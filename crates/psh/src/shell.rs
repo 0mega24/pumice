@@ -92,6 +92,10 @@ pub(crate) struct Shell {
     /// `unset FUNCNAME` ran: it is then a variable like each other one, as in bash.
     pub(crate) plain_funcname: bool,
 
+    /// The depths in `calls` that `FUNCNAME` skips, and whether the call of the caller hid it when
+    /// a function that ran `unset 'FUNCNAME[i]'` returned (bash does so).
+    pub(crate) funcname_holes: Vec<(usize, bool)>,
+
     /// The name of the shell or of the script (`$0`).
     pub(crate) name: Vec<u8>,
 
@@ -488,6 +492,7 @@ impl Shell {
             if let Some(var) = std::mem::replace(global, current) {
                 drop(self.vars.insert(name.to_vec(), var));
             }
+            self.var_changed(name);
         }
     }
 
@@ -532,9 +537,33 @@ impl Shell {
     /// The element `key` of the variable `name`.
     pub(crate) fn element(&self, name: &[u8], key: &Key) -> Option<&[u8]> {
         if let Some(mut items) = self.call_items(name) {
-            return if let Key::Index(index) = key { items.nth(*index) } else { None };
+            let Key::Index(index) = key else { return None };
+            // The indexes of `FUNCNAME` stay where they are around a hole.
+            let top = self.calls.len().checked_sub(1 + index)?;
+            if name != b"FUNCNAME" {
+                return items.nth(*index);
+            }
+            let hole = self.funcname_holes.iter().any(|&(depth, _)| depth == top);
+            return self
+                .calls
+                .get(top)
+                .map(|(caller, _)| &**caller)
+                .filter(|_| !hole && items.next().is_some());
         }
         self.vars.get(name)?.value.as_ref()?.get(key)
+    }
+
+    /// Ends the call that began with `start` holes: its holes go, and a hole that `unset` made
+    /// hides the call of the caller (bash).
+    pub(crate) fn return_call(&mut self, start: usize) {
+        drop(self.calls.pop());
+        let made = self.funcname_holes.iter().skip(start).any(|&(_, hidden)| !hidden);
+        let depth = self.calls.len();
+        self.funcname_holes.retain(|&(hole, _)| hole < depth);
+        self.funcname_holes.iter_mut().skip(start).for_each(|hole| hole.1 = true);
+        if let Some(top) = depth.checked_sub(1).filter(|_| made) {
+            self.funcname_holes.push((top, true));
+        }
     }
 
     /// The elements of `FUNCNAME` or `BASH_SOURCE`, which come from the calls that run (0037):
@@ -548,9 +577,12 @@ impl Shell {
         };
         let in_function = self.frames.iter().any(|frame| !frame.temporary);
         let shown = if files || in_function { self.calls.len() } else { 0 };
-        let calls = self.calls.iter().rev().take(shown);
+        let calls = self.calls.iter().enumerate().rev().take(shown);
+        let calls = calls.filter(move |(depth, _)| {
+            files || !self.funcname_holes.iter().any(|&(hole, _)| hole == *depth)
+        });
         (!self.options.posix)
-            .then(|| calls.map(move |(caller, file)| if files { &**file } else { &**caller }))
+            .then(|| calls.map(move |(_, (caller, file))| if files { &**file } else { &**caller }))
     }
 
     /// The value of `EPOCHSECONDS` or `EPOCHREALTIME`, from the clock (0039). `None` for another
@@ -645,7 +677,8 @@ impl Shell {
             // The first of the three that is not empty names the locale (POSIX XBD 8.2).
             let set = [&b"LC_ALL"[..], b"LC_CTYPE", b"LANG"].map(|var| self.var(var));
             let locale = set.into_iter().flatten().find(|value| !value.is_empty());
-            self.options.bytes = matches!(locale, Some(b"C" | b"POSIX"));
+            // With none set the locale is C, as in bash.
+            self.options.bytes = matches!(locale, None | Some(b"C" | b"POSIX"));
         }
     }
 

@@ -62,3 +62,6 @@ Quote tracking in an expanded field:
 - dash counts bytes, yash counts characters for `${#v}` in a UTF-8 locale. Own tests for multibyte text must
   be recorded from yash (0020).
 - The bare executor brief uses only `Literal` and `Quoted` origins; later briefs add `Expanded`.
+- A character is a UTF-8 character; a byte that is not valid UTF-8 is one character (bash). In the C
+  locale a character is a byte: the first non-empty of `LC_ALL`, `LC_CTYPE` and `LANG` is `C` or
+  `POSIX`, or none is set (as in bash). The shell keeps this as a flag that follows those variables.

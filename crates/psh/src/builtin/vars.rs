@@ -215,18 +215,13 @@ pub(super) fn unset(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
                 }
                 continue;
             }
-            // `FUNCNAME[i]` is a call of the stack; it goes, and its caller's call goes at the
-            // return, as in bash.
-            let shown = sh.call_items(base.as_bytes()).filter(|_| base == "FUNCNAME");
-            if let Some(shown) = shown.map(Iterator::count) {
-                let index = match array::data_key(sh, src, (offset, base), name)? {
-                    Some(Key::Index(index)) if index < shown => {
-                        sh.calls.len().checked_sub(1 + index)
-                    }
-                    _ => None,
-                };
-                if let Some(at) = index {
-                    drop(sh.calls.remove(at));
+            // `FUNCNAME[i]` is a call of the stack: it leaves a hole. When the function returns,
+            // the call of its caller goes too, as in bash.
+            if base == "FUNCNAME" && sh.call_items(b"FUNCNAME").is_some() {
+                if let Some(Key::Index(index)) = array::data_key(sh, src, (offset, base), name)?
+                    && let Some(depth) = sh.calls.len().checked_sub(1 + index)
+                {
+                    sh.funcname_holes.push((depth, false));
                 }
                 continue;
             }

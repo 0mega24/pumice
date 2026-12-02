@@ -13,3 +13,5 @@ getopts abc o; echo "o=$o O=$OPTIND"
 f() { getopts abc o; echo "f o=$o O=$OPTIND"; }
 OPTIND=1 f; echo "O=$OPTIND"
 getopts abc o; echo "o=$o O=$OPTIND"
+# `command getopts` is getopts.
+set -- -a -b -c; OPTIND=1; getopts abc o; X=1 command getopts abc o; echo "$o:$OPTIND"; getopts abc o; echo "$o:$OPTIND"
