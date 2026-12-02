@@ -41,10 +41,16 @@
       url = "github:scop/bash-completion/2.16.0";
       flake = false;
     };
+    # Only the VM test check uses it.
+    home-manager = {
+      url = "github:nix-community/home-manager";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
     {
+      self,
       nixpkgs,
       crane,
       rust-overlay,
@@ -56,6 +62,7 @@
       sdkman-src,
       conda-src,
       bash-completion-src,
+      home-manager,
       ...
     }:
     let
@@ -268,7 +275,18 @@
     in
     {
       packages = forAll (s: all.${s}.packages);
-      checks = forAll (s: all.${s}.checks);
+      homeManagerModules.default = import ./nix/hm-module.nix self;
+      nixosModules.default = import ./nix/nixos-module.nix self;
+      checks = forAll (
+        s:
+        all.${s}.checks
+        // nixpkgs.lib.optionalAttrs (s == "x86_64-linux") {
+          vm = import ./nix/vm-test.nix {
+            inherit self home-manager;
+            inherit (all.${s}) pkgs;
+          };
+        }
+      );
       devShells = forAll (s: {
         default = all.${s}.devShell;
         bench = all.${s}.benchShell;
