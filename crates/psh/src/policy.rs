@@ -612,7 +612,7 @@ fn push_parts(todo: &mut Vec<OsString>, path: &Path) {
     let parts = path.components().rev().filter_map(|part| match part {
         Component::Normal(name) => Some(name.to_owned()),
         Component::ParentDir => Some("..".into()),
-        _ => None,
+        Component::Prefix(_) | Component::RootDir | Component::CurDir => None,
     });
     todo.extend(parts);
 }
@@ -626,10 +626,10 @@ fn open_listed(paths: &[PathBuf]) -> Result<Vec<File>, String> {
 }
 
 /// The rules of `access` for the `files`, as `path_beneath_rules` makes them for paths.
-fn beneath<'a>(
-    files: &'a [File],
+fn beneath(
+    files: &[File],
     access: BitFlags<AccessFs>,
-) -> impl Iterator<Item = Result<PathBeneath<&'a File>, RulesetError>> {
+) -> impl Iterator<Item = Result<PathBeneath<&File>, RulesetError>> {
     files.iter().map(move |file| {
         let regular = file.metadata().is_ok_and(|meta| meta.is_file());
         let rights = if regular { access & AccessFs::from_file(ABI::V10) } else { access };
