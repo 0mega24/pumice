@@ -9,6 +9,7 @@ use psh_syntax::{
 
 use crate::array;
 use crate::builtin::vars::quote;
+use crate::builtin::{declare, printf};
 use crate::expand::{Mode, Words, expand_operand, expand_single, join_separator, push_list};
 use crate::field::{Field, Origin};
 use crate::pattern::{self, Pattern};
@@ -128,9 +129,10 @@ fn expand_target(
             };
             values(sh, param, key.as_ref()).into_iter().map(cut).collect()
         }
-        Modifier::Case { .. } | Modifier::Replace { .. } | Modifier::Slice { .. } => {
-            changed(sh, src, param, key.as_ref())?
-        }
+        Modifier::Case { .. }
+        | Modifier::Transform(_)
+        | Modifier::Replace { .. }
+        | Modifier::Slice { .. } => changed(sh, src, param, key.as_ref())?,
         Modifier::Op { op, colon, word } => {
             let found = values(sh, param, key.as_ref());
             // Missing is unset, or with `colon` null. Like dash, `$@` and `$*` count as set when
@@ -206,6 +208,7 @@ fn changed(
                 .map(|value| change_case(matcher.as_ref(), value, (*upper, *all), sh.options.bytes))
                 .collect()
         }
+        Modifier::Transform(op) => transform(sh, src, param, *op, &found)?,
         Modifier::Replace { place, pattern, text } => {
             let matcher = Pattern::new(&expand_single(sh, src, pattern)?, &sh.options);
             let by = expand_single(sh, src, text)?;
@@ -217,6 +220,96 @@ fn changed(
         Modifier::Plain | Modifier::Length | Modifier::Keys | Modifier::Op { .. } => found,
     };
     Ok(found.into_iter().map(Cow::Owned).collect())
+}
+
+/// `${name@op}` on the values `found`. `P` is not supported: psh has no prompt escapes of bash.
+fn transform(
+    sh: &Shell,
+    src: &str,
+    param: &Parameter,
+    op: char,
+    found: &[Vec<u8>],
+) -> Result<Vec<Vec<u8>>, Flow> {
+    let var = sh.vars.get(param.name.as_bytes());
+    let each = |change: fn(&[u8]) -> Vec<u8>| found.iter().map(|v| change(v)).collect();
+    Ok(match op {
+        'E' => each(|value| {
+            let mut out = Vec::new();
+            printf::unescape(value, &mut out, printf::Style::Bash);
+            out
+        }),
+        'U' => each(upper),
+        'L' => each(lower),
+        'u' => each(|value| {
+            let first = std::str::from_utf8(value).ok().and_then(|t| t.chars().next());
+            let at = first.map_or(1, char::len_utf8);
+            let (head, tail) = value.split_at_checked(at).unwrap_or_default();
+            [upper(head), tail.to_vec()].concat()
+        }),
+        'a' => vec![var.map_or_else(Vec::new, declare::attributes)],
+        'A' => {
+            let Some(var) = var else { return Ok(Vec::new()) };
+            let letters = declare::attributes(var);
+            let mut out = if letters.is_empty() && param.subscript.is_none() {
+                param.name.clone().into_bytes()
+            } else {
+                let letters = if letters.is_empty() { b"-".to_vec() } else { letters };
+                [b"declare -", &letters[..], b" ", param.name.as_bytes()].concat()
+            };
+            if let Some(value) = found.first() {
+                out.push(b'=');
+                out.extend(bash_quote(value));
+            }
+            vec![out]
+        }
+        'K' | 'k' if is_list(param) => {
+            let Some(value @ (Value::Indexed(_) | Value::Assoc(_))) =
+                var.and_then(|v| v.value.as_ref())
+            else {
+                return Ok(found.iter().map(|v| bash_quote(v)).collect());
+            };
+            let pairs = value.keys().into_iter().zip(value.values());
+            if op == 'k' {
+                pairs.flat_map(|(k, v)| [k, v.to_vec()]).collect()
+            } else {
+                vec![
+                    pairs
+                        .map(|(k, v)| [&k[..], b" \"", v, b"\""].concat())
+                        .collect::<Vec<_>>()
+                        .join(&b' '),
+                ]
+            }
+        }
+        'Q' | 'K' => each(bash_quote),
+        'k' => each(<[u8]>::to_vec),
+        _ => return fail(src, param, format!("`@{op}` is not supported")),
+    })
+}
+
+/// `value` quoted for reuse as bash does it: `'text'`, and `$'text'` when it has a control
+/// character.
+fn bash_quote(value: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    if value.iter().any(u8::is_ascii_control) {
+        out.extend(b"$'");
+        for &b in value {
+            match b {
+                b'\\' | b'\'' => out.extend([b'\\', b]),
+                b'\n' => out.extend(b"\\n"),
+                b'\t' => out.extend(b"\\t"),
+                b if b.is_ascii_control() => out.extend(format!("\\{b:03o}").bytes()),
+                b => out.push(b),
+            }
+        }
+        out.push(b'\'');
+        return out;
+    }
+    out.push(b'\'');
+    for &b in value {
+        out.extend(if b == b'\'' { &b"'\\''"[..] } else { std::slice::from_ref(&b) });
+    }
+    out.push(b'\'');
+    out
 }
 
 /// True for `${a[@]}` and `${a[*]}`, and for `$@` and `$*` in the forms that give the result for each

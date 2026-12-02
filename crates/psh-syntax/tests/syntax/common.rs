@@ -399,6 +399,7 @@ impl Printer {
                         let op = if *upper { "^" } else { "," }.repeat(1 + usize::from(*all));
                         group("$", [name, op, self.word(pattern)])
                     }
+                    Modifier::Transform(op) => group("$", [name, format!("@{op}")]),
                     Modifier::Replace { place, pattern, text } => {
                         let place = match place {
                             ReplacePlace::First => "$/",

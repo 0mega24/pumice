@@ -225,6 +225,13 @@ impl Parser<'_> {
                 let pattern = self.modifier_word(WordMode::Brace)?;
                 return Ok(Modifier::Case { upper, all, pattern });
             }
+            s if s.starts_with('@') => {
+                let Some(op) = ahead.chars().nth(1).filter(char::is_ascii_alphabetic) else {
+                    return Err(self.expected("a transformation after `@`"));
+                };
+                self.consume(TokenKind::Parameter, 2);
+                return Ok(Modifier::Transform(op));
+            }
             s if s.starts_with('/') => return self.replacement(),
             s if s.starts_with('-') => (ParamOp::Default, false, 1),
             s if s.starts_with('=') => (ParamOp::Assign, false, 1),

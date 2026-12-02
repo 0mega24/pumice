@@ -436,7 +436,10 @@ fn fill_word_parts(parts: &mut [WordPart], bodies: &mut Bodies) {
                     }
                     Modifier::Replace { pattern, text, .. } => [Some(pattern), Some(text)],
                     Modifier::Slice { offset, length } => [Some(offset), length.as_mut()],
-                    Modifier::Plain | Modifier::Length | Modifier::Keys => [None, None],
+                    Modifier::Plain
+                    | Modifier::Length
+                    | Modifier::Keys
+                    | Modifier::Transform(_) => [None, None],
                 };
                 words.into_iter().flatten().for_each(|word| fill_word(word, bodies));
             }

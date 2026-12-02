@@ -494,6 +494,10 @@ pub enum Modifier {
     /// no parts.
     Case { upper: bool, all: bool, pattern: Word },
 
+    /// `${name@op}` (bash): `Q` quote, `E` escapes, `P` prompt, `A` assignment, `a` attributes,
+    /// `U` `u` `L` case, `K` `k` keys and values. Any other letter is an error when it runs.
+    Transform(char),
+
     /// `${name/pattern/text}`. The words can have no parts.
     Replace { place: ReplacePlace, pattern: Word, text: Word },
 

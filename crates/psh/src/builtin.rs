@@ -3,7 +3,7 @@
 mod alias;
 pub(crate) mod cd;
 pub(crate) mod compgen;
-mod declare;
+pub(crate) mod declare;
 pub(crate) mod dirstack;
 pub(crate) mod fc;
 mod getopts;
@@ -11,7 +11,7 @@ mod history;
 pub(crate) mod jobs;
 pub(crate) mod limits;
 pub(crate) mod plugin;
-mod printf;
+pub(crate) mod printf;
 mod read;
 mod search;
 mod shopt;
