@@ -17,7 +17,7 @@ command. Before a merge the orchestrator compares each new flake input with its 
 |---|---|
 | All targets | `make help` |
 | Merge check: quick, then clippy, test, machete, deny in parallel, then mutants | `make check` |
-| No-compile checks (format, comments, spelling): for docs-only changes | `make quick` |
+| No-compile checks (format, comments, spelling, Nix and workflow lints): for docs-only changes | `make quick` |
 | Apply every automatic fix, then review `git diff` | `make fix` |
 | Build (debug), run | `make build`; `make run ARGS='-c "echo hi"'` |
 | Test | `make test` (cargo nextest) |
