@@ -74,8 +74,8 @@ exists and passes. Workers replace `-` with the test path.
 | M6 | `--posix` turns off `\|>`, L2 and L3 | `\|>`: `crates/psh/tests/cli.rs` `invocation` (`a \|> b` writes the file `b`) and `data_joins` in `crates/psh-syntax/tests/syntax/list.rs`. L2 and L3: the posix rows of each feature (0034). D1b adds no syntax; the comparisons of `where` (D2, 0048) are after `\|>` only. |
 | M6 | Snappy: `timings` shows start, plugin and hook time; slow hook warning | `crates/psh/tests/interactive.rs` `timings_rows` (the start parts, a slow hook that warns once and is first, `--json`, `--reset`, a usage error, `psh.opt.timings_warn = false`, sync and async segments, a lazy plugin after its trigger, a script) and `plugin_git_rows` (a plugin of a git folder); `crates/psh/src/builtin/timings/tests.rs`: `the_store_keeps_the_last_runs_and_warns_once` (0045). |
 | M6 | Snappy: `psh.async` for hooks; a 1 s limit for sync hooks | `crates/psh/tests/interactive.rs` `async_rows` (the prompt at once and the function with no key, a command waits, one command for each place and its `timings` row, a command over 1 s and one over 64 KiB are ended, async segments start again, the errors, a slow direnv) and `hook_limit_rows` (a Lua loop, `psh.run` with a program, a shell loop, `$(...)`, no job control, a stopped program, `read`, `wait`, a `psh.spawn` call and `psh.args.from` are stopped, with what the program started; Ctrl-C reaches the program; a trap of `INT` does not run, a trap of `ALRM` set in a hook works, 3 stops turn a hook off, a script that `exec` runs has no limit; `SIGKILL` of an ended async command comes while a command runs) (0046). |
-| M7 | `psh-full` and static `-full` builds | - |
+| M7 | `psh-full` and static `-full` builds | `nix build .#psh-full .#psh-static-x86_64-full .#psh-static-aarch64-full`; each result has `bin/psh` and `share/man/man1/psh.1`. |
 | M7 | Release tarballs, AUR, deb, rpm | - |
 | M7 | home-manager and NixOS modules | - |
-| M7 | Man page | - |
+| M7 | Man page | `crates/psh/tests/cli.rs` `man_page_has_every_long_option`; `groff -man -ww -z man/psh.1` gives no warning. |
 | M7 | Budgets of 0017 met | - |

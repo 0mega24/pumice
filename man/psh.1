@@ -1,0 +1,358 @@
+.TH PSH 1 "" "pumice" "User Commands"
+.SH NAME
+psh \- pumice, a POSIX shell with bash and zsh extensions
+.SH SYNOPSIS
+.B psh
+[\fIoptions\fR] [\fB\-c\fR \fIcommand\fR [\fIname\fR [\fIargument\fR ...]]]
+.br
+.B psh
+[\fIoptions\fR] [\fB\-s\fR] [\fIfile\fR [\fIargument\fR ...]]
+.br
+.B psh \-\-ctl
+[\fB\-\-pid\fR \fIN\fR | \fB\-\-all\fR] \fIoperation\fR ...
+.SH DESCRIPTION
+.B psh
+is the binary of pumice.
+It runs POSIX shell scripts and the bash and zsh syntax of a daily
+.IR .zshrc .
+One binary has four modes.
+.TP
+.B Interactive
+Standard input and standard error are terminals and no command or script is given, or
+.B \-i
+is given.
+The shell has its own line editor, history, job control, a Lua configuration and plugins.
+It listens on an IPC socket (see
+.BR FILES ).
+.TP
+.B Script
+A command with
+.BR \-c ,
+a script file, or standard input that is not a terminal.
+There is no prompt and no line editor, and the defaults are those of POSIX.
+.TP
+.B Agent
+.B \-\-agent
+is script mode with strict defaults, for programs and language model agents.
+It reads no startup file and no plugin.
+The options
+.BR errexit ,
+.B nounset
+and
+.B pipefail
+are on, and errors are JSON lines.
+Options after
+.B \-\-agent
+can turn them off again.
+.TP
+.B Restricted
+.BR \-\-restricted ,
+.BR \-\-profile ,
+a start as
+.BR rpsh\-\fINAME\fR ,
+or a matching rule of the policy.
+The shell reads only root-owned policy files.
+A profile limits commands, paths and environment, and can add Landlock, seccomp and namespace layers.
+Without a matching profile the shell refuses to start.
+The mode cannot be turned off after the start.
+.PP
+A shell whose name is
+.B sh
+runs in POSIX mode.
+A shell whose name starts with
+.B \-
+is a login shell.
+.SH OPTIONS
+The options of the POSIX
+.B sh
+utility are accepted:
+.B \-c
+(read commands from the first operand),
+.B \-s
+(read commands from standard input),
+.B \-i
+(interactive),
+.B \-m
+(job control),
+.B \-o
+.I name
+and
+.B +o
+.I name
+(set or unset a named option), and the single letters of
+.BR set (1p).
+A
+.B +
+instead of
+.B \-
+turns an option off.
+.TP
+.B \-\-
+.TQ
+.B \-
+End of the options.
+.TP
+.BR \-\-version ", " \-V
+Write the version and exit.
+.TP
+.B \-\-pure
+Read no startup file.
+.TP
+.B \-\-posix
+Use POSIX behavior and turn off the extensions, including
+.BR |> .
+.TP
+.B \-\-json\-errors
+Write errors to standard error as JSON lines.
+.TP
+.B \-\-agent
+Agent mode (see
+.BR DESCRIPTION ).
+Refused when the shell is interactive.
+.TP
+.BI \-\-trace " FILE"
+Append one JSON line for each command to
+.IR FILE .
+The file is created with mode 0600.
+.TP
+.BI \-\-trace\-fd " N"
+Write the trace lines to the descriptor
+.IR N .
+Only one trace is allowed.
+.TP
+.BI \-\-timeout " SECONDS"
+End the whole run after
+.I SECONDS
+(a positive number).
+The process group gets
+.BR SIGTERM ,
+and after 2 seconds
+.BR SIGKILL .
+The exit status is 124.
+.TP
+.BI \-\-cmd\-timeout " SECONDS"
+The same limit for each command that runs a program.
+.TP
+.BI \-\-max\-output " BYTES"
+Cut the standard output of each command that runs a program after
+.I BYTES
+bytes.
+The shell then writes
+.B psh: output cut at BYTES bytes
+and the program gets
+.BR SIGPIPE .
+.TP
+.BI \-\-rlimit " cpu=N,as=N,nofile=N"
+Set the soft and the hard limit of each named resource with
+.BR setrlimit (2).
+.TP
+.B \-\-clean\-env
+Keep only
+.BR PATH ,
+.BR HOME ,
+.B LANG
+and
+.BR TERM ,
+and the variables named with
+.BR \-\-env .
+This is not a sandbox; restricted mode is.
+.TP
+.BI \-\-env " NAME"
+Keep the variable
+.I NAME
+too.
+It needs
+.BR \-\-clean\-env .
+.TP
+.B \-\-restricted
+Restricted mode.
+.TP
+.BI \-\-profile " NAME"
+Restricted mode with the profile
+.IR NAME .
+Use it in
+.B command="psh \-\-profile NAME"
+of an
+.I authorized_keys
+file.
+.TP
+.B \-\-ctl
+Act as a client of the IPC socket of a running interactive shell.
+It must be the first option.
+.B \-\-pid
+.I N
+selects a shell and
+.B \-\-all
+all shells of the user.
+With no selection and more than one shell, it is an error.
+The operations are:
+.RS
+.TP
+.B query
+Give pid, tty, current directory, running job and last status.
+.TP
+.BR reload " " lua | rc | all
+Load
+.IR config.lua ,
+.IR .pshrc ,
+or both again, at the next prompt.
+.TP
+.BR set " " var | env " " \fINAME\fR " " \fIVALUE\fR
+Set a shell variable or an environment variable.
+.TP
+.BR event " " \fINAME\fR " [" \fIDATA\fR ]
+Call the Lua hooks of the event
+.BR ipc .
+.RE
+.SH STARTUP FILES
+The order, by mode:
+.TS
+l l.
+Interactive login	~/.profile, config.lua, ~/.pshrc
+Interactive	config.lua, ~/.pshrc
+Script	~/.pshrc, until a top-level return
+\fB\-\-pure\fR, \fB\-\-agent\fR, restricted	none
+.TE
+.PP
+.I ~/.profile
+is POSIX shell for the login environment.
+.I ~/.pshrc
+is shell commands, as a
+.IR .zshrc .
+It stops at a top-level
+.B return
+(the guard), so a script gets the environment and not the prompt settings:
+.PP
+.RS
+.nf
+export PATH="$HOME/.local/bin:$PATH"
+[[ $\- == *i* ]] || return
+alias ll='ls \-l'
+.fi
+.RE
+.PP
+The builtin
+.B is\-interactive
+returns 0 in interactive mode.
+An error in
+.I config.lua
+does not stop the shell: it shows the error and goes on with the defaults.
+Script mode never reads
+.IR config.lua .
+.SH DATA
+In the
+.B \-full
+build,
+.B |>
+joins data commands that pass tables, with SQL on any table.
+The data commands exist only after
+.BR |> ,
+so
+.B sort
+is still the program
+.BR sort (1)
+and
+.B |
+is always a POSIX byte pipe.
+The build without the feature gives a clear error for
+.BR |> .
+.PP
+.RS
+.nf
+ps aux |> from ssv \-m 1 |> where %CPU > 0 |> select PID COMMAND |> first 4
+.fi
+.RE
+.SH ENVIRONMENT
+.TP
+.B HOME
+Where
+.I ~/.profile
+and
+.I ~/.pshrc
+are.
+.TP
+.B XDG_CONFIG_HOME
+Base of
+.I pumice/config.lua
+(default
+.IR ~/.config ).
+.TP
+.B XDG_RUNTIME_DIR
+Base of the IPC socket.
+It must be an absolute path, owned by the user, and not writable by group or others.
+Without it the shell has no socket.
+.TP
+.B SSH_CONNECTION, SSH_ORIGINAL_COMMAND
+Read by the
+.B match
+rules of a restricted profile.
+.SH FILES
+.TP
+.I ~/.profile
+Login environment, POSIX shell.
+.TP
+.I ~/.config/pumice/config.lua
+Prompt, keys, colors, completions, hooks and plugins, in Lua.
+.TP
+.I ~/.pshrc
+Shell commands: exports, aliases, functions.
+.TP
+.I /etc/pumice/restricted.toml
+.TQ
+.I /etc/pumice/restricted.d/*.toml
+Policy of restricted mode.
+Each file must be owned by root and not writable by group or others.
+.TP
+.I $XDG_RUNTIME_DIR/pumice/PID.sock
+The IPC socket of an interactive shell (folder mode 0700, socket mode 0600).
+It accepts only the same user (\fBSO_PEERCRED\fR).
+JSON lines.
+.B psh.opt.ipc = false
+turns it off.
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Failure, also a failed write of
+.BR \-\-version .
+.TP
+.B 2
+A wrong option or a syntax error.
+In agent mode an error is a JSON line on standard error:
+.PP
+.RS
+.nf
+{"type":"error","kind":"parse|exec|status|timeout|limit",
+ "line":N,"col":N,"command":"...","status":N,"message":"..."}
+.fi
+.RE
+.TP
+.B 124
+A timeout (\fB\-\-timeout\fR, \fB\-\-cmd\-timeout\fR), as
+.BR timeout (1).
+.TP
+.B 126, 127
+A command that cannot run, and a command that is not found.
+.TP
+.B 128+N
+A command that a signal ended, for example 137 for
+.B SIGKILL
+(also an
+.B \-\-rlimit
+of
+.BR cpu ).
+.PP
+Otherwise the status is that of the last command, or the argument of
+.BR exit .
+.SH SEE ALSO
+.BR sh (1p),
+.BR bash (1),
+.BR zsh (1),
+.BR landlock (7),
+.BR seccomp (2)
+.PP
+The decision records in
+.I spec/decisions
+of the source tree, and the README.

@@ -741,3 +741,21 @@ fn async_render_errors_are_json_lines() {
     assert!(out.contains(r#""kind":"exec""#) || out.is_empty() || out.contains('{'), "{out:?}");
     assert_eq!(pty.finish(), 0);
 }
+
+/// A new option in `main.rs` needs its line in the man page.
+#[test]
+fn man_page_has_every_long_option() {
+    let page = include_str!("../../../man/psh.1").replace('\\', "");
+    let missing: Vec<&str> = include_str!("../src/main.rs")
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .filter(|s| {
+            s.len() > 2
+                && s.starts_with("--")
+                && s.bytes().all(|b| b == b'-' || b.is_ascii_lowercase())
+        })
+        .filter(|option| !page.contains(option))
+        .collect();
+    assert!(missing.is_empty(), "options not in man/psh.1: {missing:?}");
+}

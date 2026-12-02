@@ -78,6 +78,7 @@
             || (pkgs.lib.hasInfix "/tests/l2/" path)
             || (pkgs.lib.hasInfix "/tests/l3/" path)
             || (pkgs.lib.hasInfix "/tests/compat/" path)
+            || (pkgs.lib.hasSuffix "/man" path || pkgs.lib.hasInfix "/man/" path)
             || (pkgs.lib.hasSuffix ".lua" path);
           name = "source";
         };
@@ -115,7 +116,7 @@
 
           # pkgsCross supplies the C compiler and linker for the musl target.
           static =
-            crossConfig:
+            crossConfig: cargoExtraArgs:
             let
               crossPkgs = import nixpkgs {
                 localSystem = system;
@@ -137,30 +138,45 @@
               crossCrane.buildPackage (
                 (commonArgs crossPkgs crossCrane)
                 // {
+                  inherit cargoExtraArgs;
                   doCheck = false;
+                  nativeBuildInputs = [ crossPkgs.buildPackages.installShellFiles ];
+                  postInstall = "installManPage man/psh.1";
                   meta.mainProgram = "psh";
                 }
               )
             ) { };
 
-          psh = craneLib.buildPackage (
-            args
-            // {
-              inherit cargoArtifacts;
-              nativeCheckInputs = referenceShells;
-              inherit (corpus)
-                PUMICE_YASH_TESTS
-                PUMICE_SMOOSH_TESTS
-                PUMICE_OILS_TESTS
-                PUMICE_NVM
-                PUMICE_ASDF
-                PUMICE_SDKMAN
-                PUMICE_CONDA
-                PUMICE_BASH_COMPLETION
-                ;
-              meta.mainProgram = "psh";
-            }
-          );
+          mkPsh =
+            extra:
+            craneLib.buildPackage (
+              args
+              // {
+                nativeBuildInputs = [ pkgs.installShellFiles ];
+                postInstall = "installManPage man/psh.1";
+                nativeCheckInputs = referenceShells;
+                inherit (corpus)
+                  PUMICE_YASH_TESTS
+                  PUMICE_SMOOSH_TESTS
+                  PUMICE_OILS_TESTS
+                  PUMICE_NVM
+                  PUMICE_ASDF
+                  PUMICE_SDKMAN
+                  PUMICE_CONDA
+                  PUMICE_BASH_COMPLETION
+                  ;
+                meta.mainProgram = "psh";
+              }
+              // extra
+            );
+          psh = mkPsh { inherit cargoArtifacts; };
+          fullArgs = args // {
+            cargoExtraArgs = "--locked --features psh/data";
+          };
+          psh-full = mkPsh {
+            inherit (fullArgs) cargoExtraArgs;
+            cargoArtifacts = craneLib.buildDepsOnly fullArgs;
+          };
           mkDevShell =
             extraPackages: extraEnv:
             craneLib.devShell (
@@ -196,9 +212,11 @@
           inherit pkgs psh;
           packages = {
             default = psh;
-            inherit psh;
-            psh-static-x86_64 = static "x86_64-unknown-linux-musl";
-            psh-static-aarch64 = static "aarch64-unknown-linux-musl";
+            inherit psh psh-full;
+            psh-static-x86_64 = static "x86_64-unknown-linux-musl" "--locked";
+            psh-static-x86_64-full = static "x86_64-unknown-linux-musl" fullArgs.cargoExtraArgs;
+            psh-static-aarch64 = static "aarch64-unknown-linux-musl" "--locked";
+            psh-static-aarch64-full = static "aarch64-unknown-linux-musl" fullArgs.cargoExtraArgs;
           };
           checks = {
             inherit psh;
