@@ -1,0 +1,23 @@
+pkgname=pumice-bin
+_name=pumice
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='POSIX shell with bash and zsh extensions, a line editor, Lua config and structured pipelines (static binary)'
+arch=(x86_64 aarch64)
+url='https://github.com/0mega24/pumice'
+license=('MIT OR Apache-2.0')
+provides=(pumice)
+conflicts=(pumice)
+source_x86_64=("$url/releases/download/v$pkgver/$_name-$pkgver-x86_64-linux-musl.tar.gz")
+source_aarch64=("$url/releases/download/v$pkgver/$_name-$pkgver-aarch64-linux-musl.tar.gz")
+sha256sums_x86_64=('1dfcdbfab00f5b5cc0de348f7540072c0d8eb7f415ac632312dfb4ca96720338')
+sha256sums_aarch64=('206da451f1d104805a0cc33434263d31fbf1b8d08516e2aa217d0e2ddab9e383')
+
+package() {
+  cd "$_name-$pkgver-$CARCH"
+  install -Dm755 psh "$pkgdir/usr/bin/pumice"
+  ln -s pumice "$pkgdir/usr/bin/psh"
+  install -Dm644 psh.1.gz "$pkgdir/usr/share/man/man1/psh.1.gz"
+  ln -s psh.1.gz "$pkgdir/usr/share/man/man1/pumice.1.gz"
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$_name" LICENSE-MIT LICENSE-APACHE
+}

@@ -1,0 +1,13 @@
+pkgbase = pumice
+	pkgdesc = POSIX shell with bash and zsh extensions, a line editor, Lua config and structured pipelines
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://github.com/0mega24/pumice
+	arch = x86_64
+	arch = aarch64
+	license = MIT OR Apache-2.0
+	makedepends = cargo
+	source = pumice-0.1.0.tar.gz::https://github.com/0mega24/pumice/archive/v0.1.0.tar.gz
+	sha256sums = SKIP
+
+pkgname = pumice

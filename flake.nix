@@ -198,6 +198,7 @@
                     deadnix
                     gnumake
                     hyperfine
+                    nfpm
                     nixfmt
                     sccache
                     statix
