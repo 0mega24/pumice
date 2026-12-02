@@ -77,7 +77,7 @@ unmodified bash-completion and carapace for the rest (native specs to fish's lev
 -- ~/.config/pumice/config.lua
 psh.use("starship")
 psh.use("zoxide")
-psh.editor("vi")
+psh.editor { mode = "vi" }
 psh.abbr("gco", "git checkout")
 psh.hook("cd", function(dir) psh.run("ls") end)
 psh.plugin("github.com/owner/repo", { tag = "v1.2" })
@@ -154,7 +154,7 @@ nix build github:0mega24/pumice#psh-static-x86_64    # static, any x86_64 Linux
 ```nix
 programs.pumice = {
   enable = true;
-  configLua = ''psh.editor("vi")'';
+  configLua = ''psh.editor { mode = "vi" }'';
   pshrc = "alias ll='ls -l'";
   plugins.mine = ./plugins/mine;       # home-manager: a folder with a plugin.lua
 };
@@ -192,6 +192,9 @@ pumice reads three files, and scripts never read your interactive config:
 | `~/.profile` | Your POSIX login environment. Unchanged. |
 | `~/.pshrc` | `export`, `alias`, functions and `PATH`, like `.zshrc`. |
 | `~/.config/pumice/config.lua` | Prompt, theme, keys, hooks, completions, plugins. Interactive only. |
+
+No config yet? `psh --init-config` writes a commented starter `config.lua` and `~/.pshrc`, and never overwrites a file.
+More examples (integrations, a restricted profile, a plugin) are in `share/pumice/examples/` of the package.
 
 ## Documentation
 

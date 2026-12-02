@@ -98,6 +98,15 @@ Write the version and exit.
 .B \-\-pure
 Read no startup file.
 .TP
+.B \-\-init\-config
+Write the starter
+.I config.lua
+and
+.I ~/.pshrc
+and exit.
+A file that exists is kept.
+It takes no other option.
+.TP
 .B \-\-posix
 Use POSIX behavior and turn off the extensions, including
 .BR |> .
@@ -296,6 +305,9 @@ Prompt, keys, colors, completions, hooks and plugins, in Lua.
 .TP
 .I ~/.pshrc
 Shell commands: exports, aliases, functions.
+.TP
+.I /usr/share/pumice/examples/
+Commented examples: config, integrations, .pshrc, a restricted profile and a plugin.
 .TP
 .I /etc/pumice/restricted.toml
 .TQ

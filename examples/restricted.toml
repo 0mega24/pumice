@@ -1,0 +1,9 @@
+# Example for an admin: /etc/pumice/restricted.d/backup.toml
+# The file and its folder must be owned by root and not writable by others.
+# A backup user can run rsync with any arguments, and nothing else.
+
+[profile.backup]
+match = { user = ["backup"] }
+commands = [{ path = "/usr/bin/rsync", args = ["*"] }]
+paths = { read = ["/srv/backup"], write = ["/srv/backup"] }
+layers = { landlock = "required" } # the shell does not start without Landlock

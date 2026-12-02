@@ -34,7 +34,7 @@ use std::io::{self, Write};
 use std::os::fd::AsFd;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::OpenOptionsExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
@@ -95,6 +95,9 @@ struct Invocation<'a> {
     /// The name of `--profile`, which turns on restricted mode too.
     profile: Option<&'a [u8]>,
 
+    /// `--init-config`: write the starter files and exit.
+    init_config: bool,
+
     /// The arguments after `--ctl`, which makes psh a client of the IPC socket.
     ctl: Option<&'a [OsString]>,
 }
@@ -112,6 +115,9 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
         Ok(inv) => inv,
         Err(status) => return status,
     };
+    if inv.init_config {
+        return init_config();
+    }
     // With no `-i`, a shell that reads commands from a terminal and writes errors to a terminal
     // is interactive (XCU 3 `sh`).
     let reads_stdin = !inv.command && (inv.stdin || inv.operands.is_empty());
@@ -247,6 +253,43 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     }
 }
 
+/// Writes the starter `config.lua` and `.pshrc` that the binary embeds, and keeps a file that exists.
+fn init_config() -> u8 {
+    let var = |name| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let home = var("HOME");
+    let config = var("XDG_CONFIG_HOME").or_else(|| home.as_ref().map(|home| home.join(".config")));
+    let files = [
+        (
+            config.map(|dir| dir.join("pumice/config.lua")),
+            include_str!("../../../examples/config.lua"),
+        ),
+        (home.map(|dir| dir.join(".pshrc")), include_str!("../../../examples/pshrc")),
+    ];
+    let mut status = 0;
+    for (path, text) in files {
+        let Some(path) = path else {
+            status = fail("HOME is not set");
+            continue;
+        };
+        let made = path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| {
+            OpenOptions::new().write(true).create_new(true).open(&path)?.write_all(text.as_bytes())
+        });
+        match made {
+            Ok(()) => status |= say(format_args!("wrote {}", path.display())),
+            Err(err) if err.kind() == io::ErrorKind::AlreadyExists => {
+                status |= say(format_args!("kept {}", path.display()));
+            }
+            Err(err) => status = fail(&format!("{}: {}", path.display(), sys::error_text(&err))),
+        }
+    }
+    status
+}
+
+fn fail(message: &str) -> u8 {
+    drop(writeln!(io::stderr(), "psh: --init-config: {message}"));
+    1
+}
+
 fn set_positional(sh: &mut Shell, params: &[OsString]) {
     sh.positional = params.iter().map(|p| p.as_bytes().to_vec()).collect();
 }
@@ -265,6 +308,13 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
                 return Ok(inv);
             }
             "--ctl" => return Err(usage(format_args!("--ctl: must be the first option"))),
+            "--init-config" if args.len() == 1 => {
+                inv.init_config = true;
+                return Ok(inv);
+            }
+            "--init-config" => {
+                return Err(usage(format_args!("--init-config: takes no other option")));
+            }
             "--pure" => sh.options.pure = true,
             "--posix" => sh.options.posix = true,
             "--json-errors" => shell::set_json_errors(),

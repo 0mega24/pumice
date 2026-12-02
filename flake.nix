@@ -71,6 +71,9 @@
         "aarch64-linux"
       ];
       forAll = nixpkgs.lib.genAttrs systems;
+
+      # The man page, and the examples that `psh --init-config` also embeds.
+      postInstall = "installManPage man/psh.1\nmkdir -p $out/share/pumice\ncp -r examples $out/share/pumice/";
       overlays = [ (import rust-overlay) ];
 
       commonArgs = pkgs: craneLib: {
@@ -86,6 +89,9 @@
             || (pkgs.lib.hasInfix "/tests/l3/" path)
             || (pkgs.lib.hasInfix "/tests/compat/" path)
             || (pkgs.lib.hasSuffix "/man" path || pkgs.lib.hasInfix "/man/" path)
+            || (pkgs.lib.hasSuffix "/examples" path || pkgs.lib.hasInfix "/examples/" path)
+            # A test loads the Lua sample of the README, so it stays valid.
+            || (path == toString ./README.md)
             || (pkgs.lib.hasSuffix ".lua" path);
           name = "source";
         };
@@ -148,7 +154,7 @@
                   inherit cargoExtraArgs;
                   doCheck = false;
                   nativeBuildInputs = [ crossPkgs.buildPackages.installShellFiles ];
-                  postInstall = "installManPage man/psh.1";
+                  inherit postInstall;
                   meta.mainProgram = "psh";
                 }
               )
@@ -160,7 +166,7 @@
               args
               // {
                 nativeBuildInputs = [ pkgs.installShellFiles ];
-                postInstall = "installManPage man/psh.1";
+                inherit postInstall;
                 nativeCheckInputs = referenceShells;
                 inherit (corpus)
                   PUMICE_YASH_TESTS

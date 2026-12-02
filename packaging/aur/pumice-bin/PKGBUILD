@@ -19,5 +19,7 @@ package() {
   ln -s pumice "$pkgdir/usr/bin/psh"
   install -Dm644 psh.1.gz "$pkgdir/usr/share/man/man1/psh.1.gz"
   ln -s psh.1.gz "$pkgdir/usr/share/man/man1/pumice.1.gz"
+  install -d "$pkgdir/usr/share/pumice"
+  cp -r examples "$pkgdir/usr/share/pumice/"
   install -Dm644 -t "$pkgdir/usr/share/licenses/$_name" LICENSE-MIT LICENSE-APACHE
 }

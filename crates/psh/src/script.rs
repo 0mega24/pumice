@@ -155,6 +155,13 @@ fn startup(sh: &mut Shell) -> Exec {
         {
             source(sh, &profile)?;
         }
+        let rc = home_file(sh, ".pshrc");
+        if ![lua::config_path(sh), rc].iter().flatten().any(|file| file.exists()) {
+            drop(writeln!(
+                io::stderr(),
+                "psh: no config yet; psh --init-config writes a commented starter"
+            ));
+        }
         // `config` has shown its error; the start goes on.
         let since = Instant::now();
         drop(lua::config(sh)?);

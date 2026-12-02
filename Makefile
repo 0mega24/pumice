@@ -55,6 +55,7 @@ release: ## Tarballs, deb, rpm and SHA256SUMS of the static builds in dist/
 		top=pumice-$(VERSION)-$$arch; \
 		mkdir -p dist/tmp/$$top; \
 		cp $$out/bin/psh $$out/share/man/man1/psh.1.gz LICENSE-MIT LICENSE-APACHE README.md dist/tmp/$$top/; \
+		cp -r examples dist/tmp/$$top/; \
 		tar -C dist/tmp --owner=0 --group=0 --numeric-owner --sort=name --mtime=@1 -cf - $$top \
 			| gzip -9n > dist/$$top-linux-musl.tar.gz; \
 		for fmt in deb rpm; do \

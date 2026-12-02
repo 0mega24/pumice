@@ -20,6 +20,9 @@ contents:
   - src: psh.1.gz
     dst: /usr/share/man/man1/pumice.1.gz
     type: symlink
+  - src: examples
+    dst: /usr/share/pumice/examples
+    type: tree
   - src: LICENSE-MIT
     dst: /usr/share/licenses/pumice/LICENSE-MIT
     type: license

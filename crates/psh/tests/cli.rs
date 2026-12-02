@@ -759,3 +759,131 @@ fn man_page_has_every_long_option() {
         .collect();
     assert!(missing.is_empty(), "options not in man/psh.1: {missing:?}");
 }
+
+const CONFIG: &str = include_str!("../../../examples/config.lua");
+const PSHRC: &str = include_str!("../../../examples/pshrc");
+
+/// Runs `psh args` with `HOME` and an empty standard input, as a script; `-i` makes it interactive.
+fn in_home(dir: &common::TempDir, args: &[&str], stdin: &str) -> std::process::Output {
+    let mut command = Command::new(common::PSH);
+    command.args(args).current_dir(&dir.0).env("HOME", &dir.0).env_remove("XDG_CONFIG_HOME");
+    command.env("PSH_TEST_POLICY_ROOT", &dir.0).env_remove("XDG_DATA_HOME").env("PS1", "");
+    common::run_stdin(&mut command, stdin.as_bytes())
+}
+
+#[test]
+fn init_config_writes_the_starters_and_keeps_files() {
+    let dir = common::TempDir::new();
+    let (config, rc) = (dir.0.join(".config/pumice/config.lua"), dir.0.join(".pshrc"));
+    let first = in_home(&dir, &["--init-config"], "");
+    let want = format!("wrote {}\nwrote {}\n", config.display(), rc.display());
+    assert_eq!((stdout(&first), first.status.code()), (want, Some(0)), "{}", stderr(&first));
+    assert_eq!(std::fs::read_to_string(&config).expect("config"), CONFIG);
+    assert_eq!(std::fs::read_to_string(&rc).expect("rc"), PSHRC);
+    // A file of the user stays as it is.
+    std::fs::write(&rc, "mine\n").expect("write");
+    let again = in_home(&dir, &["--init-config"], "");
+    let kept = format!("kept {}\nkept {}\n", config.display(), rc.display());
+    assert_eq!((stdout(&again), again.status.code()), (kept, Some(0)));
+    assert_eq!(std::fs::read_to_string(&rc).expect("rc"), "mine\n");
+    assert_eq!(std::fs::read_to_string(&config).expect("config"), CONFIG);
+}
+
+#[test]
+fn init_config_fails_when_it_can_not_write() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let dir = common::TempDir::new();
+    std::fs::set_permissions(&dir.0, std::fs::Permissions::from_mode(0o500)).expect("chmod");
+    let out = in_home(&dir, &["--init-config"], "");
+    std::fs::set_permissions(&dir.0, std::fs::Permissions::from_mode(0o700)).expect("chmod");
+    assert_eq!(out.status.code(), Some(1), "{}", stdout(&out));
+    assert!(stderr(&out).contains("psh: --init-config: "), "{}", stderr(&out));
+}
+
+#[test]
+fn init_config_takes_no_other_option() {
+    let dir = common::TempDir::new();
+    for args in
+        [&["--init-config", "--pure"][..], &["--pure", "--init-config"], &["--init-config", "x"]]
+    {
+        let out = in_home(&dir, args, "");
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        assert!(stderr(&out).contains("--init-config"), "{args:?}: {}", stderr(&out));
+    }
+    assert!(!dir.0.join(".pshrc").exists());
+}
+
+const HINT: &str = "psh: no config yet; psh --init-config writes a commented starter\n";
+
+/// The hint: only an interactive start with neither startup file shows it.
+#[test]
+fn the_hint_is_for_an_interactive_start_with_no_files() {
+    // The files, the arguments and whether the hint shows.
+    let rows: &[(&[&str], &[&str], bool)] = &[
+        (&[], &["-i"], true),
+        (&[".pshrc"], &["-i"], false),
+        (&[".config/pumice/config.lua"], &["-i"], false),
+        (&[], &["-i", "--pure"], false),
+        (&[], &["-c", "true"], false),
+        (&[], &["--agent", "-c", "true"], false),
+        (&[], &["--profile", "none", "-c", "true"], false),
+    ];
+    for &(files, args, shown) in rows {
+        let dir = common::TempDir::new();
+        for file in files {
+            drop(std::fs::create_dir_all(dir.0.join(file).parent().expect("parent")));
+            std::fs::write(dir.0.join(file), "").expect("write");
+        }
+        let out = in_home(&dir, args, "exit\n");
+        assert_eq!(stderr(&out).contains(HINT), shown, "{files:?} {args:?}: {}", stderr(&out));
+    }
+}
+
+/// The examples work: no error at start, the commands that they define run.
+#[test]
+fn the_examples_stay_valid() {
+    let dir = common::TempDir::new();
+    let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let config = |text: &str| {
+        std::fs::create_dir_all(dir.0.join(".config/pumice")).expect("folder");
+        std::fs::write(dir.0.join(".config/pumice/config.lua"), text).expect("write");
+    };
+    std::fs::write(dir.0.join(".pshrc"), PSHRC).expect("write");
+    // The sample of the README must not go stale.
+    let readme = include_str!("../../../README.md");
+    let sample = readme.split("```lua\n").nth(1).and_then(|rest| rest.split("```").next());
+    let sample = sample.expect("a lua block in the README");
+    // The plugin of the sample is not installed, and `psh.table` needs the `data` feature.
+    let sample = sample
+        .lines()
+        .filter(|line| {
+            !line.contains("psh.plugin") && (cfg!(feature = "data") || !line.contains("psh.table"))
+        })
+        .fold(String::new(), |all, line| all + line + "\n");
+    // Interactive, with the starters; the programs of `psh.use` are not on PATH.
+    for text in [CONFIG, include_str!("../../../examples/config-batteries.lua"), &sample] {
+        config(text);
+        let out = in_home(&dir, &["-i"], "mkcd a/b && pwd\nexit\n");
+        assert_eq!(stderr(&out), "", "{text}");
+        assert_eq!(stdout(&out), format!("{}/a/b\n", dir.0.display()));
+    }
+    // A script runs `.pshrc` to its guard.
+    let script = in_home(&dir, &["-c", "echo $EDITOR; alias ll"], "");
+    assert_eq!((stdout(&script), stderr(&script).contains("ll")), ("vi\n".into(), true));
+    // A plugin of a local folder.
+    config(&format!("psh.plugin('{}')", examples.join("plugin").display()));
+    let plugin = in_home(&dir, &["-i"], "hello you\nexit\n");
+    assert_eq!((stdout(&plugin), stderr(&plugin)), ("hello, you\n".into(), String::new()));
+    // Only a debug build reads the test policy root.
+    #[cfg(debug_assertions)]
+    {
+        let policy = dir.0.join("restricted.toml");
+        std::fs::copy(examples.join("restricted.toml"), &policy).expect("copy");
+        let mut command = Command::new(common::PSH);
+        command.args(["--profile", "backup", "-c", "echo ok"]).current_dir("/");
+        command.env("HOME", &dir.0).env("PSH_TEST_POLICY_ROOT", &dir.0);
+        let out = common::run_stdin(&mut command, b"");
+        assert_eq!((stdout(&out), stderr(&out)), ("ok\n".into(), String::new()));
+    }
+}

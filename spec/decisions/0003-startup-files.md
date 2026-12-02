@@ -44,3 +44,10 @@ alias ll='ls -l'
 
 - LLM agent tools should use `--pure` so that they do not get the user's secrets.
 - `config.lua` errors must not stop the shell. The shell shows the error and continues with defaults.
+
+## Starter files
+
+- `psh --init-config` writes the starter `config.lua` and `~/.pshrc` from the examples that the binary embeds. It never
+  overwrites a file that exists. It prints one line per file and takes no other option.
+- An interactive start where neither file exists prints one hint line on standard error, before the first prompt.
+- Script mode, `--agent`, `--pure` and restricted mode never print the hint and never write.
