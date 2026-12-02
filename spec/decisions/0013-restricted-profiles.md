@@ -55,6 +55,13 @@ Layers, set for each profile:
 
 Each command is logged to syslog with the profile name, user and argv.
 
+## Links in listed paths
+
+At start, the shell walks each path of `paths.read` and `paths.write` one part at a time, and refuses to start when a
+part is a symbolic link: a user who can change the link would choose what the rule opens. A link is followed only
+when root owns it and root owns its folder and no one else can write that folder, so `/bin` and `/lib` (links to
+`/usr` on Artix and Arch) work. A part that does not exist ends the walk.
+
 ## Consequences
 
 - seccomp and namespaces need crates. They are added with their own records.

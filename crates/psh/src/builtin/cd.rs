@@ -82,7 +82,7 @@ pub(super) fn go(
     });
     if let Some((_, _, true)) = entered {
         let what = format!("{name} to {}", String::from_utf8_lossy(dest));
-        policy::forbid(sh, src, offset, &what);
+        policy::forbid_folder(sh, src, offset, &what);
         return Ok(1);
     }
     let Some((target, from_cdpath, _)) = entered else {

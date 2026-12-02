@@ -1,4 +1,6 @@
 use super::*;
+use std::os::fd::AsRawFd as _;
+use std::os::unix::fs::PermissionsExt as _;
 
 // A file that root owns can not be made by a test.
 #[test]
@@ -82,4 +84,59 @@ fn the_filter_reads_the_numbers_and_the_arguments() {
     for (call, args, want) in rows {
         assert_eq!(action(call, args), want, "call {call} {args:x?}");
     }
+}
+
+// A test can not make a link that root owns, so the owner that counts as root is the user's.
+#[test]
+fn a_listed_path_follows_only_links_of_root_in_folders_of_root() {
+    let dir = std::env::temp_dir().join(format!("psh-fixed-{}", std::process::id()));
+    fs::create_dir_all(dir.join("real")).expect("folders");
+    std::os::unix::fs::symlink("real", dir.join("link")).expect("link");
+    // A chain of 40 links works, 41 do not (`ELOOP`), and a loop ends.
+    for n in 0..41 {
+        let target = if n == 0 { "real".into() } else { format!("c{}", n - 1) };
+        std::os::unix::fs::symlink(target, dir.join(format!("c{n}"))).expect("link");
+    }
+    fs::write(dir.join("file"), b"").expect("file");
+    std::os::unix::fs::symlink("b", dir.join("a")).expect("link");
+    std::os::unix::fs::symlink("a", dir.join("b")).expect("link");
+    let me = fs::metadata(&dir).expect("metadata").uid();
+    let rows = [
+        (dir.join("real"), me, true),
+        (dir.join("link/x"), me, true),
+        (dir.join("link"), me + 1, false),
+        (dir.join("c38"), me, true),
+        (dir.join("c39"), me, true),
+        (dir.join("c40"), me, false),
+        (dir.join("a"), me, false),
+        // A slash or a dot after a part that is not a folder fails, as in the kernel.
+        (dir.join("file/"), me, false),
+        (dir.join("file/."), me, false),
+        (dir.join("link/"), me, true),
+        (dir.join("real/"), me, true),
+        (dir.join("real/."), me, true),
+    ];
+    for (path, root, want) in rows {
+        assert_eq!(open_fixed(&path, root).is_ok(), want, "{path:?} {root}");
+    }
+    let mut mode = fs::metadata(&dir).expect("metadata").permissions();
+    mode.set_mode(0o777);
+    fs::set_permissions(&dir, mode).expect("mode");
+    assert!(open_fixed(&dir.join("link"), me).is_err(), "a folder that others write");
+    fs::remove_dir_all(&dir).expect("remove");
+}
+
+// The rule is built from the file that was checked: a rename and a new link change nothing.
+#[test]
+fn the_checked_folder_stays_the_one_that_the_rule_opens() {
+    let dir = std::env::temp_dir().join(format!("psh-race-{}", std::process::id()));
+    fs::create_dir_all(dir.join("plain")).expect("folders");
+    fs::create_dir_all(dir.join("secret")).expect("folders");
+    let me = fs::metadata(&dir).expect("metadata").uid();
+    let file = open_fixed(&dir.join("plain"), me).expect("checked").expect("exists");
+    fs::rename(dir.join("plain"), dir.join("moved")).expect("rename");
+    std::os::unix::fs::symlink("secret", dir.join("plain")).expect("link");
+    let opened = fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd())).expect("fd link");
+    assert!(opened.ends_with("moved"), "{opened:?}");
+    fs::remove_dir_all(&dir).expect("remove");
 }

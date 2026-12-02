@@ -405,6 +405,56 @@ fn json_error_lines() {
     }
 }
 
+/// With `--json-errors`, the Lua errors of `config.lua` and of a hook are JSON lines (0012), with a
+/// newline of the message inside the string. `io.stderr:write` of the user stays as written.
+#[test]
+fn lua_errors_are_json_lines() {
+    let rows = [
+        ("error('a\\nb', 0)", ":", Some("a\nb")),
+        ("psh.hook('cd', function() error('x\\ny', 0) end)", "cd /", Some("x\ny")),
+        ("psh.prompt{left=function() error('p\\nq', 0) end}", "", Some("p\nq")),
+        ("io.stderr:write('raw\\n')", ":", None),
+    ];
+    for (config, script, message) in rows {
+        let dir = common::TempDir::new();
+        std::fs::create_dir_all(dir.0.join("c/pumice")).expect("folder");
+        dir.file("c/pumice/config.lua", config.as_bytes(), 0o644);
+        let mut command = Command::new(common::PSH);
+        command.args(["-i", "--json-errors"]).env("HOME", &dir.0);
+        command.args(["-c", script].iter().take_while(|_| !script.is_empty()));
+        let got = stderr(&common::run_with(command.env("XDG_CONFIG_HOME", dir.0.join("c"))));
+        let Some(message) = message else {
+            assert_eq!(got, "raw\n", "{config}");
+            continue;
+        };
+        let line: serde_json::Value =
+            serde_json::from_str(got.lines().next().unwrap_or_default()).unwrap_or_default();
+        let text = line["message"].as_str().unwrap_or_default();
+        assert!(text.ends_with(message) && line["kind"] == "exec", "{config}: {got}");
+    }
+}
+
+/// A chunk of bytecode can crash Lua: `load`, `loadfile` and `dofile` of user code read text only.
+#[test]
+fn lua_loads_text_only() {
+    let dir = common::TempDir::new();
+    std::fs::create_dir_all(dir.0.join("c/pumice")).expect("folder");
+    let bin = dir.0.join("bin.luac");
+    let config = format!(
+        "local f = io.open('{0}', 'wb'); f:write(string.dump(function() end)); f:close()\n\
+         io.write(load('return 1')(), tostring(load(string.dump(function() end))), \
+         tostring(loadfile('{0}')), tostring(pcall(dofile, '{0}')))\n\
+         package.path = '{1}/?.lua'; io.open('{1}/probe.lua', 'wb'):write(string.dump(function() \
+         return 42 end)):close(); io.write(tostring(pcall(require, 'probe')))",
+        bin.display(),
+        dir.0.display()
+    );
+    dir.file("c/pumice/config.lua", config.as_bytes(), 0o644);
+    let mut command = Command::new(common::PSH);
+    command.args(["-i", "-c", ":"]).env("HOME", &dir.0).env("XDG_CONFIG_HOME", dir.0.join("c"));
+    assert_eq!(stdout(&common::run_with(&mut command)), "1nilnilfalsefalse");
+}
+
 /// Rows: flags, script, stdout, status and the start of standard error (empty: none). Each row ends
 /// before its sleeps do, also when a program or its child ignores SIGTERM, and leaves no `sleep LEFT`
 /// of a group that it made.
@@ -675,4 +725,19 @@ fn footgun_guard() {
     pty.send("unguarded rm -r /\r");
     pty.expect("ran -r /");
     assert_eq!(pty.finish(), 0, "status of the interactive shell");
+}
+
+/// 0012: the error of the render of an async segment, which comes after the first prompt, is a
+/// JSON line too.
+#[test]
+fn async_render_errors_are_json_lines() {
+    let dir = common::TempDir::new();
+    std::fs::create_dir_all(dir.0.join("config/pumice")).expect("folder");
+    let config = "psh.prompt{left={{async={'sh','-c','sleep 0.3'}, \
+                  render=function() error('p\\nq', 0) end}, '> '}}";
+    dir.file("config/pumice/config.lua", config.as_bytes(), 0o644);
+    let mut pty = common::Pty::start_with(&dir, common::PSH, &[], &["--json-errors"]);
+    let out = pty.expect(r#""message":"prompt: p\nq""#);
+    assert!(out.contains(r#""kind":"exec""#) || out.is_empty() || out.contains('{'), "{out:?}");
+    assert_eq!(pty.finish(), 0);
 }

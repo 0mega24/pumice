@@ -1062,24 +1062,32 @@ pub(crate) fn position(src: &str, offset: usize) -> (usize, usize) {
     (before.matches('\n').count() + 1, before.len() - start + 1)
 }
 
-/// With `--json-errors`, writes one error line (0012) and gives true. A column or a status of 0
-/// is not known.
-pub(crate) fn json_error(
+/// With `--json-errors`, the error line (0012) of `message`, with its newline. A column or a status
+/// of 0 is not known.
+pub(crate) fn json_line(
     kind: &str,
     (line, column): (usize, usize),
     command: &str,
     status: u8,
     message: impl Display,
+) -> Option<String> {
+    let message = message.to_string();
+    let error = json!({"col": column, "command": command, "kind": kind, "line": line,
+        "message": message.trim_end(), "status": status, "type": "error"});
+    JSON_ERRORS.load(Ordering::Relaxed).then(|| format!("{error}\n"))
+}
+
+/// With `--json-errors`, writes one error line (0012) and gives true.
+pub(crate) fn json_error(
+    kind: &str,
+    at: (usize, usize),
+    command: &str,
+    status: u8,
+    message: impl Display,
 ) -> bool {
-    let on = JSON_ERRORS.load(Ordering::Relaxed);
-    if on {
-        let message = message.to_string();
-        let error = json!({"col": column, "command": command, "kind": kind, "line": line,
-            "message": message.trim_end(), "status": status, "type": "error"});
-        // One write, so that the lines of the commands of a pipeline do not mix.
-        drop(io::stderr().write_all(format!("{error}\n").as_bytes()));
-    }
-    on
+    let line = json_line(kind, at, command, status, message);
+    // One write, so that the lines of the commands of a pipeline do not mix.
+    line.inspect(|line| drop(io::stderr().write_all(line.as_bytes()))).is_some()
 }
 
 /// The error of the run, or of a command, that `--timeout` or `--cmd-timeout` ended (0012).

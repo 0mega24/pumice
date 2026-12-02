@@ -40,9 +40,9 @@ const TOOL: &str = "$ mkdir bin; printf '#!/bin/sh\\necho ran \"$@\"\\n' >bin/to
 /// only. It permits `cat`, `touch` and `tool`, which is in no listed folder; the `sh` that runs it
 /// is in one. A command line that names a folder or a device opens nothing.
 #[cfg(debug_assertions)]
-const LAYER: &str = "$ mkdir in out; echo data >in/data; echo hidden >deny; ln -s ../deny in/link; \
+const LAYER: &str = "$ mkdir in out; echo data >in/data; echo hidden >deny; echo file >f; ln -s ../deny in/link; \
     echo 'echo ran' >s; printf '#!%s\\necho ran\\n' $(command -v sh) >tool; chmod 755 tool; \
-    c=\"match={},env={set={PATH='$PATH'}},paths={read=['/nix/store','$PWD/in'],\
+    c=\"match={},env={set={PATH='$PATH'}},paths={read=['/nix/store','$PWD/in','$PWD/f'],\
     write=['$PWD/out']},commands=[{path='$(command -v cat)',args=['*']},\
     {path='$(command -v touch)',args=['*']},{path='$PWD/tool'},{path='$PWD'},{path='/dev/null'}]\"; \
     echo \"profile.p={$c,layers={landlock='required',$OPEN}}\nprofile.off={$c,layers={landlock='off',$OPEN}}\n\
@@ -58,6 +58,12 @@ const LAYERS: &str = "$ c=\"match={},env={set={PATH='$PATH',PSH_TEST_POLICY_ROOT
     profile.net={$c,layers={$o,seccomp='off',tmp='shared'}}\n\
     profile.tmp={$c,layers={$o,seccomp='off',net=true}}\n\
     profile.filter={$c,layers={$o,net=true,tmp='shared'}}\nprofile.all={$c}\" >restricted.toml";
+
+/// `a` lists a link, `b` a link in a folder, `c` a plain folder; all have Landlock off.
+#[cfg(debug_assertions)]
+const LINK: &str = "$ mkdir r d; ln -s r l; ln -s ../r d/l; for p in a:l b:d/l c:r; do \
+    printf \"profile.${p%%:*}={match={},paths={read=['$PWD/${p#*:}']},layers={landlock='off',$OPEN},\
+    commands=[{path='$(command -v cat)',args=['*']}]}\\n\"; done >restricted.toml";
 
 /// Makes the folder of a row, which is `HOME` and the policy root. `files` is the text of
 /// `restricted.toml`, empty for `BOTH`, or after `$ ` the `sh` commands that change the folder.
@@ -286,6 +292,10 @@ fn policy() {
         ("profile.a.match.user='x'", "rpsh -c :", 1, "not a list"),
         ("profile.a.env.set.A=1", "rpsh -c :", 1, "not a string"),
         ("profile.a.paths.read=['x']", "rpsh -c :", 1, "not an absolute path"),
+        // A link that the user can change must not choose what a listed path opens.
+        (LINK, "rpsh -c :", 1, "/l: a symbolic link"),
+        (LINK, "rpsh-b -c :", 1, "/d/l: a symbolic link"),
+        (LINK, "rpsh-c -c :", 0, ""),
         ("profile.a.layers.landlock='on'", "rpsh -c :", 1, "not off, best-effort or required"),
         ("profile.a.layers.tmp='on'", "rpsh -c :", 1, "not private or shared"),
         ("profile.a.layers.seccomp='strict'", "rpsh -c :", 1, "line 1: unknown seccomp list"),
@@ -369,6 +379,8 @@ fn landlock() {
     let rows: &[Row] = &[
         (LAYER, "rpsh -c cat in/data", 0, "data"),
         (LAYER, "rpsh -c cat deny", 1, NO),
+        // A listed file gets the rights of a file only.
+        (LAYER, "rpsh -c cat f", 0, "file"),
         // Only the regular file of a command gets a rule.
         (LAYER, "rpsh -c cat /dev/null", 1, NO),
         (LAYER, "rpsh -c cat in/link", 1, NO),
@@ -455,6 +467,13 @@ fn syslog() {
         ("export PATH=(x)", &["yes argv=export PATH=(x)"]),
         ("PATH=x declare a=($y)", &["no argv=declare a=($y)"]),
         ("other | tool", &["no argv=other | tool"]),
+        // A refused `cd` has one `no` line and no `yes` line.
+        ("cd -P bin", &["no argv=cd -P bin"]),
+        ("cd nowhere", &["yes argv=cd nowhere"]),
+        ("pushd bin", &["no argv=pushd bin"]),
+        ("cd ''", &["yes argv=cd "]),
+        ("cd -Z", &["yes argv=cd -Z"]),
+        ("cd +999", &["yes argv=cd +999"]),
         ("echo $'a\\n\\001'", &["yes argv=echo a\\n\\x01"]),
         (&long, &[&cut]),
         // The text of `SSH_ORIGINAL_COMMAND`.

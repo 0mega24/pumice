@@ -36,7 +36,7 @@ local function start(plugin, trigger)
     local file = base .. plugin.name .. "/init.lua"
     local ok, result = pcall(function()
         if plugin.code then
-            return assert(load(plugin.code, "=" .. plugin.name, "b"))()
+            return assert(host.load_binary(plugin.code, "=" .. plugin.name, "b"))()
         end
         return assert(loadfile(file, "t"))()
     end)
@@ -64,7 +64,7 @@ end
 
 local function report(message)
     if message then
-        io.stderr:write("psh: ", message, "\n")
+        host.warn(message)
     end
 end
 

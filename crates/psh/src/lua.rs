@@ -5,6 +5,7 @@ use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::time::{Duration, Instant};
 
+use mlua::chunk::ChunkMode;
 use mlua::{
     Error, FromLua, Function, HookTriggers, IntoLua, IntoLuaMulti, Lua, LuaString, MultiValue,
     Result, Table, Value, VmState,
@@ -19,7 +20,7 @@ use crate::ipc;
 use crate::prompt;
 use crate::redir::capture;
 use crate::script::run_text;
-use crate::shell::{Exec, Flow, Key, Shell};
+use crate::shell::{Exec, Flow, Key, Shell, json_line};
 use crate::subst;
 use crate::sys;
 
@@ -78,7 +79,9 @@ pub(crate) fn config(sh: &mut Shell) -> Outcome<()> {
     // It sets `psh.plugin`, and `host.load` that loads the plugins.
     finish(sh, "psh.plugin", |lua, host| lua.load(PLUGIN).call::<()>(host).map(|()| 0))?;
     let name = format!("@{}", path.display());
-    let ran = attempt(sh, &name, |lua, _| lua.load(&text).set_name(&name).exec())?;
+    let ran = attempt(sh, &name, |lua, _| {
+        lua.load(&text).set_name(&name).set_mode(ChunkMode::Text).exec()
+    })?;
     if let Err(message) = &ran {
         warn(message);
     }
@@ -125,7 +128,9 @@ pub(crate) type Outcome<T> = std::result::Result<std::result::Result<T, String>,
 /// Runs `chunk`, called `name` in messages, with the table `psh` on the shell `sh`. Gives 1 after it
 /// reports an error, or the flow that ends the shell.
 pub(crate) fn run(sh: &mut Shell, name: &str, chunk: &[u8]) -> Exec {
-    finish(sh, name, |lua, _| lua.load(chunk).set_name(name).exec().map(|()| 0))
+    finish(sh, name, |lua, _| {
+        lua.load(chunk).set_name(name).set_mode(ChunkMode::Text).exec().map(|()| 0)
+    })
 }
 
 /// Runs the function of the command `name` of `psh.command` with the operands `args`. Gives its
@@ -233,9 +238,16 @@ fn attempt<T>(
     }))
 }
 
+/// The text of the diagnostic `text` as the shell writes it: with `--json-errors` its JSON line
+/// (0012), which has no `psh: ` and no newline of its own in the message.
+pub(crate) fn diagnostic(text: &str) -> String {
+    let message = text.strip_prefix("psh: ").unwrap_or(text);
+    json_line("exec", (0, 0), "", 0, message).unwrap_or_else(|| format!("{text}\n"))
+}
+
 /// Writes the message of an error. It has nowhere else to go when it can not be written.
-fn warn(text: &str) {
-    drop(writeln!(io::stderr(), "{text}"));
+pub(crate) fn warn(text: &str) {
+    drop(io::stderr().write_all(diagnostic(text).as_bytes()));
 }
 
 /// Runs the functions that `psh.hook` gave for `event`, with `args`. False when one answered
@@ -412,7 +424,15 @@ fn limit(lua: &Lua, host: &Table) -> Result<()> {
         watch(lua, 10_000)?;
         Value::Nil.into_lua_multi(lua)
     })?;
-    host.set("limited", limited)
+    host.set("limited", limited)?;
+    // The reports of Lua code of psh itself; the `io.stderr` of the user is the user's output.
+    host.set(
+        "warn",
+        lua.create_function(|_, text: String| {
+            warn(&format!("psh: {text}"));
+            Ok(())
+        })?,
+    )
 }
 
 /// Makes Ctrl-C and the end of the time of a hook stop the chunk. Looks for them after each `every`

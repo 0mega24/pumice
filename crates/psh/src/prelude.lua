@@ -4,6 +4,32 @@ local host = ...
 -- `require` reads the folders of loaded plugins only, never the current folder or a C module.
 package.path, package.cpath = "", ""
 
+-- A binary chunk can crash Lua, so the code of the user loads text only. The loader keeps the
+-- original `load` for the bytecode that is embedded in psh (0049).
+local load, loadfile = load, loadfile
+host.load_binary = load
+function _G.load(chunk, name, _, ...)
+    return load(chunk, name, "t", ...)
+end
+function _G.loadfile(file, _, ...)
+    return loadfile(file, "t", ...)
+end
+-- `require` of a module: the loader of Lua reads a binary chunk too.
+package.searchers[2] = function(name)
+    local file, err = package.searchpath(name, package.path)
+    if not file then
+        return err
+    end
+    local chunk, why = loadfile(file, "t")
+    if not chunk then
+        error("error loading module '" .. name .. "' from file '" .. file .. "':\n\t" .. why, 0)
+    end
+    return chunk, file
+end
+function _G.dofile(file)
+    return assert(loadfile(file, "t"))()
+end
+
 -- The caller is the level 2, because each call of `check` is a tail call.
 local function check(ok, ...)
     if ok then
@@ -131,7 +157,7 @@ function host.done(place, ...)
     if not ok then
         result = ok == nil and "the function of psh.async at " .. place .. " took over 1 s: stopped"
             or tostring(result)
-        io.stderr:write("psh: ", result, "\n")
+        host.warn(result)
     end
 end
 
@@ -172,9 +198,9 @@ function host.fire(event, ...)
                 keep = keep and result ~= false
             else
                 hook.fails = hook.fails + 1
-                io.stderr:write("psh: ", tostring(result), "\n")
+                host.warn(tostring(result))
                 if hook.fails == 3 then
-                    io.stderr:write("psh: the ", event, " hook failed 3 times: turned off\n")
+                    host.warn("the " .. event .. " hook failed 3 times: turned off")
                 end
             end
         end

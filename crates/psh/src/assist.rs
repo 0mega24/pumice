@@ -192,7 +192,7 @@ impl Host for Assist<'_> {
     fn signal(&mut self) -> bool {
         if let Some(message) = self.message.take() {
             // A diagnostic that can not be written has nowhere else to go.
-            drop(writeln!(io::stderr(), "{message}"));
+            drop(io::stderr().write_all(message.as_bytes()));
         }
         if self.flow.is_err() {
             return false;

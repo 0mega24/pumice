@@ -244,7 +244,11 @@ impl Builtin {
         if policy::builtin(sh, src, offset, self, argv) {
             return Ok(1);
         }
-        self.perform(sh, src, offset, argv)
+        let status = self.perform(sh, src, offset, argv);
+        if policy::changes_folder(self) {
+            policy::log_folder(argv);
+        }
+        status
     }
 
     /// [`Self::run`] with no check and no log line: for the calls that make up one declaration.
