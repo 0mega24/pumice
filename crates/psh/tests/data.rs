@@ -32,6 +32,7 @@ fn data_rows() {
         // The name is found after its expansion, also after an assignment.
         (r#"f=from; echo 1 |> "$f" jsonl; c=cat; echo x |> $c"#, "1\nx\n", 0, ""),
         (r"echo 1 |> LANG=C from jsonl", "1\n", 0, ""),
+        (r"echo 1 |> table --themes", "default\n", 0, ""),
         (r"echo 2 >f; echo 1 |> from json <f", "2\n", 0, ""),
         // The commands before a data command keep their statuses.
         (r"set -o pipefail; false | env printf 1 |> from jsonl; echo $?", "1\n1\n", 0, ""),
@@ -950,6 +951,26 @@ fn data_on_a_terminal() {
              |--------|---:|\n\
              | a<br>b | 12 |\n",
         ),
+        // 0052 T4: a named theme sets options and styles; the keys of the same call come on top.
+        (
+            80,
+            ONE,
+            r#"TERM=xterm NO_COLOR=; lua 'psh.table.theme("t", {border="heavy", padding=0, styles={table_border="", table_index="", table_header="", table_number="\27[33m"}}); psh.table{theme="t"}'; cat f |> from json"#,
+            "┏━┳━┳━━┓\n┃#┃s┃n ┃\n┣━╋━╋━━┫\n┃0┃a┃\x1b[33m12\x1b[0m┃\n┗━┻━┻━━┛\n",
+        ),
+        // Defining a theme does not apply it.
+        (
+            80,
+            ONE,
+            r#"TERM=xterm NO_COLOR=1; lua 'psh.table.theme("t", {border="heavy", index=false})'; cat f |> from json"#,
+            "╭───┬───┬────╮\n│ # │ s │ n  │\n├───┼───┼────┤\n│ 0 │ a │ 12 │\n╰───┴───┴────╯\n",
+        ),
+        (
+            80,
+            ONE,
+            r#"TERM=xterm NO_COLOR=1; lua 'psh.table.theme("t", {border="heavy", padding=0}); psh.table{theme="t", border="ascii", index=false}'; cat f |> from json"#,
+            "+-+--+\n|s|n |\n+-+--+\n|a|12|\n+-+--+\n",
+        ),
         (80, "[]", "cat f |> from json", ""),
         (80, "[1]", "cat f |> from json |> to json", "[\n  1\n]\n"),
         (80, "[1,2]", "cat f |> from json |> to jsonl", "1\n2\n"),
@@ -980,6 +1001,25 @@ fn table_option_errors() {
         ("psh.table { header_rule = 'y' }", "config.lua:1: header_rule: true or false expected"),
         ("psh.table { padding = 5 }", "config.lua:1: padding: 0 to 4 expected"),
         ("psh.table { padding = 1.5 }", "config.lua:1: padding: 0 to 4 expected"),
+        ("psh.table { theme = 'nope' }", "config.lua:1: theme: no such theme nope"),
+        ("psh.table.theme('t', { nope = 1 })", "config.lua:1: nope: no such option"),
+        ("psh.table.theme('t', { border = 'x' })", "config.lua:1: border: no such border"),
+        (
+            "psh.table.theme('t', { styles = { table_x = '' } })",
+            "config.lua:1: table_x: no such color",
+        ),
+        (
+            "psh.table.theme('t', { styles = { prompt = '' } })",
+            "config.lua:1: prompt: not a table style",
+        ),
+        (
+            "psh.table.theme('t', { styles = { table_border = 'red' } })",
+            "config.lua:1: table_border: not a color sequence",
+        ),
+        (
+            "psh.table.theme('default', {})",
+            "config.lua:1: psh.table.theme: a name other than default",
+        ),
         // The whole call fails: the good key before the bad one does not stay.
         ("psh.table { index = false, padding = 9 }", "config.lua:1: padding: 0 to 4 expected"),
     ] {
@@ -1073,4 +1113,37 @@ fn a_failed_plugin_keeps_no_data_command() {
     let ran = pty.expect("end\r\n");
     assert!(ran.contains("kept: not found") && ran.contains("s127"), "{ran:?}");
     assert_eq!(pty.finish(), 0);
+}
+
+/// 0052 T4: a plugin defines a theme that `table --themes` lists; one that fails after its call leaves none.
+#[test]
+fn plugin_themes() {
+    for (init, config, want) in [
+        ("psh.table.theme('mine', { padding = 0 })", "", "default\r\nmine\r\n"),
+        ("psh.table.theme('mine', { padding = 0 }); error('boom')", "", "default\r\n"),
+        (
+            "psh.table.theme('mine', { padding = 0 })",
+            "psh.table { theme = 'mine' }",
+            "default\r\nmine\r\n",
+        ),
+    ] {
+        let dir = TempDir::new();
+        std::fs::create_dir_all(dir.0.join("config/pumice")).expect("folder");
+        std::fs::create_dir_all(dir.0.join("d/lua/d")).expect("folder");
+        dir.file(
+            "config/pumice/config.lua",
+            format!("psh.plugin('~/d'); {config}").as_bytes(),
+            0o644,
+        );
+        dir.file("d/plugin.lua", b"return { name = 'd' }", 0o644);
+        dir.file("d/lua/d/init.lua", init.as_bytes(), 0o644);
+        let mut pty = Pty::start(&dir);
+        pty.expect("$ ");
+        dir.file("s", b"echo |> table --themes; echo end", 0o644);
+        pty.send(". ./s\r");
+        pty.expect("./s");
+        pty.expect("\r\n");
+        assert_eq!(pty.expect("end\r\n"), want, "{init} then {config}");
+        assert_eq!(pty.finish(), 0);
+    }
 }

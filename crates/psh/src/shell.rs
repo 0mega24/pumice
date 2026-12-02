@@ -197,6 +197,10 @@ pub(crate) struct Shell {
     #[cfg(feature = "data")]
     pub(crate) table: data::TableOptions,
 
+    /// The names of the themes that `psh.table.theme` defined (their specs stay in Lua).
+    #[cfg(feature = "data")]
+    pub(crate) table_themes: std::collections::BTreeSet<String>,
+
     /// The commands of the async segments of `psh.prompt`.
     pub(crate) prompt: Commands,
 

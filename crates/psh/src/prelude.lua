@@ -270,9 +270,28 @@ function host.invoke_data(name, rows, args)
 end
 if host.has_data then
     -- `psh.table { ... }` sets options (0052); `psh.table.format` sets a formatter for each column.
-    local set, formatters = call("table"), {}
+    local set, formatters, themes = call("table"), {}, {}
     host.formatters = formatters
+    function host.table_theme(name, spec)
+        check(host.call("table", spec, name))
+        themes[name] = spec
+    end
     psh.table = setmetatable({
+        -- A named theme (0052). In a plugin load it waits for the end, but is checked at once.
+        theme = function(name, spec)
+            if type(name) ~= "string" or name == "default" or type(spec) ~= "table" then
+                error("psh.table.theme: a name other than default and a table expected", 2)
+            end
+            local ok, why = host.call("table", spec, false)
+            if not ok then
+                error(why, 2)
+            end
+            if host.staged then
+                table.insert(host.staged, { name, spec, theme = true })
+            else
+                host.table_theme(name, spec)
+            end
+        end,
         format = function(column, fn)
             if type(column) ~= "string" or fn ~= nil and type(fn) ~= "function" then
                 error("psh.table.format: a column name and a function or nil expected", 2)
@@ -281,7 +300,23 @@ if host.has_data then
         end,
     }, {
         __call = function(_, options)
-            return set(options)
+            local name = type(options) == "table" and options.theme
+            if not name then
+                return set(options)
+            end
+            local spec = themes[name]
+            if not spec then
+                error("theme: no such theme " .. tostring(name), 2)
+            end
+            local merged = {}
+            for key, value in pairs(spec) do
+                merged[key] = value
+            end
+            for key, value in pairs(options) do
+                merged[key] = value
+            end
+            merged.theme = nil
+            return set(merged)
         end,
         __metatable = false,
     })

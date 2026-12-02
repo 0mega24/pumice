@@ -10,7 +10,7 @@ use mlua::{
     Error, FromLua, Function, HookTriggers, IntoLua, IntoLuaMulti, Lua, LuaString, MultiValue,
     Result, Table, Value, VmState,
 };
-use psh_editor::{Action, Bound, Prompt, Style, is_sgr};
+use psh_editor::{Action, Bound, Prompt, Style, Theme, is_sgr};
 
 use crate::builtin::{compgen, plugin, timings};
 use crate::exec::search;
@@ -569,7 +569,7 @@ fn call(
         }
         "theme" => set_theme(sh, &Table::from_lua(key, lua)?),
         #[cfg(feature = "data")]
-        "table" => set_table(sh, &Table::from_lua(key, lua)?),
+        "table" => set_table_op(sh, lua, key, value),
         "run" => run_code(sh, lua, leave, key),
         "bind" => bind(lua, key, value),
         "editor" => set_editor(sh, lua, key),
@@ -861,6 +861,11 @@ fn set_option(sh: &mut Shell, lua: &Lua, name: &[u8], value: Value) -> Result<Mu
 
 /// `psh.theme`: changes the colors that it names.
 fn set_theme(sh: &mut Shell, theme: &Table) -> Result<MultiValue> {
+    apply_styles(&mut sh.theme, theme)?;
+    Ok(MultiValue::new())
+}
+
+fn apply_styles(colors: &mut Theme, theme: &Table) -> Result<()> {
     for pair in theme.pairs::<String, String>() {
         let (name, sgr) = pair?;
         let style = Style::named(&name)
@@ -868,15 +873,46 @@ fn set_theme(sh: &mut Shell, theme: &Table) -> Result<MultiValue> {
         if !is_sgr(&sgr) {
             return Err(Error::runtime(format_args!("{name}: not a color sequence")));
         }
-        drop(sh.theme.insert(style, sgr));
+        drop(colors.insert(style, sgr));
     }
-    Ok(MultiValue::new())
+    Ok(())
 }
 
-/// `psh.table` (0052): changes the options that it names. A wrong one changes none.
+/// `psh.table` (0052). With no `value` it sets the options in `key`. For `psh.table.theme`, `false` only checks
+/// them, and a name keeps them as a theme.
+#[cfg(feature = "data")]
+fn set_table_op(sh: &mut Shell, lua: &Lua, key: Value, name: Value) -> Result<MultiValue> {
+    let (table, theme) = (sh.table, sh.theme.clone());
+    let done = set_table(sh, &Table::from_lua(key, lua)?);
+    let theme_call = !name.is_nil();
+    if done.is_ok() && name.is_string() {
+        sh.table_themes.insert(String::from_lua(name, lua)?);
+    }
+    if done.is_err() || theme_call {
+        (sh.table, sh.theme) = (table, theme);
+    }
+    done
+}
+
+/// The `styles` of a theme: only table styles.
+#[cfg(feature = "data")]
+fn table_styles(colors: &mut Theme, value: &Value) -> Result<()> {
+    let styles = value.as_table().ok_or_else(|| Error::runtime("styles: a table expected"))?;
+    for key in styles.pairs::<String, Value>() {
+        let key = key?.0;
+        if !key.starts_with("table_") {
+            return Err(Error::runtime(format_args!("{key}: not a table style")));
+        }
+    }
+    apply_styles(colors, styles)
+}
+
+/// `psh.table` (0052): changes the options that it names, and `styles`, the table styles of a theme.
+/// A wrong one changes none.
 #[cfg(feature = "data")]
 fn set_table(sh: &mut Shell, options: &Table) -> Result<MultiValue> {
     let mut table = sh.table;
+    let mut colors = sh.theme.clone();
     for pair in options.pairs::<String, Value>() {
         let (name, value) = pair?;
         let flag = || {
@@ -902,10 +938,11 @@ fn set_table(sh: &mut Shell, options: &Table) -> Result<MultiValue> {
                     .and_then(|n| usize::try_from(n).ok())
                     .ok_or_else(|| Error::runtime("padding: 0 to 4 expected"))?;
             }
+            "styles" => table_styles(&mut colors, &value)?,
             _ => return Err(Error::runtime(format_args!("{name}: no such option"))),
         }
     }
-    sh.table = table;
+    (sh.table, sh.theme) = (table, colors);
     Ok(MultiValue::new())
 }
 

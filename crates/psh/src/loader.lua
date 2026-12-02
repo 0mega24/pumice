@@ -49,7 +49,9 @@ local function start(plugin, trigger)
         host.found = {}
         loaded[#loaded + 1] = plugin.dir and plugin or nil
         for _, command in ipairs(staged) do
-            (command.data and host.data_command or host.command)(table.unpack(command, 1, 3))
+            (command.theme and host.table_theme or command.data and host.data_command or host.command)(
+                table.unpack(command, 1, 3)
+            )
         end
     else
         package.loaded[plugin.name] = before
