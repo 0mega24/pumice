@@ -58,7 +58,7 @@ fn unicode(s: &[u8], max: usize, style: Style) -> Option<(Vec<u8>, usize)> {
 /// (`echo -e`) add `\e`, `\x`, `\u` and `\U`. `Zsh` also has `\C-x` and `\M-x`; `Bash` takes
 /// `\0nnn` as octal but `\1` to `\7` as text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Style {
+pub(crate) enum Style {
     Dash,
     Zsh,
     Bash,
@@ -66,7 +66,7 @@ pub(super) enum Style {
 
 /// Appends `text` with its escapes made, as `echo` and `%b` read them. Gives true at `\c`, which
 /// ends all output.
-pub(super) fn unescape(text: &[u8], out: &mut Vec<u8>, style: Style) -> bool {
+pub(crate) fn unescape(text: &[u8], out: &mut Vec<u8>, style: Style) -> bool {
     let mut at = 0;
     // The `\C` and `\M` of zsh wait for the next byte. `meta` is 2 for `\M` after `\C`: zsh then
     // sets the high bit before it makes the control byte.

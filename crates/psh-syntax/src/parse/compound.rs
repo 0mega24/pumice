@@ -6,7 +6,7 @@ use crate::parse::word::{WordMode, word_from_parts};
 use crate::token::{Span, TokenKind};
 use crate::tree::{
     ArithmeticFor, CaseClause, CaseItem, CaseTerminator, CompoundCommand, CompoundKind, ForClause,
-    FunctionDefinition, IfClause, List, LoopClause, Test, Word, WordPart,
+    FunctionDefinition, IfClause, List, LoopClause, Redirect, Test, Word, WordPart,
 };
 
 /// Reserved words that start a compound command.
@@ -36,7 +36,10 @@ impl Parser<'_> {
         } else if self.eat_reserved("{") {
             let list = self.compound_list()?;
             self.expect_reserved("}")?;
-            CompoundKind::BraceGroup(list)
+            match self.always_list()? {
+                Some(always) => CompoundKind::Always { body: list, always },
+                None => CompoundKind::BraceGroup(list),
+            }
         } else if self.eat_reserved("if") {
             CompoundKind::If(self.if_clause()?)
         } else if self.eat_reserved("while") {
@@ -59,6 +62,14 @@ impl Parser<'_> {
         } else {
             return Err(self.expected("a compound command"));
         };
+        let (redirects, end) = self.compound_redirects()?;
+        Ok(CompoundCommand { span: span_of(start, end), kind, redirects })
+    }
+
+    /// The redirections after a compound command and the end of the command. Apart from
+    /// `compound_command` so that its frame stays small for deep nesting.
+    #[inline(never)]
+    fn compound_redirects(&mut self) -> PResult<(Vec<Redirect>, usize)> {
         let mut end = self.pos;
         let mut redirects = Vec::new();
         loop {
@@ -71,7 +82,23 @@ impl Parser<'_> {
             redirects.push(redirect);
             self.progress(before)?;
         }
-        Ok(CompoundCommand { span: span_of(start, end), kind, redirects })
+        Ok((redirects, end))
+    }
+
+    /// The list of zsh's `always { list }` after the `}` of a brace group, if there is one. Boxed
+    /// and apart from `compound_command` so that its frame stays small for deep nesting.
+    #[inline(never)]
+    fn always_list(&mut self) -> PResult<Option<Box<List>>> {
+        let mut buffer = [0; 8];
+        self.skip_space();
+        if self.posix || self.peek_short_literal(&mut buffer) != Some("always") {
+            return Ok(None);
+        }
+        self.consume(TokenKind::Reserved, 6);
+        self.expect_reserved("{")?;
+        let always = self.compound_list()?;
+        self.expect_reserved("}")?;
+        Ok(Some(Box::new(always)))
     }
 
     fn if_clause(&mut self) -> PResult<IfClause> {

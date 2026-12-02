@@ -3,7 +3,7 @@
 mod alias;
 pub(crate) mod cd;
 pub(crate) mod compgen;
-mod declare;
+pub(crate) mod declare;
 pub(crate) mod dirstack;
 pub(crate) mod fc;
 mod getopts;
@@ -11,7 +11,7 @@ mod history;
 pub(crate) mod jobs;
 pub(crate) mod limits;
 pub(crate) mod plugin;
-mod printf;
+pub(crate) mod printf;
 mod read;
 mod search;
 mod shopt;
@@ -58,6 +58,7 @@ pub(crate) enum Builtin {
     Bracket,
     Cd,
     Command,
+    Direct,
     Echo,
     False,
     Getopts,
@@ -111,7 +112,7 @@ pub(crate) enum Builtin {
 
 impl Builtin {
     /// Each built-in with its name.
-    pub(crate) const ALL: [(&[u8], Self); 64] = [
+    pub(crate) const ALL: [(&[u8], Self); 65] = [
         (b"break", Self::Break),
         (b":", Self::Colon),
         (b"continue", Self::Continue),
@@ -131,6 +132,7 @@ impl Builtin {
         (b"[", Self::Bracket),
         (b"cd", Self::Cd),
         (b"command", Self::Command),
+        (b"builtin", Self::Direct),
         (b"echo", Self::Echo),
         (b"false", Self::False),
         (b"getopts", Self::Getopts),
@@ -199,7 +201,8 @@ impl Builtin {
     pub(crate) const fn is_zsh(self) -> bool {
         matches!(
             self,
-            Self::Setopt
+            Self::Direct
+                | Self::Setopt
                 | Self::Unsetopt
                 | Self::Print
                 | Self::Pushd
@@ -252,6 +255,7 @@ impl Builtin {
     }
 
     /// [`Self::run`] with no check and no log line: for the calls that make up one declaration.
+    #[expect(clippy::too_many_lines, reason = "one arm for each built-in")]
     pub(crate) fn perform(
         self,
         sh: &mut Shell,
@@ -326,6 +330,7 @@ impl Builtin {
             Self::Unalias => Ok(alias::unalias(sh, src, offset, operands)),
             Self::Cd => cd::cd(sh, src, offset, operands),
             Self::Command => command(sh, src, offset, operands),
+            Self::Direct => builtin(sh, src, offset, operands),
             Self::Unguarded => unguarded(sh, src, offset, argv.to_vec(), (&[], &[]), false),
             Self::Hash => Ok(search::hash(sh, src, offset, operands)),
             Self::Pwd => Ok(cd::pwd(sh, src, offset, operands)),
@@ -571,6 +576,25 @@ pub(crate) const COMMAND_OPTIONS: &[u8] = b"pvV";
 /// `command [-p] [-v|-V] name [argument...]`: runs the built-in or the program `name` with no
 /// search for a function, or with `-v` or `-V` says how `name` is read. A special built-in loses
 /// its special properties, so its errors do not end the shell. `-p` searches the default path.
+/// `builtin name [argument...]`: runs the built-in `name`, never a function or alias of that name.
+fn builtin(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
+    let Some(name) = args.first() else {
+        return Ok(0);
+    };
+    let Some(found) = Builtin::find_in(sh, name) else {
+        report(
+            src,
+            offset,
+            format_args!("builtin: {}: not a shell builtin", String::from_utf8_lossy(name)),
+        );
+        return Ok(1);
+    };
+    match found.run(sh, src, offset, args) {
+        Err(Flow::Error(status)) => Ok(status),
+        result => result,
+    }
+}
+
 fn command(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     let Some((letters, args)) = options(src, offset, "command", args, COMMAND_OPTIONS) else {
         return Ok(2);

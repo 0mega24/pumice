@@ -162,6 +162,10 @@ pub enum CompoundKind {
     /// `{ list; }`
     BraceGroup(List),
 
+    /// `{ list } always { list }` (zsh): the second list runs after the first, however it ends.
+    /// Boxed: a second list in the enum would deepen every compound frame.
+    Always { body: List, always: Box<List> },
+
     /// `( list )`
     Subshell(List),
 
@@ -479,6 +483,9 @@ pub enum Modifier {
     /// `${!name[@]}` or `${!name[*]}`.
     Keys,
 
+    /// `${+name}` (zsh): 1 when the parameter or element is set, else 0.
+    IsSet,
+
     /// `${name op word}`.
     Op {
         op: ParamOp,
@@ -493,6 +500,10 @@ pub enum Modifier {
     /// `${name^pattern}` (`upper`) or `${name,pattern}`; with `all`, `^^` or `,,`. The word can have
     /// no parts.
     Case { upper: bool, all: bool, pattern: Word },
+
+    /// `${name@op}` (bash): `Q` quote, `E` escapes, `P` prompt, `A` assignment, `a` attributes,
+    /// `U` `u` `L` case, `K` `k` keys and values. Any other letter is an error when it runs.
+    Transform(char),
 
     /// `${name/pattern/text}`. The words can have no parts.
     Replace { place: ReplacePlace, pattern: Word, text: Word },

@@ -258,6 +258,9 @@ impl Printer {
         self.mark("compound", compound.span);
         let (head, mut items) = match &compound.kind {
             CompoundKind::BraceGroup(list) => ("brace", vec![self.list(list)]),
+            CompoundKind::Always { body, always } => {
+                ("always", vec![self.list(body), self.list(always)])
+            }
             CompoundKind::Subshell(list) => ("sub", vec![self.list(list)]),
             CompoundKind::For(f) => {
                 self.mark("name", f.name_span);
@@ -380,6 +383,7 @@ impl Printer {
                 match &p.modifier {
                     Modifier::Plain => format!("${name}"),
                     Modifier::Length => format!("($# {name})"),
+                    Modifier::IsSet => format!("($+ {name})"),
                     Modifier::Keys => format!("($! {name})"),
                     Modifier::Op { op, colon, word } => {
                         let colon = if *colon { ":" } else { "" };
@@ -399,6 +403,7 @@ impl Printer {
                         let op = if *upper { "^" } else { "," }.repeat(1 + usize::from(*all));
                         group("$", [name, op, self.word(pattern)])
                     }
+                    Modifier::Transform(op) => group("$", [name, format!("@{op}")]),
                     Modifier::Replace { place, pattern, text } => {
                         let place = match place {
                             ReplacePlace::First => "$/",

@@ -126,9 +126,14 @@ fn has(var: &Var, letter: u8) -> bool {
     }
 }
 
+/// The attribute letters of `var`, as `declare -p` and `${v@a}` give them.
+pub(crate) fn attributes(var: &Var) -> Vec<u8> {
+    b"aAirx".iter().copied().filter(|&letter| has(var, letter)).collect()
+}
+
 /// Appends the line of `declare -p`, in the form of bash.
 fn show(name: &[u8], var: &Var, out: &mut Vec<u8>) {
-    let letters: Vec<u8> = b"aAirx".iter().copied().filter(|&letter| has(var, letter)).collect();
+    let letters = attributes(var);
     let letters = if letters.is_empty() { &b"-"[..] } else { &letters };
     out.extend([b"declare -", letters, b" ", name].concat());
     if let Some(value) = &var.value {
