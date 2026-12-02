@@ -115,7 +115,7 @@ comments: ## Comments say why: no history, origin or process words
 .PHONY: mutants mutants-all no-jail
 BASE ?= origin/main
 MUTANTS_DIR = target/mutants-diff
-# Parallel mutants. CI and dev-02 have more cores and pass a higher number.
+# Parallel mutants. CI and hosts with more cores pass a higher number.
 MUTANTS_JOBS ?= 3
 # A mutant of a process ID can make psh signal pid -1, that is every process of the user. Each test
 # then runs in its own PID namespace, where such a signal ends only that test (tests/mutants-jail.sh). A

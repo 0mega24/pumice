@@ -71,7 +71,7 @@ struct Invocation<'a> {
     /// in posix mode.
     guard: Option<bool>,
 
-    /// The operands, after the options.
+    /// The words after the options: the script file or, with `-c`, the text, then the arguments.
     operands: &'a [OsString],
 
     /// `--agent`: the shell is never interactive.
@@ -86,7 +86,7 @@ struct Invocation<'a> {
     /// `--trace` and `--trace-fd` with their values. They open after restricted mode is decided.
     traces: Vec<(&'a str, Option<&'a OsString>)>,
 
-    /// The limits of `--rlimit`.
+    /// The limits of `--rlimit`, set once before the script runs, as soft and hard limit.
     rlimits: Option<Vec<(Resource, u64)>>,
 
     /// `--restricted`.

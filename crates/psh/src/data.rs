@@ -58,7 +58,7 @@ pub(crate) struct Stage {
     /// What the stage before gave; `None` when a redirection gives the standard input.
     input: Option<Piped>,
 
-    /// No command follows.
+    /// The last stage writes its result to the standard output of the shell.
     last: bool,
 
     /// What goes to the next stage.

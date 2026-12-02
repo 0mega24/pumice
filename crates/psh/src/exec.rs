@@ -1099,7 +1099,6 @@ fn trace(sh: &mut Shell, src: &str, assignments: &[&Assignment], argv: &[Vec<u8>
     drop(io::stderr().write_all(&line));
 }
 
-/// Writes the trace lines to `file` from now on.
 pub(crate) fn set_trace(file: File) {
     // `main` sets it once.
     drop(TRACE.set(Mutex::new(Trace { file, failed: false, open: Vec::new() })));

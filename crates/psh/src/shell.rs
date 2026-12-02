@@ -102,7 +102,7 @@ pub(crate) struct Shell {
     /// The process ID of the shell (`$$`). A subshell keeps the value of its parent.
     pub(crate) pid: i32,
 
-    /// The process ID of the last asynchronous list (`$!`).
+    /// The process ID of the last asynchronous list or process substitution (`$!`).
     pub(crate) last_bg: Option<i32>,
 
     /// The number of loops that run the current command, for `break` and `continue`. A function
@@ -274,18 +274,15 @@ pub(crate) struct Function {
     pub(crate) file: Rc<[u8]>,
 }
 
-/// A variable. `value` is `None` for a variable that is exported or read-only but not set.
+/// A variable; `value` is `None` when exported or read-only but not set. `integer` is `declare -i`:
+/// an assignment evaluates the value. `lua` (`PS1` only): `psh.prompt` ran after it was set.
 #[derive(Debug, Clone, Default)]
 #[expect(clippy::struct_excessive_bools, reason = "one flag per attribute of `declare`")]
 pub(crate) struct Var {
     pub(crate) value: Option<Value>,
     pub(crate) exported: bool,
     pub(crate) readonly: bool,
-
-    /// `declare -i`: an assignment evaluates the value.
     pub(crate) integer: bool,
-
-    /// Only in `PS1`: `psh.prompt` was called after it was set.
     pub(crate) lua: bool,
 }
 
@@ -786,7 +783,7 @@ impl Shell {
     }
 }
 
-/// Shell options (XCU 2.14 `set`). The ones with no effect yet are stored for later slices.
+/// Shell options (XCU 2.14 `set`).
 #[derive(Debug, Default, Clone, Copy)]
 #[expect(clippy::struct_excessive_bools, reason = "one flag per option of `set`")]
 pub(crate) struct Options {
@@ -814,18 +811,18 @@ pub(crate) struct Options {
     pub(crate) pushdtohome: bool,     // PUSHD_TO_HOME of zsh: `pushd` alone goes to `HOME`
     pub(crate) login: bool,           // argv[0] starts with `-`: reads `~/.profile`
     pub(crate) pure: bool,            // --pure: reads no startup file
-    pub(crate) posix: bool, // --posix, `-o posix`, argv0 `sh`: no L2, L3 or `|>`
-    pub(crate) nullglob: bool, // shopt: a pattern with no match expands to nothing
-    pub(crate) dotglob: bool, // shopt: patterns also match names that start with `.`
-    pub(crate) nocaseglob: bool, // shopt: pattern components match without case
-    pub(crate) extglob: bool, // shopt: patterns have groups such as `@(a|b)`
-    pub(crate) globstar: bool, // shopt: a last `**` matches all names below
-    pub(crate) failglob: bool, // shopt: a glob with no match is an error
-    pub(crate) nocasematch: bool, // shopt: `case` and `[[` match without case
-    pub(crate) lastpipe: bool, // shopt: the last command of a pipeline runs in the shell
-    pub(crate) guard: bool, // -o guard: refuses a few destructive commands
-    pub(crate) restricted: bool, // -r: restricted mode, which only the start turns on
-    pub(crate) bytes: bool, // the locale is C or POSIX: a character is a byte
+    pub(crate) posix: bool,           // --posix, `-o posix`, argv0 `sh`: no L2, L3 or `|>`
+    pub(crate) nullglob: bool,        // shopt: a pattern with no match expands to nothing
+    pub(crate) dotglob: bool,         // shopt: patterns also match names that start with `.`
+    pub(crate) nocaseglob: bool,      // shopt: pattern components match without case
+    pub(crate) extglob: bool,         // shopt: patterns have groups such as `@(a|b)`
+    pub(crate) globstar: bool,        // shopt: a last `**` matches all names below
+    pub(crate) failglob: bool,        // shopt: a glob with no match is an error
+    pub(crate) nocasematch: bool,     // shopt: `case` and `[[` match without case
+    pub(crate) lastpipe: bool,        // shopt: the last command of a pipeline runs in the shell
+    pub(crate) guard: bool,           // -o guard: refuses a few destructive commands
+    pub(crate) restricted: bool,      // -r: restricted mode, which only the start turns on
+    pub(crate) bytes: bool,           // the locale is C or POSIX: a character is a byte
 }
 
 /// One option of `set` (XCU 2.14).

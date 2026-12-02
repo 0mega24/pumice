@@ -8,8 +8,8 @@
 #                         when psh with its config reaches its first prompt slower than zsh with its
 #                         (plus 0.2 ms).
 # Run it in the bench dev shell (`make bench`): it has zsh, fish and the tools of bench/configs.
-# The baseline holds the numbers of one machine (dev-02): to record it, copy target/bench/summary.json
-# to bench/baseline.json there.
+# The baseline holds the numbers of one machine: to record it, copy target/bench/summary.json
+# to bench/baseline.json on that machine.
 set -eu
 out=target/bench
 psh=$PWD/target/release/psh
