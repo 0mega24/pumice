@@ -1,6 +1,6 @@
 # 0014: IPC control socket
 
-Status: accepted, 2026-11-15
+Status: accepted, 2026-11-15. Changed 2026-12-02: `--ctl` replies name the shell (`pid`).
 
 ## Context
 
@@ -18,6 +18,8 @@ Running interactive shells must reload config, take variable changes and events,
   - `set` (`var` or `env`, name, value).
   - `event` (name, data): calls the hooks of the Lua event `ipc` with the name and the data (0044).
   - `query`: pid, tty, cwd, running job, last status.
+- `psh --ctl` writes each reply as one JSON line with the `pid` of the shell that answered, so a reply of `--all`
+  names its shell.
 - `reload`, `set` and `event` run at the next prompt, never during a command. `query` replies at the next wait for
   a key (0044).
 - `psh --ctl [--pid N | --all] <op> ...` is the client (0044). It is an option: a command `psh ctl` would

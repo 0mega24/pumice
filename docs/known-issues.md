@@ -21,3 +21,4 @@ Gotchas and open problems. Remove an entry when it is fixed.
 - `unsetopt` of `APPEND_HISTORY`, `INC_APPEND_HISTORY` or `SHARE_HISTORY` is an error: psh always has them (0011).
 - Two `make test` runs at the same time in one worktree fail with `Text file busy`: both use `target/debug/psh`, and with the build dir on another filesystem (dev VMs: `/var/cache`) each build copies it again. Give each run its own worktree (`tdm new`).
 - `make mutants` ends a mutant that hangs only at the limit of cargo-mutants (180 s) and reports it as `timeout`, which fails the check: give the hanging test a deadline of its own.
+- `make bench-check` fails on a loaded machine (first prompt +30-60%, zsh and fish slower by the same part): run it when the load is below 2. An A/B of two commits in one session is the proof of a regression, not one gate run.
