@@ -1079,6 +1079,9 @@ impl Default for TableOptions {
     }
 }
 
+/// The style of the border and the rules of a table.
+const BORDER: Option<Style> = Some(Style::TableBorder);
+
 /// A cell of a table, and how it shows.
 struct Cell {
     text: String,
@@ -1106,6 +1109,13 @@ fn table_cell(value: Option<&Value>) -> Cell {
         }
     };
     Cell { text, style: Some(style), right: value.is_some_and(Value::is_number) }
+}
+
+/// The `|` of the cells as `\|`: in markdown it would start a cell.
+fn escape_bars(cells: &mut [Cell]) {
+    for cell in cells {
+        cell.text = cell.text.replace('|', "\\|");
+    }
 }
 
 /// `text`, cut to `wide` columns with a `…` when it is wider.
@@ -1159,9 +1169,7 @@ fn table(value: &Value, width: usize, theme: Option<&Theme>, opts: TableOptions)
         let head = header(shown(key.unwrap_or("value")), false);
         let mut cells: Vec<_> = std::iter::once(head).chain(body).collect();
         if opts.border == Border::Markdown {
-            for cell in &mut cells {
-                cell.text = cell.text.replace('|', "\\|");
-            }
+            escape_bars(&mut cells);
         }
         let natural = widest(&cells);
         if least + natural.min(NARROWEST) + gap > width {
@@ -1206,12 +1214,11 @@ fn table(value: &Value, width: usize, theme: Option<&Theme>, opts: TableOptions)
         let sgr = style.zip(theme).map_or("", |(style, theme)| style.sgr(theme));
         out.extend([sgr, text, if sgr.is_empty() { "" } else { RESET }]);
     };
-    let border = Some(Style::TableBorder);
     let rule = |out: &mut String, rule: Option<[&str; 3]>| {
         let Some([left, middle, right]) = rule else { return };
         let parts: Vec<_> =
             table.iter().map(|(wide, _)| line.repeat(wide + 2 * opts.padding)).collect();
-        paint(out, &format!("{left}{}{right}", parts.join(middle)), border);
+        paint(out, &format!("{left}{}{right}", parts.join(middle)), BORDER);
         out.push('\n');
     };
     let pad = " ".repeat(opts.padding);
@@ -1224,12 +1231,12 @@ fn table(value: &Value, width: usize, theme: Option<&Theme>, opts: TableOptions)
             let fill = " ".repeat(wide.saturating_sub(text_width(&text)));
             let (before, after) =
                 if cell.right { (fill.as_str(), "") } else { ("", fill.as_str()) };
-            paint(&mut out, side, border);
+            paint(&mut out, side, BORDER);
             out.extend([pad.as_str(), before]);
             paint(&mut out, &text, cell.style);
             out.extend([after, pad.as_str()]);
         }
-        paint(&mut out, side, border);
+        paint(&mut out, side, BORDER);
         out.push('\n');
         if row == 0 {
             rule(&mut out, mid);

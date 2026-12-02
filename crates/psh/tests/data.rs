@@ -672,18 +672,8 @@ fn data_on_a_terminal() {
             // The editor ends its 7-column line with a CR.
             "\r\n…\n…\n",
         ),
-        (
-            80,
-            "[{}]",
-            r#"TERM=xterm NO_COLOR=1; lua 'psh.table{index=false}'; cat f |> from json"#,
-            "",
-        ),
-        (
-            8,
-            "[{}]",
-            r#"TERM=xterm NO_COLOR=1; lua 'psh.table{index=false}'; cat f |> from json"#,
-            "",
-        ),
+        (80, "[{}]", "TERM=xterm NO_COLOR=1; lua 'psh.table{index=false}'; cat f |> from json", ""),
+        (8, "[{}]", "TERM=xterm NO_COLOR=1; lua 'psh.table{index=false}'; cat f |> from json", ""),
         // Styles of a string, a bool and a nested cell; the others of the row are none.
         (
             80,
