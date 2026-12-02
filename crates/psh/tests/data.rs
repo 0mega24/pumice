@@ -655,6 +655,35 @@ fn data_on_a_terminal() {
              │ 0 │ true │ [list 1 items] │ x │\n\
              ╰───┴──────┴────────────────┴───╯\n",
         ),
+        // A `|` is escaped in markdown cells and names; a column is not cut below its minimum for
+        // any border; no index and no keys give no table.
+        (
+            80,
+            r#"[{"k|":"a|b"}]"#,
+            r#"TERM=xterm NO_COLOR=1; lua 'psh.table{border="markdown", index=false}'; cat f |> from json"#,
+            "| k\\|  |\n\
+             |------|\n\
+             | a\\|b |\n",
+        ),
+        (
+            7,
+            r#"[{"k":"abcdefghij"}]"#,
+            r#"TERM=xterm NO_COLOR=1; lua 'psh.table{border="none", padding=0, index=false}'; cat f |> from json"#,
+            // The editor ends its 7-column line with a CR.
+            "\r\n…\n…\n",
+        ),
+        (
+            80,
+            "[{}]",
+            r#"TERM=xterm NO_COLOR=1; lua 'psh.table{index=false}'; cat f |> from json"#,
+            "",
+        ),
+        (
+            8,
+            "[{}]",
+            r#"TERM=xterm NO_COLOR=1; lua 'psh.table{index=false}'; cat f |> from json"#,
+            "",
+        ),
         // Styles of a string, a bool and a nested cell; the others of the row are none.
         (
             80,

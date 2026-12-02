@@ -24,8 +24,11 @@ Lua error with its place, as other `psh.*` calls give.
 - `markdown`: `| a | b |` rows, a `|---|---|` rule below the header, no top and no bottom line. The rule is part of
   the format, so `header_rule` has no effect on it.
 - `none`: no border characters and no rule lines, the padding apart the columns. `header_rule` has no effect.
+- `markdown` writes `|` in a cell or a name as `\|`, so a value keeps its column.
+- No columns to show (`index = false` and no keys, as `[{}]`): no table and no output, as for a value that is no row
+  (0047).
 - Width: the rules of 0047 for a table that is too wide stay. They count the width of the border characters and the
-  padding. The index column is never cut; with `index = false` no column is "the index", and the column `…` can stand
+  padding. The minimum of 8 holds for every border: a column that cannot have it is dropped, never cut below it. The index column is never cut; with `index = false` no column is "the index", and the column `…` can stand
   alone.
 - New theme names, next to `table_number`: `table_string` (no style), `table_bool` (the color of `table_number`) and
   `table_nested` (dim; the `[list N items]` and `{record N fields}` text). `null` is an empty cell and has no style.

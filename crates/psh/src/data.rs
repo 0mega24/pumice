@@ -1157,14 +1157,24 @@ fn table(value: &Value, width: usize, theme: Option<&Theme>, opts: TableOptions)
     for key in columns(rows) {
         let body = rows.iter().map(|row| table_cell(cell(row, key)));
         let head = header(shown(key.unwrap_or("value")), false);
-        let cells: Vec<_> = std::iter::once(head).chain(body).collect();
-        let natural = widest(&cells).min(width);
+        let mut cells: Vec<_> = std::iter::once(head).chain(body).collect();
+        if opts.border == Border::Markdown {
+            for cell in &mut cells {
+                cell.text = cell.text.replace('|', "\\|");
+            }
+        }
+        let natural = widest(&cells);
         if least + natural.min(NARROWEST) + gap > width {
             missing = true;
             break;
         }
         least += natural.min(NARROWEST) + gap;
-        table.push((natural, cells));
+        // Not wider than the terminal, so that the cut below stays short.
+        table.push((natural.min(width), cells));
+    }
+    // No index and no keys: no column to show.
+    if table.is_empty() && !missing {
+        return Some(String::new());
     }
     if missing {
         // Room for the column that says so.
