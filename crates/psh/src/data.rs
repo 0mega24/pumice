@@ -1,7 +1,10 @@
 //! The stages of a `|>` pipeline: values in memory, text formats in and out, and the table.
 
+mod sources;
 #[cfg(test)]
 mod tests;
+
+pub(crate) use sources::is_source;
 
 use std::borrow::Cow;
 use std::cmp::Ordering;
@@ -133,8 +136,8 @@ fn named<'a>(
     Ok(commands)
 }
 
-/// The command at `index`, when it is a data command: its name comes after `|>`, or it is `open`
-/// before the first `|>`.
+/// The command at `index`, when it is a data command: its name comes after `|>`, or it is `open` or
+/// a row source before the first `|>`.
 fn data_command<'a>(
     sh: &Shell,
     src: &str,
@@ -147,7 +150,9 @@ fn data_command<'a>(
     let name = command_word(simple)?.unquoted(src);
     let found = match index.checked_sub(1) {
         Some(before) => joins.get(before) == Some(&Join::Data) && is_command(sh, name.as_bytes()),
-        None => joins.first() == Some(&Join::Data) && name == "open",
+        None => {
+            joins.first() == Some(&Join::Data) && (name == "open" || is_source(name.as_bytes()))
+        }
     };
     found.then_some(command)
 }
@@ -226,12 +231,24 @@ pub(crate) fn run<'a>(
     Ok(status)
 }
 
-/// What restricted mode refuses in the words `argv`: `open` of a file that the profile does not
-/// list, as for an input redirection.
+/// What restricted mode refuses in the words `argv`: `open` or `ls` of a path that the profile does
+/// not list, as for an input redirection, and `ps` and `env`, which read what no profile lists.
 pub(crate) fn unlisted(sh: &Shell, argv: &[Vec<u8>]) -> Option<String> {
-    let [name, path] = argv else { return None };
-    let refused = name == b"open" && sh.options.restricted && !policy::listed(path, false);
-    refused.then(|| format!("a read of {}", String::from_utf8_lossy(path)))
+    let [name, operands @ ..] = argv else { return None };
+    if !sh.options.restricted {
+        return None;
+    }
+    let paths = match name.as_slice() {
+        b"open" => operands,
+        b"ls" => {
+            &sources::ls_paths(operands).into_iter().map(<[u8]>::to_vec).collect::<Vec<_>>()[..]
+        }
+        b"ps" => return Some("a read of the process list".to_owned()),
+        b"env" => return Some("a read of the environment".to_owned()),
+        _ => return None,
+    };
+    let path = paths.iter().find(|path| !policy::listed(path, false))?;
+    Some(format!("a read of {}", String::from_utf8_lossy(path)))
 }
 
 /// Runs the data command `argv` of the stage that the shell is in. It writes its result when no
@@ -246,6 +263,10 @@ pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
     };
     let input = stage.input.take();
     let done = match argv {
+        // A source starts the pipeline: it has no input, and no `|>` stage before it.
+        [name, operands @ ..] if is_source(name) && input.is_none() => {
+            sources::rows(sh, name, operands).map(Piped::Values)
+        }
         // `open` reads its file, not the input.
         [name, operands @ ..] if name == b"open" => match operands {
             [path] => open(path).map(Piped::Values).map_err(|message| (1, message)),
@@ -660,6 +681,7 @@ fn usage(name: &str) -> Failure {
         "get" => " column",
         "sql" => " statement",
         "open" => " file",
+        "ls" => " [-a] [path...]",
         "from ssv" => " [-m count] [-a] [-n]",
         "table" => " [-b border] [-i|-I] [-w width] [-e] | --themes",
         _ => "",

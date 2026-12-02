@@ -238,6 +238,14 @@ struct Substituted {
     blank: bool,
 }
 
+/// True when `rest`, the text after a command name, has `|>` as its first operator.
+#[cfg(feature = "data")]
+fn starts_data(rest: &str) -> bool {
+    // shortcut: an operator in a quoted word ends the look too early, which keeps the alias.
+    rest.find([';', '&', '|', '\n', '(', ')', '<', '>'])
+        .is_some_and(|at| rest.get(at..).is_some_and(|op| op.starts_with("|>")))
+}
+
 /// True when the lookup of `parse_next` takes the word `name` at `at` as an alias: it is an alias,
 /// no substitution of the same name contains `at`, and the word is the command name, follows only
 /// blanks after a substitution whose value ends with a blank, or starts a substituted value.
@@ -249,6 +257,15 @@ fn is_alias(
     at: usize,
     command: bool,
 ) -> bool {
+    // A row source before `|>` is the source, not the alias of its name.
+    #[cfg(feature = "data")]
+    if command
+        && !sh.options.posix
+        && crate::data::is_source(name.as_bytes())
+        && src.get(at + name.len()..).is_some_and(starts_data)
+    {
+        return false;
+    }
     sh.aliases.contains_key(name.as_bytes())
         && !done.iter().any(|d| d.name == name && (d.start..d.end).contains(&at))
         && (command

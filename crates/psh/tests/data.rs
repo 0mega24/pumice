@@ -529,6 +529,52 @@ fn data_rows() {
         (r"echo '[1]' |> from json |> table -b nope", "", 2, "table: usage: table"),
         (r"echo '[1]' |> from json |> table -w x", "", 2, "table: usage: table"),
         (r"echo '[1]' |> from json |> table extra", "", 2, "table: usage: table"),
+        // `ls`: a row for each entry, sorted; `-a` adds the dot names; a file gives its own row.
+        (
+            r"mkdir d; echo hi >f; : >.h; ls |> select name type",
+            "{\"name\":\"d\",\"type\":\"dir\"}\n{\"name\":\"f\",\"type\":\"file\"}\n",
+            0,
+            "",
+        ),
+        (r"mkdir d; : >.h; ls -a |> get name", "\".h\"\n\"d\"\n", 0, ""),
+        (
+            r"echo hi >f; chmod 640 f; ls f |> select name size mode",
+            "{\"name\":\"f\",\"size\":3,\"mode\":\"rw-r-----\"}\n",
+            0,
+            "",
+        ),
+        (
+            r"mkdir d; echo hi >f; ls |> where type == dir |> get name; ln -s f l; ls l |> get type",
+            "\"d\"\n\"link\"\n",
+            0,
+            "",
+        ),
+        (r"ls nope |> length", "0\n", 0, "ls: nope: No such file or directory"),
+        (r"ls -x |> length; echo $?", "0\n0\n", 0, "ls: usage: ls [-a] [path...]"),
+        // A source beats a function or an alias of its name before `|>`; `command` reaches the program.
+        (
+            r"ls() { echo fn; }; mkdir d; echo hi >f; ls |> get name; ls; command ls |> from ssv",
+            "\"d\"\n\"f\"\nfn\n{\"d\":\"f\"}\n",
+            0,
+            "",
+        ),
+        ("alias ls='echo al'\necho hi >f\nls |> get name\nls", "\"f\"\nal\n", 0, ""),
+        (r"echo hi >f; echo x |> ls", "f\n", 0, ""),
+        // `ps`, `env` and `history`.
+        (r"ps |> where pid == $$ |> select name", "{\"name\":\"psh\"}\n", 0, ""),
+        (r"ps |> where ppid == 99999999 |> length", "0\n", 0, ""),
+        (r"export PSHTEST=a=b; env |> where name == PSHTEST |> get value", "\"a=b\"\n", 0, ""),
+        // A source in a substitution of a data stage is the program.
+        (r#"echo hi >f; ls |> where name == "$(ls)" |> length"#, "1\n", 0, ""),
+        (
+            r#"export XDG_DATA_HOME=$PWD/x; mkdir -p x/pumice
+printf '{"cmd":"ls","cwd":"/","dur_ms":5,"exit":2,"sid":"s","t":1700000000999}\nnot json\n{"cmd":"b","sid":"s"}\n' >x/pumice/history
+history |> select cmd cwd exit when ms"#,
+            "{\"cmd\":\"ls\",\"cwd\":\"/\",\"exit\":2,\"when\":1700000000,\"ms\":5}\n{\"cmd\":\"b\",\"cwd\":null,\"exit\":null,\"when\":null,\"ms\":null}\n",
+            0,
+            "",
+        ),
+        (r"XDG_DATA_HOME=/nope history |> length", "0\n", 0, ""),
     ];
     check_rows(&[], ROWS);
 }
@@ -554,6 +600,27 @@ fn data_in_restricted_mode() {
         (r#"echo 1 |> "$(echo from)" jsonl; echo $?"#, "1\n", REFUSED, &["yes argv=echo 1"]),
         // `open` reads a listed file only.
         ("open ok.json |> length", "1\n", "", &["yes argv=open ok.json", "yes argv=length"]),
+        // `ls` of a listed path; `ps` and `env` are refused; `history` has no file in this mode.
+        ("ls ok.json |> length", "1\n", "", &["yes argv=ls ok.json", "yes argv=length"]),
+        (
+            "ls no.json |> length",
+            "0\n",
+            "psh: restricted: a read of no.json is not allowed",
+            &["no argv=ls no.json", "yes argv=length"],
+        ),
+        (
+            "ps |> length",
+            "0\n",
+            "psh: restricted: a read of the process list is not allowed",
+            &["no argv=ps", "yes argv=length"],
+        ),
+        (
+            "env |> length",
+            "0\n",
+            "psh: restricted: a read of the environment is not allowed",
+            &["no argv=env", "yes argv=length"],
+        ),
+        ("history |> length", "0\n", "", &["yes argv=history", "yes argv=length"]),
         (
             "open no.json |> length",
             "0\n",

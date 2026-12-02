@@ -185,7 +185,7 @@ impl Builtin {
     /// no `timings`.
     pub(crate) fn find_in(sh: &Shell, name: &[u8]) -> Option<Self> {
         #[cfg(feature = "data")]
-        if sh.stage.is_some() && data::is_command(sh, name) {
+        if sh.stage.is_some() && (data::is_command(sh, name) || data::is_source(name)) {
             return Some(Self::Data);
         }
         Self::find(name)
