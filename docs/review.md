@@ -20,6 +20,9 @@ How a change gets to `main`, and what a review checks. AGENTS.md points here.
    --body "<3 to 10 lines: what changed and why>"`. `git revert -m 1 <merge>` removes the whole topic.
 8. The log lines (docs/progress.md, docs/model-routing.md) are a commit on the branch before the merge, so that
    `main` changes only through merges of PRs.
+9. Before the merge, the docs that a user reads match the change: README ("Works today" and its demos, "Status"),
+   `docs/v1-checklist.md`, `--help` text, and the man page. The "Docs" part of the PR body names each file that
+   changed, or says why none had to.
 
 ## PR body
 

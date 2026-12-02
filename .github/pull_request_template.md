@@ -41,6 +41,10 @@ Lines: source +N net, tests +N net (budget N / N).
 
 <!-- Choices the worker or the user made on the way; follow-up issues filed. "None" is fine. -->
 
+## Docs
+
+<!-- The README, docs/v1-checklist.md, --help or man page parts this PR changed; or "None: <why>". docs/review.md step 9. -->
+
 ## Evidence
 
 <!-- For a change a person sees in a terminal: the GIF and the transcript link from docs/evidence/record.sh. -->
