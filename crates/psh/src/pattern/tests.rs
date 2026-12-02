@@ -214,7 +214,7 @@ fn c_locale_counts_bytes() {
     assert_eq!((count(text, true), decode(text, true), offset(text, 1, true)), (2, (0xc3, 1), 1));
     assert!(starts(text, 1, true));
     let options = Options { bytes: true, ..Options::default() };
-    let pattern = |text: &str| Pattern::new(&field(text), &options);
+    let pattern = |source: &str| Pattern::new(&field(source), &options);
     assert!(!pattern("?").matches(text) && pattern("??").matches(text));
     assert!(pattern("[\u{e9}]??").matches("\u{e9}a".as_bytes()));
     assert_eq!(pattern("*?").longest(text), Some(2));

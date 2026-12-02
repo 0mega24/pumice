@@ -225,7 +225,9 @@ pub(super) fn unset(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
                     }
                     _ => None,
                 };
-                index.into_iter().for_each(|at| drop(sh.calls.remove(at)));
+                if let Some(at) = index {
+                    drop(sh.calls.remove(at));
+                }
                 continue;
             }
             match array::data_key(sh, src, (offset, base), name)? {
@@ -270,7 +272,7 @@ pub(super) fn unset(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) 
             if key == b"OPTIND" {
                 sh.getopts = frame.getopts.take().unwrap_or(sh.getopts);
             }
-            sh.restore_var(key, hidden);
+            sh.restore_var(&key, hidden);
         } else if sh.unset_var(name).is_err() {
             let name = String::from_utf8_lossy(name);
             return fail(src, offset, format_args!("unset: {name}: is read only"));

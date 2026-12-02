@@ -929,10 +929,10 @@ fn run_named(
             let scope = sh.frames.remove(depth);
             // `OPTIND=1 cmd` leaves the place of `getopts`, but a function and `getopts` itself
             // move it, and the `OPTIND` that `getopts` leaves stays (bash).
-            let getopts = function.is_none() && builtin == Some(Builtin::Getopts);
-            let kept = scope.vars.into_iter().filter(|(var, _)| !getopts || var != b"OPTIND");
+            let is_getopts = function.is_none() && builtin == Some(Builtin::Getopts);
+            let kept = scope.vars.into_iter().filter(|(var, _)| !is_getopts || var != b"OPTIND");
             restore(sh, kept.collect());
-            if function.is_none() && !getopts {
+            if function.is_none() && !is_getopts && !assignments.is_empty() {
                 sh.getopts = place;
             }
             result
@@ -1054,7 +1054,7 @@ fn written(
 /// Puts the variables of `saved` back, last first.
 fn restore(sh: &mut Shell, saved: Saved) {
     for (var, old) in saved.into_iter().rev() {
-        sh.restore_var(var, old);
+        sh.restore_var(&var, old);
     }
 }
 
@@ -1374,7 +1374,7 @@ fn assign_temporary(sh: &mut Shell, src: &str, assignments: &[&Assignment]) -> R
             var.value = first.map(|first| Value::Scalar(first.to_vec()));
         }
         if let Err(err) = sh.set_element(name, None, assignment.append, value) {
-            sh.restore_var(name.to_vec(), old);
+            sh.restore_var(name, old);
             return Err(array::refused(src, assignment, &err));
         }
         if let Some(var) = sh.vars.get_mut(name) {

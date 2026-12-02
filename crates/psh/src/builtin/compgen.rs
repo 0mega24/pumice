@@ -569,7 +569,7 @@ fn call(sh: &mut Shell, name: &[u8], request: &Request) -> Result<Found, Flow> {
     let reply =
         reply.map_or_else(Vec::new, |v| v.values().into_iter().map(<[u8]>::to_vec).collect());
     for (var, old) in saved {
-        sh.restore_var(var, old);
+        sh.restore_var(&var, old);
     }
     match result {
         Ok(124) => Ok(None),

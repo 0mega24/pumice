@@ -627,12 +627,12 @@ impl Shell {
     }
 
     /// Puts back the variable `name` as it was before an assignment before a command.
-    pub(crate) fn restore_var(&mut self, name: Vec<u8>, old: Option<Var>) {
+    pub(crate) fn restore_var(&mut self, name: &[u8], old: Option<Var>) {
         match old {
-            Some(var) => drop(self.vars.insert(name.clone(), var)),
-            None => drop(self.vars.remove(&name)),
+            Some(var) => drop(self.vars.insert(name.to_vec(), var)),
+            None => drop(self.vars.remove(name)),
         }
-        self.var_changed(&name);
+        self.var_changed(name);
     }
 
     /// The command search results are void when `PATH` changes (XCU 2.9.1.4). The flag of the
@@ -667,7 +667,9 @@ impl Shell {
             }
         }
         // The flag of the locale, once at start.
-        ["LC_ALL", "LC_CTYPE", "LANG"].iter().for_each(|name| self.var_changed(name.as_bytes()));
+        for name in [&b"LC_ALL"[..], b"LC_CTYPE", b"LANG"] {
+            self.var_changed(name);
+        }
         let pwd = match self.var(b"PWD") {
             Some(pwd) if sys::is_cwd(pwd) => pwd.to_vec(),
             _ => sys::cwd().unwrap_or_default(),
