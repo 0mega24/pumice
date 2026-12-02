@@ -77,5 +77,5 @@ exists and passes. Workers replace `-` with the test path.
 | M7 | `psh-full` and static `-full` builds | `nix build .#psh-full .#psh-static-x86_64-full .#psh-static-aarch64-full`; each result has `bin/psh` and `share/man/man1/psh.1`. |
 | M7 | Release tarballs, AUR, deb, rpm | `make release` makes 2 tarballs, 2 deb, 2 rpm and `SHA256SUMS` in `dist/`. In containers (debian, fedora): `apt-get install ./pumice_*.deb` and `dnf install` of the rpm, then `psh -c 'echo ok'`, `pumice --version`, `man -w psh`, `\|> from json \|> to csv`. archlinux: `makepkg` of `packaging/aur/pumice-bin` from the local tarball, same commands (the image does not extract man pages; the package lists them). |
 | M7 | home-manager and NixOS modules | `nix build .#checks.x86_64-linux.vm` |
-| M7 | Man page | `crates/psh/tests/cli.rs` `man_page_has_every_long_option`; `groff -man -ww -z man/psh.1` gives no warning. |
-| M7 | Budgets of 0017 met | - |
+| M7 | Man page | `crates/psh/tests/cli.rs` `man_page_has_every_long_option`; `groff -t -man -ww -z man/psh.1` gives no warning. |
+| M7 | Budgets of 0017 met | `make bench LOWPRIO=0 && make bench-check` on a quiet dev-02 (load below 2): first prompt with config 4.40 ms (budget 100), redraw 0.081 ms (16), each within 20% of `bench/baseline.json`. |
