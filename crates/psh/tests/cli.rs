@@ -742,6 +742,21 @@ fn async_render_errors_are_json_lines() {
     assert_eq!(pty.finish(), 0);
 }
 
+/// `--help` names every long option of the man page, so a reader with no man page sees them all.
+#[test]
+fn help_names_every_long_option() {
+    let out = Command::new(common::PSH).arg("--help").output().expect("psh");
+    let help = stdout(&out);
+    let page = include_str!("../../../man/psh.1").replace('\\', "");
+    let missing: Vec<&str> = page
+        .split_whitespace()
+        .filter(|word| word.len() > 2 && word.starts_with("--"))
+        .map(|word| word.trim_end_matches(|c: char| !c.is_ascii_lowercase()))
+        .filter(|option| !help.contains(option))
+        .collect();
+    assert_eq!((out.status.code(), missing), (Some(0), vec![]), "{help}");
+}
+
 /// A new option in `main.rs` needs its line in the man page.
 #[test]
 fn man_page_has_every_long_option() {
