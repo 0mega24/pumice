@@ -175,3 +175,4 @@ The orchestrator adds a row after each worker job.
 | 2026-12-02 | 0105 comment cleanup, dev-02 | Claude Sonnet medium | accepted after one fix: removed the Options field notes on the audit's wrong advice; the orchestrator restored them | 1 |
 | 2026-12-02 | 0106 release packages, dev-02 | Claude Sonnet medium | accepted after one fix: tarballs were not reproducible (the orchestrator added a fixed mtime and gzip -n); one permission prompt from a python heredoc | 1 |
 | 2026-12-02 | 0107 nix modules, dev-02 | Claude Sonnet medium | accepted after two fixes: configLua was not tested (and used a wrong API), the release warning; a wrong claim about cat in profiles, corrected by its own test | 2 |
+| 2026-12-02 | 0108 readme rewrite, dev-01 | Claude Sonnet medium | accepted after orchestrator fixes: a stale count and a NixOS example that would not work, copied from old text | 1 |
