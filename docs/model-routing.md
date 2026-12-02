@@ -173,3 +173,4 @@ The orchestrator adds a row after each worker job.
 | 2026-12-02 | 0103 full builds and man page, dev-02 | Claude Sonnet medium | accepted: the man page facts match the code; Nix 62 changed lines against a budget of 40, for one shared mkPsh | 1 |
 | 2026-12-02 | 0104 hygiene audit, laptop | Codex gpt-6.2-sol low | accepted: thorough evidence, read-only kept; misread the end-of-line note rule for Options | 1 |
 | 2026-12-02 | 0105 comment cleanup, dev-02 | Claude Sonnet medium | accepted after one fix: removed the Options field notes on the audit's wrong advice; the orchestrator restored them | 1 |
+| 2026-12-02 | 0106 release packages, dev-02 | Claude Sonnet medium | accepted after one fix: tarballs were not reproducible (the orchestrator added a fixed mtime and gzip -n); one permission prompt from a python heredoc | 1 |
