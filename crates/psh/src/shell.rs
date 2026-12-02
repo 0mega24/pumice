@@ -525,7 +525,7 @@ impl Shell {
             set(&mut var);
             drop(self.vars.insert(name.to_vec(), var));
         }
-        self.path_changed(name);
+        self.var_changed(name);
         Ok(())
     }
 
@@ -578,7 +578,7 @@ impl Shell {
             return Err(Refused::read_only());
         }
         drop(self.vars.remove(name));
-        self.path_changed(name);
+        self.var_changed(name);
         Ok(())
     }
 
@@ -622,23 +622,30 @@ impl Shell {
         if name == b"OPTIND" {
             frame.getopts = Some(std::mem::replace(&mut self.getopts, (1, 0)));
         }
-        self.path_changed(name);
+        self.var_changed(name);
         Ok(())
     }
 
     /// Puts back the variable `name` as it was before an assignment before a command.
     pub(crate) fn restore_var(&mut self, name: Vec<u8>, old: Option<Var>) {
-        self.path_changed(&name);
         match old {
-            Some(var) => drop(self.vars.insert(name, var)),
+            Some(var) => drop(self.vars.insert(name.clone(), var)),
             None => drop(self.vars.remove(&name)),
         }
+        self.var_changed(&name);
     }
 
-    /// The command search results are void when `PATH` changes (XCU 2.9.1.4).
-    fn path_changed(&mut self, name: &[u8]) {
+    /// The command search results are void when `PATH` changes (XCU 2.9.1.4). The flag of the
+    /// locale follows `LC_ALL`, `LC_CTYPE` and `LANG`.
+    fn var_changed(&mut self, name: &[u8]) {
         if name == b"PATH" {
             self.hash.clear();
+        }
+        if matches!(name, b"LC_ALL" | b"LC_CTYPE" | b"LANG") {
+            // The first of the three that is not empty names the locale (POSIX XBD 8.2).
+            let set = [&b"LC_ALL"[..], b"LC_CTYPE", b"LANG"].map(|var| self.var(var));
+            let locale = set.into_iter().flatten().find(|value| !value.is_empty());
+            self.options.bytes = matches!(locale, Some(b"C" | b"POSIX"));
         }
     }
 
@@ -659,6 +666,8 @@ impl Shell {
                 drop(self.vars.insert(name.to_vec(), var));
             }
         }
+        // The flag of the locale, once at start.
+        ["LC_ALL", "LC_CTYPE", "LANG"].iter().for_each(|name| self.var_changed(name.as_bytes()));
         let pwd = match self.var(b"PWD") {
             Some(pwd) if sys::is_cwd(pwd) => pwd.to_vec(),
             _ => sys::cwd().unwrap_or_default(),
@@ -769,6 +778,7 @@ pub(crate) struct Options {
     pub(crate) lastpipe: bool, // shopt: the last command of a pipeline runs in the shell
     pub(crate) guard: bool, // -o guard: refuses a few destructive commands
     pub(crate) restricted: bool, // -r: restricted mode, which only the start turns on
+    pub(crate) bytes: bool, // the locale is C or POSIX: a character is a byte (0023)
 }
 
 /// One option of `set` (XCU 2.14).

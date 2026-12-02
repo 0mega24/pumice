@@ -53,7 +53,7 @@ impl Item {
     /// The offset after the character of `text` at `at` when it matches, also as the other case of
     /// its letter when `fold`. `Star` and `Group` are handled by the caller.
     #[inline]
-    fn step(&self, text: &[u8], at: usize, fold: bool) -> Option<usize> {
+    fn step(&self, text: &[u8], at: usize, (fold, bytes): (bool, bool)) -> Option<usize> {
         let rest = text.get(at..)?;
         let &first = rest.first()?;
         let within =
@@ -61,10 +61,10 @@ impl Item {
         match self {
             Self::Byte(b) => (*b == first || fold && u32::from(*b) == swap_case(u32::from(first)))
                 .then_some(at + 1),
-            Self::Any => Some(at + decode(rest).1),
+            Self::Any => Some(at + decode(rest, bytes).1),
             // The set folds before it is negated.
             Self::Set { negate, ranges, classes } => {
-                let (c, len) = decode(rest);
+                let (c, len) = decode(rest, bytes);
                 let found = within(ranges, c) || fold && within(ranges, swap_case(c));
                 ((found || within(classes, c)) != *negate).then_some(at + len)
             }
@@ -105,20 +105,26 @@ pub(crate) struct Pattern {
 
     /// True when a byte also matches the same letter in the other case.
     fold: bool,
+
+    /// True in the C locale: a character is a byte.
+    bytes: bool,
 }
 
 impl Pattern {
     /// Compiles `field`. A byte with the origin `Quoted` is a plain byte.
     pub(crate) fn new(field: &Field, options: &Options) -> Self {
-        Self::compile(field, false, options.extended())
+        Self::compile(field, false, options)
     }
 
     /// As [`Self::new`], for `[[ ]]`, where the groups are always on.
-    pub(crate) fn test(field: &Field) -> Self {
-        Self::compile(field, true, true)
+    pub(crate) fn test(field: &Field, options: &Options) -> Self {
+        Self::compile(field, true, options)
     }
 
-    fn compile(field: &Field, test: bool, extended: bool) -> Self {
+    fn compile(field: &Field, test: bool, options: &Options) -> Self {
+        // `[[ ]]` always has groups.
+        let extended = test || options.extended();
+        let in_c = options.bytes;
         let (bytes, origin) = field.parts();
         let chars: Vec<(u8, bool)> =
             bytes.iter().zip(origin).map(|(&b, &o)| (b, o != Origin::Quoted)).collect();
@@ -174,7 +180,7 @@ impl Pattern {
                     }
                     _ => Item::Byte(b),
                 },
-                (b'[', true, _) => match chars.get(i..).and_then(parse_set) {
+                (b'[', true, _) => match chars.get(i..).and_then(|rest| parse_set(rest, in_c)) {
                     Some((set, used)) => {
                         i += used;
                         set
@@ -195,7 +201,17 @@ impl Pattern {
             }
             items.extend(last);
         }
-        Self { items, groups: closed, hides: false, fold: false }
+        Self { items, groups: closed, hides: false, fold: false, bytes: in_c }
+    }
+
+    /// True in the C locale, where a character is a byte.
+    pub(crate) const fn bytes(&self) -> bool {
+        self.bytes
+    }
+
+    /// The case folding and the locale, for [`Item::step`].
+    const fn modes(&self) -> (bool, bool) {
+        (self.fold, self.bytes)
     }
 
     /// True when the pattern has a group.
@@ -241,11 +257,11 @@ impl Pattern {
                 Item::Star => at
                     .first()
                     .map_or(0..0, |&low| low..text.len() + 1)
-                    .filter(|&i| starts(text, i))
+                    .filter(|&i| starts(text, i, self.bytes))
                     .collect(),
                 Item::Group { kind, alternatives } => self.group(*kind, alternatives, text, at),
                 Item::Byte(_) | Item::Any | Item::Set { .. } => {
-                    at.into_iter().filter_map(|i| item.step(text, i, self.fold)).collect()
+                    at.into_iter().filter_map(|i| item.step(text, i, self.modes())).collect()
                 }
             };
         }
@@ -311,7 +327,7 @@ impl Pattern {
                     }
                 }
                 Some(item) => {
-                    if let Some(next) = item.step(text, t, self.fold) {
+                    if let Some(next) = item.step(text, t, self.modes()) {
                         p += 1;
                         t = next;
                         continue;
@@ -324,7 +340,11 @@ impl Pattern {
             let Some(&byte) = text.get(tried) else { return false };
             p = after;
             t = tried
-                + if byte.is_ascii() { 1 } else { text.get(tried..).map_or(1, |r| decode(r).1) };
+                + if byte.is_ascii() {
+                    1
+                } else {
+                    text.get(tried..).map_or(1, |r| decode(r, self.bytes).1)
+                };
             star = Some((after, t));
         }
     }
@@ -337,19 +357,19 @@ impl Pattern {
         }
         // The offset after `part` at `at`.
         let fits = |part: &[Item], at: usize| {
-            part.iter().try_fold(at, |at, item| item.step(text, at, self.fold))
+            part.iter().try_fold(at, |at, item| item.step(text, at, self.modes()))
         };
         let mut parts = self.items.split(|item| *item == Item::Star);
         let mut at = fits(parts.next()?, 0)?;
         let Some(last) = parts.next_back() else { return Some(at) };
         for part in parts {
             at = (at..=text.len())
-                .filter(|&start| starts(text, start))
+                .filter(|&start| starts(text, start, self.bytes))
                 .find_map(|start| fits(part, start))?;
         }
         (at..=text.len())
             .rev()
-            .filter(|&start| starts(text, start))
+            .filter(|&start| starts(text, start, self.bytes))
             .find_map(|start| fits(last, start))
     }
 }
@@ -365,7 +385,10 @@ pub(crate) fn regex(field: &Field) -> Vec<u8> {
     let mut out = Vec::new();
     let mut i = 0;
     while let Some(&(b, special)) = chars.get(i) {
-        let set = chars.get(i + 1..).filter(|_| special && b == b'[').and_then(parse_set);
+        let set = chars
+            .get(i + 1..)
+            .filter(|_| special && b == b'[')
+            .and_then(|rest| parse_set(rest, false));
         // A set, or a backslash from an expansion and its byte, stay as they are. A `[` after the
         // backslash still starts a set (bash): its quoted bytes need no backslash.
         let len = match set {
@@ -400,11 +423,12 @@ fn swap_case(c: u32) -> u32 {
 }
 
 /// The first character of `text` (not empty) and its length in bytes. A byte that is not part of
-/// valid UTF-8 is one character, with a value above every code point (bash).
+/// valid UTF-8 is one character, with a value above every code point (bash). With `bytes` (the C
+/// locale) each byte is one character.
 #[inline]
-pub(crate) fn decode(text: &[u8]) -> (u32, usize) {
+pub(crate) fn decode(text: &[u8], bytes: bool) -> (u32, usize) {
     let Some(&b) = text.first() else { return (0, 0) };
-    if b.is_ascii() {
+    if bytes || b.is_ascii() {
         return (u32::from(b), 1);
     }
     let head = text.get(..4).unwrap_or(text);
@@ -417,27 +441,27 @@ pub(crate) fn decode(text: &[u8]) -> (u32, usize) {
 }
 
 /// How many characters `text` has.
-pub(crate) fn count(text: &[u8]) -> usize {
-    if text.is_ascii() {
+pub(crate) fn count(text: &[u8], bytes: bool) -> usize {
+    if bytes || text.is_ascii() {
         return text.len();
     }
     let (mut at, mut n) = (0, 0);
     while let Some(rest) = text.get(at..).filter(|rest| !rest.is_empty()) {
-        at += decode(rest).1;
+        at += decode(rest, bytes).1;
         n += 1;
     }
     n
 }
 
 /// The offset in `text` of character number `n`, or the end.
-pub(crate) fn offset(text: &[u8], n: usize) -> usize {
-    if text.is_ascii() {
+pub(crate) fn offset(text: &[u8], n: usize, bytes: bool) -> usize {
+    if bytes || text.is_ascii() {
         return n.min(text.len());
     }
     let mut at = 0;
     for _ in 0..n {
         match text.get(at..).filter(|rest| !rest.is_empty()) {
-            Some(rest) => at += decode(rest).1,
+            Some(rest) => at += decode(rest, bytes).1,
             None => break,
         }
     }
@@ -446,19 +470,19 @@ pub(crate) fn offset(text: &[u8], n: usize) -> usize {
 
 /// True when a character of `text` starts at `at`, or `at` is the end: it is not inside a valid
 /// multibyte character.
-pub(crate) fn starts(text: &[u8], at: usize) -> bool {
+pub(crate) fn starts(text: &[u8], at: usize, bytes: bool) -> bool {
     let inside = |back: usize| {
         at.checked_sub(back)
             .and_then(|from| text.get(from..))
-            .is_some_and(|rest| decode(rest).1 > back)
+            .is_some_and(|rest| decode(rest, bytes).1 > back)
     };
-    text.get(at).is_none_or(|b| !(0x80..0xc0).contains(b) || !(1..4).any(inside))
+    bytes || text.get(at).is_none_or(|b| !(0x80..0xc0).contains(b) || !(1..4).any(inside))
 }
 
 /// Parses a bracket expression. `chars` starts after the `[`. Returns the set and the number of
 /// bytes used, up to and with the closing `]`; `None` when there is no closing `]`. Character
 /// classes are ranges of the POSIX locale; collating symbols and equivalence classes are one byte.
-fn parse_set(chars: &[(u8, bool)]) -> Option<(Item, usize)> {
+fn parse_set(chars: &[(u8, bool)], bytes: bool) -> Option<(Item, usize)> {
     let mut i = 0;
     let negate = matches!(chars.first(), Some(&(b'!' | b'^', true)));
     if negate {
@@ -476,13 +500,13 @@ fn parse_set(chars: &[(u8, bool)]) -> Option<(Item, usize)> {
             i += used;
             continue;
         }
-        let (low, used) = element(chars, i)?;
+        let (low, used) = element(chars, i, bytes)?;
         i += used;
         // `a-z`, unless the `-` is the last byte before the closing `]`.
         if let (Some(&(b'-', true)), Some(&(next, next_special))) = (chars.get(i), chars.get(i + 1))
             && !(next == b']' && next_special)
         {
-            let (high, high_used) = element(chars, i + 1)?;
+            let (high, high_used) = element(chars, i + 1, bytes)?;
             ranges.push((low, high));
             i += 1 + high_used;
         } else {
@@ -493,7 +517,7 @@ fn parse_set(chars: &[(u8, bool)]) -> Option<(Item, usize)> {
 
 /// The range endpoint at `at`: a character, or a one-byte collating symbol `[.c.]` or equivalence
 /// class `[=c=]`. Gives the character and the bytes used.
-fn element(chars: &[(u8, bool)], at: usize) -> Option<(u32, usize)> {
+fn element(chars: &[(u8, bool)], at: usize, bytes: bool) -> Option<(u32, usize)> {
     match chars.get(at..)? {
         [(b'[', true), (kind @ (b'.' | b'='), true), (c, _), (end, true), (b']', true), ..]
             if end == kind =>
@@ -502,8 +526,8 @@ fn element(chars: &[(u8, bool)], at: usize) -> Option<(u32, usize)> {
         }
         [] => None,
         rest => {
-            let bytes: Vec<u8> = rest.iter().take(4).map(|&(b, _)| b).collect();
-            Some(decode(&bytes))
+            let text: Vec<u8> = rest.iter().take(4).map(|&(b, _)| b).collect();
+            Some(decode(&text, bytes))
         }
     }
 }

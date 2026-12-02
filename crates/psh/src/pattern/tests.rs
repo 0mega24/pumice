@@ -154,7 +154,7 @@ fn extended_cases() {
         ("\\@(a)", "@(a)", Some(4)),
         ("?(*)x", "x", Some(1)),
     ] {
-        let got = Pattern::test(&field(pattern));
+        let got = Pattern::test(&field(pattern), &Options::default());
         assert_eq!(got.longest(text.as_bytes()), want, "pattern {pattern:?} on text {text:?}");
         let whole = want == Some(text.len());
         assert_eq!(got.matches(text.as_bytes()), whole, "pattern {pattern:?} on text {text:?}");
@@ -167,7 +167,9 @@ fn extended_cases() {
         ("[a[:digit:]]", "A", true),
         ("[![:digit:]a]", "A", false),
     ] {
-        let got = Pattern::test(&field(pattern)).folded(true).matches(text.as_bytes());
+        let got = Pattern::test(&field(pattern), &Options::default())
+            .folded(true)
+            .matches(text.as_bytes());
         assert_eq!(got, want, "pattern {pattern:?} on text {text:?}");
     }
 }
@@ -176,10 +178,10 @@ fn extended_cases() {
 fn nested_groups_are_bounded() {
     let start = std::time::Instant::now();
     let deep = |n| format!("{}a{}", "@(".repeat(n), ")".repeat(n));
-    assert!(Pattern::test(&field("+(+(+(a)))")).matches(&[b'a'; 5000]));
-    assert!(Pattern::test(&field(&deep(64))).matches(b"a"));
-    assert!(Pattern::test(&field(&deep(66))).matches(b"@(@(a))"));
-    assert!(!Pattern::test(&field(&deep(20_000))).matches(b"a"));
+    assert!(Pattern::test(&field("+(+(+(a)))"), &Options::default()).matches(&[b'a'; 5000]));
+    assert!(Pattern::test(&field(&deep(64)), &Options::default()).matches(b"a"));
+    assert!(Pattern::test(&field(&deep(66)), &Options::default()).matches(b"@(@(a))"));
+    assert!(!Pattern::test(&field(&deep(20_000)), &Options::default()).matches(b"a"));
     assert!(start.elapsed() < std::time::Duration::from_secs(1), "took {:?}", start.elapsed());
 }
 
@@ -189,14 +191,31 @@ fn character_helpers() {
     use super::{count, decode, offset, starts};
     let text = "a\u{e9}\u{1f600}".as_bytes().to_vec();
     let bad = [b'a', 0xff, 0xc3, b'b'];
-    assert_eq!(decode(&text[1..]), (0xe9, 2));
-    assert_eq!(decode(&text[3..]), (0x1f600, 4));
-    assert_eq!(decode(&bad[1..]), (0x11_0000 + 0xff, 1));
-    assert_eq!(decode(&bad[2..]), (0x11_0000 + 0xc3, 1));
-    assert_eq!(decode(b""), (0, 0));
-    assert_eq!((count(&text), count(&bad), count(b"")), (3, 4, 0));
-    assert_eq!((offset(&text, 0), offset(&text, 2), offset(&text, 9)), (0, 3, 7));
-    let at: Vec<bool> = (0..=7).map(|i| starts(&text, i)).collect();
+    assert_eq!(decode(&text[1..], false), (0xe9, 2));
+    assert_eq!(decode(&text[3..], false), (0x1f600, 4));
+    assert_eq!(decode(&bad[1..], false), (0x11_0000 + 0xff, 1));
+    assert_eq!(decode(&bad[2..], false), (0x11_0000 + 0xc3, 1));
+    assert_eq!(decode(b"", false), (0, 0));
+    assert_eq!((count(&text, false), count(&bad, false), count(b"", false)), (3, 4, 0));
+    assert_eq!(
+        (offset(&text, 0, false), offset(&text, 2, false), offset(&text, 9, false)),
+        (0, 3, 7)
+    );
+    let at: Vec<bool> = (0..=7).map(|i| starts(&text, i, false)).collect();
     assert_eq!(at, [true, true, false, true, false, false, false, true]);
-    assert!(starts(&bad, 2) && starts(&bad, 3));
+    assert!(starts(&bad, 2, false) && starts(&bad, 3, false));
+}
+
+/// In the C locale a character is a byte.
+#[test]
+fn c_locale_counts_bytes() {
+    use super::{count, decode, offset, starts};
+    let text = "\u{e9}".as_bytes();
+    assert_eq!((count(text, true), decode(text, true), offset(text, 1, true)), (2, (0xc3, 1), 1));
+    assert!(starts(text, 1, true));
+    let options = Options { bytes: true, ..Options::default() };
+    let pattern = |text: &str| Pattern::new(&field(text), &options);
+    assert!(!pattern("?").matches(text) && pattern("??").matches(text));
+    assert!(pattern("[\u{e9}]??").matches("\u{e9}a".as_bytes()));
+    assert_eq!(pattern("*?").longest(text), Some(2));
 }

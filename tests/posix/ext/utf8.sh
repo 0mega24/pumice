@@ -11,3 +11,7 @@ x=$'a\377b'; echo ${#x} "${x//?/_}" "${x:1:1}" | od -An -c
 y=$'\U0001f600z'; echo ${#y} "${y#?}" "${y:1}"
 # Globs.
 d=$(mktemp -d); touch "$d/$(printf '\303\251')" "$d/ab"; cd "$d"; echo ? ?? [!a]*; cd /; rm -r "$d"
+# The C and POSIX locales count bytes; LC_ALL, then LC_CTYPE, then LANG names the locale.
+c=$'\u00e9'; LC_ALL=C; echo ${#c}; case $c in ?) echo one ;; ??) echo two ;; esac
+LC_ALL=POSIX; echo ${#c}; LC_ALL=; LANG=C; echo ${#c}; LC_CTYPE=C.UTF-8; echo ${#c}; LC_CTYPE= LANG= LC_ALL=C.UTF-8
+(LC_ALL=C; echo ${#c}); echo ${#c}; LC_ALL=C echo ${#c}; f() { local LC_ALL=C; echo ${#c}; }; f; echo ${#c}
