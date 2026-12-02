@@ -1,7 +1,8 @@
--- The hosts of `~/.ssh/config`; a pattern, a comment and a name with a blank are not hosts.
-local function hosts()
+-- The hosts of `~/.ssh/config` (or the file that `-F` names); a pattern, a comment and a name with
+-- a blank are not hosts.
+local function hosts(words)
     local found = {}
-    local file = io.open((psh.var.HOME or "") .. "/.ssh/config")
+    local file = io.open(psh.args.flag(words, "F") or (psh.var.HOME or "") .. "/.ssh/config")
     if file then
         for line in file:lines() do
             local names = line:match("^%s*[Hh][Oo][Ss][Tt][%s=]+(.*)$")

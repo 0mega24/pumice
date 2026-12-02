@@ -131,6 +131,11 @@ fn shift(
     dest: &[u8],
     commit: impl FnOnce(&mut Shell, Vec<u8>),
 ) -> Exec {
+    // Without a current folder the stack would take an empty entry (bash fails too).
+    if name == "pushd" && cd::current(sh).is_empty() {
+        report(src, offset, "pushd: no current directory");
+        return Ok(1);
+    }
     let go = Go { name, fail: 1, physical: false, print_new: false };
     let status = cd::go(sh, src, offset, dest, go, commit)?;
     Ok(write_stack(sh, src, offset, name, status))
