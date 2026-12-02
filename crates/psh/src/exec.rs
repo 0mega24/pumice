@@ -435,6 +435,7 @@ pub(crate) fn command_word(simple: &SimpleCommand) -> Option<&Word> {
 pub(crate) fn lists(kind: &CompoundKind) -> Vec<&List> {
     match kind {
         CompoundKind::BraceGroup(list) | CompoundKind::Subshell(list) => vec![list],
+        CompoundKind::Always { body, always } => vec![body, always],
         CompoundKind::For(clause) => vec![&clause.body],
         CompoundKind::Case(clause) => clause.items.iter().filter_map(|i| i.body.as_ref()).collect(),
         CompoundKind::If(clause) => {
@@ -503,6 +504,17 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
     match &compound.kind {
         CompoundKind::BraceGroup(list) => {
             redir::with_saved(sh, src, &redirects, false, |sh| run_list(sh, src, list))
+        }
+        CompoundKind::Always { body, always } => {
+            redir::with_saved(sh, src, &redirects, false, |sh| {
+                let result = run_list(sh, src, body);
+                // `exit` leaves the shell with no cleanup, as in zsh.
+                if matches!(result, Err(Flow::Exit(_))) {
+                    return result;
+                }
+                run_list(sh, src, always)?;
+                result
+            })
         }
         CompoundKind::Arithmetic(text) => redir::with_saved(sh, src, &redirects, false, |sh| {
             let value = arith::command(sh, src, offset, text)?;

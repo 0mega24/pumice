@@ -1,6 +1,7 @@
 use crate::common::{check, show};
 
 const TREES: &[(&str, &str)] = &[
+    ("{ a; } always { b; } >f", "(always [a] [b] (> f))"),
     ("until a\ndo\n b\n c\ndone", "(until [a] (; [b] [c]))"),
     ("for x\nin a b\ndo :; done", "(for x (in a b) [:])"),
     (

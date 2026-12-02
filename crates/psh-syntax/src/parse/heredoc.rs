@@ -326,6 +326,10 @@ fn fill_pipeline(pipeline: &mut Pipeline, bodies: &mut Bodies) {
 fn fill_compound(compound: &mut CompoundCommand, bodies: &mut Bodies) {
     match &mut compound.kind {
         CompoundKind::BraceGroup(list) | CompoundKind::Subshell(list) => fill_list(list, bodies),
+        CompoundKind::Always { body, always } => {
+            fill_list(body, bodies);
+            fill_list(always, bodies);
+        }
         CompoundKind::For(ForClause { words, body, .. }) => {
             for word in words.iter_mut().flatten() {
                 fill_word(word, bodies);

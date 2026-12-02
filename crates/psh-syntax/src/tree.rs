@@ -162,6 +162,10 @@ pub enum CompoundKind {
     /// `{ list; }`
     BraceGroup(List),
 
+    /// `{ list } always { list }` (zsh): the second list runs after the first, however it ends.
+    /// Boxed: a second list in the enum would deepen every compound frame.
+    Always { body: List, always: Box<List> },
+
     /// `( list )`
     Subshell(List),
 

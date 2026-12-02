@@ -258,6 +258,9 @@ impl Printer {
         self.mark("compound", compound.span);
         let (head, mut items) = match &compound.kind {
             CompoundKind::BraceGroup(list) => ("brace", vec![self.list(list)]),
+            CompoundKind::Always { body, always } => {
+                ("always", vec![self.list(body), self.list(always)])
+            }
             CompoundKind::Subshell(list) => ("sub", vec![self.list(list)]),
             CompoundKind::For(f) => {
                 self.mark("name", f.name_span);
