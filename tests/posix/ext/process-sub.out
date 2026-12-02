@@ -34,3 +34,6 @@ tee
 Err
 end
 2 2 3
+ok
+<(printf ok)
+a<b

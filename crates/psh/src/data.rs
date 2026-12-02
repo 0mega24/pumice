@@ -25,8 +25,13 @@ use crate::exec::{command_word, push_words, run_children, run_command};
 use crate::shell::{Exec, Flow, Shell, report};
 use crate::{policy, redir, subst, sys};
 
-/// True for the name of a data command.
-pub(crate) fn is_command(name: &[u8]) -> bool {
+/// True for the name of a data command, also one that `psh.data.command` made.
+pub(crate) fn is_command(sh: &Shell, name: &[u8]) -> bool {
+    is_builtin(name) || sh.data_commands.contains(name)
+}
+
+/// True for the name of a data command that psh has.
+pub(crate) fn is_builtin(name: &[u8]) -> bool {
     matches!(
         name,
         b"from"
@@ -130,6 +135,7 @@ fn named<'a>(
 /// The command at `index`, when it is a data command: its name comes after `|>`, or it is `open`
 /// before the first `|>`.
 fn data_command<'a>(
+    sh: &Shell,
     src: &str,
     commands: &'a [Command],
     joins: &[Join],
@@ -139,7 +145,7 @@ fn data_command<'a>(
     let Command::Simple(simple) = command else { return None };
     let name = command_word(simple)?.unquoted(src);
     let found = match index.checked_sub(1) {
-        Some(before) => joins.get(before) == Some(&Join::Data) && is_command(name.as_bytes()),
+        Some(before) => joins.get(before) == Some(&Join::Data) && is_command(sh, name.as_bytes()),
         None => joins.first() == Some(&Join::Data) && name == "open",
     };
     found.then_some(command)
@@ -160,14 +166,15 @@ pub(crate) fn run<'a>(
         Ok(commands) => commands,
         Err(flow) => return policy::settle(src, pipeline.span.start, Err(flow)),
     };
-    let data_command = |index| data_command(src, &commands, &pipeline.joins, index);
     let count = commands.len();
     let (mut start, mut status, mut piped) = (0, 0, None);
     while start < count {
-        let data = data_command(start);
+        let data = data_command(sh, src, &commands, &pipeline.joins, start);
         let end = match data {
             Some(_) => start + 1,
-            None => (start + 1..count).find(|&next| data_command(next).is_some()).unwrap_or(count),
+            None => (start + 1..count)
+                .find(|&next| data_command(sh, src, &commands, &pipeline.joins, next).is_some())
+                .unwrap_or(count),
         };
         let part = commands.get(start..end).unwrap_or_default();
         let mut failed = part.last();
@@ -228,11 +235,11 @@ pub(crate) fn unlisted(sh: &Shell, argv: &[Vec<u8>]) -> Option<String> {
 
 /// Runs the data command `argv` of the stage that the shell is in. It writes its result when no
 /// stage follows or its standard output is redirected; else the result goes to the next stage.
-pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]) -> u8 {
+pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]) -> Exec {
     // The color rule of the editor, and `NO_COLOR`.
     let color = sh.var(b"NO_COLOR").is_none_or(<[u8]>::is_empty)
         && sh.var(b"TERM").is_some_and(|term| term != b"dumb");
-    let Some(stage) = &mut sh.stage else { return 2 };
+    let Some(stage) = &mut sh.stage else { return Ok(2) };
     let writes = stage.last || sh.stdout_moved;
     let terminal = writes && sys::is_tty(1);
     let failed = |err: io::Error| {
@@ -246,38 +253,92 @@ pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
             [path] => open(path).map(Piped::Values).map_err(|message| (1, message)),
             _ => Err(usage("open")),
         },
-        _ => input
-            .map_or_else(
-                || {
-                    let mut text = Vec::new();
-                    io::stdin().read_to_end(&mut text).map(|_| Piped::Text(text)).map_err(failed)
-                },
-                Ok,
-            )
-            .and_then(|input| apply(argv, input, terminal)),
+        [name, operands @ ..] if sh.data_commands.contains(name) => {
+            lua_stage(sh, name, operands, input)?
+        }
+        _ => {
+            let input = input.map_or_else(read_stdin, Ok);
+            input.map_err(failed).and_then(|input| apply(argv, input, terminal))
+        }
     };
+    let Some(out) = &mut sh.stage else { return Ok(2) };
     let done = done.and_then(|result| {
         if !writes {
-            stage.output = result;
+            out.output = result;
             return Ok(());
         }
         let text = match result {
             Piped::Values(value) if terminal => {
                 let theme = color.then_some(&sh.theme);
-                let table = table(&value, size_of(io::stdout().as_fd()).0, theme);
+                let table = table(&value, size_of(io::stdout().as_fd()).0, theme, sh.table);
                 table.map_or_else(|| for_terminal(&lines(&value)), String::into_bytes)
             }
             other @ (Piped::Text(_) | Piped::Values(_)) => other.into_text(),
         };
         sys::write_stdout(&text).map_err(failed)
     });
-    done.map_or_else(
+    Ok(done.map_or_else(
         |(status, message)| {
             report(src, offset, message);
             status
         },
         |()| 0,
-    )
+    ))
+}
+
+/// The bytes of the standard input, for a stage that a redirection feeds.
+fn read_stdin() -> io::Result<Piped> {
+    let mut text = Vec::new();
+    io::stdin().read_to_end(&mut text).map(|_| Piped::Text(text))
+}
+
+/// The result of the Lua data command `name` (0051) for `input`. No input is an empty list. The
+/// keys of each record are in the order of the columns of the input, then the others by name.
+fn lua_stage(
+    sh: &mut Shell,
+    name: &[u8],
+    operands: &[Vec<u8>],
+    input: Option<Piped>,
+) -> Result<Result<Piped, Failure>, Flow> {
+    let label = String::from_utf8_lossy(name).into_owned();
+    let input = match input.map(Piped::into_values).transpose() {
+        Ok(values) => values.unwrap_or_else(|| Value::Array(Vec::new())),
+        Err(message) => return Ok(Err((1, format!("{label}: {message}")))),
+    };
+    let first: Vec<String> =
+        columns(rows(&input)).into_iter().flatten().map(str::to_owned).collect();
+    // A pipeline that the function runs ends its own stage, not this one.
+    let stage = sh.stage.take();
+    let result = crate::lua::data(sh, name, &input, operands);
+    sh.stage = stage;
+    let result = result?;
+    Ok(result
+        .and_then(|value| match value {
+            Value::Null => Ok(Value::Array(Vec::new())),
+            Value::Array(records) => Ok(Value::Array(
+                records.into_iter().map(|record| in_order(record, &first)).collect(),
+            )),
+            Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Object(_) => {
+                Err("a list expected".to_owned())
+            }
+        })
+        .map(Piped::Values)
+        .map_err(|message| (1, format!("{label}: {message}"))))
+}
+
+/// The record `value` with the keys of `first` that it has, in that order, then the others by name.
+fn in_order(value: Value, first: &[String]) -> Value {
+    let Value::Object(mut object) = value else { return value };
+    let mut ordered = Map::new();
+    for key in first {
+        if let Some(item) = object.remove(key) {
+            drop(ordered.insert(key.clone(), item));
+        }
+    }
+    let mut rest: Vec<_> = object.into_iter().collect();
+    rest.sort_by(|a, b| a.0.cmp(&b.0));
+    ordered.extend(rest);
+    Value::Object(ordered)
 }
 
 /// The result of the data command `argv` for `input`.
@@ -308,8 +369,8 @@ fn convert(words: &[&str], input: Piped, terminal: bool) -> Result<Piped, String
             input.into_values().and_then(|value| {
                 let text = match *format {
                     "jsonl" => lines(&value),
-                    "csv" => to_csv(&value)?,
-                    "tsv" => to_tsv(&value),
+                    "csv" => to_csv(&value, terminal)?,
+                    "tsv" => to_tsv(&value, terminal),
                     _ if terminal => format!("{value:#}\n").into_bytes(),
                     _ => format!("{value}\n").into_bytes(),
                 };
@@ -844,25 +905,26 @@ fn field(text: &str) -> Value {
 }
 
 /// `value` as CSV, with a header.
-fn to_csv(value: &Value) -> Result<Vec<u8>, String> {
+fn to_csv(value: &Value, terminal: bool) -> Result<Vec<u8>, String> {
     let mut writer = csv::Writer::from_writer(Vec::new());
     for record in records(value) {
+        let fields: Vec<_> = record.iter().map(|text| safe(text, terminal)).collect();
         writer
-            .write_record(record.iter().map(|text| text.as_bytes()))
+            .write_record(fields.iter().map(|text| text.as_bytes()))
             .map_err(|e| e.to_string())?;
     }
     writer.into_inner().map_err(|err| err.to_string())
 }
 
 /// `value` as tab-separated lines, with a header.
-fn to_tsv(value: &Value) -> Vec<u8> {
+fn to_tsv(value: &Value, terminal: bool) -> Vec<u8> {
     let mut out = String::new();
     for record in records(value) {
         for (index, text) in record.iter().enumerate() {
             out.push_str(if index == 0 { "" } else { "\t" });
             // The backslash first: the other escapes add one.
             let text = text.replace('\\', r"\\").replace('\t', r"\t");
-            out.push_str(&text.replace('\n', r"\n").replace('\r', r"\r"));
+            out.push_str(&safe(&text.replace('\n', r"\n").replace('\r', r"\r"), terminal));
         }
         out.push('\n');
     }
@@ -873,7 +935,7 @@ fn to_tsv(value: &Value) -> Vec<u8> {
 fn records(value: &Value) -> impl Iterator<Item = Vec<Cow<'_, str>>> {
     let rows = rows(value);
     let columns = columns(rows);
-    let header = columns.iter().map(|key| Cow::Borrowed(key.unwrap_or("value"))).collect();
+    let header: Vec<_> = columns.iter().map(|key| Cow::Borrowed(key.unwrap_or("value"))).collect();
     let header = (!columns.is_empty()).then_some(header);
     let rows = if columns.is_empty() { &[] } else { rows };
     let body = rows.iter().map(move |row| {
@@ -884,6 +946,15 @@ fn records(value: &Value) -> impl Iterator<Item = Vec<Cow<'_, str>>> {
         columns.iter().copied().map(text).collect()
     });
     header.into_iter().chain(body)
+}
+
+/// `field`, with its controls as escapes on a terminal.
+fn safe(field: &str, terminal: bool) -> Cow<'_, str> {
+    if terminal && field.chars().any(char::is_control) {
+        Cow::Owned(shown(field))
+    } else {
+        Cow::Borrowed(field)
+    }
 }
 
 /// The columns of `rows`: each key in the order of its first appearance. `None` is the column of
@@ -950,6 +1021,67 @@ fn lines(value: &Value) -> Vec<u8> {
 /// whole.
 const NARROWEST: usize = 8;
 
+/// The border of a table (0052).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum Border {
+    #[default]
+    Rounded,
+    Light,
+    Heavy,
+    Ascii,
+    Markdown,
+    None,
+}
+
+impl Border {
+    /// The border that `psh.table` calls `name`.
+    pub(crate) fn named(name: &str) -> Option<Self> {
+        Some(match name {
+            "rounded" => Self::Rounded,
+            "light" => Self::Light,
+            "heavy" => Self::Heavy,
+            "ascii" => Self::Ascii,
+            "markdown" => Self::Markdown,
+            "none" => Self::None,
+            _ => return None,
+        })
+    }
+
+    /// The characters of the border: the side and the line of a rule, and the left, middle and right
+    /// of the top rule, the header rule and the bottom rule. A border with no rule has `None`.
+    fn parts(self) -> (&'static str, &'static str, [Option<[&'static str; 3]>; 3]) {
+        let rules = |top, mid, bottom| [Some(top), Some(mid), Some(bottom)];
+        match self {
+            Self::Rounded => ("│", "─", rules(["╭", "┬", "╮"], ["├", "┼", "┤"], ["╰", "┴", "╯"])),
+            Self::Light => ("│", "─", rules(["┌", "┬", "┐"], ["├", "┼", "┤"], ["└", "┴", "┘"])),
+            Self::Heavy => ("┃", "━", rules(["┏", "┳", "┓"], ["┣", "╋", "┫"], ["┗", "┻", "┛"])),
+            Self::Ascii => ("|", "-", rules(["+"; 3], ["+"; 3], ["+"; 3])),
+            Self::Markdown => ("|", "-", [None, Some(["|"; 3]), None]),
+            Self::None => ("", "", [None; 3]),
+        }
+    }
+}
+
+/// How a table looks, as `psh.table` sets it (0052).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct TableOptions {
+    pub(crate) border: Border,
+    pub(crate) index: bool,
+    pub(crate) header_rule: bool,
+
+    /// The spaces on each side of a cell.
+    pub(crate) padding: usize,
+}
+
+impl Default for TableOptions {
+    fn default() -> Self {
+        Self { border: Border::default(), index: true, header_rule: true, padding: 1 }
+    }
+}
+
+/// The style of the border and the rules of a table.
+const BORDER: Option<Style> = Some(Style::TableBorder);
+
 /// A cell of a table, and how it shows.
 struct Cell {
     text: String,
@@ -959,55 +1091,103 @@ struct Cell {
 
 /// The cell of a row that has `value` in its column.
 fn table_cell(value: Option<&Value>) -> Cell {
-    let text = match value {
-        None | Some(Value::Null) => String::new(),
-        Some(Value::Array(items)) => format!("[list {} items]", items.len()),
-        Some(Value::Object(object)) => format!("{{record {} fields}}", object.len()),
-        Some(other) => shown(&cell_text(other)),
+    let (text, style) = match value {
+        None | Some(Value::Null) => (String::new(), Style::TableString),
+        Some(Value::Array(items)) => (format!("[list {} items]", items.len()), Style::TableNested),
+        Some(Value::Object(object)) => {
+            (format!("{{record {} fields}}", object.len()), Style::TableNested)
+        }
+        Some(other) => {
+            let style = match other {
+                Value::Number(_) => Style::TableNumber,
+                Value::Bool(_) => Style::TableBool,
+                Value::Null | Value::String(_) | Value::Array(_) | Value::Object(_) => {
+                    Style::TableString
+                }
+            };
+            (shown(&cell_text(other)), style)
+        }
     };
-    let number = value.is_some_and(Value::is_number);
-    Cell { text, style: number.then_some(Style::TableNumber), right: number }
+    Cell { text, style: Some(style), right: value.is_some_and(Value::is_number) }
+}
+
+/// The `|` of the cells as `\|`: in markdown it would start a cell.
+fn escape_bars(cells: &mut [Cell]) {
+    for cell in cells {
+        cell.text = cell.text.replace('|', "\\|");
+    }
+}
+
+/// `text`, cut to `wide` columns with a `…` when it is wider.
+fn cut_to(text: &str, wide: usize) -> Cow<'_, str> {
+    if text_width(text) <= wide {
+        return Cow::Borrowed(text);
+    }
+    let mut cut = String::new();
+    let _columns = push_fit(&mut cut, text, wide.saturating_sub(1));
+    cut.push('…');
+    Cow::Owned(cut)
 }
 
 /// The table of `value` in `width` columns of the terminal, in the colors of `theme` or with none:
 /// the index of each row, a column for each key in the order of its first appearance, and the column
-/// `value` for what is not an object (0047). `None` when no table is that narrow.
-fn table(value: &Value, width: usize, theme: Option<&Theme>) -> Option<String> {
+/// `value` for what is not an object (0047), drawn as `opts` say (0052). `None` when no table is
+/// that narrow.
+fn table(value: &Value, width: usize, theme: Option<&Theme>, opts: TableOptions) -> Option<String> {
     let rows = rows(value);
     if rows.is_empty() {
         return Some(String::new());
     }
+    let (side, line, [top, mid, bottom]) = opts.border.parts();
+    // The header rule of a markdown table is part of the format.
+    let mid = mid.filter(|_| opts.header_rule || opts.border == Border::Markdown);
+    let side_width = usize::from(!side.is_empty());
+    // The columns that a column takes beside its text: its padding and its right border.
+    let gap = 2 * opts.padding + side_width;
     let header = |text, right| Cell { text, style: Some(Style::TableHeader), right };
     let widest = |cells: &[Cell]| cells.iter().map(|c| text_width(&c.text)).max().unwrap_or(0);
-    let index = (0..rows.len()).map(|number| Cell {
-        text: number.to_string(),
-        style: Some(Style::TableIndex),
-        right: true,
-    });
-    let index: Vec<_> = std::iter::once(header("#".to_owned(), true)).chain(index).collect();
     // The columns of the terminal that the table takes at least: its left border, and for each
-    // column its narrowest cells, two blanks and a border.
-    let mut least = widest(&index) + 4;
-    let mut table = vec![(widest(&index), index)];
+    // column its narrowest cells, its padding and a border.
+    let mut least = side_width;
+    let mut table = Vec::new();
+    if opts.index {
+        let index = (0..rows.len()).map(|number| Cell {
+            text: number.to_string(),
+            style: Some(Style::TableIndex),
+            right: true,
+        });
+        let index: Vec<_> = std::iter::once(header("#".to_owned(), true)).chain(index).collect();
+        least += widest(&index) + gap;
+        table.push((widest(&index), index));
+    }
+    let fixed = table.len(); // the index column is never cut
     let mut missing = false;
     // Only the columns up to the first one that does not fit get cells: data with keys of its own
     // in each row stays small.
     for key in columns(rows) {
         let body = rows.iter().map(|row| table_cell(cell(row, key)));
         let head = header(shown(key.unwrap_or("value")), false);
-        let cells: Vec<_> = std::iter::once(head).chain(body).collect();
-        let natural = widest(&cells).min(width);
-        if least + natural.min(NARROWEST) + 3 > width {
+        let mut cells: Vec<_> = std::iter::once(head).chain(body).collect();
+        if opts.border == Border::Markdown {
+            escape_bars(&mut cells);
+        }
+        let natural = widest(&cells);
+        if least + natural.min(NARROWEST) + gap > width {
             missing = true;
             break;
         }
-        least += natural.min(NARROWEST) + 3;
-        table.push((natural, cells));
+        least += natural.min(NARROWEST) + gap;
+        // Not wider than the terminal, so that the cut below stays short.
+        table.push((natural.min(width), cells));
+    }
+    // No index and no keys: no column to show.
+    if table.is_empty() && !missing {
+        return Some(String::new());
     }
     if missing {
         // Room for the column that says so.
-        while least + 4 > width && table.len() > 1 {
-            least -= table.pop().map_or(0, |(natural, _)| natural.min(NARROWEST) + 3);
+        while least + 1 + gap > width && table.len() > fixed {
+            least -= table.pop().map_or(0, |(natural, _)| natural.min(NARROWEST) + gap);
         }
         let mark = |row| Cell {
             text: "…".to_owned(),
@@ -1016,9 +1196,9 @@ fn table(value: &Value, width: usize, theme: Option<&Theme>) -> Option<String> {
         };
         table.push((1, (0..=rows.len()).map(mark).collect()));
     }
-    let mut total = 1 + table.iter().map(|(wide, _)| wide + 3).sum::<usize>();
+    let mut total = side_width + table.iter().map(|(wide, _)| wide + gap).sum::<usize>();
     while total > width {
-        let cut = table.iter_mut().skip(1).map(|(wide, _)| wide).filter(|w| **w > NARROWEST);
+        let cut = table.iter_mut().skip(fixed).map(|(wide, _)| wide).filter(|w| **w > NARROWEST);
         let Some(wide) = cut.max_by_key(|w| **w) else { break };
         *wide -= 1;
         total -= 1;
@@ -1028,41 +1208,41 @@ fn table(value: &Value, width: usize, theme: Option<&Theme>) -> Option<String> {
         return None;
     }
     let paint = |out: &mut String, text: &str, style: Option<Style>| {
+        if text.is_empty() {
+            return;
+        }
         let sgr = style.zip(theme).map_or("", |(style, theme)| style.sgr(theme));
         out.extend([sgr, text, if sgr.is_empty() { "" } else { RESET }]);
     };
-    let border = Some(Style::TableBorder);
-    let rule = |out: &mut String, [left, middle, right]: [&str; 3]| {
-        let parts: Vec<_> = table.iter().map(|(wide, _)| "─".repeat(wide + 2)).collect();
-        paint(out, &format!("{left}{}{right}", parts.join(middle)), border);
+    let rule = |out: &mut String, rule: Option<[&str; 3]>| {
+        let Some([left, middle, right]) = rule else { return };
+        let parts: Vec<_> =
+            table.iter().map(|(wide, _)| line.repeat(wide + 2 * opts.padding)).collect();
+        paint(out, &format!("{left}{}{right}", parts.join(middle)), BORDER);
         out.push('\n');
     };
+    let pad = " ".repeat(opts.padding);
     let mut out = String::new();
-    rule(&mut out, ["╭", "┬", "╮"]);
+    rule(&mut out, top);
     for row in 0..=rows.len() {
         for (wide, cells) in &table {
             let Some(cell) = cells.get(row) else { continue };
-            let mut text = Cow::Borrowed(cell.text.as_str());
-            if text_width(&text) > *wide {
-                let mut cut = String::new();
-                let _columns = push_fit(&mut cut, &text, wide.saturating_sub(1));
-                cut.push('…');
-                text = Cow::Owned(cut);
-            }
-            let pad = " ".repeat(wide.saturating_sub(text_width(&text)));
-            let (before, after) = if cell.right { (pad.as_str(), "") } else { ("", pad.as_str()) };
-            paint(&mut out, "│", border);
-            out.extend([" ", before]);
+            let text = cut_to(&cell.text, *wide);
+            let fill = " ".repeat(wide.saturating_sub(text_width(&text)));
+            let (before, after) =
+                if cell.right { (fill.as_str(), "") } else { ("", fill.as_str()) };
+            paint(&mut out, side, BORDER);
+            out.extend([pad.as_str(), before]);
             paint(&mut out, &text, cell.style);
-            out.extend([after, " "]);
+            out.extend([after, pad.as_str()]);
         }
-        paint(&mut out, "│", border);
+        paint(&mut out, side, BORDER);
         out.push('\n');
         if row == 0 {
-            rule(&mut out, ["├", "┼", "┤"]);
+            rule(&mut out, mid);
         }
     }
-    rule(&mut out, ["╰", "┴", "╯"]);
+    rule(&mut out, bottom);
     Some(out)
 }
 

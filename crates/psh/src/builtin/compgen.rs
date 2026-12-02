@@ -291,7 +291,7 @@ pub(super) fn compgen(sh: &mut Shell, src: &str, offset: usize, given: &[Vec<u8>
     let args = [b"compgen".to_vec(), word.clone(), Vec::new()];
     let request = Request { args, words: Vec::new(), line: Vec::new() };
     let mut found = generate(sh, &spec, &request)?.unwrap_or_default();
-    let extra = fallback(&spec.options, &String::from_utf8_lossy(&word), found.is_empty());
+    let extra = fallback(&spec.options, &word, found.is_empty());
     found.extend(extra.into_iter().map(|file| no_slash(&file)));
     let text: Vec<u8> = found.iter().flat_map(|one| [one, &b"\n"[..]].concat()).collect();
     Ok(write_out(src, offset, "compgen", &text).max(u8::from(found.is_empty())))
@@ -425,13 +425,13 @@ fn list(sh: &Shell, action: &str, word: &[u8]) -> Vec<Vec<u8>> {
         "command" => {
             commands(sh, &text).into_iter().map(String::into_bytes).chain(keywords()).collect()
         }
-        "directory" => files(&text)
+        "directory" => files(word)
             .into_iter()
-            .filter(|file| file.ends_with('/'))
+            .filter(|file| file.ends_with(b"/"))
             .map(|file| no_slash(&file))
             .collect(),
         "export" => vars(&|_, exported| exported),
-        "file" => files(&text).into_iter().map(|file| no_slash(&file)).collect(),
+        "file" => files(word).into_iter().map(|file| no_slash(&file)).collect(),
         "function" => sh.functions.keys().cloned().collect(),
         "group" => column("/etc/group"),
         "job" | "running" | "stopped" => jobs::names(sh, action),
@@ -454,28 +454,100 @@ fn column(path: &str) -> Vec<Vec<u8>> {
 }
 
 /// A name of [`files`] as `compgen` writes it.
-fn no_slash(file: &str) -> Vec<u8> {
-    file.strip_suffix('/').unwrap_or(file).into()
+fn no_slash(file: &[u8]) -> Vec<u8> {
+    file.strip_suffix(b"/").unwrap_or(file).to_vec()
 }
 
 /// The files that the options add: folders, or files when the spec has no matches (`empty`).
-fn fallback(options: &Names, word: &str, empty: bool) -> Vec<String> {
+fn fallback(options: &Names, word: &[u8], empty: bool) -> Vec<Vec<u8>> {
     let has = |name| options.contains(name);
     let all = empty && (has("default") || has("bashdefault"));
     let mut found = Vec::new();
     if all || has("plusdirs") || empty && has("dirnames") {
         found = files(word);
-        found.retain(|file| all || file.ends_with('/'));
+        found.retain(|file| all || file.ends_with(b"/"));
         found.sort_unstable();
     }
     found
 }
 
+/// The parser takes text only. A byte that is not UTF-8 goes in as `SHIELD` followed by the code
+/// point `BYTES + byte`, and a real `SHIELD` as two of them, so nothing in the text is taken for a
+/// byte by mistake.
+const SHIELD: char = '\u{10ffff}';
+
+/// The first of the 256 code points that stand for the bytes.
+const BYTES: u32 = 0x10_fe00;
+
+/// `text` as a string, with the bytes that are not UTF-8 shielded.
+fn shield(text: &[u8]) -> String {
+    let mut out = String::new();
+    for chunk in text.utf8_chunks() {
+        for c in chunk.valid().chars() {
+            out.push(c);
+            if c == SHIELD {
+                out.push(c);
+            }
+        }
+        for &b in chunk.invalid() {
+            out.extend([SHIELD, char::from_u32(BYTES + u32::from(b)).unwrap_or(SHIELD)]);
+        }
+    }
+    out
+}
+
+/// The bytes of `text`, with what [`shield`] made back as it was.
+fn unshield(text: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for chunk in text.utf8_chunks() {
+        let mut chars = chunk.valid().chars();
+        while let Some(c) = chars.next() {
+            let byte = (c == SHIELD).then(|| chars.clone().next()).flatten();
+            let shielded =
+                byte.and_then(|next| u8::try_from(u32::from(next).wrapping_sub(BYTES)).ok());
+            if let Some(b) = shielded {
+                chars.next();
+                out.push(b);
+                continue;
+            }
+            // A `SHIELD` of the text stands twice.
+            if c == SHIELD && byte == Some(SHIELD) {
+                chars.next();
+            }
+            out.extend(c.encode_utf8(&mut [0; 4]).as_bytes());
+        }
+        out.extend(chunk.invalid());
+    }
+    out
+}
+
+/// The parts of the shielded `text` between the bytes of `ifs`; a shielded byte is one of them.
+fn split_shielded(text: &str, ifs: &[u8]) -> Vec<String> {
+    let mut pieces = vec![String::new()];
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        let mut unit = c.to_string();
+        let mut byte = u8::try_from(c).ok().filter(u8::is_ascii);
+        if c == SHIELD
+            && let Some(next) = chars.next()
+        {
+            unit.push(next);
+            byte = u8::try_from(u32::from(next).wrapping_sub(BYTES)).ok();
+        }
+        match byte.filter(|b| ifs.contains(b)) {
+            Some(_) => pieces.push(String::new()),
+            None => pieces.last_mut().into_iter().for_each(|piece| piece.push_str(&unit)),
+        }
+    }
+    pieces
+}
+
 /// The words of `-W`: `text` is split at the characters of `IFS`, then each word is expanded, with
 /// no pathname expansion.
 fn word_list(sh: &mut Shell, text: &[u8]) -> Result<Vec<Vec<u8>>, Flow> {
-    let parsed = std::str::from_utf8(text).ok();
-    let Some((src, list)) = parsed.and_then(|t| Some((t, psh_syntax::parse_word_list(t)?))) else {
+    let shielded = shield(text);
+    let src = shielded.as_str();
+    let Some(list) = psh_syntax::parse_word_list(src) else {
         report("", 0, "compgen: -W: syntax error");
         return Err(Flow::Fatal(2));
     };
@@ -486,13 +558,12 @@ fn word_list(sh: &mut Shell, text: &[u8]) -> Result<Vec<Vec<u8>>, Flow> {
             words.last_mut().into_iter().for_each(|word| word.push(part.clone()));
             continue;
         };
-        let is_separator = |c: char| u8::try_from(c).is_ok_and(|b| b < 128 && ifs.contains(&b));
-        for (n, piece) in literal.split(is_separator).enumerate() {
+        for (n, piece) in split_shielded(literal, &ifs).into_iter().enumerate() {
             if n > 0 {
                 words.push(Vec::new());
             }
             if let Some(word) = words.last_mut().filter(|_| !piece.is_empty()) {
-                word.push(WordPart::Literal(*at, piece.to_owned()));
+                word.push(WordPart::Literal(*at, piece));
             }
         }
     }
@@ -500,7 +571,7 @@ fn word_list(sh: &mut Shell, text: &[u8]) -> Result<Vec<Vec<u8>>, Flow> {
     for parts in words.into_iter().filter(|parts| !parts.is_empty()) {
         for one in brace::words(sh, src, &Word { span: list.span, parts })?.iter() {
             for field in expand(sh, src, one, Mode::Pieces)? {
-                found.extend(field.split(&ifs).into_iter().map(Field::into_bytes));
+                found.extend(field.split(&ifs).into_iter().map(|f| unshield(&f.into_bytes())));
             }
         }
     }
@@ -539,7 +610,7 @@ fn call(sh: &mut Shell, name: &[u8], request: &Request) -> Result<Found, Flow> {
     let reply =
         reply.map_or_else(Vec::new, |v| v.values().into_iter().map(<[u8]>::to_vec).collect());
     for (var, old) in saved {
-        sh.restore_var(var, old);
+        sh.restore_var(&var, old);
     }
     match result {
         Ok(124) => Ok(None),
@@ -620,7 +691,7 @@ pub(crate) fn menu(
         let names = matches.unwrap_or_default();
         let slash = options.contains("filenames")
             || ["file", "directory"].iter().any(|one| spec.actions.contains(one));
-        let extra = fallback(&options, current, names.is_empty());
+        let extra = fallback(&options, current.as_bytes(), names.is_empty());
         let mut all = Vec::new();
         for one in names.into_iter().filter_map(|one| String::from_utf8(one).ok()) {
             if !one.is_empty() && one.starts_with(current) {
@@ -629,7 +700,9 @@ pub(crate) fn menu(
                 all.push(format!("{kept}{one}{end}"));
             }
         }
-        all.extend(extra.iter().map(|file| format!("{kept}{file}")));
+        // The menu holds text: a name that is not UTF-8 stays out of it (`compgen` keeps it).
+        let extra = extra.into_iter().filter_map(|file| String::from_utf8(file).ok());
+        all.extend(extra.map(|file| format!("{kept}{file}")));
         found = Some((all, !options.contains("nosort")));
         if done {
             break;

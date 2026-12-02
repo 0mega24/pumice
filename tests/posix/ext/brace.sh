@@ -17,3 +17,5 @@ v={a,b}; p "$v"; case {a,b} in '{a,b}') echo literal;; esac; p ${nope-{a,b\}}
 export {b1,b2}=3; p "$b1" "$b2"
 p {9223372036854775806..9223372036854775807}
 p {1..2..-9223372036854775808}
+# The backslash in a letter range is an empty word.
+printf '<%s>' {Z..a}; echo

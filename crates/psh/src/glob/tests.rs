@@ -52,7 +52,10 @@ impl Scratch {
             Ok(None) => "-".to_owned(),
             Ok(Some(found)) => found
                 .iter()
-                .map(|f| String::from_utf8_lossy(&f.parts().0[skip..]).into_owned())
+                .map(|f| {
+                    String::from_utf8_lossy(f.parts().0.get(skip..).unwrap_or_default())
+                        .into_owned()
+                })
                 .collect::<Vec<_>>()
                 .join(" "),
         }
@@ -101,7 +104,8 @@ fn a_folder_that_can_not_be_read_gives_no_match() {
 
 /// Pattern, flags (see `Scratch::show`), result. The files: a b c d e t.md with sizes 3 1 2 4 0 5
 /// and times 2 4 1 3 6 5; `e` runs; `l` links to `a`; `s/x.md`; `.h/y.md`. A last `**` also gives
-/// the scratch folder itself, as an empty name at the start.
+/// the scratch folder itself, as an empty name at the start; after another `**` it has no slash
+/// (bash: `s/**/**` gives `s`, not `s/`).
 const ROWS: &[(&str, &str, &str)] = &[
     ("*(.)", "", "a b c d e t.md"),
     ("*(/)", "", "s"),
@@ -172,6 +176,8 @@ const ROWS: &[(&str, &str, &str)] = &[
     ("@(/|s)/x.md", "e", "s/x.md"),
     ("*?(.)", "e", "a b c d e l s t.md"),
     ("s/**/**(.)", "g", "s/x.md"),
+    ("**/**", "g", " a b c d e l s s/x.md t.md"),
+    ("s/**/**", "g", "s s/x.md"),
 ];
 
 #[test]
@@ -210,4 +216,20 @@ fn repeated_recursion_is_fast() {
     let found = dir.show(&format!("{}x", "**/".repeat(12)), "");
     assert!(start.elapsed() < std::time::Duration::from_secs(1), "took {:?}", start.elapsed());
     assert_eq!(found.split(' ').count(), 12);
+}
+
+/// In posix mode the glob keeps the locale of the shell: with `bytes`, `?` is one byte of a name.
+#[test]
+fn bytes_stay_in_posix_mode() {
+    let dir = Scratch::new("posix-bytes");
+    std::fs::write(dir.0.join("\u{e9}"), "").expect("create file");
+    let found = |pattern: &str, posix, bytes| {
+        let mut field = Field::default();
+        field.push(dir.0.as_os_str().as_bytes(), Origin::Quoted);
+        field.push(format!("/{pattern}").as_bytes(), Origin::Literal);
+        let options = Options { posix, bytes, ..Options::default() };
+        expand(&field, &options).unwrap_or_default().map_or(0, |found| found.len())
+    };
+    assert_eq!((found("?", true, false), found("?", true, true)), (1, 0));
+    assert_eq!((found("??", true, false), found("??", true, true)), (0, 1));
 }

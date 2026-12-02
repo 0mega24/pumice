@@ -50,3 +50,7 @@ compopt -o nospace; echo $?; compopt -o nope; echo $?
 (complete -r; complete; echo sub)
 complete -r a nope; echo $?; complete -p a; echo $?
 complete -r -D; complete -p -D; echo $?
+# Bytes that are not UTF-8 stay in the words of -W and in file names.
+compgen -W $'a\377 b' | od -An -c; : > "$(printf 'z\377')"; compgen -f z | od -An -c; compgen -d z; echo $?
+# A real private-use character is not a byte, and an IFS byte that is not UTF-8 splits.
+compgen -W $'\U0010ff80 a\U0010ffff' | od -An -tx1; IFS=$'\377'; compgen -W $'a\377b' | od -An -c; IFS=' '

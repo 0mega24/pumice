@@ -92,6 +92,10 @@ pub(crate) struct Shell {
     /// `unset FUNCNAME` ran: it is then a variable like each other one, as in bash.
     pub(crate) plain_funcname: bool,
 
+    /// The depths in `calls` that `FUNCNAME` skips, and whether the call of the caller hid it when
+    /// a function that ran `unset 'FUNCNAME[i]'` returned (bash does so).
+    pub(crate) funcname_holes: Vec<(usize, bool)>,
+
     /// The name of the shell or of the script (`$0`).
     pub(crate) name: Vec<u8>,
 
@@ -172,6 +176,10 @@ pub(crate) struct Shell {
     /// The names of the commands that `psh.command` made. The functions stay in the Lua state.
     pub(crate) commands: HashSet<Vec<u8>>,
 
+    /// The names of the data commands that `psh.data.command` made (0051).
+    #[cfg(feature = "data")]
+    pub(crate) data_commands: HashSet<Vec<u8>>,
+
     /// The abbreviations of `psh.abbr` by word: the text, and whether it also works after the
     /// command name.
     pub(crate) abbrs: HashMap<Vec<u8>, (Vec<u8>, bool)>,
@@ -184,6 +192,10 @@ pub(crate) struct Shell {
 
     /// The colors of `psh.theme`.
     pub(crate) theme: Theme,
+
+    /// The options of `psh.table` (0052).
+    #[cfg(feature = "data")]
+    pub(crate) table: data::TableOptions,
 
     /// The commands of the async segments of `psh.prompt`.
     pub(crate) prompt: Commands,
@@ -488,6 +500,7 @@ impl Shell {
             if let Some(var) = std::mem::replace(global, current) {
                 drop(self.vars.insert(name.to_vec(), var));
             }
+            self.var_changed(name);
         }
     }
 
@@ -525,16 +538,40 @@ impl Shell {
             set(&mut var);
             drop(self.vars.insert(name.to_vec(), var));
         }
-        self.path_changed(name);
+        self.var_changed(name);
         Ok(())
     }
 
     /// The element `key` of the variable `name`.
     pub(crate) fn element(&self, name: &[u8], key: &Key) -> Option<&[u8]> {
         if let Some(mut items) = self.call_items(name) {
-            return if let Key::Index(index) = key { items.nth(*index) } else { None };
+            let Key::Index(index) = key else { return None };
+            // The indexes of `FUNCNAME` stay where they are around a hole.
+            let top = self.calls.len().checked_sub(1 + index)?;
+            if name != b"FUNCNAME" {
+                return items.nth(*index);
+            }
+            let hole = self.funcname_holes.iter().any(|&(depth, _)| depth == top);
+            return self
+                .calls
+                .get(top)
+                .map(|(caller, _)| &**caller)
+                .filter(|_| !hole && items.next().is_some());
         }
         self.vars.get(name)?.value.as_ref()?.get(key)
+    }
+
+    /// Ends the call that began with `start` holes: its holes go, and a hole that `unset` made
+    /// hides the call of the caller (bash).
+    pub(crate) fn return_call(&mut self, start: usize) {
+        drop(self.calls.pop());
+        let made = self.funcname_holes.iter().skip(start).any(|&(_, hidden)| !hidden);
+        let depth = self.calls.len();
+        self.funcname_holes.retain(|&(hole, _)| hole < depth);
+        self.funcname_holes.iter_mut().skip(start).for_each(|hole| hole.1 = true);
+        if let Some(top) = depth.checked_sub(1).filter(|_| made) {
+            self.funcname_holes.push((top, true));
+        }
     }
 
     /// The elements of `FUNCNAME` or `BASH_SOURCE`, which come from the calls that run (0037):
@@ -548,9 +585,12 @@ impl Shell {
         };
         let in_function = self.frames.iter().any(|frame| !frame.temporary);
         let shown = if files || in_function { self.calls.len() } else { 0 };
-        let calls = self.calls.iter().rev().take(shown);
+        let calls = self.calls.iter().enumerate().rev().take(shown);
+        let calls = calls.filter(move |(depth, _)| {
+            files || !self.funcname_holes.iter().any(|&(hole, _)| hole == *depth)
+        });
         (!self.options.posix)
-            .then(|| calls.map(move |(caller, file)| if files { &**file } else { &**caller }))
+            .then(|| calls.map(move |(_, (caller, file))| if files { &**file } else { &**caller }))
     }
 
     /// The value of `EPOCHSECONDS` or `EPOCHREALTIME`, from the clock (0039). `None` for another
@@ -578,7 +618,7 @@ impl Shell {
             return Err(Refused::read_only());
         }
         drop(self.vars.remove(name));
-        self.path_changed(name);
+        self.var_changed(name);
         Ok(())
     }
 
@@ -622,23 +662,31 @@ impl Shell {
         if name == b"OPTIND" {
             frame.getopts = Some(std::mem::replace(&mut self.getopts, (1, 0)));
         }
-        self.path_changed(name);
+        self.var_changed(name);
         Ok(())
     }
 
     /// Puts back the variable `name` as it was before an assignment before a command.
-    pub(crate) fn restore_var(&mut self, name: Vec<u8>, old: Option<Var>) {
-        self.path_changed(&name);
+    pub(crate) fn restore_var(&mut self, name: &[u8], old: Option<Var>) {
         match old {
-            Some(var) => drop(self.vars.insert(name, var)),
-            None => drop(self.vars.remove(&name)),
+            Some(var) => drop(self.vars.insert(name.to_vec(), var)),
+            None => drop(self.vars.remove(name)),
         }
+        self.var_changed(name);
     }
 
-    /// The command search results are void when `PATH` changes (XCU 2.9.1.4).
-    fn path_changed(&mut self, name: &[u8]) {
+    /// The command search results are void when `PATH` changes (XCU 2.9.1.4). The flag of the
+    /// locale follows `LC_ALL`, `LC_CTYPE` and `LANG`.
+    fn var_changed(&mut self, name: &[u8]) {
         if name == b"PATH" {
             self.hash.clear();
+        }
+        if matches!(name, b"LC_ALL" | b"LC_CTYPE" | b"LANG") {
+            // The first of the three that is not empty names the locale (POSIX XBD 8.2).
+            let set = [&b"LC_ALL"[..], b"LC_CTYPE", b"LANG"].map(|var| self.var(var));
+            let locale = set.into_iter().flatten().find(|value| !value.is_empty());
+            // With none set the locale is C, as in bash.
+            self.options.bytes = matches!(locale, None | Some(b"C" | b"POSIX"));
         }
     }
 
@@ -658,6 +706,10 @@ impl Shell {
                 let var = Var { value: Some(value), exported: true, ..Var::default() };
                 drop(self.vars.insert(name.to_vec(), var));
             }
+        }
+        // The flag of the locale, once at start.
+        for name in [&b"LC_ALL"[..], b"LC_CTYPE", b"LANG"] {
+            self.var_changed(name);
         }
         let pwd = match self.var(b"PWD") {
             Some(pwd) if sys::is_cwd(pwd) => pwd.to_vec(),
@@ -769,6 +821,7 @@ pub(crate) struct Options {
     pub(crate) lastpipe: bool, // shopt: the last command of a pipeline runs in the shell
     pub(crate) guard: bool, // -o guard: refuses a few destructive commands
     pub(crate) restricted: bool, // -r: restricted mode, which only the start turns on
+    pub(crate) bytes: bool, // the locale is C or POSIX: a character is a byte (0023)
 }
 
 /// One option of `set` (XCU 2.14).

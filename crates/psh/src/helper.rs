@@ -295,7 +295,7 @@ impl UserData for Helper {
 }
 
 /// The JSON of a Lua value. A table is an array when it is a sequence, else an object with string keys.
-fn to_json(value: &Value, depth: usize) -> Done<serde_json::Value> {
+pub(crate) fn to_json(value: &Value, depth: usize) -> Done<serde_json::Value> {
     let bad = |what: &str| format!("{what} can not be JSON");
     Ok(match value {
         Value::Nil => serde_json::Value::Null,

@@ -22,3 +22,5 @@ r='[!](x)]'; [[ '!x]' =~ $r ]]; echo $? ${#BASH_REMATCH[@]} ${BASH_REMATCH[1]}; 
 r='\'; [[ '(' =~ $r'(' ]] 2>&-; echo $?; [[ '\a' =~ ^$r'.'$ ]]; p; [[ '(' =~ ^$r\($ ]] 2>&-; echo $?
 # A NUL ends the text.
 [[ $'a\0b' =~ a ]]; echo $?; [[ $'a\0b' =~ ^a$ ]]; echo $?; [[ a =~ ^$'a\0b'$ ]]; echo $?
+# A `[` after a backslash from an expansion still starts a set: the quoted byte in it is not escaped.
+r='\'; [[ '[ax]' =~ ^${r}[a"."]$ ]]; p; [[ '[a]' =~ ^${r}[a"?"]$ ]]; p; [[ '[a?]' =~ ^${r}[a"?"]$ ]]; p

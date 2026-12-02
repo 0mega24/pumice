@@ -26,3 +26,5 @@ echo tee | tee >(cat >"$d/out"; echo end >"$d/done") >/dev/null; cat "$d/done" "
 f() { echo err >&2; } ; f 2> >(tr e E; echo end >"$d/done"); cat "$d/done"
 # Digits before it are text of the word, not the number of a redirection.
 set -- 2<(:) 3>(:); echo $# "${1%%/*}" "${2%%/*}"
+# In the unquoted word of a parameter operator, quoted it stays text.
+x=; cat ${x:-<(printf ok)}; echo; echo "${x:-<(printf ok)}"; echo ${x:-a<b}

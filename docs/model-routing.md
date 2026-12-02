@@ -160,3 +160,8 @@ The orchestrator adds a row after each worker job.
 | 2026-12-01 | 0090 test reliability, dev-02 | Claude Sonnet medium | accepted: measured the failure rate before and after for each bead and found the causes; asked before each test that it made less strict; my double-run check could not pass in one worktree | 1 |
 | 2026-12-01 | 0091 lean pass, dev-02 | Claude Sonnet medium | accepted: asked at the floor and said plainly there was nothing safe to cut; shallow read (3 min), no duplicate tool | 1 |
 | 2026-12-01 | 0092 data sql, dev-02 | Claude Sonnet medium | accepted: well under budget, found that the attach limit needs the limits feature and wrote it in 0050; four review fixes, each with a row or an strace proof | 1 |
+| 2026-12-01 | 0093 data lua, dev-02 | Claude Sonnet medium | accepted: on budget, wrote the extra list rule into 0051; four review fixes fast, each with a row | 1 |
+| 2026-12-01 | 0099 last beads, dev-01 | Claude Sonnet medium | accepted: small diff, proved the load fix with 24 of 24 double runs; raised tries to 100 without asking (same kind of change the user approved for 25) | 1 |
+| 2026-12-01 | 0094 editor bugs, dev-01 | Claude Sonnet medium | accepted: two fixes with rows; tried pty, tmux and vhs for the third and said plainly it did not reproduce | 1 |
+| 2026-12-02 | 0097 table themes, dev-02 | Claude Sonnet medium | accepted: under budget, wrote the markdown and none rules into 0052; three review fixes, one row red first | 1 |
+| 2026-12-01 | 0095 text bugs, dev-02 | Claude Sonnet medium | accepted: seven beads in one slice under budget, one shared decoder, measured the speed; asked about the locale; seven review fixes in one round | 1 |

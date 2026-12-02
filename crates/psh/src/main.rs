@@ -151,7 +151,9 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     // The variables that the shell sets here are not exported by `-a`.
     let options = std::mem::take(&mut sh.options);
     sh.import_env(environment.iter().map(Vec::as_slice));
+    let bytes = sh.options.bytes;
     sh.options = options;
+    sh.options.bytes = bytes;
     if !sh.options.posix {
         sh.set_user_ids();
     }

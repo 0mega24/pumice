@@ -33,6 +33,9 @@ pub(crate) struct History {
     /// Save a command that starts with a space (`ignore_space` off).
     pub(crate) keep_spaced: bool,
 
+    /// Collapse runs of blanks outside quotes before saving (`reduce_blanks` on).
+    pub(crate) reduce_blanks: bool,
+
     path: Option<PathBuf>,
 
     /// Tells this session's entries from the others'.
@@ -59,6 +62,7 @@ impl History {
             sid: format!("{}-{}", sh.pid, unix_ms()),
             keep_dups: sh.history.keep_dups,
             keep_spaced: sh.history.keep_spaced,
+            reduce_blanks: sh.history.reduce_blanks,
             ..Self::default()
         };
         history.compact(size(sh));
@@ -120,7 +124,8 @@ impl History {
         if cmd.is_empty() || spaced || dup {
             return;
         }
-        self.cmds.push(cmd.to_owned());
+        let cmd = if self.reduce_blanks { reduce_blanks(cmd) } else { cmd.to_owned() };
+        self.cmds.push(cmd.clone());
         let cwd = std::env::current_dir().unwrap_or_default();
         let dur_ms = u64::try_from(took.as_millis()).unwrap_or(u64::MAX);
         let entry = json!({
@@ -315,4 +320,31 @@ fn fish(bytes: &[u8]) -> Vec<(u64, String)> {
     }
     entries.retain(|(_, cmd)| !cmd.is_empty());
     entries
+}
+
+/// `cmd` with each run of blanks outside quotes (and after no backslash) as one space, and no
+/// blank at the start, as zsh `HIST_REDUCE_BLANKS`.
+fn reduce_blanks(cmd: &str) -> String {
+    let (mut out, mut quote, mut escaped, mut blank) = (String::new(), None, false, true);
+    for c in cmd.chars() {
+        if quote.is_none() && !escaped && matches!(c, ' ' | '\t') {
+            if !blank {
+                out.push(' ');
+            }
+            blank = true;
+            continue;
+        }
+        blank = false;
+        out.push(c);
+        if escaped {
+            escaped = false;
+        } else if c == '\\' && quote != Some('\'') {
+            escaped = true;
+        } else if quote == Some(c) {
+            quote = None;
+        } else if quote.is_none() && matches!(c, '\'' | '"') {
+            quote = Some(c);
+        }
+    }
+    out
 }
