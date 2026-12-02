@@ -170,3 +170,4 @@ The orchestrator adds a row after each worker job.
 | 2026-12-02 | 0100 table tools, dev-01 | Claude Sonnet medium | accepted: on budget, one markdown writer for both uses; review fixes folded as fixups under the new git rules | 1 |
 | 2026-12-02 | 0101 table named, dev-01 | Claude Sonnet medium | accepted: inside the budget; the gate failed three times (fmt, then too_many_lines twice) before it passed, against the two-failures rule | 1 |
 | 2026-12-02 | 0102 M6 close, dev-02 | Claude Sonnet medium | accepted: a real recording; supplied the missing font with a local fontconfig; asked twice for an unquoted rm in its own temp folder | 1 |
+| 2026-12-02 | 0103 full builds and man page, dev-02 | Claude Sonnet medium | accepted: the man page facts match the code; Nix 62 changed lines against a budget of 40, for one shared mkPsh | 1 |
