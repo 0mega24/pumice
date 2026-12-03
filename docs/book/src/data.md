@@ -60,6 +60,8 @@ Four commands start a pipeline with rows, so you need no `open` or `from`:
 | `history` | `cmd`, `cwd`, `exit`, `when` (Unix seconds), `ms`. Oldest first. |
 | `env` | `name`, `value` of the exported variables, sorted by name. |
 
+A table shows a whole number in `modified` or `when` as an age (`now`, `2 min ago`, `3 days ago`, or a UTC date after 30 days); the value stays Unix seconds.
+
 ```console
 $ ls |> sort-by size -r |> first 3
 ╭───┬───────────┬──────┬─────────┬────────────┬───────────╮
