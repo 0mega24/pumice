@@ -325,10 +325,19 @@ impl Pty {
     }
 
     /// Reads the output until it holds `text`, and consumes it with what is before it. Gives what
-    /// was before it.
+    /// was before it. The switches of bracketed paste (`CSI ? 2004 h` and `l`) are dropped from the
+    /// output, unless `text` has one: a row that names them sees them.
     pub(crate) fn expect(&mut self, text: &str) -> String {
         let deadline = std::time::Instant::now() + PTY_WAIT;
+        let drop_paste = !text.contains("\x1b[?2004");
         loop {
+            if drop_paste {
+                for switch in [b"\x1b[?2004h", b"\x1b[?2004l"] {
+                    while let Some(at) = self.seen.windows(8).position(|w| w == switch) {
+                        self.seen.drain(at..at + 8);
+                    }
+                }
+            }
             if let Some(at) = self.seen.windows(text.len()).position(|w| w == text.as_bytes()) {
                 let before = self.seen.drain(..at + text.len()).take(at).collect::<Vec<u8>>();
                 return String::from_utf8_lossy(&before).into_owned();

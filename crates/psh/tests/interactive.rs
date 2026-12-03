@@ -3198,6 +3198,41 @@ fn a_syntax_error_in_a_sourced_file_does_not_end_pshrc() {
     assert_eq!((out.status.code(), stdout(&out).as_str()), (Some(2), "before\n"));
 }
 
+/// A bracketed paste goes into the line and runs only at Enter, as one script; in a search it is one
+/// line of typed text; the editor turns the mode on at the prompt and off before a command runs.
+#[test]
+fn a_paste_waits_for_enter() {
+    const ROWS: &[&[(&str, &str)]] = &[
+        // Nothing ran between the lines: the output of both comes after Enter, with no prompt between.
+        &[
+            ("", "\x1b[?2004h"),
+            ("\x1b[200~echo one\r\necho two\n\x1b[201~", "echo two"),
+            ("\r", "\x1b[?2004lone\r\ntwo\r\n"),
+        ],
+        &[
+            ("", "$ "),
+            ("\x1b[200~at org.gradle.Foo(Bar.java:12)\n\x1b[201~", "Bar.java:12)"),
+            ("\x03echo ok\r", "\x1b[?2004l"),
+        ],
+        &[
+            ("echo a\r", "a\r\n"),
+            ("echo b c\r", "b c\r\n$ "),
+            ("\x12\x1b[200~b\nc\x1b[201~", "`b c'"),
+        ],
+        &[("", "$ "), ("echo hi\r", "\x1b[?2004l")],
+    ];
+    for steps in ROWS {
+        eprintln!("row: {steps:?}");
+        let dir = TempDir::new();
+        let mut pty = Pty::start(&dir);
+        for &(keys, want) in *steps {
+            type_(&mut pty, keys, want);
+        }
+        pty.send("\x03\x04");
+        pty.finish();
+    }
+}
+
 #[test]
 fn a_lone_escape_does_not_take_the_next_key() {
     let dir = TempDir::new();
