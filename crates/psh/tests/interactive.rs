@@ -1603,6 +1603,33 @@ const COMPLETION_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // ssh also completes the hosts of `known_hosts` and the targets of the history; a hashed line, a
+    // marker line, a comment and the argument of an option are not hosts.
+    (
+        "psh.run([[mkdir .ssh; printf 'a.example,10.0.0.1 ssh-ed25519 AAAA\\n[b.example]:2222 ssh-rsa AAAA\\n\
+         |1|hashed= ssh-rsa AAAA\\n@revoked c.example ssh-rsa AAAA\\n# d.example\\n' >.ssh/known_hosts]])",
+        &[
+            ("", "$ "),
+            // The history is not loaded yet when `config.lua` runs, so the rows add the lines.
+            (
+                "lua 'psh.history.add(\"ssh -p 2222 root@10.0.0.9\") psh.history.add(\"ssh dev\")'\r",
+                "$ ",
+            ),
+            ("ssh a.e\t", "ssh a.example"),
+            ("\x15ssh b.e\t", "ssh b.example"),
+            ("\x15ssh -J 10.0.0.1\t", "ssh -J 10.0.0.1"),
+            ("\x15ssh de\t", "ssh dev"),
+            ("\x15ssh roo\t", "ssh root@10.0.0.9"),
+            ("\x15ssh c.\t", "ssh c."),
+            ("\x15ssh d.\t", "ssh d."),
+            ("\x15ssh |\t", "ssh |"),
+            ("\x15ssh 22\t", "ssh 22"),
+            ("\x15", "$ "),
+        ],
+        0,
+    ),
+    // No `~/.ssh` and no history: no error and no host.
+    ("", &[("", "$ "), ("ssh \t", "ssh "), ("x", "ssh x"), ("\x15", "$ ")], 0),
     (
         "psh.complete('git', { files = false, subcommands = { zap = {} } })",
         &[("", "$ "), ("git z\t", "git zap"), (" \x15git sw\t", "git sw"), ("\x15", "$ ")],

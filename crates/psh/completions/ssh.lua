@@ -1,7 +1,33 @@
--- The hosts of `~/.ssh/config` (or the file that `-F` names); a pattern, a comment and a name with
--- a blank are not hosts.
+local spec -- the table below; `target` reads its flags when it runs
+
+-- The target of an old `ssh` command: the first word after `ssh` that no option takes.
+local function target(cmd)
+    local skip, seen = false, false
+    for word in cmd:gmatch("%S+") do
+        if skip then
+            skip = false
+        elseif not seen then
+            seen = word == "ssh"
+        elseif word:sub(1, 1) ~= "-" then
+            return word
+        elseif #word == 2 then
+            for _, flag in ipairs(spec.flags) do
+                skip = skip or (flag.short == word:sub(2) and flag.arg ~= nil)
+            end
+        end
+    end
+end
+
+-- The hosts of `~/.ssh/config` (or the file that `-F` names), then the targets of the history, then
+-- `~/.ssh/known_hosts`; a pattern, a comment and a name with a blank are not hosts.
 local function hosts(words)
-    local found = {}
+    local found, seen = {}, {}
+    local function add(name)
+        if name and not seen[name] then
+            seen[name] = true
+            found[#found + 1] = name
+        end
+    end
     local file = io.open(psh.args.flag(words, "F") or (psh.var.HOME or "") .. "/.ssh/config")
     if file then
         for line in file:lines() do
@@ -11,8 +37,23 @@ local function hosts(words)
             end)
             for name in names:gsub("%f[^%s\0]#.*$", ""):gmatch("%S+") do
                 if not name:find("[*?!]") then
-                    found[#found + 1] = name
+                    add(name)
                 end
+            end
+        end
+        file:close()
+    end
+    for _, cmd in ipairs(psh.history.search("ssh ", 500)) do
+        local name = target(cmd)
+        add(name)
+        add(name and name:match("@(.+)$"))
+    end
+    file = io.open((psh.var.HOME or "") .. "/.ssh/known_hosts")
+    if file then
+        for line in file:lines() do
+            local names = line:match("^([^%s@|#]%S*)")
+            for name in (names or ""):gmatch("[^,]+") do
+                add(name:match("^%[(.-)%]:%d+$") or name)
             end
         end
         file:close()
@@ -20,7 +61,7 @@ local function hosts(words)
     return found
 end
 
-return {
+spec = {
     files = false,
     args = hosts,
     flags = {
@@ -46,3 +87,5 @@ return {
         { short = "v", desc = "Verbose" },
     },
 }
+
+return spec
