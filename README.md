@@ -64,7 +64,7 @@ ls **/*.rs(.om[1,5])     # the five newest regular files
 ### Set up out of the box
 
 Syntax highlighting, history autosuggestions, Tab menus with descriptions, emacs and vi keys, job control and a history
-shared between sessions. No plugin to install. Completions: native specs for git, cargo, make and ssh, and the
+shared between sessions. A paste runs only on Enter, and a mistyped command gets a "did you mean". No plugin to install. Completions: native specs for git, cargo, make and ssh, and the
 unmodified bash-completion and carapace for the rest (native specs to fish's level come after v0.1.0).
 
 <p align="center">
@@ -105,6 +105,7 @@ $ cat f.csv |> from csv |> sql "select sum(qty) total from it" | cat
 {"total":10}
 ```
 
+`ls`, `ps`, `history` and `env` before the first `|>` give typed rows, and `find` keeps the rows that hold a text.
 In a terminal the result is a table (see the recording below); into a pipe or a file it is JSON lines. `psh --ctl` changes the running shell from outside.
 
 <p align="center">
@@ -134,7 +135,7 @@ namespaces underneath. User files, Lua and plugins never change it.
 ### Fast
 
 The first prompt with a plugin-heavy config (starship, zoxide, fzf, five plugins, 30 abbreviations, 20 completions) takes
-about 4 ms for psh and about 124 ms for zsh. `make bench` measures it against dash, bash, zsh and fish, and
+about 4 ms for psh, about 46 ms for fish and about 116 ms for zsh. `make bench` measures it against dash, bash, zsh and fish, and
 `make bench-check` fails the build on a regression.
 
 ## Install
@@ -211,7 +212,7 @@ More examples (integrations, a restricted profile, a plugin) are in `share/pumic
 | M4 Extensions | bash and zsh features | done |
 | M5 Agent and restricted | `--agent`, sandboxed profiles | done |
 | M6 IPC and data | `psh --ctl`, `\|>` and SQL | done |
-| M7 Packaging | Releases, distro packages, man page | in progress |
+| M7 Packaging | Releases, distro packages, man page | done, trial running |
 
 v1 comes after a one-week daily-driver trial.
 
