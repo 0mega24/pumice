@@ -929,3 +929,15 @@ fn the_examples_stay_valid() {
         assert_eq!((stdout(&out), stderr(&out)), ("ok\n".into(), String::new()));
     }
 }
+
+/// Only an interactive shell names the closest command.
+#[test]
+fn a_script_gets_no_suggestion() {
+    for args in
+        [&["-c", "claude() { :; }; cluade"][..], &["--agent", "-c", "claude() { :; }; cluade"]]
+    {
+        let out = psh_stdin(args, b"");
+        assert_eq!(out.status.code(), Some(127), "{args:?}");
+        assert!(!stderr(&out).contains("did you mean"), "{args:?}: {}", stderr(&out));
+    }
+}

@@ -144,6 +144,8 @@ is stopped. For `history_add` a function that returns `false` keeps the line out
 | `not_found` | A command was not found | the name, a list of arguments |
 | `ipc` | `psh --ctl event` | the name, the data text or `nil` |
 
+In an interactive shell, a command that is not found also gets `psh: did you mean 'NAME'?` on standard error, when a built-in, function, alias or program of `PATH` is one or two typing mistakes away. The status stays 127.
+
 ```lua
 psh.hook("cd", function(old, new) io.stderr:write("now in ", new, "\n") end)
 psh.hook("post_exec", function(command, status, seconds)

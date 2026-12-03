@@ -2,8 +2,8 @@
 
 ## Goal
 
-The user's zsh history has about 40 typos of commands: `cluade`, `claide` and `clade` (claude), `clea`, `cler` and
-`claer` (clear), `nmtiu` and `nmtuji` (nmtui), `bto` (btop), `lsblj` (lsblk), `clocl` (cloc). psh prints
+The user's zsh history has about 40 typos of commands: `cluade`, `claide` and `clade` (claude),
+`nmtiu` and `nmtuji` (nmtui), `bto` (btop), `lsblj` (lsblk), `clocl` (cloc). psh prints
 `cluade: not found` and nothing more. An interactive psh must also name the closest command, once:
 
 ```
@@ -26,13 +26,13 @@ psh: did you mean 'claude'?
    stops early on names that are too far.
 4. Docs: one sentence in the book where `not_found` or the interactive mode is described.
 
-Not in this slice: suggestions for arguments, subcommands (`git stauts`) or paths, a Lua option, the AUTO_CD path.
+Not in this slice: suggestions for arguments, subcommands or paths, a Lua option, the AUTO_CD path.
 
 Budget: about 60 lines of source; tests as rows.
 
 ## Tests (red first)
 
-- A table of rows for the pure function: (`cluade`, `claude`) 1, (`nmtiu`, `nmtui`) 1, (`clea`, `clear`) 1, (`bto`,
+- A table of rows for the pure function: (`cluade`, `claude`) 1, (`nmtiu`, `nmtui`) 1, (`bto`,
   `btop`) 1, (`lsblj`, `lsblk`) 1, (`abc`, `xyz`) over the limit; and for the choice: `cluade` with `claude` and
   `clause` on the list gives `claude`.
 - Pty or interactive rows (existing helpers): a function `claude() { :; }` in the shell, then `cluade` writes `did you

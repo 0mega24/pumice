@@ -356,6 +356,18 @@ const JOB_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // A name that is not found gets the closest command, once; the status stays 127.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("claude() { :; }\r", "$ "),
+            ("cluade --resume\r", "cluade: not found\r\npsh: did you mean 'claude'?\r\n$ "),
+            ("echo $?\r", "\r\n127\r\n"),
+            ("zzzzqqq\r", "zzzzqqq: not found\r\n$ "),
+        ],
+        127,
+    ),
 ];
 
 /// The rows of the vi keymap, in their own test so that each stays inside the time limit.
@@ -1600,7 +1612,9 @@ const COMPLETION_ROWS: &[Row] = &[
 
 #[test]
 fn lua_rows() {
-    run_lua_rows(LUA_ROWS);
+    for &row in LUA_ROWS {
+        run_lua_row(row, &[], TOOLS);
+    }
 }
 
 #[test]
@@ -2065,7 +2079,7 @@ fn hook_limit_rows() {
             scope.spawn(|| run_lua_rows(std::slice::from_ref(row)));
         }
         for &(place, config, steps) in PAUSE_ROWS {
-            scope.spawn(move || run_lua_row((config, steps, 0), &[("PSH_TEST_PAUSE", place)]));
+            scope.spawn(move || run_lua_row((config, steps, 0), &[("PSH_TEST_PAUSE", place)], &[]));
         }
     });
 }
@@ -2506,9 +2520,13 @@ fn spawn_dir(config: &str) -> TempDir {
 }
 
 fn spawn_pty(dir: &TempDir) -> Pty {
+    spawn_pty_on(dir, &std::env::var("PATH").expect("PATH"))
+}
+
+/// Like `spawn_pty`, with `rest` after the folders of the test on `PATH`.
+fn spawn_pty_on(dir: &TempDir, rest: &str) -> Pty {
     let home = dir.0.display();
-    let path =
-        format!("{home}/bin:{home}/data/pumice/plugins:{}", std::env::var("PATH").expect("PATH"));
+    let path = format!("{home}/bin:{home}/data/pumice/plugins:{rest}");
     Pty::start_as(dir, PSH, &[("PATH", &path)])
 }
 
@@ -2847,7 +2865,7 @@ fn integration_rows() {
     for &(config, steps) in INTEGRATION_ROWS {
         eprintln!("row: {config:?}");
         let dir = integration_dir(config);
-        let mut pty = spawn_pty(&dir);
+        let mut pty = spawn_pty_on(&dir, &tools_path(&dir, TOOLS));
         for &(keys, want) in steps {
             type_(&mut pty, keys, want);
         }
@@ -2951,19 +2969,48 @@ fn spawn_helpers_end_with_the_shell() {
     }
 }
 
+/// The programs that the rows of `config.lua` run.
+const TOOLS: &[&str] = &[
+    "cat", "head", "mv", "sleep", "sed", "env", "printf", "test", "true", "false", "ls", "mkdir",
+    "rm", "sh", "grep", "tr", "wc", "sort", "cut", "date",
+];
+
 fn run_lua_rows(rows: &[Row]) {
     for &row in rows {
-        run_lua_row(row, &[]);
+        run_lua_row(row, &[], &[]);
     }
 }
 
-fn run_lua_row((config, steps, want_status): Row, envs: &[(&str, &str)]) {
+/// A `PATH` of the folder `tools` of `dir` only, with links to the host's `programs`. No host
+/// program is near the name of a command that a row means not to find, so no row gets a "did you
+/// mean" line.
+fn tools_path(dir: &TempDir, programs: &[&str]) -> String {
+    let tools = dir.0.join("tools");
+    fs::create_dir_all(&tools).expect("folder");
+    let host = std::env::var("PATH").expect("PATH");
+    for program in programs {
+        let found =
+            host.split(':').map(|d| std::path::Path::new(d).join(program)).find(|p| p.exists());
+        if let Some(found) = found {
+            std::os::unix::fs::symlink(found, tools.join(program)).expect("link");
+        }
+    }
+    tools.display().to_string()
+}
+
+/// Runs a row; with `tools`, `PATH` holds only those programs of the host.
+fn run_lua_row((config, steps, want_status): Row, envs: &[(&str, &str)], tools: &[&str]) {
     eprintln!("row: {config:?} {steps:?}");
     let dir = TempDir::new();
     if !config.is_empty() {
         config_lua(&dir, "config", config);
     }
-    let mut pty = Pty::start_as(&dir, PSH, envs);
+    let path = tools_path(&dir, tools);
+    let mut envs = envs.to_vec();
+    if !tools.is_empty() {
+        envs.push(("PATH", &path));
+    }
+    let mut pty = Pty::start_as(&dir, PSH, &envs);
     for &(keys, want) in steps {
         type_(&mut pty, keys, want);
     }

@@ -440,6 +440,51 @@ pub(crate) fn commands(sh: &Shell, prefix: &str) -> Vec<String> {
     found
 }
 
+/// The closest name of `names` to the mistyped `name`, within the distance that its length allows:
+/// 1 up to 4 bytes, else 2. Of the names at the smallest distance: the same first byte, the
+/// shortest, the first in byte order. A name with `/` is a path and gets none.
+pub(crate) fn closest<'a>(names: &'a [String], name: &str) -> Option<&'a str> {
+    if name.contains('/') {
+        return None;
+    }
+    let limit = if name.len() <= 4 { 1 } else { 2 };
+    let ranked = names.iter().filter_map(|candidate| {
+        let steps = distance(name.as_bytes(), candidate.as_bytes(), limit)?;
+        let other_start = candidate.as_bytes().first() != name.as_bytes().first();
+        Some((steps, other_start, candidate.len(), candidate.as_str()))
+    });
+    ranked.min().map(|(.., candidate)| candidate)
+}
+
+/// The optimal string alignment distance of `a` and `b` (a swap of neighbors is one step), or
+/// `None` when it is above `limit`.
+fn distance(a: &[u8], b: &[u8], limit: usize) -> Option<usize> {
+    if a.len().abs_diff(b.len()) > limit {
+        return None;
+    }
+    let at = |row: &[usize], k: usize| row.get(k).copied().unwrap_or(0);
+    // The rows before the last one and the last one, over the prefixes of `b`.
+    let mut before: Vec<usize> = vec![0; b.len() + 1];
+    let mut last: Vec<usize> = (0..=b.len()).collect();
+    for (i, &x) in a.iter().enumerate() {
+        let mut row = vec![i + 1];
+        for (j, &y) in b.iter().enumerate() {
+            let mut best =
+                (at(&last, j) + usize::from(x != y)).min(at(&last, j + 1) + 1).min(at(&row, j) + 1);
+            let swapped = i > 0 && j > 0 && a.get(i - 1) == Some(&y) && b.get(j - 1) == Some(&x);
+            if swapped {
+                best = best.min(at(&before, j - 1) + 1);
+            }
+            row.push(best);
+        }
+        if row.iter().all(|&steps| steps > limit) {
+            return None;
+        }
+        before = std::mem::replace(&mut last, row);
+    }
+    Some(at(&last, b.len())).filter(|&steps| steps <= limit)
+}
+
 /// The start of the word that ends `head`.
 fn word_start(head: &str) -> usize {
     let separator = |c: char| c.is_whitespace() || ";&|()<>".contains(c);
@@ -773,6 +818,44 @@ pub(crate) fn files(word: &[u8]) -> Vec<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A typo is one step from its command, or two for a long name; a far name gets none.
+    #[test]
+    fn the_distance_of_a_typo() {
+        let rows: &[(&str, &str, Option<usize>)] = &[
+            ("cluade", "claude", Some(1)),
+            ("nmtiu", "nmtui", Some(1)),
+            ("bto", "btop", Some(1)),
+            ("lsblj", "lsblk", Some(1)),
+            ("clocl", "cloc", Some(1)),
+            ("nmtuji", "nmtui", Some(1)),
+            ("claide", "claude", Some(1)),
+            ("abc", "abc", Some(0)),
+            ("abc", "xyz", None),
+            ("abcdef", "abxyef", Some(2)),
+            ("abcdef", "abxyzf", None),
+        ];
+        for &(a, b, want) in rows {
+            assert_eq!(distance(a.as_bytes(), b.as_bytes(), 2), want, "{a} {b}");
+        }
+    }
+
+    #[test]
+    fn the_closest_command() {
+        let list = |names: &[&str]| names.iter().map(ToString::to_string).collect::<Vec<_>>();
+        let rows: &[(&[&str], &str, Option<&str>)] = &[
+            (&["clause", "claude"], "cluade", Some("claude")),
+            (&["btop", "bto2"], "bto", Some("bto2")),
+            (&["xbto", "bton"], "bto", Some("bton")),
+            (&["abcd"], "abxx", None),
+            (&["abcdef"], "abcdxy", Some("abcdef")),
+            (&["a/b"], "a/c", None),
+            (&["ab"], "zzzzqqq", None),
+        ];
+        for &(names, name, want) in rows {
+            assert_eq!(closest(&list(names), name), want, "{names:?} {name}");
+        }
+    }
 
     /// The colors of a buffer of 1,000 characters take less than 16 ms with the editor's
     /// redraw; the lookups of names are cached, so each key press parses the line again.
