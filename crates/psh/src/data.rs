@@ -14,6 +14,7 @@ use std::io::{self, Read, Write};
 use std::os::fd::AsFd;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use psh_editor::{RESET, Style, Theme, push_fit, size_of, text_width};
 use psh_syntax::{Command, Join, Pipeline, SimpleItem, Word, WordPart};
@@ -1235,8 +1236,43 @@ struct Cell {
     right: bool,
 }
 
-/// The cell of a row that has `value` in its column.
+/// The columns whose whole numbers are Unix seconds; a table shows them as an age.
+const TIME_COLUMNS: [&str; 2] = ["modified", "when"];
+
+/// The time now in Unix seconds, for a time column.
+fn clock(key: Option<&str>) -> Option<i64> {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).ok()?;
+    key.is_some_and(|k| TIME_COLUMNS.contains(&k)).then(|| i64::try_from(now.as_secs()).ok())?
+}
+
+/// `secs` as an age at `now`: `now`, `N min ago`, `N h ago`, `N days ago`, else the UTC date. A time
+/// in the future is a date too.
+fn age(secs: i64, now: i64) -> String {
+    let past = now.saturating_sub(secs);
+    match past {
+        0..60 => "now".to_owned(),
+        60..3_600 => format!("{} min ago", past / 60),
+        3_600..86_400 => format!("{} h ago", past / 3_600),
+        86_400..2_592_000 => format!("{} days ago", past / 86_400),
+        _ => {
+            // Days to a civil date (Hinnant's algorithm), with years starting in March.
+            let z = secs.div_euclid(86_400) + 719_468;
+            let era = z.div_euclid(146_097);
+            let doe = z.rem_euclid(146_097);
+            let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+            let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+            let mp = (5 * doy + 2) / 153;
+            let day = doy - (153 * mp + 2) / 5 + 1;
+            let month = if mp < 10 { mp + 3 } else { mp - 9 };
+            let year = yoe + era * 400 + i64::from(month <= 2);
+            format!("{year:04}-{month:02}-{day:02}")
+        }
+    }
+}
+
+/// The cell of a row that has `value` in its column. `now` is set for a time column.
 fn table_cell(
+    now: Option<i64>,
     value: Option<&Value>,
     opts: TableOptions,
     changed: Option<&(String, Option<Style>)>,
@@ -1258,7 +1294,9 @@ fn table_cell(
                     Style::TableString
                 }
             };
-            (cell_shown(&cell_text(other), opts.border), style)
+            let aged = now.zip(other.as_i64()).map(|(now, secs)| age(secs, now));
+            let text = aged.unwrap_or_else(|| cell_text(other).into_owned());
+            (cell_shown(&text, opts.border), style)
         }
     };
     let right = value.is_some_and(Value::is_number);
@@ -1359,9 +1397,10 @@ fn table(
     // Only the columns up to the first one that does not fit get cells: data with keys of its own
     // in each row stays small.
     for key in columns(rows) {
+        let now = clock(key);
         let changed = key.and_then(|key| formats.get(key));
         let body = rows.iter().enumerate().map(|(number, row)| {
-            table_cell(cell(row, key), opts, changed.and_then(|found| found.get(&number)))
+            table_cell(now, cell(row, key), opts, changed.and_then(|found| found.get(&number)))
         });
         let head = header(cell_shown(key.unwrap_or("value"), opts.border), false);
         let mut cells: Vec<_> = std::iter::once(head).chain(body).collect();

@@ -3410,3 +3410,25 @@ fn start_to_the_first_prompt() {
         times.get(times.len() / 2).copied().unwrap_or_default()
     );
 }
+
+/// An asynchronous list in an interactive shell with job control writes `[number] pid` (XCU 2.9.3.1);
+/// with `set +m` or in a script it writes nothing.
+#[test]
+fn async_list_reports_its_job() {
+    let dir = TempDir::new();
+    let mut pty = Pty::start(&dir);
+    pty.expect("$ ");
+    let reports = |text: &str| {
+        text.split("\r\n").any(|l| {
+            l.strip_prefix("[1] ")
+                .is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+        })
+    };
+    pty.send("sleep 1 &\r");
+    let line = pty.expect("\r\n$ ");
+    assert!(reports(&line), "{line:?}");
+    pty.send("set +m; sleep 0 &\r");
+    let quiet = pty.expect("\r\n$ ");
+    assert!(!quiet.contains("[1]"), "{quiet:?}");
+    pty.finish();
+}

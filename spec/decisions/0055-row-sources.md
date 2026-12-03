@@ -19,6 +19,8 @@ eza), and that must stay as it is at the prompt.
   - `ps`: `pid`, `ppid`, `name`, `state`, `rss` (bytes), `cpu` (seconds), from `/proc`. Linux only.
   - `history`: `cmd`, `cwd`, `exit`, `when` (Unix seconds), `ms`, from the history file. Oldest first.
   - `env`: `name`, `value` of the exported variables, sorted by name.
+  - A table shows a whole number in `modified` or `when` as an age (`now`, `N min ago`, `N h ago`, `N days ago`, else
+    the UTC date); the value stays Unix seconds.
 - Before `|>` the source name wins over a function and over an alias of the same name. Without `|>`, nothing
   changes. After `|>` (or after `|`), `ls` is the program as before.
 - `command ls |> ...` keeps the old meaning (the bytes of the program): this is the way out. `|` stays a byte pipe

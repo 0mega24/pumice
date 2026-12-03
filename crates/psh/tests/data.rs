@@ -490,6 +490,15 @@ fn data_rows() {
             0,
             "",
         ),
+        // A whole number in `modified` or `when` shows as an age in a table only; other columns and
+        // other formats keep the number.
+        (
+            r#"echo '[{"modified":0,"size":0}]' |> from json |> table -b ascii"#,
+            "+---+------------+------+\n| # | modified   | size |\n+---+------------+------+\n| 0 | 1970-01-01 |    0 |\n+---+------------+------+\n",
+            0,
+            "",
+        ),
+        (r#"echo '[{"modified":0}]' |> from json |> to json"#, "[{\"modified\":0}]\n", 0, ""),
         // `table` writes a table to a pipe too, with no color and no cut; its options are for one call.
         (
             r#"echo '[{"a":1,"b":"x"}]' |> from json |> table -b ascii"#,

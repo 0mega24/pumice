@@ -109,7 +109,11 @@ fn run_async(sh: &mut Shell, src: &str, and_or: &AndOr) -> u8 {
         Ok(child) => {
             sh.last_bg = Some(child.id());
             let text = src.get(and_or.span.start..and_or.span.end).unwrap_or_default();
-            jobs::add(sh, &[child.id()], text.to_owned(), true);
+            let index = jobs::add(sh, &[child.id()], text.to_owned(), true);
+            if sh.options.interactive && sh.job_control {
+                let number = sh.jobs.get(index).map_or(0, |job| job.number);
+                drop(io::stderr().write_all(format!("[{number}] {}\n", child.id()).as_bytes()));
+            }
             drop(child);
             0
         }
