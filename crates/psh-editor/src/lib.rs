@@ -61,12 +61,12 @@ pub trait Host {
     /// The colors of `line`: byte ranges in order, with no overlap. A part with no range has no color.
     fn highlight(&mut self, line: &str) -> Vec<(Range<usize>, Style)>;
 
-    /// The words that can replace `line[start..cursor]`.
+    /// The words that can replace `line[start..cursor]`; `history` is what the editor holds.
     ///
     /// # Errors
     ///
     /// A message for the user, in place of the words.
-    fn complete(&mut self, line: &str, cursor: usize) -> Result<Found, String>;
+    fn complete(&mut self, line: &str, cursor: usize, history: &[String]) -> Result<Found, String>;
 
     /// What the user bound to the key with these bytes, `None` when nothing.
     fn bound(&mut self, key: &[u8]) -> Option<Bound>;
@@ -287,7 +287,7 @@ fn complete(
 ) -> io::Result<()> {
     let found = {
         let _signals = Signals::enter(*session.kitty)?;
-        session.host.complete(line, *cursor)
+        session.host.complete(line, *cursor, session.history)
     };
     let Found { start, shared, words } = match found {
         Ok(found) => found,

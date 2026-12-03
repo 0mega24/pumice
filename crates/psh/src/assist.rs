@@ -354,7 +354,17 @@ impl Host for Assist<'_> {
             .then(|| (start, String::from_utf8_lossy(&text).into_owned()))
     }
 
-    fn complete(&mut self, line: &str, cursor: usize) -> Result<Found, String> {
+    fn complete(&mut self, line: &str, cursor: usize, old: &[String]) -> Result<Found, String> {
+        // A completion function of Lua may search the history, which the editor holds.
+        self.sh.history.cmds = old.to_vec();
+        let found = self.complete_words(line, cursor);
+        self.sh.history.cmds.clear();
+        found
+    }
+}
+
+impl Assist<'_> {
+    fn complete_words(&mut self, line: &str, cursor: usize) -> Result<Found, String> {
         let head = line.get(..cursor).unwrap_or_default();
         // The word, or a quote that holds it, can start on a line before (`PS2`).
         let before = self.sh.history.pending.len();
