@@ -31,6 +31,7 @@ The commands:
 | `where <column> <op> <value>` | The rows for which the comparison holds. `<op>` is `==`, `!=`, `<`, `>`, `<=` or `>=`. One condition. |
 | `select <column>...` | Each row with only those keys, in the given order. A missing key is `null`. |
 | `sort-by <column> [-r]` | The rows in the order of the column; `-r` reverses it. The sort is stable. |
+| `find [-s] <text>` | The rows (or plain values) where a string or number cell holds the text; ASCII case does not count unless `-s`. No regex; nested values are not searched. It does not change the rows: it only tells a table on a terminal which text to mark (`table_match`, 0052). |
 | `first [count]`, `last [count]` | The first or last rows, one without a count. The result is a list, also of one row. |
 | `get <column>` | The values of the column, one for each row; for an object, its value. A missing key is `null`. No paths with dots. |
 | `length` | The number of elements of a list; 1 for another value. |

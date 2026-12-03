@@ -97,6 +97,7 @@ reads only the paths that the profile lists, `history` has no file, and `ps` and
 | `where COLUMN OP VALUE` | Keep the rows where the test holds. OP: `==`, `!=`, `<`, `>`, `<=`, `>=`. |
 | `select COLUMN...` | Keep only these columns, in this order. |
 | `sort-by COLUMN [-r]` | Sort the rows; `-r` reverses. Numbers sort before text. |
+| `find [-s] TEXT` | Keep the rows with a string or number cell that holds `TEXT` (ASCII case ignored; `-s` or `--case-sensitive` counts it). No regex; nested values are not searched. The rows do not change. On a terminal, a table shows the match in the style `table_match` (bold red). |
 | `first [N]`, `last [N]` | The first or last rows. |
 | `get COLUMN` | The values of one column. |
 | `length` | The number of rows. |

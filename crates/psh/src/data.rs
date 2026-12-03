@@ -43,6 +43,7 @@ pub(crate) fn is_builtin(name: &[u8]) -> bool {
             | b"where"
             | b"select"
             | b"sort-by"
+            | b"find"
             | b"first"
             | b"last"
             | b"get"
@@ -67,6 +68,9 @@ pub(crate) struct Stage {
 
     /// What goes to the next stage.
     output: Piped,
+
+    /// The text of the last `find` and whether its case counts: a table marks it in its cells.
+    mark: Option<(String, bool)>,
 }
 
 /// What a stage gives to the next one.
@@ -174,7 +178,7 @@ pub(crate) fn run<'a>(
         Err(flow) => return policy::settle(src, pipeline.span.start, Err(flow)),
     };
     let count = commands.len();
-    let (mut start, mut status, mut piped) = (0, 0, None);
+    let (mut start, mut status, mut piped, mut mark) = (0, 0, None, None);
     while start < count {
         let data = data_command(sh, src, &commands, &pipeline.joins, start);
         let end = match data {
@@ -191,12 +195,12 @@ pub(crate) fn run<'a>(
                     SimpleItem::Redirect(redirect) if redir::target(redirect) == Ok(0))));
             let input = piped.take().filter(|_| !redirected);
             let output = Piped::Values(Value::Array(Vec::new()));
-            sh.stage = Some(Stage { input, last: end == count, output });
+            sh.stage = Some(Stage { input, last: end == count, output, mark: mark.take() });
             // Only a redirection of the stage itself makes it write.
             let moved = std::mem::take(&mut sh.stdout_moved);
             let result = run_command(sh, src, command);
             sh.stdout_moved = moved;
-            piped = sh.stage.take().map(|stage| stage.output);
+            (piped, mark) = sh.stage.take().map_or((None, None), |s| (Some(s.output), s.mark));
             result?
         } else {
             let offset = part.first().map_or(0, |c| c.span().start);
@@ -274,6 +278,10 @@ pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
             _ => Err(usage("open")),
         },
         [name, flag] if name == b"table" && flag == b"--themes" => Ok(Piped::Text(theme_names(sh))),
+        [name, operands @ ..] if name == b"find" => {
+            let input = input.map_or_else(read_stdin, Ok);
+            input.map_err(failed).and_then(|input| find(sh, operands, input))
+        }
         [name, operands @ ..] if name == b"table" => {
             let input = input.map_or_else(read_stdin, Ok);
             let table = |piped| table_command(sh, (src, offset), operands, piped, terminal);
@@ -337,6 +345,61 @@ fn terminal_width() -> usize {
     size_of(io::stdout().as_fd()).0
 }
 
+/// `find`: the rows with a string or number cell that holds the text, which the table marks.
+fn find(sh: &mut Shell, operands: &[Vec<u8>], input: Piped) -> Result<Piped, Failure> {
+    let (exact, text) = match operands {
+        [flag, text] if flag == b"-s" || flag == b"--case-sensitive" => (true, text),
+        [text] => (false, text),
+        _ => return Err(usage("find")),
+    };
+    let text = String::from_utf8_lossy(text).into_owned();
+    if text.is_empty() {
+        return Err(usage("find"));
+    }
+    let value = input.into_values().map_err(|message| (1, format!("find: {message}")))?;
+    let holds = |cell: &Value| {
+        matches!(cell, Value::String(_) | Value::Number(_))
+            && !found_at(&cell_text(cell), &text, exact).is_empty()
+    };
+    let keeps = |row: &Value| row.as_object().map_or_else(|| holds(row), |o| o.values().any(holds));
+    let kept = into_rows(value).into_iter().filter(keeps).collect();
+    if let Some(stage) = &mut sh.stage {
+        stage.mark = Some((text, exact));
+    }
+    Ok(Piped::Values(Value::Array(kept)))
+}
+
+/// Where `needle` starts in `text`: ASCII case does not count unless `exact`, so a byte offset
+/// is the same in the lowered text.
+fn found_at(text: &str, needle: &str, exact: bool) -> Vec<usize> {
+    if exact {
+        return text.match_indices(needle).map(|(at, _)| at).collect();
+    }
+    let lowered = text.to_ascii_lowercase();
+    lowered.match_indices(&needle.to_ascii_lowercase()).map(|(at, _)| at).collect()
+}
+
+/// `text` in parts with their styles: a match of `mark` has its own, the rest has `style`.
+fn parts<'a>(
+    text: &'a str,
+    mark: Option<&(String, bool)>,
+    style: Option<Style>,
+) -> Vec<(&'a str, Option<Style>)> {
+    let Some((needle, exact)) = mark else { return vec![(text, style)] };
+    let mut parts = Vec::new();
+    let mut done = 0;
+    for at in found_at(text, needle, *exact) {
+        let end = at + needle.len();
+        parts.extend([
+            (text.get(done..at).unwrap_or_default(), style),
+            (text.get(at..end).unwrap_or_default(), Some(Style::TableMatch)),
+        ]);
+        done = end;
+    }
+    parts.push((text.get(done..).unwrap_or_default(), style));
+    parts
+}
+
 /// The result of `table`: `operands` change the options of `psh.table` for this call. The
 /// text goes to a terminal in color, else it has none and no limit of width.
 fn table_command(
@@ -387,7 +450,8 @@ fn draw(
         && sh.var(b"NO_COLOR").is_none_or(<[u8]>::is_empty)
         && sh.var(b"TERM").is_some_and(|term| term != b"dumb");
     let formats = if terminal { formats(sh, at, value) } else { Formats::new() };
-    table(value, width, color.then_some(&sh.theme), opts, &formats)
+    let mark = sh.stage.as_ref().and_then(|stage| stage.mark.as_ref());
+    table(value, width, color.then_some(&sh.theme), opts, &formats, mark)
 }
 
 /// The cells that `psh.table.format` changes, for each column and row.
@@ -508,7 +572,7 @@ fn convert(words: &[&str], input: Piped, terminal: bool) -> Result<Piped, String
         ["to", "md"] => input.into_values().map(|value| {
             let md =
                 TableOptions { border: Border::Markdown, index: false, ..TableOptions::default() };
-            let text = table(&value, usize::MAX, None, md, &Formats::new());
+            let text = table(&value, usize::MAX, None, md, &Formats::new(), None);
             Piped::Text(text.unwrap_or_default().into_bytes())
         }),
         [name, _] => Err(format!("unknown format; use {}", format_names(name))),
@@ -1234,6 +1298,9 @@ struct Cell {
     text: String,
     style: Option<Style>,
     right: bool,
+
+    /// A `find` marks its match in this cell: a string, a number, or a formatter's text.
+    found: bool,
 }
 
 /// The columns whose whole numbers are Unix seconds; a table shows them as an age.
@@ -1302,10 +1369,18 @@ fn table_cell(
     let right = value.is_some_and(Value::is_number);
     // A formatter gives the text, and the style when it names one.
     match changed {
-        Some((found, named)) => {
-            Cell { text: cell_shown(found, opts.border), style: named.or(Some(style)), right }
-        }
-        None => Cell { text, style: Some(style), right },
+        Some((found, named)) => Cell {
+            text: cell_shown(found, opts.border),
+            style: named.or(Some(style)),
+            right,
+            found: true,
+        },
+        None => Cell {
+            text,
+            style: Some(style),
+            right,
+            found: matches!(value, Some(Value::String(_) | Value::Number(_))),
+        },
     }
 }
 
@@ -1322,7 +1397,7 @@ fn numbers(cells: &[Cell]) -> bool {
 
 /// The column of the row numbers, with its header.
 fn index_column(count: usize) -> Vec<Cell> {
-    let cell = |text: String, style| Cell { text, style: Some(style), right: true };
+    let cell = |text: String, style| Cell { text, style: Some(style), right: true, found: false };
     let numbers = (0..count).map(|number| cell(number.to_string(), Style::TableIndex));
     std::iter::once(cell("#".to_owned(), Style::TableHeader)).chain(numbers).collect()
 }
@@ -1333,6 +1408,7 @@ fn more_column(count: usize) -> Vec<Cell> {
         text: "…".to_owned(),
         style: (row == 0).then_some(Style::TableHeader),
         right: false,
+        found: false,
     };
     (0..=count).map(mark).collect()
 }
@@ -1364,12 +1440,14 @@ fn cut_to(text: &str, wide: usize) -> Cow<'_, str> {
 /// the index of each row, a column for each key in the order of its first appearance, and the column
 /// `value` for what is not an object, drawn as `opts` say. `None` when no table is
 /// that narrow.
+#[expect(clippy::too_many_lines, reason = "one table from its cells to its text")]
 fn table(
     value: &Value,
     width: usize,
     theme: Option<&Theme>,
     opts: TableOptions,
     formats: &Formats,
+    mark: Option<&(String, bool)>,
 ) -> Option<String> {
     let rows = rows(value);
     if rows.is_empty() {
@@ -1381,7 +1459,7 @@ fn table(
     let side_width = usize::from(!side.is_empty());
     // The columns that a column takes beside its text: its padding and its right border.
     let gap = 2 * opts.padding + side_width;
-    let header = |text, right| Cell { text, style: Some(Style::TableHeader), right };
+    let header = |text, right| Cell { text, style: Some(Style::TableHeader), right, found: false };
     let widest = |cells: &[Cell]| cells.iter().map(|c| text_width(&c.text)).max().unwrap_or(0);
     // The columns of the terminal that the table takes at least: its left border, and for each
     // column its narrowest cells, its padding and a border.
@@ -1469,7 +1547,9 @@ fn table(
                 if cell.right { (fill.as_str(), "") } else { ("", fill.as_str()) };
             paint(&mut out, side, BORDER);
             out.extend([pad.as_str(), before]);
-            paint(&mut out, &text, cell.style);
+            for (part, style) in parts(&text, mark.filter(|_| cell.found), cell.style) {
+                paint(&mut out, part, style);
+            }
             out.extend([after, pad.as_str()]);
         }
         paint(&mut out, side, BORDER);

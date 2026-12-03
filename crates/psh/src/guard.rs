@@ -7,9 +7,10 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{FileTypeExt, MetadataExt};
 
 use psh_syntax::{
-    Command, CompoundCommand, FunctionDefinition, Redirect, RedirectKind, RedirectOp, Span,
+    Command, CompoundCommand, FunctionDefinition, Join, Redirect, RedirectKind, RedirectOp, Span,
 };
 
+use crate::assist::is_source;
 use crate::builtin::{COMMAND_OPTIONS, cd, split_options};
 use crate::exec;
 use crate::shell::{Shell, json_error, position};
@@ -176,10 +177,13 @@ fn forks(src: &str, name: &str, body: &CompoundCommand, background: bool) -> boo
         let rest = item.and_or.rest.iter().map(|(_, pipeline)| pipeline);
         std::iter::once(&item.and_or.first).chain(rest).any(|pipeline| {
             let forked = background || pipeline.commands.len() > 1;
-            pipeline.commands.iter().any(|command| match command {
+            // A row source before `|>` is the source, never the function.
+            let sourced = pipeline.joins.first() == Some(&Join::Data) && is_source(name);
+            pipeline.commands.iter().enumerate().any(|(at, command)| match command {
                 Command::Simple(simple) => {
                     let word = exec::command_word(simple);
-                    forked && word.is_some_and(|word| word.unquoted(src) == name)
+                    let first_source = at == 0 && sourced;
+                    forked && !first_source && word.is_some_and(|word| word.unquoted(src) == name)
                 }
                 Command::Compound(inner) => forks(src, name, inner, background),
                 Command::Function(_) => false,
