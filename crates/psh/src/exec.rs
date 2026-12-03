@@ -32,7 +32,7 @@ use crate::shell::{
     Exec, Flow, Frame, Function, Key, Saved, Shell, Value, child_status, is_name, json_exit,
     position, report, report_limit, report_timeout,
 };
-use crate::{arith, array, brace, guard, lua, policy, redir, script, sys};
+use crate::{arith, array, assist, brace, guard, lua, policy, redir, script, sys};
 
 /// The trace of `--trace` or `--trace-fd`. A global, so that a script with no `#!` that the
 /// shell runs itself writes its lines too, and so that the exec path can write them.
@@ -1381,6 +1381,13 @@ fn run_program(
 /// Runs the `not_found` hook, after the message, when no program matched the command.
 fn not_found(sh: &mut Shell, program: &Program, status: u8) -> u8 {
     if status == 127 && program.path.is_none() {
+        // `--agent` is never interactive.
+        if sh.options.interactive && !sh.options.restricted {
+            let names = assist::commands(sh, "");
+            if let Some(near) = assist::closest(&names, &program.name()) {
+                drop(writeln!(io::stderr(), "psh: did you mean '{near}'?"));
+            }
+        }
         let text = |arg: &CString| arg.to_string_lossy().into_owned();
         let args: Vec<String> = program.argv.iter().skip(1).map(text).collect();
         // An `os.exit` in the hook has no way out of here; the next hook or command sees it.
