@@ -8,6 +8,8 @@ psh has its own line editor. It starts with the prompt and needs no plugin.
   is marked as unknown before you press Enter. Keywords, strings, variables, operators and comments have their own
   colors. Change them with `psh.theme`.
 - **Suggestions.** The rest of a line that history knows is shown dim after the cursor. `Right` takes all of it, and `Alt-F` takes one word.
+- **Paste.** A paste goes into the line as text, also when it has several lines, and nothing runs until you press
+  `Enter`. This needs a terminal that sends bracketed paste; in a search, a new line becomes a space.
 - **Completion.** `Tab` completes a command, a folder, a file or a variable. When more than one match is left, you
   get a menu, as in fish: one entry for each flag, the matching part marked, and a description in parentheses. In the
   menu, `Tab`, `Down` and `Ctrl-N` choose the next entry, and `Shift-Tab`, `Up` and `Ctrl-P` the one before. `Right` and

@@ -342,8 +342,8 @@ fn menu_key(
         menu.put(line, cursor);
     } else if bytes == b"\x13" && menu.search.is_none() {
         menu.search = Some((String::new(), menu.found.clone()));
-    } else if let (Some(_), Key::Text(text)) = (&menu.search, &key) {
-        menu.filter(|filter| filter.push_str(text));
+    } else if let (Some(_), Key::Text(text) | Key::Paste(text)) = (&menu.search, &key) {
+        menu.filter(|filter| filter.push_str(&text.replace('\n', " ")));
         menu.put(line, cursor);
     } else if let (Some(_), b"\x7f" | b"\x08") = (&menu.search, bytes) {
         menu.filter(|filter| _ = filter.pop());
@@ -373,6 +373,17 @@ fn decode(
     kill: &mut String,
 ) -> Option<Action> {
     match (key, vi) {
+        (Key::Paste(text), vi) => {
+            // In vi command mode the text goes in after the cursor character.
+            if vi.is_some_and(|vi| vi.in_command_mode())
+                && let Some(c) = line.get(*cursor..).and_then(|rest| rest.chars().next())
+            {
+                *cursor += c.len_utf8();
+            }
+            line.insert_str(*cursor, &text);
+            *cursor += text.len();
+            None
+        }
         (Key::Text(text), Some(vi)) if vi.in_command_mode() => {
             text.chars().next().and_then(|c| vi.command(c, line, cursor, kill))
         }
@@ -612,7 +623,7 @@ fn vi_search(
     loop {
         screen.draw(("/", ""), &typed, typed.len())?;
         match next_key(screen, session, Some("/"), &typed, typed.len())? {
-            Key::Text(text) => typed.push_str(&text),
+            Key::Text(text) | Key::Paste(text) => typed.push_str(&text.replace('\n', " ")),
             Key::Seq(key) => match key.as_slice() {
                 [0x08 | 0x7f] => drop(typed.pop()),
                 [b'\r' | b'\n'] => break,
@@ -660,8 +671,8 @@ fn search(
         // The search goes back from here: after the match for a typed key, before it for Ctrl-R.
         let mut from = history.len();
         match next_key(screen, session, Some(&prompt), shown, shown.len())? {
-            Key::Text(text) => {
-                query.push_str(&text);
+            Key::Text(text) | Key::Paste(text) => {
+                query.push_str(&text.replace('\n', " "));
                 from = if found < history.len() { found + 1 } else { from };
             }
             Key::Seq(key) => match key.as_slice() {
@@ -699,6 +710,7 @@ impl Raw {
         raw.output_flags.insert(OutputFlags::OPOST);
         // TCSADRAIN, not TCSAFLUSH: keys typed ahead stay for the next read.
         tcsetattr(io::stdin(), SetArg::TCSADRAIN, &raw)?;
+        screen::write_err(PASTE_ON)?;
         if kitty {
             // Flag 1: keys that are ambiguous in the legacy encoding come as `CSI code ; mods u`.
             screen::write_err(b"\x1b[>1u")?;
@@ -714,9 +726,11 @@ impl Raw {
         if self.1 {
             screen::write_err(b"\x1b[<u")?;
         }
+        screen::write_err(PASTE_OFF)?;
         tcsetattr(io::stdin(), SetArg::TCSADRAIN, &self.0)?;
         let out = f();
         tcsetattr(io::stdin(), SetArg::TCSADRAIN, &raw)?;
+        screen::write_err(PASTE_ON)?;
         if self.1 {
             screen::write_err(b"\x1b[>1u")?;
         }
@@ -730,9 +744,14 @@ impl Drop for Raw {
         if self.1 {
             drop(screen::write_err(b"\x1b[<u"));
         }
+        drop(screen::write_err(PASTE_OFF));
         let _ = tcsetattr(io::stdin(), SetArg::TCSADRAIN, &self.0);
     }
 }
+
+/// Bracketed paste on and off: a paste comes as one `Key::Paste`, so that it never runs as keys.
+const PASTE_ON: &[u8] = b"\x1b[?2004h";
+const PASTE_OFF: &[u8] = b"\x1b[?2004l";
 
 /// The terminal in raw mode where Ctrl-C gives SIGINT: a completion can wait for a command or loop.
 /// Raw mode comes back on drop.
@@ -771,6 +790,9 @@ enum Key {
 
     /// The bytes of a control key, an Alt key or a sequence of keys such as an arrow.
     Seq(Vec<u8>),
+
+    /// A bracketed paste: text with `\n` for line ends and no other control byte, to insert as it is.
+    Paste(String),
 }
 
 /// How long a lone ESC waits for the rest of a sequence, in milliseconds.
@@ -833,7 +855,7 @@ fn next_key(
 fn answer(key: &Key) -> Option<u8> {
     match key {
         Key::Seq(bytes) if bytes.starts_with(b"\x1b[?") => bytes.last().copied(),
-        Key::Text(_) | Key::Seq(_) => None,
+        Key::Text(_) | Key::Seq(_) | Key::Paste(_) => None,
     }
 }
 
@@ -923,7 +945,25 @@ fn read_key(deadline: Option<Instant>) -> io::Result<Key> {
             }
         }
     }
+    if key == b"\x1b[200~" {
+        return read_paste();
+    }
     Ok(kitty_key(&key).unwrap_or(Key::Seq(key)))
+}
+
+/// Reads a paste up to `ESC [ 201 ~`. Line ends become `\n`, other control bytes are dropped, and
+/// the newlines at the end go, so that the paste does not run by itself.
+fn read_paste() -> io::Result<Key> {
+    const END: &[u8] = b"\x1b[201~";
+    let mut bytes = Vec::new();
+    while !bytes.ends_with(END) {
+        bytes.push(read_byte()?);
+    }
+    bytes.truncate(bytes.len() - END.len());
+    let text = String::from_utf8_lossy(&bytes).replace("\r\n", "\n").replace('\r', "\n");
+    let text: String =
+        text.chars().filter(|&c| c == '\n' || c == '\t' || !c.is_control()).collect();
+    Ok(Key::Paste(text.trim_end_matches('\n').to_owned()))
 }
 
 /// Waits up to `ms` milliseconds for a byte on the terminal. Gives true when one can be read.
