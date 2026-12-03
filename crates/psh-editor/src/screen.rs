@@ -37,13 +37,14 @@ pub enum Style {
     TableString,
     TableBool,
     TableNested,
+    TableMatch,
 }
 
 /// The SGR sequences that take the place of the default ones.
 pub type Theme = BTreeMap<Style, String>;
 
 /// Each style with its name in a theme and its default SGR sequence.
-const STYLES: [(Style, &str, &str); 18] = [
+const STYLES: [(Style, &str, &str); 19] = [
     (Style::Command, "command", "\x1b[32m"),
     (Style::Unknown, "unknown", "\x1b[31m"),
     (Style::Keyword, "keyword", "\x1b[34m"),
@@ -62,6 +63,7 @@ const STYLES: [(Style, &str, &str); 18] = [
     (Style::TableString, "table_string", ""),
     (Style::TableBool, "table_bool", "\x1b[36m"),
     (Style::TableNested, "table_nested", "\x1b[2m"),
+    (Style::TableMatch, "table_match", "\x1b[1;31m"),
 ];
 
 impl Style {

@@ -33,6 +33,8 @@ Lua error with its place, as other `psh.*` calls give.
 - New theme names, next to `table_number`: `table_string` (no style), `table_bool` (the color of `table_number`) and
   `table_nested` (dim; the `[list N items]` and `{record N fields}` text). `null` is an empty cell and has no style.
   `psh.theme` sets them, and `NO_COLOR` turns them off, as for the other table styles.
+- `table_match` (bold red, as grep) styles the text that the last `find` of the pipeline matched in a string or number
+  cell, or in the text of a `psh.table.format` column; the rest of the cell keeps its style (0048).
 - Script mode reads no `config.lua`, so it always has the defaults (0003).
 
 ## Why
@@ -73,7 +75,7 @@ Status: accepted, 2026-12-02.
 
 - `psh.table.theme(name, spec)` (data build, Lua) defines a named theme. `spec` has the keys of `psh.table { ... }`
   (`border`, `index`, `header_rule`, `padding`) and `styles`: a table of the table style names (`table_border`,
-  `table_index`, `table_header`, `table_number`, `table_string`, `table_bool`, `table_nested`) with style text as
+  `table_index`, `table_header`, `table_number`, `table_string`, `table_bool`, `table_nested`, `table_match`) with style text as
   `psh.theme` takes it. A wrong key or value is an error with its place, at the definition. A later definition of the
   same name replaces it. `default` is the README mockup and can not be defined.
 - `psh.table { theme = "name" }` applies the options and the styles of the theme, then the other keys of the same call.

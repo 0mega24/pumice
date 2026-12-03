@@ -584,8 +584,79 @@ history |> select cmd cwd exit when ms"#,
             "",
         ),
         (r"XDG_DATA_HOME=/nope history |> length", "0\n", 0, ""),
+        // `find` keeps the rows with a cell that holds the text; the rows stay as they were.
+        (
+            r#"echo '[{"name":"aa.txt","n":1},{"name":"baab.md","n":2},{"name":"AAup","n":3},{"name":"other","n":4}]' > f
+cat f |> from json |> find aa |> get name
+cat f |> from json |> find -s AA |> get name
+cat f |> from json |> find --case-sensitive AA |> length
+cat f |> from json |> find aa |> to json"#,
+            "\"aa.txt\"\n\"baab.md\"\n\"AAup\"\n\"AAup\"\n1\n[{\"name\":\"aa.txt\",\"n\":1},{\"name\":\"baab.md\",\"n\":2},{\"name\":\"AAup\",\"n\":3}]\n",
+            0,
+            "",
+        ),
+        (r#"echo '["abc","xyz","ABX"]' |> from json |> find ab"#, "\"abc\"\n\"ABX\"\n", 0, ""),
+        (
+            r#"echo '[{"size":123},{"size":45}]' |> from json |> find 12 |> get size"#,
+            "123\n",
+            0,
+            "",
+        ),
+        (r#"echo '[{"a":{"b":"x"},"c":true}]' |> from json |> find x |> length"#, "0\n", 0, ""),
+        (r"echo '[1]' |> from json |> find", "", 2, "find: usage"),
     ];
     check_rows(&[], ROWS);
+}
+
+/// A source name before `|>` is not a call of the function of that name; `|` and `&` still are.
+#[test]
+fn guard_takes_a_row_source_before_data_pipe() {
+    check_rows(
+        &["-o", "guard"],
+        &[
+            (
+                r#"ls() { ls -a "$@" |> select name; }; case $(command -v ls) in ls) echo defined;; esac"#,
+                "defined\n",
+                0,
+                "",
+            ),
+            (
+                "f() { f | f & }; case $(command -v f) in f) echo defined;; esac",
+                "",
+                0,
+                "guard: fork-bomb",
+            ),
+            (
+                "ls() { ls | ls & }; case $(command -v ls) in ls) echo defined;; esac",
+                "",
+                0,
+                "guard: fork-bomb",
+            ),
+        ],
+    );
+}
+
+/// `find` marks the match in the cells of a table on a terminal; the width is that of the text.
+#[test]
+fn find_marks_the_match_in_a_table() {
+    let dir = TempDir::new();
+    dir.file("f", br#"[{"s":"bar","n":12}]"#, 0o644);
+    let mut pty = Pty::start(&dir);
+    pty.expect("$ ");
+    dir.file("s", b"TERM=xterm NO_COLOR= $PSH -c 'cat f |> from json |> find a'; echo end", 0o644);
+    pty.send(". ./s\r");
+    pty.expect("./s");
+    pty.expect("\r\n");
+    let want = "\x1b[2m╭───┬─────┬────╮\x1b[0m\n\
+        \x1b[2m│\x1b[0m \x1b[1;35m#\x1b[0m \x1b[2m│\x1b[0m \x1b[1;35ms\x1b[0m   \
+        \x1b[2m│\x1b[0m \x1b[1;35mn\x1b[0m  \x1b[2m│\x1b[0m\n\
+        \x1b[2m├───┼─────┼────┤\x1b[0m\n\
+        \x1b[2m│\x1b[0m \x1b[2m0\x1b[0m \x1b[2m│\x1b[0m b\x1b[1;31ma\x1b[0mr \
+        \x1b[2m│\x1b[0m \x1b[36m12\x1b[0m \x1b[2m│\x1b[0m\n\
+        \x1b[2m╰───┴─────┴────╯\x1b[0m\n"
+        .replace('\n', "\r\n");
+    assert_eq!(pty.expect("end\r\n"), want);
+    assert_eq!(pty.finish(), 0);
 }
 
 /// A data command is a built-in for restricted mode: a refused expansion gives its status 1, and

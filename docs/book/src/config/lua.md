@@ -97,7 +97,7 @@ fails the same way. The last `psh.prompt` call wins, and setting `PS1` later tak
 
 Changes colors. Each value is an SGR sequence such as `"\27[90m"`. The names: `command`, `unknown`, `keyword`,
 `string`, `variable`, `operator`, `comment`, `error`, `suggestion`, `description` and `chosen`; and the table styles `table_border`, `table_index`,
-`table_header`, `table_number`, `table_string`, `table_bool` and `table_nested`.
+`table_header`, `table_number`, `table_string`, `table_bool`, `table_nested` and `table_match` (the part of a cell that `find` matched).
 An unknown name or a value that is not an SGR sequence is an error.
 
 ```lua

@@ -458,7 +458,7 @@ fn is_data_command(sh: &Shell, name: &str) -> bool {
 }
 
 /// Is `name` that of a row source: `ls` before `|>` is one? A build with no data commands has none.
-fn is_source(name: &str) -> bool {
+pub(crate) fn is_source(name: &str) -> bool {
     #[cfg(feature = "data")]
     return crate::data::is_source(name.as_bytes());
     #[cfg(not(feature = "data"))]
