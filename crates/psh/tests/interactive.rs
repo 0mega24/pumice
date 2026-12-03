@@ -3215,7 +3215,8 @@ fn a_paste_waits_for_enter() {
             ("\x03echo ok\r", "\x1b[?2004l"),
         ],
         &[
-            ("echo a\r", "a\r\n"),
+            // Wait for the next prompt: keys sent while the command runs meet a tty in canonical mode.
+            ("echo a\r", "a\r\n$ "),
             ("echo b c\r", "b c\r\n$ "),
             ("\x12\x1b[200~b\nc\x1b[201~", "`b c'"),
         ],
