@@ -948,7 +948,31 @@ fn read_key(deadline: Option<Instant>) -> io::Result<Key> {
     if key == b"\x1b[200~" {
         return read_paste();
     }
+    let key = strip_locks(key);
     Ok(kitty_key(&key).unwrap_or(Key::Seq(key)))
+}
+
+/// Drops Caps Lock and Num Lock (bits 64 and 128) from the modifiers of `CSI params ; mods final`, as
+/// the kitty protocol asks: Ghostty sends Up with Num Lock on as `CSI 1;129A`. With no modifier left
+/// the key takes its legacy form (`CSI A`, `CSI 3~`, `CSI 97u`), which the keymaps know.
+fn strip_locks(key: Vec<u8>) -> Vec<u8> {
+    let Some((&last, params)) = key.strip_prefix(b"\x1b[").and_then(<[u8]>::split_last) else {
+        return key;
+    };
+    let Some((code, rest)) = std::str::from_utf8(params).ok().and_then(|p| p.split_once(';'))
+    else {
+        return key;
+    };
+    let (mods, event) = rest.split_once(':').map_or((rest, None), |(m, e)| (m, Some(e)));
+    let Ok(mods) = mods.parse::<u32>() else { return key };
+    let bits = mods.saturating_sub(1) & !(64 | 128);
+    let kept = match (bits, event) {
+        (0, None) if code == "1" && !matches!(last, b'u' | b'~') => String::new(),
+        (0, None) => code.to_owned(),
+        (_, None) => format!("{code};{}", bits + 1),
+        (_, Some(event)) => format!("{code};{}:{event}", bits + 1),
+    };
+    [b"\x1b[", kept.as_bytes(), &[last]].concat()
 }
 
 /// Reads a paste up to `ESC [ 201 ~`. Line ends become `\n`, other control bytes are dropped, and
@@ -997,4 +1021,26 @@ fn utf8(lead: u8) -> io::Result<Option<String>> {
         bytes.push(read_byte()?);
     }
     Ok(String::from_utf8(bytes).ok())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::strip_locks;
+
+    #[test]
+    fn lock_modifiers_are_dropped() {
+        let cases: [(&[u8], &[u8]); 8] = [
+            (b"\x1b[1;129A", b"\x1b[A"),    // Up, Num Lock (Ghostty)
+            (b"\x1b[1;65D", b"\x1b[D"),     // Left, Caps Lock
+            (b"\x1b[1;1A", b"\x1b[A"),      // Up, no modifier spelled out
+            (b"\x1b[3;129~", b"\x1b[3~"),   // Delete, Num Lock
+            (b"\x1b[1;133C", b"\x1b[1;5C"), // Ctrl-Right, Num Lock: Ctrl stays
+            (b"\x1b[9;130u", b"\x1b[9;2u"), // Shift-Tab, Num Lock
+            (b"\x1b[1;5C", b"\x1b[1;5C"),   // Ctrl-Right as it was
+            (b"\x1b[A", b"\x1b[A"),         // plain Up as it was
+        ];
+        for (input, want) in cases {
+            assert_eq!(strip_locks(input.to_vec()), want, "{}", String::from_utf8_lossy(input));
+        }
+    }
 }
