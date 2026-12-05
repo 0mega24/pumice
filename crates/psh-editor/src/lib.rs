@@ -116,7 +116,8 @@ pub struct Prompt {
 }
 
 /// What one call of `read` holds: the older commands, the keys, the shell, whether the terminal
-/// takes colors (not `dumb`), and whether it has the kitty keyboard protocol.
+/// takes colors and the suggestion (not `dumb`, no `NO_COLOR`), and whether it has the kitty
+/// keyboard protocol.
 struct Session<'a> {
     history: &'a [String],
     keymap: Keymap,
@@ -213,6 +214,8 @@ impl Editor {
         }
         let Self { kill, vi, typed, kitty, .. } = self;
         let kitty = kitty.get_or_insert(false);
+        let no_color = std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty());
+        let styled = styled && !no_color;
         let mut session = Session { history, keymap, host, styled, kitty, typed };
         let (mut line, mut cursor) = (String::new(), 0);
         loop {
