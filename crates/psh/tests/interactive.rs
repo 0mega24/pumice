@@ -3480,12 +3480,15 @@ fn the_environment_changes_the_output_not_the_keys() {
         let lit =
             if env.is_empty() { vec![("TERM", term)] } else { vec![("TERM", term), (env, "1")] };
         let mut pty = Pty::start_as(&dir, PSH, &lit);
-        pty.resize(cols);
         if term == "xterm" {
+            // A resize while the shell waits for the answer of the terminal ends neither.
             type_(&mut pty, "", "\x1b[?u");
+            pty.resize(cols);
+            std::thread::sleep(std::time::Duration::from_millis(5));
             type_(&mut pty, XTERM_ANSWER, "$ ");
         } else {
             type_(&mut pty, "", "$ ");
+            pty.resize(cols);
         }
         let line = format!("echo {wide}\r");
         let drawn = run_line(&mut pty, &[line.as_bytes()], 0, &wide);

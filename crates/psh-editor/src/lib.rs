@@ -871,8 +871,17 @@ fn query_kitty() -> io::Result<(bool, Vec<Key>)> {
     screen::write_err(b"\x1b[?u\x1b[c")?;
     let deadline = Instant::now() + Duration::from_millis(ESC_WAIT.into());
     let (mut kitty, mut typed) = (false, Vec::new());
-    while Instant::now() < deadline && poll_stdin(wait_ms(Some(deadline)))? {
-        let key = read_key(Some(deadline))?;
+    while Instant::now() < deadline {
+        // A resize in the wait is not an end of the shell: the first prompt draws at the new size.
+        let key = match poll_stdin(wait_ms(Some(deadline))) {
+            Ok(true) => read_key(Some(deadline)),
+            Ok(false) => break,
+            Err(err) => Err(err),
+        };
+        let key = match key {
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
+            key => key?,
+        };
         match answer(&key) {
             Some(b'c') => break,
             Some(b'u') => kitty = true,
