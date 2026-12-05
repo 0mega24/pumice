@@ -3319,6 +3319,194 @@ fn a_lone_escape_does_not_take_the_next_key() {
     pty.finish();
 }
 
+/// Starts psh as the terminal `term` and answers its query (`CSI ? u`, `CSI c`) with `answer`.
+fn at_prompt(term: &str, answer: &str) -> (TempDir, Pty) {
+    let dir = TempDir::new();
+    let mut pty = Pty::start_as(&dir, PSH, &[("TERM", term)]);
+    type_(&mut pty, "", "\x1b[?u");
+    type_(&mut pty, answer, "$ ");
+    (dir, pty)
+}
+
+/// Types `pieces` with `pause` ms between them, then waits for the output `want` of the line and the
+/// next prompt (keys sent while the command runs would meet a tty in canonical mode). Gives the
+/// output of the editor before the newline of Enter.
+fn run_line(pty: &mut Pty, pieces: &[&[u8]], pause: u64, want: &str) -> String {
+    for (at, piece) in pieces.iter().enumerate() {
+        if at > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(pause));
+        }
+        pty.send(piece);
+    }
+    let drawn = pty.expect("\r\n");
+    pty.expect(&format!("{want}\r\n"));
+    pty.expect("$ ");
+    drawn
+}
+
+/// Keys in the legacy xterm encoding. A terminal lists the keys that it sends in another way.
+const XTERM_KEYS: &[(&str, &str)] = &[
+    ("<Up>", "\x1b[A"),
+    ("<Right>", "\x1b[C"),
+    ("<Home>", "\x1b[H"),
+    ("<End>", "\x1b[F"),
+    ("<Del>", "\x1b[3~"),
+    ("<CRight>", "\x1b[1;5C"),
+    ("<AltB>", "\x1bb"),
+    ("<A>", "a"),
+    ("<Enter>", "\r"),
+];
+
+/// Keys of the kitty protocol: `{m}` is the modifiers with the lock bits, `{c}` with Ctrl, `{a}` with Alt.
+const KITTY_KEYS: &[(&str, &str)] = &[
+    ("<Up>", "\x1b[1;{m}A"),
+    ("<Right>", "\x1b[1;{m}C"),
+    ("<Home>", "\x1b[1;{m}H"),
+    ("<End>", "\x1b[1;{m}F"),
+    ("<Del>", "\x1b[3;{m}~"),
+    ("<CRight>", "\x1b[1;{c}C"),
+    ("<AltB>", "\x1b[98;{a}u"),
+    ("<A>", "\x1b[97;{m}u"),
+    ("<Enter>", "\x1b[13;{m}u"),
+];
+
+/// A terminal: `TERM`, the lock bits of its modifiers, its answer to the query, its keys that
+/// differ from `XTERM_KEYS`.
+type Terminal = (&'static str, u32, &'static str, &'static [(&'static str, &'static str)]);
+
+const KITTY_ANSWER: &str = "\x1b[?1u";
+const XTERM_ANSWER: &str = "\x1b[?62;4c";
+
+/// Num Lock is 128, Caps Lock 64.
+const TERMINALS: &[Terminal] = &[
+    ("xterm-kitty", 0, KITTY_ANSWER, KITTY_KEYS),
+    ("xterm-kitty", 128, KITTY_ANSWER, KITTY_KEYS),
+    ("xterm-kitty", 64, KITTY_ANSWER, KITTY_KEYS),
+    ("xterm-kitty", 192, KITTY_ANSWER, KITTY_KEYS),
+    ("xterm", 0, XTERM_ANSWER, &[]),
+    (
+        "xterm",
+        0,
+        XTERM_ANSWER,
+        &[("<Up>", "\x1bOA"), ("<Right>", "\x1bOC"), ("<Home>", "\x1bOH"), ("<End>", "\x1bOF")],
+    ),
+    ("linux", 0, XTERM_ANSWER, &[("<Home>", "\x1b[1~"), ("<End>", "\x1b[4~")]),
+    (
+        "rxvt-unicode",
+        0,
+        XTERM_ANSWER,
+        &[("<Home>", "\x1b[7~"), ("<End>", "\x1b[8~"), ("<CRight>", "\x1bOc")],
+    ),
+];
+
+/// The same actions in the encoding of each terminal. One session for each terminal: each step
+/// waits for its prompt. The history has `echo HIST` before Up and `echo SUGG` before Right.
+const KEY_STEPS: Steps = &[
+    ("echo HIST\r", "HIST"),
+    ("<Up><Enter>", "HIST"),
+    ("echo SUGG\r", "SUGG"),
+    ("echo S<Right><Enter>", "SUGG"),
+    ("ho b<Home>ec<Enter>", "b"),
+    ("echo <Home><End>b<Enter>", "b"),
+    ("echo xb\x02\x02<Del><Enter>", "b"),
+    ("echo b<Home><CRight>;echo c<Enter>", "c b"),
+    ("echo foo bar<AltB>X<Enter>", "foo Xbar"),
+    ("echo <A><Enter>", "a"),
+    ("\x1b[200~echo P\x1b[201~<Enter>", "P"),
+    // xterm `modifyOtherKeys` for Ctrl-A: no key of psh, and no stray character in the line.
+    ("echo m\x1b[27;5;97~<Enter>", "m"),
+];
+
+#[test]
+fn every_terminal_encoding_gives_the_same_keys() {
+    for &(term, lock, answer, own) in TERMINALS {
+        eprintln!("terminal: {term} lock {lock} {own:?}");
+        let (_dir, mut pty) = at_prompt(term, answer);
+        for &(typed, want) in KEY_STEPS {
+            let mut keys = typed.to_owned();
+            for (token, bytes) in own.iter().chain(XTERM_KEYS) {
+                keys = keys.replace(token, bytes);
+            }
+            let keys = keys
+                .replace("{m}", &(1 + lock).to_string())
+                .replace("{c}", &(5 + lock).to_string())
+                .replace("{a}", &(3 + lock).to_string());
+            eprintln!("step: {typed:?} {keys:?}");
+            run_line(&mut pty, &[keys.as_bytes()], 0, want);
+        }
+        assert_eq!(pty.finish(), 0);
+    }
+}
+
+/// A key sequence, a character or a paste that comes in two writes is one key. After more than the
+/// Esc wait, Esc is a key and `b` is a letter.
+#[test]
+fn a_key_in_two_writes_is_one_key() {
+    const SPLITS: &[(u64, &[&[u8]], &str)] = &[
+        (10, &[b"\x1b[", b"A\r"], "HIST"),
+        (10, &[b"\x1b", b"[A\r"], "HIST"),
+        (10, &[b"echo \xc3", b"\xa9\r"], "\u{e9}"),
+        (10, &[b"\x1b[200~echo P\x1b[2", b"01~\r"], "P"),
+        (120, &[b"echo foo bar\x1b", b"b\r"], "foo barb"),
+    ];
+    let (_dir, mut pty) = at_prompt("xterm", XTERM_ANSWER);
+    run_line(&mut pty, &[b"echo HIST\r"], 0, "HIST");
+    for &(pause, pieces, want) in SPLITS {
+        eprintln!("split: {pieces:?}");
+        run_line(&mut pty, pieces, pause, want);
+    }
+    assert_eq!(pty.finish(), 0);
+}
+
+/// A terminal that answers the query late, in part or not at all gives a prompt that works.
+#[test]
+fn a_missing_or_late_answer_leaves_a_working_prompt() {
+    for (answer, line) in [("", "echo a\r"), ("\x1b[?1", "echo a\r"), ("", "ec\x1b[?1uho a\r")] {
+        eprintln!("answer: {answer:?} {line:?}");
+        let (_dir, mut pty) = at_prompt("xterm-kitty", answer);
+        run_line(&mut pty, &[line.as_bytes()], 0, "a");
+        assert_eq!(pty.finish(), 0);
+    }
+}
+
+/// `dumb` and `NO_COLOR` keep the keys, `NO_COLOR` draws no colour, and a narrow window wraps a
+/// line that Up still recalls. A resize draws the line again.
+#[test]
+fn the_environment_changes_the_output_not_the_keys() {
+    let wide = "a".repeat(30);
+    for (term, env, cols) in [("dumb", "", 80), ("xterm", "NO_COLOR", 80), ("dumb", "", 20)] {
+        eprintln!("TERM={term:?} {env} {cols} columns");
+        let dir = TempDir::new();
+        let lit =
+            if env.is_empty() { vec![("TERM", term)] } else { vec![("TERM", term), (env, "1")] };
+        let mut pty = Pty::start_as(&dir, PSH, &lit);
+        pty.resize(cols);
+        if term == "xterm" {
+            type_(&mut pty, "", "\x1b[?u");
+            type_(&mut pty, XTERM_ANSWER, "$ ");
+        } else {
+            type_(&mut pty, "", "$ ");
+        }
+        let line = format!("echo {wide}\r");
+        let drawn = run_line(&mut pty, &[line.as_bytes()], 0, &wide);
+        let recalled = run_line(&mut pty, &[b"\x1b[A\r"], 0, &wide);
+        if env == "NO_COLOR" {
+            let colour = |out: &str| {
+                out.split("\x1b[").skip(1).any(|s| {
+                    s.trim_start_matches(|c: char| c.is_ascii_digit() || c == ';').starts_with('m')
+                })
+            };
+            assert!(!colour(&drawn) && !colour(&recalled), "{drawn:?} {recalled:?}");
+        }
+        // A resize clears down (`CSI J`); typing clears the line (`CSI K`).
+        pty.send("echo abc");
+        pty.resize(cols + 10);
+        pty.expect("\x1b[J");
+        run_line(&mut pty, &[b"\r"], 0, "abc");
+        assert_eq!(pty.finish(), 0);
+    }
+}
+
 #[test]
 fn a_long_line_wraps_and_a_resize_draws_it_again() {
     let dir = TempDir::new();

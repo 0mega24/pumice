@@ -320,8 +320,8 @@ impl Pty {
         self.child.id()
     }
 
-    pub(crate) fn send(&mut self, keys: &str) {
-        self.master.write_all(keys.as_bytes()).expect("type the keys");
+    pub(crate) fn send(&mut self, keys: impl AsRef<[u8]>) {
+        self.master.write_all(keys.as_ref()).expect("type the keys");
     }
 
     /// Reads the output until it holds `text`, and consumes it with what is before it. Gives what
