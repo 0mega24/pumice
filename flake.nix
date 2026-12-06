@@ -169,17 +169,8 @@
               // {
                 nativeBuildInputs = [ pkgs.installShellFiles ];
                 inherit postInstall;
-                nativeCheckInputs = referenceShells;
-                inherit (corpus)
-                  PUMICE_YASH_TESTS
-                  PUMICE_SMOOSH_TESTS
-                  PUMICE_OILS_TESTS
-                  PUMICE_NVM
-                  PUMICE_ASDF
-                  PUMICE_SDKMAN
-                  PUMICE_CONDA
-                  PUMICE_BASH_COMPLETION
-                  ;
+                # `checks.test` and `make check` run the tests; the package build does not repeat them.
+                doCheck = false;
                 meta.mainProgram = "psh";
               }
               // extra
