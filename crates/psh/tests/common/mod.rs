@@ -116,9 +116,12 @@ fn reap_session(leader: u32) -> bool {
     left
 }
 
-/// Runs `command` with no input.
+/// Runs `command` with no input. Without a `HOME` of the caller, psh reads no startup file of the user.
 pub(crate) fn run_with(command: &mut Command) -> Output {
     adopt_orphans();
+    if !command.get_envs().any(|(key, _)| key == "HOME") {
+        command.env("HOME", "/nonexistent").env_remove("XDG_CONFIG_HOME").env_remove("ENV");
+    }
     command.stdin(Stdio::null()).output().expect("command must start")
 }
 
