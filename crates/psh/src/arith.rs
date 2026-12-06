@@ -4,7 +4,7 @@ use psh_syntax::{WordPart, is_name_char, is_name_start};
 
 use crate::array;
 use crate::expand::expand_body;
-use crate::shell::{Flow, Key, Shell, Value, report};
+use crate::shell::{Flow, Key, Shell, Value, fatal as fail, report};
 use crate::sys;
 
 /// The value of `$((text))` as decimal text. `text` is expanded as in double quotes first, then
@@ -27,7 +27,7 @@ fn expand_text(sh: &mut Shell, src: &str, offset: usize, text: &str) -> Result<V
         return Ok(text.into());
     }
     let mut word = psh_syntax::parse_arithmetic(text, sh.options.posix)
-        .or_else(|err| fail(src, offset, &format!("arithmetic expression: {}", err.message)))?;
+        .or_else(|err| fail(src, offset, format!("arithmetic expression: {}", err.message)))?;
     for part in &mut word.parts {
         if let WordPart::Literal(_, literal) = part {
             literal.retain(|c| !quotes || c != '"');
@@ -74,11 +74,6 @@ pub(crate) fn number(sh: &mut Shell, expr: &[u8], data: bool) -> Result<Number, 
     let shown = String::from_utf8_lossy(expr);
     nested(sh, expr, 0, data)
         .map_err(|message| format!("arithmetic expression: {message}: \"{shown}\""))
-}
-
-fn fail<T>(src: &str, offset: usize, message: &str) -> Result<T, Flow> {
-    report(src, offset, message);
-    Err(Flow::Fatal(2))
 }
 
 /// Operators of the binary levels, loosest first. All but `**` are left to right.

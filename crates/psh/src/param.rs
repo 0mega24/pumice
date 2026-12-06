@@ -13,7 +13,7 @@ use crate::builtin::{declare, printf};
 use crate::expand::{Mode, Words, expand_operand, expand_single, join_separator, push_list};
 use crate::field::{Field, Origin};
 use crate::pattern::{self, Pattern};
-use crate::shell::{Flow, Key, Shell, Value, report};
+use crate::shell::{Flow, Key, Shell, Value, fatal};
 
 /// Appends the expansion of `param` to `words`. `quoted` is true inside double quotes or a
 /// here-document: the bytes are then not split and not pattern characters.
@@ -553,8 +553,7 @@ fn check_nounset(sh: &Shell, src: &str, param: &Parameter) -> Result<(), Flow> {
 
 /// Writes `name: message` and gives the exit of a non-interactive shell (XCU 2.8.1).
 fn fail<T>(src: &str, param: &Parameter, message: impl Display) -> Result<T, Flow> {
-    report(src, param.span.start, format_args!("{}: {message}", param.name));
-    Err(Flow::Fatal(2))
+    fatal(src, param.span.start, format_args!("{}: {message}", param.name))
 }
 
 /// `${v=word}` for a missing `v`: assigns the expanded word and appends it.

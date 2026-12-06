@@ -1042,6 +1042,12 @@ pub(crate) fn report(src: &str, offset: usize, message: impl Display) {
     write_report(position(src, offset), message);
 }
 
+/// Writes the error and gives the exit of a non-interactive shell (XCU 2.8.1).
+pub(crate) fn fatal<T>(src: &str, offset: usize, message: impl Display) -> Result<T, Flow> {
+    report(src, offset, message);
+    Err(Flow::Fatal(2))
+}
+
 /// [`report`] for a caller that has no offset.
 pub(crate) fn report_line(line: usize, message: impl Display) {
     write_report((line, 0), message);

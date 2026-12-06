@@ -19,7 +19,7 @@ use crate::expand::expand_single;
 use crate::field::Field;
 use crate::prompt::Commands;
 use crate::script::run_text;
-use crate::shell::{Exec, Flow, Shell, report};
+use crate::shell::{Exec, Flow, Shell, fatal, report};
 use crate::sys::{self, Group, Waited};
 use crate::{policy, redir};
 
@@ -270,6 +270,5 @@ pub(crate) fn helper(sh: &mut Shell, code: String) -> io::Result<Vec<u8>> {
 }
 
 fn fail<T>(src: &str, offset: usize, what: &str, err: &io::Error) -> Result<T, Flow> {
-    report(src, offset, format_args!("{what}: {}", sys::error_text(err)));
-    Err(Flow::Fatal(2))
+    fatal(src, offset, format_args!("{what}: {}", sys::error_text(err)))
 }
