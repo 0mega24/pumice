@@ -469,7 +469,7 @@ fn limits_end_a_run_or_a_command() {
     const ONE: &str = r#"{"col":1,"command":"sleep 30","kind":"timeout","line":1,"message":"timeout","status":124,"type":"error"}"#;
     // A command that a timeout ends has its trace line, also in a stage of a pipeline.
     const SEEN: &str = r#"sleep 30 | :; sleep 30; grep -c '"status":124' t"#;
-    const STAGE: &str = r#""$0" --timeout 0.3 --trace t -c 'true | sh -c "trap \"\" TERM; sleep 30"'
+    const STAGE: &str = r#""$0" --timeout 2 --trace t -c 'true | sh -c "trap \"\" TERM; sleep 30"'
         grep -c '"status":124' t"#;
     // A signal to the shell, or to the process that waits for a command, goes on to the group.
     const KILL: &str =
@@ -870,7 +870,9 @@ fn the_book_lua_reference_stays_valid() {
     let mut count = 0;
     // The plugin of the sample is not installed.
     for block in blocks.filter(|block| !block.contains("psh.plugin")) {
-        std::fs::write(dir.0.join(".config/pumice/config.lua"), block).expect("write");
+        // The warning for slow hooks is off: a loaded host would add `psh:` lines.
+        let block = format!("psh.opt.timings_warn = false; {block}");
+        std::fs::write(dir.0.join(".config/pumice/config.lua"), &block).expect("write");
         let out = in_home(&dir, &["-i"], "exit\n");
         // A prompt of the block is drawn on standard error, an error of the block starts with `psh:`.
         assert!(!stderr(&out).contains("psh:"), "{block}: {}", stderr(&out));
@@ -886,6 +888,8 @@ fn the_examples_stay_valid() {
     let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     let config = |text: &str| {
         std::fs::create_dir_all(dir.0.join(".config/pumice")).expect("folder");
+        // The warning for slow hooks is off: a loaded host would add lines to standard error.
+        let text = format!("psh.opt.timings_warn = false; {text}");
         std::fs::write(dir.0.join(".config/pumice/config.lua"), text).expect("write");
     };
     std::fs::write(dir.0.join(".pshrc"), PSHRC).expect("write");
