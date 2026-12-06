@@ -27,6 +27,7 @@ jobs:
     outputs:
       code: ${{ steps.diff.outputs.code }}
       base: ${{ steps.diff.outputs.base }}
+      lanes: ${{ steps.diff.outputs.lanes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,19 +56,28 @@ jobs:
           else
             base=origin/main
           fi
+          lanes='["quick"]'
+          if [[ "$code" == true ]]; then lanes='["quick","lint","test","mutants"]'; fi
           echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+          echo "lanes=$lanes" | tee -a "$GITHUB_OUTPUT"
           echo "base=$base" | tee -a "$GITHUB_OUTPUT"
 
-  # Code: make check, with mutants on the diff since BASE. Docs only: the no-compile checks.
+  # The targets of `make check`, one lane per runner, so that they run at the same time. Mutants run
+  # on the diff since BASE. Docs only: the no-compile checks.
   check:
     needs: changes
-    runs-on: [self-hosted, nixmox, big]
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: ${{ fromJSON(needs.changes.outputs.lanes) }}
+    runs-on: [self-hosted, nixmox, "${{ matrix.lane == 'quick' && 'fast' || 'big' }}"]
     timeout-minutes: 45
     permissions:
       contents: read
     env:
       SCCACHE_GHA_ENABLED: "true"
       BASE: ${{ needs.changes.outputs.base }}
+      LANE: ${{ matrix.lane }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,12 +86,12 @@ jobs:
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
-      - if: needs.changes.outputs.code == 'true'
+      - if: matrix.lane != 'quick'
         uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
       # In the runner container `~` is not a folder that exists, so the crate cache lives in an absolute path.
-      - if: needs.changes.outputs.code == 'true'
+      - if: matrix.lane != 'quick'
         run: echo "CARGO_HOME=$RUNNER_TEMP/cargo-home" >> "$GITHUB_ENV"
-      - if: needs.changes.outputs.code == 'true'
+      - if: matrix.lane != 'quick'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -89,14 +99,21 @@ jobs:
             ${{ runner.temp }}/cargo-home/git
           key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
-      - if: needs.changes.outputs.code == 'true'
-        run: nix develop --no-update-lock-file -c make check BASE="$BASE" MUTANTS_JOBS=6
+      # clippy and clippy-data share one target folder, so they run one after the other.
+      - run: |
+          case "$LANE" in
+            quick) nix develop --no-update-lock-file -c make quick ;;
+            lint) nix develop --no-update-lock-file -c sh -c \
+              'make -j3 --output-sync=target clippy machete deny && make clippy-data' ;;
+            test) nix develop --no-update-lock-file -c make test ;;
+            mutants) nix develop --no-update-lock-file -c make mutants BASE="$BASE" MUTANTS_JOBS=6 ;;
+            *) echo "unknown lane: $LANE" >&2; exit 1 ;;
+          esac
       # The dev shell's sccache is older than the action's. The action's post step fails on that server,
-      # so stop it here with the shell's own client, which also prints the hit rate.
-      - if: always() && needs.changes.outputs.code == 'true'
-        run: nix develop --no-update-lock-file -c sh -c 'sccache --show-stats; sccache --stop-server'
-      - if: needs.changes.outputs.code != 'true'
-        run: nix develop --no-update-lock-file -c make quick
+      # so stop it here with the shell's own client, which also prints the hit rate. A lane that
+      # compiled nothing (mutants of a diff with no Rust change) has no server to stop.
+      - if: always() && matrix.lane != 'quick'
+        run: nix develop --no-update-lock-file -c sh -c 'sccache --show-stats; sccache --stop-server || :'
 
   # The package builds and its tests pass in the Nix sandbox. Linux only.
   nix:

@@ -89,9 +89,9 @@ A decision record is necessary before you:
 
 - Changes reach `main` only through a pull request; nobody pushes to `main`. The flow, the review and its
   checklist are in docs/review.md.
-- Merge check: CI on the PR (`ci-passed`), which runs `make check` and `nix build .#psh` on the merge result
-  (0025). The worker runs `make check MUTANTS_JOBS=8 && nix build .#psh` on dev-02 before it reports. A red
-  run on `main` gets a fix PR.
+- Merge check: CI on the PR (`ci-passed`), which runs the targets of `make check` in parallel lanes and
+  `nix build .#psh` on the merge result (0025). The worker runs `make check MUTANTS_JOBS=8 && nix build .#psh`
+  on dev-02 before it reports. A red run on `main` gets a fix PR.
 - Worktrees: one `tdm` space per topic and per worker (`tdm new <id> pumice`), branch `<id>`. Builds and
   workers run on dev-02.
 - Workers also run `make mutants` (zero missed in the critical modules) once, at the end.
