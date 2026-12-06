@@ -55,7 +55,11 @@ pub(crate) fn run_sourced(sh: &mut Shell, path: &Path, text: String) -> Exec {
         drop(sh.calls.pop());
     }
     sh.file = outer;
-    result
+    // `return` ends the file, not the caller.
+    match result {
+        Err(Flow::Return(status)) => Ok(status),
+        result => result,
+    }
 }
 
 fn run_file_text(sh: &mut Shell, text: String) -> Exec {
@@ -198,10 +202,7 @@ fn sourced(sh: &mut Shell, path: &Path) -> Exec {
     let Ok(Ok(text)) = std::fs::read(path).map(String::from_utf8) else {
         return Ok(0);
     };
-    match run_sourced(sh, path, text) {
-        Err(Flow::Return(status)) => Ok(status),
-        result => result,
-    }
+    run_sourced(sh, path, text)
 }
 
 /// Runs `config.lua` (`lua`) and `.pshrc` (`rc`) again, in the order of [`startup`], for the IPC

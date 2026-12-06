@@ -1048,13 +1048,7 @@ pub(crate) fn move_fd(fd: OwnedFd, target: RawFd) -> io::Result<()> {
         let _kept: RawFd = fd.into_raw_fd();
         return Ok(());
     }
-    #[expect(unsafe_code, reason = "dup3 onto a number that can be an open descriptor")]
-    // SAFETY: the shell owns its descriptors by number; replacing `target` is what the caller
-    // asks for, and nothing else holds an owned handle to it.
-    let new =
-        unsafe { nix::unistd::dup3_raw(&fd, target, OFlag::empty()) }.map_err(io::Error::from)?;
-    let _kept: RawFd = new.into_raw_fd();
-    Ok(())
+    dup_to(fd.as_raw_fd(), target)
 }
 
 /// How `open` opens a file. The mode of a new file is 0666 minus the umask. `ReadWrite` creates a
