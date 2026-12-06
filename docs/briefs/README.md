@@ -3,6 +3,9 @@
 A brief is `NNNN-slug.md`. Workers put commands and results in their final message and bd notes. A report
 file (`NNNN.report.md`) is only for audits and research.
 
+Briefs of finished work move to `docs/archive/briefs/`, audits to `docs/archive/audits/`. Agents do not
+need to read them; `git log` and `docs/progress.md` have the history.
+
 ## Brief template
 
 ```markdown
