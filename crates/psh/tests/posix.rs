@@ -12,22 +12,26 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::fs;
 use std::os::unix::fs::symlink;
-use std::os::unix::process::ExitStatusExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Runs one case; returns what differs from the recorded files.
-fn run_case(suite: &Path, name: &str, path: &str) -> Option<String> {
+/// `tools` holds the `limit` program and an empty `home`, as in run.sh.
+fn run_case(suite: &Path, name: &str, path: &str, tools: &Path) -> Option<String> {
     let base = suite.join(name);
     common::adopt_orphans();
     let dir = TempDir::new();
     // A case takes 1 s alone; the host can be loaded 10 times over. The compat cases start tools
     // such as nvm and conda.
     let limit = if suite.file_name() == Some("compat".as_ref()) { "15" } else { "10" };
-    let out = Command::new("timeout")
-        .args(["-s", "KILL", limit, PSH])
+    // The same rule as own-one.sh; tests/posix/limit.c says why it is not `timeout`.
+    let out = Command::new("env")
+        .arg("--default-signal=INT,QUIT")
+        .arg(tools.join("limit"))
+        .args([limit, PSH])
         .arg(base.with_extension("sh"))
         .env("PATH", path)
+        .env("HOME", tools.join("home"))
         .env("SH", PSH)
         .env("TMP", &dir.0)
         .env("REPO_ROOT", oils_tests().parent().expect("spec is in a folder"))
@@ -38,10 +42,7 @@ fn run_case(suite: &Path, name: &str, path: &str) -> Option<String> {
     let want_status = fs::read_to_string(base.with_extension("status")).expect("status file");
     let want_out = fs::read(base.with_extension("out")).expect("out file");
     let mut diff = String::new();
-    // `timeout -s KILL` exits with 137 when it kills the case, and dies by the signal when it kills
-    // its own group.
-    let killed = out.status.code() == Some(137) || out.status.signal() == Some(9);
-    if killed && want_status.trim() != "137" {
+    if out.status.code() == Some(124) && want_status.trim() != "124" {
         write!(diff, "\n  timed out after {limit} s").expect("write to String");
     } else if out.status.code().map(|c| c.to_string()) != Some(want_status.trim().to_owned()) {
         write!(diff, "\n  status: want {}, got {:?}", want_status.trim(), out.status)
@@ -107,6 +108,14 @@ fn must_pass(dir: &Path) {
         .expect("dash is in PATH");
     let bin = TempDir::new();
     symlink(dash, bin.0.join("sh")).expect("link sh");
+    let tools = TempDir::new();
+    fs::create_dir(tools.0.join("home")).expect("home folder");
+    let cc = Command::new("cc")
+        .arg("-o")
+        .arg(tools.0.join("limit"))
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/posix/limit.c"))
+        .status();
+    assert!(cc.expect("cc must start").success(), "cc limit.c");
     let l2_bin = dir.with_file_name("l2").join("bin"); // the helper programs of the Oils cases
     let path = format!("{}:{}:{host_path}", bin.0.display(), l2_bin.display());
     let list = fs::read_to_string(dir.join("must-pass.txt")).expect("must-pass.txt");
@@ -117,7 +126,7 @@ fn must_pass(dir: &Path) {
     // Each case is a separate process, so the cases can run on all cores. One at a time, the
     // test does not stay inside its time budget while the other checks of `make check` run.
     let threads = std::thread::available_parallelism().map_or(4, usize::from);
-    let (suite, path) = (&suite, &path);
+    let (suite, path, tools) = (&suite, &path, &tools.0);
     let failures: Vec<String> = std::thread::scope(|scope| {
         // Every thread takes every n-th case: cases of one area stand together in the list, and a
         // change that makes them all wait for the time limit then costs it once, not once a case.
@@ -126,7 +135,7 @@ fn must_pass(dir: &Path) {
             .map(|first| {
                 scope.spawn(move || {
                     let part = names.iter().skip(first).step_by(threads);
-                    let diffs = part.map(|name| (name, run_case(suite, name, path)));
+                    let diffs = part.map(|name| (name, run_case(suite, name, path, tools)));
                     diffs
                         .filter_map(|(name, diff)| Some(format!("{name}:{}", diff?)))
                         .collect::<Vec<_>>()
