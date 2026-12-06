@@ -89,9 +89,6 @@ jobs:
             ${{ runner.temp }}/cargo-home/git
           key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
-      # The guard rows need a block node; the container's device rules refuse every open of it.
-      - if: needs.changes.outputs.code == 'true'
-        run: test -b /dev/loop0 || sudo mknod /dev/loop0 b 7 0
       - if: needs.changes.outputs.code == 'true'
         run: nix develop --no-update-lock-file -c make check BASE="$BASE" MUTANTS_JOBS=6
       # The dev shell's sccache is older than the action's. The action's post step fails on that server,
