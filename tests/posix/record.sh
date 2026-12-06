@@ -16,8 +16,19 @@ bash_bin=$(command -v bash) || { echo "record.sh: bash not found" >&2; exit 2; }
 # The bash of the dev shell has no programmable completion: the cases of bash-completion need one.
 full_bash=$(command -v -- "${PUMICE_BASH:-/run/current-system/sw/bin/bash}") || { echo "record.sh: bash with completion not found: set PUMICE_BASH" >&2; exit 2; }
 
+# Tests that start "sh" get dash, as in run.sh.
+mkdir "$work/bin"
+ln -s "$dash_bin" "$work/bin/sh"
+PATH=$work/bin:$PATH
+export PATH
+limit=10
+limit_bin=$work/limit
+cc -o "$limit_bin" "$here/limit.c" || exit 2
+
 for src in "$here"/*/*.sh "$here"/../l3/*/*.sh "$here"/../compat/*/*.sh; do
     [ -f "$src" ] || continue
+    # The ext cases test bash and psh extensions: their expected files are written by hand or from bash.
+    case $src in "$here"/ext/*) continue ;; esac
     base=${src%.sh}
     name=${base#"$here"/}
     shell=$dash_bin
@@ -30,7 +41,8 @@ for src in "$here"/*/*.sh "$here"/../l3/*/*.sh "$here"/../compat/*/*.sh; do
     rm -rf "$work/run" && mkdir "$work/run"
     (
         cd "$work/run" || exit 1
-        TMP=$work/run timeout 10 $shell "$src" >"$work/out" 2>"$work/err" </dev/null
+        # Own cases use $SH for the shell under test. limit.c says why this is not timeout.
+        SH=$shell TMP=$work/run env --default-signal=INT,QUIT "$limit_bin" "$limit" $shell "$src" >"$work/out" 2>"$work/err" </dev/null
         echo $? >"$work/status"
     )
     cp "$work/out" "$base.out"
@@ -38,15 +50,8 @@ for src in "$here"/*/*.sh "$here"/../l3/*/*.sh "$here"/../compat/*/*.sh; do
     if [ -s "$work/err" ]; then : >"$base.stderr"; else rm -f "$base.stderr"; fi
 done
 
-# smoosh target list. Tests that start "sh" get dash, as in run.sh.
+# smoosh target list.
 : "${PUMICE_SMOOSH_TESTS:?not set (enter nix develop)}"
-mkdir "$work/bin"
-ln -s "$dash_bin" "$work/bin/sh"
-PATH=$work/bin:$PATH
-export PATH
-limit=10
-limit_bin=$work/limit
-cc -o "$limit_bin" "$here/limit.c" || exit 2
 . "$here/smoosh.sh"
 smoosh_setup
 : >"$work/ref"
