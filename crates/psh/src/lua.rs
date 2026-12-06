@@ -632,12 +632,10 @@ fn call(
         }
         "opt" => match text(lua, key)?.as_slice() {
             b"history_size" => history::size(sh).into_lua_multi(lua),
-            b"ignore_dups" => (!sh.history.keep_dups).into_lua_multi(lua),
-            b"ignore_space" => (!sh.history.keep_spaced).into_lua_multi(lua),
-            b"hist_reduce_blanks" => sh.history.reduce_blanks.into_lua_multi(lua),
-            b"ipc" => (!sh.ipc.off).into_lua_multi(lua),
-            b"timings_warn" => (!sh.timings_quiet).into_lua_multi(lua),
-            name => Err(no_option(name)),
+            name => {
+                let (field, same) = option_field(sh, name)?;
+                (*field == same).into_lua_multi(lua)
+            }
         },
         "set opt" => set_option(sh, lua, &text(lua, key)?, value),
         _ => {
@@ -835,25 +833,26 @@ fn set_variable(
     Ok(MultiValue::new())
 }
 
+/// The field of a boolean `psh.opt` option, and whether it holds the option as it is. Each field
+/// holds the opposite of its option, except `hist_reduce_blanks`.
+fn option_field<'a>(sh: &'a mut Shell, name: &[u8]) -> Result<(&'a mut bool, bool)> {
+    Ok(match name {
+        b"ignore_dups" => (&mut sh.history.keep_dups, false),
+        b"ignore_space" => (&mut sh.history.keep_spaced, false),
+        b"hist_reduce_blanks" => (&mut sh.history.reduce_blanks, true),
+        b"ipc" => (&mut sh.ipc.off, false),
+        b"timings_warn" => (&mut sh.timings_quiet, false),
+        _ => return Err(no_option(name)),
+    })
+}
+
 /// `psh.opt`. The size is `HISTSIZE`, so that a shell startup file can override it.
 fn set_option(sh: &mut Shell, lua: &Lua, name: &[u8], value: Value) -> Result<MultiValue> {
     if name == b"history_size" {
         let size = usize::from_lua(value, lua)?.into_lua(lua)?;
         return set_variable(sh, lua, b"HISTSIZE", size, false);
     }
-    // Each field holds the opposite of its option, except `hist_reduce_blanks`.
-    let mut same = false;
-    let field = match name {
-        b"ignore_dups" => &mut sh.history.keep_dups,
-        b"ignore_space" => &mut sh.history.keep_spaced,
-        b"hist_reduce_blanks" => {
-            same = true;
-            &mut sh.history.reduce_blanks
-        }
-        b"ipc" => &mut sh.ipc.off,
-        b"timings_warn" => &mut sh.timings_quiet,
-        _ => return Err(no_option(name)),
-    };
+    let (field, same) = option_field(sh, name)?;
     let Value::Boolean(on) = value else {
         let name = String::from_utf8_lossy(name);
         return Err(Error::runtime(format_args!("{name}: true or false expected")));
