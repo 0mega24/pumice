@@ -469,7 +469,6 @@ fn dot(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
         sh.positional = positional;
     }
     match result {
-        Err(Flow::Return(status)) => Ok(status),
         // An interactive shell does not exit for it (XCU 2.8.1); as in bash, only the file ends.
         Err(Flow::Error(status) | Flow::Fatal(status)) if sh.options.interactive => Ok(status),
         result => result,
