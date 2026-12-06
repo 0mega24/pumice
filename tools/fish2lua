@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""Convert static fish completions to psh Lua specs without running fish code."""
+import argparse
+import pathlib
+import re
+import shlex
+import sys
+
+
+VALUE_OPTIONS = {
+    'c': 'command', 'command': 'command',
+    's': 'short', 'short-option': 'short',
+    'l': 'long', 'long-option': 'long',
+    'o': 'old', 'old-option': 'old',
+    'd': 'desc', 'description': 'desc',
+    'a': 'args', 'arguments': 'args',
+    'n': 'condition', 'condition': 'condition',
+}
+SWITCHES = {
+    'r': 'required', 'require-parameter': 'required',
+    'f': 'no_files', 'no-files': 'no_files',
+    'x': 'exclusive', 'exclusive': 'exclusive',
+}
+
+
+def quote(text):
+    result = '"'
+    for char in text:
+        if char in '\\"':
+            result += '\\' + char
+        elif ord(char) < 32 or ord(char) == 127:
+            result += f'\\{ord(char):03d}'
+        else:
+            result += char
+    return result + '"'
+
+
+def words(text):
+    lexer = shlex.shlex(text, posix=True)
+    lexer.whitespace_split = True
+    lexer.whitespace = ' \r\n'
+    lexer.commenters = ''
+    result = [word.split('\t', 1) if '\t' in word else word for word in lexer if word]
+    for item in result:
+        if isinstance(item, list):
+            item[1] = re.sub(' +', ' ', item[1])
+    return result
+
+
+def declaration(tokens):
+    if not tokens or tokens[0] != 'complete':
+        raise ValueError('not a completion')
+    values = {}
+    commands = []
+    at = 1
+    while at < len(tokens):
+        token = tokens[at]
+        at += 1
+        if not token.startswith('-') and not commands:
+            tokens[at:at] = [token]
+            token = '-c'
+        if not token.startswith('-') or token == '-':
+            raise ValueError('not an option')
+        if token.startswith('--'):
+            option, equals, value = token[2:].partition('=')
+        else:
+            letters = token[1:]
+            while letters and letters[0] in SWITCHES:
+                values[SWITCHES[letters[0]]] = True
+                letters = letters[1:]
+            if not letters:
+                continue
+            option, value = letters[0], letters[1:]
+            equals = bool(value)
+        if option in SWITCHES and not equals:
+            values[SWITCHES[option]] = True
+        elif option in VALUE_OPTIONS:
+            if not equals:
+                if at == len(tokens):
+                    raise ValueError('missing operand')
+                value = tokens[at]
+                at += 1
+            if any(c in value for c in '($') and option not in ('d', 'description', 'a', 'arguments'):
+                raise ValueError('dynamic operand')
+            key = VALUE_OPTIONS[option]
+            if key == 'command':
+                if not value or value in ('.', '..') or '/' in value or '\\' in value:
+                    raise ValueError('unsafe command name')
+                commands.append(value)
+            else:
+                if key == 'condition' and key in values:
+                    raise ValueError('multiple conditions')
+                values[key] = re.sub(' +', ' ', value) if key == 'desc' else value
+        else:
+            raise ValueError('unsupported option')
+    if not commands:
+        raise ValueError('no command')
+    has_flag = any(key in values for key in ('short', 'old', 'long'))
+    condition = values.get('condition', '')
+    parts = shlex.split(condition)
+    if ';' in condition or any(word in parts for word in ('and', '&&', 'or', '||')):
+        raise ValueError('compound condition')
+    names = None
+    subcommands = False
+    if parts in (['__fish_use_subcommand'], ['__fish_git_needs_command']):
+        subcommands = True
+    elif len(parts) > 1 and parts[0] in ('__fish_seen_subcommand_from', '__fish_git_using_command'):
+        names = parts[1:]
+    elif len(parts) > 2 and parts[:2] == ['not', '__fish_seen_subcommand_from']:
+        subcommands = True
+    elif parts:
+        state = parts[1:] if parts[0] == 'not' else parts
+        if not has_flag or not (state and state[0] == '__fish_contains_opt' or
+                                parts in (['__fish_is_first_arg'], ['__fish_no_arguments'])):
+            raise ValueError('unsupported condition')
+    arguments = values.get('args', '')
+    values['dynamic_args'] = any(char in arguments for char in '($')
+    if values['dynamic_args'] and not has_flag:
+        raise ValueError('dynamic argument list')
+    args = [] if values['dynamic_args'] else words(arguments.replace('\\t', '\t'))
+    flag = {key: values[key] for key in ('short', 'old', 'long', 'desc') if key in values}
+    if has_flag:
+        if args or values.get('required') or values.get('exclusive'):
+            flag['arg'] = args
+        if 'arg' in flag and (values.get('no_files') or values.get('exclusive')):
+            flag['files'] = False
+    if subcommands and has_flag:
+        subcommands = False
+    if subcommands and not args:
+        raise ValueError('not a subcommand list')
+    if not has_flag and not args and not values.get('no_files') and not values.get('exclusive'):
+        raise ValueError('no static completion')
+    return commands, values, args, flag if has_flag else None, names, subcommands
+
+
+def convert(text, roots):
+    specs, skipped, entries, declared = {}, [], [], {}
+    ignored = depth = dropped = 0
+    pending = ''
+    for physical in text.splitlines():
+        pending += physical
+        if physical.endswith('\\'):
+            pending = pending[:-1] + ' '
+            continue
+        line, pending = pending, ''
+        first = line.lstrip().split(None, 1)
+        if not first or first[0].startswith('#'):
+            continue
+        if depth or first[0] == 'function':
+            depth += first[0] in ('function', 'if', 'while', 'for', 'switch', 'begin')
+            depth -= first[0] == 'end'
+            ignored += 1
+            continue
+        if first[0] != 'complete':
+            ignored += 1
+            continue
+        try:
+            tokens = shlex.split(line, posix=True, comments=True)
+            if not tokens:
+                continue
+            commands, values, args, flag, names, subcommands = declaration(tokens)
+        except ValueError:
+            skipped.append(line)
+            continue
+        entries.append((line, commands, values, args, flag, names, subcommands))
+        if subcommands:
+            for command in commands:
+                declared.setdefault(command, set()).update(
+                    item[0] if isinstance(item, list) else item for item in args)
+    for line, commands, values, args, flag, names, subcommands in entries:
+        if names and any(not set(names) <= declared.get(command, set()) for command in commands):
+            skipped.append(line)
+            continue
+        dropped += values['dynamic_args']
+        for command in dict.fromkeys(commands):
+            root = roots.setdefault(command, {})
+            specs[command] = root
+            targets = [root]
+            if names:
+                children = root.setdefault('subcommands', {})
+                targets = [children.setdefault(name, {}) for name in names]
+            for target in targets:
+                if subcommands:
+                    children = target.setdefault('subcommands', {})
+                    for item in args:
+                        name = item[0] if isinstance(item, list) else item
+                        child = children.setdefault(name, {})
+                        desc = item[1] if isinstance(item, list) else values.get('desc')
+                        if desc is not None:
+                            child.setdefault('desc', re.sub(' +', ' ', desc))
+                elif flag:
+                    identity = tuple(flag.get(key) for key in ('short', 'long', 'old'))
+                    seen = target.setdefault('_flag_names', set())
+                    if identity not in seen:
+                        seen.add(identity)
+                        target.setdefault('flags', []).append(flag)
+                elif args:
+                    target.setdefault('args', []).extend(args)
+                if not flag and (values.get('no_files') or values.get('exclusive')):
+                    target['files'] = False
+    if pending:
+        if pending.lstrip().split(None, 1)[:1] == ['complete'] and not depth:
+            skipped.append(pending)
+        else:
+            ignored += 1
+    return specs, skipped, ignored, dropped
+
+
+def lua_value(value):
+    if isinstance(value, str):
+        return quote(value)
+    if value is False:
+        return 'false'
+    if not value:
+        return '{}'
+    return '{ ' + ', '.join(lua_value(item) for item in value) + ' }'
+
+
+def render(spec, indent=0):
+    pad = ' ' * indent
+    lines = ['{']
+    for key in ('desc', 'files', 'args'):
+        if key in spec:
+            lines.append(f'{pad}    {key} = {lua_value(spec[key])},')
+    if spec.get('flags'):
+        lines.append(pad + '    flags = {')
+        for flag in sorted(spec['flags'], key=lambda f: (f.get('long', ''), f.get('short', ''), f.get('old', ''))):
+            fields = ', '.join(f'{key} = {lua_value(value)}' for key, value in flag.items())
+            lines.append(pad + '        { ' + fields + ' },')
+        lines.append(pad + '    },')
+    if 'subcommands' in spec:
+        lines.append(pad + '    subcommands = {')
+        for name, child in sorted(spec['subcommands'].items()):
+            lines.append(f'{pad}        [{quote(name)}] = {render(child, indent + 8)},')
+        lines.append(pad + '    },')
+    lines.append(pad + '}')
+    return '\n'.join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('-o', default='~/.config/pumice/completions', type=pathlib.Path)
+    parser.add_argument('paths', nargs='+', type=pathlib.Path)
+    options = parser.parse_args()
+    sources = []
+    for path in options.paths:
+        sources.extend(sorted(path.glob('*.fish')) if path.is_dir() else [path])
+    output = options.o.expanduser()
+    output.mkdir(parents=True, exist_ok=True)
+    roots, origins, comments, counts = {}, {}, {}, {}
+    for source in sorted(dict.fromkeys(sources), key=lambda path: (path.stem, str(path))):
+        specs, skipped, ignored, dropped = convert(source.read_text(encoding='utf-8', errors='replace'), roots)
+        flags = subs = 0
+        for command, spec in specs.items():
+            origins.setdefault(command, []).append(source.name)
+            comments.setdefault(command, []).extend(skipped)
+            total = len(spec.get('flags', [])) + sum(
+                len(child.get('flags', [])) for child in spec.get('subcommands', {}).values())
+            children = len(spec.get('subcommands', {}))
+            previous = counts.get(command, (0, 0))
+            flags += total - previous[0]
+            subs += children - previous[1]
+            counts[command] = total, children
+        print(f'{source.name}: {flags} flags, {subs} subcommands, {len(skipped)} skipped lines, ignored {ignored} non-complete lines, {dropped} flag kept, dynamic args dropped')
+    for command, spec in sorted(roots.items()):
+        names = ', '.join(origins[command])
+        header = f'-- Converted by tools/fish2lua from {names}. Edit freely.\n'
+        skipped = comments[command]
+        for line in skipped[:20]:
+            preview = line.encode('utf-8')[:60].decode('utf-8', errors='ignore')
+            # Keep control characters from ending a Lua comment.
+            preview = ''.join(c if ord(c) >= 32 and ord(c) != 127 else ' ' for c in preview)
+            header += '-- skipped: ' + preview + '\n'
+        if len(skipped) > 20:
+            header += f'-- and {len(skipped) - 20} more\n'
+        (output / (command + '.lua')).write_text(header + 'return ' + render(spec) + '\n', encoding='utf-8')
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except OSError as error:
+        print(f'fish2lua: {error}', file=sys.stderr)
+        sys.exit(1)

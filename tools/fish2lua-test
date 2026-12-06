@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+import pathlib
+import subprocess
+import tempfile
+import unittest
+
+TOOL = pathlib.Path(__file__).with_name('fish2lua')
+HEADER = '-- Converted by tools/fish2lua from sample.fish. Edit freely.\n'
+
+
+class Conversion(unittest.TestCase):
+    def test_rows(self):
+        rows = [
+            ('complete -c cmd -s h -l help -o help -d "Show help"',
+             '    flags = {\n        { short = "h", old = "help", long = "help", desc = "Show help" },\n    },\n'),
+            ('complete --command cmd --short-option a --long-option all --old-option all --description All',
+             '    flags = {\n        { short = "a", old = "all", long = "all", desc = "All" },\n    },\n'),
+            ('complete -c cmd -s r --require-parameter',
+             '    flags = {\n        { short = "r", arg = {} },\n    },\n'),
+            ('complete -c cmd -s x -x -a "one two"',
+             '    flags = {\n        { short = "x", arg = { "one", "two" }, files = false },\n    },\n'),
+            ('complete -c cmd --no-files', '    files = false,\n'),
+            ('# ignored comment\n\ncomplete -c cmd -f # trailing comment', '    files = false,\n'),
+            ("complete -c cmd -a 'one two\\tdesc'",
+             '    args = { "one", { "two", "desc" } },\n'),
+            ("complete -c cmd -n '__fish_use_subcommand' -a add -d Add",
+             '    subcommands = {\n        ["add"] = {\n            desc = "Add",\n        },\n    },\n'),
+            ("complete -c cmd -n 'not __fish_seen_subcommand_from add' -a add",
+             '    subcommands = {\n        ["add"] = {\n        },\n    },\n'),
+            ("complete -c cmd -n '__fish_seen_subcommand_from a b' -s f\ncomplete -c cmd -n '__fish_use_subcommand' -a 'a b'",
+             '    subcommands = {\n        ["a"] = {\n            flags = {\n                { short = "f" },\n            },\n        },\n        ["b"] = {\n            flags = {\n                { short = "f" },\n            },\n        },\n    },\n'),
+            ('complete -c cmd -s a \\\n -d Joined',
+             '    flags = {\n        { short = "a", desc = "Joined" },\n    },\n'),
+            ('complete -c cmd -a "$(bad)"', None),
+            ('complete -c cmd -n unknown -s a', None),
+            ('complete -c cmd -w other', None),
+            ('complete -c cmd -d "bad quote', None),
+            ('set x value', None),
+            ("complete -c cmd -n '__fish_seen_subcommand_from undeclared' -s b", None),
+            ("complete -c cmd -n '__fish_seen_subcommand_from a; and helper' -s b", None),
+            ("complete -c cmd -n '__fish_seen_subcommand_from a and helper' -s b", None),
+            ('function helper\nset x value\ncomplete -c hidden -s b\nend\ncomplete -c cmd -f', '    files = false,\n'),
+            ('complete -c ../outside -s a', None),
+            ('complete -c cmd -n "__fish_use_subcommand; bad" -a a', None),
+            ('complete -c cmd -s a -r -a "one two"',
+             '    flags = {\n        { short = "a", arg = { "one", "two" } },\n    },\n'),
+            ('complete -c cmd -s a -f',
+             '    flags = {\n        { short = "a" },\n    },\n'),
+            ('complete -c cmd -s a -d \'quote" and \\ slash\'',
+             '    flags = {\n        { short = "a", desc = "quote\\" and \\\\ slash" },\n    },\n'),
+            ('complete -c cmd -s a -d "tab\tand\x01control"',
+             '    flags = {\n        { short = "a", desc = "tab\\009and\\001control" },\n    },\n'),
+            ('complete -c cmd -s f -l file -d First\ncomplete -c cmd -s f -l file -d Second',
+             '    flags = {\n        { short = "f", long = "file", desc = "First" },\n    },\n'),
+            ('complete -c cmd -s a -d "Delay  setting   times"',
+             '    flags = {\n        { short = "a", desc = "Delay setting times" },\n    },\n'),
+            ("complete -c cmd -n '__fish_git_needs_command' -a add -d Add\ncomplete -c cmd -n '__fish_git_using_command add' -s f",
+             '    subcommands = {\n        ["add"] = {\n            desc = "Add",\n            flags = {\n                { short = "f" },\n            },\n        },\n    },\n'),
+            ("complete -c cmd -l backup-dir -xa '(__fish_complete_directories)'",
+             '    flags = {\n        { long = "backup-dir", arg = {}, files = false },\n    },\n'),
+            ("complete -c cmd -l mode -a '$modes'", '    flags = {\n        { long = "mode" },\n    },\n'),
+            ('complete -c cmd -s a -rf',
+             '    flags = {\n        { short = "a", arg = {}, files = false },\n    },\n'),
+            ('complete -c cmd -s a -fa "one two"',
+             '    flags = {\n        { short = "a", arg = { "one", "two" }, files = false },\n    },\n'),
+            ('complete -c cmd -xs X',
+             '    flags = {\n        { short = "X", arg = {}, files = false },\n    },\n'),
+            ('complete -c cmd -xsX',
+             '    flags = {\n        { short = "X", arg = {}, files = false },\n    },\n'),
+            ('complete -c cmd -s a -faone',
+             '    flags = {\n        { short = "a", arg = { "one" }, files = false },\n    },\n'),
+            ("complete -c cmd -s a -n '__fish_contains_opt -s q'",
+             '    flags = {\n        { short = "a" },\n    },\n'),
+            ("complete -c cmd -s a -n 'not __fish_contains_opt -s q'",
+             '    flags = {\n        { short = "a" },\n    },\n'),
+            ('complete -c cmd -s a -n __fish_is_first_arg',
+             '    flags = {\n        { short = "a" },\n    },\n'),
+            ('complete -c cmd -s a -n __fish_no_arguments',
+             '    flags = {\n        { short = "a" },\n    },\n'),
+            ("complete -c cmd -a a -n '__fish_contains_opt -s q'", None),
+            ("complete -c cmd -s a -n '__fish_contains_opt -s q; and __fish_no_arguments'", None),
+            ('complete cmd -s a', '    flags = {\n        { short = "a" },\n    },\n'),
+            ('complete -c cmd -s z\ncomplete -c cmd -l alpha\ncomplete -c cmd -l beta',
+             '    flags = {\n        { short = "z" },\n        { long = "alpha" },\n        { long = "beta" },\n    },\n'),
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            source = root / 'sample.fish'
+            for number, (fish, body) in enumerate(rows):
+                with self.subTest(fish=fish):
+                    out = root / str(number)
+                    source.write_text(fish + '\n')
+                    result = subprocess.run([str(TOOL), '-o', str(out), str(source)],
+                                            capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    files = list(out.glob('*.lua'))
+                    self.assertEqual(len(files), int(body is not None))
+                    if body is not None:
+                        self.assertEqual(files[0].read_text(), HEADER + 'return {\n' + body + '}\n')
+            source.write_text('complete -c bad -d "\ncomplete -c first -c second -s z\n')
+            out = root / 'multiple'
+            subprocess.run([str(TOOL), '-o', str(out), str(source)], check=True, capture_output=True)
+            self.assertEqual(sorted(p.name for p in out.iterdir()), ['first.lua', 'second.lua'])
+            self.assertEqual((out / 'first.lua').read_text(), (out / 'second.lua').read_text())
+            self.assertIn('-- skipped: complete -c bad -d \"\n', (out / 'first.lua').read_text())
+            source.write_text(('complete -c cmd -w ' + 'é' * 40 + '\n') * 23 + 'complete -c cmd -f\n')
+            out = root / 'limited'
+            subprocess.run([str(TOOL), '-o', str(out), str(root)], check=True, capture_output=True)
+            converted = (out / 'cmd.lua').read_text()
+            comments = [line for line in converted.splitlines() if line.startswith('-- skipped: ')]
+            self.assertEqual(len(comments), 20)
+            self.assertTrue(all(len(line.removeprefix('-- skipped: ').encode()) <= 60 for line in comments))
+            self.assertIn('-- and 3 more\n', converted)
+            scenarios = [
+                ("complete -c cmd -s a -xa '(__fish_complete_directories)'\n",
+                 None, '1 flag kept, dynamic args dropped',
+                 '    flags = {\n        { short = "a", arg = {}, files = false },\n    },\n'),
+                ('function helper\nset x value\nend\ncomplete -c cmd -f\n',
+                 None, 'ignored 3 non-complete lines', '    files = false,\n'),
+                ('complete -c cmd -s a\n', 'complete -c cmd -s a -d Later\ncomplete -c cmd -s b\n',
+                 '0 skipped lines', '    flags = {\n        { short = "a" },\n        { short = "b" },\n    },\n'),
+            ]
+            for number, (fish, second, summary, body) in enumerate(scenarios):
+                with self.subTest(scenario=number):
+                    source.write_text(fish)
+                    inputs = [str(source)]
+                    if second is not None:
+                        other = root / 'second.fish'
+                        other.write_text(second)
+                        inputs.insert(0, str(other))
+                    out = root / ('scenario' + str(number))
+                    result = subprocess.run([str(TOOL), '-o', str(out), *inputs],
+                                            check=True, capture_output=True, text=True)
+                    self.assertIn(summary, result.stdout)
+                    header = HEADER if second is None else HEADER.replace('sample.fish', 'sample.fish, second.fish')
+                    self.assertEqual((out / 'cmd.lua').read_text(), header + 'return {\n' + body + '}\n')
+
+
+
+if __name__ == '__main__':
+    unittest.main()
