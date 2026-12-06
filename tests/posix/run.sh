@@ -149,7 +149,10 @@ run_smoosh() {
     # A case that depends on free process IDs (kill -s 0 $(($$+5))) can fail when the pool runs; the
     # failures run once more, one at a time.
     for name in $(sed -n 's/^fail //p' "$work/smoosh.res"); do
-        if smoosh_one "$psh" "$name"; then echo "ok $name" >>"$work/smoosh.res"; fi
+        if smoosh_one "$psh" "$name"; then
+            echo "ok $name" >>"$work/smoosh.res"
+            echo "flaky: smoosh $name" >&2
+        fi
     done
     spass=0 stotal=0 rpass=0 rtotal=0 r2pass=0 r2total=0
     for src in "$PUMICE_SMOOSH_TESTS"/shell/*.test; do
