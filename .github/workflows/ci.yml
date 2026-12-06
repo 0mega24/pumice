@@ -94,6 +94,10 @@ jobs:
         run: test -b /dev/loop0 || sudo mknod /dev/loop0 b 7 0
       - if: needs.changes.outputs.code == 'true'
         run: nix develop --no-update-lock-file -c make check BASE="$BASE" MUTANTS_JOBS=6
+      # The dev shell's sccache is older than the action's. The action's post step fails on that server,
+      # so stop it here with the shell's own client, which also prints the hit rate.
+      - if: always() && needs.changes.outputs.code == 'true'
+        run: nix develop --no-update-lock-file -c sh -c 'sccache --show-stats; sccache --stop-server'
       - if: needs.changes.outputs.code != 'true'
         run: nix develop --no-update-lock-file -c make quick
 
