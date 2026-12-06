@@ -106,8 +106,10 @@ const EMACS: &[(&[u8], Action)] = &[
     (b"\x1bOC", ForwardChar),
     (b"\x1bb", BackwardWord),
     (b"\x1b[1;5D", BackwardWord),
+    (b"\x1bOd", BackwardWord), // rxvt
     (b"\x1bf", ForwardWord),
     (b"\x1b[1;5C", ForwardWord),
+    (b"\x1bOc", ForwardWord), // rxvt
     (b"\x01", BeginningOfLine),
     (b"\x1b[H", BeginningOfLine),
     (b"\x1bOH", BeginningOfLine),

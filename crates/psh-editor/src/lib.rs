@@ -116,7 +116,8 @@ pub struct Prompt {
 }
 
 /// What one call of `read` holds: the older commands, the keys, the shell, whether the terminal
-/// takes colors (not `dumb`), and whether it has the kitty keyboard protocol.
+/// takes colors and the suggestion (not `dumb`, no `NO_COLOR`), and whether it has the kitty
+/// keyboard protocol.
 struct Session<'a> {
     history: &'a [String],
     keymap: Keymap,
@@ -213,6 +214,8 @@ impl Editor {
         }
         let Self { kill, vi, typed, kitty, .. } = self;
         let kitty = kitty.get_or_insert(false);
+        let no_color = std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty());
+        let styled = styled && !no_color;
         let mut session = Session { history, keymap, host, styled, kitty, typed };
         let (mut line, mut cursor) = (String::new(), 0);
         loop {
@@ -868,8 +871,17 @@ fn query_kitty() -> io::Result<(bool, Vec<Key>)> {
     screen::write_err(b"\x1b[?u\x1b[c")?;
     let deadline = Instant::now() + Duration::from_millis(ESC_WAIT.into());
     let (mut kitty, mut typed) = (false, Vec::new());
-    while Instant::now() < deadline && poll_stdin(wait_ms(Some(deadline)))? {
-        let key = read_key(Some(deadline))?;
+    while Instant::now() < deadline {
+        // A resize in the wait is not an end of the shell: the first prompt draws at the new size.
+        let key = match poll_stdin(wait_ms(Some(deadline))) {
+            Ok(true) => read_key(Some(deadline)),
+            Ok(false) => break,
+            Err(err) => Err(err),
+        };
+        let key = match key {
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
+            key => key?,
+        };
         match answer(&key) {
             Some(b'c') => break,
             Some(b'u') => kitty = true,
