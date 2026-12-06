@@ -17,26 +17,23 @@ fn push_gives_each_byte_its_origin() {
 }
 
 #[test]
-fn literal_text_is_not_a_quoted_part() {
-    let mut field = Field::default();
-    field.push(b"a", Origin::Literal);
-    assert!(!field.has_quoted_part(), "literal text only");
-}
-
-#[test]
-fn quoted_text_is_a_quoted_part() {
-    let mut field = Field::default();
-    field.push(b"a", Origin::Literal);
-    field.push(b"b", Origin::Quoted);
-    assert!(field.has_quoted_part(), "quoted byte");
-}
-
-#[test]
-fn empty_quotes_are_a_quoted_part() {
-    let mut field = Field::default();
-    field.mark_quoted();
-    assert!(field.has_quoted_part(), "\"\" counts as a quoted part");
-    assert!(field.into_bytes().is_empty(), "and gives no byte");
+fn has_quoted_part() {
+    // The parts, whether `""` marks the field, the answer.
+    type Parts = &'static [(&'static str, Origin)];
+    let rows: [(Parts, bool, bool); 3] = [
+        (&[("a", Origin::Literal)], false, false),
+        (&[("a", Origin::Literal), ("b", Origin::Quoted)], false, true),
+        (&[], true, true),
+    ];
+    for (parts, marked, want) in rows {
+        let mut field = field(parts);
+        if marked {
+            field.mark_quoted();
+        }
+        assert_eq!(field.has_quoted_part(), want, "{parts:?}, marked: {marked}");
+        let text: String = parts.iter().map(|part| part.0).collect();
+        assert_eq!(field.into_bytes(), text.as_bytes(), "\"\" gives no byte");
+    }
 }
 
 #[test]

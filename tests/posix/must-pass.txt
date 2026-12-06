@@ -416,6 +416,7 @@ ulimit/errors
 ulimit/letters
 ulimit/set-get
 umask/errors
+umask/new-file
 umask/octal
 umask/symbolic
 umask/symbolic2
