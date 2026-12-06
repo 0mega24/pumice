@@ -7,9 +7,8 @@
 mod common;
 
 use common::{PSH, Row, TempDir, check_rows, run_in, run_limited, run_with, stderr, stdout};
-use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Command;
 
 fn run(script: &str) -> std::process::Output {
     run_in(&TempDir::new(), &[], script)
@@ -181,20 +180,7 @@ fn exec_of_a_script_without_shebang_ends_an_interactive_shell() {
 
 #[test]
 fn a_background_list_reads_dev_null() {
-    common::adopt_orphans();
-    let mut child = Command::new(PSH)
-        .env("HOME", "/nonexistent")
-        .args(["-c", "cat &"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .expect("psh must start");
-    let written = child.stdin.take().expect("stdin").write_all(b"x");
-    // psh can exit before anyone reads the input.
-    if let Err(err) = written {
-        assert_eq!(err.kind(), std::io::ErrorKind::BrokenPipe, "write to psh: {err}");
-    }
-    let out = child.wait_with_output().expect("wait");
+    let out = common::psh_stdin(&["-c", "cat &"], b"x");
     assert_eq!(stdout(&out), "", "background cat does not read psh input");
 }
 

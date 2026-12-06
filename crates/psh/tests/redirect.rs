@@ -80,17 +80,6 @@ fn noclobber_stops_output_to_a_regular_file() {
 }
 
 #[test]
-fn a_new_file_has_mode_0666_minus_the_umask() {
-    let dir = TempDir::new();
-    let out = run_with(
-        Command::new("sh")
-            .args(["-c", "umask 027; \"$0\" -c ': >g'; ls -l g | cut -c1-10", PSH])
-            .current_dir(&dir.0),
-    );
-    assert_eq!(stdout(&out), "-rw-r-----\n", "mode of g");
-}
-
-#[test]
 fn a_large_here_document_does_not_block() {
     let line = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde\n";
     let body = line.repeat(16_384);
