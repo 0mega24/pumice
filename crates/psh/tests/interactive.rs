@@ -718,6 +718,10 @@ const LUA_ROWS: &[Row] = &[
         ],
         1,
     ),
+];
+
+/// The rows of `psh.bind` and `psh.hook`, as in `LUA_ROWS`.
+const BIND_HOOK_ROWS: &[Row] = &[
     // `psh.bind`: an action name, a function that changes the line, one that runs a program (the
     // prompt comes back), a function key; a bad key, action or event is an error with its place.
     (
@@ -844,6 +848,10 @@ const LUA_ROWS: &[Row] = &[
         ],
         0,
     ),
+];
+
+/// The rows of `psh.history`, the history options, `psh.command` and `psh.abbr`, as in `LUA_ROWS`.
+const HISTORY_COMMAND_ROWS: &[Row] = &[
     // `psh.history`.
     (
         "",
@@ -1266,6 +1274,10 @@ const COMPLETION_ROWS: &[Row] = &[
         ],
         0,
     ),
+];
+
+/// The rows of the arguments of a spec and of the words and quotes of a match, as in `COMPLETION_ROWS`.
+const COMPLETION_WORD_ROWS: &[Row] = &[
     // Tab after Enter took a folder lists what is in it; `cd` has folders only.
     (
         "psh.run('mkdir da db sub; >da/ff; >da/gg; >sua')",
@@ -1454,6 +1466,11 @@ const COMPLETION_ROWS: &[Row] = &[
         ],
         0,
     ),
+];
+
+/// The rows of errors and Ctrl-C in functions, `complete` of bash and the specs that ship in psh, as
+/// in `COMPLETION_ROWS`.
+const COMPLETION_FUNCTION_ROWS: &[Row] = &[
     // An error shows below the line with its place. `$?` stays, and `os.exit` ends the shell.
     (
         "psh.complete('x')",
@@ -1645,8 +1662,32 @@ fn lua_rows() {
 }
 
 #[test]
+fn bind_hook_rows() {
+    for &row in BIND_HOOK_ROWS {
+        run_lua_row(row, &[], TOOLS);
+    }
+}
+
+#[test]
+fn history_command_rows() {
+    for &row in HISTORY_COMMAND_ROWS {
+        run_lua_row(row, &[], TOOLS);
+    }
+}
+
+#[test]
 fn completion_rows() {
     run_lua_rows(COMPLETION_ROWS);
+}
+
+#[test]
+fn completion_word_rows() {
+    run_lua_rows(COMPLETION_WORD_ROWS);
+}
+
+#[test]
+fn completion_function_rows() {
+    run_lua_rows(COMPLETION_FUNCTION_ROWS);
 }
 
 /// The branches of a scratch repository. The sandbox of the nix build has no git.
@@ -2354,6 +2395,16 @@ fn plugin_git_rows() {
     run_lua_rows(PLUGIN_GIT_ROWS);
 }
 
+/// As `plugin_git_rows`.
+#[test]
+fn plugin_git_update_rows() {
+    if Command::new("git").arg("--version").output().is_err() {
+        eprintln!("skipped: no git");
+        return;
+    }
+    run_lua_rows(PLUGIN_GIT_UPDATE_ROWS);
+}
+
 /// `config.lua` makes the repository `up` (`$U`) of the plugin `d`, with the tag `v1` before the last
 /// commit.
 macro_rules! repository {
@@ -2411,6 +2462,10 @@ const PLUGIN_GIT_ROWS: &[Row] = &[
         ],
         0,
     ),
+];
+
+/// The rows of a bad clone, filter, lock file or new version, and the load after an update.
+const PLUGIN_GIT_UPDATE_ROWS: &[Row] = &[
     // A filter of the user's git does not run on the files of a clone, nor a helper of `ext::`.
     (
         repository!(
@@ -2797,6 +2852,10 @@ const INTEGRATION_ROWS: &[(&str, &[(&str, &str)])] = &[
             ("echo \"[$FOO]\"; env | grep -c ^FOO=; :\r", "\r\n[]\r\n0\r\n"),
         ],
     ),
+];
+
+/// The rows of carapace, ghostty, command-not-found and the rules of all integrations.
+const INTEGRATION_TOOL_ROWS: &[(&str, &[(&str, &str)])] = &[
     // carapace: a command with no spec gets its matches and their descriptions from it, one run for
     // each Tab; a command with a spec does not ask it; with no match the file fallback stays.
     (
@@ -2889,7 +2948,16 @@ const INTEGRATION_ROWS: &[(&str, &[(&str, &str)])] = &[
 
 #[test]
 fn integration_rows() {
-    for &(config, steps) in INTEGRATION_ROWS {
+    run_integration_rows(INTEGRATION_ROWS);
+}
+
+#[test]
+fn integration_tool_rows() {
+    run_integration_rows(INTEGRATION_TOOL_ROWS);
+}
+
+fn run_integration_rows(rows: &[(&str, &[(&str, &str)])]) {
+    for &(config, steps) in rows {
         eprintln!("row: {config:?}");
         let dir = integration_dir(config);
         let mut pty = spawn_pty_on(&dir, &tools_path(&dir, TOOLS));
