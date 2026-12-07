@@ -49,12 +49,14 @@ clean: ## Remove build output
 # Packages ship the static build with the data feature. Upload stays by hand. A fixed mtime and
 # gzip -n make the tarballs reproducible, so the AUR sums match a rebuild of the same commit.
 VERSION = $(shell sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+# The own POSIX suite runs on the static binary of the host's architecture: CI tests only the glibc build.
 release: ## Tarballs, deb, rpm and SHA256SUMS of the static builds in dist/
 	rm -rf dist
 	mkdir dist
 	for a in x86_64:amd64 aarch64:arm64; do \
 		arch=$${a%:*}; deb=$${a#*:}; \
 		out=$$(nix build --no-update-lock-file --no-link --print-out-paths .#psh-static-$$arch-full); \
+		if [ $$arch = $$(uname -m) ]; then PSH_POSIX_SUITES=own $(MAKE) posix PSH=$$out/bin/psh || exit 1; fi; \
 		top=pumice-$(VERSION)-$$arch; \
 		mkdir -p dist/tmp/$$top; \
 		cp $$out/bin/psh $$out/share/man/man1/psh.1.gz LICENSE-MIT LICENSE-APACHE README.md dist/tmp/$$top/; \
