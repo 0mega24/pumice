@@ -109,6 +109,17 @@ is private, the current folder cannot be under `/tmp`.
 `required` means what it says: if the kernel has no Landlock, the shell refuses to start. `best-effort` starts
 with whatever the kernel gives, which is a decision for you.
 
+### UNIX sockets and signals
+
+With Landlock on, a permitted program cannot signal a process outside the profile, or connect to an abstract socket outside
+it (Linux 6.12 or later). On a kernel before 7.1 the `default` filter of `seccomp` also refuses `socket(AF_UNIX)`: otherwise a
+program could connect to any socket file of the user, such as the control socket of another `psh`, ssh-agent or the D-Bus
+session bus. A stream or seqpacket `socketpair` still works; a datagram pair does not.
+
+This breaks a program that makes a UNIX socket of its own: `syslog(3)`, journald, X11 and Wayland, ssh-agent, gpg-agent,
+D-Bus and the docker CLI. The way out is Linux 7.1 or later, which checks the socket by path (list it in `paths.write`), or
+`seccomp = "off"`, which gives up the protection. See `spec/decisions/0056`.
+
 ## NixOS
 
 The NixOS module writes each profile as a root-owned file in `/etc/pumice/restricted.d`. An option in
