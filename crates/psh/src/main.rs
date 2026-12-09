@@ -60,6 +60,7 @@ Options:
   --init-config         write a starter config.lua and ~/.pshrc, keep files that exist
   --json-errors         write errors to standard error as JSON lines
   --agent               agent mode: no startup files, strict, JSON errors
+  --repl                with --agent, run each line of standard input and show its status
   --trace FILE          append one JSON line for each command to FILE
   --trace-fd N          write the trace lines to descriptor N
   --timeout SECONDS     end the whole run after SECONDS (status 124)
@@ -115,6 +116,9 @@ struct Invocation<'a> {
     /// `--agent`: the shell is never interactive.
     agent: bool,
 
+    /// `--repl`: with `--agent`, the lines of standard input run in one shell, each with its status.
+    repl: bool,
+
     /// `--clean-env`: the shell gets only a few variables of its environment.
     clean_env: bool,
 
@@ -159,11 +163,32 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     // With no `-i`, a shell that reads commands from a terminal and writes errors to a terminal
     // is interactive (XCU 3 `sh`).
     let reads_stdin = !inv.command && (inv.stdin || inv.operands.is_empty());
-    if inv.agent && (inv.interactive == Some(true) || reads_stdin && sys::is_tty(0)) {
-        return usage(format_args!("--agent: can not be interactive"));
+    if inv.repl {
+        let why = if !inv.agent {
+            "needs --agent"
+        } else if exec::RUN_END.get().is_some() {
+            "can not use --timeout"
+        } else if !reads_stdin || inv.stdin {
+            "takes no script, -c or -s"
+        } else {
+            ""
+        };
+        if !why.is_empty() {
+            return usage(format_args!("--repl: {why}"));
+        }
+        sh.options.repl = true;
     }
-    sh.options.interactive =
-        inv.interactive.unwrap_or_else(|| reads_stdin && sys::is_tty(0) && sys::is_tty(2));
+    if inv.agent && (inv.interactive == Some(true) || reads_stdin && sys::is_tty(0) && !inv.repl) {
+        let why = if inv.interactive == Some(true) || inv.stdin {
+            "can not be interactive"
+        } else {
+            "needs a script, -c, -s or --repl"
+        };
+        return usage(format_args!("--agent: {why}"));
+    }
+    sh.options.interactive = inv
+        .interactive
+        .unwrap_or_else(|| reads_stdin && !inv.repl && sys::is_tty(0) && sys::is_tty(2));
     // Before `--clean-env` drops variables that the rules of a profile read.
     let ssh = match policy::enter(shell_name, &inv, &mut sh.options, reads_stdin) {
         Ok(ssh) => ssh,
@@ -364,6 +389,7 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
                 let on = &mut sh.options;
                 (on.pure, on.errexit, on.nounset, on.pipefail) = (true, true, true, true);
             }
+            "--repl" => inv.repl = true,
             "--trace" | "--trace-fd" => {
                 index += 1;
                 inv.traces.push((text, args.get(index)));

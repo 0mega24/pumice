@@ -122,6 +122,23 @@ Agent mode (see
 .BR DESCRIPTION ).
 Refused when the shell is interactive.
 .TP
+.B \-\-repl
+With
+.BR \-\-agent ,
+read standard input one line at a time and run each complete input in one shell, as
+.B \-c
+would, to try what an agent sees.
+After each input the shell writes
+.B [status N]
+to standard error.
+A failure that ends an agent run ends only that input.
+Programs read
+.BR /dev/null .
+A terminal gets the prompt
+.BR "agent> " .
+Refused with
+.BR \-\-timeout .
+.TP
 .BI \-\-trace " FILE"
 Append one JSON line for each command to
 .IR FILE .

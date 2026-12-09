@@ -194,7 +194,11 @@ pub(crate) type Text = Result<Prompt, Vec<u8>>;
 /// was set last.
 pub(crate) fn next(sh: &mut Shell, more: bool) -> Result<Text, Flow> {
     if !sh.options.interactive {
-        return Ok(Err(Vec::new()));
+        return Ok(Err(if sh.options.repl {
+            crate::script::repl_prompt(more)
+        } else {
+            Vec::new()
+        }));
     }
     if more {
         return Ok(Err(expand_var(sh, b"PS2")));

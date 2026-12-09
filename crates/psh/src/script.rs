@@ -4,9 +4,11 @@ use std::borrow::Cow;
 use std::ffi::OsStr;
 use std::fmt::Write as _;
 use std::io::{self, Write};
+use std::os::fd::{AsFd, AsRawFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::OnceLock;
 use std::time::Instant;
 
 use psh_editor::{Editor, Input, Keymap};
@@ -20,6 +22,7 @@ use crate::ipc;
 use crate::lua;
 use crate::policy;
 use crate::prompt;
+use crate::redir;
 use crate::shell::{Exec, Flow, Shell, child_status, json_error, position, report, report_line};
 use crate::sys::{self, Disposition};
 
@@ -107,6 +110,12 @@ pub(crate) fn run_file(sh: &mut Shell, path: &Path) -> u8 {
 /// when standard input is a terminal, and goes on after an error (XCU 2.8.1). Gives the exit
 /// status of the shell: at the end of input, the status of the last command.
 pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
+    if sh.options.repl
+        && let Err(err) = hold_input()
+    {
+        report_line(0, format_args!("standard input: {}", sys::error_text(&err)));
+        return 2;
+    }
     let interactive = sh.options.interactive;
     let mut editor = (interactive && sys::is_tty(0)).then(Editor::default);
     let mut result = Ok(0);
@@ -135,6 +144,27 @@ pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
         if result.is_ok() && !jobs::warn_stopped(sh) {
             return leave(sh, Ok(sh.status));
         }
+    }
+}
+
+/// The standard input of `--repl`, moved up: the shell reads its lines here, and its programs get
+/// `/dev/null` on descriptor 0, so they do not take the next lines.
+static REPL_INPUT: OnceLock<OwnedFd> = OnceLock::new();
+
+fn hold_input() -> io::Result<()> {
+    let input = redir::copy_above(0, &[])?;
+    sys::move_fd(sys::open_file(b"/dev/null", sys::Open::Read)?, 0)?;
+    drop(REPL_INPUT.set(input));
+    Ok(())
+}
+
+/// The prompt of `--repl`, for a terminal only.
+pub(crate) fn repl_prompt(more: bool) -> Vec<u8> {
+    let tty = REPL_INPUT.get().is_some_and(|fd| sys::is_tty(fd.as_raw_fd()));
+    match (tty, more) {
+        (false, _) => Vec::new(),
+        (true, false) => b"agent> ".to_vec(),
+        (true, true) => b"...> ".to_vec(),
     }
 }
 
@@ -312,6 +342,8 @@ fn run_loop(
 ) -> Exec {
     // The loop of the prompt, not the one of a script, of `eval` or of a sourced file.
     let top = !eof && sh.options.interactive;
+    // The loop that reads the inputs of `--repl`, not `eval`, a trap, a dot file or `-c`.
+    let repl = sh.options.repl && !eof;
     let mut offset = 0;
     let mut shown = 0;
     let mut status = 0;
@@ -337,6 +369,14 @@ fn run_loop(
                 let named = format_args!("{file}{message}");
                 if !json_error("parse", position(src, err.offset), "", 2, named) {
                     drop(writeln!(io::stderr(), "psh: {file}line {}: {message}", err.line));
+                }
+                if repl {
+                    // Only this input ends; the lines after it are new inputs.
+                    show_status(true, 2);
+                    src.to_mut().clear();
+                    (offset, shown, status, sh.status) = (0, 0, 2, 2);
+                    done.clear();
+                    continue;
                 }
                 return Err(Flow::Fatal(2));
             }
@@ -371,7 +411,7 @@ fn run_loop(
                         sh.history.add(code, took);
                     }
                     mark(marks, &format!("\x1b]133;D;{code}\x07"));
-                    let go_on = script && sh.options.interactive;
+                    let go_on = script && sh.options.interactive || repl;
                     status = match result {
                         Err(Flow::Discard) => {
                             sh.status = 1;
@@ -381,8 +421,14 @@ fn run_loop(
                             sh.status = failed;
                             failed
                         }
+                        // Errexit ends the input; the `exit` builtin ends the session.
+                        Err(Flow::Exit(failed)) if repl && sh.errexited.replace(false) => {
+                            sh.status = failed;
+                            failed
+                        }
                         result => result?,
                     };
+                    show_status(repl, status);
                 }
                 offset = next.end;
                 done.clear();
@@ -545,8 +591,10 @@ fn show_lines(sh: &Shell, src: &str, shown: &mut usize, end: usize) {
 fn read_line(src: &mut String) -> Result<usize, String> {
     let mut line = Vec::new();
     let mut byte = [0_u8; 1];
+    let stdin = io::stdin();
+    let input = REPL_INPUT.get().map_or_else(|| stdin.as_fd(), AsFd::as_fd);
     loop {
-        match sys::read_fd(io::stdin(), &mut byte) {
+        match sys::read_fd(input, &mut byte) {
             Ok(0) => break,
             Ok(_) => {
                 line.extend_from_slice(&byte);
@@ -561,4 +609,12 @@ fn read_line(src: &mut String) -> Result<usize, String> {
         .map_err(|_| "standard input: the script is not valid UTF-8".to_owned())?;
     src.push_str(&text);
     Ok(text.len())
+}
+
+/// The line that `--repl` writes after each input.
+fn show_status(repl: bool, status: u8) {
+    // A line that can not be written has nowhere else to go.
+    if repl {
+        drop(writeln!(io::stderr(), "[status {status}]"));
+    }
 }

@@ -166,6 +166,9 @@ pub(crate) struct Shell {
     /// not exit there (XCU 2.8.1). A subshell and a function call keep it.
     pub(crate) errexit_ignored: bool,
 
+    /// `--repl`: the last `Flow::Exit` came from errexit, which ends one input, not the session.
+    pub(crate) errexited: std::cell::Cell<bool>,
+
     /// The commands of an interactive shell, and the file that holds them.
     pub(crate) history: History,
 
@@ -809,6 +812,7 @@ pub(crate) struct Options {
     pub(crate) pushdtohome: bool,     // PUSHD_TO_HOME of zsh: `pushd` alone goes to `HOME`
     pub(crate) login: bool,           // argv[0] starts with `-`: reads `~/.profile`
     pub(crate) pure: bool,            // --pure: reads no startup file
+    pub(crate) repl: bool,            // --repl: `[status N]` after each input
     pub(crate) posix: bool,           // --posix, `-o posix`, argv0 `sh`: no L2, L3 or `|>`
     pub(crate) nullglob: bool,        // shopt: a pattern with no match expands to nothing
     pub(crate) dotglob: bool,         // shopt: patterns also match names that start with `.`
