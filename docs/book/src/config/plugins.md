@@ -107,6 +107,15 @@ fix, and the shell starts anyway:
 psh: plugin repo is not installed: plugin add github.com/owner/repo v1.2
 ```
 
+A clone that is at another commit than its lock entry does not load either, and the line names the fix:
+
+```console
+psh: plugin repo is at 1a2b3c4, the lock says 5d6e7f8: plugin update repo, or git -C DIR checkout 5d6e7f8
+```
+
+The check reads only the commit, so a changed file in the clone is not found: the pin gives a repeatable setup, not
+a security wall, because whoever can write the clone can also write `config.lua`.
+
 This run used a local repository, so it needs no network:
 
 ```console

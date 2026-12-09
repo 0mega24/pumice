@@ -102,12 +102,27 @@ pub(crate) fn find(sh: &Shell, source: &str, tag: &str) -> Result<(PathBuf, Mani
         let url = url(source);
         let folder = folder(sh)?;
         let entry = lock(sh)?.into_iter().find(|(_, entry)| entry.0 == url);
-        entry.map(|(name, _)| folder.join(name)).filter(|dir| dir.is_dir()).ok_or_else(|| {
-            let last = source.trim_end_matches('/').rsplit(['/', ':']).next().unwrap_or(source);
-            let name = last.trim_end_matches(".git");
-            let hint = format!("plugin add {source} {tag}");
-            format!("plugin {name} is not installed: {}", hint.trim_end())
-        })?
+        let (name, (_, commit, _)) =
+            entry.filter(|(name, _)| folder.join(name).is_dir()).ok_or_else(|| {
+                let last = source.trim_end_matches('/').rsplit(['/', ':']).next().unwrap_or(source);
+                let name = last.trim_end_matches(".git");
+                let hint = format!("plugin add {source} {tag}");
+                format!("plugin {name} is not installed: {}", hint.trim_end())
+            })?;
+        let dir = folder.join(&name);
+        // `checkout` leaves the clone detached, so HEAD holds the sha; reading it costs no git process.
+        let head = fs::read_to_string(dir.join(".git/HEAD")).unwrap_or_default();
+        let head = head.trim_end();
+        // The home-manager module copies a Nix source with no `.git`; that source is the version.
+        if commit != "nix" && head != commit {
+            let short = |sha: &str| sha.get(..7).unwrap_or(sha).to_owned();
+            let is_sha = !head.is_empty() && head.bytes().all(|b| b.is_ascii_hexdigit());
+            let at = if is_sha { short(head) } else { "another commit".to_owned() };
+            let want = short(&commit);
+            let fix = format!("plugin update {name}, or git -C {} checkout {want}", dir.display());
+            return Err(format!("plugin {name} is at {at}, the lock says {want}: {fix}"));
+        }
+        dir
     };
     let manifest = read(&dir).map_err(|message| format!("plugin {source}: {message}"))?;
     Ok((dir, manifest))
