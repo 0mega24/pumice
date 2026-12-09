@@ -1274,6 +1274,28 @@ const COMPLETION_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // The package specs: pacman with its operations, paru through `wraps`, apt and flatpak. The fake
+    // programs print fixed lists; the specs ask them only for the local database.
+    (
+        "psh.run([[mkdir bin; cat >bin/pacman <<'EOF'\n#!/bin/sh\ncase $1 in\n\
+         -Sl) printf 'core bash 5.2 [installed]\\nextra firefox 130.0-1\\nextra firewalld 2.2-1\\n';;\n\
+         -Q) printf 'bash 5.2\\nlibxml2 2.9\\nlinux 6.1\\n';;\nesac\nEOF\n\
+         cat >bin/apt-cache <<'EOF'\n#!/bin/sh\nprintf 'firefox\\nfirewalld\\nvim\\n'\nEOF\n\
+         cat >bin/flatpak <<'EOF'\n#!/bin/sh\ncase $1 in\nlist) printf 'org.mozilla.firefox\\tFirefox\\n\
+         org.gnome.Calc\\tCalculator\\n';;\nesac\nEOF\n\
+         chmod +x bin/*; PATH=$PWD/bin:$PATH]])",
+        &[
+            ("", "$ "),
+            ("pacman -S fi\t", "\x1b[33m(extra 130.0-1)"),
+            ("\x15pacman -R li\t", "\x1b[33m(6.1)"),
+            ("\x15paru -S fi\t", "\x1b[33m(extra 130.0-1)"),
+            // The first Tab adds the common part; the menu marks the typed part of each name.
+            ("\x15apt install fi\t", "\x1b[22;24mwalld"),
+            ("\x15flatpak run org.\t", "\x1b[33m(Firefox)"),
+            ("\x15", "$ "),
+        ],
+        0,
+    ),
 ];
 
 /// The rows of the arguments of a spec and of the words and quotes of a match, as in `COMPLETION_ROWS`.
