@@ -36,10 +36,6 @@ local sync = psh.args.from("pacman -Sl | sed 's/^\\([^ ]*\\) \\([^ ]*\\) \\([^ ]
 local groups = psh.args.from("pacman -Sgq")
 local installed = psh.args.from("pacman -Q | sed 's/ /\\t/'")
 
-local function quote(word)
-    return "'" .. (word:gsub("'", "'\\''")) .. "'"
-end
-
 local function packages(words, current)
     local which = operation(words)
     if which == "S" then
@@ -47,7 +43,7 @@ local function packages(words, current)
     elseif which == "R" or which == "Q" then
         return installed(words)
     elseif which == "U" then
-        return psh.args.from("ls -1d -- " .. quote(current) .. "*.pkg.tar*")(words)
+        return psh.args.from("ls -1d -- " .. psh.quote(current) .. "*.pkg.tar*")(words)
     end
 end
 

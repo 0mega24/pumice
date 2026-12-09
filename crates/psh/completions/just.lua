@@ -1,20 +1,15 @@
 -- The recipes of the justfile, with the doc comment of each. `just --dump` reads the file and runs no recipe.
 
--- One word as shell text; a word of the line is quoted, never run.
-local function quote(text)
-    return "'" .. (text:gsub("'", "'\\''")) .. "'"
-end
-
 -- The recipes of the justfile that the flags of `words` name; `-f` and `-d` pass on to `just`.
 local function recipes(words)
     local code = "just --dump --dump-format json"
     local file = psh.args.flag(words, "f", "justfile")
     local dir = psh.args.flag(words, "d", "working-directory")
     if file then
-        code = code .. " --justfile " .. quote(file)
+        code = code .. " --justfile " .. psh.quote(file)
     end
     if dir then
-        code = code .. " --working-directory " .. quote(dir)
+        code = code .. " --working-directory " .. psh.quote(dir)
     end
     local _, out = psh.run(code)
     local ok, data = pcall(psh.json, out)
