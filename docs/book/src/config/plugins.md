@@ -20,7 +20,8 @@ psh.use("starship")
 psh.use("zoxide")
 ```
 
-The names are `starship`, `zoxide`, `fzf`, `atuin`, `direnv`, `mise`, `carapace`, `ghostty` and `command-not-found`.
+The names are `starship`, `oh-my-posh`, `zoxide`, `fzf`, `atuin`, `direnv`, `mise`, `fnm`, `carapace`, `ghostty` and
+`command-not-found`.
 
 ## Your own plugin
 
