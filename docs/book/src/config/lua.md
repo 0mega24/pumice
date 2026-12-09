@@ -294,8 +294,11 @@ psh.opt.ignore_space = false
 
 Turns on a built-in integration when its program is on `PATH`, and does nothing otherwise. They load after
 `.pshrc`, so a `PATH` set there counts. The names: `starship`, `oh-my-posh`, `zoxide`, `fzf`, `atuin`, `direnv`, `mise`,
-`fnm`, `carapace`, `ghostty` and `command-not-found`. `ghostty` needs no program: it works when the terminal is Ghostty.
-Of `fzf` and `atuin` the last one gets `Ctrl-R`.
+`fnm`, `carapace`, `mcfly`, `television` (its program is `tv`), `navi`, `yazi`, `broot`, `ghostty` and
+`command-not-found`. `ghostty` needs no program: it works when the terminal is Ghostty.
+A key that two integrations bind goes to the last one `psh.use`: `Ctrl-R` of `fzf`, `atuin` and `mcfly`; `Ctrl-T` of
+`fzf` and `television`. `navi` binds `Ctrl-G`; `yazi` adds the command `y` and `broot` the command `br`. The
+`mcfly` search puts its line in the buffer, and Enter runs it.
 
 ```lua
 psh.use("starship")
