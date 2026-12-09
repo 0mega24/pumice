@@ -46,19 +46,24 @@ const PLUGIN: &[u8] = compiled!("plugin");
 /// Loads the plugins and integrations, loaded at the first one.
 const LOADER: &[u8] = compiled!("loader");
 
-/// The integrations of `psh.use`: the name, which is also the program (not for `command-not-found` and `ghostty`),
-/// and the code.
-const INTEGRATIONS: [(&str, &[u8]); 11] = [
+/// The integrations of `psh.use`: the name, which is also the program (not for `command-not-found`,
+/// `ghostty` and `television`, whose program is `tv`), and the code.
+const INTEGRATIONS: [(&str, &[u8]); 16] = [
     ("atuin", compiled!("atuin")),
+    ("broot", compiled!("broot")),
     ("carapace", compiled!("carapace")),
     ("command-not-found", compiled!("command-not-found")),
     ("direnv", compiled!("direnv")),
     ("fnm", compiled!("fnm")),
     ("fzf", compiled!("fzf")),
     ("ghostty", compiled!("ghostty")),
+    ("mcfly", compiled!("mcfly")),
     ("mise", compiled!("mise")),
+    ("navi", compiled!("navi")),
     ("oh-my-posh", compiled!("oh-my-posh")),
     ("starship", compiled!("starship")),
+    ("television", compiled!("television")),
+    ("yazi", compiled!("yazi")),
     ("zoxide", compiled!("zoxide")),
 ];
 

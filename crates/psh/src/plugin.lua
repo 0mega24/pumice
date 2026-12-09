@@ -25,9 +25,13 @@ end
 -- `PATH` after `config.lua` (0003).
 local queue = {}
 
+-- The programs whose name is not the name of the integration.
+local programs = { television = "tv" }
+
 local function enable(name, code)
-    -- These two have no program of their name: `ghostty` checks its terminal itself.
-    if name == "command-not-found" or name == "ghostty" or select(2, host.call("program", name)) then
+    -- These two have no program: `ghostty` checks its terminal itself.
+    local program = programs[name] or name
+    if name == "command-not-found" or name == "ghostty" or select(2, host.call("program", program)) then
         loader().enable(name, code)
     end
 end
