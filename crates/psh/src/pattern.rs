@@ -139,9 +139,9 @@ impl Pattern {
                 && chars.get(i) == Some(&(b'(', true));
             items.push(match (b, special, groups.last_mut()) {
                 (_, true, _) if group => {
+                    let start = i;
                     i += 1;
                     let before = std::mem::take(&mut items);
-                    let start = i - 1;
                     groups.push(Open {
                         kind: b,
                         start,
