@@ -1317,7 +1317,8 @@ fn run_program(
             }
             Some(end) => {
                 // This process ends its program before the run kills this process.
-                let last = run.map(|run| run + GRACE.saturating_sub(Duration::from_millis(100)));
+                // The margin lets a stage write its trace line before the run kills the shell.
+                let last = run.map(|run| run + GRACE.saturating_sub(Duration::from_millis(500)));
                 let grace =
                     last.map_or(GRACE, |last| GRACE.min(last.saturating_duration_since(end)));
                 let wait = || give_up_pipes(true, read);

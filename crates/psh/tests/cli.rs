@@ -512,7 +512,7 @@ fn limits_end_a_run_or_a_command() {
     const ONE: &str = r#"{"col":1,"command":"sleep 30","kind":"timeout","line":1,"message":"timeout","status":124,"type":"error"}"#;
     // A command that a timeout ends has its trace line, also in a stage of a pipeline.
     const SEEN: &str = r#"sleep 30 | :; sleep 30; grep -c '"status":124' t"#;
-    const STAGE: &str = r#""$0" --timeout 2 --trace t -c 'true | sh -c "trap \"\" TERM; sleep 30"'
+    const STAGE: &str = r#""$0" --timeout 1 --trace t -c 'true | sh -c "trap \"\" TERM; sleep 30"'
         grep -c '"status":124' t"#;
     // A signal to the shell, or to the process that waits for a command, goes on to the group.
     const KILL: &str =
@@ -520,7 +520,9 @@ fn limits_end_a_run_or_a_command() {
     const WAITER: &str = "sh -c 'kill $PPID; sleep 30'; echo $?";
     // Not timed: a builtin, a function and the process of `$!`. Timed: a program of a list.
     const OWN: &str = "f() { sleep 0.5 & wait $!; }; f; echo $?; { sleep 30; echo $?; } & wait";
-    const GROW: &str = r#""$0" --rlimit as=100000000 -c 'x=a; while :; do x=$x$x; done'; echo $?"#;
+    // No core file: a dump of the abort is slow on a loaded host, and the test ends the run at 5 s.
+    const GROW: &str =
+        r#"ulimit -c 0; "$0" --rlimit as=50000000 -c 'x=a; while :; do x=$x$x; done'; echo $?"#;
     // `$PPID` is the parent of the script's process, and an end that is seen late is the script's.
     const PARENT: &str = "read -r _ _ _ top _ </proc/$$/stat; echo $((top - PPID))";
     const LATE: &str = "read -r _ _ _ top _ </proc/$$/stat
