@@ -378,6 +378,7 @@ fn held(sh: &Shell, fd: RawFd, copies: Option<&Saver>) -> bool {
         || sh.prompt.holds(fd)
         || sh.helpers.holds(fd)
         || sh.ipc.holds(fd)
+        || policy::holds(fd)
         || copies.is_some_and(|copies| copies.holds(fd))
 }
 

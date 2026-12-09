@@ -1,5 +1,4 @@
 use super::*;
-use std::os::fd::AsRawFd as _;
 use std::os::unix::fs::PermissionsExt as _;
 
 // A file that root owns can not be made by a test.
@@ -34,6 +33,11 @@ fn required_needs_a_kernel_that_limits_truncate() {
 /// What the kernel does for `call` with `args`: the lowest value of the filter programs. Runs the
 /// instructions that those use.
 fn action(call: libc::c_long, args: [u64; 2]) -> u32 {
+    action_with(true, call, args)
+}
+
+/// `action` for the filter with or without the `unix` rule.
+fn action_with(unix: bool, call: libc::c_long, args: [u64; 2]) -> u32 {
     let arch: u32 = if cfg!(target_arch = "x86_64") { 0xc000_003e } else { 0xc000_00b7 };
     let head = [u32::try_from(call).expect("a call number").to_le_bytes(), arch.to_le_bytes()];
     // The number, the architecture, the instruction pointer and the arguments.
@@ -56,7 +60,7 @@ fn action(call: libc::c_long, args: [u64; 2]) -> u32 {
             }
         }
     };
-    filters().expect("the filters").iter().map(run).min().expect("a program")
+    filters(unix).expect("the filters").iter().map(run).min().expect("a program")
 }
 
 // No program of a test makes these calls.
@@ -79,11 +83,28 @@ fn the_filter_reads_the_numbers_and_the_arguments() {
         (libc::SYS_personality, [0, 0], RUN),
         (libc::SYS_personality, [0xffff_ffff, 0], RUN),
         (libc::SYS_personality, [0x0004_0000, 0], EPERM),
+        // `AF_UNIX` and `AF_INET`.
+        (libc::SYS_socket, [1, 0], EPERM),
+        (libc::SYS_socket, [2, 0], RUN),
+        // A datagram pair can connect again; a stream pair, with a flag in the type, can not.
+        (libc::SYS_socketpair, [1, 2], EPERM),
+        (libc::SYS_socketpair, [1, 0x8_0002], EPERM),
+        (libc::SYS_socketpair, [1, 1], RUN),
+        (libc::SYS_socketpair, [1, 5], RUN),
+        (libc::SYS_socketpair, [2, 2], RUN),
         (0x4000_0000, [0, 0], ENOSYS), // `read` of x32.
     ];
     for (call, args, want) in rows {
         assert_eq!(action(call, args), want, "call {call} {args:x?}");
     }
+}
+
+// Landlock ABI 9 or no Landlock: the filter leaves `AF_UNIX` alone.
+#[test]
+fn the_filter_without_the_unix_rule_allows_unix_sockets() {
+    const RUN: u32 = 0x7fff_0000;
+    assert_eq!(action_with(false, libc::SYS_socket, [1, 0]), RUN);
+    assert_eq!(action_with(false, libc::SYS_socketpair, [1, 2]), RUN);
 }
 
 // A test can not make a link that root owns, so the owner that counts as root is the user's.
