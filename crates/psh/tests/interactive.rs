@@ -1698,6 +1698,45 @@ const COMPLETION_FUNCTION_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // systemctl, journalctl, sv, nmcli and bluetoothctl read their values from the system. Fake tools
+    // first on `PATH` print fixed lists; `SVDIR` is a folder with two services.
+    (
+        r#"psh.run([[mkdir -p fake svc/sshd svc/agetty
+cat >fake/systemctl <<'EOF'
+#!/bin/sh
+case "$1" in
+list-units) printf 'sshd.service loaded active running OpenSSH daemon\nssh-agent.service loaded active running SSH key agent\n' ;;
+list-unit-files) printf 'sshd.service enabled enabled\n' ;;
+esac
+EOF
+cat >fake/nmcli <<'EOF'
+#!/bin/sh
+case "$*" in
+"-t -f NAME,TYPE connection show") printf 'home:802-11-wireless\nlab\\:net:802-3-ethernet\n' ;;
+esac
+EOF
+cat >fake/bluetoothctl <<'EOF'
+#!/bin/sh
+printf 'Device AA:BB:CC:DD:EE:01 Headphones\nDevice AA:BB:CC:DD:EE:02 Speaker\n'
+EOF
+chmod +x fake/*
+export PATH=$PWD/fake:$PATH SVDIR=$PWD/svc]])"#,
+        &[
+            ("", "$ "),
+            // The menu underlines the common `ssh`, so the rest of a name comes after an escape.
+            ("systemctl restart ss\t", "-agent.service"),
+            ("", "(SSH key agent)"),
+            ("", "(OpenSSH daemon)"),
+            ("\x15journalctl -u ss\t", "-agent.service"),
+            ("\x15sv up ag\t", "sv up agetty"),
+            ("\x15nmcli c up ho\t", "nmcli c up home"),
+            ("\x15nmcli c up \t", "lab:net"),
+            ("", "802-3-ethernet"),
+            ("\x15bluetoothctl connect AA\t", "Headphones"),
+            ("\x15", "$ "),
+        ],
+        0,
+    ),
     // No `~/.ssh` and no history: no error and no host.
     ("", &[("", "$ "), ("ssh \t", "ssh "), ("x", "ssh x"), ("\x15", "$ ")], 0),
     (
