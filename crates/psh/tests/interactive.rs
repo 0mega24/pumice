@@ -1327,6 +1327,47 @@ printf 'normal\nbuild\tBuild a derivation\n'
         ],
         0,
     ),
+    // The runner specs: npm, pnpm and the `package.json` read as text; just, go and rustup ask their fake
+    // tools, which print fixed lists. `left-pad` is the dependency; `build` and `test` the scripts.
+    (
+        r#"local file = assert(io.open('package.json', 'w'))
+           file:write('{"scripts":{"build":"tsc -p .","test":"vitest run"},"dependencies":{"left-pad":"^1.3.0"}}')
+           file:close()
+           psh.run('mkdir bin')
+           local function fake(name, body)
+               local file = assert(io.open(psh.var.HOME .. '/bin/' .. name, 'w'))
+               file:write(body)
+               file:close()
+           end
+           fake('just', [[#!/bin/sh
+echo '{"recipes":{"build":{"doc":null},"test":{"doc":"Run the tests"}}}'
+]])
+           fake('go', [[#!/bin/sh
+case "$*" in "env -json") echo '{"GOOS":"linux","GOPATH":"/x"}' ;; esac
+]])
+           fake('rustup', [[#!/bin/sh
+case "$*" in
+  "target list --installed") echo x86_64-unknown-linux-gnu ;;
+  "target list") printf 'x86_64-unknown-linux-gnu (installed)\naarch64-unknown-linux-gnu\n' ;;
+esac
+]])
+           psh.run('chmod +x bin/just bin/go bin/rustup')
+           psh.env.PATH = psh.var.HOME .. '/bin:' .. psh.env.PATH"#,
+        &[
+            ("", "$ "),
+            ("npm run bu\t", "npm run build"),
+            ("\x15pnpm bu\t", "pnpm build"),
+            ("\x15npm uninstall le\t", "npm uninstall left-pad"),
+            ("\x15just te\t", "just test"),
+            ("\x15go env GOP\t", "go env GOPATH"),
+            ("\x15go mod ti\t", "go mod tidy"),
+            ("\x15rustup target add aarch\t", "rustup target add aarch64-unknown-linux-gnu"),
+            ("\x15npm run \t", "(tsc -p .)"),
+            ("\x15just \t", "(Run the tests)"),
+            ("\x15", "$ "),
+        ],
+        0,
+    ),
 ];
 
 /// The rows of the arguments of a spec and of the words and quotes of a match, as in `COMPLETION_ROWS`.
