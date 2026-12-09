@@ -2,8 +2,7 @@
 
 /// Decodes the escape sequences of `text`, the text between `$'` and `'`. An unknown escape keeps its
 /// backslash. A NUL byte stays in the result; the exec path cuts the argument there, as dash does.
-pub(crate) fn decode(text: &str) -> Vec<u8> {
-    let bytes = text.as_bytes();
+pub(crate) fn decode(bytes: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while let Some(&b) = bytes.get(i) {

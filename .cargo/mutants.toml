@@ -7,6 +7,7 @@ exclude_re = []
 examine_globs = [
     "crates/psh-syntax/src/parse/**",
     "crates/psh/src/arith.rs",
+    "crates/psh/src/bytes.rs",
     "crates/psh/src/field.rs",
     "crates/psh/src/pattern.rs",
     "crates/psh/src/glob.rs",

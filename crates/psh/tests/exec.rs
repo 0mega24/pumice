@@ -235,8 +235,7 @@ fn script_files() {
 
     let bad = dir.file("bad.sh", b"echo \xff\n", 0o644);
     let utf8 = run_with(Command::new(PSH).env("HOME", "/nonexistent").arg(&bad));
-    assert_eq!((utf8.status.code(), stdout(&utf8).as_str()), (Some(2), ""), "not UTF-8");
-    assert!(stderr(&utf8).contains("not valid UTF-8"), "message");
+    assert_eq!((utf8.status.code(), utf8.stdout.as_slice()), (Some(0), &b"\xff\n"[..]), "bytes");
 }
 
 #[test]

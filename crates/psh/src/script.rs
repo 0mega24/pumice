@@ -18,13 +18,13 @@ use crate::assist::Assist;
 use crate::builtin::{fc, jobs, trap};
 use crate::exec::{expand_var, run_list};
 use crate::history::History;
-use crate::ipc;
 use crate::lua;
 use crate::policy;
 use crate::prompt;
 use crate::redir;
 use crate::shell::{Exec, Flow, Shell, child_status, json_error, position, report, report_line};
 use crate::sys::{self, Disposition};
+use crate::{bytes, ipc};
 
 /// Runs the script `src`. Gives the exit status of the shell. A syntax error stops the script
 /// with status 2 after the commands before it have run (XCU 2.8.1).
@@ -85,7 +85,7 @@ fn run_file_text(sh: &mut Shell, text: String) -> Exec {
 }
 
 /// Runs the script file `path` in the new shell `sh`. Gives 127 when the file is not found, 126 when it
-/// can not be read, and 2 when it is not valid UTF-8.
+/// can not be read.
 pub(crate) fn run_file(sh: &mut Shell, path: &Path) -> u8 {
     let name = path.display();
     let bytes = match std::fs::read(path) {
@@ -96,12 +96,8 @@ pub(crate) fn run_file(sh: &mut Shell, path: &Path) -> u8 {
             return status;
         }
     };
-    let Ok(src) = String::from_utf8(bytes) else {
-        report_line(0, format_args!("{name}: the script is not valid UTF-8"));
-        return 2;
-    };
     sh.calls.push((Rc::from(&b"main"[..]), Rc::from(path.as_os_str().as_bytes())));
-    run(sh, &src)
+    run(sh, &bytes::encode(&bytes))
 }
 
 /// Runs the script on standard input. Reads one line at a time and runs a command as soon as it is
@@ -229,10 +225,10 @@ fn source(sh: &mut Shell, path: &Path) -> Exec {
 
 /// As [`source`], but an error that stops the file is the result.
 fn sourced(sh: &mut Shell, path: &Path) -> Exec {
-    let Ok(Ok(text)) = std::fs::read(path).map(String::from_utf8) else {
+    let Ok(text) = std::fs::read(path) else {
         return Ok(0);
     };
-    run_sourced(sh, path, text)
+    run_sourced(sh, path, bytes::encode(&text).into_owned())
 }
 
 /// Runs `config.lua` (`lua`) and `.pshrc` (`rc`) again, in the order of [`startup`], for the IPC
@@ -316,8 +312,7 @@ fn is_alias(
 fn substitute(sh: &Shell, src: &mut String, done: &mut Vec<Substituted>, span: Span) {
     let name = src.get(span.start..span.end).unwrap_or("").replace("\\\n", "");
     let value =
-        String::from_utf8_lossy(sh.aliases.get(name.as_bytes()).map_or(&[][..], Vec::as_slice))
-            .into_owned();
+        bytes::encode(sh.aliases.get(name.as_bytes()).map_or(&[][..], Vec::as_slice)).into_owned();
     src.replace_range(span.start..span.end, &value);
     // Every earlier substitution is left of the span or holds it: the parser reads left to right.
     for d in done.iter_mut().filter(|d| d.end >= span.end) {
@@ -581,7 +576,7 @@ fn show_lines(sh: &Shell, src: &str, shown: &mut usize, end: usize) {
         && let Some(text) = src.get(*shown..end)
     {
         // A line that can not be written has nowhere else to go.
-        drop(io::stderr().write_all(text.as_bytes()));
+        drop(io::stderr().write_all(&bytes::decode(text)));
     }
     *shown = (*shown).max(end);
 }
@@ -605,8 +600,7 @@ fn read_line(src: &mut String) -> Result<usize, String> {
             Err(err) => return Err(format!("standard input: {}", sys::error_text(&err))),
         }
     }
-    let text = String::from_utf8(line)
-        .map_err(|_| "standard input: the script is not valid UTF-8".to_owned())?;
+    let text = bytes::encode(&line);
     src.push_str(&text);
     Ok(text.len())
 }

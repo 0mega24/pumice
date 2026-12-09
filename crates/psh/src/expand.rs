@@ -7,7 +7,7 @@ use psh_syntax::{Word, WordPart};
 use crate::field::{Field, Origin};
 use crate::pattern::MARKS;
 use crate::shell::{DEFAULT_IFS, Flow, Options, Shell, json_exit, report};
-use crate::{arith, dollar, glob, param, subst, sys};
+use crate::{arith, bytes, dollar, glob, param, subst, sys};
 
 /// The expansion steps that a word gets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -182,7 +182,7 @@ fn expand_tilde(sh: &Shell, text: &str, place: TildePlace, assignment: bool, fie
         let cut =
             if assignment { rest.find(':').map_or(rest.len(), |i| i + 1) } else { rest.len() };
         let (run, after) = rest.split_at(cut);
-        field.push(run.as_bytes(), Origin::Literal);
+        field.push(&bytes::decode(run), Origin::Literal);
         // Without `assignment` the run is all of the text, and the loop ends.
         start = run.ends_with(':');
         rest = after;
@@ -208,13 +208,13 @@ fn expand_part(
 ) -> Result<(), Flow> {
     let field = &mut words.field;
     match part {
-        WordPart::Literal(_, text) if !quoted => field.push(text.as_bytes(), Origin::Literal),
+        WordPart::Literal(_, text) if !quoted => field.push(&bytes::decode(text), Origin::Literal),
         WordPart::Literal(_, text) | WordPart::SingleQuoted(_, text) => {
             field.mark_quoted();
-            field.push(text.as_bytes(), Origin::Quoted);
+            field.push(&bytes::decode(text), Origin::Quoted);
         }
         WordPart::Escaped(_, c) => {
-            field.push(c.encode_utf8(&mut [0; 4]).as_bytes(), Origin::Quoted);
+            field.push(&bytes::decode(c.encode_utf8(&mut [0; 4])), Origin::Quoted);
         }
         WordPart::DoubleQuoted(_, parts) => {
             // `"$@"` or `"${a[@]}"` alone gives no field when there is no value.
@@ -227,7 +227,7 @@ fn expand_part(
         }
         WordPart::DollarSingleQuoted(_, text) => {
             field.mark_quoted();
-            field.push(&dollar::decode(text), Origin::Quoted);
+            field.push(&dollar::decode(&bytes::decode(text)), Origin::Quoted);
         }
         WordPart::Parameter(p) => param::expand_param(sh, src, p, (quoted, mode), words)?,
         WordPart::CommandSubstitution(span, program)

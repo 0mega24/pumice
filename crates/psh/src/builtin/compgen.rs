@@ -10,7 +10,6 @@ use psh_syntax::{Word, WordPart};
 use super::vars::quote;
 use super::{Builtin, jobs, search, shopt, write_out};
 use crate::assist::{commands, files};
-use crate::brace;
 use crate::exec;
 use crate::expand::{Mode, expand};
 use crate::field::{Field, Origin};
@@ -18,6 +17,7 @@ use crate::param::quote_for_input;
 use crate::pattern::Pattern;
 use crate::redir::capture;
 use crate::shell::{DEFAULT_IFS, Exec, Flow, Key, Options, Shell, Value, report};
+use crate::{brace, bytes};
 use crate::{policy, subst, sys};
 
 /// The names of `-o`, in the order that bash writes them.
@@ -471,72 +471,14 @@ fn fallback(options: &Names, word: &[u8], empty: bool) -> Vec<Vec<u8>> {
     found
 }
 
-/// The parser takes text only. A byte that is not UTF-8 goes in as `SHIELD` followed by the code
-/// point `BYTES + byte`, and a real `SHIELD` as two of them, so nothing in the text is taken for a
-/// byte by mistake.
-const SHIELD: char = '\u{10ffff}';
-
-/// The first of the 256 code points that stand for the bytes.
-const BYTES: u32 = 0x10_fe00;
-
-/// `text` as a string, with the bytes that are not UTF-8 shielded.
-fn shield(text: &[u8]) -> String {
-    let mut out = String::new();
-    for chunk in text.utf8_chunks() {
-        for c in chunk.valid().chars() {
-            out.push(c);
-            if c == SHIELD {
-                out.push(c);
-            }
-        }
-        for &b in chunk.invalid() {
-            out.extend([SHIELD, char::from_u32(BYTES + u32::from(b)).unwrap_or(SHIELD)]);
-        }
-    }
-    out
-}
-
-/// The bytes of `text`, with what [`shield`] made back as it was.
-fn unshield(text: &[u8]) -> Vec<u8> {
-    let mut out = Vec::new();
-    for chunk in text.utf8_chunks() {
-        let mut chars = chunk.valid().chars();
-        while let Some(c) = chars.next() {
-            let byte = (c == SHIELD).then(|| chars.clone().next()).flatten();
-            let shielded =
-                byte.and_then(|next| u8::try_from(u32::from(next).wrapping_sub(BYTES)).ok());
-            if let Some(b) = shielded {
-                chars.next();
-                out.push(b);
-                continue;
-            }
-            // A `SHIELD` of the text stands twice.
-            if c == SHIELD && byte == Some(SHIELD) {
-                chars.next();
-            }
-            out.extend(c.encode_utf8(&mut [0; 4]).as_bytes());
-        }
-        out.extend(chunk.invalid());
-    }
-    out
-}
-
 /// The parts of the shielded `text` between the bytes of `ifs`; a shielded byte is one of them.
 fn split_shielded(text: &str, ifs: &[u8]) -> Vec<String> {
     let mut pieces = vec![String::new()];
-    let mut chars = text.chars();
-    while let Some(c) = chars.next() {
-        let mut unit = c.to_string();
-        let mut byte = u8::try_from(c).ok().filter(u8::is_ascii);
-        if c == SHIELD
-            && let Some(next) = chars.next()
-        {
-            unit.push(next);
-            byte = u8::try_from(u32::from(next).wrapping_sub(BYTES)).ok();
-        }
+    for c in text.chars() {
+        let byte = bytes::byte(c).or_else(|| u8::try_from(c).ok().filter(u8::is_ascii));
         match byte.filter(|b| ifs.contains(b)) {
             Some(_) => pieces.push(String::new()),
-            None => pieces.last_mut().into_iter().for_each(|piece| piece.push_str(&unit)),
+            None => pieces.last_mut().into_iter().for_each(|piece| piece.push(c)),
         }
     }
     pieces
@@ -545,8 +487,8 @@ fn split_shielded(text: &str, ifs: &[u8]) -> Vec<String> {
 /// The words of `-W`: `text` is split at the characters of `IFS`, then each word is expanded, with
 /// no pathname expansion.
 fn word_list(sh: &mut Shell, text: &[u8]) -> Result<Vec<Vec<u8>>, Flow> {
-    let shielded = shield(text);
-    let src = shielded.as_str();
+    let shielded = bytes::encode(text);
+    let src = &*shielded;
     let Some(list) = psh_syntax::parse_word_list(src) else {
         report("", 0, "compgen: -W: syntax error");
         return Err(Flow::Fatal(2));
@@ -571,7 +513,7 @@ fn word_list(sh: &mut Shell, text: &[u8]) -> Result<Vec<Vec<u8>>, Flow> {
     for parts in words.into_iter().filter(|parts| !parts.is_empty()) {
         for one in brace::words(sh, src, &Word { span: list.span, parts })?.iter() {
             for field in expand(sh, src, one, Mode::Pieces)? {
-                found.extend(field.split(&ifs).into_iter().map(|f| unshield(&f.into_bytes())));
+                found.extend(field.split(&ifs).into_iter().map(Field::into_bytes));
             }
         }
     }

@@ -5,6 +5,7 @@ mod array;
 mod assist;
 mod brace;
 mod builtin;
+mod bytes;
 #[cfg(feature = "data")]
 mod data;
 mod dollar;
@@ -253,10 +254,7 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
                     shell.name = name.as_bytes().to_vec();
                     set_positional(shell, params);
                 }
-                match text.to_str() {
-                    Some(src) => script::run_command_string(shell, src),
-                    None => usage(format_args!("-c: the command is not valid UTF-8")),
-                }
+                script::run_command_string(shell, &bytes::encode(text.as_bytes()))
             }
             (true, None) => usage(format_args!("-c: option requires an argument")),
             (false, Some((file, params))) if !inv.stdin => {
