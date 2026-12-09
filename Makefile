@@ -18,6 +18,9 @@ endif
 IN_NIX_SHELL ?=
 ifeq ($(IN_NIX_SHELL),)
 DEV ?= nix develop --no-update-lock-file -c
+ifeq ($(shell command -v nix 2>/dev/null),)
+$(error nix is not on PATH: install Nix, or run cargo build / cargo test directly)
+endif
 else
 DEV ?=
 endif

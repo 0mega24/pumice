@@ -1,6 +1,6 @@
 # Install
 
-There is no release yet, so you build pumice to try it. Every path below gives the same `psh` binary. The `-full`
+pumice runs on Linux only (x86_64, aarch64). There is no release yet, so you build pumice to try it. Every path below gives the same `psh` binary. The `-full`
 build adds the `|>` data pipeline and SQL; the plain build has neither.
 
 ## Nix
@@ -41,7 +41,7 @@ users.users.me.shell = config.programs.pumice.package;
 
 ## Cargo
 
-You need Rust 1.85 or newer.
+You need Rust 1.98 or newer.
 
 ```sh
 git clone https://github.com/0mega24/pumice && cd pumice

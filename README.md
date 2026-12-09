@@ -141,6 +141,8 @@ about 4 ms for psh and about 124 ms for zsh. `make bench` measures it against da
 
 There is no release yet. Build it to try it.
 
+pumice runs on Linux only (x86_64, aarch64).
+
 **Nix** (flakes):
 
 ```sh
@@ -171,7 +173,7 @@ programs.pumice = {                    # NixOS: psh in /etc/shells, root-owned p
 users.users.me.shell = config.programs.pumice.package;
 ```
 
-**Cargo** (Rust 1.85 or newer):
+**Cargo** (Rust 1.98 or newer):
 
 ```sh
 git clone https://github.com/0mega24/pumice && cd pumice
