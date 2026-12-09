@@ -15,7 +15,7 @@ local function lookup(command)
             local _, source = host.call("spec", command)
             chunk = source and load(source, "=" .. command .. ".lua")
         end
-        spec = chunk and chunk() or false
+        spec = chunk and chunk(command) or false
         host.found[command] = spec
     end
     return spec
@@ -135,10 +135,12 @@ return function(words, current, bash)
         end
     end
 
-    -- `skip` is the number of bytes of `current` before the argument.
+    -- `skip` is the number of bytes of `current` before the argument. Gives false when the function
+    -- gives false as its second value: a tool that says no file names come here.
     local function add_args(args, skip)
+        local files = true
         if type(args) == "function" then
-            args = args(words, current:sub(skip + 1))
+            args, files = args(words, current:sub(skip + 1))
         end
         for _, item in ipairs(args or {}) do
             local word, desc = item, nil
@@ -147,6 +149,7 @@ return function(words, current, bash)
             end
             add(current:sub(1, skip) .. word, desc)
         end
+        return files ~= false
     end
 
     local skip = 0
@@ -157,8 +160,8 @@ return function(words, current, bash)
         end
     end
     if waiting then
-        add_args(waiting.arg, skip)
-        return found, waiting.files ~= false and skip or nil, true
+        local files = add_args(waiting.arg, skip)
+        return found, waiting.files ~= false and files and skip or nil, true
     end
 
     local files = true
@@ -168,8 +171,7 @@ return function(words, current, bash)
                 add(name, sub.desc)
             end
         end
-        add_args(part.args, 0)
-        files = files and part.files ~= false
+        files = add_args(part.args, 0) and files and part.files ~= false
     end
     if not plain and current:find("^%-") then
         for _, flag in ipairs(flags) do
