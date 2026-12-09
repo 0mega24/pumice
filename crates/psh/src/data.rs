@@ -25,6 +25,7 @@ use rusqlite::types::{Type, Value as SqlValue, ValueRef};
 use rusqlite::{Connection, params_from_iter};
 use serde_json::{Map, Number, Value};
 
+use crate::builtin::docs::DOCS;
 use crate::exec::{command_word, push_words, run_children, run_command};
 use crate::shell::{Exec, Flow, Shell, report};
 use crate::{policy, redir, subst, sys};
@@ -738,20 +739,8 @@ fn sql_cell(cell: Option<&Value>) -> SqlValue {
 
 /// The failure of the command `name` for operands that it does not take.
 fn usage(name: &str) -> Failure {
-    let operands = match name {
-        "where" => " column ==|!=|<|>|<=|>= value",
-        "select" => " column...",
-        "sort-by" => " column [-r]",
-        "first" | "last" => " [count]",
-        "get" => " column",
-        "sql" => " statement",
-        "open" => " file",
-        "ls" => " [-a] [path...]",
-        "from ssv" => " [-m count] [-a] [-n]",
-        "table" => " [-b border] [-i|-I] [-w width] [-e] | --themes",
-        _ => "",
-    };
-    (2, format!("{name}: usage: {name}{operands}"))
+    let usage = DOCS.iter().find(|doc| doc.name == name).map_or(name, |doc| doc.usage);
+    (2, format!("{name}: usage: {usage}"))
 }
 
 /// The values of the file `path`, which its extension says how to read.

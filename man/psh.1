@@ -216,6 +216,248 @@ Set a shell variable or an environment variable.
 Call the Lua hooks of the event
 .BR ipc .
 .RE
+.\" docs:begin
+.SH BUILT-IN COMMANDS
+.TP
+.B bind [\-vV]
+Shows the settings of the line editor in the form of readline.
+.RS
+.TP
+.B \-v
+Each setting as a set line that readline reads.
+.TP
+.B \-V
+Each setting with its value in words.
+.RE
+.TP
+.B cd [\-LPe] [dir]
+Changes the working directory to dir, or to HOME without one.
+.RS
+.TP
+.B \-L
+Keeps symbolic links in PWD (the default).
+.TP
+.B \-P
+Resolves symbolic links in PWD.
+.TP
+.B \-e
+With \-P, exits 1 when the new PWD is not known.
+.RE
+.TP
+.B complete [\-abcdefgjksuvprDEI] [\-o o] [\-A a] [\-W w] [\-F f] [\-C c] [\-X x] [\-P p] [\-S s]
+Sets or shows the completion of a command in the form of bash.
+.RS
+.TP
+.B \-a
+Aliases.
+.TP
+.B \-b
+Built\-ins.
+.TP
+.B \-c
+Commands.
+.TP
+.B \-d
+Directories.
+.TP
+.B \-e
+Exported variables.
+.TP
+.B \-f
+Files.
+.TP
+.B \-g
+Groups.
+.TP
+.B \-j
+Jobs.
+.TP
+.B \-k
+Reserved words.
+.TP
+.B \-s
+Services.
+.TP
+.B \-u
+Users.
+.TP
+.B \-v
+Variables.
+.TP
+.B \-p
+Shows the completions as complete commands.
+.TP
+.B \-r
+Removes the completions.
+.TP
+.B \-D
+The default completion.
+.TP
+.B \-E
+The completion of an empty line.
+.TP
+.B \-I
+The completion of the first word.
+.TP
+.B \-o o
+A completion option, such as filenames or nospace.
+.TP
+.B \-A a
+An action by name, such as file or directory.
+.TP
+.B \-W w
+The words of w.
+.TP
+.B \-F f
+The words that the function f puts in COMPREPLY.
+.TP
+.B \-C c
+The lines that the command c writes.
+.TP
+.B \-X x
+Removes the words that match the pattern x.
+.TP
+.B \-P p
+Adds p before each word.
+.TP
+.B \-S s
+Adds s after each word.
+.RE
+.TP
+.B declare [\-aAfFgiprx] [name[=value]...]
+Sets variables and their attributes, or shows them.
+.RS
+.TP
+.B \-a
+An indexed array.
+.TP
+.B \-A
+An associative array.
+.TP
+.B \-f
+Shows functions with their bodies.
+.TP
+.B \-F
+Shows the names of functions.
+.TP
+.B \-g
+A global variable in a function.
+.TP
+.B \-i
+An integer: each value is an arithmetic expression.
+.TP
+.B \-p
+Shows the variables as declare commands.
+.TP
+.B \-r
+Read\-only.
+.TP
+.B \-x
+Exported.
+.RE
+.TP
+.B export [\-p] [name[=value]...]
+Puts variables in the environment of the commands that the shell starts.
+.RS
+.TP
+.B \-p
+Shows the exported variables as export commands.
+.RE
+.TP
+.B hash [\-dpr] [name...]
+Remembers the path of each command name, or shows the remembered paths.
+.RS
+.TP
+.B \-d
+Named directories, as in zsh: sets each name=dir, or shows them.
+.TP
+.B \-p
+hash \-p path name... remembers path for each name.
+.TP
+.B \-r
+Forgets all paths.
+.RE
+.TP
+.B help [\-s] name...
+Shows the usage of each command name, then its summary and options.
+.RS
+.TP
+.B \-s
+Only the usage line.
+.RE
+.TP
+.B kill [\-ls] [signal] [pid|job]...
+Sends a signal, TERM by default, to processes or jobs.
+.RS
+.TP
+.B \-l
+Names the signals, or the signal of each exit status.
+.TP
+.B \-s
+The signal to send, by name.
+.RE
+.TP
+.B pwd [\-LP]
+Shows the working directory.
+.RS
+.TP
+.B \-L
+The logical path, with symbolic links (the default).
+.TP
+.B \-P
+The physical path, with no symbolic links.
+.RE
+.TP
+.B ulimit [\-HSacdflmnprstvw] [limit]
+Sets or shows a resource limit of the shell and its children; \-f by default.
+.RS
+.TP
+.B \-H
+The hard limit.
+.TP
+.B \-S
+The soft limit.
+.TP
+.B \-a
+Shows all limits.
+.TP
+.B \-c
+Core file size, in blocks.
+.TP
+.B \-d
+Data segment size, in kilobytes.
+.TP
+.B \-f
+File size, in blocks.
+.TP
+.B \-l
+Locked memory, in kilobytes.
+.TP
+.B \-m
+Resident set size, in kilobytes.
+.TP
+.B \-n
+Open files.
+.TP
+.B \-p
+Processes.
+.TP
+.B \-r
+Real\-time priority.
+.TP
+.B \-s
+Stack size, in kilobytes.
+.TP
+.B \-t
+CPU time, in seconds.
+.TP
+.B \-v
+Virtual memory, in kilobytes.
+.TP
+.B \-w
+File locks.
+.RE
+.\" docs:end
 .SH STARTUP FILES
 The order, by mode:
 .TS

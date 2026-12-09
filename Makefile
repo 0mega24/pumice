@@ -33,7 +33,7 @@ help: ## Show this help
 	  /^[a-zA-Z0-9_.-]+:.*?## / {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 ##@ Build
-.PHONY: build run book clean release
+.PHONY: build run book docs clean release
 build: ## Debug build of the workspace
 	$(DEV) cargo build --workspace --locked
 
@@ -42,6 +42,9 @@ run: ## Run psh with ARGS, e.g. make run ARGS='-c "echo hi"'
 
 book: ## Build the book (docs/book) to target/book
 	$(DEV) mdbook build docs/book
+
+docs: ## Write the book reference and the man page block from crates/psh/src/builtin/docs.rs
+	PSH_DOCS_WRITE=1 $(DEV) cargo nextest run -p psh --features data --test docs --locked
 
 clean: ## Remove build output
 	rm -rf target result result-* dist
@@ -120,7 +123,7 @@ clippy-data: ## Clippy of the build with the data feature
 
 test: ## Tests (cargo nextest)
 	$(DEV) cargo nextest run --workspace --locked --features psh/test-hooks --no-tests=pass
-	$(DEV) cargo nextest run -p psh --features data,test-hooks --bin psh --test data --locked
+	$(DEV) cargo nextest run -p psh --features data,test-hooks --bin psh --test data --test docs --locked
 
 deny: ## Licenses and advisories
 	$(DEV) cargo deny check
