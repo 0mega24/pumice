@@ -68,21 +68,26 @@ const INTEGRATIONS: [(&str, &[u8]); 16] = [
 ];
 
 /// The specs of `psh.complete` that ship in psh, by command.
-const SPECS: [(&[u8], &str); 15] = [
+const SPECS: [(&[u8], &str); 20] = [
     (b"apt", include_str!("../completions/apt.lua")),
+    (b"bluetoothctl", include_str!("../completions/bluetoothctl.lua")),
     (b"cargo", include_str!("../completions/cargo.lua")),
     (b"docker", include_str!("../completions/cobra.lua")),
     (b"flatpak", include_str!("../completions/flatpak.lua")),
     (b"gh", include_str!("../completions/cobra.lua")),
     (b"git", include_str!("../completions/git.lua")),
     (b"helm", include_str!("../completions/cobra.lua")),
+    (b"journalctl", include_str!("../completions/journalctl.lua")),
     (b"kubectl", include_str!("../completions/cobra.lua")),
     (b"make", include_str!("../completions/make.lua")),
     (b"nix", include_str!("../completions/nix.lua")),
+    (b"nmcli", include_str!("../completions/nmcli.lua")),
     (b"pacman", include_str!("../completions/pacman.lua")),
     (b"paru", include_str!("../completions/paru.lua")),
     (b"podman", include_str!("../completions/cobra.lua")),
     (b"ssh", include_str!("../completions/ssh.lua")),
+    (b"sv", include_str!("../completions/sv.lua")),
+    (b"systemctl", include_str!("../completions/systemctl.lua")),
     (b"yay", include_str!("../completions/yay.lua")),
 ];
 
