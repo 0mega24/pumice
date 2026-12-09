@@ -5,6 +5,7 @@ mod array;
 mod assist;
 mod brace;
 mod builtin;
+mod bytes;
 #[cfg(feature = "data")]
 mod data;
 mod dollar;
