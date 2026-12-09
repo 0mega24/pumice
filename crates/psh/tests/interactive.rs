@@ -1296,6 +1296,37 @@ const COMPLETION_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // The bridge specs: kubectl and nix ask the tool itself, through its own protocol. The fake tools
+    // print fixed output and log their arguments. Directive 4 of kubectl keeps the file `podfile` out.
+    (
+        r#"psh.run('mkdir bin; touch podfile nofile')
+           local function fake(name, body)
+               local file = assert(io.open(psh.var.HOME .. '/bin/' .. name, 'w'))
+               file:write(body)
+               file:close()
+           end
+           fake('kubectl', [[#!/bin/sh
+echo "$*" >>"$HOME/kubectl.log"
+case "$*" in *" po") printf 'pod-a\tRunning\npod-b\tDone\n:4\n' ;; *) printf 'node-a\tWorker\n:0\n' ;; esac
+]])
+           fake('nix', [[#!/bin/sh
+echo "$NIX_GET_COMPLETIONS $*" >>"$HOME/nix.log"
+printf 'normal\nbuild\tBuild a derivation\n'
+]])
+           psh.run('chmod +x bin/kubectl bin/nix')
+           psh.env.PATH = psh.var.HOME .. '/bin:' .. psh.env.PATH"#,
+        &[
+            ("", "$ "),
+            ("kubectl get po\t", "(Running)"),
+            // The common part of `pod-a` and `pod-b` is `pod-`; a file `podfile` would make it `pod`.
+            ("\x15kubectl get po\t", "$ kubectl get pod-\r\n"),
+            ("\x15kubectl get n\t", "\x1b[22;24mfile"),
+            ("\x15nix bu\t", "nix build"),
+            ("\x15cat kubectl.log\r", "__complete get po\r\n"),
+            ("cat nix.log\r", "2 --offline bu\r\n"),
+        ],
+        0,
+    ),
 ];
 
 /// The rows of the arguments of a spec and of the words and quotes of a match, as in `COMPLETION_ROWS`.

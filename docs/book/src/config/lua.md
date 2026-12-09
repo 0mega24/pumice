@@ -179,13 +179,14 @@ Sets the completion spec of `command`. A spec is a table; every key is optional:
 | `desc` | Text for the menu, for a subcommand |
 | `flags` | A list of flags: `{ short = "v", long = "verbose", old = "verbose", desc = "...", arg = args, files = false }` |
 | `subcommands` | A table from a name to a spec of the same shape |
-| `args` | The words that can come: a list, or a function `fn(words, current)` that gives a list |
+| `args` | The words that can come: a list, or a function `fn(words, current)` that gives a list and, as a second value, `false` to stop file names |
 | `files` | `false` stops the completion of file names |
 | `wraps` | The name of a command whose spec is used too |
 | `condition` | A function `fn(words)` that tells if this part applies |
 
 An item of a list is a word, or `{ word, description }`. A flag `arg` takes the same kinds of value as `args`. The spec
-of `"*"` is a function that gives the spec of a command that has none. A command with no spec completes files.
+of `"*"` is a function that gives the spec of a command that has none. A command with no spec completes files. A spec
+file of a plugin or of psh reads its command name as `...` (`local command = ...`), so one file serves more commands.
 
 ```lua
 psh.complete("deploy", {

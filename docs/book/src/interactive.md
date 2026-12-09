@@ -21,7 +21,7 @@ psh has its own line editor. It starts with the prompt and needs no plugin.
   (`PS2`). `Up` and `Down` move inside a recalled multi-line command.
 
 Completions come from three places, in this order: your own specs (`psh.complete`), the specs of plugins and the ones
-that ship in psh (git, cargo, make, ssh, pacman, paru, yay, apt, flatpak), and the bash-completion files and `complete` specs of your shell
+that ship in psh (apt, cargo, docker, flatpak, gh, git, helm, kubectl, make, nix, pacman, paru, podman, ssh, yay), and the bash-completion files and `complete` specs of your shell
 startup files. Where no spec says more, files complete.
 
 ## Emacs keys
