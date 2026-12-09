@@ -2544,6 +2544,29 @@ const PLUGIN_GIT_UPDATE_ROWS: &[Row] = &[
         ],
         0,
     ),
+    // A clone at another commit than the lock does not load, and the line names the fix.
+    (
+        repository!("psh.run('plugin add $U || :'); psh.plugin(psh.var.U)"),
+        &[
+            ("", "v2\r\n$ "),
+            ("git -C $P/d checkout -q HEAD~1; $PSH -i\r", "\r\npsh: plugin d is at "),
+            ("", ", the lock says "),
+            ("", ": plugin update d, or git -C "),
+            ("", "/plugins/d checkout "),
+            ("plugin update d; $PSH -i\r", "v2\r\n"),
+        ],
+        0,
+    ),
+    // The home-manager module writes the commit `nix` and a folder with no `.git`, which loads.
+    (
+        repository!(
+            "psh.run([[mkdir -p $P; cp -r up $P/d; rm -rf $P/d/.git\n\
+             echo '{\"plugins\":{\"d\":{\"commit\":\"nix\",\"url\":\"nix/d\"}},\"version\":1}' >config/pumice/plugins.lock]])\n\
+             psh.plugin('nix/d')"
+        ),
+        &[("", "v2\r\n$ ")],
+        0,
+    ),
 ];
 
 #[test]
