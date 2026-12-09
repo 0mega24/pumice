@@ -2816,6 +2816,20 @@ fn integration_dir(config: &str) -> TempDir {
         ("bin/ssh", r#"echo "ssh TERM=$TERM $*""#),
         ("bin/pkgfile", r#"case "$3" in pkgthing) echo extra/foo-pkg;; esac; exit 0"#),
         ("bin/nix-locate", r#"case "$*" in *nixy*) echo hello.out;; esac; exit 0"#),
+        (
+            "bin/mcfly",
+            r#"echo "$*" >>"$HOME/mcfly.log"; test "$1" = search && printf 'mode display\ncommand echo from-mcfly\n' >"$3"; exit 0"#,
+        ),
+        ("bin/tv", r#"echo "$*" >>"$HOME/tv.log"; echo "file one""#),
+        ("bin/navi", r#"echo "$*" >>"$HOME/navi.log"; echo "echo from-navi""#),
+        (
+            "bin/yazi",
+            r#"echo "$*" >>"$HOME/yazi.log"; printf '%s' "$HOME/zdir" >"${*##*--cwd-file=}""#,
+        ),
+        (
+            "bin/broot",
+            r#"echo "$*" >>"$HOME/broot.log"; test "$1" = --outcmd && printf 'cd %s\n' "$HOME/zdir" >"$2""#,
+        ),
     ];
     for (name, body) in scripts {
         fs::create_dir_all(dir.0.join("bin")).expect("folder");
@@ -2954,6 +2968,36 @@ const INTEGRATION_ROWS: &[(&str, &[(&str, &str)])] = &[
             ("grep -c 'use --silent-if-unchanged' $HOME/fnm.log\r", "\r\n1\r\nO"),
         ],
     ),
+    // The picker integrations: mcfly (its search line is the query, the choice goes in the buffer),
+    // television (`tv` for the word before the cursor), navi (the snippet replaces the line), yazi
+    // (`y` goes to the folder of its cwd file) and broot (`br` runs its command).
+    (
+        "psh.use('mcfly')",
+        &[
+            ("false\r", "$ "),
+            ("grep -c 'add --exit 1' $HOME/mcfly.log\r", "\r\n1\r\n$ "),
+            ("\x12", "$ echo from-mcfly"),
+            ("\r", "\r\nfrom-mcfly\r\n"),
+        ],
+    ),
+    (
+        "psh.use('television')",
+        &[
+            ("echo zz\x14", "$ echo 'file one'"),
+            ("\r", "\r\nfile one\r\n$ "),
+            ("\x15grep -c -- 'input zz' $HOME/tv.log\r", "\r\n1\r\n"),
+        ],
+    ),
+    (
+        "psh.use('navi')",
+        &[
+            ("echo ab", "echo ab"),
+            ("\x07", "$ echo from-navi"),
+            ("\x15grep -c -- 'query echo ab' $HOME/navi.log\r", "\r\n1\r\n"),
+        ],
+    ),
+    ("psh.use('yazi')", &[("", "$ "), ("y\r", "$ "), ("pwd\r", "/zdir\r\n")]),
+    ("psh.use('broot')", &[("", "$ "), ("br\r", "$ "), ("pwd\r", "/zdir\r\n")]),
 ];
 
 /// The rows of carapace, ghostty, command-not-found and the rules of all integrations.
@@ -3073,8 +3117,22 @@ fn run_integration_rows(rows: &[(&str, &[(&str, &str)])]) {
 /// With none of the programs on `PATH`, `psh.use` gives no message and the prompt stays.
 #[test]
 fn integrations_do_nothing_without_their_program() {
-    let names =
-        ["starship", "zoxide", "fzf", "direnv", "atuin", "mise", "carapace", "oh-my-posh", "fnm"];
+    let names = [
+        "starship",
+        "zoxide",
+        "fzf",
+        "direnv",
+        "atuin",
+        "mise",
+        "carapace",
+        "mcfly",
+        "television",
+        "navi",
+        "yazi",
+        "broot",
+        "oh-my-posh",
+        "fnm",
+    ];
     let dir = TempDir::new();
     config_lua(&dir, "config", &names.map(|name| format!("psh.use('{name}')\n")).concat());
     let mut pty = Pty::start_as(&dir, PSH, &[("PATH", "/nonexistent")]);
