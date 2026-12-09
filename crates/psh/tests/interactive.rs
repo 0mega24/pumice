@@ -2751,6 +2751,14 @@ fn integration_dir(config: &str) -> TempDir {
             "bin/carapace",
             r#"echo "$*" >>"$HOME/carapace.log"; test -f "$HOME/carapace.json" && cat "$HOME/carapace.json"; exit 0"#,
         ),
+        (
+            "bin/oh-my-posh",
+            r#"echo "$*" >>"$HOME/oh-my-posh.log"; case "$2" in primary) echo O;; esac; exit 0"#,
+        ),
+        (
+            "bin/fnm",
+            r#"echo "$*" >>"$HOME/fnm.log"; case "$*" in "env --json") echo "{\"FNM_MULTISHELL_PATH\":\"$HOME/multi\"}";; esac; exit 0"#,
+        ),
         ("bin/sudo", r#"echo "sudo $*""#),
         ("bin/ssh", r#"echo "ssh TERM=$TERM $*""#),
         ("bin/pkgfile", r#"case "$3" in pkgthing) echo extra/foo-pkg;; esac; exit 0"#),
@@ -2875,6 +2883,24 @@ const INTEGRATION_ROWS: &[(&str, &[(&str, &str)])] = &[
             ("echo \"[$FOO]\"; env | grep -c ^FOO=; :\r", "\r\n[]\r\n0\r\n"),
         ],
     ),
+    // The prompt and env integrations. `oh-my-posh print primary` gets the status, the width and the jobs.
+    // fnm's Node comes first on `PATH`, and `cd` into a folder with `.nvmrc` runs `fnm use`.
+    (
+        "psh.use('oh-my-posh'); psh.use('fnm'); io.open('zdir/.nvmrc', 'w'):close()",
+        &[
+            ("", "O"),
+            ("false\r", "O"),
+            (
+                "grep -c 'primary --shell=generic --status=1 .*--terminal-width=80' oh-my-posh.log\r",
+                "\r\n1\r\nO",
+            ),
+            ("sleep 9 &\r", "O"),
+            ("grep -c 'primary .*--job-count=1' oh-my-posh.log\r", "\r\n1\r\nO"),
+            ("test \"${PATH%%:*}\" = \"$HOME/multi/bin\" && echo first\r", "\r\nfirst\r\nO"),
+            ("cd zdir\r", "O"),
+            ("grep -c 'use --silent-if-unchanged' $HOME/fnm.log\r", "\r\n1\r\nO"),
+        ],
+    ),
 ];
 
 /// The rows of carapace, ghostty, command-not-found and the rules of all integrations.
@@ -2994,7 +3020,8 @@ fn run_integration_rows(rows: &[(&str, &[(&str, &str)])]) {
 /// With none of the programs on `PATH`, `psh.use` gives no message and the prompt stays.
 #[test]
 fn integrations_do_nothing_without_their_program() {
-    let names = ["starship", "zoxide", "fzf", "direnv", "atuin", "mise", "carapace"];
+    let names =
+        ["starship", "zoxide", "fzf", "direnv", "atuin", "mise", "carapace", "oh-my-posh", "fnm"];
     let dir = TempDir::new();
     config_lua(&dir, "config", &names.map(|name| format!("psh.use('{name}')\n")).concat());
     let mut pty = Pty::start_as(&dir, PSH, &[("PATH", "/nonexistent")]);

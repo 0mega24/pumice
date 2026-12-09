@@ -48,14 +48,16 @@ const LOADER: &[u8] = compiled!("loader");
 
 /// The integrations of `psh.use`: the name, which is also the program (not for `command-not-found` and `ghostty`),
 /// and the code.
-const INTEGRATIONS: [(&str, &[u8]); 9] = [
+const INTEGRATIONS: [(&str, &[u8]); 11] = [
     ("atuin", compiled!("atuin")),
     ("carapace", compiled!("carapace")),
     ("command-not-found", compiled!("command-not-found")),
     ("direnv", compiled!("direnv")),
+    ("fnm", compiled!("fnm")),
     ("fzf", compiled!("fzf")),
     ("ghostty", compiled!("ghostty")),
     ("mise", compiled!("mise")),
+    ("oh-my-posh", compiled!("oh-my-posh")),
     ("starship", compiled!("starship")),
     ("zoxide", compiled!("zoxide")),
 ];
