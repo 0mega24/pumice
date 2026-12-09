@@ -5,6 +5,8 @@ pub(crate) mod cd;
 pub(crate) mod compgen;
 pub(crate) mod declare;
 pub(crate) mod dirstack;
+#[expect(dead_code, reason = "tests/docs.rs reads the kind and the examples")]
+pub(crate) mod docs;
 pub(crate) mod fc;
 mod getopts;
 mod history;
@@ -533,21 +535,8 @@ fn doc(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
     }
 }
 
-/// The usage in psh of each built-in with options that bash-completion asks `help` about.
-const USAGES: [&str; 10] = [
-    "bind [-vV]",
-    "cd [-LPe] [dir]",
-    "complete [-abcdefgjksuvprDEI] [-o o] [-A a] [-W w] [-F f] [-C c] [-X x] [-P p] [-S s]",
-    "declare [-aAfFgiprx] [name[=value]...]",
-    "export [-p] [name[=value]...]",
-    "hash [-dpr] [name...]",
-    "help [-s] name...",
-    "kill [-ls] [signal] [pid|job]...",
-    "pwd [-LP]",
-    "ulimit [-HSacdflmnprstvw] [limit]",
-];
-
-/// `help [-s] name...` of bash for [`USAGES`]; without `-s` also a line for each option letter.
+/// `help [-s] name...` of bash for the rows of [`docs::DOCS`]: the usage line, which
+/// bash-completion reads, then without `-s` the summary and a line for each option.
 fn help(src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
     let Some((letters, names)) = options(src, offset, "help", args, b"s") else {
         return 2;
@@ -555,16 +544,18 @@ fn help(src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
     let (mut text, mut status) = (String::new(), 0);
     for name in names {
         let name = String::from_utf8_lossy(name);
-        let mut usages = USAGES.iter().filter_map(|usage| usage.split_once(' '));
-        let Some((_, usage)) = usages.find(|(known, _)| *known == name) else {
+        let Some(doc) = docs::DOCS.iter().find(|doc| doc.name == name) else {
             report(src, offset, format_args!("help: {name}: no help text"));
             status = 1;
             continue;
         };
-        text.extend([&*name, ": ", &name, " ", usage, "\n"]);
-        let flags = usage.strip_prefix("[-").and_then(|rest| rest.split_once(']'));
-        let flags = flags.filter(|_| letters.is_empty()).map_or("", |(flags, _)| flags);
-        text.extend(flags.chars().map(|flag| format!("  -{flag}\n")));
+        text.extend([&*name, ": ", doc.usage, "\n"]);
+        if letters.is_empty() {
+            text.extend([doc.summary, "\n"]);
+            for (option, meaning) in doc.options {
+                text.extend(["  ", option, "  ", meaning, "\n"]);
+            }
+        }
     }
     status.max(write_out(src, offset, "help", text.as_bytes()))
 }

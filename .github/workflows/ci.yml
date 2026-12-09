@@ -49,9 +49,11 @@ jobs:
           code=true
           if [[ -n "$base" && "$base" != 0000000000000000000000000000000000000000 ]] \
             && git cat-file -e "$base^{commit}" 2>/dev/null; then
-            # Docs-only means every changed file is Markdown, LICENSE or under docs/.
-            other="$(git diff --name-only "$base" HEAD \
-              | grep -vE '^(docs/|LICENSE|([^/]+/)*[^/]+\.md$)' || true)"
+            # Docs-only means every changed file is Markdown, LICENSE or under docs/. The reference
+            # pages and SUMMARY.md are made from the docs table, and the test lane checks them.
+            changed="$(git diff --name-only "$base" HEAD)"
+            other="$( { grep -vE '^(docs/|LICENSE|([^/]+/)*[^/]+\.md$)' <<<"$changed"
+              grep -E '^docs/book/src/(reference/|SUMMARY\.md$)' <<<"$changed"; } || true)"
             if [[ -z "$other" ]]; then code=false; fi
           else
             base=origin/main
