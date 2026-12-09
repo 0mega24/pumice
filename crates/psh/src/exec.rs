@@ -240,6 +240,7 @@ fn errexit(sh: &Shell, src: &str, command: Option<&Command>, lone: bool, status:
         };
         let offset = command.map_or(0, |c| c.span().start);
         json_exit(sh, src, offset, text.unwrap_or_default(), status);
+        sh.errexited.set(true);
         return Err(Flow::Exit(status));
     }
     Ok(status)

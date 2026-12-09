@@ -17,6 +17,13 @@ It is not a sandbox. For that, see [Restricted profiles](restricted.md).
 
 Plain `psh -c` keeps the POSIX defaults. Agent mode is opt-in.
 
+## Try it by hand
+
+`psh --agent --repl` reads one line at a time from standard input, with the prompt `agent> ` on a terminal, and
+runs each complete input in one shell: variables, functions and `cd` carry over. After each input it writes
+`[status N]` to standard error. A failure that ends an agent run ends only that input. Programs read `/dev/null`,
+so they do not take your next lines. `--timeout` is refused; `--cmd-timeout` and `--max-output` work for each input.
+
 ## Errors
 
 A failed command stops the script (`errexit`), and one JSON object on standard error says where and why:

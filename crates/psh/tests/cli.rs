@@ -104,7 +104,50 @@ fn invocation() {
     let pty = nix::pty::openpty(None, None).expect("open a pseudo-terminal");
     common::adopt_orphans();
     let tty = Command::new(common::PSH).arg("--agent").stdin(pty.slave).output().expect("psh");
-    assert!(stderr(&tty).contains("can not be interactive"), "{}", stderr(&tty));
+    let want = "--agent: needs a script, -c, -s or --repl";
+    assert!(stderr(&tty).contains(want), "{}", stderr(&tty));
+}
+
+/// `--agent --repl`: one shell for all the lines, each input ends with its status.
+#[test]
+fn agent_repl() {
+    const R: &[&str] = &["--agent", "--repl"];
+    let cases: &[Case] = &[
+        (R, b"FOO=1\necho $FOO\n", "1\n", 0, "[status 0]\n[status 0]\n"),
+        (R, b"false\necho ok\n", "ok\n", 0, "\"type\":\"error\"}\n[status 1]\n"),
+        (R, b"echo $NOPE\necho ok\n", "ok\n", 0, "NOPE"),
+        (R, b"if true\nthen echo a\nfi\n", "a\n", 0, "[status 0]\n"),
+        (R, b"exit 3\necho no\n", "", 3, ""),
+        // A program reads `/dev/null`, not the lines after it.
+        (R, b"cat\necho ok\n", "ok\n", 0, ""),
+        (&["--repl"], b"", "", 2, "psh: --repl: needs --agent\n"),
+        (&["--agent", "--repl", "--timeout", "5"], b"", "", 2, "--repl: can not use --timeout"),
+    ];
+    for &(args, input, want_out, want_status, want_err) in cases {
+        let out = psh_stdin(args, input);
+        let what = format!("{args:?} with {:?}", String::from_utf8_lossy(input));
+        assert_eq!(stdout(&out), want_out, "stdout of {what}");
+        assert_eq!(out.status.code(), Some(want_status), "status of {what}");
+        assert!(stderr(&out).contains(want_err), "stderr of {what}: {}", stderr(&out));
+    }
+    // An errexit inside `eval` or a dot file ends the whole input with one error line; only the
+    // loop of the session shows a status, not `eval`, a trap or a dot file.
+    let dir = common::TempDir::new();
+    let dot = dir.file("dot", b"false; echo X\n", 0o644);
+    let dotted = format!(". {}; echo after\n", dot.display());
+    let counts: &[(&str, &str, usize, usize)] = &[
+        ("eval \"false; echo X\"; echo after\n", "", 1, 1),
+        (&dotted, "", 1, 1),
+        ("eval \"echo a\"; echo b\n", "a\nb\n", 0, 1),
+        ("trap 'echo TRAP' EXIT; false\n", "TRAP\n", 1, 1),
+    ];
+    for &(input, want_out, errors, statuses) in counts {
+        let out = psh_stdin(R, input.as_bytes());
+        let err = stderr(&out);
+        assert_eq!(stdout(&out), want_out, "stdout of {input:?}");
+        assert_eq!(err.matches("\"type\":\"error\"").count(), errors, "errors of {input:?}: {err}");
+        assert_eq!(err.matches("[status").count(), statuses, "statuses of {input:?}: {err}");
+    }
 }
 
 /// Run as `sh`, psh is in POSIX mode; with any other name it is not.
