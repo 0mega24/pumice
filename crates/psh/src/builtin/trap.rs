@@ -4,7 +4,7 @@ use crate::builtin::vars::quote;
 use crate::builtin::write_out;
 use crate::shell::{Exec, Flow, Shell, child_status, report};
 use crate::sys::{self, Disposition};
-use crate::{ipc, policy, script};
+use crate::{bytes, ipc, policy, script};
 
 /// `trap [action condition...]`: with no operand, writes the traps as commands that set them
 /// again. An action of `-`, a single operand, or a first operand that is the number of a condition
@@ -134,7 +134,7 @@ pub(crate) fn run_pending(sh: &mut Shell) -> Result<(), Flow> {
             }
             continue;
         };
-        let text = String::from_utf8_lossy(action).into_owned();
+        let text = bytes::encode(action).into_owned();
         let status = sh.status;
         run_action(sh, text, status)?;
         sh.status = status;
@@ -194,7 +194,7 @@ pub(crate) fn exit(sh: &mut Shell, result: Exec) -> u8 {
         return status;
     };
     sh.status = status;
-    match run_action(sh, String::from_utf8_lossy(&action).into_owned(), status) {
+    match run_action(sh, bytes::encode(&action).into_owned(), status) {
         Ok(_) => status,
         flow => child_status(flow),
     }

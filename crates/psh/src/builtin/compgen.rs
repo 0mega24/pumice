@@ -10,7 +10,6 @@ use psh_syntax::{Word, WordPart};
 use super::vars::quote;
 use super::{Builtin, jobs, search, shopt, write_out};
 use crate::assist::{commands, files};
-use crate::{brace, bytes};
 use crate::exec;
 use crate::expand::{Mode, expand};
 use crate::field::{Field, Origin};
@@ -18,6 +17,7 @@ use crate::param::quote_for_input;
 use crate::pattern::Pattern;
 use crate::redir::capture;
 use crate::shell::{DEFAULT_IFS, Exec, Flow, Key, Options, Shell, Value, report};
+use crate::{brace, bytes};
 use crate::{policy, subst, sys};
 
 /// The names of `-o`, in the order that bash writes them.
@@ -471,16 +471,6 @@ fn fallback(options: &Names, word: &[u8], empty: bool) -> Vec<Vec<u8>> {
     found
 }
 
-/// The bytes of the expanded `field`, with the chars of [`bytes::encode`] back as bytes.
-fn unshield(field: &[u8]) -> Vec<u8> {
-    let mut out = Vec::new();
-    for chunk in field.utf8_chunks() {
-        out.extend_from_slice(&bytes::decode(chunk.valid()));
-        out.extend_from_slice(chunk.invalid());
-    }
-    out
-}
-
 /// The parts of the shielded `text` between the bytes of `ifs`; a shielded byte is one of them.
 fn split_shielded(text: &str, ifs: &[u8]) -> Vec<String> {
     let mut pieces = vec![String::new()];
@@ -523,7 +513,7 @@ fn word_list(sh: &mut Shell, text: &[u8]) -> Result<Vec<Vec<u8>>, Flow> {
     for parts in words.into_iter().filter(|parts| !parts.is_empty()) {
         for one in brace::words(sh, src, &Word { span: list.span, parts })?.iter() {
             for field in expand(sh, src, one, Mode::Pieces)? {
-                found.extend(field.split(&ifs).into_iter().map(|f| unshield(&f.into_bytes())));
+                found.extend(field.split(&ifs).into_iter().map(Field::into_bytes));
             }
         }
     }

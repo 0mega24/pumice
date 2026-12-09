@@ -33,7 +33,7 @@ use crate::arith::Number;
 use crate::data;
 use crate::exec::{exec_external, program, run_found, unguarded};
 use crate::shell::{Exec, Flow, Shell, report};
-use crate::{arith, ipc, policy, script, sys};
+use crate::{arith, bytes, ipc, policy, script, sys};
 use vars::Attribute;
 
 /// A built-in utility. The special built-ins (XCU 2.15) come first: the command search finds them
@@ -304,7 +304,7 @@ impl Builtin {
                 Err(Flow::Error(_)) => Ok(1),
                 result => result,
             },
-            Self::Eval => eval(sh, src, offset, operands),
+            Self::Eval => eval(sh, operands),
             Self::Exec => exec(sh, src, offset, operands),
             Self::Exit => exit(sh, src, offset, operands),
             Self::Export => vars::declare(sh, src, offset, Attribute::Export, operands),
@@ -456,9 +456,8 @@ fn dot(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
         };
         path
     };
-    let text = match std::fs::read(&path).map(String::from_utf8) {
-        Ok(Ok(text)) => text,
-        Ok(Err(_)) => return fail(src, offset, format_args!(".: {shown}: not valid UTF-8")),
+    let text = match std::fs::read(&path) {
+        Ok(text) => bytes::encode(&text).into_owned(),
         Err(err) => {
             let err = sys::error_text(&err);
             return fail(src, offset, format_args!(".: cannot open {shown}: {err}"));
@@ -478,11 +477,8 @@ fn dot(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
 }
 
 /// `eval [argument...]`: runs the arguments, joined with spaces, as commands in the shell.
-fn eval(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
-    match String::from_utf8(args.join(&b' ')) {
-        Ok(text) => script::run_text(sh, text),
-        Err(_) => fail(src, offset, "eval: the text is not valid UTF-8"),
-    }
+fn eval(sh: &mut Shell, args: &[Vec<u8>]) -> Exec {
+    script::run_text(sh, bytes::encode(&args.join(&b' ')).into_owned())
 }
 
 /// `lua chunk`: runs the Lua chunk in the state of `config.lua`.

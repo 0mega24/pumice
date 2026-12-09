@@ -25,7 +25,8 @@ fn table() {
 
 #[test]
 fn bytes() {
-    let rows = [('a', None), ('\u{10ff7f}', None), ('\u{10ff80}', Some(0x80)), ('\u{10ffff}', Some(0xff))];
+    let rows =
+        [('a', None), ('\u{10ff7f}', None), ('\u{10ff80}', Some(0x80)), ('\u{10ffff}', Some(0xff))];
     for (c, b) in rows {
         assert_eq!(byte(c), b, "{c:?}");
     }
