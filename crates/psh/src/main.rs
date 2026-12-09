@@ -77,6 +77,10 @@ Options:
 
 More: man psh";
 
+// A test hook lets the user choose the policy folder, so restricted mode is not restricted.
+#[cfg(all(feature = "test-hooks", not(debug_assertions)))]
+compile_error!("the feature test-hooks is for debug test builds only");
+
 fn main() -> ExitCode {
     sys::init();
     let mut args = std::env::args_os();

@@ -661,7 +661,7 @@ fn find_marks_the_match_in_a_table() {
 
 /// A data command is a built-in for restricted mode: a refused expansion gives its status 1, and
 /// the log has its line. Only a debug build takes the policy of a test folder.
-#[cfg(debug_assertions)]
+#[cfg(feature = "test-hooks")]
 #[test]
 fn data_in_restricted_mode() {
     use common::{PSH, run_with, stderr, stdout};

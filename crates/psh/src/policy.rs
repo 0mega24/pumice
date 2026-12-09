@@ -754,8 +754,8 @@ impl Rule {
 
 /// The folder of the policy, the user that must own it and its files, and the socket of syslog.
 fn location() -> (PathBuf, u32, PathBuf) {
-    // For tests only: a release build must have no way to another policy.
-    #[cfg(debug_assertions)]
+    // For tests only: a package must have no way to another policy.
+    #[cfg(feature = "test-hooks")]
     if let Some(root) = std::env::var_os("PSH_TEST_POLICY_ROOT") {
         let [user, _] = sys::user_ids();
         let root = PathBuf::from(root);
