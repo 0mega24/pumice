@@ -120,7 +120,7 @@ const SHELL: &[Step] = &[
 
 const MODES: &str = "\"$PSH\" -c :; \"$PSH\" --agent -c :; \"$PSH\" -i -c :; \"$PSH\" --pure\r";
 const OFF: &str = "echo 'psh.opt.ipc = false' >config/pumice/config.lua";
-#[cfg(debug_assertions)]
+#[cfg(feature = "test-hooks")]
 const RESTRICTED: &str = "chmod 755 .; echo \"profile.a={match={},interactive=true,\
     env={keep=['XDG_RUNTIME_DIR']},layers={landlock='off',seccomp='off',net=true,tmp='shared'}}\" \
     >restricted.toml";
@@ -228,8 +228,8 @@ const ROWS: &[(&str, &str, &str, &[Step])] = &[
     ("", PSH, "", SHELL),
     (OFF, PSH, "", NO_SHELL),
     (HOOK, PSH, "", CTL),
-    // A release build has no test root for the policy.
-    #[cfg(debug_assertions)]
+    // A build without the feature `test-hooks` has no test root for the policy.
+    #[cfg(feature = "test-hooks")]
     (RESTRICTED, "-rpsh", "", &[NONE]),
     ("mkdir -m 755 pumice", PSH, REFUSED, &[]),
     (": >pumice; chmod 700 pumice", PSH, REFUSED, &[]),

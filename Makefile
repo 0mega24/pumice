@@ -113,14 +113,14 @@ fmt-check: ## Fail if a Rust or Nix file needs formatting
 	$(NIX_FILES) | xargs -0r $(DEV) nixfmt --check
 
 clippy: ## Clippy with warnings as errors
-	$(DEV) cargo clippy --workspace --all-targets --locked -- -D warnings
+	$(DEV) cargo clippy --workspace --all-targets --locked --features psh/test-hooks -- -D warnings
 
 clippy-data: ## Clippy of the build with the data feature
 	$(DEV) cargo clippy --workspace --all-targets --locked --features psh/data -- -D warnings
 
 test: ## Tests (cargo nextest)
-	$(DEV) cargo nextest run --workspace --locked --no-tests=pass
-	$(DEV) cargo nextest run -p psh --features data --bin psh --test data --locked
+	$(DEV) cargo nextest run --workspace --locked --features psh/test-hooks --no-tests=pass
+	$(DEV) cargo nextest run -p psh --features data,test-hooks --bin psh --test data --locked
 
 deny: ## Licenses and advisories
 	$(DEV) cargo deny check

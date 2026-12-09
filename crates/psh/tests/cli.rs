@@ -922,7 +922,7 @@ fn the_examples_stay_valid() {
     let plugin = in_home(&dir, &["-i"], "hello you\nexit\n");
     assert_eq!((stdout(&plugin), stderr(&plugin)), ("hello, you\n".into(), String::new()));
     // Only a debug build reads the test policy root.
-    #[cfg(debug_assertions)]
+    #[cfg(feature = "test-hooks")]
     {
         let policy = dir.0.join("restricted.toml");
         std::fs::copy(examples.join("restricted.toml"), &policy).expect("copy");

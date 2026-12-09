@@ -6,7 +6,7 @@
 mod common;
 
 use common::{PSH, TempDir, stderr, stdout};
-#[cfg(debug_assertions)]
+#[cfg(feature = "test-hooks")]
 use std::os::unix::net::UnixDatagram;
 use std::os::unix::process::CommandExt as _;
 use std::process::Command;
@@ -21,7 +21,7 @@ const BOTH: &str = "profile.a={interactive=true,layers={$OPEN}}\n\
     profile.any={match={},interactive=true,layers={landlock='off',$OPEN}}";
 
 /// A profile that reads in `in` and writes in `out`; each has a link to `deny`. It permits `cat`.
-#[cfg(debug_assertions)]
+#[cfg(feature = "test-hooks")]
 const PATHS: &str = "$ mkdir in out deny; echo data >in/data; >out/f; echo 'touch marker' >s; \
     ln -s ../deny in/link; ln -s ../deny out/link; ln -s ../marker out/dangling; echo \"profile.p=\
     {match={},paths={read=['$PWD/in'],write=['$PWD/out']},env={set={HOME='$PWD',PATH='$PATH'}},\
@@ -29,7 +29,7 @@ const PATHS: &str = "$ mkdir in out deny; echo data >in/data; >out/f; echo 'touc
 
 /// A profile that permits `tool` with three argument lists; `q` has pipelines too. `other` is listed
 /// nowhere, and `link` is `tool` under another name.
-#[cfg(debug_assertions)]
+#[cfg(feature = "test-hooks")]
 const TOOL: &str = "$ mkdir bin; printf '#!/bin/sh\\necho ran \"$@\"\\n' >bin/tool; \
     printf '#!/bin/sh\\n>marker\\n' >bin/other; chmod 755 bin/*; ln -s tool bin/link; ln -s bin/tool .; \
     t=\"{path='$PWD/bin/tool'\"; c=\"match={},layers={landlock='off',$OPEN},env={set={PATH='$PWD/bin'}},commands=[$t},\
@@ -39,7 +39,7 @@ const TOOL: &str = "$ mkdir bin; printf '#!/bin/sh\\necho ran \"$@\"\\n' >bin/to
 /// `p` reads in `in` and the libraries and writes in `out`; `off` and `best` differ in the layer
 /// only. It permits `cat`, `touch` and `tool`, which is in no listed folder; the `sh` that runs it
 /// is in one. A command line that names a folder or a device opens nothing.
-#[cfg(debug_assertions)]
+#[cfg(feature = "test-hooks")]
 const LAYER: &str = "$ mkdir in out; echo data >in/data; echo hidden >deny; echo file >f; ln -s ../deny in/link; \
     echo 'echo ran' >s; printf '#!%s\\necho ran\\n' $(command -v sh) >tool; chmod 755 tool; \
     c=\"match={},env={set={PATH='$PATH'}},paths={read=['/nix/store','$PWD/in','$PWD/f'],\
@@ -50,7 +50,7 @@ const LAYER: &str = "$ mkdir in out; echo data >in/data; echo hidden >deny; echo
 
 /// Each profile permits `psh`, `bash`, `cat` and `touch`. `open` has no layer; `net`, `tmp` and
 /// `filter` (the value of a missing key) have one each; `all` has each default.
-#[cfg(debug_assertions)]
+#[cfg(feature = "test-hooks")]
 const LAYERS: &str = "$ c=\"match={},env={set={PATH='$PATH',PSH_TEST_POLICY_ROOT='$PWD'}},\
     paths={read=['/nix/store'],write=['/tmp']},commands=[{path='$PSH',args=['*']}\
     $(for p in bash cat touch; do printf \",{path='%s',args=['*']}\" $(command -v $p); done)]\"; \
@@ -60,7 +60,7 @@ const LAYERS: &str = "$ c=\"match={},env={set={PATH='$PATH',PSH_TEST_POLICY_ROOT
     profile.filter={$c,layers={$o,net=true,tmp='shared'}}\nprofile.all={$c}\" >restricted.toml";
 
 /// `a` lists a link, `b` a link in a folder, `c` a plain folder; all have Landlock off.
-#[cfg(debug_assertions)]
+#[cfg(feature = "test-hooks")]
 const LINK: &str = "$ mkdir r d; ln -s r l; ln -s ../r d/l; for p in a:l b:d/l c:r; do \
     printf \"profile.${p%%:*}={match={},paths={read=['$PWD/${p#*:}']},layers={landlock='off',$OPEN},\
     commands=[{path='$(command -v cat)',args=['*']}]}\\n\"; done >restricted.toml";
@@ -122,7 +122,7 @@ fn check_with((files, line, status, want): (&str, &str, i32, &str), ssh: Option<
 
 /// Each script of a row does not run: its status is 1, the line names what is refused, and the
 /// shell goes on.
-#[cfg(debug_assertions)]
+#[cfg(feature = "test-hooks")]
 #[test]
 fn forbidden() {
     let rows: &[(&str, &[&str])] = &[
@@ -200,7 +200,7 @@ fn forbidden() {
     assert!(wrong.is_empty(), "not refused:\n{}", wrong.join("\n"));
 }
 
-#[cfg(debug_assertions)]
+#[cfg(feature = "test-hooks")]
 #[test]
 fn allowed() {
     const JSON: &str = r#""kind":"restricted","line":2,"message":"eval is not allowed","status":1"#;
@@ -219,7 +219,7 @@ fn allowed() {
     rows.iter().copied().for_each(check);
 }
 
-#[cfg(debug_assertions)]
+#[cfg(feature = "test-hooks")]
 #[test]
 fn policy() {
     const ON: &str = "restricted      on";
@@ -327,7 +327,7 @@ fn policy() {
     rows.iter().copied().for_each(check);
 }
 
-#[cfg(debug_assertions)]
+#[cfg(feature = "test-hooks")]
 #[test]
 fn programs() {
     const ENV: &str = "$ ln -s \"$(command -v printenv)\" .; c=\"layers={landlock='off',$OPEN},\
@@ -372,7 +372,7 @@ fn programs() {
 }
 
 /// The kernel limits the shell and its programs to the files of the profile.
-#[cfg(debug_assertions)]
+#[cfg(feature = "test-hooks")]
 #[test]
 fn landlock() {
     const NO: &str = "Permission denied";
@@ -395,7 +395,7 @@ fn landlock() {
     rows.iter().copied().for_each(check);
 }
 
-#[cfg(debug_assertions)]
+#[cfg(feature = "test-hooks")]
 #[test]
 fn namespaces_and_seccomp() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("listen on the loopback");
@@ -425,7 +425,7 @@ fn namespaces_and_seccomp() {
     assert!(!made.exists(), "a file of the private /tmp is in the real one");
 }
 
-#[cfg(debug_assertions)]
+#[cfg(feature = "test-hooks")]
 #[test]
 fn ssh_original_command() {
     let run = |line, status, want, text| check_with((TOOL, line, status, want), Some(text));
@@ -446,7 +446,7 @@ fn ssh_original_command() {
     }
 }
 
-#[cfg(debug_assertions)]
+#[cfg(feature = "test-hooks")]
 #[test]
 fn syslog() {
     let long = format!("echo {}", "a".repeat(2000));
@@ -497,7 +497,7 @@ fn syslog() {
     }
 }
 
-#[cfg(debug_assertions)]
+#[cfg(feature = "test-hooks")]
 #[test]
 fn interactive_shell_reads_and_writes_no_user_file() {
     let dir = folder(
@@ -526,10 +526,10 @@ fn interactive_shell_reads_and_writes_no_user_file() {
     assert!(!dir.0.join("data").exists(), "a history file");
 }
 
-/// A release build has no test root: it reads only `/etc/pumice`.
-#[cfg(not(debug_assertions))]
+/// A build without the feature `test-hooks` has no test root: it reads only `/etc/pumice`.
+#[cfg(not(feature = "test-hooks"))]
 #[test]
-fn release_build_ignores_the_test_root() {
+fn build_without_hooks_ignores_the_test_root() {
     let line = "psh --profile t -c echo ran";
     check(("profile.t={}", line, 1, "/etc/pumice: no policy file"));
 }

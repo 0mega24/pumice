@@ -1,4 +1,6 @@
 test_tool = "nextest"
+# The tests of the policy and of the races need the hooks.
+features = ["test-hooks"]
 exclude_re = []
 
 # Only the critical modules need zero missed mutants.
