@@ -577,6 +577,13 @@ const LUA_ROWS: &[Row] = &[
         &[("", "$ "), ("echo $X$Y; env | grep ^[XY]=; hi\r", "\r\na12\r\nY=12\r\nalias\r\n")],
         0,
     ),
+    // `psh.quote` makes one word of shell text; a value that is not a string is an error.
+    (
+        "io.open('q', 'w'):write(psh.quote(\"it's\")):close()",
+        &[("", "$ "), ("cat q\r", "'it'\\''s'")],
+        0,
+    ),
+    ("psh.quote(1)", &[("", "config.lua:1: psh.quote: a string expected\r\n$ ")], 0),
     (
         "psh.run('A=1 B=2; export B')\n\
          psh.var.R = psh.var.A .. psh.env.B .. tostring(psh.env.A) .. tostring(psh.var.nope)\n\

@@ -14,7 +14,7 @@ page is loaded as a `config.lua` by the test suite, so it stays true.
 | [Aliases and abbreviations](#aliases-and-abbreviations) | `psh.alias`, `psh.abbr` |
 | [Hooks and async](#hooks-and-async) | `psh.hook`, `psh.async` |
 | [Completions](#completions) | `psh.complete`, `psh.args.flag`, `psh.args.from` |
-| [Commands and variables](#running-commands-and-variables) | `psh.run`, `psh.spawn`, `psh.command`, `psh.var`, `psh.env`, `psh.json` |
+| [Commands and variables](#running-commands-and-variables) | `psh.run`, `psh.quote`, `psh.spawn`, `psh.command`, `psh.var`, `psh.env`, `psh.json` |
 | [Options](#options) | `psh.opt` |
 | [Integrations](#integrations-and-plugins) | `psh.use`, `psh.plugin` |
 | [Tables](#tables) | `psh.table`, `psh.table.theme`, `psh.table.format`, `psh.data.command` |
@@ -222,6 +222,14 @@ changes the variables and the folder of the shell, and sees the aliases and func
 
 ```lua
 local status, out, err = psh.run("echo hi; echo oops >&2")
+```
+
+### `psh.quote(text)`
+
+Gives `text` as one shell word, in single quotes. A `'` in `text` is written as `'\''`. The value must be a string.
+
+```lua
+psh.run("cat -- " .. psh.quote("it's a file"))
 ```
 
 ### `psh.spawn(argv)`

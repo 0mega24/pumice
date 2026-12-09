@@ -3,18 +3,13 @@
 
 local command = ...
 
--- One word as shell text; a word of the line is quoted, never run.
-local function quote(text)
-    return "'" .. text:gsub("'", "'\\''") .. "'"
-end
-
 -- The matches for `current`. Directive bit 4 means no file names; bit 1 is an error, no matches.
 local function args(words, current)
-    local argv = { quote(command), "__complete" }
+    local argv = { psh.quote(command), "__complete" }
     for at = 2, #words do
-        argv[#argv + 1] = quote(words[at])
+        argv[#argv + 1] = psh.quote(words[at])
     end
-    argv[#argv + 1] = quote(current)
+    argv[#argv + 1] = psh.quote(current)
     local found = psh.args.from(table.concat(argv, " "))()
     local last = found[#found]
     if not last or not last[1]:find("^:%d+$") then

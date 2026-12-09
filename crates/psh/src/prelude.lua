@@ -108,7 +108,7 @@ psh = {
         from = function(command, flag)
             return function(words)
                 local value = flag and psh.args.flag(words, flag[1], flag[2])
-                local set = value and "FLAG='" .. value:gsub("'", "'\\''") .. "'\n" or ""
+                local set = value and "FLAG=" .. psh.quote(value) .. "\n" or ""
                 local found = {}
                 for line in check(host.call("output", set .. command)):gmatch("[^\n]+") do
                     found[#found + 1] = { line:match("^([^\t]*)\t?(.*)$") }
@@ -123,6 +123,13 @@ psh = {
             error("psh.complete: a command and a spec expected", 2)
         end
         host.specs[command] = spec
+    end,
+    -- One word as shell text. `'\''` is the one form of a `'` that every POSIX shell reads.
+    quote = function(text)
+        if type(text) ~= "string" then
+            error("psh.quote: a string expected", 2)
+        end
+        return "'" .. text:gsub("'", "'\\''") .. "'"
     end,
     theme = call("theme"),
     json = call("json"),

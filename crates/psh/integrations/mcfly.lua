@@ -1,8 +1,4 @@
 -- The history goes to mcfly; Ctrl-R is its search. Its choice goes in the buffer, and Enter runs it.
-local function quote(text)
-    return "'" .. text:gsub("'", "'\\''") .. "'"
-end
-
 -- mcfly reads the last line of this file as the command that `add` records. shortcut: the file
 -- stays in the temporary folder after the shell ends, as in the bash script of mcfly.
 local history = os.tmpname()
@@ -27,7 +23,7 @@ end)
 psh.bind("ctrl-r", function(line)
     local file = os.tmpname()
     -- Its screen is on the terminal; the file has the mode line and the command line.
-    psh.run("command mcfly search -o " .. quote(file) .. " -- " .. quote(line) .. " >/dev/tty 2>&1")
+    psh.run("command mcfly search -o " .. psh.quote(file) .. " -- " .. psh.quote(line) .. " >/dev/tty 2>&1")
     local text = assert(io.open(file)):read("a")
     os.remove(file)
     local command = text:match("^mode %S+\ncommand ([^\n]*)")

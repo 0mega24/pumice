@@ -1,8 +1,4 @@
 -- The apps come from the local install and from the cache of the remotes; no network.
-local function quote(word)
-    return "'" .. (word:gsub("'", "'\\''")) .. "'"
-end
-
 local apps = psh.args.from("flatpak list --app --columns=application,name")
 local running = psh.args.from("flatpak ps --columns=application")
 local remotes = psh.args.from("flatpak remotes --columns=name")
@@ -12,7 +8,7 @@ local function install(words)
     for at = 3, #words do
         if words[at]:sub(1, 1) ~= "-" then
             local command = "flatpak remote-ls --app --cached --columns=application,name "
-            return psh.args.from(command .. quote(words[at]))(words)
+            return psh.args.from(command .. psh.quote(words[at]))(words)
         end
     end
     return remotes(words)
