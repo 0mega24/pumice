@@ -5,6 +5,7 @@ use std::ffi::{CString, OsStr, OsString};
 use std::fmt::Display;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read as _, Write as _};
+use std::os::fd::{AsRawFd as _, RawFd};
 use std::os::unix::ffi::{OsStrExt, OsStringExt as _};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::os::unix::net::UnixDatagram;
@@ -15,7 +16,7 @@ use std::time::Duration;
 
 use landlock::{
     ABI, Access as _, AccessFs, BitFlags, LandlockStatus, PathBeneath, Ruleset, RulesetAttr as _,
-    RulesetCreatedAttr as _, RulesetError, make_bitflags, path_beneath_rules,
+    RulesetCreatedAttr as _, RulesetError, Scope, make_bitflags, path_beneath_rules,
 };
 use nix::errno::Errno;
 use nix::fcntl::{AT_FDCWD, OFlag, openat, readlinkat};
@@ -175,6 +176,8 @@ struct Profile {
     net: bool,
     shared_tmp: bool,
     log: (PathBuf, String),
+    /// Made before the filter: it sends each log line, because `socket` is denied later.
+    log_socket: Option<UnixDatagram>,
 }
 
 /// The `match` keys of a profile: all that are given must hold.
@@ -238,6 +241,10 @@ pub(crate) fn enter(
     let (name, user) = (profile.name.as_bytes().escape_ascii(), user.as_bytes().escape_ascii());
     // `authpriv.info`.
     profile.log = (location().2, format!("<86>psh: profile={name} user={user} allowed="));
+    profile.log_socket = UnixDatagram::unbound()
+        .and_then(|out| out.set_write_timeout(Some(Duration::from_secs(1))).map(|()| out))
+        .map_err(|error| drop(writeln!(io::stderr(), "psh: restricted: no log socket: {error}")))
+        .ok();
     // The mode is decided once, so nothing set the profile before.
     drop(PROFILE.set(profile));
     // No file of the user is read.
@@ -307,7 +314,7 @@ pub(crate) fn confine() -> Result<(), u8> {
 }
 
 /// The programs of the `default` filter. A call that none of them names runs.
-fn filters() -> Result<[BpfProgram; 3], seccompiler::Error> {
+fn filters(unix: bool) -> Result<[BpfProgram; 3], seccompiler::Error> {
     let arch = std::env::consts::ARCH.try_into()?;
     // The kernel reads 32 bits of each argument that is compared here.
     let is = |arg, op, value| SeccompCondition::new(arg, SeccompCmpArgLen::Dword, op, value);
@@ -325,6 +332,18 @@ fn filters() -> Result<[BpfProgram; 3], seccompiler::Error> {
     // Not `PER_LINUX`, and not the value that only asks for the persona.
     let other = vec![is(0, SeccompCmpOp::Ne, 0)?, is(0, SeccompCmpOp::Ne, 0xffff_ffff)?];
     denied.insert(libc::SYS_personality, vec![SeccompRule::new(other)?]);
+    // Before Landlock ABI 9 nothing else stops a connect to the socket of another shell. A stream
+    // pair from `socketpair` and a descriptor that the shell passes on still work.
+    if unix {
+        let af_unix = vec![is(0, SeccompCmpOp::Eq, u64::from(libc::AF_UNIX.unsigned_abs()))?];
+        denied.insert(libc::SYS_socket, vec![SeccompRule::new(af_unix)?]);
+        // A datagram pair can connect again, to `/dev/log` for one; a stream pair can not.
+        let dgram = vec![
+            is(0, SeccompCmpOp::Eq, u64::from(libc::AF_UNIX.unsigned_abs()))?,
+            is(1, SeccompCmpOp::MaskedEq(0xf), u64::from(libc::SOCK_DGRAM.unsigned_abs()))?,
+        ];
+        denied.insert(libc::SYS_socketpair, vec![SeccompRule::new(dgram)?]);
+    }
     let program = |calls, error: libc::c_int| {
         let fail = SeccompAction::Errno(error.unsigned_abs());
         BpfProgram::try_from(SeccompFilter::new(calls, SeccompAction::Allow, fail, arch)?)
@@ -334,9 +353,10 @@ fn filters() -> Result<[BpfProgram; 3], seccompiler::Error> {
     Ok([NO_X32.to_vec(), program(clone3, libc::ENOSYS)?, program(denied, libc::EPERM)?])
 }
 
-/// Puts the `default` filter on the process. It also sets `no_new_privs`.
-fn filter_calls() -> Result<(), seccompiler::Error> {
-    filters()?.iter().try_for_each(|program| apply_filter(program))
+/// Puts the `default` filter on the process. It also sets `no_new_privs`. `unix`: the filter
+/// denies `socket(AF_UNIX)`.
+fn filter_calls(unix: bool) -> Result<(), seccompiler::Error> {
+    filters(unix)?.iter().try_for_each(|program| apply_filter(program))
 }
 
 /// True when the level takes what the kernel has. Before ABI 3 a program can truncate a file
@@ -349,14 +369,18 @@ fn enough(level: &Landlock, kernel: LandlockStatus) -> bool {
 
 /// Sends the line of the command `argv` to syslog.
 pub(crate) fn log(allowed: bool, argv: &[Vec<u8>]) {
-    let Some((socket, head)) = PROFILE.get().map(|profile| &profile.log) else { return };
+    let Some(profile) = PROFILE.get() else { return };
+    let ((socket, head), Some(out)) = (&profile.log, &profile.log_socket) else { return };
     let mut line = format!("{head}{} argv=", if allowed { "yes" } else { "no" }).into_bytes();
     line.extend(argv.join(&b' ').escape_ascii().take(1024));
     // The log is a record, not a layer: the command runs also when no one takes the line.
-    drop(UnixDatagram::unbound().and_then(|out| {
-        out.set_write_timeout(Some(Duration::from_secs(1)))?;
-        out.send_to(&line, socket)
-    }));
+    drop(out.send_to(&line, socket));
+}
+
+/// True when `fd` is the log socket: a script must not hand it to a program.
+pub(crate) fn holds(fd: RawFd) -> bool {
+    let socket = PROFILE.get().and_then(|profile| profile.log_socket.as_ref());
+    socket.is_some_and(|socket| socket.as_raw_fd() == fd)
 }
 
 /// True when restricted mode refuses the pipeline at `span` of `src`: no part of it starts.
@@ -649,12 +673,18 @@ impl Profile {
         // After the private `/tmp`, so that a rule names the folder that the shell sees.
         let (read, write) = (open_listed(&self.read)?, open_listed(&self.write)?);
         // A call that fails on a kernel with Landlock refuses the start at each level.
-        if !matches!(self.landlock, Landlock::Off)
-            && !self.restrict(&read, &write).is_ok_and(|kernel| enough(&self.landlock, kernel))
-        {
-            return Err("landlock is not available".to_owned());
+        // ABI 9 stops the connect to a socket itself; without Landlock the filter would break
+        // programs and protect no file.
+        let mut unix = false;
+        if !matches!(self.landlock, Landlock::Off) {
+            let kernel = self.restrict(&read, &write);
+            if !kernel.as_ref().is_ok_and(|&kernel| enough(&self.landlock, kernel)) {
+                return Err("landlock is not available".to_owned());
+            }
+            unix = matches!(kernel, Ok(LandlockStatus::Available { effective_abi, .. })
+                if effective_abi < ABI::V9);
         }
-        if !self.unfiltered && filter_calls().is_err() {
+        if !self.unfiltered && filter_calls(unix).is_err() {
             return Err("seccomp is not available".to_owned());
         }
         Ok(())
@@ -698,8 +728,10 @@ impl Profile {
         // shortcut: the rule is for the socket that exists now. With ABI 9, a shell that runs when
         // syslog makes a new one loses its later lines; a socket opened before the layer and
         // kept open is the way out.
+        // Abstract sockets and signals reach only the programs of this layer.
         let status = Ruleset::default()
             .handle_access(all)?
+            .scope(Scope::from_all(ABI::V10))?
             .create()?
             .add_rules(beneath(read, AccessFs::from_read(ABI::V10)))?
             .add_rules(programs)?

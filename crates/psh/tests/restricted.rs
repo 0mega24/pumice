@@ -7,6 +7,8 @@ mod common;
 
 use common::{PSH, TempDir, stderr, stdout};
 #[cfg(feature = "test-hooks")]
+use landlock::{CompatLevel, Compatible as _, Ruleset, RulesetAttr as _, Scope};
+#[cfg(feature = "test-hooks")]
 use std::os::unix::net::UnixDatagram;
 use std::os::unix::process::CommandExt as _;
 use std::process::Command;
@@ -51,13 +53,14 @@ const LAYER: &str = "$ mkdir in out; echo data >in/data; echo hidden >deny; echo
 /// Each profile permits `psh`, `bash`, `cat` and `touch`. `open` has no layer; `net`, `tmp` and
 /// `filter` (the value of a missing key) have one each; `all` has each default.
 #[cfg(feature = "test-hooks")]
-const LAYERS: &str = "$ c=\"match={},env={set={PATH='$PATH',PSH_TEST_POLICY_ROOT='$PWD'}},\
-    paths={read=['/nix/store'],write=['/tmp']},commands=[{path='$PSH',args=['*']}\
+const LAYERS: &str = "$ r=/tmp/psh-layers-$PPID; c=\"match={},env={set={PATH='$PATH',PSH_TEST_POLICY_ROOT='$PWD',\
+    XDG_RUNTIME_DIR='$r'}},paths={read=['/nix/store','$r/pumice'],write=['/tmp']},commands=[{path='$PSH',args=['*']}\
     $(for p in bash cat touch; do printf \",{path='%s',args=['*']}\" $(command -v $p); done)]\"; \
     o=\"landlock='off'\"; echo \"profile.open={$c,layers={$o,$OPEN}}\n\
     profile.net={$c,layers={$o,seccomp='off',tmp='shared'}}\n\
     profile.tmp={$c,layers={$o,seccomp='off',net=true}}\n\
-    profile.filter={$c,layers={$o,net=true,tmp='shared'}}\nprofile.all={$c}\" >restricted.toml";
+    profile.filter={$c,layers={$o,net=true,tmp='shared'}}\nprofile.unix={$c,layers={tmp='shared'}}\n\
+    profile.all={$c}\" >restricted.toml";
 
 /// `a` lists a link, `b` a link in a folder, `c` a plain folder; all have Landlock off.
 #[cfg(feature = "test-hooks")]
@@ -405,6 +408,24 @@ fn namespaces_and_seccomp() {
     std::fs::create_dir_all(&real.0).expect("a folder in /tmp");
     real.file("seen", b"outside", 0o644);
     let (dir, made) = (real.0.display(), real.0.with_extension("made"));
+    // The socket of another shell: `--ctl` finds it by `XDG_RUNTIME_DIR`. `unix` has the layers
+    // of `all`, but the shared `/tmp` that holds the socket.
+    // A killed run leaves its socket behind, and each jail numbers its processes the same way.
+    std::fs::create_dir_all(real.0.join("pumice")).expect("the folder of the sockets");
+    drop(std::fs::remove_file(real.0.join("pumice/1.sock")));
+    let ipc = std::os::unix::net::UnixListener::bind(real.0.join("pumice/1.sock")).expect("bind");
+    drop(std::thread::spawn(move || {
+        for stream in ipc.incoming().flatten() {
+            let mut line = String::new();
+            let mut stream = std::io::BufReader::new(stream);
+            // The probe of `--ctl` sends nothing.
+            if std::io::BufRead::read_line(&mut stream, &mut line).is_ok_and(|n| n > 0) {
+                drop(std::io::Write::write_all(stream.get_mut(), b"{\"id\":1,\"ok\":true}\n"));
+            }
+        }
+    }));
+    let ctl = format!("{PSH} --ctl --pid 1 query");
+    let signal = format!("bash -c 'kill -0 {}'", std::process::id());
     let connect = format!("bash -c ':</dev/tcp/127.0.0.1/{port}' && echo open");
     let second = format!("{PSH} --profile net -c : && echo ran");
     let write = format!("touch {0} && cat - {0} <<E && echo ran\nhere\nE", made.display());
@@ -418,9 +439,22 @@ fn namespaces_and_seccomp() {
         // A second restricted shell calls `unshare`.
         (format!("rpsh-open -c {second}"), 0, "ran"),
         (format!("rpsh-filter -c {second}"), 1, "net are not available: Operation not permitted"),
+        (format!("rpsh-open -c {ctl}"), 0, "\"ok\":true"),
+        (format!("rpsh-unix -c {ctl}"), 1, "\"ok\":false"),
     ];
     for (line, status, want) in &rows {
         check_with((LAYERS, line, *status, want), None);
+    }
+    // Below Linux 6.12 (ABI 6) the kernel has no signal scope, and the row would fail for no bug.
+    let scope =
+        Ruleset::default().set_compatibility(CompatLevel::HardRequirement).scope(Scope::Signal);
+    if scope.and_then(Ruleset::create).is_ok() {
+        check_with(
+            (LAYERS, &format!("CWD=/ rpsh-all -c {signal}"), 1, "Operation not permitted"),
+            None,
+        );
+    } else {
+        eprintln!("skipped: the kernel has no Landlock signal scope");
     }
     assert!(!made.exists(), "a file of the private /tmp is in the real one");
 }
@@ -532,4 +566,21 @@ fn interactive_shell_reads_and_writes_no_user_file() {
 fn build_without_hooks_ignores_the_test_root() {
     let line = "psh --profile t -c echo ran";
     check(("profile.t={}", line, 1, "/etc/pumice: no policy file"));
+}
+
+// The log socket is a descriptor of the shell: `>&N` of its number is refused like the saved copies.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn the_log_descriptor_is_not_handed_to_a_program() {
+    use std::fmt::Write as _;
+    let dir = folder(TOOL);
+    let _log = UnixDatagram::bind(dir.0.join("log")).expect("bind the log socket");
+    let mut script = String::new();
+    for n in 3..32 {
+        write!(script, "echo x >&{n}; ").expect("a string");
+    }
+    let mut command = Command::new(PSH);
+    command.arg0("rpsh").current_dir(&dir.0).env("PSH_TEST_POLICY_ROOT", &dir.0);
+    let text = stderr(&common::run_with(command.args(["-c", &script])));
+    assert!(text.contains("bad fd number"), "{text}");
 }
