@@ -110,6 +110,15 @@ and exit.
 A file that exists is kept.
 It takes no other option.
 .TP
+.B \-\-update\-completions
+Write a completion spec for each command on
+.B PATH
+that has a man page, into
+.I $XDG_DATA_HOME/pumice/generated
+and exit.
+A file that psh did not write is kept.
+It takes no other option.
+.TP
 .B \-\-posix
 Use POSIX behavior and turn off the extensions, including
 .BR |> .

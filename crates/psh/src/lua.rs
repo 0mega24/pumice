@@ -44,7 +44,7 @@ const PRELUDE: &[u8] = compiled!("prelude");
 const COMPLETE: &str = include_str!("complete.lua");
 
 /// The parser of the flags of man pages and `--help` texts, and the writer of their spec files.
-const MANPAGE: &str = include_str!("manpage.lua");
+pub(crate) const MANPAGE: &str = include_str!("manpage.lua");
 
 /// `psh.plugin` and `psh.use`.
 const PLUGIN: &[u8] = compiled!("plugin");
@@ -103,6 +103,11 @@ const SPECS: [(&[u8], &str); 27] = [
     (b"yarn", include_str!("../completions/node.lua")),
     (b"yay", include_str!("../completions/yay.lua")),
 ];
+
+/// Whether psh ships a spec for the command `name`.
+pub(crate) fn has_spec(name: &[u8]) -> bool {
+    SPECS.iter().any(|spec| spec.0 == name)
+}
 
 /// The place of `config.lua`.
 pub(crate) fn config_path(sh: &Shell) -> Option<std::path::PathBuf> {
@@ -654,7 +659,9 @@ fn call(
             found.into_lua_multi(lua)
         }
         "loader" => lua.load(LOADER).into_function()?.into_lua_multi(lua),
-        "integration" | "spec" | "columns" | "jobs" | "json" => info(sh, lua, op, key),
+        "integration" | "spec" | "generated" | "columns" | "jobs" | "json" => {
+            info(sh, lua, op, key)
+        }
         "program" => {
             let found = search(sh, &text(lua, key)?).is_some_and(|path| sys::is_executable(&path));
             found.into_lua_multi(lua)
@@ -745,6 +752,10 @@ fn info(sh: &Shell, lua: &Lua, op: &str, key: Value) -> Result<MultiValue> {
         "spec" => {
             let name = text(lua, key)?;
             SPECS.iter().find(|spec| spec.0 == name).map(|spec| spec.1).into_lua_multi(lua)
+        }
+        "generated" => {
+            let found = crate::completions::source(sh, &text(lua, key)?).ok();
+            found.map(|bytes| lua.create_string(bytes)).transpose()?.into_lua_multi(lua)
         }
         "columns" => psh_editor::size().0.into_lua_multi(lua),
         "jobs" => sh.jobs.len().into_lua_multi(lua),
