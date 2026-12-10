@@ -1,5 +1,8 @@
 //! psh, the pumice shell.
 
+#[cfg(not(target_os = "linux"))]
+compile_error!("pumice runs on Linux only: it needs Landlock, seccomp and Linux system calls");
+
 mod arith;
 mod array;
 mod assist;
