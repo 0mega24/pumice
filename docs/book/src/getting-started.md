@@ -54,7 +54,7 @@ mkcd() {
 
 The guard is a top-level `return`, as in a POSIX dot script. `$-` has `i` only in an interactive shell, and
 `is-interactive || return` says the same. Put secrets and `PATH` above the guard and everything about the prompt
-below it. This is the layout of a daily `.zshrc`.
+below it. If you come from zsh, this is the layout of a `.zshrc`.
 
 ```sh
 $ psh -c 'echo $EDITOR; alias ll'
