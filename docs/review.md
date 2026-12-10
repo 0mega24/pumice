@@ -80,7 +80,7 @@ In this order. Stop at the first critical finding and report it.
 
 1. Correctness. The change does what its brief says. Check the edge cases and the error paths. For
    shell behavior, the POSIX text decides: give the XCU section.
-2. Contracts. Each contract in AGENTS.md ("Contracts that must not break"). A break is critical.
+2. Contracts. Each contract in docs/rules.md ("Contracts that must not break"). A break is critical.
 3. Safety.
    - Each `unsafe` has a `SAFETY:` comment that is true.
    - A signal handler only sets atomics. The child of a `fork` does nothing that can deadlock or
