@@ -1,6 +1,7 @@
 # Briefs
 
-A brief is `NNNN-slug.md`. Workers put commands and results in their final message and bd notes. A report
+A brief is `NNNN-slug.md`. The rules that hold for every worker are in [`_worker.md`](_worker.md); a brief links
+there and does not copy them. Workers put commands and results in their final message and bd notes. A report
 file (`NNNN.report.md`) is only for audits and research.
 
 Briefs of finished work move to `docs/archive/briefs/`, audits to `docs/archive/audits/`. Agents do not
@@ -22,9 +23,13 @@ bd: <bd id>
 - AGENTS.md
 - <spec/decisions/... and source files>
 
+## Your role
+
+One worker on <dev-02>, topic `<topic>`. The rules for every worker: [`_worker.md`](_worker.md).
+
 ## Constraints
 
-- <Contracts from AGENTS.md that apply. Dependencies that are allowed. Files not to touch.>
+- <Only what this brief adds to `_worker.md`: contracts that apply, files not to touch, the line budget.>
 
 ## Done when:
 
