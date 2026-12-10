@@ -32,7 +32,7 @@ use crate::arith::Number;
 #[cfg(feature = "data")]
 use crate::data;
 use crate::exec::{exec_external, program, run_found, unguarded};
-use crate::shell::{Exec, Flow, Shell, report};
+use crate::shell::{Exec, Flow, Shell, report, report_ending, soft};
 use crate::{arith, bytes, ipc, policy, script, sys};
 use vars::Attribute;
 
@@ -300,7 +300,7 @@ impl Builtin {
                 Ok(2)
             }
             // `.` with no special properties: an error does not end the shell.
-            Self::Source => match dot(sh, src, offset, operands) {
+            Self::Source => match soft(|| dot(sh, src, offset, operands)) {
                 Err(Flow::Error(_)) => Ok(1),
                 result => result,
             },
@@ -429,7 +429,7 @@ pub(super) fn write_out(src: &str, offset: usize, name: &str, text: &[u8]) -> u8
 
 /// Reports an error of a special built-in (XCU 2.8.1).
 fn fail(src: &str, offset: usize, message: impl std::fmt::Display) -> Exec {
-    report(src, offset, message);
+    report_ending(src, offset, 2, message);
     Err(Flow::Error(2))
 }
 
@@ -575,7 +575,7 @@ fn builtin(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
         );
         return Ok(1);
     };
-    match found.run(sh, src, offset, args) {
+    match soft(|| found.run(sh, src, offset, args)) {
         Err(Flow::Error(status)) => Ok(status),
         result => result,
     }
@@ -596,7 +596,7 @@ fn command(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
         return Ok(status.max(write_out(src, offset, "command", &text)));
     }
     if let Some(builtin) = Builtin::find_in(sh, name) {
-        return match builtin.run(sh, src, offset, args) {
+        return match soft(|| builtin.run(sh, src, offset, args)) {
             Err(Flow::Error(status)) => Ok(status),
             result => result,
         };

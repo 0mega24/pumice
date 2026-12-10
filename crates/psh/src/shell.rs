@@ -1043,22 +1043,40 @@ pub(crate) fn pause(place: &str) {
 /// Writes `psh: line N: message`, or its JSON line, to standard error. `offset` is a byte offset
 /// into `src`.
 pub(crate) fn report(src: &str, offset: usize, message: impl Display) {
-    write_report(position(src, offset), message);
+    write_report(position(src, offset), 0, message);
+}
+
+/// True while a built-in runs without its special properties (`command`, `builtin`): its errors
+/// do not end the shell.
+static SOFT: AtomicBool = AtomicBool::new(false);
+
+/// Runs `body` with the errors of the special built-ins that do not end the shell.
+pub(crate) fn soft<T>(body: impl FnOnce() -> T) -> T {
+    let before = SOFT.swap(true, Ordering::Relaxed);
+    let result = body();
+    SOFT.store(before, Ordering::Relaxed);
+    result
+}
+
+/// [`report`] for an error that ends the shell with `status`: the JSON line has it.
+pub(crate) fn report_ending(src: &str, offset: usize, status: u8, message: impl Display) {
+    let status = if SOFT.load(Ordering::Relaxed) { 0 } else { status };
+    write_report(position(src, offset), status, message);
 }
 
 /// Writes the error and gives the exit of a non-interactive shell (XCU 2.8.1).
 pub(crate) fn fatal<T>(src: &str, offset: usize, message: impl Display) -> Result<T, Flow> {
-    report(src, offset, message);
+    report_ending(src, offset, 2, message);
     Err(Flow::Fatal(2))
 }
 
 /// [`report`] for a caller that has no offset.
 pub(crate) fn report_line(line: usize, message: impl Display) {
-    write_report((line, 0), message);
+    write_report((line, 0), 0, message);
 }
 
-fn write_report((line, column): (usize, usize), message: impl Display) {
-    if !policy::is_denied() && !json_error("exec", (line, column), "", 0, &message) {
+fn write_report((line, column): (usize, usize), status: u8, message: impl Display) {
+    if !policy::is_denied() && !json_error("exec", (line, column), "", status, &message) {
         // A diagnostic that can not be written has nowhere else to go.
         drop(writeln!(io::stderr(), "psh: line {line}: {message}"));
     }

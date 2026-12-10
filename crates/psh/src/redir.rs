@@ -12,9 +12,20 @@ use psh_syntax::{Redirect, RedirectKind, RedirectOp, SimpleItem};
 use crate::builtin::test::operand;
 use crate::exec;
 use crate::expand::{expand_body, expand_single};
-use crate::shell::{Exec, Flow, Shell, report};
+use crate::shell::{Exec, Flow, Shell, report_ending};
 use crate::sys::{self, Open};
 use crate::{guard, policy};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// True while the redirections of a special built-in run: a failure then ends the shell, and its
+/// JSON error line says so.
+static ENDING: AtomicBool = AtomicBool::new(false);
+
+/// Writes the error of a redirection.
+fn report(src: &str, offset: usize, message: impl std::fmt::Display) {
+    let status = if ENDING.load(Ordering::Relaxed) { 2 } else { 0 };
+    report_ending(src, offset, status, message);
+}
 
 /// The lowest descriptor number for a saved copy. It is high, so that the copies do not take the
 /// numbers that scripts use (XCU 2.7 promises only 0 to 9; scripts often use 10 to 99).
@@ -120,10 +131,12 @@ pub(crate) fn apply(
     if refused(sh, src, redirects) {
         return Err(Ok(1));
     }
-    for redirect in redirects {
-        perform(sh, src, redirect, None).map_err(|Failure| failed(special))?;
-    }
-    Ok(())
+    ENDING.store(special, Ordering::Relaxed);
+    let done = redirects.iter().try_for_each(|redirect| {
+        perform(sh, src, redirect, None).map_err(|Failure| failed(special))
+    });
+    ENDING.store(false, Ordering::Relaxed);
+    done
 }
 
 /// True when the guard or restricted mode refuses one of `redirects`: none of them is performed.
@@ -149,8 +162,10 @@ pub(crate) fn with_saved(
         targets: redirects.iter().filter_map(|r| target(r.redirect).ok()).collect(),
         saved: Vec::new(),
     };
+    ENDING.store(special, Ordering::Relaxed);
     let performed =
         redirects.iter().try_for_each(|redirect| perform(sh, src, redirect, Some(&mut saver)));
+    ENDING.store(false, Ordering::Relaxed);
     let moved = sh.stdout_moved;
     sh.stdout_moved |= saver.targets.contains(&1);
     let result = if performed.is_err() { failed(special) } else { holding(sh, &saver, body) };
