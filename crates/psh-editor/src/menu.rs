@@ -92,6 +92,8 @@ impl Menu {
             // The parentheses.
             desc_cols = desc_cols.max(if desc.is_empty() { 0 } else { text_width(desc) + 2 });
         }
+        // A very long name would leave no room for the descriptions.
+        let word_cols = word_cols.min(width / 2).max(1);
         let cell = word_cols + if desc_cols > 0 { 2 + desc_cols } else { 0 };
         let cell = cell.clamp(1, width);
         (word_cols, cell, self.found.len().div_ceil((width + 2) / (cell + 2)).max(1))
@@ -131,6 +133,14 @@ impl Menu {
                 row.push_str(if chosen { choose } else { "" });
                 let split = shown.is_some();
                 let text = shown.as_ref().unwrap_or(word);
+                let mut cut = String::new();
+                let text = if text_width(text) > word_cols {
+                    let _ = push_fit(&mut cut, text, word_cols - 1);
+                    cut.push('…');
+                    &cut
+                } else {
+                    text
+                };
                 used = start + push_typed(&mut row, text, &self.typed, (split, cell));
                 let room = cell.saturating_sub(word_cols + 2);
                 if room > 0 && !desc.is_empty() {
@@ -196,6 +206,21 @@ pub fn push_fit(row: &mut String, text: &str, width: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A name of 140 columns is cut at half the width, so the descriptions of the others show.
+    #[test]
+    fn a_long_name_is_cut_and_the_descriptions_show() {
+        let long = "x".repeat(140);
+        let found = vec![
+            (long, String::new(), None),
+            ("ab".into(), "First".into(), None),
+            ("cd".into(), "Second".into(), None),
+        ];
+        let menu = Menu { place: 0..0, typed: String::new(), found, chosen: None, search: None };
+        let text = menu.rows(80, 10, ("", "")).join("\n");
+        assert!(text.contains(&format!("{}…", "x".repeat(38))), "{text}");
+        assert!(text.contains("(First)") && text.contains("(Second)"), "{text}");
+    }
 
     /// Seven words of one column each fill three rows of a menu of 12 columns: the list runs down.
     #[test]
