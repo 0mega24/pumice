@@ -1,7 +1,20 @@
 # Data and SQL
 
-> This chapter needs the `data` feature: the `psh-full` Nix package or `cargo build --features data`. The minimal
-> build gives `structured pipelines need a psh built with data` for `|>`.
+Ask your files and your system questions, and get tables back:
+
+```console
+$ open sales.csv |> where total > 100 |> sort-by total -r
+╭───┬────────┬───────┬───────╮
+│ # │ region │ total │ units │
+├───┼────────┼───────┼───────┤
+│ 0 │ east   │   310 │     9 │
+│ 1 │ north  │   120 │     4 │
+╰───┴────────┴───────┴───────╯
+```
+
+> [!NOTE]
+> This chapter needs the data build: a release package or the `psh-full` Nix package. The minimal build gives
+> `structured pipelines need a psh built with data` for `|>`.
 
 Some shells change `|` so that it moves tables. pumice does not. **`|` is always a POSIX byte pipe**, so `sort` is
 still `/usr/bin/sort` and an old script means what it always did. Structured data has its own operator, `|>`.
@@ -71,16 +84,18 @@ $ ls |> sort-by size -r |> first 3
 │ 1 │ mid.bin   │ file │     300 │ 1796250078 │ rw-r--r-- │
 │ 2 │ small.txt │ file │       3 │ 1796250078 │ rw-r--r-- │
 ╰───┴───────────┴──────┴─────────┴────────────┴───────────╯
-$ ps |> sort-by rss -r |> first 5
-╭───┬─────────┬─────────┬────────────┬───────┬────────────┬─────────╮
-│ # │ pid     │ ppid    │ name       │ state │ rss        │ cpu     │
-├───┼─────────┼─────────┼────────────┼───────┼────────────┼─────────┤
-│ 0 │ 1629117 │     775 │ java       │ S     │ 4498767872 │ 1613.01 │
-│ 1 │ 1629327 │ 1629117 │ java       │ S     │ 2078289920 │  287.05 │
-│ 2 │ 1497828 │ 1497806 │ MainThread │ S     │  654327808 │   37.37 │
-│ 3 │  818355 │    2817 │ claude     │ S     │  588955648 │ 1042.17 │
-│ 4 │ 2035310 │    2817 │ claude     │ S     │  468508672 │    21.3 │
-╰───┴─────────┴─────────┴────────────┴───────┴────────────┴─────────╯
+```
+
+`ps` with two `sleep 300 &` jobs in the background:
+
+```console
+$ ps |> where name == sleep
+╭───┬─────────┬─────────┬───────┬───────┬─────────┬─────╮
+│ # │ pid     │ ppid    │ name  │ state │ rss     │ cpu │
+├───┼─────────┼─────────┼───────┼───────┼─────────┼─────┤
+│ 0 │ 2707646 │ 2707644 │ sleep │ S     │ 5361664 │ 0.0 │
+│ 1 │ 2707647 │ 2707644 │ sleep │ S     │ 5017600 │ 0.0 │
+╰───┴─────────┴─────────┴───────┴───────┴─────────┴─────╯
 ```
 
 A source name wins over an alias or a function of the same name only when `|>` follows it. `ls` alone still runs
@@ -111,7 +126,8 @@ header, and `-m count` sets the least number of spaces.
 ```console
 $ printf "name  size\nfoo  3\nbar  10\n" |> from ssv |> to json
 [{"name":"foo","size":3},{"name":"bar","size":10}]
-$ df -h |> from ssv -a |> select Filesystem Use% "Mounted on" |> first 2 |> to json
+$ df -h |> from ssv -a |> select Filesystem Use% "Mounted on" |> first 2 \
+  |> to json
 [{"Filesystem":"/dev/sda2","Use%":"47%","Mounted on":"/"},{"Filesystem":"tmpfs","Use%":"1%","Mounted on":"/run"}]
 $ ps -eo pid,comm,rss |> from ssv -a |> first 2 |> to json
 [{"PID":1,"COMMAND":"systemd","RSS":16960},{"PID":2,"COMMAND":"kthreadd","RSS":0}]
@@ -141,7 +157,8 @@ psh: line 1: where: the input is not data; read it with `from` first
 have the whole SQLite dialect, `json_extract` and window functions included:
 
 ```console
-$ open sales.csv |> sql "select region, sum(total) as total from it group by 1 order by 2 desc"
+$ open sales.csv |> sql "select region, sum(total) as total from it
+  group by 1 order by 2 desc"
 ╭───┬────────┬───────╮
 │ # │ region │ total │
 ├───┼────────┼───────┤
@@ -149,7 +166,8 @@ $ open sales.csv |> sql "select region, sum(total) as total from it group by 1 o
 │ 1 │ north  │   215 │
 │ 2 │ south  │    75 │
 ╰───┴────────┴───────╯
-$ open sales.csv |> sql "select region, sum(total) as total from it group by 1" |> to csv
+$ open sales.csv |> sql "select region, sum(total) as total from it
+  group by 1" |> to csv
 region,total
 east,310
 north,215
@@ -199,7 +217,9 @@ example. The colors come from the `table_*` styles of `psh.theme`, and `NO_COLOR
 
 ```lua
 if psh.data then
-    psh.data.command("top", function(rows, args) return { table.unpack(rows, 1, tonumber(args[1]) or 5) } end)
+    psh.data.command("top", function(rows, args)
+        return { table.unpack(rows, 1, tonumber(args[1]) or 5) }
+    end)
 end
 ```
 

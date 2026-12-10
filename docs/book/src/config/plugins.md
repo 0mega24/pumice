@@ -12,7 +12,7 @@ Three rules hold for every plugin:
 
 ## Built-in integrations: `psh.use`
 
-Nine integrations come inside the binary and use the same format as a plugin. `psh.use("zoxide")` turns one on when
+The integrations come inside the binary and use the same format as a plugin. `psh.use("zoxide")` turns one on when
 its program is on `PATH`, and does nothing when it is not:
 
 ```lua
@@ -20,12 +20,11 @@ psh.use("starship")
 psh.use("zoxide")
 ```
 
-The names are `starship`, `oh-my-posh`, `zoxide`, `fzf`, `atuin`, `direnv`, `mise`, `fnm`, `carapace`, `ghostty` and
-`command-not-found`.
+[`psh.use`](lua.md#integrations-and-plugins) lists the names.
 
 ## Your own plugin
 
-`examples/plugin/` in the repository is the smallest useful plugin. It has two files:
+`share/pumice/examples/plugin/` of the package is the smallest useful plugin. It has two files:
 
 ```text
 plugin.lua            the manifest

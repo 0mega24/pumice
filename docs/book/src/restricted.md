@@ -3,6 +3,16 @@
 This chapter is for administrators. Restricted mode turns `psh` into a shell that can run a short list of programs and
 nothing else. Use it for an ssh forced command, an agent sandbox, a kiosk user or a guest.
 
+```console
+$ psh --profile backup -c 'cat /srv/data/a.txt'
+hello
+$ psh --profile backup -c 'rm x'
+psh: restricted: rm is not allowed
+```
+
+![Agent mode and a restricted profile that runs cat but refuses a pipeline, a command substitution and a read of
+/etc/passwd](img/locked-down.gif)
+
 The idea: **the policy belongs to root, and the user cannot change it.** The shell reads only root-owned files, never
 `~/.pshrc`, `config.lua` or a plugin, and `set +r` is an error. Nothing the user writes can widen the profile.
 
@@ -24,7 +34,7 @@ The shell reads `/etc/pumice/restricted.toml`, then every `*.toml` in `/etc/pumi
 file and each folder must be a real file or folder (no link) owned by root, and nobody else may write to it. One bad
 file, one unknown key or a profile name that two files define stops the start, so a typo never gives a looser shell.
 
-`examples/restricted.toml` lets a `backup` user run `rsync` and nothing else:
+`share/pumice/examples/restricted.toml` of the package lets a `backup` user run `rsync` and nothing else:
 
 ```toml
 [profile.backup]
@@ -55,7 +65,7 @@ Whatever the profile, these never run: functions, aliases, Lua, `exec`, `eval`, 
 substitution, and a change to `PATH`, `ENV`, `SHELL`, `BASH_ENV`, `LD_*` or `IFS`. `cd` works only inside `paths.read`.
 A refusal is one line, the command gets status 1, and the shell goes on with the next command.
 
-This ran with a profile that lists `cat` and `ls`, and reads one data folder (the paths are shortened):
+A profile that lists `cat` and `ls`, and reads one data folder, answers like this (the paths are shortened):
 
 ```console
 $ psh --profile backup -c 'cat /srv/data/a.txt'
@@ -75,10 +85,6 @@ psh: restricted: a change of PATH is not allowed
 $ psh --profile nope -c 'cat'
 psh: restricted: no profile `nope`
 ```
-
-That run used a debug build and `PSH_TEST_POLICY_ROOT`, which moves the policy folder and wants files owned by the
-real user. A release build has no such code. Your policy lives in `/etc/pumice`, owned by root. **Not run for this
-book:** a profile with root-owned files and a real forced command, because it needs `sudo`.
 
 A program matches a `commands` line when the file that the command search finds and `path` are the same file, **and**
 the command word and `path` have the same base name. This stops a link called `cat` that points at another program, and
@@ -106,8 +112,9 @@ names `/nix/store` or `/usr/lib` itself, and `/dev/null` when programs need it. 
 refused at start unless root owns it and its folder, so `/bin` and `/lib` as links to `/usr` still work. Because `tmp`
 is private, the current folder cannot be under `/tmp`.
 
-`required` means what it says: if the kernel has no Landlock, the shell refuses to start. `best-effort` starts
-with whatever the kernel gives, which is a decision for you.
+> [!WARNING]
+> `required` means what it says: if the kernel has no Landlock, the shell refuses to start. `best-effort` starts
+> with whatever the kernel gives, and that choice is yours.
 
 ### UNIX sockets and signals
 
@@ -118,7 +125,7 @@ session bus. A stream or seqpacket `socketpair` still works; a datagram pair doe
 
 This breaks a program that makes a UNIX socket of its own: `syslog(3)`, journald, X11 and Wayland, ssh-agent, gpg-agent,
 D-Bus and the docker CLI. The way out is Linux 7.1 or later, which checks the socket by path (list it in `paths.write`), or
-`seccomp = "off"`, which gives up the protection. See `spec/decisions/0056`.
+`seccomp = "off"`, which gives up the protection.
 
 ## NixOS
 
@@ -130,8 +137,11 @@ programs.pumice = {
   enable = true;
   restricted.profiles.backup = {
     match.user = [ "backup" ];
-    commands = [ { path = "/run/current-system/sw/bin/rsync"; args = [ "*" ]; } ];
-    paths = { read = [ "/srv/backup" "/nix/store" ]; write = [ "/srv/backup" ]; };
+    commands = [
+      { path = "/run/current-system/sw/bin/rsync"; args = [ "*" ]; }
+    ];
+    paths.read = [ "/srv/backup" "/nix/store" ];
+    paths.write = [ "/srv/backup" ];
   };
 };
 ```

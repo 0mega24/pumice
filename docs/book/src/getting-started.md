@@ -1,5 +1,15 @@
 # Getting started
 
+One command gives you a working setup, and it never overwrites a file:
+
+```console
+$ psh --init-config
+wrote /home/you/.config/pumice/config.lua
+wrote /home/you/.pshrc
+```
+
+This chapter walks through both files.
+
 ## The three files
 
 pumice reads three startup files, and a script never reads your interactive config.
@@ -63,10 +73,12 @@ with defaults.
 -- Editor: "emacs" (default) or "vi".
 psh.editor { mode = "emacs" }
 
--- Keys: an action name, or a function that gets the line and the cursor and gives both back.
+-- Keys: an action name, or a function that gets the line and the cursor
+-- and gives both back.
 psh.bind("ctrl-o", "UnixLineDiscard")
 
--- Colors: SGR sequences. The names are command, unknown, keyword, string, variable, comment, suggestion, ...
+-- Colors: SGR sequences. The names are command, unknown, keyword, string,
+-- variable, comment, suggestion, ...
 psh.theme { suggestion = "\27[90m" }
 
 -- An abbreviation expands when you type a space after it.
@@ -80,7 +92,8 @@ psh.hook("post_exec", function(_, _, seconds)
     end
 end)
 
--- Tables of the |> pipeline (only in the -full build). "heavy" is one of the border styles.
+-- Tables of the |> pipeline (only in the -full build). "heavy" is one of
+-- the border styles.
 if psh.table then
     psh.table { border = "heavy" }
 end

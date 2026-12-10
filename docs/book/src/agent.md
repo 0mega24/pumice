@@ -4,7 +4,14 @@
 the result. It is script mode with strict defaults, errors that a program can parse, a trace of every command, and
 limits.
 
-It is not a sandbox. For that, see [Restricted profiles](restricted.md).
+```console
+$ psh --agent -c 'echo ok; false; echo unreachable'
+ok
+{"col":10,"command":"false","kind":"status","line":1,"message":"exit status 1","status":1,"type":"error"}
+```
+
+> [!WARNING]
+> Agent mode is not a sandbox. For that, see [Restricted profiles](restricted.md).
 
 ## What changes
 

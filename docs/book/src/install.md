@@ -1,7 +1,27 @@
 # Install
 
-pumice runs on Linux only (x86_64, aarch64). Take a release asset (Packages below) or build it. Every path below gives the same `psh` binary. The `-full`
-build adds the `|>` data pipeline and SQL; the plain build has neither.
+One line gives you a shell to try, and nothing on your system changes:
+
+```sh
+nix run github:0mega24/pumice#psh-full
+```
+
+pumice runs on Linux (x86_64, aarch64). Every path below gives the same `psh` binary. The packages and the
+`-full` build have the `|>` data pipeline and SQL; the plain build has neither.
+
+## Packages
+
+Each [GitHub release](https://github.com/0mega24/pumice/releases) has static tarballs, deb and rpm for x86_64 and
+aarch64, and `SHA256SUMS`. The tarball needs no install: unpack it and run the `psh` in it.
+
+```sh
+sudo apt install ./pumice_*_amd64.deb     # Debian, Ubuntu
+sudo dnf install ./pumice-*.x86_64.rpm    # Fedora
+```
+
+The AUR recipes (`pumice-bin` and `pumice`) are in
+[`packaging/aur/`](https://github.com/0mega24/pumice/tree/main/packaging/aur). Distro packages install the binary
+as `pumice` with a `psh` link, because the Perl Shell already uses the name `psh`.
 
 ## Nix
 
@@ -9,7 +29,7 @@ With flakes:
 
 ```sh
 nix run github:0mega24/pumice#psh-full               # with |> and SQL
-nix build github:0mega24/pumice                      # ./result/bin/psh, without data
+nix build github:0mega24/pumice                      # ./result/bin/psh, no data
 nix build github:0mega24/pumice#psh-static-x86_64    # static, any x86_64 Linux
 ```
 
@@ -33,13 +53,15 @@ programs.pumice = {
   enable = true;
   restricted.profiles.backup = {
     match.user = [ "backup" ];
-    commands = [ { path = "/run/current-system/sw/bin/rsync"; args = [ "*" ]; } ];
+    commands = [
+      { path = "/run/current-system/sw/bin/rsync"; args = [ "*" ]; }
+    ];
   };
 };
 users.users.me.shell = config.programs.pumice.package;
 ```
 
-## Cargo
+## Build from source
 
 You need Rust 1.98 or newer.
 
@@ -49,12 +71,6 @@ cargo build --release -p psh --features data    # ./target/release/psh
 ```
 
 Leave out `--features data` for the minimal build.
-
-## Packages
-
-Each [GitHub release](https://github.com/0mega24/pumice/releases) has static tarballs, deb and rpm for x86_64 and
-aarch64, and `SHA256SUMS`. The AUR recipes (`pumice-bin` and `pumice`) are in `packaging/aur/`. Distro packages install the binary as `pumice` with a `psh` link, because the Perl Shell already uses
-the name `psh`.
 
 ## Make it your login shell
 
@@ -89,4 +105,4 @@ kept /home/you/.pshrc
 
 It never overwrites a file, so you can run it again safely. [Getting started](getting-started.md) walks through
 both files. More examples (integrations, a restricted profile, a plugin) are in `share/pumice/examples/` of the
-package, or in `examples/` of the source.
+package.
