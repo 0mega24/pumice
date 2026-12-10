@@ -171,6 +171,35 @@ local function parse(page)
     return #flags > 0 and { flags = flags } or nil
 end
 
+-- The flags of the text of `CMD --help` in the GNU style, or nil when it has none. A flag line has
+-- its forms, then two spaces or a tab, then the text; deeper lines after it go on with the text.
+local function parse_help(text)
+    local lines = {}
+    for line in text:gmatch("[^\n]*") do
+        lines[#lines + 1] = line
+    end
+    local flags, seen = {}, {}
+    for at, line in ipairs(lines) do
+        local body = line:match("^%s+(%-.*)$")
+        local flag, desc = nil, {}
+        if body then
+            body = body:gsub("\t", "  ")
+            local stop = body:find("%s%s")
+            flag = flag_of(stop and body:sub(1, stop - 1) or body)
+            desc[1] = stop and body:sub(stop) or ""
+        end
+        for n = at + 1, flag and #lines or 0 do
+            local more = lines[n]
+            if #more:match("^%s*") <= #line:match("^%s*") or more:find("^%s*%-") then
+                break
+            end
+            desc[#desc + 1] = more
+        end
+        add(flags, seen, flag, desc)
+    end
+    return #flags > 0 and { flags = flags } or nil
+end
+
 -- A Lua string literal; control characters are escaped, so the text stays on one line.
 local function quote(text)
     return '"' .. text:gsub('[\\"%c]', function(char)
@@ -200,4 +229,4 @@ local function write(spec)
     return table.concat(out, "\n") .. "\n"
 end
 
-return { parse = parse, write = write }
+return { parse = parse, parse_help = parse_help, write = write }

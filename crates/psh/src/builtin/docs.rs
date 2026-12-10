@@ -50,7 +50,7 @@ pub(crate) const DOCS: &[Doc] = &[
         name: "complete",
         kind: Kind::Bash,
         usage: "complete [-abcdefgjksuvprDEI] [-o o] [-A a] [-W w] [-F f] [-C c] [-X x] [-P p] [-S s]",
-        summary: "Sets or shows the completion of a command in the form of bash.",
+        summary: "Sets or shows the completion of a command in the form of bash. The form `complete [--from-help c]` writes a generated spec of the flags in the output of `c --help`.",
         options: &[
             ("-a", "Aliases."),
             ("-b", "Built-ins."),
