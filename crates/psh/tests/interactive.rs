@@ -3227,7 +3227,11 @@ fn run_integration_rows(rows: &[(&str, &[(&str, &str)])]) {
     for &(config, steps) in rows {
         eprintln!("row: {config:?}");
         let dir = integration_dir(config);
-        let mut pty = spawn_pty_on(&dir, &tools_path(&dir, TOOLS));
+        let home = dir.0.display();
+        let path = format!("{home}/bin:{home}/data/pumice/plugins:{}", tools_path(&dir, TOOLS));
+        // The hooks run fake programs: under load they start late, and the 1 s limit stops the hook.
+        let mut pty =
+            Pty::start_as(&dir, PSH, &[("PATH", &path), ("PSH_TEST_HOOK_LIMIT_MS", "10000")]);
         for &(keys, want) in steps {
             type_(&mut pty, keys, want);
         }

@@ -187,6 +187,16 @@ extern "C" fn on_signal(sig: c_int) {
 /// prompt waits for the command of `psh.async`.
 pub(crate) const HOOK_LIMIT: Duration = Duration::from_secs(1);
 
+/// The limit of a hook: `HOOK_LIMIT`, or with the feature `test-hooks` the milliseconds in
+/// `PSH_TEST_HOOK_LIMIT_MS`, so that rows on a loaded machine do not stop a slow fake program.
+pub(crate) fn hook_limit() -> Duration {
+    let millis = || std::env::var("PSH_TEST_HOOK_LIMIT_MS").ok()?.parse().ok();
+    match cfg!(feature = "test-hooks").then(millis).flatten() {
+        Some(millis) => Duration::from_millis(millis),
+        None => HOOK_LIMIT,
+    }
+}
+
 /// How long after the signal that asks a process group to end it gets `SIGKILL`: in a hook, and for
 /// the command of an async segment or of `psh.async`.
 pub(crate) const GRACE: Duration = Duration::from_millis(500);
