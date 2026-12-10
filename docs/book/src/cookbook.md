@@ -192,7 +192,7 @@ goes:
 | `compinit`, `zstyle` | Delete. Completion and its menu are on by default. |
 | `bindkey` | `psh.bind`. `Ctrl-R` already searches history. |
 | `alias -g G='\| grep'` | `psh.abbr("G", "\| grep", { anywhere = true })` |
-| `PROMPT='%~ %# '` | `PS1`, or `psh.prompt`, or `psh.use("starship")` |
+| `PROMPT='%~ %# '` | `PS1='%~ %# '`: `PS1` takes the zsh escapes. Or `psh.prompt`, or `psh.use("starship")`. |
 
 The new `~/.pshrc`:
 
@@ -205,7 +205,7 @@ case $- in *i*) ;; *) return ;; esac
 setopt autocd
 alias ll='ls -lh'
 mkcd() { mkdir -p -- "$1" && cd -- "$1"; }
-PS1='${PWD/#$HOME/\~} % '
+PS1='%~ %# '
 ```
 
 And `~/.config/pumice/config.lua`:

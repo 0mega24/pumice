@@ -12,6 +12,7 @@ use psh_editor::Prompt;
 use crate::builtin::{timings, trap};
 use crate::exec::{exec_external, expand_var, program};
 use crate::lua::{self, Ended};
+use crate::promptfmt;
 use crate::redir::{capture, high};
 use crate::script::marks;
 use crate::shell::{Flow, Shell};
@@ -201,7 +202,8 @@ pub(crate) fn next(sh: &mut Shell, more: bool) -> Result<Text, Flow> {
         }));
     }
     if more {
-        return Ok(Err(expand_var(sh, b"PS2")));
+        let ps2 = expand_var(sh, b"PS2");
+        return Ok(Err(percent(sh, ps2)));
     }
     sh.prompt.stop(Command::is_segment);
     let drawn = if is_lua(sh) { draw(sh, None)? } else { (Err(ps1(sh)), None) };
@@ -453,7 +455,12 @@ fn ps1(sh: &mut Shell) -> Vec<u8> {
             out.extend(sh.prompt.number.to_string().bytes());
         }
     }
-    out
+    percent(sh, out)
+}
+
+/// `text` with the `%` escapes of zsh, last as in zsh. A POSIX `PS1` or `PS2` has none.
+fn percent(sh: &Shell, text: Vec<u8>) -> Vec<u8> {
+    if sh.options.posix { text } else { promptfmt::expand(sh, &text) }
 }
 
 /// Starts `argv`, with its standard output on a pipe: the command of the async segment `segment`,

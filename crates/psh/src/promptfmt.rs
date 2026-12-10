@@ -1,4 +1,4 @@
-//! The prompt escapes of zsh (`%n`, `%~`, `%B`, `%F{red}`) for `print -P`.
+//! The prompt escapes of zsh (`%n`, `%~`, `%B`, `%F{red}`) for `print -P`, `PS1` and `PS2`.
 
 use crate::shell::Shell;
 use crate::sys;
@@ -49,7 +49,6 @@ pub(crate) fn tilde(home: &[u8], path: &[u8]) -> Vec<u8> {
 /// `text` with its `%` escapes made. An unknown escape stays as typed.
 pub(crate) fn expand(sh: &Shell, text: &[u8]) -> Vec<u8> {
     let tilde = tilde(sh.var(b"HOME").unwrap_or_default(), &sh.cwd);
-    let (user, root) = sys::user();
     let mut out = Vec::new();
     let mut at = 0;
     // The parameter of each attribute that is on: bold, standout, underline, the foreground and
@@ -97,7 +96,8 @@ pub(crate) fn expand(sh: &Shell, text: &[u8]) -> Vec<u8> {
             // Only the colour escapes take a number.
             _ if number.is_some() && !b"FKfk".contains(&code) => typed(),
             b'%' => b"%".to_vec(),
-            b'n' => user.clone().into_bytes(),
+            // Looked up here only: a prompt with no `%n` or `%#` reads no user database.
+            b'n' => sys::user().0.into_bytes(),
             b'M' => sys::host_name().into_bytes(),
             b'm' => sys::host_name().split('.').next().unwrap_or_default().as_bytes().to_vec(),
             b'~' => tilde.clone(),
@@ -110,7 +110,7 @@ pub(crate) fn expand(sh: &Shell, text: &[u8]) -> Vec<u8> {
             }
             b'c' => tilde.rsplit(|&b| b == b'/').next().unwrap_or_default().to_vec(),
             b'#' => {
-                if root {
+                if sys::user().1 {
                     b"#".to_vec()
                 } else {
                     b"%".to_vec()

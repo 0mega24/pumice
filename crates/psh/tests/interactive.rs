@@ -1031,6 +1031,15 @@ const PROMPT_ROWS: &[Row] = &[
     ("\npsh.theme { nope = '' }", &[("", "config.lua:2: nope: no such color\r\n$ ")], 0),
     ("psh.theme { error = 'red' }", &[("", "config.lua:1: error: not a color sequence")], 0),
     ("psh.theme { chosen = 'x' }", &[("", "config.lua:1: chosen: not a color sequence")], 0),
+    // `PS1` and `PS2` take the zsh escapes; a colour has no width (the input starts at column 2).
+    ("", &[("mkdir x; cd x; PS1='%~ %# '\r", "\r\n~/x % ")], 0),
+    ("", &[("PS1='%F{red}>%f '\r", "\r\n\x1b[31m>\x1b[39m \r\x1b[2C")], 0),
+    (
+        "",
+        &[("PS1='% ' PS2='%%%B '\r", "\r\n% "), ("(\r", "\r\n%\x1b[1m "), ("echo a)\r", "a\r\n% ")],
+        0,
+    ),
+    ("", &[("exec \"$PSH\" --posix\r", "$ "), ("PS1='%~ %% '\r", "\r\n%~ %% ")], 0),
 ];
 
 /// The rows of the processes of async segments, as in `LUA_ROWS`.
