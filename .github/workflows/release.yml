@@ -16,6 +16,8 @@ jobs:
       contents: write
     env:
       TAG: ${{ github.ref_name }}
+      # The own POSIX suite runs in the caller's locale; its UTF-8 cases need a UTF-8 one.
+      LANG: C.UTF-8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
