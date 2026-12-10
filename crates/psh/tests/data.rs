@@ -584,6 +584,7 @@ history |> select cmd cwd exit when ms"#,
             "",
         ),
         (r"XDG_DATA_HOME=/nope history |> length", "0\n", 0, ""),
+        (r"set -o pipefail; history x |> length", "0\n", 2, "history: usage: history\n"),
         // `find` keeps the rows with a cell that holds the text; the rows stay as they were.
         (
             r#"echo '[{"name":"aa.txt","n":1},{"name":"baab.md","n":2},{"name":"AAup","n":3},{"name":"other","n":4}]' > f
