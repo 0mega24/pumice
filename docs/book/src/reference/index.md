@@ -53,9 +53,42 @@
 | Command | Summary |
 |---|---|
 | [bind](bind.md) | Shows the settings of the line editor in the form of readline. |
+| [builtin](builtin.md) | Runs the built-in `name` with the arguments, with no search for a function, alias or program of that name; exits 1 when `name` is no built-in. |
+| [compgen](compgen.md) | Writes the completions that the options give for `word`, one on each line, as `complete` with the same options offers them. |
 | [complete](complete.md) | Sets or shows the completion of a command in the form of bash. The form `complete [--from-help c]` writes a generated spec of the flags in the output of `c --help`. |
+| [compopt](compopt.md) | Turns completion options on or off for each command `name`, or, with no name, for the completion that a completion function runs now. |
 | [declare](declare.md) | Sets variables and their attributes, or shows them. |
+| [dirs](dirs.md) | Shows the directory stack: the working directory first, then the directories that `pushd` saved, with `~` for `HOME`. |
 | [help](help.md) | Shows the usage of each command `name`, then its summary and options. |
+| [let](let.md) | Evaluates each arithmetic expression, as `(( ))` does, and exits 0 when the value of the last one is not 0; not in posix mode. |
+| [local](local.md) | Sets variables that only the function and the functions that it calls see, with the options of `declare`; only in a function. |
+| [mapfile](mapfile.md) | Puts each line of standard input in an element of `array`, `MAPFILE` by default, which is emptied first. |
+| [popd](popd.md) | Removes the top entry of the directory stack, makes its directory the working directory, and shows the stack. |
+| [pushd](pushd.md) | Puts the working directory on the directory stack, makes `dir` the working directory, and shows the stack; with no operand, the two top entries change places. The zsh options `pushdsilent`, `pushdtohome`, `pushdminus` and `pushdignoredups` change what it does. |
+| [readarray](readarray.md) | The same as `mapfile`: puts each line of standard input in an element of `array`, `MAPFILE` by default. |
+| [shopt](shopt.md) | Turns bash options on or off, or shows them; exits 1 when a named option is off. |
+| [source](source.md) | The same as `.`, but as it is no special built-in, an error in `file` does not end the shell. |
+
+## Zsh built-ins
+
+| Command | Summary |
+|---|---|
+| [print](print.md) | Writes the strings with a space between them and a newline at the end, and reads backslash escapes such as `\t` as zsh does. |
+| [setopt](setopt.md) | Turns on each zsh option `name`, or lists the options that are on. A name can have upper case and `_`, and `no` before it turns the option off. |
+| [typeset](typeset.md) | The same as `declare`: sets variables and their attributes, or shows them. |
+| [unsetopt](unsetopt.md) | Turns off each zsh option `name`; the names are those of `setopt`. |
+
+## pumice built-ins
+
+| Command | Summary |
+|---|---|
+| [doc](doc.md) | Shows the text of each `## name: text` comment line in the files that the shell read and the `desc` of each command of the Lua config, as `name  text` lines; with `name`, only that one. |
+| [history](history.md) | Adds the entries of a zsh, bash or fish history file to the history of psh; by default it reads `~/.zsh_history`, `~/.bash_history` or the history file of fish. In a `|>` pipeline, `history` is the data command that gives the entries as rows. |
+| [is-interactive](is-interactive.md) | Exits 0 in an interactive shell and 1 in a script, for a config file that runs in both. |
+| [lua](lua.md) | Runs the Lua code `chunk` in the Lua state of the config, `config.lua`; only in an interactive shell, and not in restricted mode. |
+| [plugin](plugin.md) | Installs, updates, removes or lists the plugins of the user, which are git clones that a lock file pins to a commit; not in restricted mode. |
+| [timings](timings.md) | Shows how long the start of the shell, each plugin, each hook and each prompt segment took; only in an interactive shell, and not in restricted mode. |
+| [unguarded](unguarded.md) | Runs the command `name`, and all that it runs, with no check by the guard of `set -o guard`. |
 
 ## Data commands
 
@@ -84,5 +117,5 @@
 | [find](find.md) | Keeps the rows that have a string or number cell with `text`; the table marks it. |
 | [length](length.md) | Counts the rows. |
 | [ps](ps.md) | The processes as rows: `pid`, `ppid`, `name`, `state`, `rss` and `cpu`. |
-| [history](history.md) | The history entries as rows: `cmd`, `cwd`, `exit`, `when` and `ms`. |
+| [history](history-rows.md) | The history entries as rows: `cmd`, `cwd`, `exit`, `when` and `ms`. |
 | [env](env.md) | The exported variables as rows of `name` and `value`. |

@@ -274,6 +274,9 @@ Each setting with its value in words.
 .B break [n]
 Leaves the innermost loop, or n loops.
 .TP
+.B builtin [name [argument...]]
+Runs the built\-in name with the arguments, with no search for a function, alias or program of that name; exits 1 when name is no built\-in.
+.TP
 .B cd [\-LPe] [dir]
 Changes the working directory to dir, or to HOME without one.
 .RS
@@ -300,6 +303,71 @@ Writes the path of name, or its name for a built\-in, function or alias.
 .TP
 .B \-V
 Writes in words how name is read.
+.RE
+.TP
+.B compgen [\-abcdefgjksuv] [\-o o] [\-A a] [\-W w] [\-F f] [\-C c] [\-X x] [\-P p] [\-S s] [word]
+Writes the completions that the options give for word, one on each line, as complete with the same options offers them.
+.RS
+.TP
+.B \-a
+Aliases.
+.TP
+.B \-b
+Built\-ins.
+.TP
+.B \-c
+Commands.
+.TP
+.B \-d
+Directories.
+.TP
+.B \-e
+Exported variables.
+.TP
+.B \-f
+Files.
+.TP
+.B \-g
+Groups.
+.TP
+.B \-j
+Jobs.
+.TP
+.B \-k
+Reserved words.
+.TP
+.B \-s
+Services.
+.TP
+.B \-u
+Users.
+.TP
+.B \-v
+Variables.
+.TP
+.B \-o o
+A completion option, such as dirnames or plusdirs.
+.TP
+.B \-A a
+An action by name, such as file or directory.
+.TP
+.B \-W w
+The words of w.
+.TP
+.B \-F f
+The words that the function f puts in COMPREPLY.
+.TP
+.B \-C c
+The lines that the command c writes.
+.TP
+.B \-X x
+Removes the words that match the pattern x.
+.TP
+.B \-P p
+Adds p before each word.
+.TP
+.B \-S s
+Adds s after each word.
 .RE
 .TP
 .B complete [\-abcdefgjksuvprDEI] [\-o o] [\-A a] [\-W w] [\-F f] [\-C c] [\-X x] [\-P p] [\-S s]
@@ -382,6 +450,17 @@ Adds p before each word.
 Adds s after each word.
 .RE
 .TP
+.B compopt [\-o|+o option]... [name...]
+Turns completion options on or off for each command name, or, with no name, for the completion that a completion function runs now.
+.RS
+.TP
+.B \-o option
+Turns option on: bashdefault, default, dirnames, filenames, noquote, nosort, nospace or plusdirs.
+.TP
+.B +o option
+Turns option off.
+.RE
+.TP
 .B continue [n]
 Starts the next pass of the innermost loop, or of the nth loop out.
 .TP
@@ -416,6 +495,26 @@ Read\-only.
 .B \-x
 Exported.
 .RE
+.TP
+.B dirs [\-clpv]
+Shows the directory stack: the working directory first, then the directories that pushd saved, with ~ for HOME.
+.RS
+.TP
+.B \-c
+Clears the stack.
+.TP
+.B \-l
+Writes HOME in full, not as ~.
+.TP
+.B \-p
+One entry on each line.
+.TP
+.B \-v
+One entry on each line, after its number.
+.RE
+.TP
+.B doc [name]
+Shows the text of each ## name: text comment line in the files that the shell read and the desc of each command of the Lua config, as name  text lines; with name, only that one.
 .TP
 .B echo [\-neE] [string...]
 Writes the strings with a space between them and a newline at the end; backslash escapes such as \et are read, as in dash.
@@ -499,6 +598,12 @@ Shows the usage of each command name, then its summary and options.
 Only the usage line.
 .RE
 .TP
+.B history import zsh|bash|fish [file]
+Adds the entries of a zsh, bash or fish history file to the history of psh; by default it reads ~/.zsh_history, ~/.bash_history or the history file of fish. In a |> pipeline, history is the data command that gives the entries as rows.
+.TP
+.B is\-interactive
+Exits 0 in an interactive shell and 1 in a script, for a config file that runs in both.
+.TP
 .B jobs [\-l|\-p] [job...]
 Shows the state of each job, or of the jobs named.
 .RS
@@ -521,12 +626,126 @@ Names the signals, or the signal of each exit status.
 The signal to send, by name.
 .RE
 .TP
+.B let expression...
+Evaluates each arithmetic expression, as (( )) does, and exits 0 when the value of the last one is not 0; not in posix mode.
+.TP
+.B local [\-aAfFgiprx] [name[=value]...]
+Sets variables that only the function and the functions that it calls see, with the options of declare; only in a function.
+.RS
+.TP
+.B \-a
+An indexed array.
+.TP
+.B \-A
+An associative array.
+.TP
+.B \-f
+Shows functions with their bodies.
+.TP
+.B \-F
+Shows the names of functions.
+.TP
+.B \-g
+A global variable, as with declare \-g.
+.TP
+.B \-i
+An integer: each value is an arithmetic expression.
+.TP
+.B \-p
+Shows the local variables as declare commands.
+.TP
+.B \-r
+Read\-only.
+.TP
+.B \-x
+Exported.
+.RE
+.TP
+.B lua chunk
+Runs the Lua code chunk in the Lua state of the config, config.lua; only in an interactive shell, and not in restricted mode.
+.TP
+.B mapfile [\-t] [\-n count] [\-s count] [\-d delim] [\-u fd] [array]
+Puts each line of standard input in an element of array, MAPFILE by default, which is emptied first.
+.RS
+.TP
+.B \-t
+Removes the delimiter at the end of each line.
+.TP
+.B \-n count
+Reads at most count lines, and leaves the rest of the input for the next command; 0, the default, is no limit.
+.TP
+.B \-s count
+Skips the first count lines.
+.TP
+.B \-d delim
+Ends a line at the first byte of delim, not at a newline.
+.TP
+.B \-u fd
+Reads from the file descriptor fd.
+.RE
+.TP
+.B plugin add source [tag] | update [name...] | remove name... | list
+Installs, updates, removes or lists the plugins of the user, which are git clones that a lock file pins to a commit; not in restricted mode.
+.RS
+.TP
+.B add source [tag]
+Clones the git repository source, such as github.com/user/repo, at tag or at its default branch, and adds it to the lock file.
+.TP
+.B update [name...]
+Updates the plugins name, or all of them.
+.TP
+.B remove name...
+Removes the plugins name and their clones.
+.TP
+.B list
+Writes a line for each plugin: its name, its commit and its source; local for a plugin in a folder.
+.RE
+.TP
+.B popd [+N|\-N]
+Removes the top entry of the directory stack, makes its directory the working directory, and shows the stack.
+.RS
+.TP
+.B +N
+Removes entry N of dirs, counted from 0 at the left, and keeps the working directory.
+.TP
+.B \-N
+The same, with N counted from the right.
+.RE
+.TP
+.B print [\-rnlP] [\-\-] [string...]
+Writes the strings with a space between them and a newline at the end, and reads backslash escapes such as \et as zsh does.
+.RS
+.TP
+.B \-r
+Keeps each backslash as it is.
+.TP
+.B \-n
+No newline at the end.
+.TP
+.B \-l
+Each string on a line of its own.
+.TP
+.B \-P
+Expands the prompt escapes, such as %~, first.
+.RE
+.TP
 .B printf [\-v name] format [argument...]
 Writes the arguments in the form of format, as C printf does, with %b for a string with escapes and %q for a quoted string (bash). The format is used again until no argument is left.
 .RS
 .TP
 .B \-v name
 Puts the output in the variable or element name (bash; not in posix mode).
+.RE
+.TP
+.B pushd [dir|+N|\-N]
+Puts the working directory on the directory stack, makes dir the working directory, and shows the stack; with no operand, the two top entries change places. The zsh options pushdsilent, pushdtohome, pushdminus and pushdignoredups change what it does.
+.RS
+.TP
+.B +N
+Rotates the stack so that entry N of dirs, counted from 0 at the left, is the working directory.
+.TP
+.B \-N
+The same, with N counted from the right.
 .RE
 .TP
 .B pwd [\-LP]
@@ -552,6 +771,26 @@ Reads up to the first byte of delim, not up to a newline (bash).
 .TP
 .B \-a array
 Puts each field in an element of array (bash; not in posix mode).
+.RE
+.TP
+.B readarray [\-t] [\-n count] [\-s count] [\-d delim] [\-u fd] [array]
+The same as mapfile: puts each line of standard input in an element of array, MAPFILE by default.
+.RS
+.TP
+.B \-t
+Removes the delimiter at the end of each line.
+.TP
+.B \-n count
+Reads at most count lines, and leaves the rest of the input for the next command; 0, the default, is no limit.
+.TP
+.B \-s count
+Skips the first count lines.
+.TP
+.B \-d delim
+Ends a line at the first byte of delim, not at a newline.
+.TP
+.B \-u fd
+Reads from the file descriptor fd.
 .RE
 .TP
 .B readonly [\-p] [name[=value]...]
@@ -633,8 +872,57 @@ The bash options of these names, as shopt \-s sets them.
 Ends the options; the arguments after it, also none, are the positional parameters.
 .RE
 .TP
+.B setopt [name...]
+Turns on each zsh option name, or lists the options that are on. A name can have upper case and _, and no before it turns the option off.
+.RS
+.TP
+.B errexit, unset, xtrace, glob, clobber, exec, allexport, notify, verbose, ignoreeof, monitor, hashcmds, vi, emacs, pipefail
+The options of set \-o, by their zsh names: unset, glob, clobber and exec are the opposites of nounset, noglob, noclobber and noexec.
+.TP
+.B autocd, autopushd, pushdignoredups, pushdsilent, pushdminus, pushdtohome
+The directory options of zsh.
+.TP
+.B nullglob, globdots, caseglob, kshglob, nomatch
+The glob options of zsh: the same as the bash options nullglob, dotglob, nocaseglob (the opposite), extglob and failglob.
+.TP
+.B histignoredups, histignorespace, histreduceblanks
+The history options of zsh.
+.TP
+.B appendhistory, incappendhistory, sharehistory
+Always on: psh adds each command to the history file at once.
+.RE
+.TP
 .B shift [n]
 Removes the first n positional parameters, 1 by default.
+.TP
+.B shopt [\-opqsu] [name...]
+Turns bash options on or off, or shows them; exits 1 when a named option is off.
+.RS
+.TP
+.B \-s
+Turns the options on; with no name, lists the options that are on.
+.TP
+.B \-u
+Turns the options off; with no name, lists the options that are off.
+.TP
+.B \-q
+Shows nothing: only the exit status tells.
+.TP
+.B \-p
+Shows the options as shopt commands.
+.TP
+.B \-o
+The names are those of set \-o.
+.TP
+.B dotglob, extglob, failglob, globstar, lastpipe, nocaseglob, nocasematch, nullglob
+The options of bash that psh has.
+.TP
+.B cdable_vars, hostcomplete, localvar_unset, no_empty_cmd_completion, progcomp
+Names with a fixed value, for scripts that ask: progcomp is always on, the others always off.
+.RE
+.TP
+.B source file [argument...]
+The same as ., but as it is no special built\-in, an error in file does not end the shell.
 .TP
 .B test expression
 Exits 0 when expression is true, 1 when it is false and 2 for an error.
@@ -683,6 +971,17 @@ Not, and, or (\-a first), and a group.
 .B times
 Shows the user and system CPU time of the shell on one line, then of its children.
 .TP
+.B timings [\-\-json | \-\-reset]
+Shows how long the start of the shell, each plugin, each hook and each prompt segment took; only in an interactive shell, and not in restricted mode.
+.RS
+.TP
+.B \-\-json
+The same times as JSON.
+.TP
+.B \-\-reset
+Forgets the times of the hooks and segments.
+.RE
+.TP
 .B trap [\-p] [action condition...]
 Sets the commands that run when the shell gets a signal or, for EXIT, exits, or shows the traps; an action of \- resets the conditions and an empty one ignores them.
 .RS
@@ -709,6 +1008,38 @@ The path of a name that is a program.
 .TP
 .B \-P
 The path from PATH, also for another kind of name.
+.RE
+.TP
+.B typeset [\-aAfFgiprx] [name[=value]...]
+The same as declare: sets variables and their attributes, or shows them.
+.RS
+.TP
+.B \-a
+An indexed array.
+.TP
+.B \-A
+An associative array.
+.TP
+.B \-f
+Shows functions with their bodies.
+.TP
+.B \-F
+Shows the names of functions.
+.TP
+.B \-g
+A global variable in a function.
+.TP
+.B \-i
+An integer: each value is an arithmetic expression.
+.TP
+.B \-p
+Shows the variables as declare commands.
+.TP
+.B \-r
+Read\-only.
+.TP
+.B \-x
+Exported.
 .RE
 .TP
 .B ulimit [\-HSacdflmnprstvw] [limit]
@@ -777,6 +1108,9 @@ Removes each alias name.
 Removes all aliases.
 .RE
 .TP
+.B unguarded [name [argument...]]
+Runs the command name, and all that it runs, with no check by the guard of set \-o guard.
+.TP
 .B unset [\-fv] name...
 Removes each variable name, or with \-f each function; name[subscript] removes an element of an array (bash).
 .RS
@@ -787,6 +1121,9 @@ Removes functions.
 .B \-v
 Removes variables (the default).
 .RE
+.TP
+.B unsetopt name...
+Turns off each zsh option name; the names are those of setopt.
 .TP
 .B wait [pid|job...]
 Waits for each background job, or for the ones named, and exits with the status of the last one named, or 0.

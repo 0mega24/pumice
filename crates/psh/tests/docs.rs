@@ -14,38 +14,12 @@ use std::path::Path;
 use common::{TempDir, run_in, stdout};
 use docs::{DOCS, Doc, Kind};
 
-/// The built-ins with no row yet; the next slices empty it.
-const TODO: &[&str] = &[
-    "builtin",
-    "compgen",
-    "compopt",
-    "dirs",
-    "doc",
-    "history",
-    "is-interactive",
-    "let",
-    "local",
-    "lua",
-    "mapfile",
-    "plugin",
-    "popd",
-    "print",
-    "pushd",
-    "readarray",
-    "setopt",
-    "shopt",
-    "source",
-    "timings",
-    "typeset",
-    "unguarded",
-    "unsetopt",
-];
-
-const KINDS: [(Kind, &str); 5] = [
+const KINDS: [(Kind, &str); 6] = [
     (Kind::Special, "Special built-ins"),
     (Kind::Posix, "POSIX built-ins"),
     (Kind::Bash, "Bash built-ins"),
     (Kind::Zsh, "Zsh built-ins"),
+    (Kind::Pumice, "pumice built-ins"),
     (Kind::Data, "Data commands"),
 ];
 
@@ -57,14 +31,10 @@ fn docs_table() {
     let compgen = stdout(&run_in(&TempDir::new(), &[], "compgen -b"));
     let mut builtins: Vec<&str> = compgen.lines().collect();
     builtins.sort_unstable();
-    let mut named: Vec<&str> = DOCS
-        .iter()
-        .filter(|doc| doc.kind != Kind::Data)
-        .map(|doc| doc.name)
-        .chain(TODO.iter().copied())
-        .collect();
+    let mut named: Vec<&str> =
+        DOCS.iter().filter(|doc| doc.kind != Kind::Data).map(|doc| doc.name).collect();
     named.sort_unstable();
-    assert_eq!(named, builtins, "rows and TODO against compgen -b");
+    assert_eq!(named, builtins, "rows against compgen -b");
 
     for doc in DOCS.iter().filter(|doc| cfg!(feature = "data") || doc.kind != Kind::Data) {
         for &(script, want) in doc.examples {
@@ -107,9 +77,11 @@ fn docs_table() {
 }
 
 /// The file name of a row's page: a name with a space, `from ssv`, gets a hyphen, and a name of
-/// punctuation gets a word, as such file names break links and other systems.
+/// punctuation gets a word, as such file names break links and other systems. The data command
+/// `history` has the name of a built-in, so its page gets another name.
 fn file(doc: &Doc) -> String {
     match doc.name {
+        "history" if doc.kind == Kind::Data => "history-rows".to_owned(),
         "." => "dot".to_owned(),
         ":" => "colon".to_owned(),
         "[" => "bracket".to_owned(),
