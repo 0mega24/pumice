@@ -245,6 +245,21 @@ Call the Lua hooks of the event
 .\" docs:begin
 .SH BUILT-IN COMMANDS
 .TP
+.B . file [argument...]
+Runs the commands of file in the current shell; a file with no / is searched in PATH. The arguments, a bash form, are the positional parameters while it runs.
+.TP
+.B : [argument...]
+Expands the arguments, does nothing else and exits 0.
+.TP
+.B [ expression ]
+The same as test expression, with ] as the last argument.
+.TP
+.B alias [name[=value]...]
+Sets each alias name to value, or shows the aliases as name=value lines.
+.TP
+.B bg [job...]
+Continues each job, the current one by default, in the background; it needs job control (set \-m).
+.TP
 .B bind [\-vV]
 Shows the settings of the line editor in the form of readline.
 .RS
@@ -255,6 +270,9 @@ Each setting as a set line that readline reads.
 .B \-V
 Each setting with its value in words.
 .RE
+.TP
+.B break [n]
+Leaves the innermost loop, or n loops.
 .TP
 .B cd [\-LPe] [dir]
 Changes the working directory to dir, or to HOME without one.
@@ -268,6 +286,20 @@ Resolves symbolic links in PWD.
 .TP
 .B \-e
 With \-P, exits 1 when the new PWD is not known.
+.RE
+.TP
+.B command [\-p] [\-v|\-V] name [argument...]
+Runs the built\-in or program name with no search for a function or alias, or says how name is read.
+.RS
+.TP
+.B \-p
+Searches a default PATH that finds the standard utilities.
+.TP
+.B \-v
+Writes the path of name, or its name for a built\-in, function or alias.
+.TP
+.B \-V
+Writes in words how name is read.
 .RE
 .TP
 .B complete [\-abcdefgjksuvprDEI] [\-o o] [\-A a] [\-W w] [\-F f] [\-C c] [\-X x] [\-P p] [\-S s]
@@ -350,6 +382,9 @@ Adds p before each word.
 Adds s after each word.
 .RE
 .TP
+.B continue [n]
+Starts the next pass of the innermost loop, or of the nth loop out.
+.TP
 .B declare [\-aAfFgiprx] [name[=value]...]
 Sets variables and their attributes, or shows them.
 .RS
@@ -382,6 +417,29 @@ Read\-only.
 Exported.
 .RE
 .TP
+.B echo [\-neE] [string...]
+Writes the strings with a space between them and a newline at the end; backslash escapes such as \et are read, as in dash.
+.RS
+.TP
+.B \-n
+No newline at the end. Only as the first argument in posix mode.
+.TP
+.B \-e
+Reads the escapes, also \ee (bash; not in posix mode).
+.TP
+.B \-E
+Keeps each backslash as it is (bash; not in posix mode).
+.RE
+.TP
+.B eval [argument...]
+Joins the arguments with spaces and runs the result as commands in the current shell.
+.TP
+.B exec [command [argument...]]
+Replaces the shell with command; with no command, its redirections stay for the shell.
+.TP
+.B exit [n]
+Exits the shell with status n, or with the status of the last command.
+.TP
 .B export [\-p] [name[=value]...]
 Puts variables in the environment of the commands that the shell starts.
 .RS
@@ -389,6 +447,35 @@ Puts variables in the environment of the commands that the shell starts.
 .B \-p
 Shows the exported variables as export commands.
 .RE
+.TP
+.B false
+Does nothing and exits 1.
+.TP
+.B fc [\-lnrs] [\-e editor] [old=new] [first [last]]
+Lists commands of the history, or edits them and runs them again; only an interactive shell keeps a history. first and last are numbers, negative from the end, or the start of a command.
+.RS
+.TP
+.B \-l
+Lists the commands, the last 16 by default, with their numbers.
+.TP
+.B \-n
+With \-l, no numbers.
+.TP
+.B \-r
+Reverse order.
+.TP
+.B \-s
+Runs first, the last command by default, again with no editor, after each old=new change.
+.TP
+.B \-e editor
+The editor to edit the commands in; FCEDIT, else ed, by default.
+.RE
+.TP
+.B fg [job]
+Continues a job, the current one by default, in the foreground and waits for it; it needs job control (set \-m).
+.TP
+.B getopts optstring name [argument...]
+Puts the next option of the arguments, or of the positional parameters, in name, and its value in OPTARG; exits 1 after the last option. A letter in optstring with : after it takes a value; a : first makes errors silent.
 .TP
 .B hash [\-dpr] [name...]
 Remembers the path of each command name, or shows the remembered paths.
@@ -412,6 +499,17 @@ Shows the usage of each command name, then its summary and options.
 Only the usage line.
 .RE
 .TP
+.B jobs [\-l|\-p] [job...]
+Shows the state of each job, or of the jobs named.
+.RS
+.TP
+.B \-l
+Also the process ID.
+.TP
+.B \-p
+Only the process ID of each job.
+.RE
+.TP
 .B kill [\-ls] [signal] [pid|job]...
 Sends a signal, TERM by default, to processes or jobs.
 .RS
@@ -423,6 +521,14 @@ Names the signals, or the signal of each exit status.
 The signal to send, by name.
 .RE
 .TP
+.B printf [\-v name] format [argument...]
+Writes the arguments in the form of format, as C printf does, with %b for a string with escapes and %q for a quoted string (bash). The format is used again until no argument is left.
+.RS
+.TP
+.B \-v name
+Puts the output in the variable or element name (bash; not in posix mode).
+.RE
+.TP
 .B pwd [\-LP]
 Shows the working directory.
 .RS
@@ -432,6 +538,177 @@ The logical path, with symbolic links (the default).
 .TP
 .B \-P
 The physical path, with no symbolic links.
+.RE
+.TP
+.B read [\-r] [\-d delim] [\-a array] name...
+Reads a line from standard input and splits it at IFS into the variables, with the rest of the line in the last one; exits 1 at the end of the input.
+.RS
+.TP
+.B \-r
+A backslash is text, not an escape.
+.TP
+.B \-d delim
+Reads up to the first byte of delim, not up to a newline (bash).
+.TP
+.B \-a array
+Puts each field in an element of array (bash; not in posix mode).
+.RE
+.TP
+.B readonly [\-p] [name[=value]...]
+Makes the variables read\-only: no assignment or unset changes them after it.
+.RS
+.TP
+.B \-p
+Shows the read\-only variables as readonly commands.
+.RE
+.TP
+.B return [n]
+Ends a function, or a file that . runs, with status n or the status of the last command.
+.TP
+.B set [\-abCefhmnuvx] [+abCefhmnuvx] [\-o name] [+o name] [\-\-] [argument...]
+Turns shell options on with \- or off with +, and makes the arguments the positional parameters; with no argument, shows the variables.
+.RS
+.TP
+.B \-a
+allexport: exports each variable that gets a value.
+.TP
+.B \-b
+notify: reports a background job that ends at once, not at the next prompt.
+.TP
+.B \-C
+noclobber: > does not overwrite a file.
+.TP
+.B \-e
+errexit: exits when a command fails.
+.TP
+.B \-f
+noglob: no pathname expansion.
+.TP
+.B \-h
+hashall: remembers the path of each command that it finds.
+.TP
+.B \-m
+monitor: job control, on by default in an interactive shell.
+.TP
+.B \-n
+noexec: reads the commands but does not run them.
+.TP
+.B \-u
+nounset: the expansion of an unset variable is an error.
+.TP
+.B \-v
+verbose: writes each input line to standard error as it is read.
+.TP
+.B \-x
+xtrace: writes each command to standard error before it runs.
+.TP
+.B \-o
+With no name, shows each option and its state; +o shows them as set commands.
+.TP
+.B \-o pipefail
+The status of a pipeline is that of its last command that failed.
+.TP
+.B \-o posix
+Posix mode: the bash and zsh forms and the data pipeline are off.
+.TP
+.B \-o guard
+Refuses a few commands that are wrong almost every time.
+.TP
+.B \-o vi
+The vi keys in the line editor.
+.TP
+.B \-o emacs
+The emacs keys in the line editor (the default).
+.TP
+.B \-o ignoreeof, \-o nolog
+Accepted and shown, as POSIX names them; they change nothing.
+.TP
+.B \-o autocd, autopushd, pushdignoredups, pushdminus, pushdsilent, pushdtohome
+The zsh options of these names, as setopt sets them.
+.TP
+.B \-o dotglob, extglob, failglob, globstar, lastpipe, nocaseglob, nocasematch, nullglob
+The bash options of these names, as shopt \-s sets them.
+.TP
+.B \-\-
+Ends the options; the arguments after it, also none, are the positional parameters.
+.RE
+.TP
+.B shift [n]
+Removes the first n positional parameters, 1 by default.
+.TP
+.B test expression
+Exits 0 when expression is true, 1 when it is false and 2 for an error.
+.RS
+.TP
+.B \-e f
+f exists; \-f, \-d, \-L or \-h, \-p, \-S, \-b, \-c: it is a regular file, directory, symbolic link, FIFO, socket, block or character device.
+.TP
+.B \-r f, \-w f, \-x f
+f is readable, writable, executable.
+.TP
+.B \-s f
+f is not empty.
+.TP
+.B \-u f, \-g f, \-k f
+f has the set\-user\-ID, set\-group\-ID, sticky bit.
+.TP
+.B \-t fd
+fd is a terminal.
+.TP
+.B \-n s, \-z s
+s is not empty, is empty; s alone is the same as \-n s.
+.TP
+.B s1 = s2, s1 != s2
+The strings are equal, are not; == is = (bash).
+.TP
+.B s1 < s2, s1 > s2
+s1 sorts before, after s2, byte by byte.
+.TP
+.B n1 \-eq n2
+The integers are equal; also \-ne, \-lt, \-le, \-gt, \-ge.
+.TP
+.B f1 \-nt f2, f1 \-ot f2, f1 \-ef f2
+f1 is newer, older than f2, or the same file.
+.TP
+.B \-v name
+The variable name is set (bash; not in posix mode).
+.TP
+.B \-o name
+The shell option name is on (bash; not in posix mode).
+.TP
+.B ! e, e1 \-a e2, e1 \-o e2, ( e )
+Not, and, or (\-a first), and a group.
+.RE
+.TP
+.B times
+Shows the user and system CPU time of the shell on one line, then of its children.
+.TP
+.B trap [\-p] [action condition...]
+Sets the commands that run when the shell gets a signal or, for EXIT, exits, or shows the traps; an action of \- resets the conditions and an empty one ignores them.
+.RS
+.TP
+.B \-p
+Shows the traps of the conditions as trap commands; with none, of all, also the default ones (bash).
+.RE
+.TP
+.B true
+Does nothing and exits 0.
+.TP
+.B type [\-aptP] name...
+Says how each name is read: as an alias, keyword, function, built\-in or program. The options are those of bash, not in posix mode.
+.RS
+.TP
+.B \-a
+Each definition, not only the first.
+.TP
+.B \-t
+One word: alias, keyword, function, builtin or file.
+.TP
+.B \-p
+The path of a name that is a program.
+.TP
+.B \-P
+The path from PATH, also for another kind of name.
 .RE
 .TP
 .B ulimit [\-HSacdflmnprstvw] [limit]
@@ -483,6 +760,36 @@ Virtual memory, in kilobytes.
 .B \-w
 File locks.
 .RE
+.TP
+.B umask [\-S] [mode]
+Sets the file mode creation mask to mode, octal or symbolic as for chmod, or shows it.
+.RS
+.TP
+.B \-S
+Shows the mask in symbolic form, such as u=rwx,g=rx,o=.
+.RE
+.TP
+.B unalias [\-a] name...
+Removes each alias name.
+.RS
+.TP
+.B \-a
+Removes all aliases.
+.RE
+.TP
+.B unset [\-fv] name...
+Removes each variable name, or with \-f each function; name[subscript] removes an element of an array (bash).
+.RS
+.TP
+.B \-f
+Removes functions.
+.TP
+.B \-v
+Removes variables (the default).
+.RE
+.TP
+.B wait [pid|job...]
+Waits for each background job, or for the ones named, and exits with the status of the last one named, or 0.
 .\" docs:end
 .SH STARTUP FILES
 The order, by mode:

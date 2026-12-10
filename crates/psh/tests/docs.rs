@@ -16,30 +16,13 @@ use docs::{DOCS, Doc, Kind};
 
 /// The built-ins with no row yet; the next slices empty it.
 const TODO: &[&str] = &[
-    ".",
-    ":",
-    "[",
-    "alias",
-    "bg",
-    "break",
     "builtin",
-    "command",
     "compgen",
     "compopt",
-    "continue",
     "dirs",
     "doc",
-    "echo",
-    "eval",
-    "exec",
-    "exit",
-    "false",
-    "fc",
-    "fg",
-    "getopts",
     "history",
     "is-interactive",
-    "jobs",
     "let",
     "local",
     "lua",
@@ -47,30 +30,15 @@ const TODO: &[&str] = &[
     "plugin",
     "popd",
     "print",
-    "printf",
     "pushd",
-    "read",
     "readarray",
-    "readonly",
-    "return",
-    "set",
     "setopt",
-    "shift",
     "shopt",
     "source",
-    "test",
-    "times",
     "timings",
-    "trap",
-    "true",
-    "type",
     "typeset",
-    "umask",
-    "unalias",
     "unguarded",
-    "unset",
     "unsetopt",
-    "wait",
 ];
 
 const KINDS: [(Kind, &str); 5] = [
@@ -107,7 +75,7 @@ fn docs_table() {
 
     let summary =
         DOCS.iter().fold(String::from("- [Commands](reference/index.md)\n"), |mut list, doc| {
-            let _ = writeln!(list, "  - [{}](reference/{}.md)", doc.name, file(doc));
+            let _ = writeln!(list, "  - [{}](reference/{}.md)", label(doc), file(doc));
             list
         });
     let man = DOCS.iter().filter(|doc| doc.kind != Kind::Data).map(man_entry).collect::<String>();
@@ -138,9 +106,20 @@ fn docs_table() {
     }
 }
 
-/// The file name of a row's page: a name with a space, `from ssv`, gets a hyphen.
+/// The file name of a row's page: a name with a space, `from ssv`, gets a hyphen, and a name of
+/// punctuation gets a word, as such file names break links and other systems.
 fn file(doc: &Doc) -> String {
-    doc.name.replace(' ', "-")
+    match doc.name {
+        "." => "dot".to_owned(),
+        ":" => "colon".to_owned(),
+        "[" => "bracket".to_owned(),
+        name => name.replace(' ', "-"),
+    }
+}
+
+/// The text of a link to a row's page: a `[` in it would end the link text early.
+fn label(doc: &Doc) -> String {
+    doc.name.replace('[', "\\[")
 }
 
 /// The book page of a row.
@@ -171,7 +150,7 @@ fn index() -> String {
         }
         let _ = write!(text, "\n## {title}\n\n| Command | Summary |\n|---|---|\n");
         for doc in rows {
-            let _ = writeln!(text, "| [{}]({}.md) | {} |", doc.name, file(doc), doc.summary);
+            let _ = writeln!(text, "| [{}]({}.md) | {} |", label(doc), file(doc), doc.summary);
         }
     }
     text
