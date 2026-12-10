@@ -24,6 +24,9 @@ use crate::shell::{Exec, Flow, Key, Shell, json_line};
 use crate::subst;
 use crate::sys;
 
+#[cfg(test)]
+mod tests;
+
 /// The name in the Lua registry of the table that holds the function `call` of the current entry.
 const HOST: &str = "psh";
 
