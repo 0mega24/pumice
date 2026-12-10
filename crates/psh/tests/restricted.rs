@@ -53,7 +53,7 @@ const LAYER: &str = "$ mkdir in out; echo data >in/data; echo hidden >deny; echo
 /// Each profile permits `psh`, `bash`, `cat` and `touch`. `open` has no layer; `net`, `tmp` and
 /// `filter` (the value of a missing key) have one each; `all` has each default.
 #[cfg(feature = "test-hooks")]
-const LAYERS: &str = "$ r=/tmp/psh-layers-$PPID; c=\"match={},env={set={PATH='$PATH',PSH_TEST_POLICY_ROOT='$PWD',\
+const LAYERS: &str = "$ r=$LAYERS_DIR; c=\"match={},env={set={PATH='$PATH',PSH_TEST_POLICY_ROOT='$PWD',\
     XDG_RUNTIME_DIR='$r'}},paths={read=['/nix/store','$r/pumice'],write=['/tmp']},commands=[{path='$PSH',args=['*']}\
     $(for p in bash cat touch; do printf \",{path='%s',args=['*']}\" $(command -v $p); done)]\"; \
     o=\"landlock='off'\"; echo \"profile.open={$c,layers={$o,$OPEN}}\n\
@@ -67,6 +67,16 @@ const LAYERS: &str = "$ r=/tmp/psh-layers-$PPID; c=\"match={},env={set={PATH='$P
 const LINK: &str = "$ mkdir r d; ln -s r l; ln -s ../r d/l; for p in a:l b:d/l c:r; do \
     printf \"profile.${p%%:*}={match={},paths={read=['$PWD/${p#*:}']},layers={landlock='off',$OPEN},\
     commands=[{path='$(command -v cat)',args=['*']}]}\\n\"; done >restricted.toml";
+
+/// The folder in the real `/tmp` that the `LAYERS` profiles name. Jails of parallel runs can share a
+/// process id, so the name has the time too.
+fn layers_dir() -> &'static str {
+    static DIR: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        format!("/tmp/psh-layers-{}-{}", std::process::id(), now.expect("after 1970").as_nanos())
+    })
+}
 
 /// Makes the folder of a row, which is `HOME` and the policy root. `files` is the text of
 /// `restricted.toml`, empty for `BOTH`, or after `$ ` the `sh` commands that change the folder.
@@ -82,6 +92,7 @@ fn folder(files: &str) -> TempDir {
     let setup = format!("umask 022; chmod 755 .; {setup}");
     let mut sh = Command::new("sh");
     sh.args(["-ec", &setup]).current_dir(&dir.0).env("OPEN", OPEN).env("PSH", PSH);
+    sh.env("LAYERS_DIR", layers_dir());
     let made = common::run_with(&mut sh);
     assert!(made.status.success(), "{setup}: {}", stderr(&made));
     dir
@@ -404,7 +415,7 @@ fn namespaces_and_seccomp() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("listen on the loopback");
     let port = listener.local_addr().expect("the address").port();
     // In the real `/tmp`, also when `TMPDIR` names another folder.
-    let real = TempDir(format!("/tmp/psh-layers-{}", std::process::id()).into());
+    let real = TempDir(layers_dir().into());
     std::fs::create_dir_all(&real.0).expect("a folder in /tmp");
     real.file("seen", b"outside", 0o644);
     let (dir, made) = (real.0.display(), real.0.with_extension("made"));
