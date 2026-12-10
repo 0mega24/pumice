@@ -40,3 +40,17 @@
 | [ls](ls.md) | The entries of each directory as rows: a source of data. |
 | [from ssv](from-ssv.md) | Reads text in columns separated by spaces; the first line names the columns. |
 | [table](table.md) | Draws the values as a table, with the options of `psh.table` for this call. |
+| [from json](from-json.md) | Reads the text as one JSON value: a list gives one row for each item. |
+| [from jsonl](from-jsonl.md) | Reads one JSON value for each line that is not blank. |
+| [from csv](from-csv.md) | Reads comma-separated text; the first line names the columns. |
+| [from tsv](from-tsv.md) | Reads tab-separated text; the first line names the columns. |
+| [to json](to-json.md) | Writes the rows as one JSON value, on one line. |
+| [to jsonl](to-jsonl.md) | Writes one JSON value for each row, each on a line. |
+| [to csv](to-csv.md) | Writes the rows as comma-separated text, with a line of the column names first. |
+| [to tsv](to-tsv.md) | Writes the rows as tab-separated text, with a line of the column names first. |
+| [to md](to-md.md) | Writes the rows as a Markdown table. |
+| [find](find.md) | Keeps the rows that have a string or number cell with `text`; the table marks it. |
+| [length](length.md) | Counts the rows. |
+| [ps](ps.md) | The processes as rows: `pid`, `ppid`, `name`, `state`, `rss` and `cpu`. |
+| [history](history.md) | The history entries as rows: `cmd`, `cwd`, `exit`, `when` and `ms`. |
+| [env](env.md) | The exported variables as rows of `name` and `value`. |
