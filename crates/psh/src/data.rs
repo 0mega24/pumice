@@ -25,7 +25,7 @@ use rusqlite::types::{Type, Value as SqlValue, ValueRef};
 use rusqlite::{Connection, params_from_iter};
 use serde_json::{Map, Number, Value};
 
-use crate::builtin::docs::DOCS;
+use crate::builtin::docs::{DOCS, Kind};
 use crate::exec::{command_word, push_words, run_children, run_command};
 use crate::shell::{Exec, Flow, Shell, report};
 use crate::{policy, redir, subst, sys};
@@ -737,9 +737,11 @@ fn sql_cell(cell: Option<&Value>) -> SqlValue {
     }
 }
 
-/// The failure of the command `name` for operands that it does not take.
+/// The failure of the command `name` for operands that it does not take. `history` is also a
+/// built-in, so only the data rows count.
 fn usage(name: &str) -> Failure {
-    let usage = DOCS.iter().find(|doc| doc.name == name).map_or(name, |doc| doc.usage);
+    let row = DOCS.iter().find(|doc| doc.kind == Kind::Data && doc.name == name);
+    let usage = row.map_or(name, |doc| doc.usage);
     (2, format!("{name}: usage: {usage}"))
 }
 

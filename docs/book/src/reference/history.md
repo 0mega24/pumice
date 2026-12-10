@@ -1,12 +1,12 @@
 # history
 
-`history`
+`history import zsh|bash|fish [file]`
 
-The history entries as rows: `cmd`, `cwd`, `exit`, `when` and `ms`.
+Adds the entries of a zsh, bash or fish history file to the history of psh; by default it reads `~/.zsh_history`, `~/.bash_history` or the history file of fish. In a `|>` pipeline, `history` is the data command that gives the entries as rows.
 
 ## Examples
 
 ```console
-$ mkdir pumice; echo '{"cmd":"make test","cwd":"/src","exit":0,"t":1000,"dur_ms":5}' > pumice/history; XDG_DATA_HOME=$PWD history |> to jsonl
-{"cmd":"make test","cwd":"/src","exit":0,"when":1,"ms":5}
+$ printf ': 1700000000:0;ls -l\n: 1700000001:0;make\n' > h; XDG_DATA_HOME=$PWD history import zsh h
+imported 2
 ```

@@ -8,6 +8,7 @@ pub(crate) enum Kind {
     Posix,
     Bash,
     Zsh,
+    Pumice,
     Data,
 }
 
@@ -83,6 +84,14 @@ pub(crate) const DOCS: &[Doc] = &[
         examples: &[("for i in 1 2 3; do [ $i = 2 ] && break; echo $i; done", "1\n")],
     },
     Doc {
+        name: "builtin",
+        kind: Kind::Bash,
+        usage: "builtin [name [argument...]]",
+        summary: "Runs the built-in `name` with the arguments, with no search for a function, alias or program of that name; exits 1 when `name` is no built-in.",
+        options: &[],
+        examples: &[("echo() { :; }; builtin echo hi", "hi\n")],
+    },
+    Doc {
         name: "cd",
         kind: Kind::Posix,
         usage: "cd [-LPe] [dir]",
@@ -107,6 +116,38 @@ pub(crate) const DOCS: &[Doc] = &[
         examples: &[
             ("echo() { :; }; command echo hi", "hi\n"),
             ("command -V cd", "cd is a shell builtin\n"),
+        ],
+    },
+    Doc {
+        name: "compgen",
+        kind: Kind::Bash,
+        usage: "compgen [-abcdefgjksuv] [-o o] [-A a] [-W w] [-F f] [-C c] [-X x] [-P p] [-S s] [word]",
+        summary: "Writes the completions that the options give for `word`, one on each line, as `complete` with the same options offers them.",
+        options: &[
+            ("-a", "Aliases."),
+            ("-b", "Built-ins."),
+            ("-c", "Commands."),
+            ("-d", "Directories."),
+            ("-e", "Exported variables."),
+            ("-f", "Files."),
+            ("-g", "Groups."),
+            ("-j", "Jobs."),
+            ("-k", "Reserved words."),
+            ("-s", "Services."),
+            ("-u", "Users."),
+            ("-v", "Variables."),
+            ("-o o", "A completion option, such as `dirnames` or `plusdirs`."),
+            ("-A a", "An action by name, such as `file` or `directory`."),
+            ("-W w", "The words of `w`."),
+            ("-F f", "The words that the function `f` puts in `COMPREPLY`."),
+            ("-C c", "The lines that the command `c` writes."),
+            ("-X x", "Removes the words that match the pattern `x`."),
+            ("-P p", "Adds `p` before each word."),
+            ("-S s", "Adds `s` after each word."),
+        ],
+        examples: &[
+            ("compgen -W 'apple banana avocado' a", "apple\navocado\n"),
+            ("compgen -b | grep ^unal", "unalias\n"),
         ],
     },
     Doc {
@@ -144,6 +185,23 @@ pub(crate) const DOCS: &[Doc] = &[
         examples: &[("complete -W 'a b' foo; complete -p foo", "complete -W 'a b' foo\n")],
     },
     Doc {
+        name: "compopt",
+        kind: Kind::Bash,
+        usage: "compopt [-o|+o option]... [name...]",
+        summary: "Turns completion options on or off for each command `name`, or, with no name, for the completion that a completion function runs now.",
+        options: &[
+            (
+                "-o option",
+                "Turns `option` on: `bashdefault`, `default`, `dirnames`, `filenames`, `noquote`, `nosort`, `nospace` or `plusdirs`.",
+            ),
+            ("+o option", "Turns `option` off."),
+        ],
+        examples: &[(
+            "complete -W x foo; compopt -o nospace foo; complete -p foo",
+            "complete -o nospace -W 'x' foo\n",
+        )],
+    },
+    Doc {
         name: "continue",
         kind: Kind::Special,
         usage: "continue [n]",
@@ -168,6 +226,30 @@ pub(crate) const DOCS: &[Doc] = &[
             ("-x", "Exported."),
         ],
         examples: &[("declare -i n=2+3; echo $n", "5\n")],
+    },
+    Doc {
+        name: "dirs",
+        kind: Kind::Bash,
+        usage: "dirs [-clpv]",
+        summary: "Shows the directory stack: the working directory first, then the directories that `pushd` saved, with `~` for `HOME`.",
+        options: &[
+            ("-c", "Clears the stack."),
+            ("-l", "Writes `HOME` in full, not as `~`."),
+            ("-p", "One entry on each line."),
+            ("-v", "One entry on each line, after its number."),
+        ],
+        examples: &[
+            ("mkdir a; pushd a >/dev/null; dirs", "~/a ~\n"),
+            ("mkdir a; pushd a >/dev/null; dirs -v", " 0  ~/a\n 1  ~\n"),
+        ],
+    },
+    Doc {
+        name: "doc",
+        kind: Kind::Pumice,
+        usage: "doc [name]",
+        summary: "Shows the text of each `## name: text` comment line in the files that the shell read and the `desc` of each command of the Lua config, as `name  text` lines; with `name`, only that one.",
+        options: &[],
+        examples: &[("echo '## greet: says hi' > f; . ./f; doc greet", "greet  says hi\n")],
     },
     Doc {
         name: "echo",
@@ -293,6 +375,25 @@ pub(crate) const DOCS: &[Doc] = &[
         ],
     },
     Doc {
+        name: "history",
+        kind: Kind::Pumice,
+        usage: "history import zsh|bash|fish [file]",
+        summary: "Adds the entries of a zsh, bash or fish history file to the history of psh; by default it reads `~/.zsh_history`, `~/.bash_history` or the history file of fish. In a `|>` pipeline, `history` is the data command that gives the entries as rows.",
+        options: &[],
+        examples: &[(
+            "printf ': 1700000000:0;ls -l\\n: 1700000001:0;make\\n' > h; XDG_DATA_HOME=$PWD history import zsh h",
+            "imported 2\n",
+        )],
+    },
+    Doc {
+        name: "is-interactive",
+        kind: Kind::Pumice,
+        usage: "is-interactive",
+        summary: "Exits 0 in an interactive shell and 1 in a script, for a config file that runs in both.",
+        options: &[],
+        examples: &[("is-interactive || echo script", "script\n")],
+    },
+    Doc {
         name: "jobs",
         kind: Kind::Posix,
         usage: "jobs [-l|-p] [job...]",
@@ -312,6 +413,113 @@ pub(crate) const DOCS: &[Doc] = &[
         examples: &[("kill -l 9", "KILL\n")],
     },
     Doc {
+        name: "let",
+        kind: Kind::Bash,
+        usage: "let expression...",
+        summary: "Evaluates each arithmetic expression, as `(( ))` does, and exits 0 when the value of the last one is not 0; not in posix mode.",
+        options: &[],
+        examples: &[("let x=2*3; echo $x", "6\n"), ("let '1 > 2' || echo false", "false\n")],
+    },
+    Doc {
+        name: "local",
+        kind: Kind::Bash,
+        usage: "local [-aAfFgiprx] [name[=value]...]",
+        summary: "Sets variables that only the function and the functions that it calls see, with the options of `declare`; only in a function.",
+        options: &[
+            ("-a", "An indexed array."),
+            ("-A", "An associative array."),
+            ("-f", "Shows functions with their bodies."),
+            ("-F", "Shows the names of functions."),
+            ("-g", "A global variable, as with `declare -g`."),
+            ("-i", "An integer: each value is an arithmetic expression."),
+            ("-p", "Shows the local variables as `declare` commands."),
+            ("-r", "Read-only."),
+            ("-x", "Exported."),
+        ],
+        examples: &[("f() { local x=1; echo $x; }; x=0; f; echo $x", "1\n0\n")],
+    },
+    Doc {
+        name: "lua",
+        kind: Kind::Pumice,
+        usage: "lua chunk",
+        summary: "Runs the Lua code `chunk` in the Lua state of the config, `config.lua`; only in an interactive shell, and not in restricted mode.",
+        options: &[],
+        examples: &[(
+            "lua 'print(1)' 2>/dev/null || echo 'only in an interactive shell'",
+            "only in an interactive shell\n",
+        )],
+    },
+    Doc {
+        name: "mapfile",
+        kind: Kind::Bash,
+        usage: "mapfile [-t] [-n count] [-s count] [-d delim] [-u fd] [array]",
+        summary: "Puts each line of standard input in an element of `array`, `MAPFILE` by default, which is emptied first.",
+        options: &[
+            ("-t", "Removes the delimiter at the end of each line."),
+            (
+                "-n count",
+                "Reads at most `count` lines, and leaves the rest of the input for the next command; 0, the default, is no limit.",
+            ),
+            ("-s count", "Skips the first `count` lines."),
+            ("-d delim", "Ends a line at the first byte of `delim`, not at a newline."),
+            ("-u fd", "Reads from the file descriptor `fd`."),
+        ],
+        examples: &[
+            ("printf 'a\\nb\\n' | { mapfile -t lines; echo ${#lines[@]} ${lines[1]}; }", "2 b\n"),
+            ("mapfile -t -s 1 a <<< $'x\\ny\\nz'; echo \"${a[@]}\"", "y z\n"),
+        ],
+    },
+    Doc {
+        name: "plugin",
+        kind: Kind::Pumice,
+        usage: "plugin add source [tag] | update [name...] | remove name... | list",
+        summary: "Installs, updates, removes or lists the plugins of the user, which are git clones that a lock file pins to a commit; not in restricted mode.",
+        options: &[
+            (
+                "add source [tag]",
+                "Clones the git repository `source`, such as `github.com/user/repo`, at `tag` or at its default branch, and adds it to the lock file.",
+            ),
+            ("update [name...]", "Updates the plugins `name`, or all of them."),
+            ("remove name...", "Removes the plugins `name` and their clones."),
+            (
+                "list",
+                "Writes a line for each plugin: its name, its commit and its source; `local` for a plugin in a folder.",
+            ),
+        ],
+        examples: &[("XDG_CONFIG_HOME=$PWD XDG_DATA_HOME=$PWD plugin list | wc -l", "0\n")],
+    },
+    Doc {
+        name: "popd",
+        kind: Kind::Bash,
+        usage: "popd [+N|-N]",
+        summary: "Removes the top entry of the directory stack, makes its directory the working directory, and shows the stack.",
+        options: &[
+            (
+                "+N",
+                "Removes entry `N` of `dirs`, counted from 0 at the left, and keeps the working directory.",
+            ),
+            ("-N", "The same, with `N` counted from the right."),
+        ],
+        examples: &[("mkdir a b; pushd a >/dev/null; pushd ../b >/dev/null; popd", "~/a ~\n")],
+    },
+    Doc {
+        name: "print",
+        kind: Kind::Zsh,
+        usage: "print [-rnlP] [--] [string...]",
+        summary: "Writes the strings with a space between them and a newline at the end, and reads backslash escapes such as `\\t` as zsh does.",
+        options: &[
+            ("-r", "Keeps each backslash as it is."),
+            ("-n", "No newline at the end."),
+            ("-l", "Each string on a line of its own."),
+            ("-P", "Expands the prompt escapes, such as `%~`, first."),
+        ],
+        examples: &[
+            ("print -l a b", "a\nb\n"),
+            ("print -n a; print b", "ab\n"),
+            (r"print -r 'a\tb'", "a\\tb\n"),
+        ],
+    },
+    Doc {
         name: "printf",
         kind: Kind::Posix,
         usage: "printf [-v name] format [argument...]",
@@ -324,6 +532,20 @@ pub(crate) const DOCS: &[Doc] = &[
             (r"printf '%s=%d\n' a 5 b 6", "a=5\nb=6\n"),
             ("printf -v x '%03d' 7; echo $x", "007\n"),
         ],
+    },
+    Doc {
+        name: "pushd",
+        kind: Kind::Bash,
+        usage: "pushd [dir|+N|-N]",
+        summary: "Puts the working directory on the directory stack, makes `dir` the working directory, and shows the stack; with no operand, the two top entries change places. The zsh options `pushdsilent`, `pushdtohome`, `pushdminus` and `pushdignoredups` change what it does.",
+        options: &[
+            (
+                "+N",
+                "Rotates the stack so that entry `N` of `dirs`, counted from 0 at the left, is the working directory.",
+            ),
+            ("-N", "The same, with `N` counted from the right."),
+        ],
+        examples: &[("mkdir a; pushd a", "~/a ~\n")],
     },
     Doc {
         name: "pwd",
@@ -350,6 +572,23 @@ pub(crate) const DOCS: &[Doc] = &[
             ("echo 'a b c' | { read x y; echo \"$y\"; }", "b c\n"),
             ("read -d , x <<< 'a,b'; echo $x", "a\n"),
         ],
+    },
+    Doc {
+        name: "readarray",
+        kind: Kind::Bash,
+        usage: "readarray [-t] [-n count] [-s count] [-d delim] [-u fd] [array]",
+        summary: "The same as `mapfile`: puts each line of standard input in an element of `array`, `MAPFILE` by default.",
+        options: &[
+            ("-t", "Removes the delimiter at the end of each line."),
+            (
+                "-n count",
+                "Reads at most `count` lines, and leaves the rest of the input for the next command; 0, the default, is no limit.",
+            ),
+            ("-s count", "Skips the first `count` lines."),
+            ("-d delim", "Ends a line at the first byte of `delim`, not at a newline."),
+            ("-u fd", "Reads from the file descriptor `fd`."),
+        ],
+        examples: &[("readarray -d , a <<< 'x,y'; echo ${#a[@]}", "2\n")],
     },
     Doc {
         name: "readonly",
@@ -417,12 +656,75 @@ pub(crate) const DOCS: &[Doc] = &[
         ],
     },
     Doc {
+        name: "setopt",
+        kind: Kind::Zsh,
+        usage: "setopt [name...]",
+        summary: "Turns on each zsh option `name`, or lists the options that are on. A name can have upper case and `_`, and `no` before it turns the option off.",
+        options: &[
+            (
+                "errexit, unset, xtrace, glob, clobber, exec, allexport, notify, verbose, ignoreeof, monitor, hashcmds, vi, emacs, pipefail",
+                "The options of `set -o`, by their zsh names: `unset`, `glob`, `clobber` and `exec` are the opposites of `nounset`, `noglob`, `noclobber` and `noexec`.",
+            ),
+            (
+                "autocd, autopushd, pushdignoredups, pushdsilent, pushdminus, pushdtohome",
+                "The directory options of zsh.",
+            ),
+            (
+                "nullglob, globdots, caseglob, kshglob, nomatch",
+                "The glob options of zsh: the same as the bash options `nullglob`, `dotglob`, `nocaseglob` (the opposite), `extglob` and `failglob`.",
+            ),
+            ("histignoredups, histignorespace, histreduceblanks", "The history options of zsh."),
+            (
+                "appendhistory, incappendhistory, sharehistory",
+                "Always on: psh adds each command to the history file at once.",
+            ),
+        ],
+        examples: &[
+            ("setopt nullglob; echo *.none end", "end\n"),
+            ("setopt autocd; setopt | grep autocd", "autocd\n"),
+        ],
+    },
+    Doc {
         name: "shift",
         kind: Kind::Special,
         usage: "shift [n]",
         summary: "Removes the first `n` positional parameters, 1 by default.",
         options: &[],
         examples: &[("set -- a b c; shift; echo \"$@\"", "b c\n")],
+    },
+    Doc {
+        name: "shopt",
+        kind: Kind::Bash,
+        usage: "shopt [-opqsu] [name...]",
+        summary: "Turns bash options on or off, or shows them; exits 1 when a named option is off.",
+        options: &[
+            ("-s", "Turns the options on; with no name, lists the options that are on."),
+            ("-u", "Turns the options off; with no name, lists the options that are off."),
+            ("-q", "Shows nothing: only the exit status tells."),
+            ("-p", "Shows the options as `shopt` commands."),
+            ("-o", "The names are those of `set -o`."),
+            (
+                "dotglob, extglob, failglob, globstar, lastpipe, nocaseglob, nocasematch, nullglob",
+                "The options of bash that psh has.",
+            ),
+            (
+                "cdable_vars, hostcomplete, localvar_unset, no_empty_cmd_completion, progcomp",
+                "Names with a fixed value, for scripts that ask: `progcomp` is always on, the others always off.",
+            ),
+        ],
+        examples: &[
+            ("shopt -s nullglob; echo *.none end", "end\n"),
+            ("shopt nullglob", "nullglob            \toff\n"),
+            ("shopt -p globstar", "shopt -u globstar\n"),
+        ],
+    },
+    Doc {
+        name: "source",
+        kind: Kind::Bash,
+        usage: "source file [argument...]",
+        summary: "The same as `.`, but as it is no special built-in, an error in `file` does not end the shell.",
+        options: &[],
+        examples: &[("echo 'echo hi $1' > f; source ./f there", "hi there\n")],
     },
     Doc {
         name: "test",
@@ -465,6 +767,20 @@ pub(crate) const DOCS: &[Doc] = &[
         examples: &[("times | wc -l", "2\n")],
     },
     Doc {
+        name: "timings",
+        kind: Kind::Pumice,
+        usage: "timings [--json | --reset]",
+        summary: "Shows how long the start of the shell, each plugin, each hook and each prompt segment took; only in an interactive shell, and not in restricted mode.",
+        options: &[
+            ("--json", "The same times as JSON."),
+            ("--reset", "Forgets the times of the hooks and segments."),
+        ],
+        examples: &[(
+            "timings 2>/dev/null || echo 'only in an interactive shell'",
+            "only in an interactive shell\n",
+        )],
+    },
+    Doc {
         name: "trap",
         kind: Kind::Special,
         usage: "trap [-p] [action condition...]",
@@ -498,6 +814,24 @@ pub(crate) const DOCS: &[Doc] = &[
             ("-P", "The path from `PATH`, also for another kind of `name`."),
         ],
         examples: &[("type cd", "cd is a shell builtin\n"), ("type -t if", "keyword\n")],
+    },
+    Doc {
+        name: "typeset",
+        kind: Kind::Zsh,
+        usage: "typeset [-aAfFgiprx] [name[=value]...]",
+        summary: "The same as `declare`: sets variables and their attributes, or shows them.",
+        options: &[
+            ("-a", "An indexed array."),
+            ("-A", "An associative array."),
+            ("-f", "Shows functions with their bodies."),
+            ("-F", "Shows the names of functions."),
+            ("-g", "A global variable in a function."),
+            ("-i", "An integer: each value is an arithmetic expression."),
+            ("-p", "Shows the variables as `declare` commands."),
+            ("-r", "Read-only."),
+            ("-x", "Exported."),
+        ],
+        examples: &[("typeset -i n=7*6; echo $n", "42\n")],
     },
     Doc {
         name: "ulimit",
@@ -540,12 +874,28 @@ pub(crate) const DOCS: &[Doc] = &[
         examples: &[("alias x=y; unalias x; alias x 2>/dev/null || echo gone", "gone\n")],
     },
     Doc {
+        name: "unguarded",
+        kind: Kind::Pumice,
+        usage: "unguarded [name [argument...]]",
+        summary: "Runs the command `name`, and all that it runs, with no check by the guard of `set -o guard`.",
+        options: &[],
+        examples: &[("set -o guard; unguarded echo ok", "ok\n")],
+    },
+    Doc {
         name: "unset",
         kind: Kind::Special,
         usage: "unset [-fv] name...",
         summary: "Removes each variable `name`, or with `-f` each function; `name[subscript]` removes an element of an array (bash).",
         options: &[("-f", "Removes functions."), ("-v", "Removes variables (the default).")],
         examples: &[("A=1; unset A; echo ${A-none}", "none\n")],
+    },
+    Doc {
+        name: "unsetopt",
+        kind: Kind::Zsh,
+        usage: "unsetopt name...",
+        summary: "Turns off each zsh option `name`; the names are those of `setopt`.",
+        options: &[],
+        examples: &[("setopt nullglob; unsetopt nullglob; echo *.none", "*.none\n")],
     },
     Doc {
         name: "wait",

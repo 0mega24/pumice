@@ -802,7 +802,9 @@ fn async_render_errors_are_json_lines() {
 fn help_names_every_long_option() {
     let out = Command::new(common::PSH).arg("--help").output().expect("psh");
     let help = stdout(&out);
-    let page = include_str!("../../../man/psh.1").replace('\\', "");
+    // The built-in reference after the marker has the long options of built-ins, not of psh.
+    let (page, _) = include_str!("../../../man/psh.1").split_once(".\\\" docs:begin").unwrap();
+    let page = page.replace('\\', "");
     let missing: Vec<&str> = page
         .split_whitespace()
         .filter(|word| word.len() > 2 && word.starts_with("--"))
