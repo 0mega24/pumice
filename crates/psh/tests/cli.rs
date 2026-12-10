@@ -414,7 +414,17 @@ fn json_error_lines() {
         ("--nosuch --json-errors", ":", 2, &[("exec", 0, 0, "", 2, NO_OPTION)]),
         (J, "true; nosuch", 127, &[("exec", 1, 7, "", 0, "nosuch: not found")]),
         (J, ":\necho >/no/f", 2, &[("exec", 2, 6, "", 0, NO_FILE)]),
-        (A, "echo $X", 2, &[("exec", 1, 6, "", 0, "X: parameter not set")]),
+        (A, "echo $X", 2, &[("exec", 1, 6, "", 2, "X: parameter not set")]),
+        (A, "echo ${x?gone}", 2, &[("exec", 1, 6, "", 2, "x: gone")]),
+        (A, "set -o nosuch", 2, &[("exec", 1, 1, "", 2, "set: Illegal option -o nosuch")]),
+        (A, ": >/no/f", 2, &[("exec", 1, 3, "", 2, NO_FILE)]),
+        // The shell goes on: the status of the line stays unknown.
+        (
+            A,
+            "set +e; command set -o nosuch",
+            2,
+            &[("exec", 1, 9, "", 0, "set: Illegal option -o nosuch")],
+        ),
         (A, ":\n false", 1, &[("status", 2, 2, "false", 1, E)]),
         (A, "false | true", 1, &[("status", 1, 1, "false", 1, E)]),
         (A, "true |\nfalse", 1, &[("status", 2, 1, "false", 1, E)]),
