@@ -517,7 +517,7 @@ fn limit(lua: &Lua, host: &Table) -> Result<()> {
         if sys::deadline().is_some() {
             return pcall.call::<MultiValue>(args);
         }
-        sys::set_deadline(Some(Instant::now() + sys::HOOK_LIMIT));
+        sys::set_deadline(Some(Instant::now() + sys::hook_limit()));
         let result = pcall.call::<MultiValue>(args);
         let over = sys::time_over();
         sys::set_deadline(None);
