@@ -1,6 +1,6 @@
 # Install
 
-pumice runs on Linux only (x86_64, aarch64). There is no release yet, so you build pumice to try it. Every path below gives the same `psh` binary. The `-full`
+pumice runs on Linux only (x86_64, aarch64). Take a release asset (Packages below) or build it. Every path below gives the same `psh` binary. The `-full`
 build adds the `|>` data pipeline and SQL; the plain build has neither.
 
 ## Nix
@@ -52,8 +52,8 @@ Leave out `--features data` for the minimal build.
 
 ## Packages
 
-With the first release there will be tarballs, the AUR (`pumice-bin` and `pumice`), deb and rpm (`make release`
-builds them). Distro packages install the binary as `pumice` with a `psh` link, because the Perl Shell already uses
+Each [GitHub release](https://github.com/0mega24/pumice/releases) has static tarballs, deb and rpm for x86_64 and
+aarch64, and `SHA256SUMS`. The AUR recipes (`pumice-bin` and `pumice`) are in `packaging/aur/`. Distro packages install the binary as `pumice` with a `psh` link, because the Perl Shell already uses
 the name `psh`.
 
 ## Make it your login shell
