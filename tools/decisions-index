@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Prints the index of the decision records: number and file, title, status line.
+set -euo pipefail
+cd "$(dirname "$0")/../spec/decisions"
+printf '%s\n' '# Decision records' '' 'Written by `make decisions`. Do not edit.' '' '| Record | Title | Status |' '|---|---|---|'
+for f in [0-9][0-9][0-9][0-9]-*.md; do
+  title=$(sed -n '1s/^# [0-9]*: //p' "$f" | sed 's/|/\\|/g')
+  status=$(sed -n 's/^Status: *//p' "$f" | head -n 1 | sed 's/\. .*//; s/\.$//')
+  printf '| [%s](%s) | %s | %s |\n' "${f:0:4}" "$f" "$title" "$status"
+done
