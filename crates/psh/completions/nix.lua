@@ -15,6 +15,12 @@ local function args(words, current)
     if not kind then
         return found
     end
+    -- A flake reference start (`.#`, `github:x/y#`) has an empty attribute; the names after it follow.
+    for at = #found, 1, -1 do
+        if found[at][1]:sub(-1) == "#" then
+            table.remove(found, at)
+        end
+    end
     return found, kind[1] == "filenames"
 end
 

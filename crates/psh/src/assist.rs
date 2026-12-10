@@ -609,6 +609,8 @@ impl Quote {
         for c in name.chars() {
             match (self, c) {
                 (Self::None, '\n') => out.push_str("'\n'"),
+                // `#` starts a comment only at the start of a word (XCU 2.3).
+                (Self::None, '#') if !out.is_empty() => out.push(c),
                 (Self::None, c) if c.is_whitespace() || "\\'\"`$;&|()<>*?[]{}#~!".contains(c) => {
                     out.extend(['\\', c]);
                 }

@@ -1318,7 +1318,7 @@ case "$*" in *" po") printf 'pod-a\tRunning\npod-b\tDone\n:4\n' ;; *) printf 'no
 ]])
            fake('nix', [[#!/bin/sh
 echo "$NIX_GET_COMPLETIONS $*" >>"$HOME/nix.log"
-printf 'normal\nbuild\tBuild a derivation\n'
+case "$*" in *" .") printf 'attrs\n.#\n.#psh\n' ;; *) printf 'normal\nbuild\tBuild a derivation\n' ;; esac
 ]])
            psh.run('chmod +x bin/kubectl bin/nix')
            psh.env.PATH = psh.var.HOME .. '/bin:' .. psh.env.PATH"#,
@@ -1329,6 +1329,7 @@ printf 'normal\nbuild\tBuild a derivation\n'
             ("\x15kubectl get po\t", "$ kubectl get pod-\r\n"),
             ("\x15kubectl get n\t", "\x1b[22;24mfile"),
             ("\x15nix bu\t", "nix build"),
+            ("\x15nix build .\t", "nix build .#psh"),
             ("\x15cat kubectl.log\r", "__complete get po\r\n"),
             ("cat nix.log\r", "2 --offline bu\r\n"),
         ],
@@ -1439,6 +1440,12 @@ const COMPLETION_WORD_ROWS: &[Row] = &[
     (
         "psh.complete('echo', { args = function(words, current) return { current .. words[2] } end })",
         &[("", "$ "), ("x=$(echo no); >f y=2 echo w q\t 2>f; cat f\r", "\r\nw qw\r\n")],
+        0,
+    ),
+    // `#` starts a comment only at the start of a word (XCU 2.3); the bare `.#` is not offered.
+    (
+        "psh.complete('echo', { args = { '.#psh', '#x' } })",
+        &[("", "$ "), ("echo .\t", "echo .#psh"), ("\x15echo \t\t", "\\#x"), ("\x15", "$ ")],
         0,
     ),
     // The words are those of the command that holds the cursor.
