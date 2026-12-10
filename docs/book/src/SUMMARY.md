@@ -12,6 +12,10 @@
 - [The interactive shell](interactive.md)
 - [Scripting](scripting.md)
 - [Batteries included](batteries.md)
+  - [Integrations](batteries/integrations.md)
+  - [Completions](batteries/completions.md)
+  - [Prompt and tables](batteries/prompt-and-tables.md)
+  - [Example configs](batteries/examples.md)
 
 # Make it yours
 
