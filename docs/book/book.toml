@@ -8,3 +8,9 @@ src = "src"
 # Under target/, so that git ignores it and `make clean` removes it.
 build-dir = "../../target/book"
 create-missing = false
+
+[output.html]
+additional-css = ["theme/pumice.css"]
+default-theme = "light"
+preferred-dark-theme = "navy"
+git-repository-url = "https://github.com/0mega24/pumice"
