@@ -76,8 +76,8 @@ $ psh -c 'declare -A age=([ann]=31 [bob]=27); echo ${age[ann]} ${!age[@]}'
 31 ann bob
 ```
 
-The point of this list is the daily `.zshrc` and the tools that people source: the unmodified nvm, asdf, sdkman, the
-conda hook and bash-completion 2.16 load and work.
+With these, the tools that people source into their shell work as they are: nvm, asdf, sdkman, the conda hook and
+bash-completion load with no change.
 
 ## zsh
 
@@ -105,7 +105,7 @@ flag is an error (`unknown parameter flag`), not a silent no-op.
 
 ## What does not work
 
-pumice reads the syntax of a daily `.zshrc`; it does not run the whole of bash or zsh. These are known gaps:
+pumice runs the common bash and zsh syntax; it does not run the whole of bash or zsh. These are known gaps:
 
 - **Not found as commands:** `autoload`, `zmodload`, `zstyle`, `bindkey`, `emulate`, `repeat`, `disown`, `coproc`.
 - **Missing syntax:** `select` loops, nested expansions in a zsh flag form (`${(s:,:)${:-a,b}}`), `=(...)` process

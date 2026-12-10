@@ -68,7 +68,7 @@ $ psh --agent -c 'false'
 
 ## What pumice is not
 
-- It is not a bash or zsh clone. It reads the syntax of a daily `.zshrc` and of the scripts in the wild, not every
+- It is not a bash or zsh clone. It runs the bash and zsh syntax that shell configs and scripts use most, not every
   option of those shells. [Scripting](scripting.md#what-does-not-work) lists what is missing.
 - It is not fish. The setup feels like fish, but the language is POSIX.
 - It does not change `|`. Structured data comes only after `|>`.
