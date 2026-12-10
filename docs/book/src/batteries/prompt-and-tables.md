@@ -34,9 +34,9 @@ psh.prompt {
 ```
 
 The last `psh.prompt` call wins. Setting `PS1` later takes the prompt back. If a function fails, psh prints its
-error once and falls back to `PS1`. A program that writes more than 64 KiB fails the same way. `PS1` reads the
-zsh prompt escapes, such as `%n` for the user, `%~` for the folder and `%F{red}` for a color, so an old `.zshrc`
-prompt works as it is.
+error once and falls back to `PS1`. A program that writes more than 64 KiB fails the same way. `PS1` gets the
+POSIX expansions (parameters, `$(...)`, arithmetic), not the `%~` or `\w` escapes of zsh and bash. For the folder,
+write `PS1='${PWD/#$HOME/\~} % '`; for colors and more, use a `psh.prompt` function.
 
 ### The prompt tools
 
