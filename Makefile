@@ -36,7 +36,7 @@ help: ## Show this help
 	  /^[a-zA-Z0-9_.-]+:.*?## / {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 ##@ Build
-.PHONY: build run book docs clean release
+.PHONY: build run book docs decisions clean release
 build: ## Debug build of the workspace
 	$(DEV) cargo build --workspace --locked
 
@@ -48,6 +48,9 @@ book: ## Build the book (docs/book) to target/book
 
 docs: ## Write the book reference and the man page block from crates/psh/src/builtin/docs.rs
 	PSH_DOCS_WRITE=1 $(DEV) cargo nextest run -p psh --features data --test docs --locked
+
+decisions: ## Write spec/decisions/README.md, the index of the records
+	tools/decisions-index > spec/decisions/README.md
 
 clean: ## Remove build output
 	rm -rf target result result-* dist
@@ -81,7 +84,7 @@ release: ## Tarballs, deb, rpm and SHA256SUMS of the static builds in dist/
 # each target prints whole. clippy-data runs alone: beside the tests, its compile makes them reach
 # their time limits.
 .PHONY: quick check fix
-quick: fmt-check comments typos lint-nix lint-actions ## No-compile checks: format, comments, spelling, Nix and workflows
+quick: fmt-check comments typos lint-nix lint-actions decisions-check ## No-compile checks: format, comments, spelling, Nix, workflows, record index
 
 check: ## Merge gate: quick, clippy test machete deny in parallel, clippy-data, mutants
 	$(MAKE) quick
@@ -99,7 +102,7 @@ fix: ## Apply every automatic fix: clippy, format, nix lints, spelling
 	@echo "Review the changes with 'git diff' before you commit."
 
 ##@ Quality
-.PHONY: lint lint-nix lint-actions fmt fmt-check clippy clippy-data test deny machete typos comments
+.PHONY: lint lint-nix lint-actions fmt fmt-check clippy clippy-data test deny machete typos comments decisions-check
 lint: clippy clippy-data comments typos machete lint-nix lint-actions ## All linters
 
 lint-nix: ## statix (anti-patterns) and deadnix (unused code)
@@ -133,6 +136,9 @@ deny: ## Licenses and advisories
 
 machete: ## Unused dependencies
 	$(DEV) cargo machete
+
+decisions-check: ## The record index is current (make decisions writes it)
+	@tools/decisions-index | diff -u spec/decisions/README.md - || { echo 'stale: run make decisions'; exit 1; }
 
 typos: ## Spelling
 	$(DEV) typos
