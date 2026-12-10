@@ -1,39 +1,77 @@
-# Introduction
+<div class="hero">
+  <img alt="pumice" src="img/banner.svg">
+  <p>A POSIX shell you can live in.</p>
+</div>
 
-pumice is a POSIX shell written in Rust, made to be the shell you log in with every day. The program is called `psh`.
+pumice runs your scripts unchanged, speaks the bash and zsh you already type, and comes set up like fish. The
+program is called `psh`.
 
-Three promises shape it:
+![psh at a prompt: a marked typo, a suggestion from history, Tab completion, job control and a history
+search](img/interactive.gif)
 
-- **Your scripts just run.** A valid POSIX script gives the same result as in dash. Everything extra can be turned
-  off with `--posix`.
-- **Your habits come along.** bash arrays, `[[ ]]`, `${v//a/b}` and zsh globs with qualifiers work as you type them.
-- **It is set up out of the box.** Highlighting, suggestions, Tab menus, emacs and vi keys, job control and shared
-  history need no plugin.
+## Install in one line
 
 ```sh
+nix run github:0mega24/pumice#psh-full
+```
+
+No Nix? [Install](install.md) has the deb, rpm and AUR packages and the static tarballs.
+
+## What you get
+
+<div class="cards">
+  <a href="interactive.html"><strong>Interactive</strong>
+    Highlighting, suggestions, Tab menus, emacs and vi keys and job control. No plugin to install.</a>
+  <a href="scripting.html"><strong>Scripts</strong>
+    A valid POSIX script gives the same result as in dash. <code>--posix</code> turns every extension off.</a>
+  <a href="scripting.html#bash"><strong>bash and zsh habits</strong>
+    Arrays, <code>[[ ]]</code>, <code>${v//a/b}</code> and zsh globs with qualifiers work as you type them.</a>
+  <a href="data.html"><strong><code>|&gt;</code> data</strong>
+    Tables, JSON, CSV and SQL after <code>|&gt;</code>. The plain <code>|</code> stays a byte pipe.</a>
+  <a href="agent.html"><strong>Agent mode</strong>
+    Strict defaults, errors as JSON lines, a trace of each command, timeouts and output limits.</a>
+  <a href="restricted.html"><strong>Restricted</strong>
+    A root-owned list of what may run, with Landlock, seccomp and namespaces below it.</a>
+</div>
+
+## A taste
+
+Your POSIX and your bash both run:
+
+```console
 $ psh -c 'x=foobar; echo "${x#foo} ${x%bar} $((6*7))"'
 bar foo 42
+$ psh -c 'a=(one two three); echo "${a[@]:1}"; v=banana; echo "${v//a/o}"'
+two three
+bonono
+```
+
+Data has its own operator, so `sort` is still `/usr/bin/sort`:
+
+```console
+$ open sales.csv |> sql "select region, sum(total) as total from it group by 1"
+╭───┬────────┬───────╮
+│ # │ region │ total │
+├───┼────────┼───────┤
+│ 0 │ east   │   310 │
+│ 1 │ north  │   215 │
+│ 2 │ south  │    75 │
+╰───┴────────┴───────╯
+```
+
+And a program that drives the shell gets errors it can parse:
+
+```console
+$ psh --agent -c 'false'
+{"col":1,"command":"false","kind":"status","line":1,"message":"exit status 1","status":1,"type":"error"}
 ```
 
 ## What pumice is not
 
 - It is not a bash or zsh clone. It reads the syntax of a daily `.zshrc` and of the scripts in the wild, not every
-  option of those shells. [Scripting](scripting.md) lists what is missing.
+  option of those shells. [Scripting](scripting.md#what-does-not-work) lists what is missing.
 - It is not fish. The setup feels like fish, but the language is POSIX.
-- It does not change `|`. The pipe is always a byte pipe, so `sort` is still `/usr/bin/sort`. Structured data
-  comes only after `|>`.
-
-## The modes
-
-| Mode | How you get it | What it reads |
-|---|---|---|
-| Interactive | `psh` at a terminal, or `psh -i` | `~/.profile` (login), `~/.pshrc`, `config.lua` |
-| Script | `psh file`, `psh -c '...'`, a pipe | `~/.pshrc` up to its guard; never `config.lua` |
-| Agent | `psh --agent` | No startup file and no plugin |
-| Restricted | a root-owned profile | Only the root-owned policy files |
-
-This book covers the first two. The agent and restricted modes, the data pipeline, plugins and the control socket
-are in the second part of the book (the entries with no page yet in the table of contents).
+- It does not change `|`. Structured data comes only after `|>`.
 
 ## Where to start
 
@@ -42,5 +80,4 @@ are in the second part of the book (the entries with no page yet in the table of
 3. [The interactive shell](interactive.md): the keys and the menus.
 4. [The Lua API](config/lua.md) when you want to change something.
 
-The [README](https://github.com/0mega24/pumice#readme) has the highlights with recordings, and `man psh` lists
-every option.
+`man psh` lists every option.

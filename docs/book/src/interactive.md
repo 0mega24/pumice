@@ -1,6 +1,10 @@
 # The interactive shell
 
-psh has its own line editor. It starts with the prompt and needs no plugin.
+Type, and the line colors itself; history offers the rest; Tab opens a menu. psh has its own line editor, and it
+needs no plugin.
+
+![psh at a prompt: a marked typo, a suggestion from history, Tab completion, job control and a history
+search](img/interactive.gif)
 
 ## What you see while you type
 

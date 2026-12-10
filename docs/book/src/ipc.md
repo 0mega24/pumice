@@ -4,6 +4,11 @@ Every interactive `psh` opens a control socket. `psh --ctl` talks to it from ano
 reload your config in all open shells, set a variable, ask where a shell is, or fire an event that your Lua hooks
 catch.
 
+```console
+$ psh --ctl --all reload lua
+{"id":1,"ok":true,"pid":1565947}
+```
+
 ## The rules
 
 - **Only an interactive shell listens**, and only while it waits for a key at the prompt. A script, `--agent`, a
@@ -24,7 +29,10 @@ srw------- 1 you you 0 Dec  2 15:10 1565947.sock
 ## The commands
 
 ```text
-psh --ctl [--pid N | --all] query | reload lua|rc|all | set var|env NAME VALUE | event NAME [DATA]
+psh --ctl [--pid N | --all] query
+psh --ctl [--pid N | --all] reload lua|rc|all
+psh --ctl [--pid N | --all] set var|env NAME VALUE
+psh --ctl [--pid N | --all] event NAME [DATA]
 ```
 
 With no `--pid` and no `--all`, the command goes to your only shell. If you have two or more, `--ctl` names them and
@@ -89,7 +97,9 @@ In `config.lua`:
 
 ```lua
 psh.hook("ipc", function(name, data)
-    if name == "deploy" then io.stderr:write("deploy ", tostring(data), "\n") end
+    if name == "deploy" then
+        io.stderr:write("deploy ", tostring(data), "\n")
+    end
 end)
 ```
 

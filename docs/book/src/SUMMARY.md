@@ -1,15 +1,19 @@
 # Summary
 
-[Introduction](introduction.md)
+[pumice](introduction.md)
 
-# Use pumice
+# Start here
 
 - [Install](install.md)
 - [Getting started](getting-started.md)
+
+# The shell
+
 - [The interactive shell](interactive.md)
 - [Scripting](scripting.md)
+- [Batteries included](batteries.md)
 
-# Configure
+# Make it yours
 
 - [The Lua API](config/lua.md)
 - [Plugins](config/plugins.md)
@@ -20,6 +24,7 @@
 - [Agent mode](agent.md)
 - [Restricted profiles](restricted.md)
 - [Control a running shell](ipc.md)
+- [Cookbook](cookbook.md)
 
 # Reference
 

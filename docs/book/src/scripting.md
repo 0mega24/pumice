@@ -1,9 +1,19 @@
 # Scripting
 
+Your `sh` scripts run as they are, and so does the bash and zsh that you type from habit:
+
+```console
+$ psh -c 'v=(1.2 2.0); [[ ${v[1]} =~ ^([0-9]+) ]] && echo ${BASH_REMATCH[1]}'
+2
+```
+
+![psh runs a bash array with a regex test, a zsh glob with qualifiers and
+bash-completion](img/habits.gif)
+
 ## POSIX first
 
-psh runs POSIX `sh` scripts and gives the same result as dash. It is tested against the yash, smoosh and own POSIX
-suites on every change. The extensions on this page never change what a valid POSIX script does.
+psh runs POSIX `sh` scripts and gives the same result as dash. It passes the POSIX test suites of yash and smoosh.
+The extensions on this page never change what a valid POSIX script does.
 
 `psh --posix` (or a shell started under the name `sh`) turns the extensions off, so that a script that depends on
 them fails the way it would in dash:
@@ -58,7 +68,8 @@ Each row is a feature that works, with one example. All of them are off under `-
 | `shopt` | `shopt -s nocasematch globstar failglob` | the option is set |
 
 ```sh
-$ psh -c 'a=(one two three); [[ ${a[1]} == t* ]] && echo "${a[@]:1}"; v=banana; echo "${v//a/o}"'
+$ psh -c 'a=(one two three); [[ ${a[1]} == t* ]] && echo "${a[@]:1}"
+v=banana; echo "${v//a/o}"'
 two three
 bonono
 $ psh -c 'declare -A age=([ann]=31 [bob]=27); echo ${age[ann]} ${!age[@]}'
@@ -66,7 +77,7 @@ $ psh -c 'declare -A age=([ann]=31 [bob]=27); echo ${age[ann]} ${!age[@]}'
 ```
 
 The point of this list is the daily `.zshrc` and the tools that people source: the unmodified nvm, asdf, sdkman, the
-conda hook and bash-completion 2.16 load and work. `make compat` runs them.
+conda hook and bash-completion 2.16 load and work.
 
 ## zsh
 
@@ -92,7 +103,7 @@ The qualifiers `(.)` for files, `(/)` for folders, `om` to order by modification
 work. The parameter flags of the zsh `${(...)}` form that psh knows are `U`, `L`, `j`, `s`, `F`, `f`, `k`, `v`, `@`, `q` and `Q`; any other
 flag is an error (`unknown parameter flag`), not a silent no-op.
 
-## What does not work yet
+## What does not work
 
 pumice reads the syntax of a daily `.zshrc`; it does not run the whole of bash or zsh. These are known gaps:
 
@@ -108,5 +119,5 @@ pumice reads the syntax of a daily `.zshrc`; it does not run the whole of bash o
 - Restricted mode has no PID namespace and no Landlock scope: a permitted program can send a signal to another
   process of the user.
 
-`docs/known-issues.md` and `docs/v1-checklist.md` in the source keep these lists. When something here is wrong for a
-tool that you use, that is a bug report that helps.
+When something here is wrong for a tool that you use, that is a
+[bug report](https://github.com/0mega24/pumice/issues) that helps.

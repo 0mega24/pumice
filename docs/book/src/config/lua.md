@@ -1,11 +1,19 @@
 # The Lua API
 
+Everything about the prompt, the keys and the colors is one Lua call away:
+
+```lua
+psh.editor { mode = "vi" }
+psh.abbr("gco", "git checkout")
+psh.use("starship")
+```
+
 `~/.config/pumice/config.lua` is plain Lua 5.4 with one global table, `psh`. The file runs in an interactive shell
 only. An error prints the file and line, and the shell starts anyway with what was set before it. `psh.api` is the
 version of this API (`"0.1.0"`).
 
 Each call checks its arguments and raises a Lua error with a message that names the problem. Every example on this
-page is loaded as a `config.lua` by the test suite, so it stays true.
+page is tested as a `config.lua` on every change to pumice.
 
 | Group | Names |
 |---|---|
@@ -40,7 +48,9 @@ Key names: `ctrl-a` to `ctrl-z`, `alt-` and one character, `f1` to `f12`, `up`, 
 
 ```lua
 psh.bind("ctrl-o", "UnixLineDiscard")
-psh.bind("alt-u", function(line, cursor) return (line:gsub("ab", "AB")), cursor end)
+psh.bind("alt-u", function(line, cursor)
+    return (line:gsub("ab", "AB")), cursor
+end)
 psh.bind("f5", function(line) return line .. " --help" end)
 ```
 
@@ -253,7 +263,9 @@ Adds a shell command written in Lua. `fn(args)` gets the list of arguments, read
 writes with `io.write` or `print`, and returns the exit status (default 0). `options.desc` is a one-line description of the command. It works in pipelines and with redirections.
 
 ```lua
-psh.command("hello", function(args) print("hello, " .. (args[1] or "world")) end, { desc = "say hello" })
+psh.command("hello", function(args)
+    print("hello, " .. (args[1] or "world"))
+end, { desc = "say hello" })
 ```
 
 ### `psh.var` and `psh.env`
@@ -334,7 +346,11 @@ in `psh.theme`. `theme` applies a theme by name, and the other keys of the call 
 
 ```lua
 if psh.table then
-    psh.table { border = "heavy", padding = 2, styles = { table_header = "\27[1;36m" } }
+    psh.table {
+        border = "heavy",
+        padding = 2,
+        styles = { table_header = "\27[1;36m" },
+    }
 end
 ```
 
@@ -356,7 +372,9 @@ a second result. Pass `nil` to remove it.
 
 ```lua
 if psh.table then
-    psh.table.format("size", function(n) return string.format("%.1f KiB", n / 1024) end)
+    psh.table.format("size", function(n)
+        return string.format("%.1f KiB", n / 1024)
+    end)
 end
 ```
 
@@ -367,6 +385,8 @@ rows back. A name that psh has already is an error.
 
 ```lua
 if psh.data then
-    psh.data.command("top", function(rows, args) return { table.unpack(rows, 1, tonumber(args[1]) or 5) } end)
+    psh.data.command("top", function(rows, args)
+        return { table.unpack(rows, 1, tonumber(args[1]) or 5) }
+    end)
 end
 ```
