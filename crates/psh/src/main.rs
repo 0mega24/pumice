@@ -9,6 +9,7 @@ mod assist;
 mod brace;
 mod builtin;
 mod bytes;
+mod completions;
 #[cfg(feature = "data")]
 mod data;
 mod dollar;
@@ -53,6 +54,7 @@ Usage: psh [options] [-c command [name [argument ...]]]
        psh [options] [-s] [file [argument ...]]
        psh --ctl [--pid N | --all] operation ...
        psh --init-config
+       psh --update-completions
 
 Options:
   -c                    read commands from the first operand
@@ -62,6 +64,7 @@ Options:
   --pure                read no startup file
   --posix               POSIX behavior: no bash and zsh extensions, no |>
   --init-config         write a starter config.lua and ~/.pshrc, keep files that exist
+  --update-completions  write completion specs from the man pages of the commands on PATH
   --json-errors         write errors to standard error as JSON lines
   --agent               agent mode: no startup files, strict, JSON errors
   --repl                with --agent, run each line of standard input and show its status
@@ -144,6 +147,9 @@ struct Invocation<'a> {
     /// `--init-config`: write the starter files and exit.
     init_config: bool,
 
+    /// `--update-completions`: write the specs of the man pages and exit.
+    update_completions: bool,
+
     /// The arguments after `--ctl`, which makes psh a client of the IPC socket.
     ctl: Option<&'a [OsString]>,
 }
@@ -163,6 +169,15 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     };
     if inv.init_config {
         return init_config();
+    }
+    if inv.update_completions {
+        return match completions::update() {
+            Ok(line) => say(format_args!("{line}")),
+            Err(why) => {
+                drop(writeln!(io::stderr(), "psh: --update-completions: {why}"));
+                1
+            }
+        };
     }
     // With no `-i`, a shell that reads commands from a terminal and writes errors to a terminal
     // is interactive (XCU 3 `sh`).
@@ -379,6 +394,13 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
             }
             "--init-config" => {
                 return Err(usage(format_args!("--init-config: takes no other option")));
+            }
+            "--update-completions" if args.len() == 1 => {
+                inv.update_completions = true;
+                return Ok(inv);
+            }
+            "--update-completions" => {
+                return Err(usage(format_args!("--update-completions: takes no other option")));
             }
             "--pure" => sh.options.pure = true,
             "--posix" => sh.options.posix = true,

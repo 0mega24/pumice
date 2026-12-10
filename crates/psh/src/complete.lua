@@ -21,6 +21,18 @@ local function lookup(command)
     return spec
 end
 
+-- The spec that `psh --update-completions` wrote for `command`, read at the first Tab for it.
+local generated = {}
+local function generated_spec(command)
+    if generated[command] == nil then
+        local _, source = host.call("generated", command)
+        local chunk = source and load(source, "=generated/" .. command .. ".lua", "t", {})
+        local ok, spec = pcall(chunk or function() end)
+        generated[command] = ok and type(spec) == "table" and spec
+    end
+    return generated[command]
+end
+
 -- The texts that stand for a flag.
 local function forms(flag)
     local texts = {}
@@ -101,6 +113,10 @@ return function(words, current, bash)
     local spec = lookup(words[1])
     if not spec and not bash and host.specs["*"] then
         spec = host.specs["*"](words, current)
+    end
+    -- The last source: a flags-only spec never hides a dynamic one.
+    if not spec and not bash then
+        spec = generated_spec(words[1])
     end
     local parts = chain(spec)
     local flags = flags_of(parts)
