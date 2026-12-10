@@ -21,7 +21,7 @@
 | Command | Summary |
 |---|---|
 | [bind](bind.md) | Shows the settings of the line editor in the form of readline. |
-| [complete](complete.md) | Sets or shows the completion of a command in the form of bash. |
+| [complete](complete.md) | Sets or shows the completion of a command in the form of bash. The form `complete [--from-help c]` writes a generated spec of the flags in the output of `c --help`. |
 | [declare](declare.md) | Sets variables and their attributes, or shows them. |
 | [help](help.md) | Shows the usage of each command `name`, then its summary and options. |
 

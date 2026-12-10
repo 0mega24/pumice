@@ -2,7 +2,7 @@
 
 `complete [-abcdefgjksuvprDEI] [-o o] [-A a] [-W w] [-F f] [-C c] [-X x] [-P p] [-S s]`
 
-Sets or shows the completion of a command in the form of bash.
+Sets or shows the completion of a command in the form of bash. The form `complete [--from-help c]` writes a generated spec of the flags in the output of `c --help`.
 
 | Option | Meaning |
 |---|---|

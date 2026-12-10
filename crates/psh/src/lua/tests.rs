@@ -86,3 +86,42 @@ fn manpage_rows() {
         }
     }
 }
+
+const HELP_ROWS: &[(&str, &str, &str)] = &[
+    (
+        "two forms and an arg",
+        "Usage: x [OPTION]\n  -v, --verbose      Talk more. Really.\n  -o FILE, --output=FILE  Write to FILE.\n  -n NUM\tCount.\n",
+        r#"{ flags = { { short = "v", long = "verbose", desc = "Talk more" },
+            { short = "o", long = "output", arg = {}, desc = "Write to FILE" },
+            { short = "n", arg = {}, desc = "Count" } } }"#,
+    ),
+    (
+        "optional arg",
+        "  --color[=WHEN]   Use color.\n",
+        r#"{ flags = { { long = "color", arg = {}, desc = "Use color" } } }"#,
+    ),
+    (
+        "wrapped description",
+        "  -w, --width=N\n        Set the\n        width of lines.\n  --other  Next.\n",
+        r#"{ flags = { { short = "w", long = "width", arg = {}, desc = "Set the width of lines" },
+            { long = "other", desc = "Next" } } }"#,
+    ),
+    ("no flags", "Usage: x\nDoes things.\n  -- not a flag\n", "nil"),
+];
+
+#[test]
+fn help_rows() {
+    let lua = Lua::new();
+    let module: Table = lua
+        .load(include_str!("../manpage.lua"))
+        .set_name("=psh.manpage")
+        .call(())
+        .expect("load manpage.lua");
+    let parse: Function = module.get("parse_help").expect("parse_help");
+    let same: Function = lua.load(SAME).call(()).expect("same");
+    for (name, help, want) in HELP_ROWS {
+        let want: mlua::Value = lua.load(format!("return {want}")).eval().expect("want");
+        let got: mlua::Value = parse.call(*help).expect(name);
+        assert!(same.call::<bool>((&got, &want)).expect(name), "{name}: got {got:?}");
+    }
+}

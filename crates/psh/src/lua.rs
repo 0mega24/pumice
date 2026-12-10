@@ -43,6 +43,9 @@ const PRELUDE: &[u8] = compiled!("prelude");
 /// Makes the function that completes with the specs, at the first use.
 const COMPLETE: &str = include_str!("complete.lua");
 
+/// The parser of the flags of man pages and `--help` texts, and the writer of their spec files.
+const MANPAGE: &str = include_str!("manpage.lua");
+
 /// `psh.plugin` and `psh.use`.
 const PLUGIN: &[u8] = compiled!("plugin");
 
@@ -428,6 +431,18 @@ pub(crate) fn complete(sh: &mut Shell, words: &[String], current: &str) -> Outco
             made
         };
         complete.call((words, current, bash))
+    })
+}
+
+/// The source of the spec file for the flags in the `--help` text `help`, or none when it has no flag.
+pub(crate) fn help_spec(sh: &mut Shell, help: &[u8]) -> Outcome<Option<Vec<u8>>> {
+    attempt(sh, "psh.manpage", |lua, _| {
+        let module: Table = lua.load(MANPAGE).set_name("=psh.manpage").call(())?;
+        let spec: Option<Table> =
+            module.get::<Function>("parse_help")?.call(lua.create_string(help)?)?;
+        let source: Option<LuaString> =
+            spec.map(|spec| module.get::<Function>("write")?.call(spec)).transpose()?;
+        Ok(source.map(|source| source.as_bytes().to_vec()))
     })
 }
 
