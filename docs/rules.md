@@ -52,3 +52,5 @@ A decision record is necessary before you:
 - Workers also run `make mutants` (zero missed in the critical modules) once, at the end.
 - A brief that adds a feature also fills its Proof cell in docs/v1-checklist.md.
 - Static builds (`.#psh-static-*`) run before a release or when a brief touches `flake.nix` or C dependencies.
+- Release: set `version` in Cargo.toml, write `docs/releases/vX.Y.Z.md`, merge, then push the tag `vX.Y.Z`. The
+  workflow `release.yml` runs `make release` and publishes the assets. Nobody uploads a local `dist/`.

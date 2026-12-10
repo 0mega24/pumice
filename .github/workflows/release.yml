@@ -1,0 +1,37 @@
+# A pushed tag vX.Y.Z builds the release assets with `make release` and publishes the GitHub release.
+# The notes come from docs/releases/<tag>.md, so a tag without notes fails before it builds.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: [self-hosted, nixmox, big]
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+          test "$TAG" = "v$version" || { echo "tag $TAG is not v$version of Cargo.toml" >&2; exit 1; }
+          test -f "docs/releases/$TAG.md" || { echo "no docs/releases/$TAG.md" >&2; exit 1; }
+      - run: nix develop --no-update-lock-file -c make release
+      # gh comes from the nixpkgs of flake.lock, so the tool version is pinned with the rest.
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          nix shell --inputs-from . nixpkgs#gh -c gh release create "$TAG" --verify-tag \
+            --title "pumice ${TAG#v}" --notes-file "docs/releases/$TAG.md" \
+            dist/*.tar.gz dist/*.deb dist/*.rpm dist/SHA256SUMS
