@@ -60,6 +60,7 @@ Options:
   -c                    read commands from the first operand
   -s                    read commands from standard input
   -i                    interactive, also when standard input is not a terminal
+  -l, --login           login shell: read /etc/profile and ~/.profile first
   -o NAME, +o NAME      set or unset a named option, as set does
   --pure                read no startup file
   --posix               POSIX behavior: no bash and zsh extensions, no |>
@@ -109,6 +110,9 @@ struct Invocation<'a> {
 
     /// `-i` or `+i`: the shell is interactive or not, whatever its input is.
     interactive: Option<bool>,
+
+    /// `-l` or `--login`: a login shell, as a name that starts with `-` makes one.
+    login: bool,
 
     /// `-m` or `+m`: job control is on or off; by default on in an interactive shell (XCU `sh`).
     monitor: Option<bool>,
@@ -247,8 +251,8 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     }
     let guarded = !sh.options.posix && (sh.options.interactive || inv.agent);
     sh.options.guard = inv.guard.unwrap_or(guarded);
-    // A login shell is one whose name starts with `-` (XCU `sh`).
-    sh.options.login = shell_name.as_bytes().first() == Some(&b'-');
+    // A login shell is one whose name starts with `-` (XCU `sh`), or one started with `-l`.
+    sh.options.login = inv.login || shell_name.as_bytes().first() == Some(&b'-');
     sh.options.monitor = inv.monitor.unwrap_or(sh.options.monitor || sh.options.interactive);
     let run_end = exec::RUN_END.get();
     if sh.options.interactive && (run_end.is_some() || exec::CMD_TIMEOUT.get().is_some()) {
@@ -404,6 +408,7 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
             }
             "--pure" => sh.options.pure = true,
             "--posix" => sh.options.posix = true,
+            "--login" => inv.login = true,
             "--json-errors" => shell::set_json_errors(),
             // The options after it can turn these off, as a script can.
             "--agent" => {
@@ -472,6 +477,7 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
                         ('c', true) => inv.command = true,
                         ('s', true) => inv.stdin = true,
                         ('i', _) => inv.interactive = Some(set),
+                        ('l', true) => inv.login = true,
                         ('m', _) => inv.monitor = Some(set),
                         ('o', _) => {
                             index += 1;

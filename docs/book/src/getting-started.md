@@ -12,23 +12,30 @@ This chapter walks through both files.
 
 ## The three files
 
-pumice reads three startup files, and a script never reads your interactive config.
+pumice reads three startup files of yours, and a script never reads your interactive config. A login shell reads
+the system's `/etc/profile` first, as sh, dash and bash do; on NixOS it sets the whole `PATH`.
 
 | File | What goes in it | Read by |
 |---|---|---|
+| `/etc/profile` | The system login environment | Login shells only |
 | `~/.profile` | Your POSIX login environment. Unchanged. | Login shells only |
 | `~/.pshrc` | `export`, `alias`, functions and `PATH`, like `.zshrc` | Interactive shells; scripts up to the guard |
 | `~/.config/pumice/config.lua` | Prompt, theme, keys, hooks, completions, plugins | Interactive shells only |
 
-The order in an interactive login shell is `.profile`, then `config.lua`, then `.pshrc`. `.pshrc` comes last, so a
-setting in shell code wins over one in Lua.
+A login shell is one whose name starts with `-` (as `login` and greetd start it), or one started with `-l` or
+`--login`. The order in an interactive login shell is `/etc/profile`, `.profile`, then `config.lua`, then `.pshrc`.
+`.pshrc` comes last, so a setting in shell code wins over one in Lua.
 
-| Mode | `~/.profile` | `config.lua` | `~/.pshrc` |
+| Mode | `/etc/profile`, then `~/.profile` | `config.lua` | `~/.pshrc` |
 |---|---|---|---|
 | Interactive login | first | second | last, whole file |
 | Interactive | no | first | last, whole file |
+| Script login (`-l -c`) | first | no | up to the guard |
 | Script (`-c`, a file, a pipe) | no | no | up to the guard |
-| `--pure` | no | no | no |
+| `--pure`, `--agent`, restricted | no | no | no |
+
+`ssh host cmd` runs `psh -c cmd`, which is not a login shell: it reads `.pshrc` up to the guard, as bash reads
+`.bashrc` there. Put what such commands need above the guard.
 
 ## The starter `.pshrc`
 

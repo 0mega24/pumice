@@ -225,6 +225,39 @@ fn startup_variables() {
     assert_eq!(stdout(&out), "doc\n1 no no C x h p\n", "{}", stderr(&out));
 }
 
+/// A login shell, by a name that starts with `-` or by `-l`, reads `/etc/profile`, then
+/// `~/.profile`, then `~/.pshrc`, as sh, dash and bash do: on NixOS `/etc/profile` sets the whole
+/// `PATH`.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn a_login_shell_reads_the_profiles_first() {
+    let dir = common::TempDir::new();
+    let _etc = dir.file("etc-profile", b"O=e\n", 0o644);
+    let _profile = dir.file(".profile", b"O=${O-}p\n", 0o644);
+    let _rc = dir.file(".pshrc", b"O=${O-}r\n", 0o644);
+    // Arguments before `-c`, the name of the system profile in the folder, standard output.
+    let rows: &[(&str, &[&str], &str, &str)] = &[
+        ("-psh", &[], "etc-profile", "epr\n"),
+        ("-psh", &["-i"], "etc-profile", "epr\n"),
+        ("psh", &["-l"], "etc-profile", "epr\n"),
+        ("psh", &["--login"], "etc-profile", "epr\n"),
+        ("psh", &["--posix", "-l"], "etc-profile", "epr\n"),
+        ("psh", &["-l"], "missing", "pr\n"),
+        ("psh", &[], "etc-profile", "r\n"),
+        ("psh", &["-i"], "etc-profile", "r\n"),
+        ("-psh", &["--pure"], "etc-profile", "\n"),
+        ("-psh", &["--agent"], "etc-profile", "\n"),
+    ];
+    for &(arg0, flags, etc, want) in rows {
+        let mut psh = Command::new(common::PSH);
+        psh.arg0(arg0).args(flags).args(["-c", "echo ${O-}"]);
+        psh.env("HOME", &dir.0).env("XDG_CONFIG_HOME", &dir.0).env_remove("ENV");
+        psh.env("PSH_TEST_ETC_PROFILE", dir.0.join(etc));
+        let out = common::run_with(&mut psh);
+        assert_eq!(stdout(&out), want, "{arg0} {flags:?} {etc}: {}", stderr(&out));
+    }
+}
+
 /// Rows: flags, script, stdout, status, a text of the one line of standard error (empty: none) and
 /// the lines of the trace file `t` as `status cwd argv`, two spaces apart; `.` is the
 /// scratch folder.

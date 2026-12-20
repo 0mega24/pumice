@@ -60,7 +60,9 @@ A shell whose name is
 .B sh
 runs in POSIX mode.
 A shell whose name starts with
-.B \-
+.BR \- ,
+or one started with
+.BR \-l ,
 is a login shell.
 .SH OPTIONS
 The options of the POSIX
@@ -72,6 +74,8 @@ utility are accepted:
 (read commands from standard input),
 .B \-i
 (interactive),
+.B \-l
+(login shell),
 .B \-m
 (job control),
 .B \-o
@@ -97,6 +101,14 @@ Write the version and exit.
 .TP
 .B \-\-help
 Write a short usage text and exit.
+.TP
+.BR \-l ", " \-\-login
+A login shell: read
+.I /etc/profile
+and
+.I ~/.profile
+first, also with
+.BR \-c .
 .TP
 .B \-\-pure
 Read no startup file.
@@ -1132,14 +1144,29 @@ Waits for each background job, or for the ones named, and exits with the status 
 The order, by mode:
 .TS
 l l.
-Interactive login	~/.profile, config.lua, ~/.pshrc
+Interactive login	/etc/profile, ~/.profile, config.lua, ~/.pshrc
 Interactive	config.lua, ~/.pshrc
+Script login	/etc/profile, ~/.profile, ~/.pshrc until a top-level return
 Script	~/.pshrc, until a top-level return
 \fB\-\-pure\fR, \fB\-\-agent\fR, restricted	none
 .TE
 .PP
+A login shell is one whose name starts with
+.B \-
+(as
+.BR login (1)
+starts it) or one started with
+.BR \-l .
+.I /etc/profile
+and
 .I ~/.profile
-is POSIX shell for the login environment.
+are POSIX shell for the login environment.
+.B psh \-c
+(what
+.B ssh host cmd
+runs) is not a login shell: it reads only
+.I ~/.pshrc
+up to the guard.
 .I ~/.pshrc
 is shell commands, as a
 .IR .zshrc .
@@ -1223,6 +1250,9 @@ Read by the
 .B match
 rules of a restricted profile.
 .SH FILES
+.TP
+.I /etc/profile
+System login environment, POSIX shell.
 .TP
 .I ~/.profile
 Login environment, POSIX shell.

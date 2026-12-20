@@ -546,8 +546,8 @@ fn syslog() {
 #[test]
 fn interactive_shell_reads_and_writes_no_user_file() {
     let dir = folder(
-        "$ >commzz; mkdir -p config/pumice; for f in .profile env config/pumice/config.lua; \
-                      do echo 'echo rc-was-read' >$f; done",
+        "$ >commzz; mkdir -p config/pumice; for f in etc-profile .profile env \
+                      config/pumice/config.lua; do echo 'echo rc-was-read' >$f; done",
     );
     let root = dir.0.to_str().expect("UTF-8 path");
     let mut pty = common::Pty::start_as(&dir, "-rpsh", &[("PSH_TEST_POLICY_ROOT", root)]);

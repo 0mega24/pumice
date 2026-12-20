@@ -172,19 +172,21 @@ fn leave(sh: &mut Shell, result: Exec) -> u8 {
     trap::exit(sh, result)
 }
 
-/// Runs the startup files. An interactive login shell runs `~/.profile`; an interactive
-/// shell runs `config.lua`, then the file that `ENV` names, after expansion (XCU 2.5.3). Then every
-/// shell runs `~/.pshrc`, which a script stops at its guard. `--pure` runs none of them.
+/// Runs the startup files. A login shell runs `/etc/profile`, then `~/.profile`, as sh, dash and
+/// bash do; an interactive shell runs `config.lua`, then the file that `ENV` names, after expansion
+/// (XCU 2.5.3). Then every shell runs `~/.pshrc`, which a script stops at its guard. `--pure` (also
+/// set by restricted mode and `--agent`) runs none of them.
 fn startup(sh: &mut Shell) -> Exec {
     if sh.options.pure {
         return Ok(0);
     }
-    if sh.options.interactive {
-        if sh.options.login
-            && let Some(profile) = home_file(sh, ".profile")
-        {
+    if sh.options.login {
+        source(sh, &system_profile())?;
+        if let Some(profile) = home_file(sh, ".profile") {
             source(sh, &profile)?;
         }
+    }
+    if sh.options.interactive {
         let rc = home_file(sh, ".pshrc");
         if ![lua::config_path(sh), rc].iter().flatten().any(|file| file.exists()) {
             drop(writeln!(
@@ -208,6 +210,16 @@ fn startup(sh: &mut Shell) -> Exec {
         sh.timings.borrow_mut().step(".pshrc", since);
     }
     if sh.options.interactive { rc.and_then(|_| lua::integrations(sh)) } else { rc }
+}
+
+/// The profile of the system for a login shell. On NixOS it sets the whole `PATH` and environment.
+fn system_profile() -> PathBuf {
+    // For tests only, so that they do not read the profile of the machine.
+    #[cfg(feature = "test-hooks")]
+    if let Some(path) = std::env::var_os("PSH_TEST_ETC_PROFILE") {
+        return path.into();
+    }
+    "/etc/profile".into()
 }
 
 fn home_file(sh: &Shell, name: &str) -> Option<PathBuf> {
