@@ -201,8 +201,10 @@ const PTY_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 
 impl Pty {
     /// Starts `psh` with no operands in `dir`, with `HOME` set to it, `XDG_CONFIG_HOME` and
-    /// `XDG_DATA_HOME` to its `config` and `data` folders, `ENV` to `$HOME/env` (not expanded) and `PSH` to its path. The terminal is
-    /// the controlling terminal of a new session, as for a login shell, so that job control works.
+    /// `XDG_DATA_HOME` to its `config` and `data` folders, `ENV` to `$HOME/env` (not expanded) and
+    /// `PSH` to its path. A login shell reads `etc-profile` in `dir` (with the feature
+    /// `test-hooks`). The terminal is the controlling terminal of a new session, as for a login
+    /// shell, so that job control works.
     pub(crate) fn start(dir: &TempDir) -> Self {
         Self::start_as(dir, PSH, &[])
     }
@@ -271,6 +273,7 @@ impl Pty {
             .env("XDG_CONFIG_HOME", dir.0.join("config"))
             .env("XDG_DATA_HOME", dir.0.join("data"))
             .env("ENV", "$HOME/env")
+            .env("PSH_TEST_ETC_PROFILE", dir.0.join("etc-profile"))
             .env("PSH", PSH)
             .env_remove("PS1")
             .env_remove("PS2")

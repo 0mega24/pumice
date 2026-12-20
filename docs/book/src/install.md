@@ -81,8 +81,9 @@ echo /path/to/psh | sudo tee -a /etc/shells
 chsh -s /path/to/psh
 ```
 
-A shell whose name starts with `-` is a login shell, which is how `login` starts it. A login shell reads
-`~/.profile` first. Keep your `PATH` and the rest of your login environment there, in plain POSIX.
+A shell whose name starts with `-` is a login shell, which is how `login` and greetd start it; `psh -l` is one
+too. A login shell reads `/etc/profile`, then `~/.profile`, first. Keep your `PATH` and the rest of your login
+environment there, in plain POSIX.
 
 ## A first config
 

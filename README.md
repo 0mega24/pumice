@@ -191,7 +191,7 @@ pumice reads three files, and scripts never read your interactive config:
 
 | File | What goes in it |
 |---|---|
-| `~/.profile` | Your POSIX login environment. Unchanged. |
+| `~/.profile` | Your POSIX login environment. Unchanged. A login shell reads `/etc/profile` before it. |
 | `~/.pshrc` | `export`, `alias`, functions and `PATH`, like `.zshrc`. |
 | `~/.config/pumice/config.lua` | Prompt, theme, keys, hooks, completions, plugins. Interactive only. |
 

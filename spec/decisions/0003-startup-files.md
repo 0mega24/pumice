@@ -20,8 +20,9 @@ Load order and use per mode:
 
 | Mode | `~/.profile` | `config.lua` | `~/.pshrc` |
 |---|---|---|---|
-| Interactive login | yes, first | yes, second | yes, last (whole file) |
+| Interactive login | yes, first (after `/etc/profile`, 0060) | yes, second | yes, last (whole file) |
 | Interactive | no | yes, first | yes, last (whole file) |
+| Script login (`-l`, 0060) | yes, first (after `/etc/profile`) | no | yes, until the guard |
 | Script (`-c`, file) | no | no | yes, until the guard |
 | `--pure` | no | no | no |
 | Restricted | no | no | no |

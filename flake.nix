@@ -157,6 +157,8 @@
                   doCheck = false;
                   nativeBuildInputs = [ crossPkgs.buildPackages.installShellFiles ];
                   inherit postInstall;
+                  # NixOS takes a login shell (`users.users.<name>.shell`) only with shellPath.
+                  passthru.shellPath = "/bin/psh";
                   meta.mainProgram = "psh";
                 }
               )
@@ -171,6 +173,8 @@
                 inherit postInstall;
                 # `checks.test` and `make check` run the tests; the package build does not repeat them.
                 doCheck = false;
+                # NixOS takes a login shell (`users.users.<name>.shell`) only with shellPath.
+                passthru.shellPath = "/bin/psh";
                 meta.mainProgram = "psh";
               }
               // extra

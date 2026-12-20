@@ -810,7 +810,7 @@ pub(crate) struct Options {
     pub(crate) pushdsilent: bool,     // PUSHD_SILENT of zsh: `pushd` and `popd` write nothing
     pub(crate) pushdminus: bool,      // PUSHD_MINUS of zsh: `-N` counts from the left
     pub(crate) pushdtohome: bool,     // PUSHD_TO_HOME of zsh: `pushd` alone goes to `HOME`
-    pub(crate) login: bool,           // argv[0] starts with `-`: reads `~/.profile`
+    pub(crate) login: bool,           // argv[0] starts with `-`, or `-l`: reads the profiles
     pub(crate) pure: bool,            // --pure: reads no startup file
     pub(crate) repl: bool,            // --repl: `[status N]` after each input
     pub(crate) posix: bool,           // --posix, `-o posix`, argv0 `sh`: no L2, L3 or `|>`

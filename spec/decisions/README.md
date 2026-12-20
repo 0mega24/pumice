@@ -63,3 +63,4 @@ Written by `make decisions`. Do not edit.
 | [0057](0057-source-bytes.md) | source bytes: scripts that are not valid UTF-8 | accepted, 2026-12-09 |
 | [0058](0058-agent-repl.md) | `psh --agent --repl`: try agent lines by hand | accepted, 2026-12-09 |
 | [0059](0059-generated-completions.md) | completions generated from man pages and `--help` | accepted, 2026-12-09 |
+| [0060](0060-login-profiles.md) | A login shell reads `/etc/profile`, and `-l` makes one | accepted, 2026-12-20 |
