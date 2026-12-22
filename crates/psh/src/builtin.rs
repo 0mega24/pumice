@@ -93,6 +93,7 @@ pub(crate) enum Builtin {
     Setopt,
     Unsetopt,
     Print,
+    Zle,
     Shopt,
     Pushd,
     Popd,
@@ -114,7 +115,7 @@ pub(crate) enum Builtin {
 
 impl Builtin {
     /// Each built-in with its name.
-    pub(crate) const ALL: [(&[u8], Self); 65] = [
+    pub(crate) const ALL: [(&[u8], Self); 66] = [
         (b"break", Self::Break),
         (b":", Self::Colon),
         (b"continue", Self::Continue),
@@ -167,6 +168,7 @@ impl Builtin {
         (b"setopt", Self::Setopt),
         (b"unsetopt", Self::Unsetopt),
         (b"print", Self::Print),
+        (b"zle", Self::Zle),
         (b"shopt", Self::Shopt),
         (b"pushd", Self::Pushd),
         (b"popd", Self::Popd),
@@ -207,6 +209,7 @@ impl Builtin {
                 | Self::Setopt
                 | Self::Unsetopt
                 | Self::Print
+                | Self::Zle
                 | Self::Pushd
                 | Self::Popd
                 | Self::Dirs
@@ -355,6 +358,7 @@ impl Builtin {
             Self::Timings => Ok(timings::timings(sh, src, offset, operands)),
             Self::Plugin => Ok(plugin::plugin(sh, src, offset, operands)),
             Self::Print => Ok(zsh::print(sh, src, offset, operands)),
+            Self::Zle => Ok(zsh::zle(sh, src, offset, operands)),
             Self::Pushd => dirstack::pushd(sh, src, offset, operands),
             Self::Popd => dirstack::popd(sh, src, offset, operands),
             Self::Dirs => Ok(dirstack::dirs(sh, src, offset, operands)),
