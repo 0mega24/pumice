@@ -87,6 +87,7 @@ bash-completion load with no change.
 | Parameter flags | `v=hello; echo ${(U)v}; a=(x y); echo ${(j:,:)a}` | `HELLO`; `x,y` |
 | `setopt` and `unsetopt` | `setopt nullglob err_exit` | the options are set |
 | `print` | `print -l a b` | one word on each line |
+| `zle -U` | `zle -U 'git status'` | the text is typed at the next prompt |
 | `AUTO_CD` | `setopt autocd`, then type a folder name | you `cd` to it |
 | Directory stack | `pushd /usr; dirs -v; popd`, `hash -d proj=/tmp; echo ~proj` | the stack; `/tmp` |
 | Float arithmetic | `echo $((3.0/2)) $((2**0.5))` | `1.5 1.4142135623730951` |
@@ -102,6 +103,10 @@ a.rs b.rs
 The qualifiers `(.)` for files, `(/)` for folders, `om` to order by modification time and `[1,5]` to cut a range
 work. The parameter flags of the zsh `${(...)}` form that psh knows are `U`, `L`, `j`, `s`, `F`, `f`, `k`, `v`, `@`, `q` and `Q`; any other
 flag is an error (`unknown parameter flag`), not a silent no-op.
+
+`zle -U text` types `text` at the next prompt as keys, so an arrow moves and a new line runs the line. A program
+that read your keys can give them back this way. It works in an interactive shell only, from a function or a startup
+file, and `-U` is the only option of `zle`.
 
 ## What does not work
 

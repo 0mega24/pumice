@@ -1139,6 +1139,14 @@ Turns off each zsh option name; the names are those of setopt.
 .TP
 .B wait [pid|job...]
 Waits for each background job, or for the ones named, and exits with the status of the last one named, or 0.
+.TP
+.B zle \-U [\-\-] text
+Types text at the next prompt as keys, so an arrow moves and a new line runs the line. A program that read your keys can give them back this way. It works in an interactive shell only.
+.RS
+.TP
+.B \-U
+Takes text as typed keys. It is the only option of zle.
+.RE
 .\" docs:end
 .SH STARTUP FILES
 The order, by mode:

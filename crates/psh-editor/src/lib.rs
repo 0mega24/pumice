@@ -6,6 +6,8 @@ mod menu;
 mod screen;
 mod vi;
 
+use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::io;
 use std::ops::Range;
 use std::os::fd::{AsFd, BorrowedFd};
@@ -167,6 +169,21 @@ pub enum Input {
 pub enum Keymap {
     Emacs,
     Vi,
+}
+
+thread_local! {
+    /// The bytes of `push`, which the reads take before those of the terminal.
+    static PUSHED: RefCell<VecDeque<u8>> = RefCell::default();
+}
+
+/// Types `bytes` for the next reads of the editor, after the ones that are not read yet and before
+/// the keys of the terminal.
+pub fn push(bytes: &[u8]) {
+    PUSHED.with_borrow_mut(|pushed| pushed.extend(bytes));
+}
+
+fn has_pushed() -> bool {
+    PUSHED.with_borrow(|pushed| !pushed.is_empty())
 }
 
 /// Reads one line at a time from the terminal.
@@ -814,6 +831,9 @@ fn next_key(
     if let Some(key) = session.typed.pop() {
         return Ok(key);
     }
+    if has_pushed() {
+        return read_key(None);
+    }
     let pipe = wake_fd().ok_or_else(|| io::Error::other("the wake-up pipe is not set"))?;
     loop {
         if screen::take_resize() {
@@ -1004,6 +1024,9 @@ fn read_paste() -> io::Result<Key> {
 
 /// Waits up to `ms` milliseconds for a byte on the terminal. Gives true when one can be read.
 fn poll_stdin(ms: u8) -> io::Result<bool> {
+    if has_pushed() {
+        return Ok(true);
+    }
     let stdin = io::stdin();
     let mut fds = [PollFd::new(stdin.as_fd(), PollFlags::POLLIN)];
     Ok(poll(&mut fds, PollTimeout::from(ms))? > 0)
@@ -1012,6 +1035,9 @@ fn poll_stdin(ms: u8) -> io::Result<bool> {
 /// Reads one byte with no buffer, so that a command that runs next gets the keys after its line.
 /// A caught signal gives `Interrupted`, the end of input `UnexpectedEof`.
 fn read_byte() -> io::Result<u8> {
+    if let Some(byte) = PUSHED.with_borrow_mut(VecDeque::pop_front) {
+        return Ok(byte);
+    }
     let mut byte = [0_u8; 1];
     match nix::unistd::read(io::stdin(), &mut byte) {
         Ok(0) => Err(io::ErrorKind::UnexpectedEof.into()),

@@ -77,6 +77,7 @@
 | [setopt](setopt.md) | Turns on each zsh option `name`, or lists the options that are on. A name can have upper case and `_`, and `no` before it turns the option off. |
 | [typeset](typeset.md) | The same as `declare`: sets variables and their attributes, or shows them. |
 | [unsetopt](unsetopt.md) | Turns off each zsh option `name`; the names are those of `setopt`. |
+| [zle](zle.md) | Types `text` at the next prompt as keys, so an arrow moves and a new line runs the line. A program that read your keys can give them back this way. It works in an interactive shell only. |
 
 ## pumice built-ins
 

@@ -124,4 +124,5 @@
   - [ps](reference/ps.md)
   - [history](reference/history-rows.md)
   - [env](reference/env.md)
+  - [zle](reference/zle.md)
 <!-- docs:end -->

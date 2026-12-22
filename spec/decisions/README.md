@@ -64,3 +64,4 @@ Written by `make decisions`. Do not edit.
 | [0058](0058-agent-repl.md) | `psh --agent --repl`: try agent lines by hand | accepted, 2026-12-09 |
 | [0059](0059-generated-completions.md) | completions generated from man pages and `--help` | accepted, 2026-12-09 |
 | [0060](0060-login-profiles.md) | A login shell reads `/etc/profile`, and `-l` makes one | accepted, 2026-12-20 |
+| [0061](0061-zle-u.md) | `zle -U` types text at the next prompt | accepted, 2026-12-21 |

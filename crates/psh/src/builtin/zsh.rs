@@ -1,4 +1,4 @@
-//! The built-ins that psh takes from zsh: `setopt`, `unsetopt` and `print`.
+//! The built-ins that psh takes from zsh: `setopt`, `unsetopt`, `print` and `zle -U`.
 
 use super::printf::{Style, unescape};
 use super::{options, write_out};
@@ -132,4 +132,22 @@ pub(super) fn print(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u
         out.push(b'\n');
     }
     write_out(src, offset, "print", &out)
+}
+
+/// `zle -U [--] text`: types `text` at the next prompt, as keys.
+pub(super) fn zle(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
+    let text = match args {
+        [flag, end, text] if flag == b"-U" && end == b"--" => text,
+        [flag, text] if flag == b"-U" => text,
+        _ => {
+            report(src, offset, "zle: usage: zle -U text");
+            return 2;
+        }
+    };
+    if !sh.options.interactive {
+        report(src, offset, "zle: not interactive");
+        return 1;
+    }
+    psh_editor::push(text);
+    0
 }

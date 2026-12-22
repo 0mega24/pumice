@@ -23,6 +23,21 @@ const ROWS: &[Row] = &[
     // A non-root user gets the default prompt; a line runs and the next prompt follows.
     ("", &[("", "$ "), ("echo hi\r", "\r\nhi\r\n$ ")], 0),
     ("", &[("", "$ "), ("echo $-\r", "\r\nmi\r\n")], 0),
+    // `zle -U` types its text at the next prompt: a CR runs the line, and the rest waits for the
+    // line after it; an arrow is the key.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("zle -U \"$(printf 'echo q1\\recho q2')\"\r", "echo q2"),
+            ("\r", "\r\nq2\r\n$ "),
+            ("zle -U \"$(printf 'echo ac\\033[Db')\"\r", "echo abc"),
+            ("\r", "\r\nabc\r\n"),
+        ],
+        0,
+    ),
+    // Also from a startup file, before the first prompt.
+    ("zle -U 'echo early'", &[("", "echo early"), ("\r", "\r\nearly\r\n")], 0),
     // PS1 is expanded at each prompt; PS2 follows each line that does not end the command.
     ("", &[("", "$ "), ("x=1 PS1='<$x> ' PS2='$x> '\r", "<1> "), ("x=2\r", "<2> ")], 0),
     (
@@ -3671,6 +3686,18 @@ fn a_paste_waits_for_enter() {
         pty.send("\x03\x04");
         pty.finish();
     }
+}
+
+#[test]
+fn zle_needs_a_prompt_and_knows_only_u() {
+    check_rows(
+        &["--pure"],
+        &[
+            ("zle -U x", "", 1, "zle: not interactive"),
+            ("zle -N widget", "", 2, "zle: usage: zle -U text"),
+            ("set -o posix; zle -U x", "", 127, "not found"),
+        ],
+    );
 }
 
 #[test]
