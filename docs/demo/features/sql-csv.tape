@@ -5,7 +5,7 @@ Output docs/demo/features/sql-csv.gif
 Source docs/demo/features/_setup.tape
 
 Hide
-Type `printf '%s\n' "PS1='psh> '" > .pshrc` Enter
+Type `printf '%s\n' "PS1='%B%F{12}%c %F{15}\$%f%b '" > .pshrc` Enter
 Type `mkdir w && cd w` Enter
 Type `printf 'region,total,units\nnorth,120,4\nsouth,75,3\neast,310,9\nnorth,95,2\n' > sales.csv` Enter
 Type `psh` Enter

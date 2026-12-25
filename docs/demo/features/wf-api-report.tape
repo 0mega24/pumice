@@ -5,7 +5,7 @@ Output docs/demo/features/wf-api-report.gif
 Source docs/demo/features/_setup.tape
 
 Hide
-Type `printf '%s\n' "PS1='psh> '" > .pshrc` Enter
+Type `printf '%s\n' "PS1='%B%F{12}%c %F{15}\$%f%b '" > .pshrc` Enter
 Type `mkdir w && cd w` Enter
 Type `printf '%s\n' '{"items":[' '{"repo":"pumice","stars":120,"lang":"Rust","open_issues":7},' '{"repo":"quarry","stars":45,"lang":"Go","open_issues":2},' '{"repo":"shale","stars":80,"lang":"Rust","open_issues":11},' '{"repo":"lattice","stars":15,"lang":"QML","open_issues":0}]}' > repos.json` Enter
 Type `psh` Enter

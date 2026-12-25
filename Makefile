@@ -48,16 +48,18 @@ book: ## Build the docs site (site/, pages in docs/book/src) to target/book
 
 # sync.mjs runs again when a page changes, and astro dev reloads the browser. A background job of
 # sh ignores Ctrl-C, so the trap stops the watcher.
-book-live: ## Serve the docs site at localhost:4321, live as the pages change
+book-live: ## Serve the docs site at localhost:4321/pumice/, live as the pages change
 	cd site && $(DEV) sh -c '[ -d node_modules ] || npm ci; node sync.mjs || exit; \
 	  node --watch-path=../docs/book/src --watch-preserve-output sync.mjs & trap "kill $$! 2>/dev/null" EXIT; npx astro dev'
 
-# The tapes run the debug build, which reads a policy from a scratch folder (test-hooks); the restricted
-# tapes name the programs of NixOS (/run/current-system/sw/bin). vhs needs a
-# monospace font that fontconfig finds, so the font comes from nixpkgs.
+# The tapes run an optimized build (target/demo), so the timings they show are real. test-hooks, which lets
+# it read a policy from a scratch folder, needs debug assertions, so the profile keeps them. The restricted
+# tapes name the programs of NixOS (/run/current-system/sw/bin). vhs needs a monospace font that fontconfig
+# finds, so the font comes from nixpkgs.
 TAPES ?= $(wildcard docs/demo/features/[!_]*.tape)
 demos: ## Record the gifs of docs/demo/features (TAPES='docs/demo/features/x.tape' for some)
-	$(DEV) cargo build -p psh --features data,test-hooks --locked
+	$(DEV) cargo build -p psh --features data,test-hooks --locked --profile demo \
+	  --config 'profile.demo.inherits="release"' --config 'profile.demo.debug-assertions=true'
 	fonts=$$(nix build --no-link --print-out-paths nixpkgs#jetbrains-mono) && \
 	  printf '<?xml version="1.0"?>\n<fontconfig><dir>%s/share/fonts</dir><include ignore_missing="yes">/etc/fonts/fonts.conf</include></fontconfig>\n' \
 	  "$$fonts" > target/demo-fonts.conf

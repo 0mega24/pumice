@@ -1,5 +1,6 @@
 # The settings and the hidden setup that every tape of this folder starts with (`Source`). It runs the psh of
-# target/debug in a new empty HOME, with the config folders of XDG under it, and a plain `$ ` prompt for bash.
+# target/demo in a new empty HOME under /tmp, with the config folders of XDG under it, and the prompt of
+# the README demos (the folder in bold blue, then $) for bash and for psh.
 # A tape ends with `Source docs/demo/features/_end.tape`, which removes that HOME.
 
 Set Shell "bash"
@@ -13,4 +14,4 @@ Set Width 1120
 Set Height 640
 
 Hide
-Type `d=$(mktemp -d) && export USER=you LOGNAME=you PATH="$PWD/target/debug:$PATH" HOME="$d" XDG_CONFIG_HOME="$d/.config" XDG_DATA_HOME="$d/.local/share" XDG_STATE_HOME="$d/.local/state" XDG_RUNTIME_DIR="$d/run" PSH_TEST_POLICY_ROOT="$d/policy" && mkdir -p -m 700 "$XDG_CONFIG_HOME/pumice" "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR" && mkdir -m 755 "$d/policy" && cd "$d" && PS1='$ ' && clear` Enter
+Type `d=$(mktemp -d /tmp/psh.XXXX) && export USER=you LOGNAME=you PATH="$PWD/target/demo:$PATH" HOME="$d" XDG_CONFIG_HOME="$d/.config" XDG_DATA_HOME="$d/.local/share" XDG_STATE_HOME="$d/.local/state" XDG_RUNTIME_DIR="$d/run" PSH_TEST_POLICY_ROOT="$d/policy" && mkdir -p -m 700 "$XDG_CONFIG_HOME/pumice" "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR" && mkdir -m 755 "$d/policy" && cd "$d" && printf '%s\n' "PS1='%B%F{12}%c %F{15}\$%f%b '" > .pshrc && PS1='\e[1;94m\W \e[1;97m$\e[0m ' && clear` Enter

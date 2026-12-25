@@ -5,7 +5,7 @@ Output docs/demo/features/history-search.gif
 Source docs/demo/features/_setup.tape
 
 Hide
-Type `printf '%s\n' "PS1='psh> '" > .pshrc` Enter
+Type `printf '%s\n' "PS1='%B%F{12}%c %F{15}\$%f%b '" > .pshrc` Enter
 Type `printf '%s\n' 'echo first' 'ls -la /etc' 'echo second' 'date +%Y' 'echo third' > .bash_history && psh -c 'history import bash' >/dev/null` Enter
 Type `psh` Enter
 Type "clear" Enter

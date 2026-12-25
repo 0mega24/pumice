@@ -5,7 +5,7 @@ Output docs/demo/features/self-documenting.gif
 Source docs/demo/features/_setup.tape
 
 Hide
-Type `printf '%s\n' "PS1='psh> '" '## mkcd: make a folder and go in' 'mkcd() { mkdir -p -- "$1" && cd -- "$1"; }' '## serve: share this folder on port 8000' 'serve() { python3 -m http.server 8000; }' > .pshrc` Enter
+Type `printf '%s\n' "PS1='%B%F{12}%c %F{15}\$%f%b '" '## mkcd: make a folder and go in' 'mkcd() { mkdir -p -- "$1" && cd -- "$1"; }' '## serve: share this folder on port 8000' 'serve() { python3 -m http.server 8000; }' > .pshrc` Enter
 Type `psh` Enter
 Type "clear" Enter
 Sleep 500ms

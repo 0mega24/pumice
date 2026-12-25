@@ -5,7 +5,7 @@ Output docs/demo/features/autocd.gif
 Source docs/demo/features/_setup.tape
 
 Hide
-Type `printf '%s\n' "PS1='psh> '" > .pshrc` Enter
+Type `printf '%s\n' "PS1='%B%F{12}%c %F{15}\$%f%b '" > .pshrc` Enter
 Type `mkdir -p projects/pumice` Enter
 Type `psh` Enter
 Type "clear" Enter

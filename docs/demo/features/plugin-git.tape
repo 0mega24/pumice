@@ -9,7 +9,7 @@ Type `mkdir -p src/hello/lua/hello` Enter
 Type `printf '%s\n' 'return { name = "hello" }' > src/hello/plugin.lua && printf '%s\n' 'psh.command("hello", function(a) print("hello, " .. (a[1] or "world")) end)' > src/hello/lua/hello/init.lua` Enter
 Type `git -C src/hello init -q && git -C src/hello add . && git -C src/hello -c user.name=you -c user.email=you@example.invalid commit -q -m v1 && git -C src/hello tag v1.0` Enter
 Type `printf '%s\n' "psh.plugin(\"file://$HOME/src/hello\", { tag = \"v1.0\" })" > .config/pumice/config.lua` Enter
-Type `printf '%s\n' "PS1='psh> '" > .pshrc` Enter
+Type `printf '%s\n' "PS1='%B%F{12}%c %F{15}\$%f%b '" > .pshrc` Enter
 Type "clear" Enter
 Sleep 500ms
 Show

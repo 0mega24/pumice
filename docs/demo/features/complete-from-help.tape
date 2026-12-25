@@ -5,7 +5,7 @@ Output docs/demo/features/complete-from-help.gif
 Source docs/demo/features/_setup.tape
 
 Hide
-Type `printf '%s\n' "PS1='psh> '" > .pshrc` Enter
+Type `printf '%s\n' "PS1='%B%F{12}%c %F{15}\$%f%b '" > .pshrc` Enter
 Type `mkdir -p bin && printf '%s\n' '#!/bin/sh' 'cat <<EOF' 'usage: backup [options] DIR' '  -n, --dry-run     show what would be copied' '  -q, --quiet       print nothing' '      --exclude PAT skip files that match PAT' 'EOF' > bin/backup && chmod +x bin/backup` Enter
 Type `export PATH="$PWD/bin:$PATH"` Enter
 Type `psh` Enter

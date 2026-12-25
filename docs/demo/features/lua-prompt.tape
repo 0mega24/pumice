@@ -6,6 +6,7 @@ Source docs/demo/features/_setup.tape
 
 Hide
 Type `printf '%s\n' 'psh.prompt {' '  left = { function() return (psh.var.PWD:match("[^/]*$")) end,' '    { async = { "git", "branch", "--show-current" }, placeholder = "",' '      render = function(out) return " (" .. out:gsub("\n", "") .. ")" end },' '    " > " },' '  right = function() return os.date("%H:%M") end,' '  transient = "> ",' '}' > .config/pumice/config.lua` Enter
+Type `rm ~/.pshrc` Enter
 Type `git init -q -b main proj && cd proj` Enter
 Type "clear" Enter
 Sleep 500ms

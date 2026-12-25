@@ -1,5 +1,5 @@
 # Records docs/demo/interactive.gif with the real interactive psh from target/debug.
-# Run from the repo root: make build && nix shell nixpkgs#vhs -c vhs docs/demo/interactive.tape
+# Run from the repo root: make demos TAPES=docs/demo/interactive.tape
 # Needs a monospace font that fontconfig finds (JetBrains Mono); without one, letters spread out.
 
 Output docs/demo/interactive.gif
@@ -15,9 +15,9 @@ Set Theme {"name":"ghostty","background":"#141126","foreground":"#e4dfe9","curso
 Set TypingSpeed 35ms
 
 Hide
-Type `export PATH="$PWD/target/debug:$PATH" HOME="$(mktemp -d)" && export XDG_DATA_HOME="$HOME/data" && mkdir -p "$HOME/demo/docs" "$HOME/demo/src" && cd "$HOME/demo"` Enter
+Type `export USER=you LOGNAME=you PATH="$PWD/target/demo:$PATH" HOME="$(mktemp -d /tmp/psh.XXXX)" && export XDG_DATA_HOME="$HOME/data" && mkdir -p "$HOME/demo/docs" "$HOME/demo/src" && cd "$HOME/demo"` Enter
 Type `printf '%s\n' 'e=$(printf "\033"); PS1="$e[1;94m\${PWD##*/} $e[1;97m\$ $e[0m"' > ~/.pshrc` Enter
-Type `printf 'echo hello from pumice\nls -l\n' > ~/.bash_history && psh -c 'history import bash' >/dev/null && clear` Enter
+Type `printf 'echo hello from pumice\nls -F\n' > ~/.bash_history && psh -c 'history import bash' >/dev/null && PS1='\e[38;2;90;86;224m> \e[0m' && clear` Enter
 Type "psh" Enter
 Sleep 600ms
 Show

@@ -5,7 +5,7 @@ Output docs/demo/features/wf-files.gif
 Source docs/demo/features/_setup.tape
 
 Hide
-Type `printf '%s\n' "PS1='psh> '" > .pshrc` Enter
+Type `printf '%s\n' "PS1='%B%F{12}%c %F{15}\$%f%b '" > .pshrc` Enter
 Type `mkdir w && cd w` Enter
 Type `head -c 2000000 /dev/zero > disk.img && head -c 700000 /dev/zero > movie.mkv && echo hi > notes.txt && touch -d "60 days ago" disk.img notes.txt` Enter
 Type `psh` Enter

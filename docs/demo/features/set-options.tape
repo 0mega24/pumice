@@ -5,6 +5,7 @@ Output docs/demo/features/set-options.gif
 Source docs/demo/features/_setup.tape
 
 Hide
+Type `rm ~/.pshrc` Enter
 Type "clear" Enter
 Sleep 500ms
 Show

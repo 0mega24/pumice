@@ -5,7 +5,7 @@ Output docs/demo/features/suggestions.gif
 Source docs/demo/features/_setup.tape
 
 Hide
-Type `printf '%s\n' "PS1='psh> '" > .pshrc` Enter
+Type `printf '%s\n' "PS1='%B%F{12}%c %F{15}\$%f%b '" > .pshrc` Enter
 Type `printf '%s\n' 'git log --oneline -5' 'echo hello from pumice' 'make check full' > .bash_history && psh -c 'history import bash' >/dev/null` Enter
 Type `psh` Enter
 Type "clear" Enter

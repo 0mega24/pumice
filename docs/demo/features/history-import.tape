@@ -5,7 +5,7 @@ Output docs/demo/features/history-import.gif
 Source docs/demo/features/_setup.tape
 
 Hide
-Type `printf '%s\n' "PS1='psh> '" > .pshrc` Enter
+Type `printf '%s\n' "PS1='%B%F{12}%c %F{15}\$%f%b '" > .pshrc` Enter
 Type `printf '%s\n' ': 1767000000:0;git status' ': 1767000100:2;cargo build --release' ': 1767000200:0;ssh build-box' > .zsh_history` Enter
 Type `psh` Enter
 Type "clear" Enter

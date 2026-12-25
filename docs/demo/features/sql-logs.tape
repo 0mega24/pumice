@@ -5,7 +5,7 @@ Output docs/demo/features/sql-logs.gif
 Source docs/demo/features/_setup.tape
 
 Hide
-Type `printf '%s\n' "PS1='psh> '" > .pshrc` Enter
+Type `printf '%s\n' "PS1='%B%F{12}%c %F{15}\$%f%b '" > .pshrc` Enter
 Type `mkdir w && cd w` Enter
 Type `printf '%s\n' '{"t":"09:00","level":"info","msg":"start","ms":12}' '{"t":"09:01","level":"warn","msg":"slow query","ms":950}' '{"t":"09:02","level":"error","msg":"db timeout","ms":3000}' '{"t":"09:03","level":"info","msg":"request","ms":40}' '{"t":"09:04","level":"error","msg":"db timeout","ms":3000}' '{"t":"09:05","level":"info","msg":"request","ms":35}' > app.jsonl` Enter
 Type `psh` Enter

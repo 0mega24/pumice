@@ -5,6 +5,7 @@ Output docs/demo/features/control.gif
 Source docs/demo/features/_setup.tape
 
 Hide
+Type `rm ~/.pshrc` Enter
 Type `printf '%s\n' 'psh.prompt { left = "old> " }' > .config/pumice/config.lua` Enter
 Type `psh` Enter
 Type "clear" Enter

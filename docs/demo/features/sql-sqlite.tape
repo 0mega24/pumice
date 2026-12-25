@@ -5,7 +5,7 @@ Output docs/demo/features/sql-sqlite.gif
 Source docs/demo/features/_setup.tape
 
 Hide
-Type `printf '%s\n' "PS1='psh> '" > .pshrc` Enter
+Type `printf '%s\n' "PS1='%B%F{12}%c %F{15}\$%f%b '" > .pshrc` Enter
 Type `mkdir w && cd w` Enter
 Type `sqlite3 shop.db "create table orders(id integer, customer text, amount real); insert into orders values (1,'ann',30.5),(2,'bob',12),(3,'ann',99.9),(4,'cy',5),(5,'bob',41);" ` Enter
 Type `psh` Enter

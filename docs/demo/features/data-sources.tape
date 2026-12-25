@@ -5,7 +5,7 @@ Output docs/demo/features/data-sources.gif
 Source docs/demo/features/_setup.tape
 
 Hide
-Type `printf '%s\n' "PS1='psh> '" > .pshrc` Enter
+Type `printf '%s\n' "PS1='%B%F{12}%c %F{15}\$%f%b '" > .pshrc` Enter
 Type `mkdir w && cd w` Enter
 Type `head -c 3000 /dev/urandom > big.bin && echo hi > small.txt && mkdir docs` Enter
 Type `psh` Enter

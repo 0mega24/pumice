@@ -5,7 +5,7 @@ Output docs/demo/features/completion.gif
 Source docs/demo/features/_setup.tape
 
 Hide
-Type `printf '%s\n' "PS1='psh> '" > .pshrc` Enter
+Type `printf '%s\n' "PS1='%B%F{12}%c %F{15}\$%f%b '" > .pshrc` Enter
 Type `mkdir -p projects/pumice projects/quarry && touch notes.txt && git init -q repo && cd repo && git commit -q --allow-empty -m init && git branch feature-docs && git branch fix-prompt` Enter
 Type `psh` Enter
 Type "clear" Enter

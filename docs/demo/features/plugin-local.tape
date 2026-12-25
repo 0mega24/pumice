@@ -10,7 +10,7 @@ Type `printf '%s\n' 'return {' '    name = "todo",' '    lazy = { commands = { "
 Type `printf '%s\n' 'local file = (psh.env.XDG_DATA_HOME or psh.env.HOME .. "/.local/share") .. "/todo.txt"' 'psh.command("todo", function(args)' '    local verb = table.remove(args, 1)' '    if verb == "add" then' '        local f = assert(io.open(file, "a"))' '        f:write(table.concat(args, " "), "\n")' '        f:close()' '    elseif verb == "list" or verb == nil then' '        local n = 0' '        if io.open(file) then for line in io.lines(file) do n = n + 1; print(n .. ". " .. line) end end' '    else' '        io.stderr:write("todo: add TEXT... or list\n")' '        return 2' '    end' 'end, { desc = "a tiny to-do list" })' > src/todo/lua/todo/init.lua` Enter
 Type `printf '%s\n' 'return {' '    files = false,' '    subcommands = {' '        add = { desc = "add an item", files = false },' '        list = { desc = "show the items" },' '    },' '}' > src/todo/completions/todo.lua` Enter
 Type `printf '%s\n' 'psh.plugin("~/src/todo")' > .config/pumice/config.lua` Enter
-Type `printf '%s\n' "PS1='psh> '" > .pshrc` Enter
+Type `printf '%s\n' "PS1='%B%F{12}%c %F{15}\$%f%b '" > .pshrc` Enter
 Type "clear" Enter
 Sleep 500ms
 Show

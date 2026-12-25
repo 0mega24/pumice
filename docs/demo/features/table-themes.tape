@@ -8,7 +8,7 @@ Hide
 Type `printf '%s\n' 'psh.table.theme("dusk", { border = "heavy",' '  styles = { table_border = "\27[35m", table_header = "\27[1;36m" } })' > .config/pumice/config.lua` Enter
 Type `mkdir w && cd w` Enter
 Type `printf 'region,total,units\nnorth,120,4\nsouth,75,3\neast,310,9\nnorth,95,2\n' > sales.csv` Enter
-Type `printf '%s\n' "PS1='psh> '" > .pshrc` Enter
+Type `printf '%s\n' "PS1='%B%F{12}%c %F{15}\$%f%b '" > .pshrc` Enter
 Type "clear" Enter
 Sleep 500ms
 Show

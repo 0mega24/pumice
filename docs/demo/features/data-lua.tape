@@ -8,7 +8,7 @@ Hide
 Type `printf '%s\n' 'psh.data.command("top", function(rows, args)' '  table.sort(rows, function(a, b) return a.total > b.total end)' '  return { table.unpack(rows, 1, tonumber(args[1]) or 3) }' 'end)' 'psh.table.format("total", function(v) return string.format("$%.2f", v) end)' > .config/pumice/config.lua` Enter
 Type `mkdir w && cd w` Enter
 Type `printf 'region,total,units\nnorth,120,4\nsouth,75,3\neast,310,9\nnorth,95,2\n' > sales.csv` Enter
-Type `printf '%s\n' "PS1='psh> '" > .pshrc` Enter
+Type `printf '%s\n' "PS1='%B%F{12}%c %F{15}\$%f%b '" > .pshrc` Enter
 Type "clear" Enter
 Sleep 500ms
 Show

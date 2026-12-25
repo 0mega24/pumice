@@ -5,7 +5,7 @@ Output docs/demo/features/sql-xml.gif
 Source docs/demo/features/_setup.tape
 
 Hide
-Type `printf '%s\n' "PS1='psh> '" > .pshrc` Enter
+Type `printf '%s\n' "PS1='%B%F{12}%c %F{15}\$%f%b '" > .pshrc` Enter
 Type `mkdir w && cd w` Enter
 Type `printf '%s\n' '<feed>' '  <item><title>pumice 0.1.0</title><downloads>420</downloads></item>' '  <item><title>pumice 0.0.9</title><downloads>97</downloads></item>' '  <item><title>quarry 0.2.0</title><downloads>133</downloads></item>' '</feed>' > feed.xml` Enter
 Type `psh` Enter
