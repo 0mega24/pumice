@@ -1,5 +1,5 @@
 [files]
-extend-exclude = ["flake.lock", "Cargo.lock"]
+extend-exclude = ["flake.lock", "Cargo.lock", "docs/demo/features/*.tape"]  # the demos make typos on purpose
 
 [default.extend-words]
 # `-ot` is the "older than" operator of test.
