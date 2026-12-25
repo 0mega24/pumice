@@ -37,3 +37,4 @@ older ones move to `docs/archive/progress-2026.md`.
 - 2026-12-20: login-profile (decision 0060): a login shell (`-psh`, `-l`, `--login`) reads `/etc/profile`, then `~/.profile`, also with `-c`; on NixOS a login through login(1) or greetd had no system `PATH`. `--pure`, `--agent`, restricted unchanged. Opus 5.5. Source +18, tests +34, docs +77 net.
 - 2026-12-21: zle-u (decision 0061): `zle -U TEXT` types TEXT at the next prompt, so a wrapper can give captured keys back; fetch3d uses it.
 - 2026-12-25: public-ready (PR #186): CONTRIBUTING, SECURITY, and CI on GitHub's runners. Three tests depended on the host: an IPC row matched its own echo, a highlight row needed a host with no `open`, and the corpus needed more than 20 s on 4 CPUs.
+- 2026-12-25: ci-scope: a pull request runs only the lanes its files need (site: a docs build; Rust source: mutants too); main runs all. README and book pages that tests read now run the tests.
