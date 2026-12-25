@@ -39,7 +39,7 @@ Do not set `CARGO_TARGET_DIR`. The dev shell sets
 | `crates/psh-syntax/` | Lossless lexer, parser and syntax tree. Used by the executor and by highlighting. |
 | `tests/posix/` | Own POSIX tests by XCU section, the suite runner `run.sh`, the recorder `record.sh`, `skip.txt`. |
 | `Makefile` | Check targets. Lint config: `Cargo.toml [workspace.lints]`, `clippy.toml`, `rustfmt.toml`, `deny.toml`, `typos.toml`, `.cargo/mutants.toml`. |
-| `docs/` | `roadmap.md` (M1-M7), `v1-checklist.md` (feature and proof test), `review.md` (PR flow and review), `progress.md`, `known-issues.md`, `briefs/`, `model-routing.md`. |
+| `docs/` | `roadmap.md` (M1-M7), `v1-checklist.md` (feature and proof test), `review.md` (PR flow and review), `progress.md`, `known-issues.md`, `colors.md` (the palette of the docs and demos), `briefs/`, `model-routing.md`. |
 
 ## Rules for this repo
 

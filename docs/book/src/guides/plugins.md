@@ -36,6 +36,8 @@ nothing when the shell starts. The other keys are `psh` (the least version of ps
 be on `PATH`) and `lazy.events` (load at the first hook event of that name). See
 [the manifest](../config/plugins.md#the-manifest).
 
+![25 lazy plugins: timings shows no plugin at start; p7 loads at its first run in under a millisecond](../img/features/plugin-lazy.gif)
+
 ## 2. A module
 
 `lua/todo/store.lua` reads and writes the list. It is plain Lua with `io`:

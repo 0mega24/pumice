@@ -5,6 +5,7 @@
 // the site folder.
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, relative } from 'node:path';
+import { base } from './address.mjs';
 
 const root = join(import.meta.dirname, '../docs/book/src');
 const out = join(import.meta.dirname, 'src/content/docs');
@@ -22,7 +23,7 @@ const link = (from, target) => {
 	const [path, hash] = target.split('#');
 	const slug = pages.get(posix.normalize(posix.join(posix.dirname(from), path)));
 	if (slug === undefined) throw new Error(`${from}: link to ${target}, which is not a page`);
-	return `/${slug ? `${slug}/` : ''}${hash ? `#${hash}` : ''}`;
+	return `${base}/${slug ? `${slug}/` : ''}${hash ? `#${hash}` : ''}`;
 };
 
 // "> [!NOTE]" and the quoted lines after it become a Starlight aside.

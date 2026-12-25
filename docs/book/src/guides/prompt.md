@@ -55,6 +55,11 @@ local branch = {
 }
 ```
 
+The difference, with a part that takes 1.5 s: run in a function it holds every prompt; as `async` the prompt
+and your typing never wait.
+
+![A prompt part that takes 1.5 s: first it holds every prompt, then as async the prompt and the typing never wait](../img/features/async-prompt.gif)
+
 ## 4. Put it together
 
 `left` is a list of parts. `right` goes to the right edge, and `transient` replaces the whole prompt once you press

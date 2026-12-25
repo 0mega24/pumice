@@ -86,7 +86,12 @@ not installed: try nix shell nixpkgs#cowsay
 
 ## Slow work without a slow prompt
 
-A hook must be quick: one that runs over a second is stopped. `psh.async` runs a program in the background and calls
+A hook must be quick: one that runs over a second is stopped. One that fails three times in a row is
+turned off, so a broken hook cannot keep the shell slow:
+
+![A hook that hangs is stopped after one second, turned off after three times, and the shell is fast again](../img/features/slow-hook.gif)
+
+`psh.async` runs a program in the background and calls
 your function with its output when it ends, so the prompt never waits. This keeps the git branch in a variable:
 
 ```lua

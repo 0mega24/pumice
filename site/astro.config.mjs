@@ -4,8 +4,11 @@
 import { defineConfig, passthroughImageService } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
+import { base, site } from './address.mjs';
 
 export default defineConfig({
+	site,
+	base,
 	// sharp cannot be fetched in the Nix build, and the pictures are already small.
 	image: { service: passthroughImageService() },
 	integrations: [

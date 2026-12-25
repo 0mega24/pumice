@@ -192,6 +192,41 @@ nothing at all for `--pure` and `--agent`. `timings` shows where the start time 
 
 More: [Getting started](getting-started.md#the-three-files) and [Modes](modes.md).
 
+## Fast, and it stays fast
+
+The time from the start of an interactive shell to its first prompt, each with the same aliases and history
+options and the usual extras of its kind (`make bench` measures it on your machine; these are from one machine):
+
+| Shell and config | First prompt |
+|---|---|
+| psh | 4.2 ms |
+| psh with starship, zoxide, fzf, five plugins, abbreviations and completion specs | 10.6 ms |
+| fish | 46.9 ms |
+| zsh with compinit, autosuggestions, zoxide, fzf and syntax highlighting | 119.2 ms |
+
+A key press redraws the line in under 0.1 ms. (The recordings on this page run six at a time in a browser
+terminal, so the times they show are higher.) Three rules keep it that way when your config grows.
+
+### Slow prompt parts run beside you
+
+A prompt part that runs a program each time (git status in a big repository) holds every prompt back. With
+`async`, the prompt draws at once with a placeholder, you type, and the part fills in when the program ends. psh
+also names a slow part, with its file and line.
+
+![A prompt part that takes 1.5 s: first it holds every prompt, then as async the prompt and the typing never wait](img/features/async-prompt.gif)
+
+### Plugins load when you use them
+
+A lazy plugin costs nothing at start: its command is a stub until you run it, and `timings` shows the load.
+
+![25 lazy plugins: timings shows no plugin at start; p7 loads at its first run in under a millisecond](img/features/plugin-lazy.gif)
+
+### A slow hook cannot hold you
+
+A hook that runs over one second is stopped, and one that fails three times in a row is turned off.
+
+![A hook that hangs is stopped after one second, turned off after three times, and the shell is fast again](img/features/slow-hook.gif)
+
 ## Config in Lua
 
 ### Prompt
