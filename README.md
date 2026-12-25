@@ -219,14 +219,16 @@ v1 comes after a one-week daily-driver trial.
 
 ## Contributing
 
+pumice does not take pull requests; issues are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), and
+[SECURITY.md](SECURITY.md) to report a vulnerability. To build and test a fork:
+
 ```sh
 nix develop
 make check     # format, lints, tests, mutation tests: the merge gate
 ```
 
-Read [AGENTS.md](AGENTS.md) first: it has the commands, the folder map and the rules that must not break. Open tasks:
-`bd ready` ([beads](https://github.com/steveyegge/beads)). See also the [progress log](docs/progress.md) and
-[known issues](docs/known-issues.md).
+[AGENTS.md](AGENTS.md) has the commands, the folder map and the rules that must not break. See also the
+[progress log](docs/progress.md) and [known issues](docs/known-issues.md).
 
 ## License
 

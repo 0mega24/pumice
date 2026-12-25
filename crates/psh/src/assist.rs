@@ -894,6 +894,8 @@ mod tests {
         use Style::{Comment, Keyword as K, String as S, Variable as V};
 
         let mut sh = Shell::default();
+        // Some hosts have a program `open`.
+        assert!(sh.set_var(b"PATH", b"/nonexistent".to_vec()).is_ok());
         // A name that `psh.data.command` made, after `|>` only.
         sh.data_commands.insert(b"tally".to_vec());
         for (posix, line, want) in [

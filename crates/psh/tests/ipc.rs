@@ -154,7 +154,7 @@ const CTL: &[Step] = &[
     Ask(0, 0, NUL, r#"{"error":"a: a NUL byte in the value""#),
     // The first prompt after a command shows what came while it ran.
     Type("PS1='$V> '\r", "v1> "),
-    Type("echo go-$((1+1)); sleep 1; echo mid-$V\r", "go-"),
+    Type("echo go-$((1+1)); sleep 1; echo mid-$V\r", "go-2"),
     Ctl("--ctl set var V later", 0, DONE),
     Type("", "mid-v1\r\nlater> "),
     // At `PS2` the operations wait, then run in their order.
