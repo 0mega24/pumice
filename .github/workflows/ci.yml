@@ -27,7 +27,6 @@ jobs:
     permissions:
       contents: read
     outputs:
-      code: ${{ steps.diff.outputs.code }}
       base: ${{ steps.diff.outputs.base }}
       lanes: ${{ steps.diff.outputs.lanes }}
       nix: ${{ steps.diff.outputs.nix }}
@@ -47,36 +46,39 @@ jobs:
             pull_request) base="$PR_BASE" ;;
             push) base="$PUSH_BEFORE" ;;
           esac
-          # A new branch or a force push has no usable base: run everything and let mutants
-          # compare against origin/main.
-          code=true
+          # A push to main runs every lane. A pull request runs what its files need; without a usable
+          # base it runs every lane too, and mutants compare against origin/main.
+          lanes=quick,docs,lint,test,mutants
           nix=true
-          if [[ -n "$base" && "$base" != 0000000000000000000000000000000000000000 ]] \
-            && git cat-file -e "$base^{commit}" 2>/dev/null; then
-            # Docs-only means every changed file is Markdown, LICENSE or under docs/. The reference
-            # pages and SUMMARY.md are made from the docs table, and the test lane checks them.
-            changed="$(git diff --name-only "$base" HEAD)"
-            other="$( { grep -vE '^(docs/|LICENSE|([^/]+/)*[^/]+\.md$)' <<<"$changed"
-              grep -E '^docs/book/src/(reference/|SUMMARY\.md$)' <<<"$changed"; } || true)"
-            if [[ -z "$other" ]]; then code=false; fi
-            # The test lane builds and tests the same code; the Nix package needs a build of its own
-            # only when the packaging or the dependencies change, and on main.
-            if [[ "$EVENT" == pull_request ]] \
-              && ! grep -qE '^(flake\.(nix|lock)|nix/|(crates/[^/]+/)?Cargo\.(toml|lock)$)' <<<"$changed"; then
-              nix=false
-            fi
-          else
+          if [[ -z "$base" || "$base" == 0000000000000000000000000000000000000000 ]] \
+            || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             base=origin/main
+          elif [[ "$EVENT" == pull_request ]]; then
+            changed="$(git diff --name-only "$base" HEAD)"
+            touched() { grep -qE "$1" <<<"$changed"; }
+            lanes=quick
+            nix=false
+            # The docs site: its pages, pictures and build.
+            if touched '^(site/|docs/(book/src|assets)/|docs/demo/.*\.gif$|flake\.)'; then lanes+=,docs; fi
+            # Every file that is not in this list can change the build or a test.
+            if grep -qvE '^(docs/|site/|spec/|\.github/|LICENSE|typos\.toml$|\.(gitignore|editorconfig|envrc)$|([^/]+/)*[^/]+\.md$)' <<<"$changed"; then
+              lanes+=,lint,test
+            # Tests compare these pages with the program.
+            elif touched '^(README\.md$|docs/book/src/(reference/|config/(lua|plugins)\.md$))'; then
+              lanes+=,test
+            fi
+            # Mutants change the Rust source of the diff only.
+            if touched '^crates/[^/]+/src/.*\.rs$'; then lanes+=,mutants; fi
+            # The test lane builds the same code; the Nix package needs its own build only when the
+            # packaging or the dependencies change.
+            if touched '^(flake\.(nix|lock)$|nix/|(crates/[^/]+/)?Cargo\.(toml|lock)$)'; then nix=true; fi
           fi
-          lanes='["quick"]'
-          if [[ "$code" == true ]]; then lanes='["quick","lint","test","mutants"]'; fi
-          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
-          echo "lanes=$lanes" | tee -a "$GITHUB_OUTPUT"
+          echo "lanes=[\"${lanes//,/\",\"}\"]" | tee -a "$GITHUB_OUTPUT"
           echo "nix=$nix" | tee -a "$GITHUB_OUTPUT"
           echo "base=$base" | tee -a "$GITHUB_OUTPUT"
 
   # The targets of `make check`, one lane per runner, so that they run at the same time. Mutants run
-  # on the diff since BASE. Docs only: the no-compile checks.
+  # on the diff since BASE. The docs lane builds the site, which also checks its links.
   check:
     needs: changes
     strategy:
@@ -99,9 +101,9 @@ jobs:
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
-      - if: matrix.lane != 'quick'
+      - if: matrix.lane != 'quick' && matrix.lane != 'docs'
         uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
-      - if: matrix.lane != 'quick'
+      - if: matrix.lane != 'quick' && matrix.lane != 'docs'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -118,6 +120,7 @@ jobs:
       - run: |
           case "$LANE" in
             quick) nix develop --no-update-lock-file -c make quick ;;
+            docs) make book ;;
             lint) nix develop --no-update-lock-file -c sh -c \
               'make -j3 --output-sync=target clippy machete deny && make clippy-data' ;;
             test) nix develop --no-update-lock-file -c make test ;;
@@ -127,13 +130,13 @@ jobs:
       # The dev shell's sccache is older than the action's. The action's post step fails on that server,
       # so stop it here with the shell's own client, which also prints the hit rate. A lane that
       # compiled nothing (mutants of a diff with no Rust change) has no server to stop.
-      - if: always() && matrix.lane != 'quick'
+      - if: always() && matrix.lane != 'quick' && matrix.lane != 'docs'
         run: nix develop --no-update-lock-file -c sh -c 'sccache --show-stats; sccache --stop-server || :'
 
   # The Nix package builds. Linux only.
   nix:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.nix == 'true'
+    if: needs.changes.outputs.nix == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:

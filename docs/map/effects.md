@@ -21,6 +21,6 @@ that makes it wrong.
 | A critical module | zero missed mutants: the list in `.cargo/mutants.toml` |
 | A runtime crate or flake input | a decision record first; `Cargo.lock` or `flake.lock` only through cargo or nix; `deny.toml` for its license; the minimal build (no `data`) stays free of SQL and table crates |
 | `flake.nix` or a C dependency | the static builds `.#psh-static-x86_64` and `.#psh-static-aarch64` |
-| A make check target | the CI lanes in `.github/workflows/ci.yml` call the make targets (a `.github` change is pushed from the laptop); `make quick` is the docs-only lane |
+| A make check target | the CI lanes in `.github/workflows/ci.yml` call the make targets (a `.github` change is pushed from the laptop); the `changes` job picks the lanes of a pull request from its files, so a new top-level folder or a page that a test reads needs a look there |
 | A new decision record | the next free number (`spec/decisions/README.md`); `make decisions` rewrites that index |
 | A finished slice | one line in `docs/progress.md` (**shared**, at most 300 characters); close its bd task |
