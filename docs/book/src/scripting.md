@@ -12,6 +12,8 @@ bash-completion](img/habits.gif)
 
 ## POSIX first
 
+![Brace expansion and arrays work by default, and --posix turns them off](img/features/posix-mode.gif)
+
 psh runs POSIX `sh` scripts and gives the same result as dash. It passes the POSIX test suites of yash and smoosh.
 The extensions on this page never change what a valid POSIX script does.
 
@@ -40,6 +42,8 @@ A script reads `~/.pshrc` up to its guard, so `PATH` and your environment are th
 [Getting started](getting-started.md#the-three-files). `psh --pure` reads nothing.
 
 ## bash
+
+![bash arrays, an associative array and mapfile in psh](img/features/bash-arrays.gif)
 
 Each row is a feature that works, with one example. All of them are off under `--posix`.
 
@@ -80,6 +84,8 @@ With these, the tools that people source into their shell work as they are: nvm,
 bash-completion load with no change.
 
 ## zsh
+
+![A recursive glob, a glob of folders and the two newest files](img/features/zsh-globs.gif)
 
 | Feature | Example | Result |
 |---|---|---|

@@ -33,6 +33,8 @@ so they do not take your next lines. `--timeout` is refused; `--cmd-timeout` and
 
 ## Errors
 
+![psh --agent stops at the first failure and writes one JSON line for each error](img/features/agent-errors.gif)
+
 A failed command stops the script (`errexit`), and one JSON object on standard error says where and why:
 
 ```console
@@ -70,6 +72,8 @@ the kind `restricted`.
 
 ## The trace
 
+![psh --agent --trace writes JSON lines, and |> reads them](img/features/agent-trace.gif)
+
 `--trace FILE` writes one JSON line for each command, as it ends. `--trace-fd N` writes to a descriptor that you
 passed, so a parent can read it from a pipe.
 
@@ -97,6 +101,8 @@ $ cat t.jsonl
 line longer than `PIPE_BUF` can mix with a line of another process.
 
 ## Limits
+
+![A run timeout, a command timeout and an output cap](img/features/agent-limits.gif)
 
 | Option | Effect |
 |---|---|

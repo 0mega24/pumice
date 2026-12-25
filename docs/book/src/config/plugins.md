@@ -2,6 +2,7 @@
 
 A plugin is a folder of Lua files, usually a git repository. It adds commands, completions or hooks to your shell.
 Because it is only Lua, it has no ABI to break and it works the same in the static binaries.
+To write one step by step, see [Write a plugin](../guides/plugins.md).
 
 Three rules hold for every plugin:
 
@@ -23,6 +24,8 @@ psh.use("zoxide")
 [`psh.use`](lua.md#integrations-and-plugins) lists the names.
 
 ## Your own plugin
+
+![The files of a todo plugin, then todo add, todo, Tab on todo and plugin list](../img/features/plugin-local.gif)
 
 `share/pumice/examples/plugin/` of the package is the smallest useful plugin. It has two files:
 
@@ -84,6 +87,8 @@ A plugin may also bring `completions/<command>.lua`, a completion spec that load
 it may `require` its other files under `lua/`.
 
 ## Plugins from git
+
+![A missing plugin is named at start; plugin add, plugin list, the lock file, and the plugin at work](../img/features/plugin-git.gif)
 
 `psh.plugin` takes a git address as well. `options.tag` pins a tag:
 

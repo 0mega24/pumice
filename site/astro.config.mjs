@@ -23,7 +23,7 @@ export default defineConfig({
 			plugins: [starlightLinksValidator({ errorOnRelativeLinks: false })],
 			sidebar: [
 				{ label: 'pumice', slug: 'index' },
-				{ label: 'Start here', items: ['install', 'getting-started'] },
+				{ label: 'Start here', items: ['install', 'getting-started', 'features', 'modes'] },
 				{
 					label: 'The shell',
 					items: [
@@ -42,6 +42,10 @@ export default defineConfig({
 					],
 				},
 				{ label: 'Make it yours', items: ['config/lua', 'config/plugins'] },
+				{
+					label: 'Make your own',
+					items: ['guides/prompt', 'guides/hooks', 'guides/completions', 'guides/data-commands', 'guides/plugins'],
+				},
 				{ label: 'Go further', items: ['data', 'agent', 'restricted', 'ipc', 'cookbook'] },
 				{ label: 'Commands', collapsed: true, items: [{ autogenerate: { directory: 'reference' } }] },
 			],

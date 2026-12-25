@@ -30,6 +30,8 @@ A plain `psh` never becomes restricted by itself. If no profile fits, the shell 
 
 ## The policy files
 
+![A drop-in profile works; a group-writable file and a duplicate profile stop the start](img/features/restricted-dropins.gif)
+
 The shell reads `/etc/pumice/restricted.toml`, then every `*.toml` in `/etc/pumice/restricted.d/`, in byte order. Each
 file and each folder must be a real file or folder (no link) owned by root, and nobody else may write to it. One bad
 file, one unknown key or a profile name that two files define stops the start, so a typo never gives a looser shell.
@@ -60,6 +62,8 @@ variable, `landlock = "required"`, `seccomp = "default"`, no network, a private 
 A profile is chosen by the first hit of: `--profile`, the name after `rpsh-`, the first profile whose `match` holds.
 
 ## What the shell refuses
+
+![Other programs, redirections, pipes, cd, command substitution, PATH and functions are refused](img/features/restricted-refusals.gif)
 
 Whatever the profile, these never run: functions, aliases, Lua, `exec`, `eval`, `source`, subshells, command
 substitution, and a change to `PATH`, `ENV`, `SHELL`, `BASH_ENV`, `LD_*` or `IFS`. `cd` works only inside `paths.read`.
@@ -97,6 +101,8 @@ Each command goes to syslog (`authpriv.info`) with the profile, the user and the
 was allowed. The log is a record, not a layer: if `/dev/log` is missing, the command still runs.
 
 ## The kernel layers
+
+![No network, a private /tmp, and Landlock refusing /etc/passwd](img/features/restricted-layers.gif)
 
 The rules above are checks in the shell. The layers add limits that the kernel enforces, also on the programs that run:
 
