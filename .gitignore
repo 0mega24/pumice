@@ -3,3 +3,8 @@
 /result-*
 /.direnv
 /dist
+# The docs site: npm packages, Astro's cache and output, and the pages sync.mjs copies from docs/book.
+/site/node_modules/
+/site/.astro/
+/site/dist/
+/site/src/content/docs/

@@ -201,7 +201,7 @@ More examples (integrations, a restricted profile, a plugin) are in `share/pumic
 ## Documentation
 
 `man psh`, the [design decisions](spec/decisions/), the [roadmap](docs/roadmap.md) and the
-[v1 checklist](docs/v1-checklist.md), which lists every feature with the test that proves it. The book is in `docs/book/`: `make book` builds it to `target/book`.
+[v1 checklist](docs/v1-checklist.md), which lists every feature with the test that proves it. The docs site is in `site/` (Starlight), its pages in `docs/book/src/`: `make book` builds it to `target/book`, `make book-live` serves it while you edit.
 
 ## Status
 

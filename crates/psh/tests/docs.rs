@@ -43,21 +43,10 @@ fn docs_table() {
         }
     }
 
-    let summary =
-        DOCS.iter().fold(String::from("- [Commands](reference/index.md)\n"), |mut list, doc| {
-            let _ = writeln!(list, "  - [{}](reference/{}.md)", label(doc), file(doc));
-            list
-        });
     let man = DOCS.iter().filter(|doc| doc.kind != Kind::Data).map(man_entry).collect::<String>();
     let mut files: Vec<(String, String)> =
         DOCS.iter().map(|doc| (format!("{BOOK}/reference/{}.md", file(doc)), page(doc))).collect();
     files.push((format!("{BOOK}/reference/index.md"), index()));
-    files.push(marked(
-        &format!("{BOOK}/SUMMARY.md"),
-        "<!-- docs:begin -->\n",
-        "<!-- docs:end -->",
-        &summary,
-    ));
     files.push(marked(
         MAN,
         ".\\\" docs:begin\n",

@@ -36,15 +36,21 @@ help: ## Show this help
 	  /^[a-zA-Z0-9_.-]+:.*?## / {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 ##@ Build
-.PHONY: build run book docs decisions clean release
+.PHONY: build run book book-live docs decisions clean release
 build: ## Debug build of the workspace
 	$(DEV) cargo build --workspace --locked
 
 run: ## Run psh with ARGS, e.g. make run ARGS='-c "echo hi"'
 	$(DEV) cargo run -q -p psh --locked -- $(ARGS)
 
-book: ## Build the book (docs/book) to target/book
-	$(DEV) mdbook build docs/book
+book: ## Build the docs site (site/, pages in docs/book/src) to target/book
+	nix build --no-update-lock-file -o target/book .#docs
+
+# sync.mjs runs again when a page changes, and astro dev reloads the browser. A background job of
+# sh ignores Ctrl-C, so the trap stops the watcher.
+book-live: ## Serve the docs site at localhost:4321, live as the pages change
+	cd site && $(DEV) sh -c '[ -d node_modules ] || npm ci; node sync.mjs || exit; \
+	  node --watch-path=../docs/book/src --watch-preserve-output sync.mjs & trap "kill $$! 2>/dev/null" EXIT; npx astro dev'
 
 docs: ## Write the book reference and the man page block from crates/psh/src/builtin/docs.rs
 	PSH_DOCS_WRITE=1 $(DEV) cargo nextest run -p psh --features data --test docs --locked
