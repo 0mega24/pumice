@@ -58,6 +58,8 @@ an older one, `Enter` runs the line, and `Ctrl-G` leaves the search.
 
 ## vi mode
 
+![set -o vi, then b, cw, ~, k, x and u](img/features/vi-mode.gif)
+
 Choose it in `config.lua` with `psh.editor { mode = "vi" }`, or in a session with `set -o vi` (`set -o emacs` goes
 back). You start in insert mode, and `Esc` goes to command mode.
 
@@ -101,6 +103,8 @@ is. Pass `{ anywhere = true }` to expand a word at any place.
 
 ## History
 
+![Up visiting only echo lines, then a Ctrl-R search](img/features/history-search.gif)
+
 The history file keeps metadata for each command. Sessions share it: a line that you run in one
 terminal is there in the next `Up` of another. A line that starts with a space is not kept (`ignore_space`), and a
 repeat of the last line is not kept (`ignore_dups`). Change these with `psh.opt`.
@@ -109,6 +113,8 @@ repeat of the last line is not kept (`ignore_dups`). Change these with `psh.opt`
 a line twice.
 
 ## Job control
+
+![Two jobs: one stopped with Ctrl-Z and sent to the background, one brought back and stopped with Ctrl-C](img/features/job-control.gif)
 
 An interactive shell has job control, with process groups:
 

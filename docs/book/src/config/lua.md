@@ -14,6 +14,8 @@ version of this API (`"0.1.0"`).
 
 Each call checks its arguments and raises a Lua error with a message that names the problem. Every example on this
 page is tested as a `config.lua` on every change to pumice.
+For worked examples, see the guides: [prompt](../guides/prompt.md), [hooks](../guides/hooks.md),
+[completions](../guides/completions.md), [data commands](../guides/data-commands.md) and [plugins](../guides/plugins.md).
 
 | Group | Names |
 |---|---|
@@ -73,6 +75,8 @@ psh.history.add("echo remembered")
 ```
 
 ## Prompt and theme
+
+![A prompt with the folder and an async git branch, a clock on the right, and a short transient prompt](../img/features/lua-prompt.gif)
 
 ### `psh.prompt(parts)`
 
@@ -136,6 +140,8 @@ psh.abbr("L", "| less", { anywhere = true })
 
 ## Hooks and async
 
+![A cd hook, a slow command report, a hint for a missing command and a line kept out of history](../img/features/lua-hooks.gif)
+
 ### `psh.hook(event, fn)`
 
 Runs `fn` at an event. You can add more than one function for an event, and they run in the order of the calls. An
@@ -179,6 +185,8 @@ end)
 ```
 
 ## Completions
+
+![psh.complete with subcommands, flags and values, shown in the Tab menu](../img/features/completion-specs.gif)
 
 ### `psh.complete(command, spec)`
 

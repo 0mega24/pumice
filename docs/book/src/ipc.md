@@ -28,6 +28,8 @@ srw------- 1 you you 0 Dec  2 15:10 1565947.sock
 
 ## The commands
 
+![psh --ctl query as a table, then a reload that changes the prompt, then a variable set from outside](img/features/control.gif)
+
 ```text
 psh --ctl [--pid N | --all] query
 psh --ctl [--pid N | --all] reload lua|rc|all

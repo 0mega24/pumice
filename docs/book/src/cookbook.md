@@ -234,6 +234,8 @@ Last, bring your history: `history import zsh` reads `~/.zsh_history` and skips 
 
 ## JSON from a web API: filter, select, sort, to CSV
 
+![JSON from an API filtered and sorted, saved as CSV, then summed by language with SQL](img/features/wf-api-report.gif)
+
 **Task:** get a list from an API, keep the active users, and sort them by commits. The examples read this
 `users.json`:
 
@@ -321,6 +323,8 @@ gizmo,1
 query can only read. See [SQL](data.md#sql) and the [`sql` reference](reference/sql.md).
 
 ## Find large files and old processes
+
+![The biggest files of a folder, then the files older than 30 days](img/features/wf-files.gif)
 
 **Task:** which files fill this folder, and which ones are old?
 
@@ -430,6 +434,8 @@ script does. `--posix` turns the extensions off, so it shows you at once when a 
 
 ## An agent script with limits and a trace
 
+![An agent runs check.sh with limits; |> reads its errors and its trace](img/features/agent-script.gif)
+
 **Task:** let a program run a script, stop it when it runs away, and see what happened. `check.sh`:
 
 ```sh
@@ -498,6 +504,8 @@ error as JSON. A program reads `kind` and `status`, not the message. See [Agent 
 
 ## A profile that reads one folder and nothing else
 
+![The profile, then ls and grep work, and cat /etc/passwd and ls .. are refused by the kernel](img/features/restricted-profile.gif)
+
 **Task:** let a tool or a guest run `ls`, `cat` and `grep` in `/srv/docs`, and nothing more. As root, write
 `/etc/pumice/restricted.toml`:
 
@@ -544,6 +552,8 @@ refused it: Landlock lets the shell and its children touch only the paths of the
 take the strictest value. See [Restricted profiles](restricted.md).
 
 ## Write a small plugin and load it
+
+![The files of a todo plugin, then todo add, todo, Tab on todo and plugin list](img/features/plugin-local.gif)
 
 **Task:** a `todo` command with its own completion, loaded only when you first use it. Three files in
 `~/src/todo`:

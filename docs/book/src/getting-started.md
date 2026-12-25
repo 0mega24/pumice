@@ -12,6 +12,8 @@ This chapter walks through both files.
 
 ## The three files
 
+![Each startup file prints a line, so the order in each mode is visible; then timings](img/startup.gif)
+
 pumice reads three startup files of yours, and a script never reads your interactive config. A login shell reads
 the system's `/etc/profile` first, as sh, dash and bash do; on NixOS it sets the whole `PATH`.
 

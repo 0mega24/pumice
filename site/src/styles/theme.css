@@ -1,0 +1,165 @@
+/* The pumice colors for Starlight: the banner blue (docs/assets/banner.svg) and the demo palette
+   (docs/demo/mockups.py). Dark: night ink; light: warm paper. System fonts only. */
+
+:root {
+	--sl-font-system-mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'JetBrains Mono', Menlo, Consolas,
+		'DejaVu Sans Mono', monospace;
+	--pumice-inline-code: #ebb580;
+}
+
+/* Dark. Starlight's gray-1 is the brightest text and gray-7 the dimmest surface. */
+:root,
+:root[data-theme='dark'] {
+	--sl-color-white: #f2eff6; /* headings */
+	--sl-color-gray-1: #e4dfe9; /* body text */
+	--sl-color-gray-2: #c9c3d6;
+	--sl-color-gray-3: #a9a3bd; /* muted */
+	--sl-color-gray-4: #8a84a6; /* icons */
+	--sl-color-gray-5: #3a3558; /* borders */
+	--sl-color-gray-6: #211d3b; /* hover, raised */
+	--sl-color-gray-7: #191631;
+	--sl-color-black: #141126; /* background */
+
+	--sl-color-accent-low: #1b2f45;
+	--sl-color-accent: #529cbe;
+	--sl-color-accent-high: #a6d6ee;
+	--sl-color-text-accent: #72bbdf;
+	--sl-color-text-invert: #141126;
+
+	--sl-color-bg: #141126;
+	--sl-color-bg-nav: #0f0d1d;
+	--sl-color-bg-sidebar: #0f0d1d;
+	--sl-color-bg-inline-code: #211d3b;
+	--sl-color-hairline: #3a3558;
+	--sl-color-hairline-light: #3a3558;
+	--sl-color-hairline-shade: #0f0d1d;
+	--sl-color-backdrop-overlay: rgb(15 13 29 / 0.66);
+
+	/* Asides: note = banner blue, tip = the demo teal, caution = the demo amber. */
+	--sl-color-blue-low: #1c1934;
+	--sl-color-blue: #5589b1;
+	--sl-color-blue-high: #a6d6ee;
+	--sl-color-purple-low: #1c1934;
+	--sl-color-purple: #68949d;
+	--sl-color-purple-high: #b5d4da;
+	--sl-color-orange-low: #33261c;
+	--sl-color-orange: #ca9561;
+	--sl-color-orange-high: #ebb580;
+	--sl-color-red-low: #3a1f29;
+	--sl-color-red: #c46b7e;
+	--sl-color-red-high: #edb4c0;
+	--sl-color-green-low: #1a2e2c;
+	--sl-color-green: #68949d;
+	--sl-color-green-high: #b5d4da;
+}
+
+/* Light: the same hues, dark ink on paper. Body text #26223a on #fbfaf8 is about 14:1, links
+   #2a6f95 about 5.6:1, the muted gray-3 about 8:1. */
+:root[data-theme='light'] {
+	--pumice-inline-code: #8a4f17;
+
+	--sl-color-white: #1a172b;
+	--sl-color-gray-1: #26223a;
+	--sl-color-gray-2: #3a3550;
+	--sl-color-gray-3: #4a4560;
+	--sl-color-gray-4: #6b6584;
+	--sl-color-gray-5: #d3cdc4;
+	--sl-color-gray-6: #ece8e2;
+	--sl-color-gray-7: #f5f3ef;
+	--sl-color-black: #fbfaf8;
+
+	--sl-color-accent-low: #dcebf3;
+	--sl-color-accent: #2a6f95;
+	--sl-color-accent-high: #1d5676;
+	--sl-color-text-accent: #2a6f95;
+	--sl-color-text-invert: #fbfaf8;
+
+	--sl-color-bg: #fbfaf8;
+	--sl-color-bg-nav: #f1eeea;
+	--sl-color-bg-sidebar: #f1eeea;
+	--sl-color-bg-inline-code: #f1eeea;
+	--sl-color-hairline: #d3cdc4;
+	--sl-color-hairline-light: #dcd7cf;
+	--sl-color-hairline-shade: #d3cdc4;
+	--sl-color-backdrop-overlay: rgb(38 34 58 / 0.4);
+
+	--sl-color-blue-low: #eef4f8;
+	--sl-color-blue: #529cbe;
+	--sl-color-blue-high: #1d5676;
+	--sl-color-purple-low: #e9f1f2;
+	--sl-color-purple: #4f7c85;
+	--sl-color-purple-high: #2f5960;
+	--sl-color-orange-low: #f8ecdf;
+	--sl-color-orange: #a8641c;
+	--sl-color-orange-high: #6f3f0d;
+	--sl-color-red-low: #f6e3e7;
+	--sl-color-red: #a3475b;
+	--sl-color-red-high: #6e2636;
+	--sl-color-green-low: #e9f1f2;
+	--sl-color-green: #4f7c85;
+	--sl-color-green-high: #2f5960;
+}
+
+::selection {
+	background: #529cbe;
+	color: #141126;
+}
+
+.sl-markdown-content :not(pre) > code {
+	color: var(--pumice-inline-code);
+}
+
+/* Tables: full borders, and a wide table scrolls instead of pushing the page. */
+.sl-markdown-content table {
+	display: block;
+	max-width: 100%;
+	overflow-x: auto;
+}
+
+.sl-markdown-content :is(th, td):is(:first-child, :last-child, *) {
+	padding: 0.5rem 0.8rem;
+	border: 1px solid var(--sl-color-hairline);
+	vertical-align: top;
+}
+
+.sl-markdown-content th {
+	background: var(--sl-color-gray-6);
+}
+
+/* The start page */
+.hero img {
+	width: min(22rem, 80vw);
+}
+
+/* The demos have the dark background of the page: a border sets them apart. */
+.sl-markdown-content img {
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 0.4rem;
+}
+
+.cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+	gap: 1rem;
+}
+
+.sl-markdown-content .cards a {
+	display: block;
+	margin: 0;
+	padding: 1rem 1.1rem;
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 0.5rem;
+	background: var(--sl-color-gray-7);
+	color: var(--sl-color-gray-2);
+	text-decoration: none;
+}
+
+.sl-markdown-content .cards a:hover {
+	border-color: var(--sl-color-text-accent);
+}
+
+.cards strong {
+	display: block;
+	margin-block-end: 0.3rem;
+	color: var(--sl-color-text-accent);
+}

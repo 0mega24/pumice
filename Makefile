@@ -36,15 +36,35 @@ help: ## Show this help
 	  /^[a-zA-Z0-9_.-]+:.*?## / {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 ##@ Build
-.PHONY: build run book docs decisions clean release
+.PHONY: build run book book-live demos docs decisions clean release
 build: ## Debug build of the workspace
 	$(DEV) cargo build --workspace --locked
 
 run: ## Run psh with ARGS, e.g. make run ARGS='-c "echo hi"'
 	$(DEV) cargo run -q -p psh --locked -- $(ARGS)
 
-book: ## Build the book (docs/book) to target/book
-	$(DEV) mdbook build docs/book
+book: ## Build the docs site (site/, pages in docs/book/src) to target/book
+	nix build --no-update-lock-file -o target/book .#docs
+
+# sync.mjs runs again when a page changes, and astro dev reloads the browser. A background job of
+# sh ignores Ctrl-C, so the trap stops the watcher.
+book-live: ## Serve the docs site at localhost:4321/pumice/, live as the pages change
+	cd site && $(DEV) sh -c '[ -d node_modules ] || npm ci; node sync.mjs || exit; \
+	  node --watch-path=../docs/book/src --watch-preserve-output sync.mjs & trap "kill $$! 2>/dev/null" EXIT; npx astro dev'
+
+# The tapes run an optimized build (target/demo), so the timings they show are real. test-hooks, which lets
+# it read a policy from a scratch folder, needs debug assertions, so the profile keeps them. The restricted
+# tapes name the programs of NixOS (/run/current-system/sw/bin). vhs needs a monospace font that fontconfig
+# finds, so the font comes from nixpkgs.
+TAPES ?= $(wildcard docs/demo/features/[!_]*.tape)
+demos: ## Record the gifs of docs/demo/features (TAPES='docs/demo/features/x.tape' for some)
+	$(DEV) cargo build -p psh --features data,test-hooks --locked --profile demo \
+	  --config 'profile.demo.inherits="release"' --config 'profile.demo.debug-assertions=true'
+	fonts=$$(nix build --no-link --print-out-paths nixpkgs#jetbrains-mono) && \
+	  printf '<?xml version="1.0"?>\n<fontconfig><dir>%s/share/fonts</dir><include ignore_missing="yes">/etc/fonts/fonts.conf</include></fontconfig>\n' \
+	  "$$fonts" > target/demo-fonts.conf
+	printf '%s\n' $(TAPES) | FONTCONFIG_FILE=$$PWD/target/demo-fonts.conf \
+	  $(DEV) nix shell nixpkgs#vhs nixpkgs#yq-go nixpkgs#sqlite -c xargs -P6 -n1 vhs >/dev/null
 
 docs: ## Write the book reference and the man page block from crates/psh/src/builtin/docs.rs
 	PSH_DOCS_WRITE=1 $(DEV) cargo nextest run -p psh --features data --test docs --locked

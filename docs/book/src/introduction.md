@@ -1,7 +1,20 @@
-<div class="hero">
-  <img alt="pumice" src="img/banner.svg">
-  <p>A POSIX shell you can live in.</p>
-</div>
+---
+title: pumice
+description: A POSIX shell you can live in.
+template: splash
+hero:
+  title: A POSIX shell you can live in.
+  image:
+    file: ./img/banner.svg
+    alt: pumice
+  actions:
+    - text: Install
+      link: install/
+      icon: right-arrow
+    - text: Getting started
+      link: getting-started/
+      variant: minimal
+---
 
 pumice runs your scripts unchanged, speaks the bash and zsh you already type, and comes set up like fish. The
 program is called `psh`.
@@ -20,17 +33,17 @@ No Nix? [Install](install.md) has the deb, rpm and AUR packages and the static t
 ## What you get
 
 <div class="cards">
-  <a href="interactive.html"><strong>Interactive</strong>
+  <a href="interactive.md"><strong>Interactive</strong>
     Highlighting, suggestions, Tab menus, emacs and vi keys and job control. No plugin to install.</a>
-  <a href="scripting.html"><strong>Scripts</strong>
+  <a href="scripting.md"><strong>Scripts</strong>
     A valid POSIX script gives the same result as in dash. <code>--posix</code> turns every extension off.</a>
-  <a href="scripting.html#bash"><strong>bash and zsh habits</strong>
+  <a href="scripting.md#bash"><strong>bash and zsh habits</strong>
     Arrays, <code>[[ ]]</code>, <code>${v//a/b}</code> and zsh globs with qualifiers work as you type them.</a>
-  <a href="data.html"><strong><code>|&gt;</code> data</strong>
+  <a href="data.md"><strong><code>|&gt;</code> data</strong>
     Tables, JSON, CSV and SQL after <code>|&gt;</code>. The plain <code>|</code> stays a byte pipe.</a>
-  <a href="agent.html"><strong>Agent mode</strong>
+  <a href="agent.md"><strong>Agent mode</strong>
     Strict defaults, errors as JSON lines, a trace of each command, timeouts and output limits.</a>
-  <a href="restricted.html"><strong>Restricted</strong>
+  <a href="restricted.md"><strong>Restricted</strong>
     A root-owned list of what may run, with Landlock, seccomp and namespaces below it.</a>
 </div>
 

@@ -64,6 +64,8 @@ only looked up after `|>`.
 
 ## Sources
 
+![ls sorted by size, env filtered, the last two history entries, and this shell in ps](img/features/data-sources.gif)
+
 Four commands start a pipeline with rows, so you need no `open` or `from`:
 
 | Source | Rows |
@@ -153,6 +155,8 @@ psh: line 1: where: the input is not data; read it with `from` first
 
 ## SQL
 
+![open users.json, then where, select and sort-by, then SQL with GROUP BY](img/features/sql-json.gif)
+
 `sql` puts its input in an in-memory SQLite table called `it`, runs one statement and gives the result rows back. You
 have the whole SQLite dialect, `json_extract` and window functions included:
 
@@ -186,6 +190,8 @@ Data commands also work in script mode, so this runs from any shell: `psh -c 'op
 `--posix`, `|>` is off and has its POSIX meaning again (a pipe into an empty command).
 
 ## Table looks
+
+![table --themes, ascii and markdown borders, and a theme from config.lua](img/features/table-themes.gif)
 
 `psh.table` in `config.lua` sets how a table prints on a terminal. The keys are `border` (`"rounded"`, `"light"`,
 `"heavy"`, `"ascii"`, `"markdown"` or `"none"`), `index` (the `#` column), `header_rule` and `padding`:

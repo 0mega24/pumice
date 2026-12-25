@@ -208,9 +208,9 @@
                     deadnix
                     gnumake
                     hyperfine
-                    mdbook
                     nfpm
                     nixfmt
+                    nodejs
                     sccache
                     statix
                     typos
@@ -229,6 +229,8 @@
             psh-static-x86_64-full = static "x86_64-unknown-linux-musl" fullArgs.cargoExtraArgs;
             psh-static-aarch64 = static "aarch64-unknown-linux-musl" "--locked";
             psh-static-aarch64-full = static "aarch64-unknown-linux-musl" fullArgs.cargoExtraArgs;
+            # The docs site (Starlight): `make book` builds it to target/book, for a static web server.
+            docs = import ./site { inherit pkgs; };
           };
           checks = {
             inherit psh;

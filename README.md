@@ -108,7 +108,7 @@ $ cat f.csv |> from csv |> sql "select sum(qty) total from it" | cat
 In a terminal the result is a table (see the recording below); into a pipe or a file it is JSON lines. `psh --ctl` changes the running shell from outside.
 
 <p align="center">
-  <img alt="psh with the data build: ps aux piped through from ssv, where, select and first into a table, sort still a plain pipe, a SQL group by on the same table, psh --ctl setting a variable and reloading config.lua for a heavy-bordered table theme, and the table as markdown" src="docs/demo/data.gif" width="100%">
+  <img alt="psh with the data build: the ps rows through where and select into a table, sort still a plain pipe, a SQL group by on the same rows, psh --ctl setting a variable and reloading config.lua for a heavy-bordered table theme, and the table as markdown" src="docs/demo/data.gif" width="100%">
 </p>
 
 ### Safe for agents and servers
@@ -201,7 +201,7 @@ More examples (integrations, a restricted profile, a plugin) are in `share/pumic
 ## Documentation
 
 `man psh`, the [design decisions](spec/decisions/), the [roadmap](docs/roadmap.md) and the
-[v1 checklist](docs/v1-checklist.md), which lists every feature with the test that proves it. The book is in `docs/book/`: `make book` builds it to `target/book`.
+[v1 checklist](docs/v1-checklist.md), which lists every feature with the test that proves it. The docs site is in `site/` (Starlight), its pages in `docs/book/src/`: `make book` builds it to `target/book`, `make book-live` serves it while you edit.
 
 ## Status
 
