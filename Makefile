@@ -155,18 +155,18 @@ comments: ## Comments say why: no history, origin, process words or decision num
 .PHONY: mutants mutants-all no-jail
 BASE ?= origin/main
 MUTANTS_DIR = target/mutants-diff
-# Parallel mutants. CI and hosts with more cores pass a higher number.
+# Parallel mutants. Hosts with more cores pass a higher number.
 MUTANTS_JOBS ?= 3
 # A mutant of a process ID can make psh signal pid -1, that is every process of the user. Each test
 # then runs in its own PID namespace, where such a signal ends only that test (tests/mutants-jail.sh). A
-# host that can not make one runs no mutants, except in CI, where a container isolates the run already.
+# host that can not make one runs no mutants: on a CI runner the signal would end the runner too.
 MUTANTS_RUNNER := $(shell unshare --user --map-current-user --pid --fork --mount-proc true 2>/dev/null \
 	&& echo unshare --user --map-current-user --pid --fork --mount-proc $(CURDIR)/tests/mutants-jail.sh)
 # A compile server that the first build starts under the memory limit can not start the compiler.
 SCCACHE_FIRST = command -v sccache >/dev/null && { sccache --start-server >/dev/null 2>&1 || :; };
 ifneq ($(MUTANTS_RUNNER),)
 mutants mutants-all: export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER = $(MUTANTS_RUNNER)
-else ifneq ($(CI),true)
+else
 mutants mutants-all: no-jail
 no-jail: ; @echo 'mutants: no PID namespace on this host; run them in CI or on a host with unshare' >&2; exit 1
 endif

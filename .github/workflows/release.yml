@@ -10,8 +10,8 @@ permissions: {}
 
 jobs:
   release:
-    runs-on: [self-hosted, nixmox, big]
-    timeout-minutes: 60
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     permissions:
       contents: write
     env:
