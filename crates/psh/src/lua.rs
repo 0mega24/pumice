@@ -802,7 +802,7 @@ fn run_code(
         Ok(status) | Err(Flow::Return(status) | Flow::Error(status) | Flow::Fatal(status)) => {
             status
         }
-        Err(Flow::Discard) => 1,
+        Err(Flow::Discard | Flow::TooDeep) => 1,
         Err(flow @ (Flow::Exit(_) | Flow::Break(_) | Flow::Continue(_))) => {
             leave.set(Some(flow));
             return Err(Error::runtime("exit"));

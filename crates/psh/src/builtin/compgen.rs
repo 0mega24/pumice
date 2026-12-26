@@ -420,7 +420,7 @@ pub(super) fn bind(src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
 /// Keeps a flow that ends the shell, or the line (130); another one only gives no matches.
 const fn fatal(flow: Flow) -> Result<(), Flow> {
     match flow {
-        Flow::Return(_) | Flow::Fatal(_) | Flow::Discard => Ok(()),
+        Flow::Return(_) | Flow::Fatal(_) | Flow::Discard | Flow::TooDeep => Ok(()),
         Flow::Error(status) if status != 130 => Ok(()),
         Flow::Error(_) | Flow::Exit(_) | Flow::Break(_) | Flow::Continue(_) => Err(flow),
     }

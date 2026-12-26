@@ -13,7 +13,7 @@ use crate::builtin::{declare, printf};
 use crate::expand::{Mode, Words, expand_operand, expand_single, join_separator, push_list};
 use crate::field::{Field, Origin};
 use crate::pattern::{self, Pattern};
-use crate::shell::{Flow, Key, Shell, Value, fatal};
+use crate::shell::{Flow, Key, Shell, Value, deeper, fatal};
 
 /// Appends the expansion of `param` to `words`. `quoted` is true inside double quotes or a
 /// here-document: the bytes are then not split and not pattern characters.
@@ -27,6 +27,9 @@ pub(crate) fn expand_param(
     if sh.options.posix && is_bash(param) {
         return fail(src, param, "this expansion is off in posix mode");
     }
+    if !is_plain(param) {
+        deeper(sh, src, param.span.start, None)?;
+    }
     let key = subscript_key(sh, src, param, None)?;
     if !param.indirect {
         return expand_target(sh, src, (param, key), (quoted, mode), words);
@@ -39,7 +42,7 @@ pub(crate) fn expand_param(
         _ => return fail(src, param, "invalid indirect expansion"),
     };
     let (modifier, flags) = (param.modifier.clone(), param.flags.clone());
-    let target = Parameter { span: param.span, modifier, flags, ..target.clone() };
+    let target = Parameter { span: param.span, modifier, flags, ..Parameter::clone(target) };
     let target_key = subscript_key(sh, src, &target, Some(&name))?;
     if quoted && !is_at(&target) {
         words.field.mark_quoted();

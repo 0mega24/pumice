@@ -252,6 +252,78 @@ fn a_file_that_is_run_with_no_interpreter() {
     assert!(stderr(&script).contains("Permission denied"), "{}", stderr(&script));
 }
 
+/// Rows: a script that recurses without end, and the name in its error.
+#[test]
+fn endless_recursion_is_an_error() {
+    let rows = [
+        ("f() { f; }; f", "f"),
+        ("a() { b; }; b() { (exit 3); eval a; }; b", ""),
+        ("r='eval \"$r\"'; eval \"$r\"", "eval"),
+        ("echo '. ./d' >d; . ./d", "."),
+        ("trap f USR1; f() { kill -s USR1 $$; }; f", "f"),
+        ("alias a='eval a'; eval a", "eval"),
+        ("f() { while :; do case x in x) if { f; }; then :; fi;; esac; done; }; f", "f"),
+        ("f() { : \"${x:-\"$((1 + ${#x} $(f)))\"}\"; f; }; f() { f || f; f; }; f", "f"),
+        ("command{,}{,}{,}{,}{,}{,}{,}{,}{,}{,}{,}{,} :", "command"),
+        ("unguarded{,}{,}{,}{,}{,}{,}{,}{,}{,}{,}{,}{,} :", "unguarded"),
+    ];
+    for (script, name) in rows {
+        // The stack at the start, then one that the script makes smaller or larger.
+        for (limit, change) in [("1024", ""), ("256", ""), ("8192", "ulimit -Ss 512; ")] {
+            let script = format!("trap 'echo out' EXIT; {change}{{\n{script}\n}} >o; echo next");
+            let out = run_limited(&format!("-Ss {limit}"), &script);
+            let err = stderr(&out);
+            assert!(err.ends_with(&format!("{name}: recursion too deep\n")), "{script:?}: {err}");
+            assert_eq!(err.lines().count(), 1, "one error of {script:?}: {err}");
+            assert_eq!((out.status.code(), &*stdout(&out)), (Some(1), "out\n"), "{script:?}");
+        }
+    }
+    // Each level is a process, on the stack of the one before it: its caller goes on.
+    let nested = run_limited("-Ss 1024", "echo ./s >s; chmod +x s; ./s; echo $?");
+    let want = ("1\n".to_owned(), "psh: line 1: ./s: recursion too deep\n".to_owned());
+    assert_eq!((stdout(&nested), stderr(&nested)), want);
+    let test =
+        run_limited("-Ss 1024", "[ !{,}{,}{,}{,}{,}{,}{,}{,}{,}{,}{,}{,}{,}{,}{,}{,} ]; echo $?");
+    assert_eq!(stdout(&test), "2\n", "{}", stderr(&test));
+}
+
+#[test]
+fn recursion_that_ends_works() {
+    // 2,000 levels need more than 1 MiB and less than 64 MiB in each build.
+    let script = "f() { [ $1 = 0 ] || f $(($1 - 1)); }; ulimit -Ss SIZE; f 2000; echo ok";
+    let run = |size| stdout(&run_limited("-Ss 8192", &script.replace("SIZE", size)));
+    assert_eq!((run("1024"), run("65536")), (String::new(), "ok\n".to_owned()));
+    // A stack that is small from the start still runs functions.
+    let small = run_limited("-Ss 160", &script.replace("ulimit -Ss SIZE; f 2000", "f 1"));
+    assert_eq!(stdout(&small), "ok\n", "{}", stderr(&small));
+}
+
+#[test]
+fn funcnest_limits_the_function_calls() {
+    const F: &str = "f() { [ $1 = 1 ] || f $(($1 - 1)); }; ";
+    let limited = "psh: line 1: f: recursion too deep (FUNCNEST=3)\n";
+    for (nest, calls, ends) in [
+        ("3", 3, true),
+        ("3", 4, false),
+        ("' 3 '", 4, false),
+        ("0", 9, true),
+        ("-1", 9, true),
+        ("3x", 9, true),
+        ("''", 9, true),
+    ] {
+        // A sourced file and `eval` are no function calls.
+        let script = format!("{F}FUNCNEST={nest}; echo 'eval f {calls}' >d; . ./d; echo ok");
+        let out = run(&script);
+        let want = if ends { (Some(0), "ok\n", "") } else { (Some(1), "", limited) };
+        assert_eq!((out.status.code(), &*stdout(&out), &*stderr(&out)), want, "{script}");
+    }
+    let rows: &[Row] = &[
+        ("g() { local FUNCNEST=1; f; }; f() { :; }; g; echo no", "", 1, "(FUNCNEST=1)"),
+        ("g() { local FUNCNEST=1; }; f() { g; }; g; f; echo ok", "ok\n", 0, ""),
+    ];
+    check_rows(&[], rows);
+}
+
 #[test]
 fn a_failed_fork_gives_status_two() {
     for script in ["(exit 0)", "env", "true | true", "true &"] {

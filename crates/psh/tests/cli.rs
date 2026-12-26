@@ -449,6 +449,7 @@ fn json_error_lines() {
         (J, ":\necho >/no/f", 2, &[("exec", 2, 6, "", 0, NO_FILE)]),
         (A, "echo $X", 2, &[("exec", 1, 6, "", 2, "X: parameter not set")]),
         (A, "echo ${x?gone}", 2, &[("exec", 1, 6, "", 2, "x: gone")]),
+        (A, "f() { f; }\nf", 1, &[("exec", 1, 7, "", 1, "f: recursion too deep")]),
         (A, "set -o nosuch", 2, &[("exec", 1, 1, "", 2, "set: Illegal option -o nosuch")]),
         (A, ": >/no/f", 2, &[("exec", 1, 3, "", 2, NO_FILE)]),
         // The shell goes on: the status of the line stays unknown.

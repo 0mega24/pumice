@@ -9,7 +9,7 @@ use crate::arith::Number;
 use crate::expand::{Mode, expand};
 use crate::field::{Field, Origin};
 use crate::pattern::{Pattern, regex};
-use crate::shell::{Flow, Key, Shell, Value, is_name, report};
+use crate::shell::{Flow, Key, Shell, Value, deeper, is_name, report};
 use crate::{arith, array, sys};
 
 type Truth = Result<bool, String>;
@@ -95,6 +95,9 @@ impl<'a> Parser<'a> {
     }
 
     fn not(&mut self) -> Truth {
+        if sys::stack_is_low() {
+            return Err("expression nested too deeply".to_owned());
+        }
         // A `!` at the end is false negated, which gives the same truth as the string `!`.
         if self.peek() == Some(b"!") {
             self.pos += 1;
@@ -238,6 +241,7 @@ pub(crate) fn conditional(
     offset: usize,
     test: &Test,
 ) -> Result<bool, Flow> {
+    deeper(sh, src, offset, None)?;
     let fail = |message: &str| {
         report(src, offset, format_args!("[[: {message}"));
         Flow::Error(2)

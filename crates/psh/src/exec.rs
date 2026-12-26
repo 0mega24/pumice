@@ -30,8 +30,8 @@ use crate::expand::{Mode, expand, expand_assignment, expand_body, expand_single}
 use crate::field::Field;
 use crate::pattern::Pattern;
 use crate::shell::{
-    Exec, Flow, Frame, Function, Key, Saved, Shell, Value, child_status, is_name, json_exit,
-    position, report, report_limit, report_timeout,
+    Exec, Flow, Frame, Function, Key, Saved, Shell, Value, child_status, deeper, is_name,
+    json_exit, position, report, report_limit, report_timeout, too_deep,
 };
 use crate::{arith, array, assist, brace, guard, lua, policy, prompt, redir, script, sys};
 
@@ -393,7 +393,7 @@ pub(crate) fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec 
                 None => Rc::from(&*sh.name),
             };
             let function = Function {
-                body: (*definition.body).clone(),
+                body: Rc::clone(&definition.body),
                 src: shared_src(sh, src),
                 name: Rc::from(name),
                 file,
@@ -500,6 +500,7 @@ pub(crate) fn call(sh: &mut Shell, function: &Function, args: &[Vec<u8>]) -> Exe
 /// Runs a compound command (XCU 2.9.4).
 fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
     let offset = compound.span.start;
+    deeper(sh, src, offset, None)?;
     if matches!(compound.kind, CompoundKind::Subshell(_))
         && policy::forbid(sh, src, offset, "a subshell")
     {
@@ -942,6 +943,13 @@ fn run_named(
     #[cfg(feature = "data")]
     let function = function.filter(|_| builtin != Some(Builtin::Data));
     let lua_command = function.is_none() && builtin.is_none() && sh.commands.contains(name);
+    if function.is_some() || lua_command {
+        deeper(sh, src, offset, Some(name))?;
+    }
+    let calls = || sh.frames.iter().filter(|frame| !frame.temporary).count();
+    if function.is_some() && sh.funcnest > 0 && calls() >= sh.funcnest {
+        too_deep(src, offset, name, &format!(" (FUNCNEST={})", sh.funcnest))?;
+    }
     if function.is_some() || lua_command || builtin.is_some() {
         // The redirections happen before the assignments of a function or built-in.
         return redir::with_saved(sh, src, &redirects, false, |sh| {
@@ -1004,6 +1012,7 @@ pub(crate) fn unguarded(
     if argv.first().is_some_and(|name| name == b"unguarded") {
         argv.remove(0);
     }
+    deeper(sh, src, offset, Some(b"unguarded"))?;
     let before = std::mem::replace(&mut sh.unguarded, true);
     // The parser reads an array operand only after a declaration command or `let` as first word.
     let result = run_named(sh, src, offset, argv, Vec::new(), rest, last);
@@ -1512,6 +1521,10 @@ pub(crate) fn exec_external(src: &str, offset: usize, program: &Program) -> u8 {
 /// not a script: status 126.
 fn run_as_script(src: &str, offset: usize, path: &CStr, program: &Program) -> u8 {
     let name = program.name();
+    // The script runs on the stack of this process, below the script that started it.
+    if sys::stack_is_low() {
+        return child_status(too_deep(src, offset, name.as_bytes(), ""));
+    }
     let bytes = |args: &[CString]| args.iter().map(|arg| arg.to_bytes().to_vec()).collect();
     match fs::read(OsStr::from_bytes(path.to_bytes())).map(String::from_utf8) {
         Ok(Ok(text)) => {

@@ -4,7 +4,7 @@ use psh_syntax::{WordPart, is_name_char, is_name_start};
 
 use crate::array;
 use crate::expand::expand_body;
-use crate::shell::{Flow, Key, Shell, Value, fatal as fail, report};
+use crate::shell::{Flow, Key, Shell, Value, deeper, fatal as fail, report};
 use crate::sys;
 
 /// The value of `$((text))` as decimal text. `text` is expanded as in double quotes first, then
@@ -26,6 +26,7 @@ fn expand_text(sh: &mut Shell, src: &str, offset: usize, text: &str) -> Result<V
     if !quotes && !text.contains(['$', '`', '\\']) {
         return Ok(text.into());
     }
+    deeper(sh, src, offset, None)?;
     let mut word = psh_syntax::parse_arithmetic(text, sh.options.posix)
         .or_else(|err| fail(src, offset, format!("arithmetic expression: {}", err.message)))?;
     for part in &mut word.parts {
@@ -249,7 +250,7 @@ impl<'a> Parser<'a> {
 
     /// Runs `parse` one level deeper.
     fn deeper(&mut self, parse: impl FnOnce(&mut Self) -> Num) -> Num {
-        if self.depth == MAX_DEPTH {
+        if self.depth == MAX_DEPTH || sys::stack_is_low() {
             return Err("expression nested too deeply");
         }
         self.depth += 1;

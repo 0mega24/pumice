@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use crate::error::ErrorKind;
 use crate::parse::lexer::{PResult, Parser, is_name};
 use crate::parse::word::{WordMode, word_from_parts};
@@ -30,14 +32,14 @@ impl Parser<'_> {
             }
         }
         self.close();
-        WordPart::Parameter(Parameter {
+        WordPart::Parameter(Rc::new(Parameter {
             span: Span::new(start, self.pos),
             name,
             subscript: None,
             indirect: false,
             modifier: Modifier::Plain,
             flags: None,
-        })
+        }))
     }
 
     /// `${..}` in all its forms (XCU 2.6.2).
@@ -76,7 +78,8 @@ impl Parser<'_> {
         self.consume(TokenKind::Parameter, 1);
         self.leave();
         let span = Span::new(start, self.pos);
-        Ok(WordPart::Parameter(Parameter { span, name, subscript, indirect, modifier, flags }))
+        let part = Parameter { span, name, subscript, indirect, modifier, flags };
+        Ok(WordPart::Parameter(Rc::new(part)))
     }
 
     /// The `(flags)` after `${` (zsh); none when there is no `(`.

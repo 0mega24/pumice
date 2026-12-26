@@ -42,6 +42,9 @@ pub(crate) struct Shell {
     /// The options from the command line.
     pub(crate) options: Options,
 
+    /// `FUNCNEST`: the most function calls that can be open; 0 is no limit.
+    pub(crate) funcnest: usize,
+
     /// True while a command of `unguarded` runs: the guard checks nothing.
     pub(crate) unguarded: bool,
 
@@ -266,7 +269,7 @@ pub(crate) struct Terminal {
 /// itself while it runs.
 #[derive(Debug)]
 pub(crate) struct Function {
-    pub(crate) body: CompoundCommand,
+    pub(crate) body: Rc<CompoundCommand>,
 
     /// The text that the spans of `body` point into: one copy for each source text.
     pub(crate) src: Rc<str>,
@@ -684,6 +687,11 @@ impl Shell {
         if name == b"PATH" {
             self.hash.clear();
         }
+        if name == b"FUNCNEST" {
+            // A value that is no number is no limit (bash).
+            let text = String::from_utf8_lossy(self.var(name).unwrap_or_default());
+            self.funcnest = text.trim().parse().unwrap_or(0);
+        }
         if matches!(name, b"LC_ALL" | b"LC_CTYPE" | b"LANG") {
             // The first of the three that is not empty names the locale (POSIX XBD 8.2).
             let set = [&b"LC_ALL"[..], b"LC_CTYPE", b"LANG"].map(|var| self.var(var));
@@ -710,8 +718,8 @@ impl Shell {
                 drop(self.vars.insert(name.to_vec(), var));
             }
         }
-        // The flag of the locale, once at start.
-        for name in [&b"LC_ALL"[..], b"LC_CTYPE", b"LANG"] {
+        // The flag of the locale and `FUNCNEST`, once at start.
+        for name in [&b"LC_ALL"[..], b"LC_CTYPE", b"LANG", b"FUNCNEST"] {
             self.var_changed(name);
         }
         let pwd = match self.var(b"PWD") {
@@ -1006,6 +1014,10 @@ pub(crate) enum Flow {
     /// A glob with no match under `failglob`: the rest of the complete command does not run, and
     /// the shell, also a script, goes on with the next one and status 1 (bash).
     Discard,
+
+    /// Too many levels of shell code: as [`Self::Fatal`] with status 1, but the files of `.` end too,
+    /// because each level that went on could go down again.
+    TooDeep,
 }
 
 /// The result of running a command: its exit status, or a change of control flow.
@@ -1020,7 +1032,7 @@ pub(crate) const fn child_status(result: Exec) -> u8 {
             Flow::Exit(status) | Flow::Return(status) | Flow::Error(status) | Flow::Fatal(status),
         ) => status,
         Err(Flow::Break(_) | Flow::Continue(_)) => 0,
-        Err(Flow::Discard) => 1,
+        Err(Flow::Discard | Flow::TooDeep) => 1,
     }
 }
 
@@ -1069,6 +1081,25 @@ pub(crate) fn report_ending(src: &str, offset: usize, status: u8, message: impl 
 pub(crate) fn fatal<T>(src: &str, offset: usize, message: impl Display) -> Result<T, Flow> {
     report_ending(src, offset, 2, message);
     Err(Flow::Fatal(2))
+}
+
+/// Ok when the stack has room for one more level of shell code. Else the error is of the command
+/// `name`, or of the function that runs.
+#[inline]
+pub(crate) fn deeper(sh: &Shell, src: &str, offset: usize, name: Option<&[u8]>) -> Exec {
+    if !sys::stack_is_low() {
+        return Ok(0);
+    }
+    let name = name.or_else(|| sh.calls.last().map(|call| &*call.0)).unwrap_or(&sh.name);
+    too_deep(src, offset, name, "")
+}
+
+/// Writes the error of too many levels; `why` follows the text. `command` does not soften it.
+#[cold]
+pub(crate) fn too_deep(src: &str, offset: usize, name: &[u8], why: &str) -> Exec {
+    let name = String::from_utf8_lossy(name);
+    write_report(position(src, offset), 1, format_args!("{name}: recursion too deep{why}"));
+    Err(Flow::TooDeep)
 }
 
 /// [`report`] for a caller that has no offset.

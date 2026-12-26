@@ -110,6 +110,8 @@ pub(super) fn read(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
 /// lines of standard input, or of `fd`, become the elements of `array` (`MAPFILE`), which is empty
 /// first. A line ends with `delim` (newline), which `-t` removes. `-s` skips lines, and `-n` stops
 /// after that many (0: no limit), with the rest of the input left for the next command.
+// Not inlined: its buffer would be in the frame of each `eval`.
+#[inline(never)]
 pub(super) fn mapfile(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     let Some((found, names)) = given(src, offset, "mapfile", args, (b"tndsucCO", b"ndsucCO"))
     else {

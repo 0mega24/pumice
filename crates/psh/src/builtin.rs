@@ -32,7 +32,7 @@ use crate::arith::Number;
 #[cfg(feature = "data")]
 use crate::data;
 use crate::exec::{exec_external, program, run_found, unguarded};
-use crate::shell::{Exec, Flow, Shell, report, report_ending, soft};
+use crate::shell::{Exec, Flow, Shell, deeper, report, report_ending, soft};
 use crate::{arith, bytes, ipc, policy, script, sys};
 use vars::Attribute;
 
@@ -251,6 +251,11 @@ impl Builtin {
     pub(crate) fn run(self, sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]) -> Exec {
         if policy::builtin(sh, src, offset, self, argv) {
             return Ok(1);
+        }
+        if matches!(self, Self::Dot | Self::Source | Self::Eval | Self::Command | Self::Direct)
+            || matches!(self, Self::Fc | Self::Lua)
+        {
+            deeper(sh, src, offset, argv.first().map(Vec::as_slice))?;
         }
         let status = self.perform(sh, src, offset, argv);
         if policy::changes_folder(self) {

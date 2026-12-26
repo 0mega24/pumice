@@ -6,6 +6,7 @@ mod token;
 mod tree;
 
 pub use error::{ErrorKind, SyntaxError};
+pub use parse::{set_stack_limit, stack_address};
 pub use token::{Span, Token, TokenKind};
 pub use tree::{
     AndOr, AndOrOp, ArithmeticFor, ArrayItem, Assignment, AssignmentValue, Backquoted, CaseClause,

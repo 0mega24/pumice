@@ -236,7 +236,7 @@ fn expand_part(
             // variable) is not read again line by line; upgrade when a case needs it.
             let inner = src.get(span.start + 2..span.end - 1);
             let again = inner.filter(|text| !sh.aliases.is_empty() || text.contains("alias"));
-            let program = (program, again);
+            let program = (&**program, again);
             if let WordPart::ProcessSubstitution(_, op, _) = part {
                 field.push(&subst::process(sh, src, span.start, *op, program)?, Origin::Quoted);
             } else {

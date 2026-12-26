@@ -47,7 +47,7 @@ impl WordMode {
 }
 
 impl WordPart {
-    pub(crate) const fn span(&self) -> Span {
+    pub(crate) fn span(&self) -> Span {
         match self {
             Self::Literal(span, _)
             | Self::Escaped(span, _)

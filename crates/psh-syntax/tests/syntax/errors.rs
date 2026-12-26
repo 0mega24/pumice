@@ -63,7 +63,8 @@ fn recovery_keeps_the_commands_before_and_after_an_error() {
 
 #[test]
 fn nesting_past_the_limit_is_too_deep_for_each_recursive_form() {
-    let forms: [Form; 11] = [
+    let forms: [Form; 12] = [
+        ("arithmetic", |n| format!("echo {}1{}", "$((".repeat(n), "))".repeat(n))),
         ("subshell", |n| "( ".repeat(n) + "a" + &" )".repeat(n)),
         ("brace group", |n| "{ ".repeat(n) + "a;" + &" }".repeat(n)),
         ("if", |n| "if ".repeat(n) + "a" + &"; then a; fi".repeat(n)),
@@ -90,7 +91,8 @@ fn nesting_past_the_limit_is_too_deep_for_each_recursive_form() {
 
 #[test]
 fn nesting_at_the_limit_is_accepted_and_one_more_level_is_not() {
-    let forms: [Limit; 6] = [
+    let forms: [Limit; 7] = [
+        ("arithmetic", MAX_DEPTH + 1, |n| format!("echo {}1{}", "$((".repeat(n), "))".repeat(n))),
         ("subshell", MAX_DEPTH, |n| "( ".repeat(n) + "a" + &" )".repeat(n)),
         ("brace group", MAX_DEPTH, |n| "{ ".repeat(n) + "a;" + &" }".repeat(n)),
         ("if", MAX_DEPTH, |n| "if ".repeat(n) + "a" + &"; then a; fi".repeat(n)),
@@ -156,4 +158,15 @@ fn recovery_after_errors_in_nested_constructs_resets_the_depth() {
 fn backquote_nesting_counts_toward_the_depth_limit() {
     let src = format!("echo {}`echo $(a)`{}", "$(echo ".repeat(98), ")".repeat(98));
     assert_eq!(parse(&src).errors.first().map(|e| e.kind), Some(ErrorKind::TooDeep), "depth");
+}
+
+#[test]
+fn a_parser_near_the_end_of_the_stack_stops() {
+    let parse_at = |limit| {
+        psh_syntax::set_stack_limit(limit);
+        parse("( a )").errors.first().map(|e| e.kind)
+    };
+    let here = psh_syntax::stack_address();
+    assert_eq!(parse_at(here + (1 << 16)), Some(ErrorKind::TooDeep), "below the limit");
+    assert_eq!(parse_at(here - (1 << 20)), None, "above the limit");
 }

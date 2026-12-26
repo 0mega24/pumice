@@ -132,7 +132,9 @@ pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
     }
     loop {
         match result {
-            Err(Flow::Error(status) | Flow::Fatal(status)) if interactive => sh.status = status,
+            Err(Flow::Error(_) | Flow::Fatal(_) | Flow::TooDeep) if interactive => {
+                sh.status = child_status(result);
+            }
             Ok(_) => {}
             flow => return leave(sh, flow),
         }
@@ -230,7 +232,9 @@ fn home_file(sh: &Shell, name: &str) -> Option<PathBuf> {
 /// over, as in dash. An interactive shell goes on after an error in it.
 fn source(sh: &mut Shell, path: &Path) -> Exec {
     match sourced(sh, path) {
-        Err(Flow::Error(status) | Flow::Fatal(status)) if sh.options.interactive => Ok(status),
+        result @ Err(Flow::Error(_) | Flow::Fatal(_) | Flow::TooDeep) if sh.options.interactive => {
+            Ok(child_status(result))
+        }
         result => result,
     }
 }
@@ -253,7 +257,7 @@ pub(crate) fn reload(sh: &mut Shell, lua: bool, rc: bool) -> lua::Outcome<()> {
     }
     if rc && let Some(path) = home_file(sh, ".pshrc") {
         match sourced(sh, &path) {
-            Err(Flow::Error(_) | Flow::Fatal(_)) => {
+            Err(Flow::Error(_) | Flow::Fatal(_) | Flow::TooDeep) => {
                 done = done.and(Err(format!("{}: failed", path.display())));
             }
             result => {
@@ -425,9 +429,9 @@ fn run_loop(
                             sh.status = 1;
                             1
                         }
-                        Err(Flow::Error(failed) | Flow::Fatal(failed)) if go_on => {
-                            sh.status = failed;
-                            failed
+                        Err(Flow::Error(_) | Flow::Fatal(_) | Flow::TooDeep) if go_on => {
+                            sh.status = child_status(result);
+                            sh.status
                         }
                         // Errexit ends the input; the `exit` builtin ends the session.
                         Err(Flow::Exit(failed)) if repl && sh.errexited.replace(false) => {

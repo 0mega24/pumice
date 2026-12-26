@@ -35,6 +35,8 @@ use nix::unistd::{
     getpgrp, isatty, pipe2, read, setpgid, tcgetpgrp, tcsetpgrp, write,
 };
 
+use psh_syntax::stack_address;
+
 #[derive(Debug)]
 #[must_use = "a child must be waited for"]
 pub(crate) struct Child(Pid);
@@ -189,8 +191,73 @@ extern "C" fn read_pipe_disposition() {
     PIPE_IGNORED.store(is_ignored(libc_signal(Signal::SIGPIPE)), Ordering::Relaxed);
 }
 
-/// Sets the signal dispositions that the shell needs at startup.
+/// The stack that shell code leaves for the rest: a message, the action of a trap, the parser, libc.
+const STACK_RESERVE: usize = if cfg!(debug_assertions) { 1 << 20 } else { 256 << 10 };
+
+thread_local! {
+    /// The lowest address where shell code goes one level deeper. The first look finds it.
+    static STACK_LIMIT: Cell<usize> = const { Cell::new(usize::MAX) };
+
+    /// The most that the stack of the main thread can grow; 0 on another thread.
+    static MAIN_STACK: Cell<usize> = const { Cell::new(0) };
+}
+
+/// True when the stack has no room for one more level of shell code.
+#[inline]
+pub(crate) fn stack_is_low() -> bool {
+    // The limit can be higher now (`ulimit -s`).
+    stack_address() < STACK_LIMIT.get() && {
+        find_stack_limit();
+        stack_address() < STACK_LIMIT.get()
+    }
+}
+
+/// Sets the limits for the stack that this thread has now.
+fn find_stack_limit() {
+    let (end, size) = match MAIN_STACK.get() {
+        0 => thread_stack(),
+        most => {
+            let size = soft_stack_limit().min(most);
+            #[expect(unsafe_code, reason = "nix has no getauxval()")]
+            // SAFETY: getauxval() only reads the values that the kernel gave at the start.
+            let top = unsafe { nix::libc::getauxval(nix::libc::AT_EXECFN) };
+            // The path of the program is the first thing on the stack, above the environment.
+            (usize::try_from(top).unwrap_or(0).saturating_sub(size), size)
+        }
+    };
+    // A small stack gives a part of it.
+    let reserve = STACK_RESERVE.min(size / 4);
+    STACK_LIMIT.set(end + reserve);
+    psh_syntax::set_stack_limit(end + reserve / 2);
+}
+
+fn soft_stack_limit() -> usize {
+    let soft = limits(Resource::RLIMIT_STACK).ok().and_then(|(soft, _)| soft);
+    soft.and_then(|soft| usize::try_from(soft).ok()).unwrap_or(usize::MAX)
+}
+
+/// The lowest address and the size of the stack of another thread. Zeros, no limit, when not known.
+fn thread_stack() -> (usize, usize) {
+    let mut attr = std::mem::MaybeUninit::uninit();
+    let (mut end, mut size) = (std::ptr::null_mut(), 0);
+    #[expect(unsafe_code, reason = "nix has no pthread_getattr_np()")]
+    // SAFETY: `attr` is read only after pthread_getattr_np() has filled it, and is destroyed once. The
+    // other pointers are to locals.
+    unsafe {
+        if nix::libc::pthread_getattr_np(nix::libc::pthread_self(), attr.as_mut_ptr()) == 0 {
+            nix::libc::pthread_attr_getstack(attr.as_ptr(), &raw mut end, &raw mut size);
+            nix::libc::pthread_attr_destroy(attr.as_mut_ptr());
+        }
+    }
+    (end.addr(), size)
+}
+
+/// Prepares the main thread: finds its stack and sets the signal dispositions that the shell needs.
 pub(crate) fn init() {
+    // The kernel keeps room below the stack for the limit of the start, and at least 128 MiB, so a
+    // script can raise a smaller limit to that. With no limit, 1 GiB still ends before the memory.
+    MAIN_STACK.set(soft_stack_limit().clamp(120 << 20, 1 << 30));
+    find_stack_limit();
     // A shell and the commands it starts get the SIGPIPE disposition that the shell got, so that
     // a writer to a closed pipe stops, unless the parent ignored SIGPIPE (XCU 2.11).
     let pipe =
@@ -1460,6 +1527,7 @@ pub(crate) fn set_limits(
 ) -> io::Result<()> {
     setrlimit(resource, soft.unwrap_or(RLIM_INFINITY), hard.unwrap_or(RLIM_INFINITY))
         .map_err(io::Error::from)
+        .map(|()| find_stack_limit())
 }
 
 /// The user and system time in microseconds of the shell and of its children that were waited for.

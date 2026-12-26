@@ -10,6 +10,7 @@ mod subst;
 mod word;
 
 pub(crate) use lexer::Parser;
+pub use lexer::{set_stack_limit, stack_address};
 pub(crate) use list::Step;
 pub(crate) use word::{WordMode, word_from_parts};
 
