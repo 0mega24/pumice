@@ -1265,6 +1265,10 @@ Base of the IPC socket.
 It must be an absolute path, owned by the user, and not writable by group or others.
 Without it the shell has no socket.
 .TP
+.B FUNCNEST
+The largest number of nested function calls.
+Unset or 0 is no limit: then the size of the stack is the limit.
+.TP
 .B SSH_CONNECTION, SSH_ORIGINAL_COMMAND
 Read by the
 .B match

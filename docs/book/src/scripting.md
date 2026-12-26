@@ -36,6 +36,18 @@ Use `--pure` with `--posix` when you test, so that `~/.pshrc` does not run: it m
 Options of the `sh` utility work as you know them: `-c`, `-e`, `-u`, `-x`, `-f`, `-n`, `-v`, `-C`, `-a`, `-b`, `-m`
 and `-o pipefail`. A script that is not valid UTF-8 is rejected.
 
+## Recursion that does not end
+
+A function, `eval` or `.` that calls itself without end is an error, not a crash:
+
+```sh
+$ psh --pure -c 'f() { f; }; f; echo no'
+psh: line 1: f: recursion too deep
+```
+
+The script ends with status 1, after its `EXIT` trap. At the prompt, only the line ends. The depth that works depends on
+the stack: `ulimit -s` before the call makes it larger. `FUNCNEST=50` sets a limit of 50 function calls.
+
 ## What a script reads at start
 
 A script reads `~/.pshrc` up to its guard, so `PATH` and your environment are there, and never `config.lua`. See
@@ -65,6 +77,7 @@ Each row is a feature that works, with one example. All of them are off under `-
 | `printf -v` and `%q` | `printf -v s '%05.1f' 3.14159` | `003.1` |
 | `case` with `;;&` | `case a in a) echo 1;;& *) echo 2;; esac` | `1` then `2` |
 | `FUNCNAME`, `BASH_SOURCE` | `echo ${FUNCNAME[0]}` | the function name |
+| `FUNCNEST` | `FUNCNEST=50` | a call at level 51 is an error |
 | `extglob` | `shopt -s extglob; echo !(*.rs)` | files that do not end in `.rs` |
 | `lastpipe` | `shopt -s lastpipe; echo x \| read y; echo $y` | `x` |
 | `mapfile` | `mapfile -t L < <(printf 'a\nb\n')` | `L` has 2 lines |
