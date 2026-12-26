@@ -50,17 +50,34 @@ const LAYER: &str = "$ mkdir in out; echo data >in/data; echo hidden >deny; echo
     echo \"profile.p={$c,layers={landlock='required',$OPEN}}\nprofile.off={$c,layers={landlock='off',$OPEN}}\n\
     profile.best={$c,layers={landlock='best-effort',$OPEN}}\" >restricted.toml";
 
-/// Each profile permits `psh`, `bash`, `cat` and `touch`. `open` has no layer; `net`, `tmp` and
-/// `filter` (the value of a missing key) have one each; `all` has each default.
+/// `tool` is a copy of `bash` in four folders: `in`, which is only read, `in/w` below it and `out`,
+/// which are written, and `outx`; `link` and `git-x` are links to it. `p` permits programs that start
+/// others, `x` has `outx` in `paths.exec` too, and `f` the script `in/three`, whose interpreter is
+/// `in/tool`. The interpreter of `two` is the script `one`, the one of `rel` depends on the current
+/// folder, and the one of `dull` is `plain`, which is not executable.
+#[cfg(feature = "test-hooks")]
+const EXEC: &str = "$ mkdir -p in/w out outx; for d in in in/w out outx; do cp \"$(command -v bash)\" $d/tool; \
+    ln -s tool $d/link; ln -s tool $d/git-x; done; printf '#! %s\\necho ran\\n' \"$(command -v sh)\" >one; \
+    echo \"#!$PWD/one\" >two; echo '#!in/tool' >rel; echo : >plain; echo \"#!$PWD/plain\" >dull; \
+    printf '#!%s\\necho ran\\n' \"$PWD/in/tool\" >in/three; chmod 755 one two rel dull in/three; \
+    c=\"match={},env={set={PATH='$PATH',HOME='$PWD',GIT_CONFIG_NOSYSTEM='1'}},commands=[{path='$PWD/two'},{path='$PWD/rel'},\
+    {path='$PWD/plain'},{path='$PWD/dull'}$(for p in env sh git; do printf \",{path='%s',args=['*']}\" \"$(command -v $p || echo /none)\"; done)],\
+    layers={$OPEN},paths={read=[$LIBS,'$PWD/in'],write=['$PWD/out','$PWD/in/w','/dev/null']\"; \
+    echo \"profile.p={$c}}\nprofile.x={$c,exec=['$PWD/outx']}}\nprofile.f={$c,exec=['$PWD/in/three']}}\" >restricted.toml";
+
+/// Each profile permits `bash`, `cat` and `touch`. `all` writes in `/tmp`; the others permit `psh`, which
+/// can be a build in `/tmp`. `open` has no layer; `net`, `tmp` and `filter` (the value of a missing key)
+/// have one each; `all` has each default.
 #[cfg(feature = "test-hooks")]
 const LAYERS: &str = "$ r=$LAYERS_DIR; c=\"match={},env={set={PATH='$PATH',PSH_TEST_POLICY_ROOT='$PWD',\
-    XDG_RUNTIME_DIR='$r'}},paths={read=['/nix/store','$r/pumice'],write=['/tmp']},commands=[{path='$PSH',args=['*']}\
-    $(for p in bash cat touch; do printf \",{path='%s',args=['*']}\" $(command -v $p); done)]\"; \
+    XDG_RUNTIME_DIR='$r'}},paths={read=['/nix/store','$r/pumice']\"; \
+    p=\"$(for p in bash cat touch; do printf \"{path='%s',args=['*']},\" $(command -v $p); done)\"; \
+    a=\"$c,write=['/tmp']},commands=[$p]\"; c=\"$c},commands=[$p{path='$PSH',args=['*']}]\"; \
     o=\"landlock='off'\"; echo \"profile.open={$c,layers={$o,$OPEN}}\n\
     profile.net={$c,layers={$o,seccomp='off',tmp='shared'}}\n\
     profile.tmp={$c,layers={$o,seccomp='off',net=true}}\n\
     profile.filter={$c,layers={$o,net=true,tmp='shared'}}\nprofile.unix={$c,layers={tmp='shared'}}\n\
-    profile.all={$c}\" >restricted.toml";
+    profile.all={$a}\" >restricted.toml";
 
 /// `a` lists a link, `b` a link in a folder, `c` a plain folder; all have Landlock off.
 #[cfg(feature = "test-hooks")]
@@ -93,6 +110,10 @@ fn folder(files: &str) -> TempDir {
     let mut sh = Command::new("sh");
     sh.args(["-ec", &setup]).current_dir(&dir.0).env("OPEN", OPEN).env("PSH", PSH);
     sh.env("LAYERS_DIR", layers_dir());
+    // Where `/lib` is a link, `/usr` has its target, and a user namespace hides that root owns the link.
+    let mut libs = vec!["/nix/store", "/usr", "/lib", "/lib64"];
+    libs.retain(|path| !std::path::Path::new(path).is_symlink());
+    sh.env("LIBS", format!("'{}'", libs.join("','")));
     let made = common::run_with(&mut sh);
     assert!(made.status.success(), "{setup}: {}", stderr(&made));
     dir
@@ -385,18 +406,22 @@ fn programs() {
     rows.iter().copied().for_each(check);
 }
 
+/// True when `/bin/sh` is a link of root. A build sandbox has none, and in the namespace of the mutants root
+/// is no one.
+#[cfg(feature = "test-hooks")]
+fn has_root_link() -> bool {
+    std::fs::symlink_metadata("/bin/sh")
+        .is_ok_and(|link| link.is_symlink() && std::os::unix::fs::MetadataExt::uid(&link) == 0)
+}
+
 /// A link of root in a listed path is followed also in a user namespace, where the files of root have the
 /// owner of no one. A link of the user is refused there too.
 #[cfg(feature = "test-hooks")]
 #[test]
 fn links_of_root_in_a_namespace() {
-    let link = std::fs::symlink_metadata("/bin/sh");
-    // A build sandbox has no such link, and in the namespace of the mutants root is no one.
-    let of_root =
-        link.is_ok_and(|link| link.is_symlink() && std::os::unix::fs::MetadataExt::uid(&link) == 0);
-    for list in ["read", "write"] {
+    for list in ["read", "write", "exec"] {
         let root = format!("profile.p={{match={{}},paths.{list}=['/bin/sh']}}");
-        if of_root {
+        if has_root_link() {
             check_with((&root, "CWD=/ rpsh -c echo ran", 0, "ran"), None);
         }
         let files = format!(
@@ -429,6 +454,145 @@ fn landlock() {
         (LAYER, "rpsh-off -c cat deny", 0, "hidden"),
     ];
     rows.iter().copied().for_each(check);
+}
+
+/// Only a program of `commands` or `paths.exec` runs: the right to read or write a file does not give the
+/// right to execute it, whoever starts it.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn execute() {
+    const NO: &str = "Permission denied";
+    let mut starts = vec![
+        ("env @/tool -c 'echo ran'", 126, NO),
+        ("env @/link -c 'echo ran'", 126, NO),
+        ("sh -c '@/tool -c \"echo ran\"'", 126, NO),
+        ("sh -c 'PATH=@; tool -c \"echo ran\"'", 126, NO),
+    ];
+    if Command::new("git").arg("--version").output().is_ok() {
+        starts.push(("git --exec-path=@ x -c 'echo ran'", 128, "git-x"));
+    }
+    for (start, status, want) in starts {
+        for folder in ["in", "in/w", "out"] {
+            let line = format!("rpsh -c {}", start.replace('@', folder));
+            check_with((EXEC, &line, status, want), None);
+        }
+        let line = format!("rpsh-x -c {}", start.replace('@', "outx"));
+        check_with((EXEC, &line, 0, "ran\n"), None);
+    }
+    let rows: &[Row] = &[
+        // The allowlist of the shell is a check of its own.
+        (EXEC, "rpsh-x -c outx/tool -c 'echo ran'", 1, "outx/tool is not allowed"),
+        (EXEC, "rpsh-x -c env out/tool", 126, NO),
+        (EXEC, "rpsh-f -c env in/three", 0, "ran\n"),
+        (EXEC, "rpsh-f -c env in/w/tool", 126, NO),
+        (EXEC, "rpsh -c ./two", 0, "ran\n"),
+        (EXEC, "rpsh -c ./rel", 126, "./rel: Permission denied: paths.exec "),
+        (EXEC, "rpsh -c ./plain", 126, "./plain: Permission denied\n"),
+        (EXEC, "rpsh -c ./dull", 126, "./dull: Permission denied\n"),
+    ];
+    rows.iter().copied().for_each(check);
+    let overlaps = [("w", "w"), ("w/x", "w"), ("w", "w/x"), ("w/../x", "x/none")];
+    for (exec, write) in overlaps {
+        for level in ["required", "best-effort", "off"] {
+            let files = format!(
+                "$ mkdir -p w/x x; echo \"profile.p={{match={{}},paths={{exec=['$PWD/{exec}'],\
+                 write=['/none','$PWD/{write}']}},layers={{landlock='{level}',$OPEN}}}}\" >restricted.toml"
+            );
+            let want = format!("/{exec} of paths.exec overlaps ");
+            check_with((&files, "rpsh -c :", 1, &want), None);
+            check_with((&files, "rpsh -c :", 1, &format!("/{write} of paths.write")), None);
+        }
+    }
+}
+
+/// No file that gets the right to execute is one that the user can write or choose: a program of `commands`,
+/// or what the kernel starts with it or with a file of `paths.exec`. `r` is only read, `w` is written.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn a_program_is_not_in_a_written_folder() {
+    // The files, with `out` a link in `w` to a program that is not in it. Then a program, an entry of
+    // `paths.exec`, one of `paths.write`, and what is refused.
+    let files = "$ mkdir -p r w/sub; printf '#!%s\\necho ran\\n' \"$(command -v sh)\" >r/tool; cp r/tool w; \
+        echo \"#!$PWD/w/tool\" >r/script; echo \"#!$PWD/w/out\" >r/by; echo \"#!$PWD/r/tool/\" >r/slash; chmod 755 r/* w/*; ln -s ../w/tool r/link; \
+        ln -s ../w/later r/later; ln -s ../r/tool w/out; ln -s ../../r/tool w/sub/out; ln -s ../w/out r/chain; ";
+    let rows = [
+        ("w/tool", "", "w", "w/tool of commands"),
+        ("w/tool", "", "w/tool", "w/tool of commands"),
+        ("w/none", "", "w", "w/none of commands"),
+        ("w/none", "", "w/none", "w/none of commands"),
+        ("w/none/x", "", "w/none", "w/none/x of commands"),
+        ("w/tool/x", "", "w", "w/tool/x of commands"),
+        ("r/link", "", "w", "r/link of commands"),
+        ("r/later", "", "w", "r/later of commands"),
+        ("r/script", "", "w", "w/tool of commands"),
+        ("w/out", "", "w", "w/out of commands"),
+        ("w/sub/out", "", "w", "w/sub/out of commands"),
+        ("w/sub/../../r/tool", "", "w", "w/sub/../../r/tool of commands"),
+        ("r/chain", "", "w", "r/chain of commands"),
+        ("r/by", "", "w", "w/out of commands"),
+        ("r/tool", "r/script", "w", "w/tool of paths.exec"),
+        ("r/tool", "r/by", "w", "w/out of paths.exec"),
+        // A way to the written folder through the one of the programs gives no right in it.
+        ("r/tool", "r", "r/../w", ""),
+        ("r/tool", "r", "none", ""),
+        // The slash makes the interpreter a missing one, which stops no other program.
+        ("r/tool", "r/slash", "none", ""),
+    ];
+    for (program, exec, write, refused) in rows {
+        let exec = if exec.is_empty() { String::new() } else { format!("exec=['$PWD/{exec}'],") };
+        for level in ["required", "best-effort", "off"] {
+            let files = format!(
+                "{files}echo \"profile.p={{match={{}},commands=[{{path='$PWD/{program}'}},{{path='$PWD'}}],\
+                 paths={{{exec}read=[$LIBS,'$PWD/r'],write=['$PWD/{write}']}},\
+                 layers={{landlock='{level}',$OPEN}}}}\" >restricted.toml"
+            );
+            if refused.is_empty() {
+                check_with((&files, "rpsh -c r/tool", 0, "ran\n"), None);
+                continue;
+            }
+            let line = format!("rpsh -c {program}");
+            check_with((&files, &line, 1, &format!("/{refused} overlaps ")), None);
+            check_with((&files, &line, 1, &format!("/{write} of paths.write")), None);
+        }
+    }
+    // A new target for the link, in the session that would run it.
+    let relink = format!(
+        "{files}echo \"profile.p={{match={{}},commands=[{{path='$PWD/w/out',args=['*']}},{{path='$(command -v ln)',args=['*']}}],\
+         env.set.PATH='$PATH',paths.write=['$PWD/w'],layers={{landlock='off',$OPEN}}}}\" >restricted.toml"
+    );
+    let line = "rpsh -c ln -sfn \"$PWD/r/script\" w/out; w/out";
+    check_with((&relink, line, 1, "w/out of commands overlaps"), None);
+    let all = relink.replace("write=['$PWD/w']", "write=['/']");
+    check_with((&all, line, 1, " of commands overlaps / of paths.write"), None);
+}
+
+/// Few descriptors do not turn the check off, and take no program away. A script that is its own
+/// interpreter does not hang the start.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn a_low_limit_of_descriptors() {
+    const MANY: &str = "$ mkdir r w; for n in $(seq 40); do printf '#!%s\\necho ran\\n' \"$(command -v sh)\" >r/$n; \
+        done; cp r/1 w; echo \"#!$PWD/r/self\" >r/self; chmod 755 r/* w/*; good=$(for n in self $(seq 40); do printf \"{path='$PWD/r/$n'},\"; done); \
+        for level in off required; do p=\"paths={read=[$LIBS,'$PWD/r'],write=['$PWD/w']}\"; \
+        l=\"layers={landlock='$level',$OPEN}\"; echo \"profile.good-$level={commands=[$good],$p,$l}\"; \
+        echo \"profile.bad-$level={commands=[$good{path='$PWD/w/1'}],$p,$l}\"; done >restricted.toml; \
+        echo \"profile.read={paths.read=[$(for n in $(seq 40); do printf \"'/bin/sh',\"; done)]}\" >>restricted.toml";
+    let dir = folder(MANY);
+    for (profile, status, want) in [
+        ("good-off", 0, "ran\n"),
+        ("good-required", 0, "ran\n"),
+        ("bad-off", 1, "/w/1 of commands overlaps "),
+        ("bad-required", 1, "/w/1 of commands overlaps "),
+        // The first error counts, not the one of a second walk in the namespace.
+        ("read", 1, if has_root_link() { "/bin/sh: Too many open files" } else { "/bin/sh: " }),
+    ] {
+        let mut sh = Command::new("sh");
+        let start = "ulimit -n 20; cd /; exec timeout -s KILL 60 \"$0\" --profile \"$1\" -c \"$2\"";
+        sh.args(["-c", start, PSH, profile, &format!("{}/r/40", dir.0.display())]);
+        let out = common::run_with(sh.env("PSH_TEST_POLICY_ROOT", &dir.0));
+        let text = stdout(&out) + &stderr(&out);
+        assert!(out.status.code() == Some(status) && text.contains(want), "{profile}: {text}");
+    }
 }
 
 #[cfg(feature = "test-hooks")]
