@@ -208,6 +208,14 @@ enum Landlock {
     Off,
 }
 
+/// What the walk to a path found.
+struct Found {
+    /// `None` when a part does not exist.
+    file: Option<File>,
+    /// The device and the inode of each folder on the way, with each link followed, and of the file.
+    ids: Vec<(u64, u64)>,
+}
+
 /// The byte offset in a file where a check failed, and the check.
 type Bad = (usize, &'static str);
 
@@ -646,9 +654,8 @@ fn real(path: &Path) -> Option<PathBuf> {
 /// Opens the listed `path` one part at a time with no link followed that a user can change, so
 /// that the rule of Landlock is built from the object that was checked: a rename and a new
 /// link between the check and the rule change nothing. A link that `root` owns, in a folder that
-/// `root` owns and that no one else can write, is followed: `/bin` is one on many systems. `None`
-/// when a part does not exist.
-fn open_fixed(path: &Path, root: u32) -> Result<Option<File>, String> {
+/// `root` owns and that no one else can write, is followed: `/bin` is one on many systems.
+fn open_fixed(path: &Path, root: u32) -> Result<Found, String> {
     let flags = OFlag::O_PATH.union(OFlag::O_NOFOLLOW).union(OFlag::O_CLOEXEC);
     let step = |at: &File, name: &OsStr| openat(at, name, flags, Mode::empty()).map(File::from);
     let why = |err: Errno| sys::error_text(&err.into());
@@ -656,14 +663,19 @@ fn open_fixed(path: &Path, root: u32) -> Result<Option<File>, String> {
     let mut todo = Vec::new();
     push_parts(&mut todo, path);
     let (mut cur, mut links) = (top()?, 0);
+    let meta = |file: &File| file.metadata().map_err(|err| sys::error_text(&err));
+    let mut ids = vec![id(&meta(&cur)?)];
     while let Some(part) = todo.pop() {
         let next = match step(&cur, &part) {
             Ok(next) => next,
-            Err(Errno::ENOENT) => return Ok(None),
+            Err(Errno::ENOENT) => return Ok(Found { file: None, ids }),
             Err(err) => return Err(why(err)),
         };
-        let meta = |file: &File| file.metadata().map_err(|err| sys::error_text(&err));
         if !meta(&next)?.is_symlink() {
+            if part == ".." {
+                ids.truncate(ids.len().saturating_sub(2));
+            }
+            ids.push(id(&meta(&next)?));
             cur = next;
             continue;
         }
@@ -677,16 +689,17 @@ fn open_fixed(path: &Path, root: u32) -> Result<Option<File>, String> {
         let target = readlinkat(&next, "").map_err(why)?;
         if Path::new(&target).is_absolute() {
             cur = top()?;
+            ids.truncate(1);
         }
         push_parts(&mut todo, Path::new(&target));
     }
     // `components` drops a trailing slash and dot, which only a folder takes.
     let bytes = path.as_os_str().as_bytes();
     let folder_only = bytes.ends_with(b"/") || bytes.ends_with(b"/.");
-    if folder_only && !cur.metadata().is_ok_and(|meta| meta.is_dir()) {
+    if folder_only && !cur.metadata().is_ok_and(|found| found.is_dir()) {
         return Err("not a folder".to_owned());
     }
-    Ok(Some(cur))
+    Ok(Found { file: Some(cur), ids })
 }
 
 /// Pushes the parts of `path` in reverse, so that `pop` gives them in order.
@@ -699,30 +712,48 @@ fn push_parts(todo: &mut Vec<OsString>, path: &Path) {
     todo.extend(parts);
 }
 
-/// The opened files of the listed `paths`, each checked by [`open_fixed`].
-fn open_listed(paths: &[PathBuf]) -> Result<Vec<File>, String> {
-    let open = |path: &PathBuf| {
-        open_fixed(path, 0).map_err(|why| format!("{}: {why}", path.display())).transpose()
-    };
-    paths.iter().filter_map(open).collect()
+/// The device and the inode of a file.
+fn id(meta: &fs::Metadata) -> (u64, u64) {
+    (meta.dev(), meta.ino())
 }
 
-/// The rules of `access` for the `files`, as `path_beneath_rules` makes them for paths. Landlock
+/// What is at each of the listed `paths` in the namespaces of the shell. `seen` is the walk before
+/// them, which counts: it knew the owner of each link. But a private `/tmp` hides the folder `tmp`, and what
+/// was seen in it.
+fn settle_listed(
+    paths: &[PathBuf],
+    seen: Vec<Result<Found, String>>,
+    tmp: Option<(u64, u64)>,
+) -> Result<Vec<Found>, String> {
+    let hidden = |found: &Found| tmp.is_some_and(|tmp| found.ids.contains(&tmp));
+    let settle = |(path, first): (&PathBuf, Result<Found, String>)| match first {
+        Ok(found) if !hidden(&found) => Ok(found),
+        _ => open_fixed(path, 0).map_err(|why| format!("{}: {why}", path.display())),
+    };
+    paths.iter().zip(seen).map(settle).collect()
+}
+
+/// The rules of `access` for the files `found`, as `path_beneath_rules` makes them for paths. Landlock
 /// leaves the rights of a folder out for a file.
 fn beneath(
-    files: &[File],
+    found: &[Found],
     access: BitFlags<AccessFs>,
 ) -> impl Iterator<Item = Result<PathBeneath<&File>, RulesetError>> {
-    files.iter().map(move |file| Ok(PathBeneath::new(file, access)))
+    let files = found.iter().filter_map(|found| found.file.as_ref());
+    files.map(move |file| Ok(PathBeneath::new(file, access)))
 }
 
 impl Profile {
     /// Puts the layers on the process, each before the one that would forbid it: Landlock
     /// forbids a mount, and the filter forbids `unshare`. The error is the reason of the refusal.
     fn confine(&self) -> Result<(), String> {
+        // In a user namespace the files of root have the owner of no one, as those of each other user.
+        let see = |paths: &[PathBuf]| paths.iter().map(|path| open_fixed(path, 0)).collect();
+        let (read, write) = (see(&self.read), see(&self.write));
+        let tmp = fs::metadata("/tmp").ok().filter(|_| !self.shared_tmp).map(|meta| id(&meta));
         self.isolate()?;
-        // After the private `/tmp`, so that a rule names the folder that the shell sees.
-        let (read, write) = (open_listed(&self.read)?, open_listed(&self.write)?);
+        let read = settle_listed(&self.read, read, tmp)?;
+        let write = settle_listed(&self.write, write, tmp)?;
         // A call that fails on a kernel with Landlock refuses the start at each level.
         // ABI 9 stops the connect to a socket itself; without Landlock the filter would break
         // programs and protect no file.
@@ -764,7 +795,7 @@ impl Profile {
     }
 
     /// Applies the rules of the Landlock layer. Gives what the kernel has.
-    fn restrict(&self, read: &[File], write: &[File]) -> Result<LandlockStatus, RulesetError> {
+    fn restrict(&self, read: &[Found], write: &[Found]) -> Result<LandlockStatus, RulesetError> {
         // The highest ABI that the crate knows. A kernel leaves out the rights that it lacks.
         let all = AccessFs::from_all(ABI::V10);
         // One open for each command, so that the file that is checked is the one that gets the

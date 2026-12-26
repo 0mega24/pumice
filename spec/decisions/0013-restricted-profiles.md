@@ -62,6 +62,10 @@ part is a symbolic link: a user who can change the link would choose what the ru
 when root owns it and root owns its folder and no one else can write that folder, so `/bin` and `/lib` (links to
 `/usr` on Artix and Arch) work. A part that does not exist ends the walk.
 
+The walk is before the namespaces of `net` and `tmp`. In them each file of root has the owner 65534, as the files of each other user have, so a
+link of root could not be told from another. The rule is built from the file that this walk opened. A path in `/tmp` is walked again in the
+private `/tmp`, and there each link is refused.
+
 ## Consequences
 
 - seccomp and namespaces need crates. They are added with their own records.
