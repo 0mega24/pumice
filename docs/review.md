@@ -31,7 +31,7 @@ How a change gets to `main`, and what a review checks. AGENTS.md points here.
 ## PR body
 
 The PR is opened at the first push, so CI runs early. From that first push its body is a real one, from
-`.github/pull_request_template.md`: "What and why" in full (what a user gets, an example, the design, the brief and
+`.github/pull_request_template.md`: "What and why" in full (what a user gets, an example, the design, the
 decisions), and each later part marked "Pending" with what will go there. A note at the top says the work is in
 progress. The orchestrator updates the body (`gh pr edit <n> --body-file <file>`) at each step: gate, review, fixes,
 recording. Before the merge, no part is "Pending" and the in-progress note is gone:

@@ -4,7 +4,7 @@
 
 <!-- Two or three lines: what a user sees change, and why. Then the links. -->
 
-Brief: docs/briefs/NNNN-slug.md · bd: psh-xxx · Decision: spec/decisions/NNNN (if any)
+bd: psh-xxx · Decision: spec/decisions/NNNN (if any)
 
 -
 -
