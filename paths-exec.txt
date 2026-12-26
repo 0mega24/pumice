@@ -1,0 +1,1241 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat restricted.toml
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat restricted.toml
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat restricted.toml
+[profile.dev]
+commands = [{ path = "/run/current-system/sw/bin/cp", args = ["*"] },
+  { path = "/run/current-system/sw/bin/env", args = ["*"] }]
+env.set.PATH = "/run/current-system/sw/bin"
+paths.read = ["/nix/store", "/var/tmp/psh.W6JZ"]
+paths.write = ["/var/tmp/psh.W6JZ/work"]
+
+[profile.helper]
+commands = [{ path = "/run/current-system/sw/bin/cp", args = ["*"] },
+  { path = "/run/current-system/sw/bin/env", args = ["*"] }]
+env.set.PATH = "/run/current-system/sw/bin"
+paths.read = ["/nix/store", "/var/tmp/psh.W6JZ"]
+paths.write = ["/var/tmp/psh.W6JZ/work"]
+paths.exec = ["/var/tmp/psh.W6JZ/tools/hello"]
+
+[profile.overlap]
+commands = [{ path = "/var/tmp/psh.W6JZ/work/copy" }]
+paths.write = ["/var/tmp/psh.W6JZ/work"]
+$
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat restricted.toml
+[profile.dev]
+commands = [{ path = "/run/current-system/sw/bin/cp", args = ["*"] },
+  { path = "/run/current-system/sw/bin/env", args = ["*"] }]
+env.set.PATH = "/run/current-system/sw/bin"
+paths.read = ["/nix/store", "/var/tmp/psh.W6JZ"]
+paths.write = ["/var/tmp/psh.W6JZ/work"]
+
+[profile.helper]
+commands = [{ path = "/run/current-system/sw/bin/cp", args = ["*"] },
+  { path = "/run/current-system/sw/bin/env", args = ["*"] }]
+env.set.PATH = "/run/current-system/sw/bin"
+paths.read = ["/nix/store", "/var/tmp/psh.W6JZ"]
+paths.write = ["/var/tmp/psh.W6JZ/work"]
+paths.exec = ["/var/tmp/psh.W6JZ/tools/hello"]
+
+[profile.overlap]
+commands = [{ path = "/var/tmp/psh.W6JZ/work/copy" }]
+paths.write = ["/var/tmp/psh.W6JZ/work"]
+$
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ cat restricted.toml
+[profile.dev]
+commands = [{ path = "/run/current-system/sw/bin/cp", args = ["*"] },
+  { path = "/run/current-system/sw/bin/env", args = ["*"] }]
+env.set.PATH = "/run/current-system/sw/bin"
+paths.read = ["/nix/store", "/var/tmp/psh.W6JZ"]
+paths.write = ["/var/tmp/psh.W6JZ/work"]
+
+[profile.helper]
+commands = [{ path = "/run/current-system/sw/bin/cp", args = ["*"] },
+  { path = "/run/current-system/sw/bin/env", args = ["*"] }]
+env.set.PATH = "/run/current-system/sw/bin"
+paths.read = ["/nix/store", "/var/tmp/psh.W6JZ"]
+paths.write = ["/var/tmp/psh.W6JZ/work"]
+paths.exec = ["/var/tmp/psh.W6JZ/tools/hello"]
+
+[profile.overlap]
+commands = [{ path = "/var/tmp/psh.W6JZ/work/copy" }]
+paths.write = ["/var/tmp/psh.W6JZ/work"]
+$ clear
+
+
+────────────────────────────────────────────────────────────────────────────────
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+env: 'tools/hello': Permission denied
+126
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+env: 'tools/hello': Permission denied
+126
+$
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+env: 'tools/hello': Permission denied
+126
+$ # paths.exec permits the helper, and still not the copy.
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+env: 'tools/hello': Permission denied
+126
+$ # paths.exec permits the helper, and still not the copy.
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+env: 'tools/hello': Permission denied
+126
+$ # paths.exec permits the helper, and still not the copy.
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+env: 'tools/hello': Permission denied
+126
+$ # paths.exec permits the helper, and still not the copy.
+$ psh --profile helper -c 'env tools/hello'; echo $?
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+env: 'tools/hello': Permission denied
+126
+$ # paths.exec permits the helper, and still not the copy.
+$ psh --profile helper -c 'env tools/hello'; echo $?
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+env: 'tools/hello': Permission denied
+126
+$ # paths.exec permits the helper, and still not the copy.
+$ psh --profile helper -c 'env tools/hello'; echo $?
+hello from tools/hello
+0
+$
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+env: 'tools/hello': Permission denied
+126
+$ # paths.exec permits the helper, and still not the copy.
+$ psh --profile helper -c 'env tools/hello'; echo $?
+hello from tools/hello
+0
+$
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+env: 'tools/hello': Permission denied
+126
+$ # paths.exec permits the helper, and still not the copy.
+$ psh --profile helper -c 'env tools/hello'; echo $?
+hello from tools/hello
+0
+$ psh --profile helper -c 'env work/copy'; echo $?
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+env: 'tools/hello': Permission denied
+126
+$ # paths.exec permits the helper, and still not the copy.
+$ psh --profile helper -c 'env tools/hello'; echo $?
+hello from tools/hello
+0
+$ psh --profile helper -c 'env work/copy'; echo $?
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+env: 'tools/hello': Permission denied
+126
+$ # paths.exec permits the helper, and still not the copy.
+$ psh --profile helper -c 'env tools/hello'; echo $?
+hello from tools/hello
+0
+$ psh --profile helper -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+env: 'tools/hello': Permission denied
+126
+$ # paths.exec permits the helper, and still not the copy.
+$ psh --profile helper -c 'env tools/hello'; echo $?
+hello from tools/hello
+0
+$ psh --profile helper -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+env: 'tools/hello': Permission denied
+126
+$ # paths.exec permits the helper, and still not the copy.
+$ psh --profile helper -c 'env tools/hello'; echo $?
+hello from tools/hello
+0
+$ psh --profile helper -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A listed program that the user can write: no start.
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+env: 'tools/hello': Permission denied
+126
+$ # paths.exec permits the helper, and still not the copy.
+$ psh --profile helper -c 'env tools/hello'; echo $?
+hello from tools/hello
+0
+$ psh --profile helper -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A listed program that the user can write: no start.
+$
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+env: 'tools/hello': Permission denied
+126
+$ # paths.exec permits the helper, and still not the copy.
+$ psh --profile helper -c 'env tools/hello'; echo $?
+hello from tools/hello
+0
+$ psh --profile helper -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A listed program that the user can write: no start.
+$
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+env: 'tools/hello': Permission denied
+126
+$ # paths.exec permits the helper, and still not the copy.
+$ psh --profile helper -c 'env tools/hello'; echo $?
+hello from tools/hello
+0
+$ psh --profile helper -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A listed program that the user can write: no start.
+$ psh --profile overlap -c work/copy; echo $?
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+env: 'tools/hello': Permission denied
+126
+$ # paths.exec permits the helper, and still not the copy.
+$ psh --profile helper -c 'env tools/hello'; echo $?
+hello from tools/hello
+0
+$ psh --profile helper -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A listed program that the user can write: no start.
+$ psh --profile overlap -c work/copy; echo $?
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+env: 'tools/hello': Permission denied
+126
+$ # paths.exec permits the helper, and still not the copy.
+$ psh --profile helper -c 'env tools/hello'; echo $?
+hello from tools/hello
+0
+$ psh --profile helper -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A listed program that the user can write: no start.
+$ psh --profile overlap -c work/copy; echo $?
+psh: restricted: /var/tmp/psh.W6JZ/work/copy of commands overlaps /va
+r/tmp/psh.W6JZ/work of paths.write
+1
+────────────────────────────────────────────────────────────────────────────────
+$ # A copy in the written folder, started through env.
+$ psh --profile dev -c 'cp tools/hello work/copy'; echo $?
+0
+$ psh --profile dev -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A file that is only read does not execute either.
+$ psh --profile dev -c 'env tools/hello'; echo $?
+env: 'tools/hello': Permission denied
+126
+$ # paths.exec permits the helper, and still not the copy.
+$ psh --profile helper -c 'env tools/hello'; echo $?
+hello from tools/hello
+0
+$ psh --profile helper -c 'env work/copy'; echo $?
+env: 'work/copy': Permission denied
+126
+$ # A listed program that the user can write: no start.
+$ psh --profile overlap -c work/copy; echo $?
+psh: restricted: /var/tmp/psh.W6JZ/work/copy of commands overlaps /va
+r/tmp/psh.W6JZ/work of paths.write
+1
+────────────────────────────────────────────────────────────────────────────────
