@@ -5,6 +5,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
 use super::{dirstack, options, write_out};
+use crate::bytes::lines_for;
 use crate::shell::{Exec, Shell, report};
 use crate::{lua, policy, sys};
 
@@ -91,7 +92,7 @@ pub(super) fn go(
     };
     let new = if physical { sys::cwd().unwrap_or(target) } else { target };
     let status = if print_new || from_cdpath {
-        write_out(src, offset, name, &[&new[..], b"\n"].concat())
+        write_out(src, offset, name, &lines_for(1, &[&new[..], b"\n"].concat()))
     } else {
         0
     };
@@ -195,7 +196,7 @@ pub(super) fn pwd(sh: &Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> u8 
         return 1;
     };
     path.push(b'\n');
-    write_out(src, offset, "pwd", &path)
+    write_out(src, offset, "pwd", &lines_for(1, &path))
 }
 
 #[cfg(test)]

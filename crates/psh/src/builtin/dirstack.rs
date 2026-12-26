@@ -7,6 +7,7 @@ use std::path::Path;
 
 use super::cd::{self, Go};
 use super::{options, write_out};
+use crate::bytes::lines_for;
 use crate::promptfmt::tilde;
 use crate::shell::{Exec, Shell, report};
 
@@ -146,7 +147,7 @@ fn write_stack(sh: &Shell, src: &str, offset: usize, name: &str, status: u8) -> 
     if status != 0 || sh.options.pushdsilent {
         return status;
     }
-    write_out(src, offset, name, &show(sh, b""))
+    write_out(src, offset, name, &lines_for(1, &show(sh, b"")))
 }
 
 /// Changes the order of the list of the current folder and the stack with `order`, and goes to the
@@ -261,7 +262,7 @@ pub(super) fn dirs(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
         sh.dirstack.clear();
         return 0;
     }
-    write_out(src, offset, "dirs", &show(sh, &letters))
+    write_out(src, offset, "dirs", &lines_for(1, &show(sh, &letters)))
 }
 
 #[cfg(test)]

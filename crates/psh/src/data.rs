@@ -26,6 +26,7 @@ use rusqlite::{Connection, params_from_iter};
 use serde_json::{Map, Number, Value};
 
 use crate::builtin::docs::{DOCS, Kind};
+use crate::bytes;
 use crate::exec::{command_word, push_words, run_children, run_command};
 use crate::shell::{Exec, Flow, Shell, report};
 use crate::{policy, redir, subst, sys};
@@ -1570,13 +1571,5 @@ fn for_terminal(text: &[u8]) -> Vec<u8> {
 
 /// `text` with its control characters as escapes, so that data can not drive the terminal.
 fn shown(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        if c.is_control() {
-            out.extend(c.escape_default());
-        } else {
-            out.push(c);
-        }
-    }
-    out
+    String::from_utf8_lossy(&bytes::shown(text.as_bytes(), "")).into_owned()
 }

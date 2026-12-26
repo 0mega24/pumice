@@ -32,6 +32,7 @@ use toml::de::{DeTable, DeValue};
 
 use crate::Invocation;
 use crate::builtin::Builtin;
+use crate::bytes::lines_for;
 use crate::field::{Field, Origin};
 use crate::pattern::Pattern;
 use crate::redir::high;
@@ -483,7 +484,8 @@ fn select(name: Option<&[u8]>) -> Result<Profile, String> {
 fn refuse(at: (usize, usize), reason: &dyn Display) -> u8 {
     if !json_error("restricted", at, "", 1, reason) {
         // A message that can not be written has nowhere else to go.
-        drop(writeln!(io::stderr(), "psh: restricted: {reason}"));
+        let text = format!("psh: restricted: {reason}\n");
+        drop(io::stderr().write_all(&lines_for(2, text.as_bytes())));
     }
     1
 }

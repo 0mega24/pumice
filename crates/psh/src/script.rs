@@ -375,7 +375,8 @@ fn run_loop(
                 let message = format!("syntax error: {}", err.message);
                 let named = format_args!("{file}{message}");
                 if !json_error("parse", position(src, err.offset), "", 2, named) {
-                    drop(writeln!(io::stderr(), "psh: {file}line {}: {message}", err.line));
+                    let text = format!("psh: {file}line {}: {message}\n", err.line);
+                    drop(io::stderr().write_all(&bytes::lines_for(2, text.as_bytes())));
                 }
                 if repl {
                     // Only this input ends; the lines after it are new inputs.
@@ -474,8 +475,8 @@ fn mark(on: bool, text: &str) {
 fn folder_mark() -> String {
     let Some(cwd) = sys::cwd() else { return String::new() };
     let host = nix::unistd::gethostname().unwrap_or_default();
-    let mut url = format!("\x1b]7;file://{}", host.to_string_lossy());
-    for byte in cwd {
+    let mut url = "\x1b]7;file://".to_owned();
+    for byte in host.into_encoded_bytes().into_iter().chain(cwd) {
         if byte.is_ascii_alphanumeric() || b"/-._~".contains(&byte) {
             url.push(char::from(byte));
         } else {
@@ -577,7 +578,7 @@ fn edit_line(sh: &mut Shell, src: &str, old: &str) -> Result<String, Flow> {
         Flow::Error(1)
     })?;
     // A line that can not be written has nowhere else to go.
-    drop(writeln!(io::stderr(), "{text}"));
+    drop(io::stderr().write_all(&bytes::lines_for(2, format!("{text}\n").as_bytes())));
     Ok(text)
 }
 
