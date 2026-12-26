@@ -8,3 +8,5 @@
 /site/.astro/
 /site/dist/
 /site/src/content/docs/
+# Briefs are working notes; only the template and the worker rules are tracked.
+/docs/briefs/[0-9]*.md

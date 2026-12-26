@@ -4,8 +4,8 @@ A brief is `NNNN-slug.md`. The rules that hold for every worker are in [`_worker
 there and does not copy them. Workers put commands and results in their final message and bd notes. A report
 file (`NNNN.report.md`) is only for audits and research.
 
-Briefs of finished work move to `docs/archive/briefs/`, audits to `docs/archive/audits/`. Agents do not
-need to read them; `git log` and `docs/progress.md` have the history.
+Briefs are working notes and stay out of git: `.gitignore` skips `[0-9]*.md` in this folder. What a reader needs
+goes in the PR body, the bd issue or a decision record; `git log` and `docs/progress.md` have the history.
 
 ## Brief template
 
