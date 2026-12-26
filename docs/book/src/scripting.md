@@ -127,8 +127,8 @@ pumice runs the common bash and zsh syntax; it does not run the whole of bash or
 - **Setopt names** use the names of psh: `setopt` with no argument lists them. An option that psh does not have, such
   as `extended_glob`, is an error. The same feature is `shopt -s extglob`.
 - A script (file, `-c` or standard input) that is not valid UTF-8 is rejected.
-- Restricted mode has no PID namespace and no Landlock scope: a permitted program can send a signal to another
-  process of the user.
+- Restricted mode has no PID namespace: before Linux 6.12, or with `landlock = "off"`, a permitted program can send a signal
+  to another process of the user.
 
 When something here is wrong for a tool that you use, that is a
 [bug report](https://github.com/0mega24/pumice/issues) that helps.
