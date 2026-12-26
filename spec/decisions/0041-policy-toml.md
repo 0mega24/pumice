@@ -1,6 +1,7 @@
 # 0041: The crate toml, and how the restricted policy is read
 
 Status: accepted, 2026-11-27. Adds the JSON error kind `restricted` to 0012. Adds details to 0002 and 0013.
+Changed 2026-12-26: the key `paths.exec` (0042).
 
 ## Context
 
@@ -68,7 +69,8 @@ numbers (`0x`, digits that are not ASCII), which the parser keeps as text. No ke
 
 - `psh: restricted: <reason>` on standard error; with `--json-errors` one line of kind `restricted` with the reason in `message`.
 - Exit status 1: the command line is valid and the shell did not start. Status 2 stays for a wrong command line.
-- The reason names the file (and the line) and the check. It has no text of the file, but it can name the selected profile.
+- The reason names the file (and the line) and the check. It has no text of the file, but it can name the selected
+  profile and a listed path of it that is refused.
 
 ## Decision: rules
 
