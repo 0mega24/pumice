@@ -12,7 +12,7 @@ use std::sync::OnceLock;
 use std::time::Instant;
 
 use psh_editor::{Editor, Input, Keymap};
-use psh_syntax::{ErrorKind, Span, TokenKind};
+use psh_syntax::{ErrorKind, STACK_RAN_OUT, Span, TokenKind};
 
 use crate::assist::Assist;
 use crate::builtin::{fc, jobs, trap};
@@ -22,7 +22,10 @@ use crate::lua;
 use crate::policy;
 use crate::prompt;
 use crate::redir;
-use crate::shell::{Exec, Flow, Shell, child_status, json_error, position, report, report_line};
+use crate::shell::{
+    Exec, Flow, Shell, child_status, enough_stack, json_error, position, ran_out, report,
+    report_line,
+};
 use crate::sys::{self, Disposition};
 use crate::{bytes, ipc};
 
@@ -43,9 +46,9 @@ pub(crate) fn run_command_string(sh: &mut Shell, src: &str) -> u8 {
 }
 
 /// Runs the text of `eval` in the shell `sh`. Gives the status of the last command, or 0
-/// when there is none. A syntax error is an error of the built-in (XCU 2.8.1).
+/// when there is none. A syntax error is an error of the built-in (XCU 2.8.1). No stack: runs nothing.
 pub(crate) fn run_text(sh: &mut Shell, text: String) -> Exec {
-    run_loop(sh, &mut Cow::Owned(text), true, false, false, None)
+    enough_stack().and_then(|()| run_loop(sh, &mut Cow::Owned(text), true, false, false, None))
 }
 
 /// Runs the text of the file `path` of `.`, like [`run_text`], but `set -v` shows it.
@@ -132,7 +135,9 @@ pub(crate) fn run_stdin(sh: &mut Shell) -> u8 {
     }
     loop {
         match result {
-            Err(Flow::Error(status) | Flow::Fatal(status)) if interactive => sh.status = status,
+            Err(Flow::Error(_) | Flow::Fatal(_) | Flow::TooDeep) if interactive => {
+                sh.status = child_status(result);
+            }
             Ok(_) => {}
             flow => return leave(sh, flow),
         }
@@ -230,7 +235,9 @@ fn home_file(sh: &Shell, name: &str) -> Option<PathBuf> {
 /// over, as in dash. An interactive shell goes on after an error in it.
 fn source(sh: &mut Shell, path: &Path) -> Exec {
     match sourced(sh, path) {
-        Err(Flow::Error(status) | Flow::Fatal(status)) if sh.options.interactive => Ok(status),
+        result @ Err(Flow::Error(_) | Flow::Fatal(_) | Flow::TooDeep) if sh.options.interactive => {
+            Ok(child_status(result))
+        }
         result => result,
     }
 }
@@ -253,7 +260,7 @@ pub(crate) fn reload(sh: &mut Shell, lua: bool, rc: bool) -> lua::Outcome<()> {
     }
     if rc && let Some(path) = home_file(sh, ".pshrc") {
         match sourced(sh, &path) {
-            Err(Flow::Error(_) | Flow::Fatal(_)) => {
+            Err(Flow::Error(_) | Flow::Fatal(_) | Flow::TooDeep) => {
                 done = done.and(Err(format!("{}: failed", path.display())));
             }
             result => {
@@ -356,6 +363,8 @@ fn run_loop(
     let mut status = 0;
     let mut done = Vec::new();
     loop {
+        // A prompt has no command that ends. Elsewhere the flag is of a command around this text.
+        STACK_RAN_OUT.set(!top && STACK_RAN_OUT.get());
         let next = psh_syntax::parse_next(src, offset, sh.options.posix, &|name, at, command| {
             is_alias(sh, src, &done, name, at, command)
         });
@@ -370,6 +379,7 @@ fn run_loop(
         let more = match (next.errors.first(), next.command) {
             _ if continued && !eof => true,
             (Some(err), _) if err.kind == ErrorKind::Incomplete && !eof => true,
+            (Some(err), _) if STACK_RAN_OUT.get() => return ran_out(sh, src, err.offset, None),
             (Some(err), _) => {
                 let file = sh.file.as_ref().map_or_else(String::new, |file| format!("{file}: "));
                 let message = format!("syntax error: {}", err.message);
@@ -414,8 +424,6 @@ fn run_loop(
                         if !line.is_empty() && !lua::fire(sh, "history_add", line)? {
                             sh.history.pending.clear();
                         }
-                    }
-                    if top {
                         sh.history.add(code, took);
                     }
                     mark(marks, &format!("\x1b]133;D;{code}\x07"));
@@ -425,9 +433,9 @@ fn run_loop(
                             sh.status = 1;
                             1
                         }
-                        Err(Flow::Error(failed) | Flow::Fatal(failed)) if go_on => {
-                            sh.status = failed;
-                            failed
+                        Err(Flow::Error(_) | Flow::Fatal(_) | Flow::TooDeep) if go_on => {
+                            sh.status = child_status(result);
+                            sh.status
                         }
                         // Errexit ends the input; the `exit` builtin ends the session.
                         Err(Flow::Exit(failed)) if repl && sh.errexited.replace(false) => {

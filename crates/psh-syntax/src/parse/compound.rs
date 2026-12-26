@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use crate::error::ErrorKind;
 use crate::parse::lexer::{Op, PResult, Parser, is_name};
 use crate::parse::span_of;
@@ -368,7 +370,7 @@ impl Parser<'_> {
             keyword: keyword.is_some(),
             name,
             name_span,
-            body: Box::new(body),
+            body: Rc::new(body),
         })
     }
 }

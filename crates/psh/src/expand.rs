@@ -6,7 +6,7 @@ use psh_syntax::{Word, WordPart};
 
 use crate::field::{Field, Origin};
 use crate::pattern::MARKS;
-use crate::shell::{DEFAULT_IFS, Flow, Options, Shell, json_exit, report};
+use crate::shell::{DEFAULT_IFS, Flow, Options, Shell, enough_stack, json_exit, report};
 use crate::{arith, bytes, dollar, glob, param, subst, sys};
 
 /// The expansion steps that a word gets.
@@ -114,7 +114,7 @@ fn expand_word(
             fields.push(piece);
         }
     }
-    Ok(fields)
+    enough_stack().map(|()| fields)
 }
 
 /// Expands the word of a `${v-word}` operator. In double quotes (`quoted`) it has no tilde-prefix.
@@ -236,7 +236,7 @@ fn expand_part(
             // variable) is not read again line by line; upgrade when a case needs it.
             let inner = src.get(span.start + 2..span.end - 1);
             let again = inner.filter(|text| !sh.aliases.is_empty() || text.contains("alias"));
-            let program = (program, again);
+            let program = (&**program, again);
             if let WordPart::ProcessSubstitution(_, op, _) = part {
                 field.push(&subst::process(sh, src, span.start, *op, program)?, Origin::Quoted);
             } else {
@@ -251,7 +251,7 @@ fn expand_part(
             field.push(&arith::expand(sh, src, span.start, text)?, origin(quoted));
         }
     }
-    Ok(())
+    enough_stack()
 }
 
 /// The origin of the bytes of an expansion, inside double quotes or not.

@@ -239,6 +239,7 @@ fn forbidden() {
 #[test]
 fn allowed() {
     const JSON: &str = r#""kind":"restricted","line":2,"message":"eval is not allowed","status":1"#;
+    const DEEP: &str = "psh: line 1: command: recursion too deep";
     let rows: &[Row] = &[
         (PATHS, "rpsh -c echo ok 2>&1; cat <<E <&0\nhere\nE", 0, "ok\nhere"),
         (PATHS, "rpsh -c cat <in/data >out/a; echo b >>out/a; echo <>out/a; echo ok", 0, "ok"),
@@ -249,6 +250,8 @@ fn allowed() {
         ("", "rpsh --trace marker -c :", 1, "psh: restricted: --trace is not allowed"),
         ("", "psh --trace marker --restricted -c :", 1, "restricted: --trace is not allowed"),
         ("", "rpsh --json-errors -c :\neval x", 1, JSON),
+        // Functions, `eval` and `.` are refused, so only the code of one line can be too deep.
+        ("", "rpsh -c ulimit -Ss 512; command{,}{,}{,}{,}{,}{,}{,}{,}{,}{,}{,}{,} :", 1, DEEP),
         ("", "rpsh --ctl query", 1, "psh: restricted: --ctl is not allowed"),
     ];
     rows.iter().copied().for_each(check);

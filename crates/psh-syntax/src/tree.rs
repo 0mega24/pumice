@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use crate::token::Span;
 
 /// A sequence of complete commands (XCU 2.10.2 `program`). `span` runs from the first command to
@@ -298,7 +300,7 @@ pub struct FunctionDefinition {
     pub keyword: bool,
     pub name: String,
     pub name_span: Span,
-    pub body: Box<CompoundCommand>,
+    pub body: Rc<CompoundCommand>,
 }
 
 /// A redirection (XCU 2.7).
@@ -378,7 +380,7 @@ pub struct Word {
 /// One part of a [`Word`]. `Literal` text has its line continuations removed. `DollarSingleQuoted`
 /// is the text between `$'` and `'`, with the escape sequences not yet decoded (XCU 2.2.4).
 /// `Arithmetic` is `$((..))` with the text between the parentheses. `ProcessSubstitution` is `<(..)`
-/// (`Input`) or `>(..)` (`Output`).
+/// (`Input`) or `>(..)` (`Output`). What can nest is shared, so that a copy does not walk the tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WordPart {
     Literal(Span, String),
@@ -386,9 +388,9 @@ pub enum WordPart {
     SingleQuoted(Span, String),
     DollarSingleQuoted(Span, String),
     DoubleQuoted(Span, Vec<WordPart>),
-    Parameter(Parameter),
-    CommandSubstitution(Span, Program),
-    ProcessSubstitution(Span, RedirectOp, Program),
+    Parameter(Rc<Parameter>),
+    CommandSubstitution(Span, Rc<Program>),
+    ProcessSubstitution(Span, RedirectOp, Rc<Program>),
     Backquoted(Backquoted),
     Arithmetic(Span, String),
 }
@@ -571,5 +573,5 @@ pub struct Backquoted {
     pub text: String,
 
     /// The program parsed from `text`. Its spans are offsets into `text`.
-    pub program: Program,
+    pub program: Rc<Program>,
 }

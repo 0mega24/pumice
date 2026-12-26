@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use psh_editor::Theme;
-use psh_syntax::{CompoundCommand, is_name_char, is_name_start};
+use psh_syntax::{CompoundCommand, STACK_RAN_OUT, is_name_char, is_name_start};
 use serde_json::json;
 
 use crate::arith;
@@ -41,6 +41,9 @@ pub(crate) struct Shell {
 
     /// The options from the command line.
     pub(crate) options: Options,
+
+    /// `FUNCNEST`: the most function calls that can be open; 0 is no limit.
+    pub(crate) funcnest: usize,
 
     /// True while a command of `unguarded` runs: the guard checks nothing.
     pub(crate) unguarded: bool,
@@ -266,7 +269,7 @@ pub(crate) struct Terminal {
 /// itself while it runs.
 #[derive(Debug)]
 pub(crate) struct Function {
-    pub(crate) body: CompoundCommand,
+    pub(crate) body: Rc<CompoundCommand>,
 
     /// The text that the spans of `body` point into: one copy for each source text.
     pub(crate) src: Rc<str>,
@@ -684,6 +687,11 @@ impl Shell {
         if name == b"PATH" {
             self.hash.clear();
         }
+        if name == b"FUNCNEST" {
+            // A value that is no number is no limit (bash).
+            let text = String::from_utf8_lossy(self.var(name).unwrap_or_default());
+            self.funcnest = text.trim().parse().unwrap_or(0);
+        }
         if matches!(name, b"LC_ALL" | b"LC_CTYPE" | b"LANG") {
             // The first of the three that is not empty names the locale (POSIX XBD 8.2).
             let set = [&b"LC_ALL"[..], b"LC_CTYPE", b"LANG"].map(|var| self.var(var));
@@ -710,8 +718,8 @@ impl Shell {
                 drop(self.vars.insert(name.to_vec(), var));
             }
         }
-        // The flag of the locale, once at start.
-        for name in [&b"LC_ALL"[..], b"LC_CTYPE", b"LANG"] {
+        // The flag of the locale and `FUNCNEST`, once at start.
+        for name in [&b"LC_ALL"[..], b"LC_CTYPE", b"LANG", b"FUNCNEST"] {
             self.var_changed(name);
         }
         let pwd = match self.var(b"PWD") {
@@ -1006,6 +1014,10 @@ pub(crate) enum Flow {
     /// A glob with no match under `failglob`: the rest of the complete command does not run, and
     /// the shell, also a script, goes on with the next one and status 1 (bash).
     Discard,
+
+    /// Too many levels of shell code: as [`Self::Fatal`] with status 1, but the files of `.` end too,
+    /// because each level that went on could go down again.
+    TooDeep,
 }
 
 /// The result of running a command: its exit status, or a change of control flow.
@@ -1020,7 +1032,7 @@ pub(crate) const fn child_status(result: Exec) -> u8 {
             Flow::Exit(status) | Flow::Return(status) | Flow::Error(status) | Flow::Fatal(status),
         ) => status,
         Err(Flow::Break(_) | Flow::Continue(_)) => 0,
-        Err(Flow::Discard) => 1,
+        Err(Flow::Discard | Flow::TooDeep) => 1,
     }
 }
 
@@ -1071,12 +1083,48 @@ pub(crate) fn fatal<T>(src: &str, offset: usize, message: impl Display) -> Resul
     Err(Flow::Fatal(2))
 }
 
+/// Ok when the stack has room for one more level of shell code. Else the error is of the function that
+/// runs, or of the command `name`. With no name, the command that ends writes it.
+#[inline]
+pub(crate) fn deeper(sh: &Shell, src: &str, offset: usize, name: Option<&[u8]>) -> Exec {
+    if !sys::stack_is_low() {
+        return Ok(0);
+    }
+    if name.is_some() { ran_out(sh, src, offset, name) } else { Err(Flow::TooDeep) }
+}
+
+/// The error of a check that found the stack too low.
+#[cold]
+pub(crate) fn ran_out(sh: &Shell, src: &str, offset: usize, name: Option<&[u8]>) -> Exec {
+    // A sourced file has a call too, with a name of its own.
+    let function = sh.calls.last().map(|call| &*call.0).filter(|&f| sh.functions.contains_key(f));
+    too_deep(src, offset, function.or(name).unwrap_or(&sh.name), "")
+}
+
+/// Stops a command before it uses a value that is not right, because the stack ran out in its expansion.
+pub(crate) fn enough_stack() -> Result<(), Flow> {
+    if STACK_RAN_OUT.get() { Err(Flow::TooDeep) } else { Ok(()) }
+}
+
+/// Writes the error of too many levels; `why` follows the text. `command` does not soften it.
+#[cold]
+pub(crate) fn too_deep(src: &str, offset: usize, name: &[u8], why: &str) -> Exec {
+    STACK_RAN_OUT.set(false);
+    let name = String::from_utf8_lossy(name);
+    write_report(position(src, offset), 1, format_args!("{name}: recursion too deep{why}"));
+    Err(Flow::TooDeep)
+}
+
 /// [`report`] for a caller that has no offset.
 pub(crate) fn report_line(line: usize, message: impl Display) {
     write_report((line, 0), 0, message);
 }
 
 fn write_report((line, column): (usize, usize), status: u8, message: impl Display) {
+    // The error of a stack that ran out is written once, by the command that ends.
+    if STACK_RAN_OUT.get() {
+        return;
+    }
     if !policy::is_denied() && !json_error("exec", (line, column), "", status, &message) {
         // A diagnostic that can not be written has nowhere else to go.
         let text = format!("psh: line {line}: {message}\n");

@@ -10,7 +10,7 @@ use std::process::{Command, Stdio};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use psh_syntax::{Word, WordPart};
+use psh_syntax::{STACK_RAN_OUT, Word, WordPart};
 
 use super::vars::quote;
 use super::{Builtin, jobs, search, shopt, write_out};
@@ -21,7 +21,7 @@ use crate::field::{Field, Origin};
 use crate::param::quote_for_input;
 use crate::pattern::Pattern;
 use crate::redir::capture;
-use crate::shell::{DEFAULT_IFS, Exec, Flow, Key, Options, Shell, Value, report};
+use crate::shell::{DEFAULT_IFS, Exec, Flow, Key, Options, Shell, Value, enough_stack, report};
 use crate::{brace, bytes, lua};
 use crate::{policy, subst, sys};
 
@@ -417,12 +417,14 @@ pub(super) fn bind(src: &str, offset: usize, args: &[Vec<u8>]) -> u8 {
     2
 }
 
-/// Keeps a flow that ends the shell, or the line (130); another one only gives no matches.
+/// Keeps a flow that ends the shell, the line (130) or all levels; another one only gives no matches.
 const fn fatal(flow: Flow) -> Result<(), Flow> {
     match flow {
         Flow::Return(_) | Flow::Fatal(_) | Flow::Discard => Ok(()),
         Flow::Error(status) if status != 130 => Ok(()),
-        Flow::Error(_) | Flow::Exit(_) | Flow::Break(_) | Flow::Continue(_) => Err(flow),
+        Flow::Error(_) | Flow::Exit(_) | Flow::Break(_) | Flow::Continue(_) | Flow::TooDeep => {
+            Err(flow)
+        }
     }
 }
 
@@ -440,7 +442,7 @@ fn generate(sh: &mut Shell, spec: &Spec, request: &Request) -> Result<Found, Flo
     if let Some(text) = spec.values.get(&b'W') {
         match word_list(sh, text) {
             Ok(words) => found.extend(words.into_iter().filter(|one| one.starts_with(word))),
-            Err(flow) => fatal(flow)?,
+            Err(flow) => enough_stack().and_then(|()| fatal(flow))?,
         }
     }
     if let Some(function) = spec.values.get(&b'F') {
@@ -469,6 +471,7 @@ fn generate(sh: &mut Shell, spec: &Spec, request: &Request) -> Result<Found, Flo
         }
         let pattern = Pattern::new(&pattern, &sh.options);
         found.retain(|one| pattern.matches(one) == keep);
+        enough_stack()?;
     }
     let [prefix, suffix] = b"PS".map(|l| spec.values.get(&l).map_or(&[][..], Vec::as_slice));
     Ok(Some(found.iter().map(|one| [prefix, one, suffix].concat()).collect()))
@@ -656,10 +659,13 @@ fn quietly(sh: &mut Shell, spec: &Spec, request: &Request) -> Result<(Found, Nam
         Ok(0)
     });
     sh.errexit_ignored = errexit;
-    // No command waits for a refusal of the completion.
+    // No command waits for an error or a refusal of the completion.
+    STACK_RAN_OUT.set(false);
     let _status = policy::settle("", 0, Ok(0));
     let options = std::mem::replace(&mut sh.completions.running, outer).unwrap_or_default();
-    if let Ok((Err(flow), _)) = ran {
+    if let Ok((Err(flow), _)) = ran
+        && !matches!(flow, Flow::TooDeep)
+    {
         return Err(flow);
     }
     Ok((found, options))

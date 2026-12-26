@@ -3,8 +3,11 @@
 use std::collections::BTreeSet;
 use std::ops::Range;
 
+use psh_syntax::STACK_RAN_OUT;
+
 use crate::field::{Field, Origin};
 use crate::shell::Options;
+use crate::sys;
 
 /// The characters that start a group before a `(`.
 pub(crate) const MARKS: &[u8] = b"?*+@!";
@@ -286,6 +289,9 @@ impl Pattern {
         text: &[u8],
         at: BTreeSet<usize>,
     ) -> BTreeSet<usize> {
+        if sys::stack_is_low() {
+            return BTreeSet::new();
+        }
         let once = |from: &BTreeSet<usize>| -> BTreeSet<usize> {
             alternatives.iter().flat_map(|items| self.ends(items, text, from.clone())).collect()
         };
@@ -314,7 +320,9 @@ impl Pattern {
     /// True when the whole of `text` matches.
     pub(crate) fn matches(&self, text: &[u8]) -> bool {
         if self.grouped() {
-            return self.ends(&self.items, text, BTreeSet::from([0])).contains(&text.len());
+            // A `!` group that had no stack for its content takes each text.
+            return self.ends(&self.items, text, BTreeSet::from([0])).contains(&text.len())
+                && !STACK_RAN_OUT.get();
         }
         let (mut p, mut t) = (0, 0);
         // The item after the last `*`, and the text index where that `*` ends its next try.

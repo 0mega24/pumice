@@ -8,6 +8,7 @@ use psh_syntax::{Span, Word, WordPart};
 use crate::expand::{Mode, expand as expand_word};
 use crate::field::Field;
 use crate::shell::{Flow, Shell, report};
+use crate::sys;
 
 /// The limit of the number of words times the length of the text, so that it fits in the memory.
 const LIMIT: usize = 1 << 24;
@@ -115,7 +116,8 @@ fn alternatives(units: &[WordPart], cuts: &[usize], limit: usize, depth: usize) 
     let mut words = Vec::new();
     for cut in cuts.windows(2) {
         let [start, end] = cut else { continue };
-        let item = units.get(start + 1..*end).filter(|_| depth < MAX_DEPTH)?;
+        let room = depth < MAX_DEPTH && !sys::stack_is_low();
+        let item = units.get(start + 1..*end).filter(|_| room)?;
         if cuts.len() == 2 {
             return range(item, limit);
         }

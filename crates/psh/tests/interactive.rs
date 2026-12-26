@@ -46,6 +46,18 @@ const ROWS: &[Row] = &[
         0,
     ),
     ("", &[("", "$ "), ("echo a\\\r", "\r\n> "), ("b\r", "\r\nab\r\n")], 0),
+    // Endless recursion ends the line, also out of the files of `.`, and the shell goes on.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("f() { f; }; f; echo no\r", "psh: line 1: f: recursion too deep\r\n$ "),
+            ("printf '. ./d\\n. ./d\\n' >d; . ./d; echo no\r", ".: recursion too deep\r\n$ "),
+            ("echo ': $((1+1)); . ./e; . ./e' >e; . ./e; echo no\r", ": recursion too deep\r\n$ "),
+            ("echo st=$?\r", "\r\nst=1\r\n$ "),
+        ],
+        0,
+    ),
     // The keys of the editor: Ctrl-A, Ctrl-E, Left, Right, Home, End, Backspace, Delete, Ctrl-D.
     ("", &[("", "$ "), ("cho\x01e\x05 x\r", "\r\nx\r\n")], 0),
     ("", &[("", "$ "), ("echo bc\x1b[D\x1b[Da\x1b[C\x1b[CX\r", "\r\nabcX\r\n")], 0),
@@ -1747,6 +1759,12 @@ const COMPLETION_FUNCTION_ROWS: &[Row] = &[
             ("true \t", "true "),
         ],
         7,
+    ),
+    // A completion that recurses without end gives no match, and the line stays.
+    (
+        "psh.run([[r() { n=$((n+1)); compgen -F r; compgen -F r; }; complete -F r echo]])",
+        &[("", "$ "), ("echo a\tb\r", "\r\nab\r\n$ ")],
+        0,
     ),
     // A quoted separator does not split. A job does not give back the mode of the editor.
     (

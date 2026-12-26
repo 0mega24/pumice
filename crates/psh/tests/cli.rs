@@ -439,6 +439,7 @@ fn json_error_lines() {
     const SOURCED: &str = "./f: syntax error: expected a command, found `fi`";
     const NO_OPTION: &str = "--nosuch: option not supported yet";
     const NO_FILE: &str = "/no/f: No such file or directory";
+    const NESTED: &str = "f: recursion too deep (FUNCNEST=3)";
     let rows: &[(&str, &str, i32, &[Line])] = &[
         (J, ":\nfi", 2, &[("parse", 2, 1, "", 2, SYNTAX)]),
         (J, "echo fi >f; . ./f", 2, &[("parse", 1, 1, "", 2, SOURCED)]),
@@ -449,6 +450,7 @@ fn json_error_lines() {
         (J, ":\necho >/no/f", 2, &[("exec", 2, 6, "", 0, NO_FILE)]),
         (A, "echo $X", 2, &[("exec", 1, 6, "", 2, "X: parameter not set")]),
         (A, "echo ${x?gone}", 2, &[("exec", 1, 6, "", 2, "x: gone")]),
+        (A, "FUNCNEST=3\nf() { f; }; f", 1, &[("exec", 2, 7, "", 1, NESTED)]),
         (A, "set -o nosuch", 2, &[("exec", 1, 1, "", 2, "set: Illegal option -o nosuch")]),
         (A, ": >/no/f", 2, &[("exec", 1, 3, "", 2, NO_FILE)]),
         // The shell goes on: the status of the line stays unknown.
@@ -489,6 +491,13 @@ fn json_error_lines() {
         });
         assert_eq!(got.collect::<Vec<_>>(), want.collect::<Vec<_>>(), "{script}");
     }
+    // The column is that of `{` or of the call: the size of the environment decides where the stack ends.
+    let deep = stderr(&common::run_in(&common::TempDir::new(), &[A], "f() { f; }\nf"));
+    let mut got: serde_json::Value = serde_json::from_str(&deep).expect(&deep);
+    got["col"] = 0.into();
+    let want = serde_json::json!({"type": "error", "kind": "exec", "line": 1, "col": 0,
+        "command": "", "status": 1, "message": "f: recursion too deep"});
+    assert_eq!(got, want);
 }
 
 /// With `--json-errors`, the Lua errors of `config.lua` and of a hook are JSON lines, with a
