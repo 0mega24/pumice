@@ -22,8 +22,13 @@ in
     restricted.profiles = lib.mkOption {
       type = lib.types.attrsOf toml.type;
       default = { };
-      example = lib.literalExpression ''{ backup = { match.user = [ "backup" ]; commands = [ { path = "/run/current-system/sw/bin/rsync"; args = [ "*" ]; } ]; }; }'';
-      description = "Restricted profiles by name. Each is the body of `[profile.<name>]` in a policy file.";
+      example = lib.literalExpression ''{ backup = { match.user = [ "backup" ]; commands = [ { path = "/run/current-system/sw/bin/rsync"; args = [ "*" ]; } ]; paths = { read = [ "/srv/backup" "/nix/store" ]; write = [ "/srv/backup" ]; }; }; }'';
+      description = ''
+        Restricted profiles by name. Each is the body of `[profile.<name>]` in a policy file.
+        `paths.read` and `paths.write` give no right to execute. A program that starts others, as many
+        wrappers of nixpkgs do, needs them in `paths.exec`; `[ "/nix/store" ]` permits each program of
+        the store as a helper.
+      '';
     };
   };
 

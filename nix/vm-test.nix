@@ -1,4 +1,4 @@
-# One VM: alice logs in with psh and a home-manager config, and a restricted profile works.
+# One VM: alice logs in with psh and a home-manager config, and the restricted profiles work.
 {
   pkgs,
   self,
@@ -6,6 +6,29 @@
 }:
 let
   psh = self.packages.${pkgs.stdenv.hostPlatform.system}.psh;
+  # The profiles that the book gives for NixOS, as it gives them.
+  chapter = builtins.readFile ../docs/book/src/restricted.md;
+  book = pkgs.lib.head (
+    pkgs.lib.splitString "```" (pkgs.lib.last (pkgs.lib.splitString "```nix\n" chapter))
+  );
+  # Each list has a link of root, and each layer its default.
+  links = {
+    commands = [
+      {
+        path = "/run/current-system/sw/bin/env";
+        args = [ "*" ];
+      }
+    ];
+    paths = {
+      read = [
+        "/nix/store"
+        "/srv/in"
+      ];
+      write = [ "/srv/out" ];
+      exec = [ "/bin/sh" ];
+    };
+  };
+  copy = pkgs.writeText "copy" "read -r x </srv/in/file; echo \"$x\" >/srv/out/file";
   demo = pkgs.writeTextDir "plugin.lua" "return { name = 'demo' }";
 in
 pkgs.testers.runNixOSTest {
@@ -13,6 +36,7 @@ pkgs.testers.runNixOSTest {
   nodes.machine = {
     imports = [
       self.nixosModules.default
+      (import (builtins.toFile "book.nix" "{ ${book} }"))
       home-manager.nixosModules.home-manager
     ];
     programs.pumice = {
@@ -38,6 +62,24 @@ pkgs.testers.runNixOSTest {
         };
       };
     };
+    programs.pumice.restricted.profiles = {
+      inherit links;
+      mine = links // {
+        paths = links.paths // {
+          exec = [ "/home/dev/sh" ];
+        };
+      };
+    };
+    systemd.tmpfiles.rules = [
+      "L+ /srv/in - - - - /home/dev"
+      "L+ /srv/out - - - - /home/dev/src"
+    ];
+    users.users.dev.isNormalUser = true;
+    environment.systemPackages = [
+      pkgs.git
+      pkgs.rsync
+    ];
+    services.openssh.enable = true;
     users.users.alice = {
       isNormalUser = true;
       shell = "${psh}/bin/psh";
@@ -56,6 +98,8 @@ pkgs.testers.runNixOSTest {
     };
   };
   testScript = ''
+    import shlex
+
     machine.wait_for_unit("multi-user.target")
     machine.succeed("grep psh /etc/shells")
     out = machine.succeed("su - alice -c 'echo $0; alias'")
@@ -65,5 +109,29 @@ pkgs.testers.runNixOSTest {
     assert "demo" in machine.succeed("su - alice -c 'plugin list'")
     assert machine.succeed("${psh}/bin/psh --profile ops -c 'grep machine /etc/hostname'").strip() == "machine"
     machine.fail("${psh}/bin/psh --profile ops -c ls")
+
+    machine.wait_for_unit("sshd.service")
+    def dev(command):
+        return f"su - dev -c {shlex.quote(command)}"
+
+
+    def psh(profile, command):
+        return dev(f"cd src; ${psh}/bin/psh --profile {profile} -c {shlex.quote(command)}")
+
+
+    machine.succeed(dev("mkdir -m 700 .ssh src; ssh-keygen -qt ed25519 -N \"\" -f .ssh/id_ed25519"))
+    machine.succeed(dev("cp .ssh/id_ed25519.pub .ssh/authorized_keys; ssh-keyscan localhost >.ssh/known_hosts"))
+    machine.succeed(dev("git config --global user.name a; git config --global user.email a@b"))
+    machine.succeed(dev("git init -q repo; echo text >file; ln -s /bin/sh sh"))
+    for profile, command in [
+        ("push", "rsync localhost:file remote"),
+        ("git", "git clone -q localhost:repo repo"),
+        ("git", "git -C repo commit -q --allow-empty -m one"),
+        ("git", "git -C repo push -q origin HEAD:refs/heads/new"),
+        ("links", "env /bin/sh ${copy}"),
+    ]:
+        machine.succeed(psh(profile, command))
+    assert "text" in machine.succeed("cat /home/dev/src/file")
+    assert "/home/dev/sh: a symbolic link" in machine.fail(psh("mine", ":") + " 2>&1")
   '';
 }
