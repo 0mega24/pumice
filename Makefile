@@ -122,7 +122,7 @@ fix: ## Apply every automatic fix: clippy, format, nix lints, spelling
 	@echo "Review the changes with 'git diff' before you commit."
 
 ##@ Quality
-.PHONY: lint lint-nix lint-actions fmt fmt-check clippy clippy-data test deny machete typos comments decisions-check
+.PHONY: lint lint-nix lint-actions fmt fmt-check clippy clippy-data test test-core test-data deny machete typos comments decisions-check
 lint: clippy clippy-data comments typos machete lint-nix lint-actions ## All linters
 
 lint-nix: ## statix (anti-patterns) and deadnix (unused code)
@@ -147,8 +147,16 @@ clippy: ## Clippy with warnings as errors
 clippy-data: ## Clippy of the build with the data feature
 	$(DEV) cargo clippy --workspace --all-targets --locked --features psh/data -- -D warnings
 
-test: ## Tests (cargo nextest)
-	$(DEV) cargo nextest run --workspace --locked --features psh/test-hooks --no-tests=pass
+# One after the other: a compile beside the tests makes them reach their time limits.
+test: ## Tests (cargo nextest): test-core, then test-data
+	$(MAKE) test-core
+	$(MAKE) test-data
+
+PARTITION ?= 1/1
+test-core: ## Tests without the data feature; PARTITION=1/2 for the first half
+	$(DEV) cargo nextest run --workspace --locked --features psh/test-hooks --no-tests=pass --partition slice:$(PARTITION)
+
+test-data: ## Tests of the build with the data feature
 	$(DEV) cargo nextest run -p psh --features data,test-hooks --bin psh --test data --test docs --locked
 
 deny: ## Licenses and advisories
@@ -166,10 +174,11 @@ typos: ## Spelling
 COMMENT_FILES = '*.rs' '*.toml' '*.nix' '*.sh' Makefile
 COMMENT_START = (//|^[[:space:]]*\#([[:space:]]|$$))
 COMMENT_WORDS = decision [0-9]|psh-[a-z0-9]{3}|brief|taken from|copied from|ported from|for now|previously|no longer|temporary|temporarily|TODO|FIXME|XXX|HACK
+# git grep exits 1 for no match. More is an error of its own, such as a bad pattern, and fails too.
 comments: ## Comments say why: no history, origin, process words or decision numbers
-	@! git grep -nIiE '$(COMMENT_START).*($(COMMENT_WORDS))' -- $(COMMENT_FILES)
-	@! git grep -nIE '$(COMMENT_START).*(\b00[0-9][0-9]\b|spec/decisions)' -- $(COMMENT_FILES)
-	@! git grep -nIE '^[[:space:]]*//[^/!].*[;{}][[:space:]]*$$' -- '*.rs'
+	@git grep -nIiE '$(COMMENT_START).*($(COMMENT_WORDS))' -- $(COMMENT_FILES) && exit 1 || [ $$? = 1 ]
+	@git grep -nIE '$(COMMENT_START).*(\b00[0-9][0-9]\b|spec/decisions)' -- $(COMMENT_FILES) && exit 1 || [ $$? = 1 ]
+	@git grep -nIE '^[[:space:]]*//[^/!].*[;{}][[:space:]]*$$' -- '*.rs' && exit 1 || [ $$? = 1 ]
 
 ##@ Mutation tests
 .PHONY: mutants mutants-all no-jail

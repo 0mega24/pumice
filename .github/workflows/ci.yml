@@ -1,7 +1,8 @@
 # Each job runs make targets in the Nix dev shell, so a green local run of the same target means a
-# green job. Branch protection, when added, needs only ci-passed. The jobs run on GitHub's runners
-# (4 CPUs): the dev shell comes from cache.nixos.org, the compiles from sccache in the Actions cache,
-# which the runs on main fill and pull requests read.
+# green job. The ruleset of main requires only ci-passed. The jobs run on GitHub's runners
+# (4 CPUs): the dev shell, the crates and the inputs of the Nix builds come from the Actions cache, which
+# the runs on main fill and pull requests read.
+# Wall time with warm caches: code about 60 s, docs about 35 s, with the psh package about 90 s (157 s or more before).
 name: CI
 
 on:
@@ -12,6 +13,11 @@ on:
   workflow_dispatch:
 
 permissions: {}
+
+# This name adds pipefail, which the default shell does not have.
+defaults:
+  run:
+    shell: bash
 
 # A new push to the same PR or branch cancels the run that is still going.
 concurrency:
@@ -29,12 +35,11 @@ jobs:
     outputs:
       base: ${{ steps.diff.outputs.base }}
       lanes: ${{ steps.diff.outputs.lanes }}
-      nix: ${{ steps.diff.outputs.nix }}
+      packages: ${{ steps.diff.outputs.packages }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
       - id: diff
         env:
           EVENT: ${{ github.event_name }}
@@ -46,39 +51,56 @@ jobs:
             pull_request) base="$PR_BASE" ;;
             push) base="$PUSH_BEFORE" ;;
           esac
-          # A push to main runs every lane. A pull request runs what its files need; without a usable
-          # base it runs every lane too, and mutants compare against origin/main.
-          lanes=quick,docs,lint,test,mutants
-          nix=true
-          if [[ -z "$base" || "$base" == 0000000000000000000000000000000000000000 ]] \
-            || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+          # Every lane runs, but for a pull request that does not need it. The docs-only paths are a
+          # list: a path without a rule compiles and tests. The lint lane runs quick too.
+          lint=true tests=true mutants=true site=true psh=true
+          if [[ -z "$base" || "$base" == 0000000000000000000000000000000000000000 ]]; then
             base=origin/main
-          elif [[ "$EVENT" == pull_request ]]; then
-            changed="$(git diff --name-only "$base" HEAD)"
-            touched() { grep -qE "$1" <<<"$changed"; }
-            lanes=quick
-            nix=false
-            # The docs site: its pages, pictures and build.
-            if touched '^(site/|docs/(book/src|assets)/|docs/demo/.*\.gif$|flake\.)'; then lanes+=,docs; fi
-            # Every file that is not in this list can change the build or a test.
-            if grep -qvE '^(docs/|site/|spec/|\.github/|LICENSE|typos\.toml$|\.(gitignore|editorconfig|envrc)$|([^/]+/)*[^/]+\.md$)' <<<"$changed"; then
-              lanes+=,lint,test
-            # Tests compare these pages with the program.
-            elif touched '^(README\.md$|docs/book/src/(reference/|config/(lua|plugins)\.md$))'; then
-              lanes+=,test
-            fi
-            # Mutants change the Rust source of the diff only.
-            if touched '^crates/[^/]+/src/.*\.rs$'; then lanes+=,mutants; fi
-            # The test lane builds the same code; the Nix package needs its own build only when the
-            # packaging or the dependencies change.
-            if touched '^(flake\.(nix|lock)$|nix/|(crates/[^/]+/)?Cargo\.(toml|lock)$)'; then nix=true; fi
+          else
+            # The diff needs the two trees and no history.
+            git fetch --quiet --no-tags --depth=1 origin "$base"
           fi
-          echo "lanes=[\"${lanes//,/\",\"}\"]" | tee -a "$GITHUB_OUTPUT"
-          echo "nix=$nix" | tee -a "$GITHUB_OUTPUT"
-          echo "base=$base" | tee -a "$GITHUB_OUTPUT"
+          if [[ "$EVENT" == pull_request ]]; then
+            lint=false tests=false mutants=false site=false psh=false
+            # A renamed file counts at its old path too, and -z keeps odd names as they are.
+            git diff -z --no-renames --name-only "$base" HEAD > "$RUNNER_TEMP/changed"
+            while IFS= read -r -d '' file; do
+              case "$file" in
+                # Or a broken lane merges green.
+                .github/workflows/*) lint=true tests=true mutants=true site=true psh=true ;;
+                # Each lane runs a target of it. The psh package does not.
+                Makefile) lint=true tests=true mutants=true site=true ;;
+                # Tests compare these with the program.
+                README.md) tests=true ;;
+                docs/book/src/*) tests=true site=true ;;
+                site/* | docs/assets/* | docs/demo/*.gif) site=true ;;
+                docs/* | spec/* | .github/*.md | typos.toml | LICENSE-APACHE | LICENSE-MIT) ;;
+                AGENTS.md | CLAUDE.md | CONTRIBUTING.md | SECURITY.md) ;;
+                *) lint=true tests=true ;;
+              esac
+              # The test lanes build the same code as the package, but not its other files.
+              case "$file" in
+                flake.nix | flake.lock) site=true psh=true ;;
+                nix/* | man/* | examples/* | Cargo.toml | Cargo.lock) psh=true ;;
+                crates/*/src/*.rs) mutants=true ;;
+                crates/*/build.rs) psh=true ;;
+                crates/*.rs | crates/*.lua) ;;
+                crates/*) psh=true ;;
+              esac
+            done < "$RUNNER_TEMP/changed"
+          fi
+          lane=() package=()
+          if $lint; then lane+=(lint); else lane+=(quick); fi
+          if $tests; then lane+=("test-core 1/2" "test-core 2/2" test-data); fi
+          if $mutants; then lane+=(mutants); fi
+          if $psh; then package+=(psh); fi
+          if $site; then package+=(docs); fi
+          lanes="$(jq -cn '$ARGS.positional' --args "${lane[@]}")"
+          packages="$(jq -cn '$ARGS.positional' --args "${package[@]}")"
+          printf '%s\n' "lanes=$lanes" "packages=$packages" "base=$base" | tee -a "$GITHUB_OUTPUT"
 
   # The targets of `make check`, one lane per runner, so that they run at the same time. Mutants run
-  # on the diff since BASE. The docs lane builds the site, which also checks its links.
+  # on the diff since BASE.
   check:
     needs: changes
     strategy:
@@ -90,57 +112,101 @@ jobs:
     permissions:
       contents: read
     env:
-      SCCACHE_GHA_ENABLED: "true"
       BASE: ${{ needs.changes.outputs.base }}
       LANE: ${{ matrix.lane }}
+      # No test reads it, and the link of each test binary is faster without it.
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      # A fresh runner has nothing to build on.
+      CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+      # The cache holds the store paths of `devShells.ci` and the script that enters it, so a hit needs no
+      # Nix and evaluates nothing. The restore writes to /nix as the runner's user.
+      - run: sudo install -d -o "$USER" /nix
+      - id: shell
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /nix/store
+            ~/dev-env.sh
+          key: ci-shell-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+      - if: steps.shell.outputs.cache-hit != 'true'
+        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
-      - if: matrix.lane != 'quick' && matrix.lane != 'docs'
-        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
-      - if: matrix.lane != 'quick' && matrix.lane != 'docs'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - if: steps.shell.outputs.cache-hit != 'true'
+        run: nix print-dev-env --no-update-lock-file --profile "$RUNNER_TEMP/ci-shell" .#ci > ~/dev-env.sh
+      # The crates and their compiled form (sccache). Each lane has its own: they compile with other flags.
+      - id: crates
+        if: matrix.lane != 'quick'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-
+            ~/.cache/sccache
+          key: cargo-${{ matrix.lane }}-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'flake.nix', 'flake.lock') }}
+          restore-keys: cargo-${{ matrix.lane }}-${{ runner.os }}-
       # Ubuntu lets only programs that AppArmor names make a user namespace. The restricted mode tests make
       # them, and each mutants test runs in its own PID namespace (MUTANTS_RUNNER in the Makefile).
-      - if: matrix.lane == 'test' || matrix.lane == 'mutants'
+      - if: startsWith(matrix.lane, 'test') || matrix.lane == 'mutants'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      # clippy and clippy-data share one target folder, so they run one after the other.
+      # clippy and clippy-data share one target folder, so they run one after the other. No && here: a
+      # failure on its left does not end the script.
       - run: |
+          # shellcheck source=/dev/null
+          source ~/dev-env.sh
           case "$LANE" in
-            quick) nix develop --no-update-lock-file -c make quick ;;
-            docs) make book ;;
-            lint) nix develop --no-update-lock-file -c sh -c \
-              'make -j3 --output-sync=target clippy machete deny && make clippy-data' ;;
-            test) nix develop --no-update-lock-file -c make test ;;
-            mutants) nix develop --no-update-lock-file -c make mutants BASE="$BASE" MUTANTS_JOBS=2 ;;
+            quick) make quick ;;
+            lint)
+              make -j4 --output-sync=target quick clippy machete deny
+              make clippy-data ;;
+            test-core*) make test-core PARTITION="${LANE#test-core }" ;;
+            test-data) make test-data ;;
+            mutants)
+              git fetch --quiet --no-tags --depth=1 origin "${BASE#origin/}"
+              make mutants BASE=FETCH_HEAD MUTANTS_JOBS=2 ;;
             *) echo "unknown lane: $LANE" >&2; exit 1 ;;
           esac
-      # The dev shell's sccache is older than the action's. The action's post step fails on that server,
-      # so stop it here with the shell's own client, which also prints the hit rate. A lane that
-      # compiled nothing (mutants of a diff with no Rust change) has no server to stop.
-      - if: always() && matrix.lane != 'quick' && matrix.lane != 'docs'
-        run: nix develop --no-update-lock-file -c sh -c 'sccache --show-stats; sccache --stop-server || :'
+          sccache --show-stats
+      # Only main saves: a cache of a pull request serves that one alone and evicts those that all read.
+      - if: github.ref == 'refs/heads/main' && strategy.job-index == 0 && steps.shell.outputs.cache-hit != 'true'
+        run: nix-collect-garbage
+      - if: github.ref == 'refs/heads/main' && strategy.job-index == 0 && steps.shell.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /nix/store
+            ~/dev-env.sh
+          key: ${{ steps.shell.outputs.cache-primary-key }}
+      # Mutants of a diff with no Rust change compile nothing that is worth a cache.
+      - if: >-
+          github.ref == 'refs/heads/main' && matrix.lane != 'quick' && steps.crates.outputs.cache-hit != 'true'
+          && (matrix.lane != 'mutants' || hashFiles('target/mutants-diff/mutants.out/outcomes.json') != '')
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cache/sccache
+          key: ${{ steps.crates.outputs.cache-primary-key }}
 
-  # The Nix package builds. Linux only.
+  # The Nix package builds: the shell and the docs site, whose build also checks its links. Linux only.
   nix:
     needs: changes
-    if: needs.changes.outputs.nix == 'true'
+    if: needs.changes.outputs.packages != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.changes.outputs.packages) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
       contents: read
+    env:
+      PACKAGE: ${{ matrix.package }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -148,10 +214,41 @@ jobs:
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
         with:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
-      - run: nix build --no-update-lock-file .#psh -L
+      # A binary cache with the inputs of the build: the toolchain and the compiled or downloaded
+      # dependencies. An older one still has most of them.
+      - id: inputs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/nix-cache
+          key: nix-${{ matrix.package }}-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'Cargo.lock', '**/Cargo.toml', 'site/default.nix', 'site/package-lock.json') }}
+          restore-keys: nix-${{ matrix.package }}-${{ runner.os }}-
+      - run: |
+          if [[ -d ~/nix-cache ]]; then
+            mkdir -p ~/.config/nix
+            echo "extra-substituters = file://$HOME/nix-cache?trusted=true&priority=10" >> ~/.config/nix/nix.conf
+          fi
+          case "$PACKAGE" in
+            docs) make book ;;
+            *)
+              # No lane enters the default dev shell, so an error in it would show only after the merge.
+              # The build at the same time locks the evaluation cache.
+              nix eval --no-update-lock-file --no-eval-cache --raw .#devShells.x86_64-linux.default.drvPath &
+              nix build --no-update-lock-file ".#$PACKAGE" -L
+              wait "$!" ;;
+          esac
+      - if: github.ref == 'refs/heads/main' && steps.inputs.outputs.cache-hit != 'true'
+        run: |
+          rm -rf ~/nix-cache
+          nix copy --no-update-lock-file --to "file://$HOME/nix-cache?compression=none" \
+            ".#$PACKAGE.inputDerivation"
+      - if: github.ref == 'refs/heads/main' && steps.inputs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/nix-cache
+          key: ${{ steps.inputs.outputs.cache-primary-key }}
 
-  # One stable check name for branch protection. Skipped jobs pass; a draft gets no ci-passed,
-  # so it never looks green.
+  # One stable check name for the ruleset. Only the Nix builds may be skipped, when no file needs them.
+  # On a draft this check shows as skipped, which GitHub counts as passed, but it does not merge a draft.
   ci-passed:
     if: always() && github.event.pull_request.draft != true
     needs: [changes, check, nix]
@@ -159,11 +256,14 @@ jobs:
     timeout-minutes: 5
     permissions: {}
     steps:
-      - name: All jobs passed or were skipped
+      - name: Every job that the change needs passed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          CHANGES: ${{ needs.changes.result }}
+          CHECK: ${{ needs.check.result }}
+          NIX: ${{ needs.nix.result }}
+          PACKAGES: ${{ needs.changes.outputs.packages }}
         run: |
-          echo "results: $RESULTS"
-          for r in $RESULTS; do
-            if [[ "$r" != success && "$r" != skipped ]]; then exit 1; fi
-          done
+          echo "changes: $CHANGES, check: $CHECK, nix: $NIX for packages $PACKAGES"
+          [[ "$CHANGES" == success ]]
+          [[ "$CHECK" == success ]]
+          [[ "$NIX" == success || ( "$NIX" == skipped && "$PACKAGES" == '[]' ) ]]
