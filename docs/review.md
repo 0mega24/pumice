@@ -4,13 +4,15 @@ How a change gets to `main`, and what a review checks. AGENTS.md points here.
 
 ## Flow
 
-1. One topic is one branch and one pull request. Nobody pushes to `main`. GitHub does not protect the
-   branch on this plan, so this is a rule, not a setting.
+1. One topic is one branch and one pull request. Nobody pushes to `main`. The rulesets of
+   the repository require a green `ci-passed` there, and refuse a force push and the deletion of the branch.
 2. The worker commits on its branch, pushes it, and runs its "Done when:" check on dev-02.
 3. The orchestrator opens the PR (`gh pr create --base main --head <topic>`). The body gives the
    evidence below.
 4. CI runs on the PR. `ci-passed` must be green. CI runs on the merge result, so it is the merge
-   check; the orchestrator does not run `make check` again.
+   check; the orchestrator does not run `make check` again. After a change of the PR's base branch, close and
+   reopen the PR: the base decides which lanes run, and only a reopened PR starts a run with the new one. A re-run
+   keeps the old base.
 5. Review (below). The worker fixes the findings on the same branch.
 6. Before the merge, the branch history is clean: changes from `main` come by `git rebase origin/main`, never by
    merging `main` into the branch; a fix to an earlier commit is `git commit --fixup=<sha>`; then

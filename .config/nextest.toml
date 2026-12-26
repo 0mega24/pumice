@@ -1,6 +1,7 @@
 # A test that runs too long fails. A test that is fast alone can take 20 times as long when a second
 # test run or the other checks of `make check` load the machine and these run at low priority
 # (LOWPRIO), so the limit is far above the time of a test alone and ends only a hang.
+# The tests of 5 to 10 s have a priority: they start first, so no core waits for them at the end.
 [profile.default]
 slow-timeout = { period = "20s", terminate-after = 1, grace-period = "1s" }
 
@@ -8,11 +9,13 @@ slow-timeout = { period = "20s", terminate-after = 1, grace-period = "1s" }
 # 32 s on a CI runner.
 [[profile.default.overrides]]
 filter = "binary(posix)"
+priority = 100
 slow-timeout = { period = "20s", terminate-after = 3, grace-period = "1s" }
 
 # The corpus is lexed at each prefix, on one core: 18 to 20 s on a CI runner.
 [[profile.default.overrides]]
 filter = "binary(corpus)"
+priority = 100
 slow-timeout = { period = "20s", terminate-after = 3, grace-period = "1s" }
 
 # The restricted rows start many shells: about 3 s alone, 18 s under that load.
@@ -23,6 +26,7 @@ slow-timeout = { period = "20s", terminate-after = 2, grace-period = "1s" }
 # The IPC rows wait for the 5 s limit of `psh --ctl`, one or two times: about 10 s alone.
 [[profile.default.overrides]]
 filter = "binary(ipc)"
+priority = 100
 slow-timeout = { period = "20s", terminate-after = 2, grace-period = "1s" }
 
 # Only cargo-mutants uses this profile (.cargo/mutants.toml). There a failed test means a caught

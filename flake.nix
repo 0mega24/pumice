@@ -104,7 +104,14 @@
         system:
         let
           pkgs = import nixpkgs { inherit system overlays; };
-          toolchain = pkgs.rust-bin.stable.latest.default.override {
+          # What the builds and the CI lanes need. rust-docs alone would double the size of the CI shell.
+          toolchain = pkgs.rust-bin.stable.latest.minimal.override {
+            extensions = [
+              "clippy"
+              "rustfmt"
+            ];
+          };
+          devToolchain = pkgs.rust-bin.stable.latest.default.override {
             extensions = [
               "rust-src"
               "rust-analyzer"
@@ -187,35 +194,41 @@
             inherit (fullArgs) cargoExtraArgs;
             cargoArtifacts = craneLib.buildDepsOnly fullArgs;
           };
+          # All that the make targets of the CI lanes run.
+          ciShellArgs = corpus // {
+            # Dev shells only: nix package builds stay hermetic and do not use the cache.
+            RUSTC_WRAPPER = "sccache";
+            packages =
+              referenceShells
+              ++ (with pkgs; [
+                actionlint
+                cargo-deny
+                cargo-machete
+                cargo-mutants
+                cargo-nextest
+                deadnix
+                gnumake
+                nixfmt
+                sccache
+                statix
+                typos
+                zizmor
+                zsh
+              ]);
+          };
           mkDevShell =
             extraPackages: extraEnv:
-            craneLib.devShell (
-              corpus
+            (craneLib.overrideToolchain devToolchain).devShell (
+              ciShellArgs
               // extraEnv
               // {
-                # Dev shell only: nix package builds stay hermetic and do not use the cache.
-                RUSTC_WRAPPER = "sccache";
-                checks = { inherit psh; };
                 packages =
-                  referenceShells
+                  ciShellArgs.packages
                   ++ extraPackages
                   ++ (with pkgs; [
-                    actionlint
-                    cargo-deny
-                    cargo-machete
-                    cargo-mutants
-                    cargo-nextest
-                    deadnix
-                    gnumake
                     hyperfine
                     nfpm
-                    nixfmt
                     nodejs
-                    sccache
-                    statix
-                    typos
-                    zizmor
-                    zsh
                   ]);
               }
             );
@@ -260,6 +273,7 @@
               }
             );
           };
+          ciShell = craneLib.devShell ciShellArgs;
           devShell = mkDevShell [ ] { };
           # The default shell plus the shells and tools that `make bench` compares against.
           benchShell =
@@ -267,6 +281,7 @@
               (with pkgs; [
                 fish
                 fzf
+                jq
                 python3
                 starship
                 zoxide
@@ -295,6 +310,7 @@
       );
       devShells = forAll (s: {
         default = all.${s}.devShell;
+        ci = all.${s}.ciShell;
         bench = all.${s}.benchShell;
       });
       formatter = forAll (s: all.${s}.pkgs.nixfmt);
