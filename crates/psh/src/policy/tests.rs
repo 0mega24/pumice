@@ -131,6 +131,14 @@ fn the_filter_knows_the_socket_families() {
     }
 }
 
+#[test]
+fn landlock_checks_a_socket_file_from_abi_9() {
+    let rows = [(ABI::V8, true), (ABI::V9, false), (ABI::V10, false)];
+    for (abi, want) in rows {
+        assert_eq!(no_socket_rule(abi), want, "{abi:?}");
+    }
+}
+
 // Landlock ABI 9 or no Landlock: the filter leaves `AF_UNIX` alone.
 #[test]
 fn the_filter_without_the_unix_rule_allows_unix_sockets() {
@@ -165,6 +173,7 @@ fn a_listed_path_follows_only_links_of_root_in_folders_of_root() {
         // A slash or a dot after a part that is not a folder fails, as in the kernel.
         (dir.join("file/"), me, false),
         (dir.join("file/."), me, false),
+        (dir.join("file/x"), me, false),
         (dir.join("link/"), me, true),
         (dir.join("real/"), me, true),
         (dir.join("real/."), me, true),
@@ -172,11 +181,85 @@ fn a_listed_path_follows_only_links_of_root_in_folders_of_root() {
     for (path, root, want) in rows {
         assert_eq!(open_fixed(&path, root).is_ok(), want, "{path:?} {root}");
     }
+    // The walk to a program has the same limit, and a program behind more links is a missing one.
+    let program = |name| walk(&dir.join(name), None, None).expect("no error").file;
+    assert!(program("c39").is_some() && program("c40").is_none() && program("a").is_none());
     let mut mode = fs::metadata(&dir).expect("metadata").permissions();
     mode.set_mode(0o777);
     fs::set_permissions(&dir, mode).expect("mode");
     assert!(open_fixed(&dir.join("link"), me).is_err(), "a folder that others write");
     fs::remove_dir_all(&dir).expect("remove");
+}
+
+// The walk before the namespaces counts, but not for what a private `/tmp` hides.
+#[test]
+fn a_path_in_the_private_tmp_is_walked_again() {
+    let dir = std::env::temp_dir().join(format!("psh-settle-{}", std::process::id()));
+    fs::create_dir_all(dir.join("a/b")).expect("folders");
+    let ids = |path: &str| open_fixed(&dir.join(path), 0).expect("checked").chain;
+    // `..` and a part that does not exist.
+    for (path, same) in [("a/../a/b", "a/b"), ("a/b/../../..", ".."), ("a/none/x", "a")] {
+        assert_eq!(ids(path), ids(same), "{path}");
+    }
+    assert_eq!(
+        open_fixed(Path::new("/../.."), 0).expect("checked").chain.len(),
+        1,
+        "above the root"
+    );
+    // The path is gone in the namespace, so only the first walk has a file.
+    let last = |path| ids(path).last().copied();
+    for (tmp, kept) in [(None, true), (last("a"), false), (Some((0, 0)), true)] {
+        let first = walk(&dir.join("a/b"), Some(0), tmp);
+        let found = settle_listed(&[dir.join("gone")], vec![first], tmp).expect("settled");
+        assert_eq!(found[0].file.is_some(), kept, "{tmp:?}");
+    }
+    let error = settle_listed(&[dir.join("a")], vec![Err(io::Error::other("first"))], None);
+    assert!(error.is_err_and(|why| why.ends_with("a: first")), "the first error counts");
+    fs::remove_dir_all(&dir).expect("remove");
+}
+
+// The user can have written the file: no header makes the shell panic or gives a relative path.
+#[test]
+fn the_interpreter_of_a_file_is_an_absolute_path_or_none() {
+    let path = std::env::temp_dir().join(format!("psh-interpreter-{}", std::process::id()));
+    let elf = |table: u64, name: &[u8]| {
+        let table = table.to_le_bytes();
+        let head = [b"\x7fELF\x02\x01", &[0; 26][..], &table, &[0; 16], &[2, 0], &[0; 6]].concat();
+        // Two entries of 56 bytes: an empty one, and `PT_INTERP` with the name at 176.
+        let size = name.len().to_le_bytes();
+        let entry = [&[3, 0, 0, 0, 0, 0, 0, 0, 176][..], &[0; 23], &size, &[0; 16]].concat();
+        [&head, &[0; 56][..], &entry, name].concat()
+    };
+    // `PT_INTERP` is the entry `last` of the table. The kernel takes 1170.
+    let long = |last: u16| {
+        let mut file = elf(64, b"/lib/ld.so\0");
+        let entry = file.splice(120..176, [0; 56]).collect::<Vec<_>>();
+        file.splice(56..58, (last + 1).to_le_bytes());
+        file.resize(64 + usize::from(last) * 56, 0);
+        [file, entry].concat()
+    };
+    let rows = [
+        (long(1169), Some("/lib/ld.so")),
+        (long(1170), None),
+        (elf(64, b"/lib/ld.so\0"), Some("/lib/ld.so")),
+        (elf(64, b"ld.so\0"), None),
+        (elf(u64::MAX - 1, b"/lib/ld.so\0"), None),
+        (elf(64, b"/lib/ld.so\0").split_at(130).0.to_vec(), None),
+        (b"#! /bin/sh -e\n".to_vec(), Some("/bin/sh")),
+        (b"#!bin/sh\n".to_vec(), None),
+        (b"#!".to_vec(), None),
+        (Vec::new(), None),
+    ];
+    for (bytes, want) in rows {
+        fs::write(&path, &bytes).expect("write");
+        let found = interpreter(&path).expect("read");
+        assert_eq!(found.as_deref(), want.map(Path::new), "{bytes:?}");
+    }
+    // A program that the user can only execute starts; each other error refuses the start.
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o111)).expect("mode");
+    assert_eq!(interpreter(&path).expect("no error"), None);
+    fs::remove_file(&path).expect("remove");
+    assert!(interpreter(&path).is_err(), "no file");
 }
 
 // The rule is built from the file that was checked: a rename and a new link change nothing.
@@ -186,7 +269,7 @@ fn the_checked_folder_stays_the_one_that_the_rule_opens() {
     fs::create_dir_all(dir.join("plain")).expect("folders");
     fs::create_dir_all(dir.join("secret")).expect("folders");
     let me = fs::metadata(&dir).expect("metadata").uid();
-    let file = open_fixed(&dir.join("plain"), me).expect("checked").expect("exists");
+    let file = open_fixed(&dir.join("plain"), me).expect("checked").file.expect("exists");
     fs::rename(dir.join("plain"), dir.join("moved")).expect("rename");
     std::os::unix::fs::symlink("secret", dir.join("plain")).expect("link");
     let opened = fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd())).expect("fd link");

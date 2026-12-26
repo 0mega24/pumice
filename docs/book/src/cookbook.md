@@ -520,8 +520,8 @@ paths = { read = ["/srv/docs", "/usr"] }
 layers = { landlock = "required" }
 ```
 
-The file must be owned by root and writable by nobody else. `/usr` is there because the programs and their
-libraries live in it. Then, in `/srv/docs`:
+The file must be owned by root and writable by nobody else. `/usr` is there because the
+libraries of the programs live in it. That gives no right to execute: only the three programs run. Then, in `/srv/docs`:
 
 ```console
 $ psh --profile docs -c 'ls'

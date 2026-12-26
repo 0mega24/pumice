@@ -168,6 +168,7 @@ programs.pumice = {                    # NixOS: psh in /etc/shells, root-owned p
   restricted.profiles.backup = {
     match.user = [ "backup" ];
     commands = [ { path = "/run/current-system/sw/bin/rsync"; args = [ "*" ]; } ];
+    paths = { read = [ "/srv/backup" "/nix/store" ]; write = [ "/srv/backup" ]; };
   };
 };
 users.users.me.shell = config.programs.pumice.package;

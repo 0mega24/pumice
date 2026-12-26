@@ -47,8 +47,8 @@ status 1 and one line says what is not allowed, and the shell goes on with the n
 
 Layers, set for each profile:
 
-- `landlock`: `off`, `best-effort` or `required`. The file system access is limited to `paths`. Child
-  processes inherit it. The shell adds no path for the libraries, the dynamic loader or devices: the profile lists them (0042).
+- `landlock`: `off`, `best-effort` or `required`. The file system access is limited to `paths`, and only `commands` and `paths.exec`
+  give the right to execute. Child processes inherit it. The shell adds no path for the libraries or devices: the profile lists them (0042).
 - `seccomp`: `off` or `default` (a deny list of dangerous syscalls). Named lists are later work (0043).
 - `net = false` and `tmp = "private"` use user and network/mount namespaces.
 - If a `required` layer is not available on the kernel, the shell refuses to start.
@@ -57,10 +57,14 @@ Each command is logged to syslog with the profile name, user and argv.
 
 ## Links in listed paths
 
-At start, the shell walks each path of `paths.read` and `paths.write` one part at a time, and refuses to start when a
+At start, the shell walks each path of `paths.read`, `paths.write` and `paths.exec` one part at a time, and refuses to start when a
 part is a symbolic link: a user who can change the link would choose what the rule opens. A link is followed only
 when root owns it and root owns its folder and no one else can write that folder, so `/bin` and `/lib` (links to
 `/usr` on Artix and Arch) work. A part that does not exist ends the walk.
+
+The walk is before the namespaces of `net` and `tmp`. In them each file of root has the owner 65534, as the files of each other user have, so a
+link of root could not be told from another. The rule is built from the file that this walk opened. A path in `/tmp` is walked again in the
+private `/tmp`, and there each link is refused.
 
 ## Consequences
 
