@@ -4008,6 +4008,178 @@ fn highlight_suggestion_and_completion() {
     assert_eq!(pty.finish(), 0);
 }
 
+/// A name with a title sequence, a DEL and a C1 control (as a character and as a byte), and what psh
+/// draws for it: the wide character and the combining mark stay.
+const EVIL: &[u8] = b"e\x1b]0;P\x07\x7f\xc2\x9b1m\x9b\xe6\x97\xa5e\xcc\x81";
+const DRAWN: &str = "e\\u{1b}]0;P\\u{7}\\u{7f}\\u{9b}1m\\x9b\u{65e5}e\u{301}";
+
+/// The text of `config.lua`, then the steps, in the folder `EVIL`. In a text to wait for, `@` is
+/// `DRAWN`, and `^` its part before the byte, which a message shows as U+FFFD.
+const NAME_ROWS: &[(&str, Steps)] = &[
+    // The escapes of `PS1`, `PS2` and `print -P`. The input starts after the 42 columns of the prompt.
+    ("", &[("PS1='%~ > '\r", "\r\n~/@ > \x1b[0m\r\x1b[42C"), ("print -P '%c'\r", "\r\n@\r\n")]),
+    ("", &[("print -P '%/|%d'\r", "/@|/"), ("", "/@\r\n")]),
+    ("", &[("PS2='%c+ '\r", "$ "), ("(\r", "\r\n@+ "), (":)\r", "$ ")]),
+    // The finished text, whatever way the name came: a variable, a slice, a program, a hook, a link.
+    ("", &[("PS1='${PWD##*/}$(basename \"$PWD\") > '\r", "\r\n@@ > ")]),
+    ("", &[("PS1='$(pwd | sed s,.*/,,) > '\r", "\r\n@ > ")]),
+    ("", &[("d=${PWD%/*}; PS1='${PWD:${#d}+2:5} > '\r", "\r\n\\u{1b}]0;P > ")]),
+    (
+        "psh.hook('prompt', function() psh.var.D = psh.var.PWD:match('[^/]*$') end)",
+        &[("PS1='$D > '\r", "\r\n@ > ")],
+    ),
+    ("", &[("ln -s \"$PWD\" ../l; cd ../l; cd .; PS1='$(pwd -P | sed s,.*/,,) > '\r", "\r\n@ > ")]),
+    // A title is text while a folder or the one before has such a name; colors stay, and the marks of
+    // readline take no column. In another folder, all is as the user wrote it.
+    (
+        "",
+        &[
+            (
+                "PS1=$'\\001\\e[31m\\002%c\\001\\e[0m\\002 > '\r",
+                "\r\n\x1b[31m@\x1b[0m > \x1b[0m\r\x1b[40C",
+            ),
+            (
+                "cd ../m; PS1=$'\\e]0;mine\\a\\e[31m%c\\e[0m > '\r",
+                "\r\n\\u{1b}]0;mine\\u{7}\x1b[31mm\x1b[0m > ",
+            ),
+            ("cd .\r", "\r\n\x1b]0;mine\x07\x1b[31mm\x1b[0m > \r\x1b[4C"),
+        ],
+    ),
+    // A prompt changes no variable: its commands find their files, and `cd -` goes back.
+    ("", &[("PS1='$(cd .. && cat \"$OLDPWD/marker\") > '\r", "\r\nmark > ")]),
+    (
+        "",
+        &[(
+            "cd; cd My%20Folder; PS1='$(cat \"$PWD/marker\"; cd sub && echo ok) > '\r",
+            "\r\nmarkok > ",
+        )],
+    ),
+    (
+        "",
+        &[(
+            "cd; cd 100%Fun; PS1='$(cat \"$PWD/marker\"; cd sub && echo ok) > '\r",
+            "\r\nmarkok > ",
+        )],
+    ),
+    (
+        "psh.prompt { left = function()\n\
+         if psh.var.GO then psh.var.GO = nil; psh.run('cd ..') end return '> ' end }",
+        &[
+            ("GO=1\r", "\r\n> "),
+            ("cd -\r", "/@\r\n"),
+            ("[ \"${PWD%/*}\" = \"$HOME\" ]; echo =$?\r", "\r\n=0\r\n"),
+        ],
+    ),
+    // The prompt of Lua: left, right and transient. Its text has U+FFFD for the byte.
+    (
+        "local function dir() return '\\27[34m' .. psh.var.PWD:match('[^/]*$') .. '\\27[0m' end\n\
+         psh.prompt { left = { dir, ' > ' }, right = { 'R', dir }, transient = { 'T', dir, ' ' } }",
+        &[
+            ("true\r", "R\x1b[34m^\u{fffd}\u{65e5}e\u{301}\x1b[0m"),
+            ("", "T\x1b[34m^\u{fffd}\u{65e5}e\u{301}\x1b[0m \x1b[0mtrue"),
+            ("", "\r\n\x1b[34m^\u{fffd}\u{65e5}e\u{301}\x1b[0m > "),
+        ],
+    ),
+    (
+        "psh.prompt { left = { function() return (select(2, psh.run('pwd')):gsub('.*/', ''):gsub('\\n', '')) end, '> ' } }",
+        &[("\r", "\r\n^")],
+    ),
+    (
+        "psh.prompt { left = '> ', right = { async = { 'printf', 'b\\194\\1552m' },\n\
+         render = function(out) return out end } }",
+        &[("\r", " b\\u{9b}2m"), ("cd; cd m\r", " b2m")],
+    ),
+    // The text that an async segment keeps until its next command ends.
+    (
+        "psh.prompt { left = { { async = { 'sh', '-c', 'sleep 0.2; pwd | sed s,.*/,,' },\n\
+         render = function(out) return (out:gsub('\\n', '')) end }, '> ' } }",
+        &[("", "^"), ("cd ..; cd m\r", "m> ")],
+    ),
+    // A folder of the stack.
+    ("", &[("pushd ../m; pushd ../My%20Folder; PS1='$(dirs | sed s,.*/,,) > '\r", "\r\n@ > ")]),
+    // The colors of a name end with the prompt.
+    ("", &[("cd ..; mkdir $'c\\e[8m'; cd c*; PS1='${PWD##*/}> '\r", "\r\nc\x1b[8m> \x1b[0m")]),
+    // An error while the editor has the terminal.
+    (
+        "local once; psh.hook('prompt', function() if once then return end; once = true\n\
+         psh.async({ 'sleep', '0.4' }, function() error(psh.var.PWD:match('e\\27[^\\127]*')) end) end)",
+        &[("", "config.lua:2: e\\u{1b}]0;P\\u{7}\r\n")],
+    ),
+    // The messages of `cd`, the stack, the jobs, an unknown command and the trace; a pipe gets the bytes.
+    ("", &[("cd ..; cd -\r", "/@\r\n"), ("cd $PWD/no\r", "can't cd to /"), ("", "/^")]),
+    ("", &[("pushd ..\r", "~ ~/@\r\n"), ("dirs -v\r", " 1  ~/@\r\n"), ("popd; pwd\r", "/@\r\n")]),
+    ("", &[("pwd | grep -c $'\\e]0;P\\a'\r", "\r\n1\r\n")]),
+    ("", &[(". ../job\r", "up"), ("jobs\r", "Running"), ("", "^"), ("fg\r", "^"), ("\x03", "$ ")]),
+    ("", &[("${PWD##*/}\r", "line 1: ^"), ("set -x; : ${PWD##*/}\r", "+ \x1b[0m: @\r\n")]),
+    (
+        "",
+        &[
+            ("PS4=$'\\e[31m+$PWD\\e[0m '; set -x; :\r", "\r\n\x1b[31m+/"),
+            ("", "/@\x1b[0m \x1b[0m:\r\n"),
+        ],
+    ),
+    ("", &[("PS4='$PWD '; (set -x; :) 2>../t; grep -c $'\\e]0;P\\a' ../t\r", "\r\n1\r\n")]),
+    ("", &[("\"$PSH\" $'--bad\\e]0;P\\a'\r", "--bad\\u{1b}]0;P\\u{7}")]),
+    // The line that `v` of vi mode edited.
+    (
+        "",
+        &[
+            ("cd ..; VISUAL=true; set -o vi\r", "\r\n$ "),
+            (": m/\t\t", ": m/x\\]0\\;P1"),
+            ("\r\x1bv", "\r\n: m/x\\u{1b}\\]0\\;P\\u{7}1\r\n"),
+        ],
+    ),
+    // The editor leaves the controls out of the menu, the line and the suggestion. OSC 7 encodes them.
+    (
+        "",
+        &[
+            ("cd ..\r", "\r\n$ "),
+            (": m/\t\t", ": m/x\\]0\\;P1"),
+            ("\r\r", "\r\n$ "),
+            ("TERM=xterm exec \"$PSH\"\r", "/e%1B%5D0%3BP%07%7F%C2%9B1m%9B%E6"),
+            (": m", "\x1b[2m/x\\]0\\;P1"),
+            ("\x15", "$ "),
+        ],
+    ),
+];
+
+/// No name can send a control sequence to the terminal when psh draws it.
+#[test]
+fn a_name_can_not_send_control_codes() {
+    at_once(NAME_ROWS, run_name_rows);
+}
+
+fn run_name_rows(rows: &[(&str, Steps)]) {
+    use std::os::unix::ffi::OsStrExt;
+
+    let name = std::ffi::OsStr::from_bytes(EVIL);
+    let (head, _) = DRAWN.split_once("\\x9b").expect("the byte");
+    for &(config, steps) in rows {
+        eprintln!("row: {config:?} {steps:?}");
+        let dir = TempDir::new();
+        fs::create_dir(dir.0.join("m")).expect("folder");
+        for file in ["m/x\x1b]0;P\x071", "m/x\x1b]0;P\x072"] {
+            fs::write(dir.0.join(file), "").expect("file");
+        }
+        for place in [name, "My%20Folder".as_ref(), "100%Fun".as_ref()] {
+            fs::create_dir_all(dir.0.join(place).join("sub")).expect("folder");
+            fs::write(dir.0.join(place).join("marker"), "mark").expect("file");
+        }
+        let _env = dir.file("env", b"cd e*", 0o644);
+        let _job =
+            dir.file("job", &[b"{ echo up; sleep 60; : '", EVIL, b"'; } &\n"].concat(), 0o644);
+        config_lua(&dir, "config", config);
+        let mut pty = Pty::start(&dir);
+        for &(keys, want) in steps {
+            pty.send(keys);
+            let before = pty.expect(&want.replace('@', DRAWN).replace('^', head));
+            assert!(!before.contains("\x1b]0;P"), "{keys:?}: {before:?}");
+            assert!(!before.contains(['\u{7f}', '\u{9b}']), "{keys:?}: {before:?}");
+        }
+        pty.finish();
+    }
+}
+
 /// Keys typed before the first prompt (during the terminal query and the startup) are drawn, with
 /// the menu of a Tab.
 #[test]

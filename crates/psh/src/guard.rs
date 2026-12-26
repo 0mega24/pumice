@@ -12,6 +12,7 @@ use psh_syntax::{
 
 use crate::assist::is_source;
 use crate::builtin::{COMMAND_OPTIONS, cd, split_options};
+use crate::bytes::lines_for;
 use crate::exec;
 use crate::shell::{Shell, json_error, position};
 
@@ -66,9 +67,9 @@ fn text(src: &str, span: Span) -> &str {
 /// Writes the refusal: a JSON error line of the kind `guard`, whose message is the rule, or a text.
 fn refuse(src: &str, offset: usize, rule: &str, command: &str) {
     if !json_error("guard", position(src, offset), command, 1, rule) {
-        let line = format_args!("psh: guard: {rule}: {command}; use 'unguarded' to run it");
+        let line = format!("psh: guard: {rule}: {command}; use 'unguarded' to run it\n");
         // A diagnostic that can not be written has nowhere else to go.
-        drop(writeln!(io::stderr(), "{line}"));
+        drop(io::stderr().write_all(&lines_for(2, line.as_bytes())));
     }
 }
 

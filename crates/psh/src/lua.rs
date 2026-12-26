@@ -13,6 +13,7 @@ use mlua::{
 use psh_editor::{Action, Bound, Prompt, Style, Theme, is_sgr};
 
 use crate::builtin::{compgen, plugin, timings};
+use crate::bytes::{lines_for, shown};
 use crate::exec::search;
 use crate::helper;
 use crate::history;
@@ -334,7 +335,9 @@ fn attempt<T>(
 /// which has no `psh: ` and no newline of its own in the message.
 pub(crate) fn diagnostic(text: &str) -> String {
     let message = text.strip_prefix("psh: ").unwrap_or(text);
-    json_line("exec", (0, 0), "", 0, message).unwrap_or_else(|| format!("{text}\n"))
+    json_line("exec", (0, 0), "", 0, message).unwrap_or_else(|| {
+        String::from_utf8_lossy(&lines_for(2, text.as_bytes())).into_owned() + "\n"
+    })
 }
 
 /// Writes the message of an error. It has nowhere else to go when it can not be written.
@@ -529,11 +532,13 @@ fn limit(lua: &Lua, host: &Table) -> Result<()> {
         Value::Nil.into_lua_multi(lua)
     })?;
     host.set("limited", limited)?;
-    // The reports of Lua code of psh itself; the `io.stderr` of the user is the user's output.
+    // The reports of Lua code of psh itself; the `io.stderr` of the user is the user's output. With
+    // `held`, the text can go through a file to the terminal, so its controls are always visible.
     host.set(
         "warn",
-        lua.create_function(|_, text: String| {
-            warn(&format!("psh: {text}"));
+        lua.create_function(|_, (text, held): (String, bool)| {
+            let safe = if held { shown(text.as_bytes(), "\n\t") } else { text.into_bytes() };
+            warn(&format!("psh: {}", String::from_utf8_lossy(&safe)));
             Ok(())
         })?,
     )
@@ -622,6 +627,7 @@ fn call(
             Ok(MultiValue::new())
         }
         "start" | "async" => start(sh, lua, op, key, value),
+        "filter" => lua.create_string(prompt::filter(sh, text(lua, key)?))?.into_lua_multi(lua),
         "spawn" => {
             let argv = strings(lua, key)?;
             lua.create_userdata(helper::start(sh, &argv)?)?.into_lua_multi(lua)

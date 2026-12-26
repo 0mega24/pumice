@@ -20,6 +20,7 @@ use serde_json::json;
 use crate::arith;
 use crate::builtin::compgen::Completions;
 use crate::builtin::timings::Timings;
+use crate::bytes::lines_for;
 #[cfg(feature = "data")]
 use crate::data;
 use crate::helper::Live;
@@ -1078,7 +1079,8 @@ pub(crate) fn report_line(line: usize, message: impl Display) {
 fn write_report((line, column): (usize, usize), status: u8, message: impl Display) {
     if !policy::is_denied() && !json_error("exec", (line, column), "", status, &message) {
         // A diagnostic that can not be written has nowhere else to go.
-        drop(writeln!(io::stderr(), "psh: line {line}: {message}"));
+        let text = format!("psh: line {line}: {message}\n");
+        drop(io::stderr().write_all(&lines_for(2, text.as_bytes())));
     }
 }
 

@@ -23,6 +23,7 @@ use crate::arith::Number;
 use crate::array::Item;
 use crate::builtin::test::conditional;
 use crate::builtin::{Builtin, jobs, trap};
+use crate::bytes::lines_for;
 #[cfg(feature = "data")]
 use crate::data;
 use crate::expand::{Mode, expand, expand_assignment, expand_body, expand_single};
@@ -32,7 +33,7 @@ use crate::shell::{
     Exec, Flow, Frame, Function, Key, Saved, Shell, Value, child_status, is_name, json_exit,
     position, report, report_limit, report_timeout,
 };
-use crate::{arith, array, assist, brace, guard, lua, policy, redir, script, sys};
+use crate::{arith, array, assist, brace, guard, lua, policy, prompt, redir, script, sys};
 
 /// The trace of `--trace` or `--trace-fd`. A global, so that a script with no `#!` that the
 /// shell runs itself writes its lines too, and so that the exec path can write them.
@@ -1102,6 +1103,10 @@ fn trace(sh: &mut Shell, src: &str, assignments: &[&Assignment], argv: &[Vec<u8>
         return;
     }
     let mut line = expand_var(sh, b"PS4");
+    // A trace in a file is exact.
+    if sys::is_tty(2) {
+        line = prompt::filter(sh, line);
+    }
     let assigned = assignments.iter().map(|a| {
         let name = a.name.as_bytes();
         if a.is_scalar() {
@@ -1110,7 +1115,7 @@ fn trace(sh: &mut Shell, src: &str, assignments: &[&Assignment], argv: &[Vec<u8>
         src.get(a.span.start..a.span.end).unwrap_or_default().into()
     });
     let words = assigned.chain(argv.iter().cloned()).collect::<Vec<_>>().join(&b' ');
-    line.extend_from_slice(&words);
+    line.extend_from_slice(&lines_for(2, &words));
     line.push(b'\n');
     // A trace line that can not be written has nowhere else to go.
     drop(io::stderr().write_all(&line));
@@ -1387,7 +1392,8 @@ fn not_found(sh: &mut Shell, program: &Program, status: u8) -> u8 {
         if sh.options.interactive && !sh.options.restricted {
             let names = assist::commands(sh, "");
             if let Some(near) = assist::closest(&names, &program.name()) {
-                drop(writeln!(io::stderr(), "psh: did you mean '{near}'?"));
+                let text = format!("psh: did you mean '{near}'?\n");
+                drop(io::stderr().write_all(&lines_for(2, text.as_bytes())));
             }
         }
         let text = |arg: &CString| arg.to_string_lossy().into_owned();

@@ -329,7 +329,9 @@ fn layout(
         let used = text_width(row) + text_width(right);
         if used < width {
             row.extend(std::iter::repeat_n(' ', width - used));
-            row.push_str(right);
+            // As in the left one, a control character that is not in an escape sequence has no shape.
+            let shape = |&(c, hidden): &(char, bool)| hidden || c.width().is_some();
+            row.extend(escapes(right).filter(shape).map(|(c, _)| c));
         }
     }
     Frame { rows, cursor: at }

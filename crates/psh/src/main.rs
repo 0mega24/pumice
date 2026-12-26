@@ -583,7 +583,8 @@ fn usage(message: std::fmt::Arguments<'_>) -> u8 {
         shell::set_json_errors();
     }
     if !shell::json_error("exec", (0, 0), "", 2, message) {
-        drop(writeln!(io::stderr(), "psh: {message}"));
+        let text = format!("psh: {message}\n");
+        drop(io::stderr().write_all(&bytes::lines_for(2, text.as_bytes())));
     }
     2
 }

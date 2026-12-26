@@ -7,9 +7,10 @@ use std::os::fd::{AsFd, AsRawFd, BorrowedFd, RawFd};
 use std::time::{Duration, Instant};
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
-use psh_editor::Prompt;
+use psh_editor::{Prompt, RESET, is_sgr};
 
 use crate::builtin::{timings, trap};
+use crate::bytes::shown as visible;
 use crate::exec::{exec_external, expand_var, program};
 use crate::lua::{self, Ended};
 use crate::promptfmt;
@@ -420,7 +421,13 @@ fn draw(sh: &mut Shell, ended: Option<Ended<'_>>) -> Result<(Text, Option<String
     let status = sh.status;
     let result = lua::prompt(sh, ended);
     sh.status = status;
-    Ok(settle(sh, result?))
+    let clean = |text: String| String::from_utf8_lossy(&filter(sh, text.into_bytes())).into_owned();
+    let result = result?.map(|Prompt { left, right, transient }| Prompt {
+        left: clean(left),
+        right: clean(right),
+        transient: transient.map(clean),
+    });
+    Ok(settle(sh, result))
 }
 
 /// The prompt that `drawn` gives. After an error, or when a segment set `PS1`, it is `PS1` from now on.
@@ -458,9 +465,39 @@ fn ps1(sh: &mut Shell) -> Vec<u8> {
     percent(sh, out)
 }
 
-/// `text` with the `%` escapes of zsh, last as in zsh. A POSIX `PS1` or `PS2` has none.
+/// The finished text of a prompt or of `PS4` as the terminal gets it. While the name of the current
+/// folder, `PWD`, `OLDPWD` or a folder of the stack has a control character, only newlines and colors of
+/// `text` stay, with a reset at the end, and the other controls are visible: nothing tells the text of the user from a name that a program, a slice
+/// or a hook put there. The marks of readline (0x01, 0x02) take no column, so they go.
+pub(crate) fn filter(sh: &Shell, text: Vec<u8>) -> Vec<u8> {
+    let folder = sys::cwd();
+    let names = [folder.as_deref(), sh.var(b"PWD"), sh.var(b"OLDPWD")].into_iter().flatten();
+    if !names.chain(sh.dirstack.iter().map(Vec::as_slice)).any(|name| visible(name, "") != name) {
+        return text;
+    }
+    let text: Vec<u8> = text.into_iter().filter(|b| !matches!(b, 1 | 2)).collect();
+    let mut parts = text.split(|&b| b == 0x1b);
+    let mut out = visible(parts.next().unwrap_or_default(), "\n");
+    for part in parts {
+        let end = part.iter().position(|&b| b == b'm').map_or(0, |at| at + 1);
+        let (code, rest) = part.split_at(end);
+        let color = [b"\x1b", code].concat();
+        if std::str::from_utf8(&color).is_ok_and(is_sgr) {
+            out.extend(color);
+            out.extend(visible(rest, "\n"));
+        } else {
+            out.extend(visible(&[b"\x1b", part].concat(), "\n"));
+        }
+    }
+    out.extend(RESET.bytes());
+    out
+}
+
+/// `text` with the `%` escapes of zsh, last as in zsh, then through [`filter`]. A POSIX `PS1` or `PS2`
+/// has no such escapes.
 fn percent(sh: &Shell, text: Vec<u8>) -> Vec<u8> {
-    if sh.options.posix { text } else { promptfmt::expand(sh, &text) }
+    let text = if sh.options.posix { text } else { promptfmt::expand(sh, &text) };
+    filter(sh, text)
 }
 
 /// Starts `argv`, with its standard output on a pipe: the command of the async segment `segment`,
