@@ -18,6 +18,7 @@ export default defineConfig({
 			// The banner holds the name as paths, so it replaces the title text.
 			logo: { src: '../docs/assets/banner.svg', replacesTitle: true },
 			favicon: '/favicon.svg',
+			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/0mega24/pumice' }],
 			lastUpdated: false,
 			customCss: ['./src/styles/theme.css'],
 			pagination: true,
