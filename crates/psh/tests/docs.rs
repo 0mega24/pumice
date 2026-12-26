@@ -1,4 +1,4 @@
-//! The docs table is the one source of `help`, the usage errors, the book reference and the man
+//! The docs table is the one source of `help`, the usage errors, the reference pages and the man
 //! page: its examples run, its names match the built-ins and the generated files match it.
 
 #![cfg(test)]
@@ -23,7 +23,7 @@ const KINDS: [(Kind, &str); 6] = [
     (Kind::Data, "Data commands"),
 ];
 
-const BOOK: &str = "../../docs/book/src";
+const PAGES: &str = "../../docs/reference";
 const MAN: &str = "../../man/psh.1";
 
 #[test]
@@ -45,8 +45,8 @@ fn docs_table() {
 
     let man = DOCS.iter().filter(|doc| doc.kind != Kind::Data).map(man_entry).collect::<String>();
     let mut files: Vec<(String, String)> =
-        DOCS.iter().map(|doc| (format!("{BOOK}/reference/{}.md", file(doc)), page(doc))).collect();
-    files.push((format!("{BOOK}/reference/index.md"), index()));
+        DOCS.iter().map(|doc| (format!("{PAGES}/{}.md", file(doc)), page(doc))).collect();
+    files.push((format!("{PAGES}/index.md"), index()));
     files.push(marked(
         MAN,
         ".\\\" docs:begin\n",
@@ -83,7 +83,7 @@ fn label(doc: &Doc) -> String {
     doc.name.replace('[', "\\[")
 }
 
-/// The book page of a row.
+/// The reference page of a row.
 fn page(doc: &Doc) -> String {
     let mut text = format!("# {}\n\n`{}`\n\n{}\n", doc.name, doc.usage, doc.summary);
     if !doc.options.is_empty() {
@@ -101,7 +101,7 @@ fn page(doc: &Doc) -> String {
     text
 }
 
-/// The book page that lists the rows by kind.
+/// The reference page that lists the rows by kind.
 fn index() -> String {
     let mut text = String::from("# Command reference\n");
     for (kind, title) in KINDS {

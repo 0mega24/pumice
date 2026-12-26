@@ -200,8 +200,15 @@ More examples (integrations, a restricted profile, a plugin) are in `share/pumic
 
 ## Documentation
 
-`man psh`, the [design decisions](spec/decisions/), the [roadmap](docs/roadmap.md) and the
-[v1 checklist](docs/v1-checklist.md), which lists every feature with the test that proves it. The docs site is in `site/` (Starlight), its pages in `docs/book/src/`: `make book` builds it to `target/book`, `make book-live` serves it while you edit.
+The docs are at [docs.omega24.dev/pumice](https://docs.omega24.dev/pumice/):
+[getting started](https://docs.omega24.dev/pumice/getting-started/),
+[every feature in a recording](https://docs.omega24.dev/pumice/features/),
+[the Lua API](https://docs.omega24.dev/pumice/config/lua/) and
+[the commands](https://docs.omega24.dev/pumice/reference/). They are the Markdown files in `docs/`, in the order of
+`docs/site.json`.
+
+Also: `man psh`, the [design decisions](spec/decisions/), the [roadmap](docs/roadmap.md) and the
+[v1 checklist](docs/v1-checklist.md), which lists every feature with the test that proves it.
 
 ## Status
 

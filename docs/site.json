@@ -1,0 +1,64 @@
+{
+  "title": "pumice",
+  "description": "A POSIX shell for every day, with bash and zsh extensions, a Lua config and SQL on tables.",
+  "headline": "A POSIX shell you can live in",
+  "intro": "pumice runs your scripts unchanged, speaks the bash and zsh you already type, and comes set up like fish. The program is called psh.",
+  "command": "nix run github:0mega24/pumice#psh-full",
+  "demo": "psh filters its running programs as a table, groups them with SQL and changes the look of the table",
+  "chapters": [
+    {
+      "title": "Start here",
+      "pages": [
+        { "page": "install", "about": "Nix, deb, rpm, AUR or from source" },
+        { "page": "getting-started", "about": "The starter config, and which file does what" },
+        { "page": "features", "about": "Each one with a short recording" },
+        { "page": "modes", "about": "Prompt, script, POSIX, agent, restricted" }
+      ]
+    },
+    {
+      "title": "The shell",
+      "pages": [
+        { "page": "interactive", "about": "Keys, menus, history and jobs" },
+        { "page": "scripting", "about": "POSIX, and what works of bash and zsh" },
+        { "page": "data", "about": "Tables, JSON, CSV and SQL after |>" },
+        { "page": "cookbook", "about": "Short recipes to copy" }
+      ]
+    },
+    {
+      "title": "Batteries included",
+      "pages": [
+        { "page": "batteries", "title": "Overview", "about": "What comes with psh" },
+        { "page": "batteries/integrations", "about": "fzf, starship, zoxide and more" },
+        { "page": "batteries/completions", "about": "What Tab knows" },
+        { "page": "batteries/prompt-and-tables", "about": "The parts of both" },
+        { "page": "batteries/examples", "about": "Files to copy lines from" }
+      ]
+    },
+    {
+      "title": "Make your own",
+      "pages": [
+        { "page": "guides/prompt", "about": "Status, folder, git branch, clock" },
+        { "page": "guides/hooks", "about": "Run Lua when something happens" },
+        { "page": "guides/completions", "about": "Flags and values for your tool" },
+        { "page": "guides/data-commands", "about": "A command after |>, in Lua" },
+        { "page": "guides/plugins", "about": "From a folder to a git repository" }
+      ]
+    },
+    {
+      "title": "Programs and servers",
+      "pages": [
+        { "page": "agent", "about": "JSON errors, a trace and limits" },
+        { "page": "restricted", "about": "A list of what may run" },
+        { "page": "ipc", "about": "psh --ctl, from outside" }
+      ]
+    },
+    {
+      "title": "Reference",
+      "pages": [
+        { "page": "config/lua", "about": "Every psh.* call" },
+        { "page": "config/plugins", "about": "Install, update and pin" },
+        { "page": "reference/", "title": "Commands", "about": "Each built-in and data command" }
+      ]
+    }
+  ]
+}

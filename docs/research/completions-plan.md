@@ -72,8 +72,8 @@ One worker, Claude Haiku, in the `tdm` space `<topic>` on the build VM, branch `
   line the user types (quote every word with the `quote` pattern of `zoxide.lua`, or pass an argv table).
 - A slow tool must not hang Tab: every program a spec runs gets arguments that keep it local and fast (no network,
   no refresh of a package database).
-- Update the book: the list of shipped specs in `docs/book/src/interactive.md` and, for integrations, the names
-  in `docs/book/src/config/lua.md` (`psh.use`). Add the names to the Proof cell of the M3 row of
+- Update the docs: the list of shipped specs in `docs/interactive.md` and, for integrations, the names
+  in `docs/config/lua.md` (`psh.use`). Add the names to the Proof cell of the M3 row of
   `docs/v1-checklist.md` ("Completion specs ..." or "Integrations ...").
 - Red first: write the test row, run it, see it fail because the spec or integration does not exist yet.
 - Before the report, on the build VM: `flock -o /tmp/pumice-check.lock make check MUTANTS_JOBS=8 && nix build .#psh`.
