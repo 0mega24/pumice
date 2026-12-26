@@ -1,4 +1,4 @@
-//! The docs of the commands: `help`, the usage errors of the data commands, the book reference and
+//! The docs of the commands: `help`, the usage errors of the data commands, the reference pages and
 //! the man page come from these rows. `tests/docs.rs` includes this file, so it has no crate imports.
 
 /// The group of a command in the reference.
