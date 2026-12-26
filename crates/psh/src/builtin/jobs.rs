@@ -6,6 +6,7 @@ use std::ops::ControlFlow;
 use std::os::fd::{AsFd, AsRawFd};
 
 use super::{options, trap, write_out};
+use crate::bytes::lines_for;
 use crate::redir::{copy_above, high};
 use crate::shell::{Exec, Flow, Job, Shell, Terminal, report, report_line};
 use crate::sys::{self, Change, Waited};
@@ -118,7 +119,7 @@ pub(crate) fn foreground(sh: &mut Shell, index: usize, resume: bool) -> Vec<u8> 
             make_current(sh, number);
             let text = show(sh, &[index], None);
             // A report that can not be written has nowhere else to go.
-            drop(std::io::stderr().write_all(&[b"\n", text.as_slice()].concat()));
+            drop(std::io::stderr().write_all(&lines_for(2, &[b"\n", text.as_slice()].concat())));
         }
         Some(Change::Killed(sys::SIGINT))
             if sh.options.interactive && !sh.traps.contains_key(&sys::SIGINT) =>
@@ -147,7 +148,7 @@ pub(crate) fn notify(sh: &mut Shell) {
         .filter(|job| ended(job) && !job.waited);
     sh.reported.extend(done.flat_map(|job| &job.procs).filter_map(|&(pid, c)| Some((pid, c?))));
     let text = show(sh, &changed, None);
-    drop(std::io::stderr().write_all(&text));
+    drop(std::io::stderr().write_all(&lines_for(2, &text)));
 }
 
 /// Warns and gives true when a job is stopped, unless the last command warned already (dash):
@@ -338,7 +339,7 @@ pub(super) fn jobs(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
     indexes.sort_unstable();
     indexes.dedup();
     let text = show(sh, &indexes, letters.last().copied());
-    write_out(src, offset, "jobs", &text)
+    write_out(src, offset, "jobs", &lines_for(1, &text))
 }
 
 /// `fg [job_id]` and `bg [job_id...]`: continues the job, by default the current one, in the
@@ -372,7 +373,7 @@ pub(super) fn resume(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>],
         if let Some(terminal) = sh.terminal.as_ref().filter(|_| fg) {
             sys::set_foreground(terminal.fd.as_fd(), pgid);
         }
-        let written = write_out(src, offset, name, line.as_bytes());
+        let written = write_out(src, offset, name, &lines_for(1, line.as_bytes()));
         make_current(sh, number);
         if fg {
             return foreground(sh, index, true).last().copied().unwrap_or(written);

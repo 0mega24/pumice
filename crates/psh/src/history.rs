@@ -127,7 +127,7 @@ impl History {
         let cwd = std::env::current_dir().unwrap_or_default();
         let dur_ms = u64::try_from(took.as_millis()).unwrap_or(u64::MAX);
         let entry = json!({
-            "cmd": cmd, "cwd": cwd, "dur_ms": dur_ms, "exit": status, "sid": self.sid,
+            "cmd": cmd, "cwd": cwd.to_string_lossy(), "dur_ms": dur_ms, "exit": status, "sid": self.sid,
             "t": unix_ms(),
         });
         if let Some(file) = self.file()

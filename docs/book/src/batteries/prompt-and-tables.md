@@ -40,6 +40,12 @@ them: `PS1='%F{blue}%~%f %# '` shows the folder in blue. A `%` with no escape af
 The `\w` escapes of bash are not read, and `--posix` turns the `%` escapes off. For more, use a `psh.prompt`
 function.
 
+A folder name can hold control codes. When the current folder, the previous one or one on the folder stack has such a
+name, the prompt keeps only its colors and newlines, ends with a color reset, and shows every other control character as
+text, such as `\u{1b}`. A window title or a link in your own prompt then shows as text too. The name itself can still color
+its prompt or start a new row through `$PWD`; `%~` shows all of it as text. In all other folders the prompt works as you
+wrote it.
+
 ### The prompt tools
 
 The integrations [starship](integrations.md#starship) and

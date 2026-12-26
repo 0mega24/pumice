@@ -164,7 +164,7 @@ function host.done(place, ...)
     if not ok then
         result = ok == nil and "the function of psh.async at " .. place .. " took over 1 s: stopped"
             or tostring(result)
-        host.warn(result)
+        host.warn(result, true)
     end
 end
 
@@ -409,7 +409,8 @@ end
 -- segment `ended` wrote `out`. Each function sees `status` as `$?`.
 function host.prompt(status, ended, out, code)
     if ended > 0 then
-        async[ended].text = shown(async[ended].render(out, code))
+        -- The text stays until the next command ends, maybe in another folder.
+        async[ended].text = select(2, host.call("filter", shown(async[ended].render(out, code))))
     else
         for _, part in pairs(parts) do
             for _, segment in ipairs(part) do

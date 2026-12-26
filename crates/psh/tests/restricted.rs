@@ -563,6 +563,8 @@ fn interactive_shell_reads_and_writes_no_user_file() {
     // The refusal of the completion does not change the status of the next command.
     pty.send("\x15true; echo s=$?\r");
     pty.expect("s=0");
+    pty.send("$'./e\\e]0;P\\az'\r");
+    pty.expect("./e\\u{1b}]0;P\\u{7}z");
     pty.send("set -o vi\recho\x1bv");
     pty.expect("an edit of the line is not allowed");
     pty.send("\x15:\r");

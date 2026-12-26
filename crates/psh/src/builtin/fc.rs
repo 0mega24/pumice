@@ -5,6 +5,7 @@ use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
 
 use super::write_out;
+use crate::bytes::lines_for;
 use crate::script;
 use crate::shell::{Exec, Shell, report};
 
@@ -96,7 +97,7 @@ pub(super) fn fc(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
         };
     }
     // The command is shown before it runs, as bash and ksh do.
-    drop(writeln!(std::io::stderr(), "{text}"));
+    drop(std::io::stderr().write_all(&lines_for(2, format!("{text}\n").as_bytes())));
     // The history keeps the command that runs, not the `fc` that asked for it.
     sh.history.pending = format!("{text}\n");
     script::run_text(sh, text)

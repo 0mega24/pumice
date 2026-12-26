@@ -1,5 +1,6 @@
 //! The prompt escapes of zsh (`%n`, `%~`, `%B`, `%F{red}`) for `print -P`, `PS1` and `PS2`.
 
+use crate::bytes::shown;
 use crate::shell::Shell;
 use crate::sys;
 
@@ -46,9 +47,10 @@ pub(crate) fn tilde(home: &[u8], path: &[u8]) -> Vec<u8> {
     }
 }
 
-/// `text` with its `%` escapes made. An unknown escape stays as typed.
+/// `text` with its `%` escapes made. An unknown escape stays as typed. The control characters of a
+/// folder, user or host name are visible.
 pub(crate) fn expand(sh: &Shell, text: &[u8]) -> Vec<u8> {
-    let tilde = tilde(sh.var(b"HOME").unwrap_or_default(), &sh.cwd);
+    let tilde = shown(&tilde(sh.var(b"HOME").unwrap_or_default(), &sh.cwd), "");
     let mut out = Vec::new();
     let mut at = 0;
     // The parameter of each attribute that is on: bold, standout, underline, the foreground and
@@ -97,11 +99,11 @@ pub(crate) fn expand(sh: &Shell, text: &[u8]) -> Vec<u8> {
             _ if number.is_some() && !b"FKfk".contains(&code) => typed(),
             b'%' => b"%".to_vec(),
             // Looked up here only: a prompt with no `%n` or `%#` reads no user database.
-            b'n' => sys::user().0.into_bytes(),
-            b'M' => sys::host_name().into_bytes(),
-            b'm' => sys::host_name().split('.').next().unwrap_or_default().as_bytes().to_vec(),
+            b'n' => shown(sys::user().0.as_bytes(), ""),
+            b'M' => shown(sys::host_name().as_bytes(), ""),
+            b'm' => shown(sys::host_name().split('.').next().unwrap_or_default().as_bytes(), ""),
             b'~' => tilde.clone(),
-            b'/' | b'd' => sh.cwd.clone(),
+            b'/' | b'd' => shown(&sh.cwd, ""),
             // A path with one part keeps its leading `/`, as in zsh.
             b'c' if tilde.starts_with(b"/")
                 && tilde.iter().copied().filter(|&b| b == b'/').count() == 1 =>
