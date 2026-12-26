@@ -392,6 +392,7 @@ More: [Agent mode](agent.md).
 ### A profile
 
 A list of programs, the folders they may read, and Landlock so that the kernel holds the programs to it too.
+A file that the user can read or write is not a program for that reason: only the list and `paths.exec` say what may execute.
 
 ![The profile, then ls and grep work, and cat /etc/passwd and ls .. are refused by the kernel](img/features/restricted-profile.gif)
 

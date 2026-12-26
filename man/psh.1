@@ -53,6 +53,15 @@ a start as
 or a matching rule of the policy.
 The shell reads only root-owned policy files.
 A profile limits commands, paths and environment, and can add Landlock, seccomp and namespace layers.
+Only the programs of
+.B commands
+and
+.B paths.exec
+can execute;
+.B paths.read
+and
+.B paths.write
+do not give that right.
 Without a matching profile the shell refuses to start.
 The mode cannot be turned off after the start.
 .PP

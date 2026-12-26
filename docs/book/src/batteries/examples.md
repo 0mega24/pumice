@@ -70,12 +70,12 @@ the user `backup`:
 [profile.backup]
 match = { user = ["backup"] }
 commands = [{ path = "/usr/bin/rsync", args = ["*"] }]
-paths = { read = ["/srv/backup"], write = ["/srv/backup"] }
+paths = { read = ["/srv/backup", "/usr/lib"], write = ["/srv/backup"] }
 layers = { landlock = "required" }
 ```
 
-The `backup` user can run `rsync` with any arguments, and can read and write only `/srv/backup`. The shell does not
-start without Landlock. Put the file in `/etc/pumice/restricted.d/`, owned by root. The
+The `backup` user can run `rsync` with any arguments, and can write only in `/srv/backup`. `/usr/lib` has the libraries
+of `rsync`; no program there can run. The shell does not start without Landlock. Put the file in `/etc/pumice/restricted.d/`, owned by root. The
 [restricted profiles](../restricted.md) chapter explains each key.
 
 ## Try a config without yours

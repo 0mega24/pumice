@@ -42,7 +42,7 @@ file, one unknown key or a profile name that two files define stops the start, s
 [profile.backup]
 match = { user = ["backup"] }
 commands = [{ path = "/usr/bin/rsync", args = ["*"] }]
-paths = { read = ["/srv/backup"], write = ["/srv/backup"] }
+paths = { read = ["/srv/backup", "/usr/lib"], write = ["/srv/backup"] } # /usr/lib: its libraries
 layers = { landlock = "required" } # the shell does not start without Landlock
 ```
 
@@ -55,7 +55,8 @@ variable, `landlock = "required"`, `seccomp = "default"`, no network, a private 
 | `interactive` | Allow a prompt. A profile that is not interactive needs `-c` or a script file. |
 | `commands` | The allowlist. `path` is the program; `args` is a list of patterns, one for each argument. A last `"*"` takes any number more. |
 | `pipes` | `true` allows `a \| b`. |
-| `paths.read`, `paths.write` | The folders and files the profile may read and write. Redirections to them are allowed. |
+| `paths.read`, `paths.write` | The folders and files the profile may read and write. Redirections to them are allowed. They give no right to execute. |
+| `paths.exec` | Helper programs that a command starts itself: folders and files. See [What may execute](#what-may-execute). |
 | `env.keep`, `env.set` | The only variables that the shell and its programs have. |
 | `layers` | The kernel limits below. |
 
@@ -116,6 +117,9 @@ A restricted shell starts clean, whatever starts it and whatever the layers are:
 - **Environment:** only the variables that `env.keep` names, then those of `env.set`. Nothing else is left in
   the memory of the shell, which `/proc/PID/environ` shows a part of.
 
+A program in memory (a memfd) that the launcher gives as standard input is not a file, and Landlock does not check it: a permitted
+program that starts others can run it.
+
 So a script is a file in `paths.read` or the text of `-c`. `psh --profile backup /dev/fd/3` and
 `psh --profile backup <(...)` do not run, and `--trace-fd` takes only a standard stream (0, 1 or 2).
 
@@ -133,19 +137,87 @@ The rules above are checks in the shell. The layers add limits that the kernel e
 
 | Layer | Values | What it does |
 |---|---|---|
-| `landlock` | `off`, `best-effort`, `required` | The shell and its children can only touch the files in `paths`. |
+| `landlock` | `off`, `best-effort`, `required` | The shell and its children can only touch the files in `paths`, and only start the programs of `commands` and `paths.exec`. |
 | `seccomp` | `off`, `default` | A deny list of dangerous system calls and of unusual socket families. |
 | `net` | `false` | A network namespace with no network. |
 | `tmp` | `"private"` | A private `/tmp` that no other process sees. |
 
 Landlock lists the paths **exactly**: the shell adds nothing for libraries, the dynamic loader or devices, so a profile
 names `/nix/store` or `/usr/lib` itself, and `/dev/null` when programs need it. A path part that is a symbolic link is
-refused at start unless root owns it and its folder, so `/bin` and `/lib` as links to `/usr` still work. Because `tmp`
+refused at start unless root owns it and its folder, so `/bin`, `/lib` and `/run/current-system` work. Because `tmp`
 is private, the current folder cannot be under `/tmp`.
 
 > [!WARNING]
 > `required` means what it says: if the kernel has no Landlock, the shell refuses to start. `best-effort` starts
 > with whatever the kernel gives, and that choice is yours.
+
+### What may execute
+
+With Landlock on, two lists give the right to execute, and nothing else does:
+
+- **`commands`:** the program of each line. The shell adds what the kernel starts with it: the interpreter of its `#!` line and the
+  dynamic loader. The shared libraries only need `paths.read`.
+- **`paths.exec`:** the helper programs that a command starts itself. The user cannot call them by name in `psh`, but a permitted
+  program can start them. The programs in it can be read too.
+
+A program that the user can read or write does not run for that reason. A copy in a folder of `paths.write` stays a file, also when `env`,
+`sh` or `git` tries to start it.
+
+A profile that lets the user replace a program does not start, at each level of `landlock`. The message names the program, its list and the
+entry of `paths.write`:
+
+- A program of `commands` must not be in `paths.write`, also not through a link, and also when it does not exist yet. The same holds for the
+  interpreter and the loader that the shell adds for a program of `commands` or `paths.exec`.
+- An entry of `paths.exec` must not be inside, equal to or above one of `paths.write`.
+
+The check looks at one profile and at folders. Two things are for you to keep:
+
+- No profile of a user may write in a folder that another profile of the same user has in `paths.exec` or `commands`.
+- A program that the user owns must have no hard link in `paths.write` (`stat -c %h` prints 1): the user could write it there.
+
+Some programs work alone and need no `paths.exec`: `cat`, `grep`, `ssh`, a local `rsync` and `rsync --server` behind an ssh key. Read the
+warning below before you permit `ssh` with any arguments. Others start helpers. This profile lets the user `dev` clone, commit and push with
+`git`, also over ssh:
+
+```toml
+[profile.git]
+commands = [{ path = "/usr/bin/git", args = ["*"] }]
+env = { set = { PATH = "/usr/bin", HOME = "/home/dev" } }
+layers = { net = true, tmp = "shared" }
+
+[profile.git.paths]
+read = ["/usr", "/etc", "/dev/urandom", "/home/dev/.gitconfig", "/home/dev/.ssh"]
+write = ["/home/dev/src", "/dev/null"]
+exec = ["/usr/lib/git-core", "/usr/bin/git", "/usr/bin/ssh", "/bin/sh"]
+```
+
+`tmp = "shared"` is for ssh, so each profile that runs or starts `ssh` needs it. A private `/tmp` needs a user namespace, where the files of
+root have no known owner. Then ssh refuses files that it includes from `/etc/ssh`: `Bad owner or permissions`. The real `/tmp` stays closed,
+because `paths` does not list it.
+
+`git-core` is in `/usr/libexec` on some systems. A subcommand that is a shell script, such as `git submodule`, also needs the tools that
+the script calls (`uname`, `sed` and others). For `rsync` over ssh, `exec = ["/usr/bin/ssh"]` and the same `layers` are enough.
+
+When `psh` itself cannot start a listed program for this reason, the message says so:
+`tool: Permission denied: paths.exec does not list it or its interpreter`. A program that cannot start its helper has its own message,
+most often `Permission denied`. The shell does not find these, so list them in `paths.exec`:
+
+- `python3` for a `#!/usr/bin/env python3` line: `env` starts it.
+- The loader of a program that the user can execute but not read (mode 0111).
+- The loader of a 32-bit program, such as `/lib/ld-linux.so.2`. The `default` filter of `seccomp` stops each 32-bit program, so it also needs
+  `seccomp = "off"`.
+
+> [!WARNING]
+> This does not stop code that a permitted program loads or interprets. The user can write that code when the profile permits:
+>
+> - an interpreter, such as `sh`, `python3` or `awk`: it only reads the script.
+> - a program that starts others, such as `env`, `sh` or `git`. It can start the dynamic loader with a copied program
+>   (`/lib64/ld-linux-x86-64.so.2 ./copy`), or a permitted program with `LD_PRELOAD=./mine.so`.
+> - a program with an option that loads a library. `ssh` has one (`-o PKCS11Provider=./mine.so`), so `args = ["*"]` for `ssh` gives
+>   the user code of their own. List the exact arguments to prevent that.
+>
+> Such code has the rights of the profile and no more. It cannot open a file outside `paths`, start a program outside `commands` and
+> `paths.exec`, or use the network with `net = false`.
 
 ### Socket families
 
@@ -177,16 +249,37 @@ The NixOS module writes each profile as a root-owned file in `/etc/pumice/restri
 ```nix
 programs.pumice = {
   enable = true;
-  restricted.profiles.backup = {
-    match.user = [ "backup" ];
-    commands = [
-      { path = "/run/current-system/sw/bin/rsync"; args = [ "*" ]; }
-    ];
-    paths.read = [ "/srv/backup" "/nix/store" ];
-    paths.write = [ "/srv/backup" ];
+  restricted.profiles = {
+    backup = {
+      match.user = [ "backup" ];
+      commands = [ { path = "/run/current-system/sw/bin/rsync"; args = [ "*" ]; } ];
+      paths.read = [ "/srv/backup" "/nix/store" ];
+      paths.write = [ "/srv/backup" ];
+    };
+    # git, also over ssh.
+    git = {
+      commands = [ { path = "/run/current-system/sw/bin/git"; args = [ "*" ]; } ];
+      env.set = { PATH = "/run/current-system/sw/bin"; HOME = "/home/dev"; };
+      layers = { net = true; tmp = "shared"; };
+      paths.read = [ "/etc" "/nix/store" "/home/dev/.gitconfig" "/home/dev/.ssh" ];
+      paths.write = [ "/home/dev/src" "/dev/null" ];
+      paths.exec = [ "/nix/store" ];
+    };
+    # rsync over ssh.
+    push = {
+      commands = [ { path = "/run/current-system/sw/bin/rsync"; args = [ "*" ]; } ];
+      env.set = { PATH = "/run/current-system/sw/bin"; HOME = "/home/dev"; };
+      layers = { net = true; tmp = "shared"; };
+      paths.read = [ "/etc" "/nix/store" "/home/dev/.ssh" ];
+      paths.write = [ "/home/dev/src" "/dev/null" ];
+      paths.exec = [ "/run/current-system/sw/bin/ssh" ];
+    };
   };
 };
 ```
+
+Many programs of nixpkgs are wrappers that start another file of the store, so `paths.exec = [ "/nix/store" ]` is the short form
+([What may execute](#what-may-execute)). It permits each program of the store as a helper; list single packages to permit less.
 
 The module also puts `psh` in `/etc/shells`. It writes copies with mode 0644 and owner root, not links, because the
 shell refuses a link.

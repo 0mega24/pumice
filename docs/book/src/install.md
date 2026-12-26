@@ -56,6 +56,8 @@ programs.pumice = {
     commands = [
       { path = "/run/current-system/sw/bin/rsync"; args = [ "*" ]; }
     ];
+    paths.read = [ "/srv/backup" "/nix/store" ];
+    paths.write = [ "/srv/backup" ];
   };
 };
 users.users.me.shell = config.programs.pumice.package;
