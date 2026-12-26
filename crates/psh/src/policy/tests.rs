@@ -204,6 +204,35 @@ fn a_path_in_the_private_tmp_is_walked_again() {
     fs::remove_dir_all(&dir).expect("remove");
 }
 
+// The user can have written the file: no header makes the shell panic or gives a relative path.
+#[test]
+fn the_interpreter_of_a_file_is_an_absolute_path_or_none() {
+    let path = std::env::temp_dir().join(format!("psh-interpreter-{}", std::process::id()));
+    let elf = |table: u64, name: &[u8]| {
+        let table = table.to_le_bytes();
+        let head = [b"\x7fELF\x02\x01", &[0; 26][..], &table, &[0; 16], &[2, 0], &[0; 6]].concat();
+        // Two entries of 56 bytes: an empty one, and `PT_INTERP` with the name at 176.
+        let size = name.len().to_le_bytes();
+        let entry = [&[3, 0, 0, 0, 0, 0, 0, 0, 176][..], &[0; 23], &size, &[0; 16]].concat();
+        [&head, &[0; 56][..], &entry, name].concat()
+    };
+    let rows = [
+        (elf(64, b"/lib/ld.so\0"), Some("/lib/ld.so")),
+        (elf(64, b"ld.so\0"), None),
+        (elf(u64::MAX - 1, b"/lib/ld.so\0"), None),
+        (elf(64, b"/lib/ld.so\0").split_at(130).0.to_vec(), None),
+        (b"#! /bin/sh -e\n".to_vec(), Some("/bin/sh")),
+        (b"#!bin/sh\n".to_vec(), None),
+        (b"#!".to_vec(), None),
+        (Vec::new(), None),
+    ];
+    for (bytes, want) in rows {
+        fs::write(&path, &bytes).expect("write");
+        assert_eq!(interpreter(&path).as_deref(), want.map(Path::new), "{bytes:?}");
+    }
+    fs::remove_file(&path).expect("remove");
+}
+
 // The rule is built from the file that was checked: a rename and a new link change nothing.
 #[test]
 fn the_checked_folder_stays_the_one_that_the_rule_opens() {

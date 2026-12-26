@@ -1497,7 +1497,8 @@ pub(crate) fn exec_external(src: &str, offset: usize, program: &Program) -> u8 {
     if sys::is_noexec(&err) {
         return run_as_script(src, offset, path, program);
     }
-    report(src, offset, format_args!("{}: {}", program.name(), sys::error_text(&err)));
+    let more = policy::why_denied(&err, path);
+    report(src, offset, format_args!("{}: {}{more}", program.name(), sys::error_text(&err)));
     if err.kind() == io::ErrorKind::NotFound { 127 } else { 126 }
 }
 

@@ -50,17 +50,34 @@ const LAYER: &str = "$ mkdir in out; echo data >in/data; echo hidden >deny; echo
     echo \"profile.p={$c,layers={landlock='required',$OPEN}}\nprofile.off={$c,layers={landlock='off',$OPEN}}\n\
     profile.best={$c,layers={landlock='best-effort',$OPEN}}\" >restricted.toml";
 
-/// Each profile permits `psh`, `bash`, `cat` and `touch`. `open` has no layer; `net`, `tmp` and
-/// `filter` (the value of a missing key) have one each; `all` has each default.
+/// `tool` is a copy of `bash` in four folders: `in`, which is only read, `in/w` below it and `out`,
+/// which are written, and `outx`; `link` and `git-x` are links to it. `p` permits programs that start
+/// others, `x` has `outx` in `paths.exec` too, and `f` the script `in/three`, whose interpreter is
+/// `in/tool`. The interpreter of `two` is the script `one`, the one of `rel` depends on the current
+/// folder, and the one of `dull` is `plain`, which is not executable.
+#[cfg(feature = "test-hooks")]
+const EXEC: &str = "$ mkdir -p in/w out outx; for d in in in/w out outx; do cp \"$(command -v bash)\" $d/tool; \
+    ln -s tool $d/link; ln -s tool $d/git-x; done; printf '#! %s\\necho ran\\n' \"$(command -v sh)\" >one; \
+    echo \"#!$PWD/one\" >two; echo '#!in/tool' >rel; echo : >plain; echo \"#!$PWD/plain\" >dull; \
+    printf '#!%s\\necho ran\\n' \"$PWD/in/tool\" >in/three; chmod 755 one two rel dull in/three; \
+    c=\"match={},env={set={PATH='$PATH',HOME='$PWD',GIT_CONFIG_NOSYSTEM='1'}},commands=[{path='$PWD/two'},{path='$PWD/rel'},\
+    {path='$PWD/plain'},{path='$PWD/dull'}$(for p in env sh git; do printf \",{path='%s',args=['*']}\" \"$(command -v $p || echo /none)\"; done)],\
+    layers={$OPEN},paths={read=['/nix/store','/usr','/lib','/lib64','$PWD/in'],write=['$PWD/out','$PWD/in/w','/dev/null']\"; \
+    echo \"profile.p={$c}}\nprofile.x={$c,exec=['$PWD/outx']}}\nprofile.f={$c,exec=['$PWD/in/three']}}\" >restricted.toml";
+
+/// Each profile permits `bash`, `cat` and `touch`. `all` writes in `/tmp`; the others permit `psh`, which
+/// can be a build in `/tmp`. `open` has no layer; `net`, `tmp` and `filter` (the value of a missing key)
+/// have one each; `all` has each default.
 #[cfg(feature = "test-hooks")]
 const LAYERS: &str = "$ r=$LAYERS_DIR; c=\"match={},env={set={PATH='$PATH',PSH_TEST_POLICY_ROOT='$PWD',\
-    XDG_RUNTIME_DIR='$r'}},paths={read=['/nix/store','$r/pumice'],write=['/tmp']},commands=[{path='$PSH',args=['*']}\
-    $(for p in bash cat touch; do printf \",{path='%s',args=['*']}\" $(command -v $p); done)]\"; \
+    XDG_RUNTIME_DIR='$r'}},paths={read=['/nix/store','$r/pumice']\"; \
+    p=\"$(for p in bash cat touch; do printf \"{path='%s',args=['*']},\" $(command -v $p); done)\"; \
+    a=\"$c,write=['/tmp']},commands=[$p]\"; c=\"$c},commands=[$p{path='$PSH',args=['*']}]\"; \
     o=\"landlock='off'\"; echo \"profile.open={$c,layers={$o,$OPEN}}\n\
     profile.net={$c,layers={$o,seccomp='off',tmp='shared'}}\n\
     profile.tmp={$c,layers={$o,seccomp='off',net=true}}\n\
     profile.filter={$c,layers={$o,net=true,tmp='shared'}}\nprofile.unix={$c,layers={tmp='shared'}}\n\
-    profile.all={$c}\" >restricted.toml";
+    profile.all={$a}\" >restricted.toml";
 
 /// `a` lists a link, `b` a link in a folder, `c` a plain folder; all have Landlock off.
 #[cfg(feature = "test-hooks")]
@@ -394,7 +411,7 @@ fn links_of_root_in_a_namespace() {
     // A build sandbox has no such link, and in the namespace of the mutants root is no one.
     let of_root =
         link.is_ok_and(|link| link.is_symlink() && std::os::unix::fs::MetadataExt::uid(&link) == 0);
-    for list in ["read", "write"] {
+    for list in ["read", "write", "exec"] {
         let root = format!("profile.p={{match={{}},paths.{list}=['/bin/sh']}}");
         if of_root {
             check_with((&root, "CWD=/ rpsh -c echo ran", 0, "ran"), None);
@@ -429,6 +446,93 @@ fn landlock() {
         (LAYER, "rpsh-off -c cat deny", 0, "hidden"),
     ];
     rows.iter().copied().for_each(check);
+}
+
+/// Only a program of `commands` or `paths.exec` runs: the right to read or write a file does not give the
+/// right to execute it, whoever starts it.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn execute() {
+    const NO: &str = "Permission denied";
+    let mut starts = vec![
+        ("env @/tool -c 'echo ran'", 126, NO),
+        ("env @/link -c 'echo ran'", 126, NO),
+        ("sh -c '@/tool -c \"echo ran\"'", 126, NO),
+        ("sh -c 'PATH=@; tool -c \"echo ran\"'", 126, NO),
+    ];
+    if Command::new("git").arg("--version").output().is_ok() {
+        starts.push(("git --exec-path=@ x -c 'echo ran'", 128, "git-x"));
+    }
+    for (start, status, want) in starts {
+        for folder in ["in", "in/w", "out"] {
+            let line = format!("rpsh -c {}", start.replace('@', folder));
+            check_with((EXEC, &line, status, want), None);
+        }
+        let line = format!("rpsh-x -c {}", start.replace('@', "outx"));
+        check_with((EXEC, &line, 0, "ran\n"), None);
+    }
+    let rows: &[Row] = &[
+        // The allowlist of the shell is a check of its own.
+        (EXEC, "rpsh-x -c outx/tool -c 'echo ran'", 1, "outx/tool is not allowed"),
+        (EXEC, "rpsh-x -c env out/tool", 126, NO),
+        (EXEC, "rpsh-f -c env in/three", 0, "ran\n"),
+        (EXEC, "rpsh-f -c env in/w/tool", 126, NO),
+        (EXEC, "rpsh -c ./two", 0, "ran\n"),
+        (EXEC, "rpsh -c ./rel", 126, "./rel: Permission denied: paths.exec "),
+        (EXEC, "rpsh -c ./plain", 126, "./plain: Permission denied\n"),
+        (EXEC, "rpsh -c ./dull", 126, "./dull: Permission denied\n"),
+    ];
+    rows.iter().copied().for_each(check);
+    let overlaps = [("w", "w"), ("w/x", "w"), ("w", "w/x"), ("w/../x", "x/none")];
+    for (exec, write) in overlaps {
+        for level in ["required", "best-effort", "off"] {
+            let files = format!(
+                "$ mkdir -p w/x x; echo \"profile.p={{match={{}},paths={{exec=['$PWD/{exec}'],\
+                 write=['/none','$PWD/{write}']}},layers={{landlock='{level}',$OPEN}}}}\" >restricted.toml"
+            );
+            let want = format!("/{exec} of paths.exec overlaps ");
+            check_with((&files, "rpsh -c :", 1, &want), None);
+            check_with((&files, "rpsh -c :", 1, &format!("/{write} of paths.write")), None);
+        }
+    }
+}
+
+/// No file that gets the right to execute is one that the user can write: a program of `commands`, or what
+/// the kernel starts with it or with a file of `paths.exec`. `r` is only read, `w` is written.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn a_program_is_not_in_a_written_folder() {
+    let rows = [
+        ("commands=[{path='$PWD/w/tool'}]", "w", "w/tool of commands"),
+        ("commands=[{path='$PWD/w/tool'}]", "w/tool", "w/tool of commands"),
+        ("commands=[{path='$PWD/w/none'}]", "w", "w/none of commands"),
+        ("commands=[{path='$PWD/r/link'}]", "w", "r/link of commands"),
+        ("commands=[{path='$PWD/r/later'}]", "w", "r/later of commands"),
+        ("commands=[{path='$PWD/r/script'}]", "w", "w/tool of commands"),
+        (
+            "commands=[{path='$PWD/r/tool'}],paths.exec=['$PWD/r/script']",
+            "w",
+            "w/tool of paths.exec",
+        ),
+        ("commands=[{path='$PWD/r/tool'},{path='$PWD'}],paths.exec=['$PWD/r']", "w", ""),
+    ];
+    for (keys, write, refused) in rows {
+        for level in ["required", "best-effort", "off"] {
+            let files = format!(
+                "$ mkdir r w; printf '#!%s\\necho ran\\n' \"$(command -v sh)\" >r/tool; cp r/tool w; \
+                 ln -s ../w/tool r/link; echo \"#!$PWD/w/tool\" >r/script; chmod 755 r/* w/*; \
+                 ln -s ../w/later r/later; \
+                 echo \"profile.p={{match={{}},{keys},paths.read=['/nix/store','/usr','/lib','/lib64','$PWD/r'],\
+                 paths.write=['$PWD/{write}'],layers={{landlock='{level}',$OPEN}}}}\" >restricted.toml"
+            );
+            if refused.is_empty() {
+                check_with((&files, "rpsh -c r/tool", 0, "ran\n"), None);
+                continue;
+            }
+            check_with((&files, "rpsh -c :", 1, &format!("/{refused} overlaps ")), None);
+            check_with((&files, "rpsh -c :", 1, &format!("/{write} of paths.write")), None);
+        }
+    }
 }
 
 #[cfg(feature = "test-hooks")]

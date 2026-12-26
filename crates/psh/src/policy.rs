@@ -1,13 +1,14 @@
 //! Restricted mode: the root-owned policy files, the profile of one invocation and the refusals.
 
 use std::collections::BTreeMap;
-use std::ffi::{CString, OsStr, OsString};
+use std::ffi::{CStr, CString, OsStr, OsString};
 use std::fmt::Display;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read as _, Write as _};
+use std::iter::successors;
 use std::os::fd::RawFd;
 use std::os::unix::ffi::{OsStrExt, OsStringExt as _};
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+use std::os::unix::fs::{FileExt as _, MetadataExt, OpenOptionsExt};
 use std::os::unix::net::UnixDatagram;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -46,6 +47,9 @@ static DENIED: Mutex<Option<String>> = Mutex::new(None);
 
 /// The descriptors that redirections of the script opened. A global, as `PROFILE`.
 static OPENED: Mutex<Vec<RawFd>> = Mutex::new(Vec::new());
+
+/// True when Landlock limits the shell, and not only when the profile asks for it.
+static LANDLOCKED: AtomicBool = AtomicBool::new(false);
 
 /// The variables that name a file or code that the shell, or a program that it starts, loads or
 /// runs, and `IFS`. Also each name that starts with `LD_`.
@@ -179,6 +183,7 @@ struct Profile {
     pipes: bool,
     read: Vec<PathBuf>,
     write: Vec<PathBuf>,
+    exec: Vec<PathBuf>,
     keep: Vec<String>,
     set: Vec<(String, String)>,
     landlock: Landlock,
@@ -214,6 +219,16 @@ struct Found {
     file: Option<File>,
     /// The device and the inode of each folder on the way, with each link followed, and of the file.
     ids: Vec<(u64, u64)>,
+}
+
+/// A path that gets the right to execute, with the list that it comes from. The check compares, and the rule
+/// opens, what the one walk to it found.
+struct Run {
+    list: &'static str,
+    path: PathBuf,
+    found: Found,
+    /// An entry of `paths.exec`, which can be a folder.
+    entry: bool,
 }
 
 /// The byte offset in a file where a check failed, and the check.
@@ -472,6 +487,19 @@ pub(crate) fn program(
     Ok(file)
 }
 
+/// What the message of a failed start of the program `path` adds when Landlock is the reason: the modes of
+/// the file and of each interpreter permit the start.
+pub(crate) fn why_denied(err: &io::Error, path: &CStr) -> &'static str {
+    let program = PathBuf::from(OsStr::from_bytes(path.to_bytes()));
+    let mut files = successors(Some(program), |file| interpreter(file)).take(CHAIN);
+    let denied = err.kind() == io::ErrorKind::PermissionDenied;
+    if denied && LANDLOCKED.load(Ordering::Relaxed) && files.all(|file| sys::is_executable(&file)) {
+        ": paths.exec does not list it or its interpreter"
+    } else {
+        ""
+    }
+}
+
 /// The profile `name`, or without a name the first one whose `match` holds. All policy files are
 /// checked first. The error is the reason of the refusal.
 fn select(name: Option<&[u8]>) -> Result<Profile, String> {
@@ -654,8 +682,10 @@ fn real(path: &Path) -> Option<PathBuf> {
 /// Opens the listed `path` one part at a time with no link followed that a user can change, so
 /// that the rule of Landlock is built from the object that was checked: a rename and a new
 /// link between the check and the rule change nothing. A link that `root` owns, in a folder that
-/// `root` owns and that no one else can write, is followed: `/bin` is one on many systems.
-fn open_fixed(path: &Path, root: u32) -> Result<Found, String> {
+/// `root` owns and that no one else can write, is followed: `/bin` is one on many systems. With no
+/// `root`, each link is.
+fn open_fixed(path: &Path, root: impl Into<Option<u32>>) -> Result<Found, String> {
+    let root = root.into();
     let flags = OFlag::O_PATH.union(OFlag::O_NOFOLLOW).union(OFlag::O_CLOEXEC);
     let step = |at: &File, name: &OsStr| openat(at, name, flags, Mode::empty()).map(File::from);
     let why = |err: Errno| sys::error_text(&err.into());
@@ -682,8 +712,8 @@ fn open_fixed(path: &Path, root: u32) -> Result<Found, String> {
         let (link, folder) = (meta(&next)?, meta(&cur)?);
         links += 1;
         // 40 is the limit of the kernel for `ELOOP`.
-        let owned = [link.uid(), folder.uid()] == [root, root];
-        if !owned || folder.mode() & 0o022 != 0 || links > 40 {
+        let fixed = |owner| [link.uid(), folder.uid()] == [owner; 2] && folder.mode() & 0o022 == 0;
+        if !root.is_none_or(fixed) || links > 40 {
             return Err("a symbolic link".to_owned());
         }
         let target = readlinkat(&next, "").map_err(why)?;
@@ -743,28 +773,83 @@ fn beneath(
     files.map(move |file| Ok(PathBeneath::new(file, access)))
 }
 
+/// The files of one start: the kernel follows at most 5 `#!` lines, and the last program can have a loader.
+const CHAIN: usize = 7;
+
+/// The program that the kernel starts to run the file `path`: the one of its `#!` line, or the
+/// loader of an ELF file. A relative one gives nothing: the current folder would choose the file.
+fn interpreter(path: &Path) -> Option<PathBuf> {
+    // The open of a pipe must not wait for a writer.
+    let flags = OFlag::O_NONBLOCK.bits();
+    let file = OpenOptions::new().read(true).custom_flags(flags).open(path).ok()?;
+    // The kernel reads this much of a `#!` line.
+    let mut head = [0; 256];
+    let size = file.read_at(&mut head, 0).ok()?;
+    let head = head.get(..size)?;
+    let name = if let Some(line) = head.strip_prefix(b"#!") {
+        let line = line.split(|&b| b == b'\n').next()?.trim_ascii_start();
+        line.split(|b| b" \t\0".contains(b)).next()?.to_vec()
+    } else {
+        loader(&file, head)?
+    };
+    let name = PathBuf::from(OsString::from_vec(name));
+    name.is_absolute().then_some(name)
+}
+
+/// The path in the `PT_INTERP` header of the ELF `file`, which starts with `head`.
+fn loader(file: &File, head: &[u8]) -> Option<Vec<u8>> {
+    const PT_INTERP: u64 = 3;
+    let number = |bytes: &[u8], at: usize, size: usize| {
+        let mut value = [0; 8];
+        value.get_mut(..size)?.copy_from_slice(bytes.get(at..)?.get(..size)?);
+        Some(u64::from_le_bytes(value))
+    };
+    // shortcut: 64-bit little-endian files only, as each target of psh has; a 32-bit program needs
+    // its loader in `paths.exec`.
+    head.strip_prefix(b"\x7fELF\x02\x01")?;
+    let (table, count) = (number(head, 32, 8)?, usize::try_from(number(head, 56, 2)?).ok()?);
+    // The kernel takes no other size of an entry.
+    (table..u64::MAX).step_by(56).take(count).find_map(|at| {
+        let mut entry = [0; 56];
+        file.read_exact_at(&mut entry, at).ok()?;
+        if number(&entry, 0, 4)? != PT_INTERP {
+            return None;
+        }
+        let size = usize::try_from(number(&entry, 32, 8)?).ok()?;
+        // The limit of the kernel for a path.
+        let mut name = vec![0; size.min(4096)];
+        file.read_exact_at(&mut name, number(&entry, 8, 8)?).ok()?;
+        name.split(|&b| b == 0).next().map(<[u8]>::to_vec)
+    })
+}
+
 impl Profile {
     /// Puts the layers on the process, each before the one that would forbid it: Landlock
     /// forbids a mount, and the filter forbids `unshare`. The error is the reason of the refusal.
     fn confine(&self) -> Result<(), String> {
         // In a user namespace the files of root have the owner of no one, as those of each other user.
         let see = |paths: &[PathBuf]| paths.iter().map(|path| open_fixed(path, 0)).collect();
-        let (read, write) = (see(&self.read), see(&self.write));
+        let (read, write, exec) = (see(&self.read), see(&self.write), see(&self.exec));
         let tmp = fs::metadata("/tmp").ok().filter(|_| !self.shared_tmp).map(|meta| id(&meta));
         self.isolate()?;
         let read = settle_listed(&self.read, read, tmp)?;
         let write = settle_listed(&self.write, write, tmp)?;
+        let runs = self.runs(settle_listed(&self.exec, exec, tmp)?);
+        // At each level of Landlock, so that a profile does not become wrong when the level changes.
+        self.keep_apart(&write, &runs)?;
         // A call that fails on a kernel with Landlock refuses the start at each level.
         // ABI 9 stops the connect to a socket itself; without Landlock the filter would break
         // programs and protect no file.
         let mut unix = false;
         if !matches!(self.landlock, Landlock::Off) {
-            let kernel = self.restrict(&read, &write);
+            let kernel = self.restrict(&read, &write, &runs);
             if !kernel.as_ref().is_ok_and(|&kernel| enough(&self.landlock, kernel)) {
                 return Err("landlock is not available".to_owned());
             }
-            unix = matches!(kernel, Ok(LandlockStatus::Available { effective_abi, .. })
-                if effective_abi < ABI::V9);
+            if let Ok(LandlockStatus::Available { effective_abi, .. }) = kernel {
+                unix = effective_abi < ABI::V9;
+                LANDLOCKED.store(true, Ordering::Relaxed);
+            }
         }
         if !self.unfiltered && filter_calls(unix).is_err() {
             return Err("seccomp is not available".to_owned());
@@ -794,18 +879,63 @@ impl Profile {
         })
     }
 
+    /// All that gets the right to execute: the programs of `commands`, the entries of `paths.exec`, found as
+    /// `exec`, and what the kernel starts with each. A path that can not be opened gives nothing.
+    // shortcut: a descriptor for each file until the rules are made; with a limit of 1024, a profile of
+    // about 500 commands loses the last ones. Then open the files again for the rules.
+    fn runs(&self, exec: Vec<Found>) -> Vec<Run> {
+        // The kernel follows the links of these, so each link counts, whoever owns it.
+        let walk = |path: PathBuf| Some((open_fixed(&path, None).ok()?, path));
+        let chain = |path: &PathBuf| {
+            let next = |(found, file): &(Found, PathBuf)| {
+                found.file.as_ref().and_then(|_| walk(interpreter(file)?))
+            };
+            successors(walk(path.clone()), next).take(CHAIN)
+        };
+        let run = |list, entry| move |(found, path)| Run { list, path, found, entry };
+        let commands = self.commands.iter().flat_map(|(path, _)| chain(path));
+        let started = self.exec.iter().flat_map(|path| chain(path).skip(1));
+        let entries = exec.into_iter().zip(self.exec.iter().cloned());
+        commands
+            .map(run("commands", false))
+            .chain(entries.map(run("paths.exec", true)))
+            .chain(started.map(run("paths.exec", false)))
+            .collect()
+    }
+
+    /// Refuses a program that is inside or equal to a path of `paths.write`, and an entry of `paths.exec`
+    /// that is above one: the user could write a program there and run it.
+    fn keep_apart(&self, write: &[Found], runs: &[Run]) -> Result<(), String> {
+        let holds = |outer: &Found, inner: &Found| {
+            outer.file.is_some() && outer.ids.last().is_some_and(|id| inner.ids.contains(id))
+        };
+        for (path, folder) in self.write.iter().zip(write) {
+            let shared =
+                |run: &&Run| holds(folder, &run.found) || run.entry && holds(&run.found, folder);
+            if let Some(run) = runs.iter().find(shared) {
+                let (program, list, path) = (run.path.display(), run.list, path.display());
+                return Err(format!("{program} of {list} overlaps {path} of paths.write"));
+            }
+        }
+        Ok(())
+    }
+
     /// Applies the rules of the Landlock layer. Gives what the kernel has.
-    fn restrict(&self, read: &[Found], write: &[Found]) -> Result<LandlockStatus, RulesetError> {
+    fn restrict(
+        &self,
+        read: &[Found],
+        write: &[Found],
+        runs: &[Run],
+    ) -> Result<LandlockStatus, RulesetError> {
         // The highest ABI that the crate knows. A kernel leaves out the rights that it lacks.
         let all = AccessFs::from_all(ABI::V10);
-        // One open for each command, so that the file that is checked is the one that gets the
-        // rule: a link can change between two opens, and a folder would open all that it holds.
-        let programs = self.commands.iter().filter_map(|(path, _)| {
-            let path_only = OFlag::O_PATH.bits();
-            let file = OpenOptions::new().read(true).custom_flags(path_only).open(path).ok()?;
-            let rights = make_bitflags!(AccessFs::{Execute | ReadFile});
-            let regular = file.metadata().ok()?.is_file();
-            regular.then(|| Ok::<_, RulesetError>(PathBeneath::new(file, rights)))
+        // The kernel reads the program that it starts.
+        let run = make_bitflags!(AccessFs::{Execute | ReadFile});
+        // A folder of `commands` would open all that it holds.
+        let programs = runs.iter().filter_map(|Run { found, entry, .. }| {
+            let file = found.file.as_ref()?;
+            let fits = *entry || file.metadata().ok()?.is_file();
+            fits.then(|| Ok::<_, RulesetError>(PathBeneath::new(file, run)))
         });
         // shortcut: the rule is for the socket that exists now. With ABI 9, a shell that runs when
         // syslog makes a new one loses its later lines; a socket opened before the layer and
@@ -815,9 +945,10 @@ impl Profile {
             .handle_access(all)?
             .scope(Scope::from_all(ABI::V10))?
             .create()?
-            .add_rules(beneath(read, AccessFs::from_read(ABI::V10)))?
+            // `from_read` and `from_all` have the right to execute too.
+            .add_rules(beneath(read, AccessFs::from_read(ABI::V10) & !AccessFs::Execute))?
             .add_rules(programs)?
-            .add_rules(beneath(write, all))?
+            .add_rules(beneath(write, all & !AccessFs::Execute))?
             .add_rules(path_beneath_rules([&self.log.0], AccessFs::ResolveUnix))?
             .restrict_self()?;
         Ok(status.landlock)
@@ -980,6 +1111,7 @@ fn profile(name: &str, value: &Value<'_>) -> Result<Profile, Bad> {
                 match access {
                     "read" => out.read = list(paths, absolute)?,
                     "write" => out.write = list(paths, absolute)?,
+                    "exec" => out.exec = list(paths, absolute)?,
                     _ => return Ok(false),
                 }
                 Ok(true)
