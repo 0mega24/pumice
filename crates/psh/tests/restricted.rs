@@ -937,3 +937,46 @@ fn dropped_values_leave_the_memory() {
     assert_eq!(copies("psh", &["--clean-env", "--env", "KEPT"]), [true, false], "--clean-env");
     assert_eq!(copies("psh", &[]), [true, true], "a plain shell");
 }
+
+/// The filter leaves the socket families of normal network programs. The test is also the program
+/// that the restricted shell runs, which prints each socket that it can not make.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn socket_families() {
+    use nix::libc;
+    const ROWS: [(&str, i32, i32, i32); 7] = [
+        ("unix", libc::AF_UNIX, libc::SOCK_STREAM, 0),
+        ("inet", libc::AF_INET, libc::SOCK_STREAM | libc::SOCK_CLOEXEC, 0),
+        ("inet6", libc::AF_INET6, libc::SOCK_STREAM, libc::IPPROTO_TCP),
+        ("route", libc::AF_NETLINK, libc::SOCK_RAW | libc::SOCK_CLOEXEC, libc::NETLINK_ROUTE),
+        ("vsock", libc::AF_VSOCK, libc::SOCK_STREAM, 0),
+        ("alg", libc::AF_ALG, libc::SOCK_SEQPACKET, 0),
+        ("diag", libc::AF_NETLINK, libc::SOCK_RAW, libc::NETLINK_SOCK_DIAG),
+    ];
+    if std::env::var_os("SOCKETS").is_some() {
+        for (name, family, kind, protocol) in ROWS {
+            #[expect(unsafe_code, reason = "nix has no type for each family")]
+            // SAFETY: socket() takes three numbers. The process ends soon and closes the descriptor.
+            let made = unsafe { libc::socket(family, kind, protocol) };
+            if made == -1 && nix::errno::Errno::last() == nix::errno::Errno::EPERM {
+                println!("no {name}");
+            }
+        }
+        return;
+    }
+    let me = std::env::current_exe().expect("the path of the test");
+    let me = me.display();
+    let policy = format!(
+        "profile.p={{match={{}},env={{set={{SOCKETS='1'}}}},commands=[{{path='{me}',args=['*']}}],\
+         layers={{landlock='off',net=true,tmp='shared'}}}}"
+    );
+    let dir = folder(&policy);
+    let mut command = Command::new(PSH);
+    command.arg0("rpsh").env("PSH_TEST_POLICY_ROOT", &dir.0);
+    command.args(["-c", &format!("{me} --exact socket_families --nocapture")]);
+    let out = common::run_with(&mut command);
+    let text = stdout(&out);
+    assert!(out.status.success(), "{text}{}", stderr(&out));
+    let denied: Vec<_> = text.lines().filter_map(|line| line.strip_prefix("no ")).collect();
+    assert_eq!(denied, ["vsock", "alg", "diag"], "{text}");
+}

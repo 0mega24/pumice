@@ -131,7 +131,7 @@ The rules above are checks in the shell. The layers add limits that the kernel e
 | Layer | Values | What it does |
 |---|---|---|
 | `landlock` | `off`, `best-effort`, `required` | The shell and its children can only touch the files in `paths`. |
-| `seccomp` | `off`, `default` | A deny list of dangerous system calls. |
+| `seccomp` | `off`, `default` | A deny list of dangerous system calls and of unusual socket families. |
 | `net` | `false` | A network namespace with no network. |
 | `tmp` | `"private"` | A private `/tmp` that no other process sees. |
 
@@ -143,6 +143,17 @@ is private, the current folder cannot be under `/tmp`.
 > [!WARNING]
 > `required` means what it says: if the kernel has no Landlock, the shell refuses to start. `best-effort` starts
 > with whatever the kernel gives, and that choice is yours.
+
+### Socket families
+
+The `default` filter of `seccomp` leaves a program IPv4, IPv6, UNIX sockets (see below) and the netlink protocol that lists
+interfaces and routes. `getent`, `curl`, `ssh`, `ip addr` and `ip route` work as before. Each other family is refused, such as
+`AF_VSOCK`, `AF_ALG`, `AF_PACKET` and `AF_SMC`, and so is each other netlink protocol. `net = false` still decides whether there
+is a network at all.
+
+This breaks programs that need another netlink protocol: `lsusb` and others that use libusb, and `ip xfrm`. `ss` prints one
+error and then reads its list from `/proc/net`: the filter does not hide the sockets of the host. Only `paths` (no `/proc`) and
+`net = false` do.
 
 ### UNIX sockets and signals
 

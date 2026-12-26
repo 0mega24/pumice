@@ -60,6 +60,7 @@ With `net = true` and `tmp = "shared"` there is no namespace.
 | Terminal input | `ioctl` with `TIOCSTI` or `TIOCLINUX` | It types into the terminal of the caller, which has no layer. |
 | Persona | `personality` with a value that is not 0 (`PER_LINUX`) and not `0xffffffff` (a query) | It turns off protections such as address randomization. |
 | Ports (x86_64) | `iopl`, `ioperm` | Access to the hardware. |
+| Socket families | `socket` and `socketpair` with a family other than `AF_UNIX`, `AF_INET`, `AF_INET6` and `AF_NETLINK`; `socket` with `AF_NETLINK` and a protocol other than `NETLINK_ROUTE`, with `AF_INET` and the old type `SOCK_PACKET` (`AF_PACKET`), or with `AF_INET` or `AF_INET6` and the protocol 256 (`AF_SMC`) | `net` and `paths` do not limit them, and they reach much kernel code. libc and `ip` read the interfaces with `NETLINK_ROUTE`. 0056 has more rules for `AF_UNIX`. |
 
 - `clone3` fails with `ENOSYS`: its flags are in memory, which a filter can not read, and libc then uses `clone`.
 - Each call number from `0x40000000` fails with `ENOSYS`: these are the x32 calls of x86_64, which have the same architecture
@@ -84,3 +85,6 @@ message. No part of the profile runs.
 - There is no PID namespace: `/proc` lists the processes of the system. From a user namespace, the shell and its programs can not
   trace a process outside it, or reach files through its `/proc` entry.
 - A descriptor that is open before the layers keeps working: the standard streams, because the shell closes each other one (0041).
+- A program that needs another netlink protocol does not work with `seccomp = "default"`: libusb (`lsusb`), `ip xfrm`. `ss` falls back
+  to `/proc/net`, so the filter does not hide the sockets of the host.
+- SCTP and MPTCP stay open: they are IP, which `net` limits.

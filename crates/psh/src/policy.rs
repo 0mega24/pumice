@@ -147,6 +147,12 @@ const NAMESPACES: [libc::c_int; 7] = [
 /// a terminal, and `USERFAULTFD_IOC_NEW` on `/dev/userfaultfd` does what `userfaultfd` does.
 const DENIED_REQUESTS: [u64; 3] = [0x5412, 0x541c, 0xaa00];
 
+/// The old socket type of a packet socket, which `libc` does not name for each target.
+const SOCK_PACKET: libc::c_int = 10;
+
+/// The protocol that makes an SMC socket of an IP family (Linux 6.11).
+const IPPROTO_SMC: u64 = 256;
+
 /// A filter program that gives `ENOSYS` for each call number from `0x4000_0000`: the x32 calls,
 /// which have the architecture of `x86_64` and other numbers than the table.
 const NO_X32: [sock_filter; 4] = [
@@ -342,18 +348,35 @@ fn filters(unix: bool) -> Result<[BpfProgram; 3], seccompiler::Error> {
     // Not `PER_LINUX`, and not the value that only asks for the persona.
     let other = vec![is(0, SeccompCmpOp::Ne, 0)?, is(0, SeccompCmpOp::Ne, 0xffff_ffff)?];
     denied.insert(libc::SYS_personality, vec![SeccompRule::new(other)?]);
+    let family = |op, family: libc::c_int| is(0, op, family.unsigned_abs().into());
+    // The other bits of the type are flags.
+    let kind = |kind: libc::c_int| is(1, SeccompCmpOp::MaskedEq(0xf), kind.unsigned_abs().into());
+    // A family that no key of a profile means, such as `AF_VSOCK`, reaches past `net`.
+    let known = [libc::AF_UNIX, libc::AF_INET, libc::AF_INET6, libc::AF_NETLINK];
+    let unknown = known.map(|known| family(SeccompCmpOp::Ne, known)).into_iter();
+    let unknown = SeccompRule::new(unknown.collect::<Result<_, _>>()?)?;
+    // libc lists the interfaces with `NETLINK_ROUTE`.
+    let route = is(2, SeccompCmpOp::Ne, libc::NETLINK_ROUTE.unsigned_abs().into())?;
+    let netlink = vec![family(SeccompCmpOp::Eq, libc::AF_NETLINK)?, route];
+    // The kernel makes an `AF_PACKET` socket of this old form.
+    let packet = vec![family(SeccompCmpOp::Eq, libc::AF_INET)?, kind(SOCK_PACKET)?];
+    let mut sockets = vec![unknown.clone(), SeccompRule::new(netlink)?, SeccompRule::new(packet)?];
+    // `AF_SMC` is also a protocol of both IP families.
+    for ip in [libc::AF_INET, libc::AF_INET6] {
+        let smc = vec![family(SeccompCmpOp::Eq, ip)?, is(2, SeccompCmpOp::Eq, IPPROTO_SMC)?];
+        sockets.push(SeccompRule::new(smc)?);
+    }
+    let mut pairs = vec![unknown];
     // Before Landlock ABI 9 nothing else stops a connect to the socket of another shell. A stream
     // pair from `socketpair` and a descriptor that the shell passes on still work.
     if unix {
-        let af_unix = vec![is(0, SeccompCmpOp::Eq, u64::from(libc::AF_UNIX.unsigned_abs()))?];
-        denied.insert(libc::SYS_socket, vec![SeccompRule::new(af_unix)?]);
+        let af_unix = || family(SeccompCmpOp::Eq, libc::AF_UNIX);
+        sockets.push(SeccompRule::new(vec![af_unix()?])?);
         // A datagram pair can connect again, to `/dev/log` for one; a stream pair can not.
-        let dgram = vec![
-            is(0, SeccompCmpOp::Eq, u64::from(libc::AF_UNIX.unsigned_abs()))?,
-            is(1, SeccompCmpOp::MaskedEq(0xf), u64::from(libc::SOCK_DGRAM.unsigned_abs()))?,
-        ];
-        denied.insert(libc::SYS_socketpair, vec![SeccompRule::new(dgram)?]);
+        pairs.push(SeccompRule::new(vec![af_unix()?, kind(libc::SOCK_DGRAM)?])?);
     }
+    denied.insert(libc::SYS_socket, sockets);
+    denied.insert(libc::SYS_socketpair, pairs);
     let program = |calls, error: libc::c_int| {
         let fail = SeccompAction::Errno(error.unsigned_abs());
         BpfProgram::try_from(SeccompFilter::new(calls, SeccompAction::Allow, fail, arch)?)
