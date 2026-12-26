@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::io::{self, Write};
 use std::ops::Range;
-use std::os::fd::BorrowedFd;
+use std::os::fd::{BorrowedFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::time::Duration;
@@ -18,7 +18,7 @@ use crate::builtin::{Builtin, cd, is_command, jobs, trap};
 use crate::prompt;
 use crate::shell::{Flow, Shell};
 use crate::sys;
-use crate::{ipc, lua};
+use crate::{ipc, lua, redir};
 
 /// A completion: the word, its description and the text that the menu shows in its place.
 type Match = (String, String, Option<String>);
@@ -164,6 +164,10 @@ impl Host for Assist<'_> {
         // The editor asks for it to draw it.
         self.sh.timings.borrow_mut().drawn();
         &self.prompt
+    }
+
+    fn high(&self, fd: OwnedFd) -> io::Result<OwnedFd> {
+        redir::high(fd)
     }
 
     fn theme(&self) -> Theme {

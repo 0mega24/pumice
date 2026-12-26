@@ -169,6 +169,9 @@ The file is created with mode 0600.
 Write the trace lines to the descriptor
 .IR N .
 Only one trace is allowed.
+In restricted mode
+.I N
+is 0, 1 or 2: each other descriptor is closed at the start.
 .TP
 .BI \-\-timeout " SECONDS"
 End the whole run after

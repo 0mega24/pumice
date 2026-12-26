@@ -595,3 +595,414 @@ fn the_log_descriptor_is_not_handed_to_a_program() {
     let text = stderr(&common::run_with(command.args(["-c", &script])));
     assert!(text.contains("bad fd number"), "{text}");
 }
+
+/// A program that uses the descriptors 3, a file, and 200, a socket; and the programs that show an
+/// environment. No layer is on, so nothing but the start of the shell keeps a descriptor out. The
+/// scripts are for `bash`: `sh` can be dash, which knows descriptors of one digit only.
+#[cfg(feature = "test-hooks")]
+const INHERIT: &str = "$ echo secret >file; echo ./tool >s; printf '#!%s\\nread x <&3 && echo \"read $x\"\\n\
+    echo leak >&3\\necho leak >&200\\necho done\\n' \"$(command -v bash)\" >tool; chmod 755 tool; \
+    mkdir home bin; printf '#!%s\\necho leak >&3\\necho leak >&200\\n' \"$(command -v bash)\" >bin/manpath; chmod 755 bin/manpath; \
+    echo 'cat <&19' >new; chmod 755 new; \
+    echo \"profile.p={match={},interactive=true,pipes=true,layers={landlock='off',$OPEN},paths={read=['$PWD'],write=['$PWD/home']},\
+    env={keep=['KEPT'],set={PATH='$PATH',SET='two'}},commands=[{path='$PWD/tool'},{path='$PWD/new'},{path='$(command -v env)'},\
+    {path='$(command -v cat)',args=['*']}]}\" >restricted.toml";
+
+/// Starts `psh` in `dir` by the `bash` words `start`, with the descriptors of `INHERIT` and `input`.
+/// Gives the output and what the socket got.
+#[cfg(feature = "test-hooks")]
+fn run_inheriting(dir: &TempDir, start: &str, input: &[u8]) -> (std::process::Output, String) {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("listen on the loopback");
+    let port = listener.local_addr().expect("the address").port();
+    let script = format!("exec 3<>file 200<>/dev/tcp/127.0.0.1/{port}; exec {start}");
+    let mut command = Command::new("bash");
+    command
+        .args(["-c", &script])
+        .current_dir(&dir.0)
+        .env("PSH", PSH)
+        .env("PSH_TEST_POLICY_ROOT", &dir.0);
+    let path = format!("{}/bin:{}", dir.0.display(), std::env::var("PATH").expect("PATH"));
+    command.env("HOME", dir.0.join("home")).env("PATH", path).env_remove("XDG_CONFIG_HOME");
+    command.env_remove("SSH_ORIGINAL_COMMAND").env_remove("XDG_DATA_HOME").env_remove("MANPATH");
+    let out = common::run_stdin(&mut command, input);
+    let (mut socket, _) = listener.accept().expect("the connection of bash");
+    let mut got = String::new();
+    std::io::Read::read_to_string(&mut socket, &mut got).expect("read the socket");
+    (out, got)
+}
+
+/// A restricted shell and its programs have the standard streams of the launcher and no other
+/// descriptor; another shell passes each one on.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn inherited_descriptors() {
+    let rows = [
+        ("-a rpsh $PSH -c ./tool", "", false),
+        ("-a rpsh $PSH s", "", false),
+        ("-a rpsh $PSH", "./tool\n", false),
+        ("-a -rpsh $PSH", "./tool\n", false),
+        ("-a rpsh $PSH -i", "./tool\n", false),
+        ("env SSH_ORIGINAL_COMMAND=./tool $PSH --profile p", "", false),
+        ("$PSH -c ./tool", "", true),
+    ];
+    for (start, input, passes) in rows {
+        let dir = folder(INHERIT);
+        let (out, socket) = run_inheriting(&dir, start, input.as_bytes());
+        let text = stdout(&out);
+        assert!(text.contains("done\n"), "{start}: {text}{}", stderr(&out));
+        assert_eq!(text.contains("read secret"), passes, "read of the file: {start}: {text}");
+        let file = std::fs::read_to_string(dir.0.join("file")).expect("read the file");
+        assert_eq!(file.contains("leak"), passes, "write to the file: {start}: {file}");
+        assert_eq!(socket, if passes { "leak\n" } else { "" }, "the socket: {start}");
+    }
+    // The command line can not name one either.
+    for (start, status, want) in [
+        ("-a rpsh $PSH /dev/fd/3", 127, "/dev/fd/3: No such file"),
+        ("-a rpsh $PSH <(echo ./tool)", 127, "No such file"),
+        ("-a rpsh $PSH --trace-fd 3 -c :", 2, "--trace-fd: 3: not a descriptor"),
+    ] {
+        let (out, _) = run_inheriting(&folder(INHERIT), start, b"");
+        assert_eq!(out.status.code(), Some(status), "{start}: {}", stderr(&out));
+        assert!(stderr(&out).contains(want), "{start}: {}", stderr(&out));
+    }
+}
+
+/// A stand-in for a module of the user database that keeps its connection open, one with and one without
+/// close-on-exec. `enter` looks the user up, and so does `~root` in a script, after `confine`.
+#[cfg(feature = "test-hooks")]
+const LOOKUP: &str = r#"
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <pwd.h>
+#define KEEP(name, type) \
+    int name(type key, struct passwd *pwd, char *buf, size_t len, struct passwd **out) { \
+        open("file", O_RDWR | O_APPEND); \
+        open("file", O_RDWR | O_APPEND | O_CLOEXEC); \
+        int (*next)(type, struct passwd *, char *, size_t, struct passwd **) = dlsym(RTLD_NEXT, #name); \
+        return next(key, pwd, buf, len, out); \
+    }
+KEEP(getpwuid_r, uid_t)
+KEEP(getpwnam_r, const char *)
+"#;
+
+/// A script names only the standard streams and the descriptors that its redirections opened.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn a_script_names_its_own_descriptors_only() {
+    const BAD: &str = "bad fd number";
+    let build = TempDir::new();
+    let source = build.file("lookup.c", LOOKUP.as_bytes(), 0o644);
+    let library = build.0.join("lookup.so");
+    let mut cc = Command::new("cc");
+    let made = common::run_with(cc.args(["-shared", "-fPIC", "-o"]).arg(&library).arg(source));
+    assert!(made.status.success(), "{}", stderr(&made));
+    let run = |args: &[&str]| {
+        let dir = folder(INHERIT);
+        let mut command = Command::new(PSH);
+        command.arg0("rpsh").args(args).current_dir(&dir.0).env("LD_PRELOAD", &library);
+        let out = common::run_with(command.env("PSH_TEST_POLICY_ROOT", &dir.0));
+        let file = std::fs::read_to_string(dir.0.join("file")).expect("read the file");
+        assert_eq!(file, "secret\n", "{args:?}");
+        (stdout(&out), stderr(&out), out.status.code())
+    };
+    let numbers: Vec<_> = (3..24).chain(100..104).map(|n: u8| n.to_string()).collect();
+    let numbers = numbers.join(" ");
+    // The program `tool` uses the descriptor 3 that it inherits.
+    let uses =
+        ["cat <&$n", "{ cat <&9; } 9<&$n", "echo leak >&$n", "./tool", "mapfile -u $n a; echo $a"];
+    for each in uses {
+        let (text, ..) = run(&["-c", &format!(": ~root; for n in {numbers}; do {each}; done")]);
+        assert_eq!(text.replace(['\n'], "").replace("done", ""), "", "{each}");
+    }
+    assert_eq!(run(&["--trace-fd", "3", "-c", ":"]).2, Some(2), "a trace");
+    let rows = [
+        (": 3<s", "", BAD),
+        (": 3<&-", "", BAD),
+        ("{ :; } 19<s; cat <&19", "", BAD),
+        ("{ { cat <&19; } 19<&-; cat <&19; } 19<s", "./tool\n", BAD),
+        ("{ : ~root; cat <&19; } 19<s", "./tool\n", ""),
+        ("{ { cat <&18; } 18<&19; } 19<s", "./tool\n", ""),
+        ("{ echo a >&19; } 19>home/x; cat home/x", "a\n", ""),
+        ("cat 19<<E <&19\nhere\nE", "here\n", ""),
+        ("cat /proc/self/fd/99 99<s", "./tool\n", ""),
+        ("{ echo a >&19 | cat; echo b | cat >&19; } 19>&1", "a\nb\n", ""),
+        ("{ mapfile -u 19 a; echo $a; } 19<s", "./tool\n", ""),
+        ("{ echo out; echo err >&2; } >home/x 2>&1; cat home/x", "out\nerr\n", ""),
+        // A file that is not a program runs in a new shell.
+        ("./new 19<s", "./tool\n", ""),
+    ];
+    for (script, want, error) in rows {
+        let (text, errors, _) = run(&["-c", script]);
+        assert_eq!(text, want, "{script}: {errors}");
+        assert!(
+            errors.contains(error) && errors.is_empty() == error.is_empty(),
+            "{script}: {errors}"
+        );
+    }
+}
+
+/// The log lines that wait in `log`.
+#[cfg(feature = "test-hooks")]
+fn received(log: &UnixDatagram) -> Vec<String> {
+    log.set_nonblocking(true).expect("nonblocking socket");
+    let mut buffer = [0; 4096];
+    let mut lines = Vec::new();
+    while let Ok(size) = log.recv(&mut buffer) {
+        lines.push(buffer[..size].escape_ascii().to_string());
+    }
+    lines
+}
+
+/// The descriptors of the shell itself have numbers from 100, so that a script can use the ones below.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn the_shell_keeps_low_numbers_free() {
+    let run = |args: &[&str]| {
+        let dir = folder(INHERIT);
+        let log = UnixDatagram::bind(dir.0.join("log")).expect("bind the log socket");
+        let mut command = Command::new(PSH);
+        command.arg0("rpsh").args(args).current_dir(&dir.0).env("PSH_TEST_POLICY_ROOT", &dir.0);
+        let out = common::run_with(&mut command);
+        (out.status.code(), stdout(&out), stderr(&out), received(&log))
+    };
+    for n in (3..=20).chain([99]) {
+        let (_, text, errors, log) = run(&["-c", &format!("{{ cat <&{n}; }} {n}<s")]);
+        assert_eq!((text.as_str(), errors.as_str(), log.len()), ("./tool\n", "", 1), "{n}");
+    }
+    // The log socket, the trace and the pipe of the time limit are neighbors. No line gets in another.
+    let leaks = "for n in 100 101 102 103 104; do echo leak >&$n; done; ./tool";
+    let (status, text, errors, log) = run(&["--timeout", "10", "--trace-fd", "2", "-c", leaks]);
+    assert_eq!((status, text.as_str()), (Some(0), "done\n"), "{errors}");
+    assert!(errors.lines().all(|l| l != "leak") && errors.contains("\"./tool\""), "{errors}");
+    let ours = |line: &String| line.starts_with("<86>psh: profile=p ");
+    assert!(log.iter().all(ours) && log.last().is_some_and(|l| l.ends_with("=./tool")), "{log:?}");
+    let trace = run(&["--trace-fd", "100", "-c", ":"]);
+    assert_eq!((trace.0, trace.2.contains("100: not a descriptor")), (Some(2), true), "{trace:?}");
+}
+
+/// The same at a prompt, where the shell also has a pipe for its signals and the terminal. Job control,
+/// a resize and the log still work.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn a_prompt_keeps_low_numbers_free() {
+    for name in ["rpsh", "psh"] {
+        let dir = folder(INHERIT);
+        let log = UnixDatagram::bind(dir.0.join("log")).expect("bind the log socket");
+        let root = dir.0.to_str().expect("UTF-8 path");
+        let mut pty = common::Pty::start_as(&dir, name, &[("PSH_TEST_POLICY_ROOT", root)]);
+        pty.send("PS1='% '\r");
+        pty.expect("\n% ");
+        let open = std::fs::read_dir(format!("/proc/{}/fd", pty.pid())).expect("the descriptors");
+        let number = |entry: std::io::Result<std::fs::DirEntry>| {
+            entry.ok()?.file_name().to_str()?.parse::<i32>().ok()
+        };
+        let low: Vec<_> = open.filter_map(number).filter(|fd| (3..100).contains(fd)).collect();
+        assert_eq!(low, [0; 0], "{name}");
+        for n in [3, 4, 5, 10] {
+            pty.send(format!("{{ cat <&{n}; }} {n}<s\r"));
+            pty.expect("\n./tool\r\n% ");
+        }
+        // The text of `s` shows that `cat` runs and has the terminal.
+        pty.send("cat s -\r");
+        pty.expect("\n./tool\r\n");
+        pty.send("\x1a");
+        pty.expect("Stopped");
+        pty.expect("% ");
+        pty.send("fg\r");
+        pty.expect("cat s -\r\n");
+        pty.send("on\r\x04");
+        pty.expect("on\r\n");
+        pty.expect("% ");
+        pty.send("echo abc");
+        pty.expect("abc");
+        pty.resize(40);
+        pty.expect("\r\x1b[J% echo abc");
+        pty.send("\r");
+        pty.expect("\nabc\r\n");
+        assert_eq!(pty.finish(), 0, "{name}");
+        let sent = received(&log);
+        let last = sent.last().is_some_and(|line| line.ends_with("allowed=yes argv=echo abc"));
+        assert_eq!((last, sent.is_empty()), (name == "rpsh", name == "psh"), "{sent:?}");
+    }
+}
+
+/// The options that act without a script are decided after the mode, so they start no program and write
+/// no file. `cli.rs` has them for a shell that is not restricted.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn options_that_act_are_refused() {
+    for option in ["--update-completions", "--init-config"] {
+        for name in ["rpsh", "rpsh-p", "-rpsh"] {
+            let dir = folder(INHERIT);
+            let (out, socket) = run_inheriting(&dir, &format!("-a {name} $PSH {option}"), b"");
+            let file = std::fs::read_to_string(dir.0.join("file")).expect("read the file");
+            assert_eq!((file.as_str(), socket.as_str()), ("secret\n", ""), "{name} {option}");
+            let made = std::fs::read_dir(dir.0.join("home")).expect("the home folder").count();
+            assert_eq!(made, 0, "files of {name} {option}");
+            let want = format!("psh: restricted: {option} is not allowed\n");
+            assert_eq!((out.status.code(), stderr(&out)), (Some(1), want), "{name} {option}");
+        }
+    }
+}
+
+/// A kernel, or a filter of the launcher, that has no `close_range`, or not its close-on-exec flag.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn descriptors_that_stay_open_refuse_the_start() {
+    use seccompiler::{
+        BpfProgram, SeccompAction, SeccompCmpArgLen, SeccompCmpOp, SeccompCondition, SeccompFilter,
+        SeccompRule,
+    };
+    let flag = SeccompCondition::new(2, SeccompCmpArgLen::Dword, SeccompCmpOp::Eq, 4);
+    let flag = SeccompRule::new(vec![flag.expect("a condition")]).expect("a rule");
+    for (rules, error) in [(Vec::new(), nix::libc::ENOSYS), (vec![flag], nix::libc::EINVAL)] {
+        let calls = [(nix::libc::SYS_close_range, rules)].into();
+        let fail = SeccompAction::Errno(error.unsigned_abs());
+        let arch = std::env::consts::ARCH.try_into().expect("a known architecture");
+        let filter = SeccompFilter::new(calls, SeccompAction::Allow, fail, arch);
+        let filter = BpfProgram::try_from(filter.expect("a filter")).expect("a program");
+        let dir = folder(INHERIT);
+        let mut command = Command::new(PSH);
+        command.arg0("rpsh").args(["-c", "echo ran"]).env("PSH_TEST_POLICY_ROOT", &dir.0);
+        #[expect(unsafe_code, reason = "the filter is for the child only")]
+        // SAFETY: the filter is made before the fork; the child only makes the calls that apply it.
+        unsafe {
+            command.pre_exec(move || {
+                seccompiler::apply_filter(&filter).map_err(|_| std::io::ErrorKind::Other.into())
+            });
+        }
+        let out = common::run_with(&mut command);
+        assert_eq!((out.status.code(), stdout(&out).as_str()), (Some(1), ""), "{}", stderr(&out));
+        assert!(stderr(&out).contains("inherited descriptors stay open"), "{}", stderr(&out));
+    }
+}
+
+/// Entries that `Command` can not send: a name that starts with `=`, and text with no `=`.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn inherited_environment() {
+    let dir = folder(INHERIT);
+    let c = |text: &str| std::ffi::CString::new(text).expect("no NUL");
+    let root = format!("PSH_TEST_POLICY_ROOT={}", dir.0.display());
+    let path = format!("PATH={}", std::env::var("PATH").expect("PATH"));
+    let odd = ["KEPT=one", "HIDDEN=no", "=odd=no", "=no", "no", "", "KEPT", &root, &path].map(c);
+    let run = |args: &[&str]| {
+        let args: Vec<_> = std::iter::once(&"psh").chain(args).map(|arg| c(arg)).collect();
+        let (file, odd) = (c(PSH), odd.clone());
+        let mut command = Command::new(PSH);
+        command.current_dir(&dir.0);
+        #[expect(unsafe_code, reason = "only execve() sends such an environment")]
+        // SAFETY: execve is async-signal-safe, and its arguments are made before the fork.
+        unsafe {
+            command
+                .pre_exec(move || Err(nix::unistd::execve(&file, &args, &odd).unwrap_err().into()));
+        }
+        let out = common::run_with(&mut command);
+        assert!(out.status.success(), "{}", stderr(&out));
+        // The order of a shell that is not restricted is not fixed.
+        let text = stdout(&out).replace('\0', "");
+        let mut lines: Vec<_> = text.lines().map(str::to_owned).collect();
+        lines.sort();
+        lines
+    };
+    // The kernel shows the memory of the first environment in `/proc`, as NUL bytes when it is gone.
+    let shown = "env; cat /proc/$$/environ";
+    assert_eq!(run(&["--profile", "p", "-c", shown]), ["KEPT=one", &path, "SET=two"]);
+    assert_eq!(run(&["--clean-env", "--env", "KEPT", "-c", shown]), ["KEPT=one", &path]);
+    let got = run(&["-c", "env"]);
+    let passes = |entry: &str| got.iter().any(|line| line == entry);
+    assert!(passes("KEPT=one") && passes("HIDDEN=no"), "a plain shell: {got:?}");
+}
+
+/// No value that is dropped is left in the memory of the shell, also not in a block that is free.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn dropped_values_leave_the_memory() {
+    use std::io::{BufRead as _, Write as _};
+    use std::os::unix::fs::FileExt as _;
+    // A free block loses its first bytes only, so the mark fills the value.
+    let copies = |start: &str, args: &[&str]| {
+        let dir = folder(INHERIT);
+        let mut command = Command::new(PSH);
+        command.arg0(start).args(args).args(["-c", "cat; :"]).env("KEPT", "keptkept");
+        for name in ["SSH_CONNECTION", "SSH_ORIGINAL_COMMAND"] {
+            command.env(name, "dropdrop".repeat(250));
+        }
+        for i in 0..4 {
+            command.env(format!("HIDDEN{i}"), "dropdrop".repeat(5 << (3 * i)));
+        }
+        command.current_dir(&dir.0).env("PSH_TEST_POLICY_ROOT", &dir.0);
+        let pipe = std::process::Stdio::piped;
+        let mut shell = command.stdin(pipe()).stdout(pipe()).spawn().expect("start psh");
+        let mut input = shell.stdin.take().expect("the input");
+        input.write_all(b"up\n").expect("write to cat");
+        let mut up = String::new();
+        let mut output = std::io::BufReader::new(shell.stdout.take().expect("the output"));
+        output.read_line(&mut up).expect("read from cat");
+        assert_eq!(up, "up\n", "{start} {args:?}");
+        let open = |name| std::fs::File::open(format!("/proc/{}/{name}", shell.id()));
+        let memory = open("mem").expect("open the memory");
+        let maps = std::io::read_to_string(open("maps").expect("open the map")).expect("the map");
+        let mut found = [0, 0];
+        for line in maps.lines().filter(|l| l.contains(" rw") && !l.contains(".so")) {
+            let range = line.split([' ', '-']).take(2);
+            let range: Vec<_> = range.map(|n| u64::from_str_radix(n, 16).expect("hex")).collect();
+            let mut bytes = vec![0; usize::try_from(range[1] - range[0]).expect("a size")];
+            memory.read_exact_at(&mut bytes, range[0]).expect("read the memory");
+            for (count, mark) in found.iter_mut().zip([b"keptkept", b"dropdrop"]) {
+                *count += bytes.windows(mark.len()).filter(|part| part == mark).count();
+            }
+        }
+        drop(input);
+        assert!(shell.wait().expect("the end of psh").success());
+        found.map(|count| count > 0)
+    };
+    assert_eq!(copies("rpsh", &[]), [true, false], "by the rules");
+    assert_eq!(copies("psh", &["--profile", "p"]), [true, false], "by name");
+    assert_eq!(copies("psh", &["--clean-env", "--env", "KEPT"]), [true, false], "--clean-env");
+    assert_eq!(copies("psh", &[]), [true, true], "a plain shell");
+}
+
+/// The filter leaves the socket families of normal network programs. The test is also the program
+/// that the restricted shell runs, which prints each socket that it can not make.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn socket_families() {
+    use nix::libc;
+    const ROWS: [(&str, i32, i32, i32); 7] = [
+        ("unix", libc::AF_UNIX, libc::SOCK_STREAM, 0),
+        ("inet", libc::AF_INET, libc::SOCK_STREAM | libc::SOCK_CLOEXEC, 0),
+        ("inet6", libc::AF_INET6, libc::SOCK_STREAM, libc::IPPROTO_TCP),
+        ("route", libc::AF_NETLINK, libc::SOCK_RAW | libc::SOCK_CLOEXEC, libc::NETLINK_ROUTE),
+        ("vsock", libc::AF_VSOCK, libc::SOCK_STREAM, 0),
+        ("alg", libc::AF_ALG, libc::SOCK_SEQPACKET, 0),
+        ("diag", libc::AF_NETLINK, libc::SOCK_RAW, libc::NETLINK_SOCK_DIAG),
+    ];
+    if std::env::var_os("SOCKETS").is_some() {
+        for (name, family, kind, protocol) in ROWS {
+            #[expect(unsafe_code, reason = "nix has no type for each family")]
+            // SAFETY: socket() takes three numbers. The process ends soon and closes the descriptor.
+            let made = unsafe { libc::socket(family, kind, protocol) };
+            if made == -1 && nix::errno::Errno::last() == nix::errno::Errno::EPERM {
+                println!("no {name}");
+            }
+        }
+        return;
+    }
+    let me = std::env::current_exe().expect("the path of the test");
+    let me = me.display();
+    let policy = format!(
+        "profile.p={{match={{}},env={{set={{SOCKETS='1'}}}},commands=[{{path='{me}',args=['*']}}],\
+         layers={{landlock='off',net=true,tmp='shared'}}}}"
+    );
+    let dir = folder(&policy);
+    let mut command = Command::new(PSH);
+    command.arg0("rpsh").env("PSH_TEST_POLICY_ROOT", &dir.0);
+    command.args(["-c", &format!("{me} --exact socket_families --nocapture")]);
+    let out = common::run_with(&mut command);
+    let text = stdout(&out);
+    assert!(out.status.success(), "{text}{}", stderr(&out));
+    let denied: Vec<_> = text.lines().filter_map(|line| line.strip_prefix("no ")).collect();
+    assert_eq!(denied, ["vsock", "alg", "diag"], "{text}");
+}

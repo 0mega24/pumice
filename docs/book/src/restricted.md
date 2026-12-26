@@ -69,6 +69,9 @@ Whatever the profile, these never run: functions, aliases, Lua, `exec`, `eval`, 
 substitution, and a change to `PATH`, `ENV`, `SHELL`, `BASH_ENV`, `LD_*` or `IFS`. `cd` works only inside `paths.read`.
 A refusal is one line, the command gets status 1, and the shell goes on with the next command.
 
+The options `--ctl`, `--init-config`, `--update-completions` and `--trace` act for the user outside the profile, so a
+restricted shell that gets one does not start.
+
 A profile that lists `cat` and `ls`, and reads one data folder, answers like this (the paths are shortened):
 
 ```console
@@ -100,6 +103,28 @@ For ssh, the shell takes `SSH_ORIGINAL_COMMAND`, parses it as plain words (no ex
 Each command goes to syslog (`authpriv.info`) with the profile, the user and the words, before it runs and whether it
 was allowed. The log is a record, not a layer: if `/dev/log` is missing, the command still runs.
 
+## What the shell takes from its launcher
+
+A restricted shell starts clean, whatever starts it and whatever the layers are:
+
+- **Descriptors:** only standard input, output and error. Each other descriptor is closed before the policy is read, also one
+  that the launcher passes on purpose (`3<file`, a make jobserver): the profile decides what the shell reaches. If they
+  cannot be closed (Linux before 5.11), the shell refuses to start. A script names only the standard streams and the
+  descriptors that its own redirections open: each other number is `bad fd number`, and a program does not inherit it. Use
+  numbers below 100: the shell keeps its own descriptors, such as the one for syslog, at 100 and above. With `/proc` in
+  `paths.read`, the programs of the profile see the descriptors of the shell in `/proc/PID/fd` and can open some of them.
+- **Environment:** only the variables that `env.keep` names, then those of `env.set`. Nothing else is left in
+  the memory of the shell, which `/proc/PID/environ` shows a part of.
+
+So a script is a file in `paths.read` or the text of `-c`. `psh --profile backup /dev/fd/3` and
+`psh --profile backup <(...)` do not run, and `--trace-fd` takes only a standard stream (0, 1 or 2).
+
+> [!WARNING]
+> `LD_PRELOAD` and `LD_LIBRARY_PATH` of the launcher load code into `psh` before its first line, so no profile can stop
+> them. Who can set them: the program that starts the shell, and for ssh a user whose server allows it
+> (`PermitUserEnvironment`, or an `AcceptEnv` that matches them; both are off by default). Where the launcher is not trusted,
+> use the static binary: it has no dynamic linker. The programs of a profile never get these variables from the launcher.
+
 ## The kernel layers
 
 ![No network, a private /tmp, and Landlock refusing /etc/passwd](img/features/restricted-layers.gif)
@@ -109,7 +134,7 @@ The rules above are checks in the shell. The layers add limits that the kernel e
 | Layer | Values | What it does |
 |---|---|---|
 | `landlock` | `off`, `best-effort`, `required` | The shell and its children can only touch the files in `paths`. |
-| `seccomp` | `off`, `default` | A deny list of dangerous system calls. |
+| `seccomp` | `off`, `default` | A deny list of dangerous system calls and of unusual socket families. |
 | `net` | `false` | A network namespace with no network. |
 | `tmp` | `"private"` | A private `/tmp` that no other process sees. |
 
@@ -121,6 +146,17 @@ is private, the current folder cannot be under `/tmp`.
 > [!WARNING]
 > `required` means what it says: if the kernel has no Landlock, the shell refuses to start. `best-effort` starts
 > with whatever the kernel gives, and that choice is yours.
+
+### Socket families
+
+The `default` filter of `seccomp` leaves a program IPv4, IPv6, UNIX sockets (see below) and the netlink protocol that lists
+interfaces and routes. `getent`, `curl`, `ssh`, `ip addr` and `ip route` work as before. Each other family is refused, such as
+`AF_VSOCK`, `AF_ALG`, `AF_PACKET` and `AF_SMC`, and so is each other netlink protocol. `net = false` still decides whether there
+is a network at all.
+
+This breaks programs that need another netlink protocol: `lsusb` and others that use libusb, and `ip xfrm`. `ss` prints one
+error and then reads its list from `/proc/net`: the filter does not hide the sockets of the host. Only `paths` (no `/proc`) and
+`net = false` do.
 
 ### UNIX sockets and signals
 

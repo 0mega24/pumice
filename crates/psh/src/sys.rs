@@ -1,7 +1,7 @@
 //! System calls. The only module that uses `nix` or `unsafe`.
 
 use std::cell::Cell;
-use std::ffi::{CStr, CString, OsStr, c_int};
+use std::ffi::{CStr, CString, OsStr, c_char, c_int};
 use std::fs::File;
 use std::io;
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, IntoRawFd, OwnedFd, RawFd};
@@ -56,17 +56,76 @@ pub(crate) fn ppid() -> i32 {
     nix::unistd::getppid().as_raw()
 }
 
-/// Removes from the environment of the process each variable that `kept` does not name. A name
-/// with `=` can not be removed: `remove_var` panics on it.
+/// Makes the environment of the process again from the variables that `kept` names. An entry with no
+/// name or no `=` goes too, and so does the text that `/proc/PID/environ` shows. No other entry is
+/// copied, so that none stays in the memory of the shell.
 pub(crate) fn keep_env(kept: impl Fn(&OsStr) -> bool) {
-    let dropped = std::env::vars_os().map(|(name, _)| name);
-    for name in dropped.filter(|name| !kept(name) && !name.as_bytes().contains(&b'=')) {
-        #[expect(unsafe_code, reason = "remove_var() is unsafe with more than one thread")]
-        // SAFETY: the shell calls this at startup, when the process has a single thread.
-        unsafe {
-            std::env::remove_var(name);
+    #[expect(unsafe_code, reason = "libc names it for glibc only")]
+    unsafe extern "C" {
+        static mut environ: *const *mut c_char;
+    }
+    let mut pairs = Vec::new();
+    #[expect(unsafe_code, reason = "a change of the environment is unsafe with a second thread")]
+    // SAFETY: the shell calls this at startup, when the process has a single thread. `environ` is
+    // null or a list of C strings with a null at its end, and the process can write each of them.
+    unsafe {
+        let mut next = environ;
+        while !next.is_null() && !(*next).is_null() {
+            let entry = CStr::from_ptr(*next).to_bytes();
+            let size = entry.len();
+            let mut parts = entry.splitn(2, |&b| b == b'=').map(OsStr::from_bytes);
+            if let (Some(name), Some(value)) = (parts.next(), parts.next())
+                && !name.is_empty()
+                && kept(name)
+            {
+                pairs.push((name.to_owned(), value.to_owned()));
+            }
+            (*next).write_bytes(0, size);
+            next = next.add(1);
+        }
+        nix::libc::clearenv();
+        for (name, value) in pairs {
+            std::env::set_var(name, value);
         }
     }
+}
+
+/// True when the process has the variable `name`. `std` copies the value, and the copy stays in the
+/// memory of the shell.
+pub(crate) fn has_env(name: &CStr) -> bool {
+    #[expect(unsafe_code, reason = "std has no look at a variable without a copy")]
+    // SAFETY: `name` is a C string, and no other thread changes the environment.
+    let value = unsafe { nix::libc::getenv(name.as_ptr()) };
+    !value.is_null()
+}
+
+/// Closes the descriptors from `first` to `last`, or changes them as `flags` says.
+fn close_range(first: RawFd, last: RawFd, flags: nix::libc::c_uint) -> io::Result<()> {
+    #[expect(unsafe_code, reason = "nix has no close_range(), and libc has none for musl")]
+    // SAFETY: the call takes numbers only. `close_inherited` says why no owner loses its descriptor.
+    let done = unsafe { nix::libc::syscall(nix::libc::SYS_close_range, first, last, flags) };
+    Ok(Errno::result(done).map(drop)?)
+}
+
+/// Closes each descriptor but the standard streams, before the shell opens one. Only the standard
+/// library can own one then: `/dev/urandom`, where `getrandom` is refused. It read its keys from it
+/// already, and reads it again only for a new thread.
+pub(crate) fn close_inherited() -> io::Result<()> {
+    close_range(3, RawFd::MAX, 0)
+}
+
+/// Marks each descriptor above 2 that is not in `kept` close-on-exec.
+pub(crate) fn close_on_exec(mut kept: Vec<RawFd>) -> io::Result<()> {
+    const CLOSE_RANGE_CLOEXEC: nix::libc::c_uint = 4;
+    kept.sort_unstable();
+    let mut first = 3;
+    for fd in kept {
+        if first < fd {
+            close_range(first, fd - 1, CLOSE_RANGE_CLOEXEC)?;
+        }
+        first = first.max(fd + 1);
+    }
+    close_range(first, RawFd::MAX, CLOSE_RANGE_CLOEXEC)
 }
 
 /// The real and the effective user ID of the shell.

@@ -34,7 +34,8 @@ numbers (`0x`, digits that are not ASCII), which the parser keeps as text. No ke
 
 - Restricted mode is on with `--restricted`, with `--profile NAME`, or when the base name of `argv[0]`, without the leading `-` of a
   login shell, is `rpsh` or starts with `rpsh-`.
-- It is decided once, from the command line, before a file of the user is read.
+- It is decided once, from the command line, before a file of the user is read. No operation of the shell runs before that:
+  `--ctl`, `--init-config` and `--update-completions` come after it, and restricted mode refuses them.
 - A policy `match` that turns on restricted mode for a plain `psh` is later work. It needs a record.
 - `set -o` lists `restricted` only in restricted mode, and `$-` has `r`. `set +r` and `set +o restricted` are errors of `set`, with
   status 1. No option starts restricted mode in a running shell.
@@ -86,8 +87,22 @@ Programs:
   `fc` are refused, and so is `compgen -C`.
 - With `pipes = false` a pipeline of two or more commands is refused before any part starts.
 
+Descriptors: before the policy is read, the shell closes each descriptor above 2 (`close_range`, Linux 5.11 for its close-on-exec
+flag), in each way to start and with each layer off too. One that the launcher passes on purpose is closed too: the profile decides,
+not the launcher. The shell has no descriptor of its own yet, so there is no list of exceptions. A close that fails refuses the
+start. So a script can not be a `/dev/fd/N` of the launcher, and `--trace-fd` takes only a standard stream.
+
+A descriptor that appears later is judged by its origin. A module of the user database can keep one open, also when a script looks
+up `~user`. So a script names (`<&N`, `N<file`, `mapfile -u N`) only 0, 1, 2 and the numbers that its own redirections opened, and can
+take a number that is free. Each other number is `bad fd number`, and is close-on-exec before a program starts. A list of the
+descriptors that are open at some point would miss the later ones. The shell keeps its own (the log socket, the terminal, the pipe
+for signals) at 100 and above, so the numbers below are free. This limits names and inheritance only: with `/proc` in `paths.read`,
+a program sees the descriptors of the shell in `/proc/PID/fd` and can open some of them.
+
 Environment: after the selection, the shell and its process keep only the variables of `env.keep`, from the environment as the
-shell got it (`--clean-env` and `--env` change nothing), and then get the pairs of `env.set`. A protected name (0013) in `env.keep`
+shell got it (`--clean-env` and `--env` change nothing), and then get the pairs of `env.set`. The environment is made again from
+these, so an entry with no `=` or with a name that starts with `=` is not left. The memory that `/proc/PID/environ` shows is cleared,
+and no other value is copied into the shell (`SSH_ORIGINAL_COMMAND` only when it is the command). A protected name (0013) in `env.keep`
 is not kept: only `env.set` sets it. This environment is fixed: each program gets exactly it, whatever the shell assigns later, and
 restricted mode refuses an assignment before a program or `command`, `export`, `declare -x` (also `typeset` and `local`) and
 `allexport` (`-a` of the command line stays off).

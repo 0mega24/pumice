@@ -5,13 +5,13 @@ use std::ffi::{CString, OsStr, OsString};
 use std::fmt::Display;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read as _, Write as _};
-use std::os::fd::{AsRawFd as _, RawFd};
+use std::os::fd::RawFd;
 use std::os::unix::ffi::{OsStrExt, OsStringExt as _};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::os::unix::net::UnixDatagram;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
 use landlock::{
@@ -34,6 +34,7 @@ use crate::Invocation;
 use crate::builtin::Builtin;
 use crate::field::{Field, Origin};
 use crate::pattern::Pattern;
+use crate::redir::high;
 use crate::shell::{Exec, Options, Shell, json_error, position};
 use crate::sys;
 
@@ -42,6 +43,9 @@ static PROFILE: OnceLock<Profile> = OnceLock::new();
 
 /// What `deny` refused in the command that runs. A global, because `report` has no shell.
 static DENIED: Mutex<Option<String>> = Mutex::new(None);
+
+/// The descriptors that redirections of the script opened. A global, as `PROFILE`.
+static OPENED: Mutex<Vec<RawFd>> = Mutex::new(Vec::new());
 
 /// The variables that name a file or code that the shell, or a program that it starts, loads or
 /// runs, and `IFS`. Also each name that starts with `LD_`.
@@ -143,6 +147,12 @@ const NAMESPACES: [libc::c_int; 7] = [
 /// a terminal, and `USERFAULTFD_IOC_NEW` on `/dev/userfaultfd` does what `userfaultfd` does.
 const DENIED_REQUESTS: [u64; 3] = [0x5412, 0x541c, 0xaa00];
 
+/// The old socket type of a packet socket, which `libc` does not name for each target.
+const SOCK_PACKET: libc::c_int = 10;
+
+/// The protocol that makes an SMC socket of an IP family (Linux 6.11).
+const IPPROTO_SMC: u64 = 256;
+
 /// A filter program that gives `ENOSYS` for each call number from `0x4000_0000`: the x32 calls,
 /// which have the architecture of `x86_64` and other numbers than the table.
 const NO_X32: [sock_filter; 4] = [
@@ -219,15 +229,27 @@ pub(crate) fn enter(
     if !(inv.restricted || inv.profile.is_some() || named.is_some() || base == b"rpsh") {
         return Ok(None);
     }
-    let ssh = std::env::var_os("SSH_ORIGINAL_COMMAND").filter(|_| reads_stdin);
+    // Landlock checks an open only. Now each descriptor is one of the launcher: the shell opens its
+    // own later. `close_on_exec` is what `seal` needs, so a kernel without it refuses the start.
+    sys::close_inherited().and_then(|()| sys::close_on_exec(Vec::new())).map_err(|err| {
+        refuse((0, 0), &format_args!("inherited descriptors stay open: {}", sys::error_text(&err)))
+    })?;
+    let ssh = if reads_stdin { std::env::var_os("SSH_ORIGINAL_COMMAND") } else { None };
     if ssh.is_some() {
         options.interactive = inv.interactive == Some(true);
     }
+    // What the shell does in place of a script, with the rights of the user.
+    let acts = [
+        ("--ctl", inv.ctl.is_some()),
+        ("--init-config", inv.init_config),
+        ("--update-completions", inv.update_completions),
+    ];
+    let act = acts.into_iter().find(|&(_, given)| given);
     let usable = select(inv.profile.or(named)).and_then(|profile| {
         if inv.traces.iter().any(|&(option, _)| option == "--trace") {
             Err("--trace is not allowed".to_owned())
-        } else if inv.ctl.is_some() {
-            Err("--ctl is not allowed".to_owned())
+        } else if let Some((option, _)) = act {
+            Err(format!("{option} is not allowed"))
         // With no command and no script, the shell reads commands from standard input.
         } else if profile.interactive || !(options.interactive || reads_stdin && ssh.is_none()) {
             Ok(profile)
@@ -243,6 +265,7 @@ pub(crate) fn enter(
     profile.log = (location().2, format!("<86>psh: profile={name} user={user} allowed="));
     profile.log_socket = UnixDatagram::unbound()
         .and_then(|out| out.set_write_timeout(Some(Duration::from_secs(1))).map(|()| out))
+        .and_then(|out| high(out.into()).map(UnixDatagram::from))
         .map_err(|error| drop(writeln!(io::stderr(), "psh: restricted: no log socket: {error}")))
         .ok();
     // The mode is decided once, so nothing set the profile before.
@@ -332,18 +355,35 @@ fn filters(unix: bool) -> Result<[BpfProgram; 3], seccompiler::Error> {
     // Not `PER_LINUX`, and not the value that only asks for the persona.
     let other = vec![is(0, SeccompCmpOp::Ne, 0)?, is(0, SeccompCmpOp::Ne, 0xffff_ffff)?];
     denied.insert(libc::SYS_personality, vec![SeccompRule::new(other)?]);
+    let family = |op, family: libc::c_int| is(0, op, family.unsigned_abs().into());
+    // The other bits of the type are flags.
+    let kind = |kind: libc::c_int| is(1, SeccompCmpOp::MaskedEq(0xf), kind.unsigned_abs().into());
+    // A family that no key of a profile means, such as `AF_VSOCK`, reaches past `net`.
+    let known = [libc::AF_UNIX, libc::AF_INET, libc::AF_INET6, libc::AF_NETLINK];
+    let unknown = known.map(|known| family(SeccompCmpOp::Ne, known)).into_iter();
+    let unknown = SeccompRule::new(unknown.collect::<Result<_, _>>()?)?;
+    // libc lists the interfaces with `NETLINK_ROUTE`.
+    let route = is(2, SeccompCmpOp::Ne, libc::NETLINK_ROUTE.unsigned_abs().into())?;
+    let netlink = vec![family(SeccompCmpOp::Eq, libc::AF_NETLINK)?, route];
+    // The kernel makes an `AF_PACKET` socket of this old form.
+    let packet = vec![family(SeccompCmpOp::Eq, libc::AF_INET)?, kind(SOCK_PACKET)?];
+    let mut sockets = vec![unknown.clone(), SeccompRule::new(netlink)?, SeccompRule::new(packet)?];
+    // `AF_SMC` is also a protocol of both IP families.
+    for ip in [libc::AF_INET, libc::AF_INET6] {
+        let smc = vec![family(SeccompCmpOp::Eq, ip)?, is(2, SeccompCmpOp::Eq, IPPROTO_SMC)?];
+        sockets.push(SeccompRule::new(smc)?);
+    }
+    let mut pairs = vec![unknown];
     // Before Landlock ABI 9 nothing else stops a connect to the socket of another shell. A stream
     // pair from `socketpair` and a descriptor that the shell passes on still work.
     if unix {
-        let af_unix = vec![is(0, SeccompCmpOp::Eq, u64::from(libc::AF_UNIX.unsigned_abs()))?];
-        denied.insert(libc::SYS_socket, vec![SeccompRule::new(af_unix)?]);
+        let af_unix = || family(SeccompCmpOp::Eq, libc::AF_UNIX);
+        sockets.push(SeccompRule::new(vec![af_unix()?])?);
         // A datagram pair can connect again, to `/dev/log` for one; a stream pair can not.
-        let dgram = vec![
-            is(0, SeccompCmpOp::Eq, u64::from(libc::AF_UNIX.unsigned_abs()))?,
-            is(1, SeccompCmpOp::MaskedEq(0xf), u64::from(libc::SOCK_DGRAM.unsigned_abs()))?,
-        ];
-        denied.insert(libc::SYS_socketpair, vec![SeccompRule::new(dgram)?]);
+        pairs.push(SeccompRule::new(vec![af_unix()?, kind(libc::SOCK_DGRAM)?])?);
     }
+    denied.insert(libc::SYS_socket, sockets);
+    denied.insert(libc::SYS_socketpair, pairs);
     let program = |calls, error: libc::c_int| {
         let fail = SeccompAction::Errno(error.unsigned_abs());
         BpfProgram::try_from(SeccompFilter::new(calls, SeccompAction::Allow, fail, arch)?)
@@ -377,10 +417,21 @@ pub(crate) fn log(allowed: bool, argv: &[Vec<u8>]) {
     drop(out.send_to(&line, socket));
 }
 
-/// True when `fd` is the log socket: a script must not hand it to a program.
+/// True in restricted mode when `fd` is no standard stream and no descriptor that the script opened:
+/// it can be the log socket, or one that a module of the user database keeps.
 pub(crate) fn holds(fd: RawFd) -> bool {
-    let socket = PROFILE.get().and_then(|profile| profile.log_socket.as_ref());
-    socket.is_some_and(|socket| socket.as_raw_fd() == fd)
+    fd > 2 && PROFILE.get().is_some() && !opened().contains(&fd)
+}
+
+/// The descriptors that the script opened. The caller puts them back after a command that has
+/// redirections.
+pub(crate) fn opened() -> MutexGuard<'static, Vec<RawFd>> {
+    OPENED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Keeps each descriptor that [`holds`] is true for from the program that runs next.
+pub(crate) fn seal() -> io::Result<()> {
+    if PROFILE.get().is_some() { sys::close_on_exec(opened().clone()) } else { Ok(()) }
 }
 
 /// True when restricted mode refuses the pipeline at `span` of `src`: no part of it starts.
@@ -775,12 +826,11 @@ fn fits(patterns: &[String], args: &[&[u8]]) -> bool {
 impl Rule {
     fn holds(&self, user: Option<&String>, groups: &[String]) -> bool {
         let is = |wanted: Option<bool>, found: bool| wanted.is_none_or(|wanted| wanted == found);
-        let set = |name| std::env::var_os(name).is_some();
         self.user.as_ref().is_none_or(|names| user.is_some_and(|user| names.contains(user)))
             && self.group.as_ref().is_none_or(|names| names.iter().any(|n| groups.contains(n)))
-            && is(self.ssh, set("SSH_CONNECTION"))
+            && is(self.ssh, sys::has_env(c"SSH_CONNECTION"))
             && is(self.tty, sys::is_tty(0))
-            && is(self.ssh_command, set("SSH_ORIGINAL_COMMAND"))
+            && is(self.ssh_command, sys::has_env(c"SSH_ORIGINAL_COMMAND"))
     }
 }
 

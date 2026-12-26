@@ -162,6 +162,7 @@ pub(crate) fn with_saved(
         targets: redirects.iter().filter_map(|r| target(r.redirect).ok()).collect(),
         saved: Vec::new(),
     };
+    let opened = policy::opened().clone();
     ENDING.store(special, Ordering::Relaxed);
     let performed =
         redirects.iter().try_for_each(|redirect| perform(sh, src, redirect, Some(&mut saver)));
@@ -171,6 +172,7 @@ pub(crate) fn with_saved(
     let result = if performed.is_err() { failed(special) } else { holding(sh, &saver, body) };
     sh.stdout_moved = moved;
     saver.restore();
+    *policy::opened() = opened;
     result
 }
 
@@ -299,7 +301,8 @@ pub(crate) fn target(redirect: &Redirect) -> Result<RawFd, ()> {
 
 /// Performs one redirection. With a `saver`, the descriptor is saved first, before an open can
 /// take its number.
-/// A saved copy is not a descriptor that the script can name, as a target or as a source.
+/// A saved copy is not a descriptor that the script can name, as a target or as a source. In
+/// restricted mode the script can name only what it opened, and take a number that is free.
 fn perform(
     sh: &mut Shell,
     src: &str,
@@ -309,7 +312,12 @@ fn perform(
     let redirect = expanded.redirect;
     let offset = redirect.span.start;
     let fd = match target(redirect) {
-        Ok(fd) if !held(sh, fd, saver.as_deref()) => fd,
+        Ok(fd)
+            if !(held(sh, fd, saver.as_deref())
+                || policy::holds(fd) && sys::file_id(fd).is_some()) =>
+        {
+            fd
+        }
         _ => {
             report(src, offset, format_args!("bad fd number"));
             return Err(Failure);
@@ -320,6 +328,7 @@ fn perform(
         // The number is now the script's, also after the command of a process substitution.
         sh.process_fds.iter_mut().filter(|held| **held == fd).for_each(|held| *held = -1);
     }
+    let mut closed = false;
     match &redirect.kind {
         RedirectKind::HereDoc(_) | RedirectKind::HereString(_) => {
             save(saver, src, offset, fd)?;
@@ -339,7 +348,9 @@ fn perform(
                     let mut saver = saver;
                     save(saver.as_deref_mut(), src, offset, fd)?;
                     if let DupSource::Fd(from) = from
-                        && (held(sh, from, saver.as_deref()) || exec::is_trace(from))
+                        && (held(sh, from, saver.as_deref())
+                            || policy::holds(from)
+                            || exec::is_trace(from))
                     {
                         report(src, offset, format_args!("{shown}: bad fd number"));
                         return Err(Failure);
@@ -357,6 +368,7 @@ fn perform(
                     match from {
                         DupSource::Fd(from) => sys::dup_to(from, fd),
                         DupSource::Close => {
+                            closed = true;
                             sys::close(fd);
                             Ok(())
                         }
@@ -383,17 +395,22 @@ fn perform(
             };
             place(src, offset, &shown, result)
         }
-    }
+    }?;
+    let mut opened = policy::opened();
+    opened.retain(|&other| other != fd);
+    opened.extend((!closed).then_some(fd));
+    Ok(())
 }
 
 /// True when `fd` is a saved copy, of this command (`copies`) or of a command around it, a pipe of
-/// the prompt or of a helper, or a descriptor of the IPC socket.
+/// the prompt or of a helper, a descriptor of the IPC socket, the terminal or the pipe of the editor.
 fn held(sh: &Shell, fd: RawFd, copies: Option<&Saver>) -> bool {
     sh.saved_fds.contains(&fd)
         || sh.prompt.holds(fd)
         || sh.helpers.holds(fd)
         || sh.ipc.holds(fd)
-        || policy::holds(fd)
+        || sh.terminal.as_ref().is_some_and(|terminal| terminal.fd.as_raw_fd() == fd)
+        || psh_editor::holds_fd(fd)
         || copies.is_some_and(|copies| copies.holds(fd))
 }
 

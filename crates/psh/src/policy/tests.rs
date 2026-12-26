@@ -1,4 +1,5 @@
 use super::*;
+use std::os::fd::AsRawFd as _;
 use std::os::unix::fs::PermissionsExt as _;
 
 // A file that root owns can not be made by a test.
@@ -32,16 +33,17 @@ fn required_needs_a_kernel_that_limits_truncate() {
 
 /// What the kernel does for `call` with `args`: the lowest value of the filter programs. Runs the
 /// instructions that those use.
-fn action(call: libc::c_long, args: [u64; 2]) -> u32 {
+fn action<const N: usize>(call: libc::c_long, args: [u64; N]) -> u32 {
     action_with(true, call, args)
 }
 
 /// `action` for the filter with or without the `unix` rule.
-fn action_with(unix: bool, call: libc::c_long, args: [u64; 2]) -> u32 {
+fn action_with<const N: usize>(unix: bool, call: libc::c_long, args: [u64; N]) -> u32 {
     let arch: u32 = if cfg!(target_arch = "x86_64") { 0xc000_003e } else { 0xc000_00b7 };
     let head = [u32::try_from(call).expect("a call number").to_le_bytes(), arch.to_le_bytes()];
-    // The number, the architecture, the instruction pointer and the arguments.
-    let data = [head.concat(), vec![0; 8], args.map(u64::to_le_bytes).concat()].concat();
+    // The number, the architecture, the instruction pointer and the arguments, with 0 for the others.
+    let args = args.map(u64::to_le_bytes).concat();
+    let data = [head.concat(), vec![0; 8], args, vec![0; 48]].concat();
     let run = |program: &BpfProgram| {
         let (mut next, mut value) = (0, 0);
         loop {
@@ -96,6 +98,36 @@ fn the_filter_reads_the_numbers_and_the_arguments() {
     ];
     for (call, args, want) in rows {
         assert_eq!(action(call, args), want, "call {call} {args:x?}");
+    }
+}
+
+// The kernel reads 32 bits of the family and the protocol, and the type without its flags.
+#[test]
+fn the_filter_knows_the_socket_families() {
+    const RUN: u32 = 0x7fff_0000;
+    const EPERM: u32 = 0x0005_0001;
+    let rows = [
+        (libc::SYS_socket, [2, 0x8_0001, 6], RUN),
+        (libc::SYS_socket, [0x1_0000_0002, 1, 0], RUN),
+        // `NETLINK_ROUTE`, `NETLINK_SOCK_DIAG` and `NETLINK_KOBJECT_UEVENT`.
+        (libc::SYS_socket, [16, 0x8_0003, 0], RUN),
+        (libc::SYS_socket, [16, 0x8_0003, 4], EPERM),
+        (libc::SYS_socket, [16, 2, 0x1_0000_000f], EPERM),
+        // `AF_PACKET` and `AF_VSOCK`.
+        (libc::SYS_socket, [17, 3, 0], EPERM),
+        (libc::SYS_socket, [0x1_0000_0028, 1, 0], EPERM),
+        // `SOCK_PACKET` with `SOCK_CLOEXEC`.
+        (libc::SYS_socket, [2, 0x8_000a, 0], EPERM),
+        // SCTP, MPTCP and SMC, which is `AF_SMC` as a protocol of both IP families.
+        (libc::SYS_socket, [2, 1, 132], RUN),
+        (libc::SYS_socket, [10, 1, 262], RUN),
+        (libc::SYS_socket, [2, 1, 256], EPERM),
+        (libc::SYS_socket, [10, 0x8_0001, 0x1_0000_0100], EPERM),
+        (libc::SYS_socketpair, [1, 1, 0], RUN),
+        (libc::SYS_socketpair, [30, 1, 0], EPERM), // `AF_TIPC`.
+    ];
+    for (call, args, want) in rows {
+        assert_eq!(action_with(false, call, args), want, "call {call} {args:x?}");
     }
 }
 

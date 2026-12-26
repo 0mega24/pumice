@@ -10,7 +10,7 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::io;
 use std::ops::Range;
-use std::os::fd::{AsFd, BorrowedFd};
+use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::time::{Duration, Instant};
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
@@ -22,7 +22,9 @@ pub use keymap::Action;
 use keymap::{apply, lookup, vertical, word_end};
 use menu::Menu;
 pub use menu::{push_fit, text_width};
-pub use screen::{RESET, Style, Theme, drain, is_sgr, poke, size, size_of, wake, wake_fd};
+pub use screen::{
+    RESET, Style, Theme, drain, holds as holds_fd, is_sgr, poke, size, size_of, wake, wake_fd,
+};
 use screen::{Screen, watch_resize};
 use vi::Vi;
 
@@ -45,6 +47,13 @@ pub trait Host {
     fn prompt(&self) -> &Prompt;
 
     fn theme(&self) -> Theme;
+
+    /// Moves a descriptor of the editor to a number that commands do not use. It stays close-on-exec.
+    ///
+    /// # Errors
+    ///
+    /// No number is free.
+    fn high(&self, fd: OwnedFd) -> io::Result<OwnedFd>;
 
     /// The descriptors that the wait for a key also polls.
     fn sources(&self) -> Vec<BorrowedFd<'_>>;
@@ -218,7 +227,7 @@ impl Editor {
         keymap: Keymap,
         host: &mut dyn Host,
     ) -> io::Result<Input> {
-        watch_resize()?;
+        watch_resize(host)?;
         // `dumb` is a terminal that has no escape sequences.
         let styled = std::env::var_os("TERM").is_some_and(|term| term != "dumb");
         if self.kitty.is_none() {
