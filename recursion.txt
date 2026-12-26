@@ -1,0 +1,1172 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$ psh s; echo status $?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$ psh s; echo status $?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$ psh s; echo status $?
+psh: line 1: f: recursion too deep
+clean up
+status 1
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$ psh s; echo status $?
+psh: line 1: f: recursion too deep
+clean up
+status 1
+$
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$ psh s; echo status $?
+psh: line 1: f: recursion too deep
+clean up
+status 1
+$ FUNCNEST=50
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$ psh s; echo status $?
+psh: line 1: f: recursion too deep
+clean up
+status 1
+$ FUNCNEST=50
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$ psh s; echo status $?
+psh: line 1: f: recursion too deep
+clean up
+status 1
+$ FUNCNEST=50
+$
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$ psh s; echo status $?
+psh: line 1: f: recursion too deep
+clean up
+status 1
+$ FUNCNEST=50
+$
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$ psh s; echo status $?
+psh: line 1: f: recursion too deep
+clean up
+status 1
+$ FUNCNEST=50
+$ n() { [ $1 = 1 ] || n $(($1 - 1)); }
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$ psh s; echo status $?
+psh: line 1: f: recursion too deep
+clean up
+status 1
+$ FUNCNEST=50
+$ n() { [ $1 = 1 ] || n $(($1 - 1)); }
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$ psh s; echo status $?
+psh: line 1: f: recursion too deep
+clean up
+status 1
+$ FUNCNEST=50
+$ n() { [ $1 = 1 ] || n $(($1 - 1)); }
+$
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$ psh s; echo status $?
+psh: line 1: f: recursion too deep
+clean up
+status 1
+$ FUNCNEST=50
+$ n() { [ $1 = 1 ] || n $(($1 - 1)); }
+$
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$ psh s; echo status $?
+psh: line 1: f: recursion too deep
+clean up
+status 1
+$ FUNCNEST=50
+$ n() { [ $1 = 1 ] || n $(($1 - 1)); }
+$ n 50; echo 50 levels, status $?
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$ psh s; echo status $?
+psh: line 1: f: recursion too deep
+clean up
+status 1
+$ FUNCNEST=50
+$ n() { [ $1 = 1 ] || n $(($1 - 1)); }
+$ n 50; echo 50 levels, status $?
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$ psh s; echo status $?
+psh: line 1: f: recursion too deep
+clean up
+status 1
+$ FUNCNEST=50
+$ n() { [ $1 = 1 ] || n $(($1 - 1)); }
+$ n 50; echo 50 levels, status $?
+50 levels, status 0
+$
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$ psh s; echo status $?
+psh: line 1: f: recursion too deep
+clean up
+status 1
+$ FUNCNEST=50
+$ n() { [ $1 = 1 ] || n $(($1 - 1)); }
+$ n 50; echo 50 levels, status $?
+50 levels, status 0
+$
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$ psh s; echo status $?
+psh: line 1: f: recursion too deep
+clean up
+status 1
+$ FUNCNEST=50
+$ n() { [ $1 = 1 ] || n $(($1 - 1)); }
+$ n 50; echo 50 levels, status $?
+50 levels, status 0
+$ n 51
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$ psh s; echo status $?
+psh: line 1: f: recursion too deep
+clean up
+status 1
+$ FUNCNEST=50
+$ n() { [ $1 = 1 ] || n $(($1 - 1)); }
+$ n 50; echo 50 levels, status $?
+50 levels, status 0
+$ n 51
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$ psh s; echo status $?
+psh: line 1: f: recursion too deep
+clean up
+status 1
+$ FUNCNEST=50
+$ n() { [ $1 = 1 ] || n $(($1 - 1)); }
+$ n 50; echo 50 levels, status $?
+50 levels, status 0
+$ n 51
+psh: line 5: n: recursion too deep (FUNCNEST=50)
+$
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh --pure
+$ f() { f; }
+$ f; echo not reached
+psh: line 1: f: recursion too deep
+$ echo still here, status $?
+still here, status 1
+$ echo 'trap "echo clean up" EXIT; f() { eval f; }; f; echo no' >s
+$ psh s; echo status $?
+psh: line 1: f: recursion too deep
+clean up
+status 1
+$ FUNCNEST=50
+$ n() { [ $1 = 1 ] || n $(($1 - 1)); }
+$ n 50; echo 50 levels, status $?
+50 levels, status 0
+$ n 51
+psh: line 5: n: recursion too deep (FUNCNEST=50)
+$
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
