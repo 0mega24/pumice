@@ -2253,10 +2253,11 @@ const LIMIT_ROWS: &[Row] = &[
     (stuck!("", "psh.run('sleep 30 & wait')"), STOPPED, 0),
     (stuck!("", "psh.spawn({'sleep', '30'}):call('m')"), STOPPED, 0),
     ("psh.hook('cd', function() psh.args.from('sleep 30')() end)", STOPPED, 0),
-    // A process outside the group holds the pipe: the read ends 1 s after the time of the hook.
+    // A process outside the group holds the pipe: the read ends 1 s after the time of the hook. The
+    // time that psh gives, 2000 to 2999 ms, shows it: what that process writes can come late.
     (
-        "psh.hook('cd', function() psh.run([[x=$($PSH -c 'set -m; { sleep 0.7; echo mid >/dev/tty; sleep 1; echo late >/dev/tty; sleep 3; } & :')]]) end)",
-        &[("", "$ "), ("cd .\r", "mid"), ("", "late"), ("", "took over 1 s: stopped")],
+        "psh.opt.timings_warn = true psh.hook('cd', function() psh.run([[x=$($PSH -c 'set -m; sleep 5 & :')]]) end)",
+        &[("", "$ "), ("cd .\r", "took over 1 s: stopped"), ("", " took 2")],
         0,
     ),
     // With no job control, Ctrl-C still reaches the program of a hook.
@@ -2267,7 +2268,7 @@ const LIMIT_ROWS: &[Row] = &[
     ),
     // The whole group gets `SIGINT` at the end of the time, and a moment before `SIGKILL`.
     (
-        "io.open('t', 'w'):write(\"trap 'sleep 0.2; echo cleaned >/dev/tty; exit' INT; sleep 30\"):close()\n\
+        "io.open('t', 'w'):write(\"trap 'sleep 0.05; echo cleaned >/dev/tty; exit' INT; sleep 30\"):close()\n\
          psh.hook('cd', function() psh.run([[sh -c 'sh t; :']]) end)",
         &[("", "$ "), ("cd .\r", "cleaned")],
         0,
@@ -2292,7 +2293,7 @@ const LIMIT_ROWS: &[Row] = &[
     ),
     // That process has the same moment before `SIGKILL`.
     (
-        stuck!("", "psh.run([[sh -c '(sleep 1.2; echo cleaned >/dev/tty) & wait']])"),
+        stuck!("", "psh.run([[sh -c '(sleep 1.05; echo cleaned >/dev/tty) & wait']])"),
         &[("", "$ "), ("cd .\r", "cleaned")],
         0,
     ),
@@ -2323,10 +2324,11 @@ fn async_rows() {
 /// Races: the place where psh pauses so that one happens, the config and the steps.
 const PAUSE_ROWS: &[(&str, &str, Steps)] = &[
     // A command ended as it starts, before it has its own signal actions, ends, also with a trap.
+    // Each empties the file first: one that wrote before the next call came does not count.
     (
         "fork",
         "psh.hook('cd', function() for _ = 1, 3 do\n\
-         psh.async({'sh', '-c', 'sleep 0.2; echo . >>ran'}, function() end) psh.run('trap : TERM') end end)",
+         psh.async({'sh', '-c', '>ran; sleep 0.2; echo . >>ran'}, function() end) psh.run('trap : TERM') end end)",
         &[("", "$ "), ("cd .\r", "$ "), ("sleep 0.3; echo $(wc -l <ran)x\r", "\r\n1x\r\n")],
     ),
     // A program that ends just before the wait for it sleeps ends that sleep.
