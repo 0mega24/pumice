@@ -3,10 +3,5 @@
 /result-*
 /.direnv
 /dist
-# The docs site: npm packages, Astro's cache and output, and the pages sync.mjs copies from docs/book.
-/site/node_modules/
-/site/.astro/
-/site/dist/
-/site/src/content/docs/
 # Briefs are working notes; only the template and the worker rules are tracked.
 /docs/briefs/[0-9]*.md

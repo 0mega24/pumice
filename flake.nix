@@ -92,8 +92,12 @@
             || (pkgs.lib.hasSuffix "/examples" path || pkgs.lib.hasInfix "/examples/" path)
             # A test loads the Lua sample of the README, so it stays valid.
             || (path == toString ./README.md)
-            # A test loads the Lua reference of the book.
-            || (pkgs.lib.hasSuffix "/docs" path || pkgs.lib.hasInfix "/docs/book" path)
+            # Tests load the Lua pages and compare the reference pages with the program.
+            || (
+              pkgs.lib.hasSuffix "/docs" path
+              || pkgs.lib.hasInfix "/docs/config" path
+              || pkgs.lib.hasInfix "/docs/reference" path
+            )
             || (pkgs.lib.hasSuffix ".lua" path);
           name = "source";
         };
@@ -228,7 +232,6 @@
                   ++ (with pkgs; [
                     hyperfine
                     nfpm
-                    nodejs
                   ]);
               }
             );
@@ -242,8 +245,6 @@
             psh-static-x86_64-full = static "x86_64-unknown-linux-musl" fullArgs.cargoExtraArgs;
             psh-static-aarch64 = static "aarch64-unknown-linux-musl" "--locked";
             psh-static-aarch64-full = static "aarch64-unknown-linux-musl" fullArgs.cargoExtraArgs;
-            # The docs site (Starlight): `make book` builds it to target/book, for a static web server.
-            docs = import ./site { inherit pkgs; };
           };
           checks = {
             inherit psh;

@@ -945,13 +945,13 @@ fn the_hint_is_for_an_interactive_start_with_no_files() {
     }
 }
 
-/// Each Lua block of the reference and of the plugin chapter in the book is a `config.lua` that starts with no
+/// Each Lua block of the pages on the Lua API and on plugins is a `config.lua` that starts with no
 /// error.
 #[test]
-fn the_book_lua_reference_stays_valid() {
+fn the_lua_pages_stay_valid() {
     let reference = [
-        include_str!("../../../docs/book/src/config/lua.md"),
-        include_str!("../../../docs/book/src/config/plugins.md"),
+        include_str!("../../../docs/config/lua.md"),
+        include_str!("../../../docs/config/plugins.md"),
     ]
     .concat();
     let dir = common::TempDir::new();

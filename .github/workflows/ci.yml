@@ -53,7 +53,7 @@ jobs:
           esac
           # Every lane runs, but for a pull request that does not need it. The docs-only paths are a
           # list: a path without a rule compiles and tests. The lint lane runs quick too.
-          lint=true tests=true mutants=true site=true psh=true
+          lint=true tests=true mutants=true psh=true
           if [[ -z "$base" || "$base" == 0000000000000000000000000000000000000000 ]]; then
             base=origin/main
           else
@@ -61,26 +61,25 @@ jobs:
             git fetch --quiet --no-tags --depth=1 origin "$base"
           fi
           if [[ "$EVENT" == pull_request ]]; then
-            lint=false tests=false mutants=false site=false psh=false
+            lint=false tests=false mutants=false psh=false
             # A renamed file counts at its old path too, and -z keeps odd names as they are.
             git diff -z --no-renames --name-only "$base" HEAD > "$RUNNER_TEMP/changed"
             while IFS= read -r -d '' file; do
               case "$file" in
                 # Or a broken lane merges green.
-                .github/workflows/*) lint=true tests=true mutants=true site=true psh=true ;;
+                .github/workflows/*) lint=true tests=true mutants=true psh=true ;;
                 # Each lane runs a target of it. The psh package does not.
-                Makefile) lint=true tests=true mutants=true site=true ;;
+                Makefile) lint=true tests=true mutants=true ;;
                 # Tests compare these with the program.
                 README.md) tests=true ;;
-                docs/book/src/*) tests=true site=true ;;
-                site/* | docs/assets/* | docs/demo/*.gif) site=true ;;
+                docs/config/* | docs/reference/*) tests=true ;;
                 docs/* | spec/* | .github/*.md | typos.toml | LICENSE-APACHE | LICENSE-MIT) ;;
                 AGENTS.md | CLAUDE.md | CONTRIBUTING.md | SECURITY.md) ;;
                 *) lint=true tests=true ;;
               esac
               # The test lanes build the same code as the package, but not its other files.
               case "$file" in
-                flake.nix | flake.lock) site=true psh=true ;;
+                flake.nix | flake.lock) psh=true ;;
                 nix/* | man/* | examples/* | Cargo.toml | Cargo.lock) psh=true ;;
                 crates/*/src/*.rs) mutants=true ;;
                 crates/*/build.rs) psh=true ;;
@@ -94,7 +93,6 @@ jobs:
           if $tests; then lane+=("test-core 1/2" "test-core 2/2" test-data); fi
           if $mutants; then lane+=(mutants); fi
           if $psh; then package+=(psh); fi
-          if $site; then package+=(docs); fi
           lanes="$(jq -cn '$ARGS.positional' --args "${lane[@]}")"
           packages="$(jq -cn '$ARGS.positional' --args "${package[@]}")"
           printf '%s\n' "lanes=$lanes" "packages=$packages" "base=$base" | tee -a "$GITHUB_OUTPUT"
@@ -193,7 +191,7 @@ jobs:
             ~/.cache/sccache
           key: ${{ steps.crates.outputs.cache-primary-key }}
 
-  # The Nix package builds: the shell and the docs site, whose build also checks its links. Linux only.
+  # The Nix package of the shell. Linux only.
   nix:
     needs: changes
     if: needs.changes.outputs.packages != '[]'
@@ -220,22 +218,18 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/nix-cache
-          key: nix-${{ matrix.package }}-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'Cargo.lock', '**/Cargo.toml', 'site/default.nix', 'site/package-lock.json') }}
+          key: nix-${{ matrix.package }}-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock', 'Cargo.lock', '**/Cargo.toml') }}
           restore-keys: nix-${{ matrix.package }}-${{ runner.os }}-
       - run: |
           if [[ -d ~/nix-cache ]]; then
             mkdir -p ~/.config/nix
             echo "extra-substituters = file://$HOME/nix-cache?trusted=true&priority=10" >> ~/.config/nix/nix.conf
           fi
-          case "$PACKAGE" in
-            docs) make book ;;
-            *)
-              # No lane enters the default dev shell, so an error in it would show only after the merge.
-              # The build at the same time locks the evaluation cache.
-              nix eval --no-update-lock-file --no-eval-cache --raw .#devShells.x86_64-linux.default.drvPath &
-              nix build --no-update-lock-file ".#$PACKAGE" -L
-              wait "$!" ;;
-          esac
+          # No lane enters the default dev shell, so an error in it would show only after the merge.
+          # The build at the same time locks the evaluation cache.
+          nix eval --no-update-lock-file --no-eval-cache --raw .#devShells.x86_64-linux.default.drvPath &
+          nix build --no-update-lock-file ".#$PACKAGE" -L
+          wait "$!"
       - if: github.ref == 'refs/heads/main' && steps.inputs.outputs.cache-hit != 'true'
         run: |
           rm -rf ~/nix-cache
