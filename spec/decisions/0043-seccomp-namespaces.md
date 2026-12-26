@@ -83,4 +83,4 @@ message. No part of the profile runs.
   private `/tmp`.
 - There is no PID namespace: `/proc` lists the processes of the system. From a user namespace, the shell and its programs can not
   trace a process outside it, or reach files through its `/proc` entry.
-- A descriptor that is open before the layers keeps working.
+- A descriptor that is open before the layers keeps working: the standard streams, because the shell closes each other one (0041).

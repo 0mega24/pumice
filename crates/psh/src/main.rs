@@ -552,7 +552,9 @@ fn open_trace(option: &str, value: Option<&OsString>) -> Result<(), u8> {
         let file = OpenOptions::new().append(true).create(true).mode(0o600).open(value);
         file.and_then(|file| redir::high(file.into()))
     } else {
-        let number = value.to_str().and_then(|text| text.parse().ok()).filter(|&fd| fd >= 0);
+        let number = value.to_str().and_then(|text| text.parse().ok());
+        // The caller of a restricted shell gives it only the standard streams.
+        let number = number.filter(|&fd| fd >= 0 && !policy::holds(fd));
         let Some(fd) = number else {
             return Err(refused(format_args!("{shown}: not a descriptor")));
         };

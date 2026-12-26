@@ -86,6 +86,18 @@ Programs:
   `fc` are refused, and so is `compgen -C`.
 - With `pipes = false` a pipeline of two or more commands is refused before any part starts.
 
+Descriptors: before the policy is read, the shell closes each descriptor above 2 (`close_range`, Linux 5.11 for its close-on-exec
+flag), in each way to start and with each layer off too. One that the launcher passes on purpose is closed too: the profile decides,
+not the launcher. The shell has no descriptor of its own yet, so there is no list of exceptions. A close that fails refuses the
+start. So a script can not be a `/dev/fd/N` of the launcher, and `--trace-fd` takes only a standard stream.
+
+A descriptor that appears later is judged by its origin. A module of the user database can keep one open, also when a script looks
+up `~user`. So a script names (`<&N`, `N<file`, `mapfile -u N`) only 0, 1, 2 and the numbers that its own redirections opened, and can
+take a number that is free. Each other number is `bad fd number`, and is close-on-exec before a program starts. A list of the
+descriptors that are open at some point would miss the later ones. The shell keeps its own (the log socket, the terminal, the pipe
+for signals) at 100 and above, so the numbers below are free. This limits names and inheritance only: with `/proc` in `paths.read`,
+a program sees the descriptors of the shell in `/proc/PID/fd` and can open some of them.
+
 Environment: after the selection, the shell and its process keep only the variables of `env.keep`, from the environment as the
 shell got it (`--clean-env` and `--env` change nothing), and then get the pairs of `env.set`. A protected name (0013) in `env.keep`
 is not kept: only `env.set` sets it. This environment is fixed: each program gets exactly it, whatever the shell assigns later, and

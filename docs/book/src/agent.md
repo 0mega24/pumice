@@ -75,7 +75,8 @@ the kind `restricted`.
 ![psh --agent --trace writes JSON lines, and |> reads them](img/features/agent-trace.gif)
 
 `--trace FILE` writes one JSON line for each command, as it ends. `--trace-fd N` writes to a descriptor that you
-passed, so a parent can read it from a pipe.
+passed, so a parent can read it from a pipe. With a [restricted profile](restricted.md), `N` is 0, 1 or 2: the shell closes
+each other descriptor, and `--trace FILE` is refused.
 
 ```console
 $ psh --agent --trace t.jsonl -c 'cd /usr; echo hi; false || true'

@@ -5,13 +5,13 @@ use std::ffi::{CString, OsStr, OsString};
 use std::fmt::Display;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read as _, Write as _};
-use std::os::fd::{AsRawFd as _, RawFd};
+use std::os::fd::RawFd;
 use std::os::unix::ffi::{OsStrExt, OsStringExt as _};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::os::unix::net::UnixDatagram;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock, PoisonError};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
 use landlock::{
@@ -34,6 +34,7 @@ use crate::Invocation;
 use crate::builtin::Builtin;
 use crate::field::{Field, Origin};
 use crate::pattern::Pattern;
+use crate::redir::high;
 use crate::shell::{Exec, Options, Shell, json_error, position};
 use crate::sys;
 
@@ -42,6 +43,9 @@ static PROFILE: OnceLock<Profile> = OnceLock::new();
 
 /// What `deny` refused in the command that runs. A global, because `report` has no shell.
 static DENIED: Mutex<Option<String>> = Mutex::new(None);
+
+/// The descriptors that redirections of the script opened. A global, as `PROFILE`.
+static OPENED: Mutex<Vec<RawFd>> = Mutex::new(Vec::new());
 
 /// The variables that name a file or code that the shell, or a program that it starts, loads or
 /// runs, and `IFS`. Also each name that starts with `LD_`.
@@ -219,6 +223,11 @@ pub(crate) fn enter(
     if !(inv.restricted || inv.profile.is_some() || named.is_some() || base == b"rpsh") {
         return Ok(None);
     }
+    // Landlock checks an open only. Now each descriptor is one of the launcher: the shell opens its
+    // own later. `close_on_exec` is what `seal` needs, so a kernel without it refuses the start.
+    sys::close_inherited().and_then(|()| sys::close_on_exec(Vec::new())).map_err(|err| {
+        refuse((0, 0), &format_args!("inherited descriptors stay open: {}", sys::error_text(&err)))
+    })?;
     let ssh = std::env::var_os("SSH_ORIGINAL_COMMAND").filter(|_| reads_stdin);
     if ssh.is_some() {
         options.interactive = inv.interactive == Some(true);
@@ -243,6 +252,7 @@ pub(crate) fn enter(
     profile.log = (location().2, format!("<86>psh: profile={name} user={user} allowed="));
     profile.log_socket = UnixDatagram::unbound()
         .and_then(|out| out.set_write_timeout(Some(Duration::from_secs(1))).map(|()| out))
+        .and_then(|out| high(out.into()).map(UnixDatagram::from))
         .map_err(|error| drop(writeln!(io::stderr(), "psh: restricted: no log socket: {error}")))
         .ok();
     // The mode is decided once, so nothing set the profile before.
@@ -377,10 +387,21 @@ pub(crate) fn log(allowed: bool, argv: &[Vec<u8>]) {
     drop(out.send_to(&line, socket));
 }
 
-/// True when `fd` is the log socket: a script must not hand it to a program.
+/// True in restricted mode when `fd` is no standard stream and no descriptor that the script opened:
+/// it can be the log socket, or one that a module of the user database keeps.
 pub(crate) fn holds(fd: RawFd) -> bool {
-    let socket = PROFILE.get().and_then(|profile| profile.log_socket.as_ref());
-    socket.is_some_and(|socket| socket.as_raw_fd() == fd)
+    fd > 2 && PROFILE.get().is_some() && !opened().contains(&fd)
+}
+
+/// The descriptors that the script opened. The caller puts them back after a command that has
+/// redirections.
+pub(crate) fn opened() -> MutexGuard<'static, Vec<RawFd>> {
+    OPENED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Keeps each descriptor that [`holds`] is true for from the program that runs next.
+pub(crate) fn seal() -> io::Result<()> {
+    if PROFILE.get().is_some() { sys::close_on_exec(opened().clone()) } else { Ok(()) }
 }
 
 /// True when restricted mode refuses the pipeline at `span` of `src`: no part of it starts.

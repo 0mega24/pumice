@@ -1490,7 +1490,10 @@ pub(crate) fn exec_external(src: &str, offset: usize, program: &Program) -> u8 {
     };
     // No process is left to write the lines of the commands that run now.
     while end_line(src, offset, None) {}
-    let err = sys::exec(path, &program.argv, &program.envp);
+    let err = match policy::seal() {
+        Ok(()) => sys::exec(path, &program.argv, &program.envp),
+        Err(err) => err,
+    };
     if sys::is_noexec(&err) {
         return run_as_script(src, offset, path, program);
     }

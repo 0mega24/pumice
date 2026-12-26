@@ -6,6 +6,7 @@ use std::ops::ControlFlow;
 use std::os::fd::{AsFd, AsRawFd};
 
 use super::{options, trap, write_out};
+use crate::redir::{copy_above, high};
 use crate::shell::{Exec, Flow, Job, Shell, Terminal, report, report_line};
 use crate::sys::{self, Change, Waited};
 
@@ -25,8 +26,8 @@ pub(crate) fn monitor(sh: &mut Shell) {
         return;
     }
     let tty = match sys::open_file(b"/dev/tty", sys::Open::Read) {
-        Ok(fd) => sys::dup_above(fd.as_raw_fd(), 10).ok(),
-        Err(_) => sys::is_tty(2).then(|| sys::dup_above(2, 10).ok()).flatten(),
+        Ok(fd) => high(fd).ok(),
+        Err(_) => sys::is_tty(2).then(|| copy_above(2, &[]).ok()).flatten(),
     };
     let found = tty.is_some();
     sh.terminal = tty.filter(|_| sh.pid == sys::pid()).and_then(|fd| {

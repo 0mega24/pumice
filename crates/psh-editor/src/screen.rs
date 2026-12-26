@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::io::{self, Write};
 use std::ops::Range;
-use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
+use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd, RawFd};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -13,6 +13,7 @@ use nix::fcntl::OFlag;
 use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction};
 use unicode_width::UnicodeWidthChar;
 
+use crate::Host;
 use crate::menu::Menu;
 
 /// The look of a part of what the shell shows: one for each kind of token of the line, one for the
@@ -124,10 +125,10 @@ pub fn wake() {
 }
 
 /// Sets up the pipe, and makes `SIGWINCH` wake the wait for a key, so that the editor draws again.
-pub(crate) fn watch_resize() -> io::Result<()> {
+pub(crate) fn watch_resize(host: &dyn Host) -> io::Result<()> {
     if WAKE.get().is_none() {
         let (read, write) = nix::unistd::pipe2(OFlag::O_CLOEXEC | OFlag::O_NONBLOCK)?;
-        drop(WAKE.set((read, write)));
+        drop(WAKE.set((host.high(read)?, host.high(write)?)));
     }
     // No SA_RESTART: a blocked read of a key must return.
     let action = SigAction::new(SigHandler::Handler(on_resize), SaFlags::empty(), SigSet::empty());
@@ -144,6 +145,12 @@ pub(crate) fn watch_resize() -> io::Result<()> {
 #[must_use]
 pub fn wake_fd() -> Option<BorrowedFd<'static>> {
     WAKE.get().map(|(read, _)| read.as_fd())
+}
+
+/// Is `fd` an end of the pipe?
+#[must_use]
+pub fn holds(fd: RawFd) -> bool {
+    WAKE.get().is_some_and(|(read, write)| [read, write].iter().any(|end| end.as_raw_fd() == fd))
 }
 
 /// Empties the pipe.
@@ -173,8 +180,6 @@ pub fn size() -> (usize, usize) {
 /// [`size`] of the terminal `terminal`.
 #[must_use]
 pub fn size_of(terminal: BorrowedFd<'_>) -> (usize, usize) {
-    use std::os::fd::AsRawFd;
-
     let mut size = nix::libc::winsize { ws_row: 0, ws_col: 0, ws_xpixel: 0, ws_ypixel: 0 };
     #[expect(unsafe_code, reason = "ioctl has no safe wrapper")]
     // SAFETY: TIOCGWINSZ writes one `winsize` through a valid pointer.

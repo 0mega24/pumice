@@ -100,6 +100,20 @@ For ssh, the shell takes `SSH_ORIGINAL_COMMAND`, parses it as plain words (no ex
 Each command goes to syslog (`authpriv.info`) with the profile, the user and the words, before it runs and whether it
 was allowed. The log is a record, not a layer: if `/dev/log` is missing, the command still runs.
 
+## What the shell takes from its launcher
+
+A restricted shell starts clean, whatever starts it and whatever the layers are:
+
+- **Descriptors:** only standard input, output and error. Each other descriptor is closed before the policy is read, also one
+  that the launcher passes on purpose (`3<file`, a make jobserver): the profile decides what the shell reaches. If they
+  cannot be closed (Linux before 5.11), the shell refuses to start. A script names only the standard streams and the
+  descriptors that its own redirections open: each other number is `bad fd number`, and a program does not inherit it. Use
+  numbers below 100: the shell keeps its own descriptors, such as the one for syslog, at 100 and above. With `/proc` in
+  `paths.read`, the programs of the profile see the descriptors of the shell in `/proc/PID/fd` and can open some of them.
+
+So a script is a file in `paths.read` or the text of `-c`. `psh --profile backup /dev/fd/3` and
+`psh --profile backup <(...)` do not run, and `--trace-fd` takes only a standard stream (0, 1 or 2).
+
 ## The kernel layers
 
 ![No network, a private /tmp, and Landlock refusing /etc/passwd](img/features/restricted-layers.gif)

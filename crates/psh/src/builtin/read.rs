@@ -143,6 +143,9 @@ pub(super) fn mapfile(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]
     if let Some(Value::Assoc(_)) = sh.vars.get(array).and_then(|var| var.value.as_ref()) {
         return fail(format_args!("{shown}: not an indexed array"));
     }
+    if let Some(fd) = fd.filter(|&fd| crate::policy::holds(fd)) {
+        return fail(format_args!("{fd}: bad fd number"));
+    }
     // A copy of `fd` above the descriptors of the user: the check that it is open.
     let copy = fd.map(|fd| sys::dup_above(fd, 10));
     let copy = match copy.transpose() {

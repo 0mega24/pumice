@@ -43,7 +43,8 @@ left out. What is not given here is refused.
   a background job, `/etc/passwd` for `~user`.
 - A here-document needs the temporary folder in `paths.write`: `/tmp`, or the `TMPDIR` that `env.keep` keeps. `env.set` does not
   move the folder of the shell.
-- A descriptor that is open before the call keeps working: Landlock checks only an open.
+- A descriptor that is open before the call keeps working: Landlock checks only an open. So the shell closes those of its launcher
+  first (0041), and only the standard streams are left.
 - No network right and no scope (ABI 4 and 6): `net` is a later layer (0013).
 
 ## Decision: levels

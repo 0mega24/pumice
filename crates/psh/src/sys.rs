@@ -69,6 +69,35 @@ pub(crate) fn keep_env(kept: impl Fn(&OsStr) -> bool) {
     }
 }
 
+/// Closes the descriptors from `first` to `last`, or changes them as `flags` says.
+fn close_range(first: RawFd, last: RawFd, flags: nix::libc::c_uint) -> io::Result<()> {
+    #[expect(unsafe_code, reason = "nix has no close_range(), and libc has none for musl")]
+    // SAFETY: the call takes numbers only. `close_inherited` says why no owner loses its descriptor.
+    let done = unsafe { nix::libc::syscall(nix::libc::SYS_close_range, first, last, flags) };
+    Ok(Errno::result(done).map(drop)?)
+}
+
+/// Closes each descriptor but the standard streams, before the shell opens one. Only the standard
+/// library can own one then: `/dev/urandom`, where `getrandom` is refused. It read its keys from it
+/// already, and reads it again only for a new thread.
+pub(crate) fn close_inherited() -> io::Result<()> {
+    close_range(3, RawFd::MAX, 0)
+}
+
+/// Marks each descriptor above 2 that is not in `kept` close-on-exec.
+pub(crate) fn close_on_exec(mut kept: Vec<RawFd>) -> io::Result<()> {
+    const CLOSE_RANGE_CLOEXEC: nix::libc::c_uint = 4;
+    kept.sort_unstable();
+    let mut first = 3;
+    for fd in kept {
+        if first < fd {
+            close_range(first, fd - 1, CLOSE_RANGE_CLOEXEC)?;
+        }
+        first = first.max(fd + 1);
+    }
+    close_range(first, RawFd::MAX, CLOSE_RANGE_CLOEXEC)
+}
+
 /// The real and the effective user ID of the shell.
 pub(crate) fn user_ids() -> [u32; 2] {
     [nix::unistd::getuid().as_raw(), nix::unistd::geteuid().as_raw()]

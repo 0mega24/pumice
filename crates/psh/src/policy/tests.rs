@@ -1,4 +1,5 @@
 use super::*;
+use std::os::fd::AsRawFd as _;
 use std::os::unix::fs::PermissionsExt as _;
 
 // A file that root owns can not be made by a test.
