@@ -228,7 +228,7 @@ pub(crate) fn enter(
     sys::close_inherited().and_then(|()| sys::close_on_exec(Vec::new())).map_err(|err| {
         refuse((0, 0), &format_args!("inherited descriptors stay open: {}", sys::error_text(&err)))
     })?;
-    let ssh = std::env::var_os("SSH_ORIGINAL_COMMAND").filter(|_| reads_stdin);
+    let ssh = if reads_stdin { std::env::var_os("SSH_ORIGINAL_COMMAND") } else { None };
     if ssh.is_some() {
         options.interactive = inv.interactive == Some(true);
     }
@@ -796,12 +796,11 @@ fn fits(patterns: &[String], args: &[&[u8]]) -> bool {
 impl Rule {
     fn holds(&self, user: Option<&String>, groups: &[String]) -> bool {
         let is = |wanted: Option<bool>, found: bool| wanted.is_none_or(|wanted| wanted == found);
-        let set = |name| std::env::var_os(name).is_some();
         self.user.as_ref().is_none_or(|names| user.is_some_and(|user| names.contains(user)))
             && self.group.as_ref().is_none_or(|names| names.iter().any(|n| groups.contains(n)))
-            && is(self.ssh, set("SSH_CONNECTION"))
+            && is(self.ssh, sys::has_env(c"SSH_CONNECTION"))
             && is(self.tty, sys::is_tty(0))
-            && is(self.ssh_command, set("SSH_ORIGINAL_COMMAND"))
+            && is(self.ssh_command, sys::has_env(c"SSH_ORIGINAL_COMMAND"))
     }
 }
 

@@ -110,9 +110,17 @@ A restricted shell starts clean, whatever starts it and whatever the layers are:
   descriptors that its own redirections open: each other number is `bad fd number`, and a program does not inherit it. Use
   numbers below 100: the shell keeps its own descriptors, such as the one for syslog, at 100 and above. With `/proc` in
   `paths.read`, the programs of the profile see the descriptors of the shell in `/proc/PID/fd` and can open some of them.
+- **Environment:** only the variables that `env.keep` names, then those of `env.set`. Nothing else is left in
+  the memory of the shell, which `/proc/PID/environ` shows a part of.
 
 So a script is a file in `paths.read` or the text of `-c`. `psh --profile backup /dev/fd/3` and
 `psh --profile backup <(...)` do not run, and `--trace-fd` takes only a standard stream (0, 1 or 2).
+
+> [!WARNING]
+> `LD_PRELOAD` and `LD_LIBRARY_PATH` of the launcher load code into `psh` before its first line, so no profile can stop
+> them. Who can set them: the program that starts the shell, and for ssh a user whose server allows it
+> (`PermitUserEnvironment`, or an `AcceptEnv` that matches them; both are off by default). Where the launcher is not trusted,
+> use the static binary: it has no dynamic linker. The programs of a profile never get these variables from the launcher.
 
 ## The kernel layers
 

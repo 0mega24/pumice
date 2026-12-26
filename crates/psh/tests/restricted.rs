@@ -851,3 +851,89 @@ fn descriptors_that_stay_open_refuse_the_start() {
         assert!(stderr(&out).contains("inherited descriptors stay open"), "{}", stderr(&out));
     }
 }
+
+/// Entries that `Command` can not send: a name that starts with `=`, and text with no `=`.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn inherited_environment() {
+    let dir = folder(INHERIT);
+    let c = |text: &str| std::ffi::CString::new(text).expect("no NUL");
+    let root = format!("PSH_TEST_POLICY_ROOT={}", dir.0.display());
+    let path = format!("PATH={}", std::env::var("PATH").expect("PATH"));
+    let odd = ["KEPT=one", "HIDDEN=no", "=odd=no", "=no", "no", "", "KEPT", &root, &path].map(c);
+    let run = |args: &[&str]| {
+        let args: Vec<_> = std::iter::once(&"psh").chain(args).map(|arg| c(arg)).collect();
+        let (file, odd) = (c(PSH), odd.clone());
+        let mut command = Command::new(PSH);
+        command.current_dir(&dir.0);
+        #[expect(unsafe_code, reason = "only execve() sends such an environment")]
+        // SAFETY: execve is async-signal-safe, and its arguments are made before the fork.
+        unsafe {
+            command
+                .pre_exec(move || Err(nix::unistd::execve(&file, &args, &odd).unwrap_err().into()));
+        }
+        let out = common::run_with(&mut command);
+        assert!(out.status.success(), "{}", stderr(&out));
+        // The order of a shell that is not restricted is not fixed.
+        let text = stdout(&out).replace('\0', "");
+        let mut lines: Vec<_> = text.lines().map(str::to_owned).collect();
+        lines.sort();
+        lines
+    };
+    // The kernel shows the memory of the first environment in `/proc`, as NUL bytes when it is gone.
+    let shown = "env; cat /proc/$$/environ";
+    assert_eq!(run(&["--profile", "p", "-c", shown]), ["KEPT=one", &path, "SET=two"]);
+    assert_eq!(run(&["--clean-env", "--env", "KEPT", "-c", shown]), ["KEPT=one", &path]);
+    let got = run(&["-c", "env"]);
+    let passes = |entry: &str| got.iter().any(|line| line == entry);
+    assert!(passes("KEPT=one") && passes("HIDDEN=no"), "a plain shell: {got:?}");
+}
+
+/// No value that is dropped is left in the memory of the shell, also not in a block that is free.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn dropped_values_leave_the_memory() {
+    use std::io::{BufRead as _, Write as _};
+    use std::os::unix::fs::FileExt as _;
+    // A free block loses its first bytes only, so the mark fills the value.
+    let copies = |start: &str, args: &[&str]| {
+        let dir = folder(INHERIT);
+        let mut command = Command::new(PSH);
+        command.arg0(start).args(args).args(["-c", "cat; :"]).env("KEPT", "keptkept");
+        for name in ["SSH_CONNECTION", "SSH_ORIGINAL_COMMAND"] {
+            command.env(name, "dropdrop".repeat(250));
+        }
+        for i in 0..4 {
+            command.env(format!("HIDDEN{i}"), "dropdrop".repeat(5 << (3 * i)));
+        }
+        command.current_dir(&dir.0).env("PSH_TEST_POLICY_ROOT", &dir.0);
+        let pipe = std::process::Stdio::piped;
+        let mut shell = command.stdin(pipe()).stdout(pipe()).spawn().expect("start psh");
+        let mut input = shell.stdin.take().expect("the input");
+        input.write_all(b"up\n").expect("write to cat");
+        let mut up = String::new();
+        let mut output = std::io::BufReader::new(shell.stdout.take().expect("the output"));
+        output.read_line(&mut up).expect("read from cat");
+        assert_eq!(up, "up\n", "{start} {args:?}");
+        let open = |name| std::fs::File::open(format!("/proc/{}/{name}", shell.id()));
+        let memory = open("mem").expect("open the memory");
+        let maps = std::io::read_to_string(open("maps").expect("open the map")).expect("the map");
+        let mut found = [0, 0];
+        for line in maps.lines().filter(|l| l.contains(" rw") && !l.contains(".so")) {
+            let range = line.split([' ', '-']).take(2);
+            let range: Vec<_> = range.map(|n| u64::from_str_radix(n, 16).expect("hex")).collect();
+            let mut bytes = vec![0; usize::try_from(range[1] - range[0]).expect("a size")];
+            memory.read_exact_at(&mut bytes, range[0]).expect("read the memory");
+            for (count, mark) in found.iter_mut().zip([b"keptkept", b"dropdrop"]) {
+                *count += bytes.windows(mark.len()).filter(|part| part == mark).count();
+            }
+        }
+        drop(input);
+        assert!(shell.wait().expect("the end of psh").success());
+        found.map(|count| count > 0)
+    };
+    assert_eq!(copies("rpsh", &[]), [true, false], "by the rules");
+    assert_eq!(copies("psh", &["--profile", "p"]), [true, false], "by name");
+    assert_eq!(copies("psh", &["--clean-env", "--env", "KEPT"]), [true, false], "--clean-env");
+    assert_eq!(copies("psh", &[]), [true, true], "a plain shell");
+}

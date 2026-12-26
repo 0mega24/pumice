@@ -99,7 +99,9 @@ for signals) at 100 and above, so the numbers below are free. This limits names 
 a program sees the descriptors of the shell in `/proc/PID/fd` and can open some of them.
 
 Environment: after the selection, the shell and its process keep only the variables of `env.keep`, from the environment as the
-shell got it (`--clean-env` and `--env` change nothing), and then get the pairs of `env.set`. A protected name (0013) in `env.keep`
+shell got it (`--clean-env` and `--env` change nothing), and then get the pairs of `env.set`. The environment is made again from
+these, so an entry with no `=` or with a name that starts with `=` is not left. The memory that `/proc/PID/environ` shows is cleared,
+and no other value is copied into the shell (`SSH_ORIGINAL_COMMAND` only when it is the command). A protected name (0013) in `env.keep`
 is not kept: only `env.set` sets it. This environment is fixed: each program gets exactly it, whatever the shell assigns later, and
 restricted mode refuses an assignment before a program or `command`, `export`, `declare -x` (also `typeset` and `local`) and
 `allexport` (`-a` of the command line stays off).
