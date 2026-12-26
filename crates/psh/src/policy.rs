@@ -238,11 +238,18 @@ pub(crate) fn enter(
     if ssh.is_some() {
         options.interactive = inv.interactive == Some(true);
     }
+    // What the shell does in place of a script, with the rights of the user.
+    let acts = [
+        ("--ctl", inv.ctl.is_some()),
+        ("--init-config", inv.init_config),
+        ("--update-completions", inv.update_completions),
+    ];
+    let act = acts.into_iter().find(|&(_, given)| given);
     let usable = select(inv.profile.or(named)).and_then(|profile| {
         if inv.traces.iter().any(|&(option, _)| option == "--trace") {
             Err("--trace is not allowed".to_owned())
-        } else if inv.ctl.is_some() {
-            Err("--ctl is not allowed".to_owned())
+        } else if let Some((option, _)) = act {
+            Err(format!("{option} is not allowed"))
         // With no command and no script, the shell reads commands from standard input.
         } else if profile.interactive || !(options.interactive || reads_stdin && ssh.is_none()) {
             Ok(profile)

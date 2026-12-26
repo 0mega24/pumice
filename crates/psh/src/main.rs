@@ -171,18 +171,6 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
         Ok(inv) => inv,
         Err(status) => return status,
     };
-    if inv.init_config {
-        return init_config();
-    }
-    if inv.update_completions {
-        return match completions::update() {
-            Ok(line) => say(format_args!("{line}")),
-            Err(why) => {
-                drop(writeln!(io::stderr(), "psh: --update-completions: {why}"));
-                1
-            }
-        };
-    }
     // With no `-i`, a shell that reads commands from a terminal and writes errors to a terminal
     // is interactive (XCU 3 `sh`).
     let reads_stdin = !inv.command && (inv.stdin || inv.operands.is_empty());
@@ -212,6 +200,7 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     sh.options.interactive = inv
         .interactive
         .unwrap_or_else(|| reads_stdin && !inv.repl && sys::is_tty(0) && sys::is_tty(2));
+    // Nothing before this line opens a file or starts a program: only here is the mode decided.
     // Before `--clean-env` drops variables that the rules of a profile read.
     let ssh = match policy::enter(shell_name, &inv, &mut sh.options, reads_stdin) {
         Ok(ssh) => ssh,
@@ -219,6 +208,18 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     };
     if let Some(words) = inv.ctl {
         return ipc::ctl(words);
+    }
+    if inv.init_config {
+        return init_config();
+    }
+    if inv.update_completions {
+        return match completions::update() {
+            Ok(line) => say(format_args!("{line}")),
+            Err(why) => {
+                drop(writeln!(io::stderr(), "psh: --update-completions: {why}"));
+                1
+            }
+        };
     }
     sys::set_interactive_shell(sh.options.interactive);
     for &(option, value) in &inv.traces {

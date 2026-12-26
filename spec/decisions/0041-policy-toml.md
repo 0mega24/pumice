@@ -34,7 +34,8 @@ numbers (`0x`, digits that are not ASCII), which the parser keeps as text. No ke
 
 - Restricted mode is on with `--restricted`, with `--profile NAME`, or when the base name of `argv[0]`, without the leading `-` of a
   login shell, is `rpsh` or starts with `rpsh-`.
-- It is decided once, from the command line, before a file of the user is read.
+- It is decided once, from the command line, before a file of the user is read. No operation of the shell runs before that:
+  `--ctl`, `--init-config` and `--update-completions` come after it, and restricted mode refuses them.
 - A policy `match` that turns on restricted mode for a plain `psh` is later work. It needs a record.
 - `set -o` lists `restricted` only in restricted mode, and `$-` has `r`. `set +r` and `set +o restricted` are errors of `set`, with
   status 1. No option starts restricted mode in a running shell.

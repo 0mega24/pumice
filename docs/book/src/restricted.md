@@ -69,6 +69,9 @@ Whatever the profile, these never run: functions, aliases, Lua, `exec`, `eval`, 
 substitution, and a change to `PATH`, `ENV`, `SHELL`, `BASH_ENV`, `LD_*` or `IFS`. `cd` works only inside `paths.read`.
 A refusal is one line, the command gets status 1, and the shell goes on with the next command.
 
+The options `--ctl`, `--init-config`, `--update-completions` and `--trace` act for the user outside the profile, so a
+restricted shell that gets one does not start.
+
 A profile that lists `cat` and `ls`, and reads one data folder, answers like this (the paths are shortened):
 
 ```console

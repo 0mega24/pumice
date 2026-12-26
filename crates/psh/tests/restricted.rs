@@ -602,7 +602,8 @@ fn the_log_descriptor_is_not_handed_to_a_program() {
 #[cfg(feature = "test-hooks")]
 const INHERIT: &str = "$ echo secret >file; echo ./tool >s; printf '#!%s\\nread x <&3 && echo \"read $x\"\\n\
     echo leak >&3\\necho leak >&200\\necho done\\n' \"$(command -v bash)\" >tool; chmod 755 tool; \
-    mkdir home; echo 'cat <&19' >new; chmod 755 new; \
+    mkdir home bin; printf '#!%s\\necho leak >&3\\necho leak >&200\\n' \"$(command -v bash)\" >bin/manpath; chmod 755 bin/manpath; \
+    echo 'cat <&19' >new; chmod 755 new; \
     echo \"profile.p={match={},interactive=true,pipes=true,layers={landlock='off',$OPEN},paths={read=['$PWD'],write=['$PWD/home']},\
     env={keep=['KEPT'],set={PATH='$PATH',SET='two'}},commands=[{path='$PWD/tool'},{path='$PWD/new'},{path='$(command -v env)'},\
     {path='$(command -v cat)',args=['*']}]}\" >restricted.toml";
@@ -615,8 +616,14 @@ fn run_inheriting(dir: &TempDir, start: &str, input: &[u8]) -> (std::process::Ou
     let port = listener.local_addr().expect("the address").port();
     let script = format!("exec 3<>file 200<>/dev/tcp/127.0.0.1/{port}; exec {start}");
     let mut command = Command::new("bash");
-    command.args(["-c", &script]).current_dir(&dir.0).env("PSH", PSH).env("HOME", &dir.0);
-    command.env_remove("SSH_ORIGINAL_COMMAND").env("PSH_TEST_POLICY_ROOT", &dir.0);
+    command
+        .args(["-c", &script])
+        .current_dir(&dir.0)
+        .env("PSH", PSH)
+        .env("PSH_TEST_POLICY_ROOT", &dir.0);
+    let path = format!("{}/bin:{}", dir.0.display(), std::env::var("PATH").expect("PATH"));
+    command.env("HOME", dir.0.join("home")).env("PATH", path).env_remove("XDG_CONFIG_HOME");
+    command.env_remove("SSH_ORIGINAL_COMMAND").env_remove("XDG_DATA_HOME").env_remove("MANPATH");
     let out = common::run_stdin(&mut command, input);
     let (mut socket, _) = listener.accept().expect("the connection of bash");
     let mut got = String::new();
@@ -817,6 +824,25 @@ fn a_prompt_keeps_low_numbers_free() {
         let sent = received(&log);
         let last = sent.last().is_some_and(|line| line.ends_with("allowed=yes argv=echo abc"));
         assert_eq!((last, sent.is_empty()), (name == "rpsh", name == "psh"), "{sent:?}");
+    }
+}
+
+/// The options that act without a script are decided after the mode, so they start no program and write
+/// no file. `cli.rs` has them for a shell that is not restricted.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn options_that_act_are_refused() {
+    for option in ["--update-completions", "--init-config"] {
+        for name in ["rpsh", "rpsh-p", "-rpsh"] {
+            let dir = folder(INHERIT);
+            let (out, socket) = run_inheriting(&dir, &format!("-a {name} $PSH {option}"), b"");
+            let file = std::fs::read_to_string(dir.0.join("file")).expect("read the file");
+            assert_eq!((file.as_str(), socket.as_str()), ("secret\n", ""), "{name} {option}");
+            let made = std::fs::read_dir(dir.0.join("home")).expect("the home folder").count();
+            assert_eq!(made, 0, "files of {name} {option}");
+            let want = format!("psh: restricted: {option} is not allowed\n");
+            assert_eq!((out.status.code(), stderr(&out)), (Some(1), want), "{name} {option}");
+        }
     }
 }
 
