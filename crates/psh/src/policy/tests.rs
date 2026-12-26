@@ -179,6 +179,31 @@ fn a_listed_path_follows_only_links_of_root_in_folders_of_root() {
     fs::remove_dir_all(&dir).expect("remove");
 }
 
+// The walk before the namespaces counts, but not for what a private `/tmp` hides.
+#[test]
+fn a_path_in_the_private_tmp_is_walked_again() {
+    let dir = std::env::temp_dir().join(format!("psh-settle-{}", std::process::id()));
+    fs::create_dir_all(dir.join("a/b")).expect("folders");
+    let walk = |path: &str| open_fixed(&dir.join(path), 0);
+    let ids = |path: &str| walk(path).expect("checked").ids;
+    // `..` and a part that does not exist.
+    for (path, same) in [("a/../a/b", "a/b"), ("a/b/../../..", ".."), ("a/none/x", "a")] {
+        assert_eq!(ids(path), ids(same), "{path}");
+    }
+    assert_eq!(open_fixed(Path::new("/../.."), 0).expect("checked").ids.len(), 1, "above the root");
+    let last = |path| ids(path).last().copied();
+    // The path is gone, so only the first walk has a file.
+    for (tmp, kept) in
+        [(None, true), (last("a"), false), (last("a/b"), false), (Some((0, 0)), true)]
+    {
+        let found = settle_listed(&[dir.join("gone")], vec![walk("a/b")], tmp).expect("settled");
+        assert_eq!(found[0].file.is_some(), kept, "{tmp:?}");
+    }
+    let again = settle_listed(&[dir.join("a")], vec![Err(String::new())], None);
+    assert!(again.is_ok_and(|found| found[0].file.is_some()), "an error is looked at again");
+    fs::remove_dir_all(&dir).expect("remove");
+}
+
 // The rule is built from the file that was checked: a rename and a new link change nothing.
 #[test]
 fn the_checked_folder_stays_the_one_that_the_rule_opens() {
@@ -186,7 +211,7 @@ fn the_checked_folder_stays_the_one_that_the_rule_opens() {
     fs::create_dir_all(dir.join("plain")).expect("folders");
     fs::create_dir_all(dir.join("secret")).expect("folders");
     let me = fs::metadata(&dir).expect("metadata").uid();
-    let file = open_fixed(&dir.join("plain"), me).expect("checked").expect("exists");
+    let file = open_fixed(&dir.join("plain"), me).expect("checked").file.expect("exists");
     fs::rename(dir.join("plain"), dir.join("moved")).expect("rename");
     std::os::unix::fs::symlink("secret", dir.join("plain")).expect("link");
     let opened = fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd())).expect("fd link");

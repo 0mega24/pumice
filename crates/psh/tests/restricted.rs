@@ -385,6 +385,28 @@ fn programs() {
     rows.iter().copied().for_each(check);
 }
 
+/// A link of root in a listed path is followed also in a user namespace, where the files of root have the
+/// owner of no one. A link of the user is refused there too.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn links_of_root_in_a_namespace() {
+    let link = std::fs::symlink_metadata("/bin/sh");
+    // A build sandbox has no such link, and in the namespace of the mutants root is no one.
+    let of_root =
+        link.is_ok_and(|link| link.is_symlink() && std::os::unix::fs::MetadataExt::uid(&link) == 0);
+    for list in ["read", "write"] {
+        let root = format!("profile.p={{match={{}},paths.{list}=['/bin/sh']}}");
+        if of_root {
+            check_with((&root, "CWD=/ rpsh -c echo ran", 0, "ran"), None);
+        }
+        let files = format!(
+            "$ mkdir d; ln -s d l; echo \"profile.p={{match={{}},paths.{list}=['$PWD/l'],layers.tmp='shared'}}\" \
+             >restricted.toml"
+        );
+        check_with((&files, "rpsh -c :", 1, "/l: a symbolic link"), None);
+    }
+}
+
 /// The kernel limits the shell and its programs to the files of the profile.
 #[cfg(feature = "test-hooks")]
 #[test]
