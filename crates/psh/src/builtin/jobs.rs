@@ -89,6 +89,7 @@ pub(crate) fn foreground(sh: &mut Shell, index: usize, resume: bool) -> Vec<Chan
         drop(sys::kill_group(job.pgid, sys::SIGCONT));
     }
     let group = job.pgid;
+    trap::pass_interrupt(sh.options.interactive, -group);
     for (pid, change) in job.procs.iter_mut().filter(|(_, change)| change.is_none()) {
         *change = Some(loop {
             let until = sh.prompt.kill_due();

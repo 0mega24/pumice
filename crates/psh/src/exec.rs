@@ -310,7 +310,9 @@ pub(crate) fn run_children<'a>(
             own_result = Some(result);
             break;
         }
-        let group = jobs::group(sh, children.first().map_or(0, sys::Child::id), true);
+        // The job gets the terminal with its last command: a Ctrl-C before that would miss the rest.
+        let last = index + 1 == commands.len();
+        let group = jobs::group(sh, children.first().map_or(0, sys::Child::id), last);
         let started = sys::spawn(group, || {
             if let Some(fd) = next_raw {
                 sys::close(fd);
@@ -1319,6 +1321,10 @@ fn run_program(
     // `copy` has the two ends of the pipe of a capped program.
     let child = |shell: &mut Shell, copy: Option<(Option<RawFd>, OwnedFd)>| {
         trap::set_interactive(shell, false);
+        if shell.traps.get(&sys::SIGINT).is_some_and(|action| !action.is_empty()) {
+            sys::set_disposition(sys::SIGINT, sys::Disposition::Default);
+        }
+        sys::end_if_interrupted();
         // A script with no `#!` runs in this process: it must not hold the end that is closed
         // at the cap.
         let write = copy.map(|(read, write)| {
@@ -1669,7 +1675,8 @@ fn wait_foreground(
         let pids: Vec<i32> = children.iter().map(sys::Child::id).collect();
         drop(children);
         let index = jobs::add(sh, &pids, sh.job_text.clone(), false);
-        jobs::foreground(sh, index, false)
+        // A command that read the terminal before the job had it is stopped.
+        jobs::foreground(sh, index, pids.len() > 1)
     } else {
         children.iter().map(|child| wait(sh, src, offset, child)).collect()
     };
@@ -1688,6 +1695,7 @@ fn wait_foreground(
 }
 
 fn wait(sh: &mut Shell, src: &str, offset: usize, child: &sys::Child) -> Change {
+    trap::pass_interrupt(sh.options.interactive, child.id());
     sys::wait_with(child, || sh.prompt.kill_due()).unwrap_or_else(|err| {
         report(src, offset, format_args!("wait: {err}"));
         Change::Exited(2)

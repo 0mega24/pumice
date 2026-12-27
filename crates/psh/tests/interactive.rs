@@ -2445,6 +2445,43 @@ fn hook_limit_rows() {
     });
 }
 
+/// Ctrl-C ends a command also in the moments in which it starts: before the fork, before the child has its own signal
+/// actions, before its group has the terminal, and between the stages of a pipeline (the second pause). The shell stands
+/// still there for 200 ms.
+#[test]
+fn ctrl_c_while_a_command_starts() {
+    let stopped = "sh -c 'echo $((1+1))go; exec sleep 30'\r";
+    let commands = [
+        "sleep 30",
+        "sleep 30 | sleep 30",
+        "(sleep 30; :)",
+        "x=$(sleep 30)",
+        "x=$(sleep 30; :)",
+        "set +m; sleep 30",
+        "trap : INT; sleep 30",
+        "fg",
+    ];
+    let places = [("spawn", 100), ("spawn", 300), ("fork", 100), ("terminal", 100)];
+    std::thread::scope(|scope| {
+        for ((place, moment), command) in places.iter().flat_map(|p| commands.map(|c| (p, c))) {
+            scope.spawn(move || {
+                eprintln!("row: {place} {moment} {command}");
+                let dir = TempDir::new();
+                let mut pty = Pty::start_as(&dir, PSH, &[("PSH_TEST_PAUSE", place)]);
+                pty.expect("$ ");
+                if command == "fg" {
+                    type_(&mut pty, stopped, "2go");
+                    type_(&mut pty, "\x1a", "$ ");
+                }
+                type_(&mut pty, &format!("echo $((1+1))up; {command}\r"), "2up");
+                std::thread::sleep(std::time::Duration::from_millis(*moment));
+                type_(&mut pty, "\x03", "$ ");
+                type_(&mut pty, "echo n$((1+1))\r", "\r\nn2\r\n$ ");
+            });
+        }
+    });
+}
+
 /// The unchanged output of `zoxide init` and `direnv hook` for the shell `$shell`, with fake programs that they run.
 macro_rules! hook_tools {
     ($shell:literal) => {

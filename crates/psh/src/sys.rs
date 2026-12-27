@@ -11,7 +11,7 @@ use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicU32, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use nix::errno::Errno;
@@ -388,7 +388,24 @@ static PENDING: [AtomicBool; SIGNALS] = [const { AtomicBool::new(false) }; SIGNA
 /// True when a flag of `PENDING` may be set, so that the check between commands is one load.
 static ANY_PENDING: AtomicBool = AtomicBool::new(false);
 
+/// How many times SIGINT was caught, here and in the shells above.
+static INTERRUPTS: AtomicU32 = AtomicU32::new(0);
+
+/// In a new child: `INTERRUPTS` before its fork, until [`end_if_interrupted`] reads it.
+static FORKED_AT: AtomicU32 = AtomicU32::new(u32::MAX);
+
+/// Ends a new child on a SIGINT that came while it still had the handler of the shell, which only marks the signal.
+/// Call it when the child has the default action. A signal from before the fork is the matter of the parent.
+pub(crate) fn end_if_interrupted() {
+    if FORKED_AT.swap(u32::MAX, Ordering::SeqCst) < INTERRUPTS.load(Ordering::SeqCst) {
+        drop(kill(pid(), SIGINT));
+    }
+}
+
 extern "C" fn on_signal(sig: c_int) {
+    if sig == SIGINT {
+        INTERRUPTS.fetch_add(1, Ordering::SeqCst);
+    }
     if let Some(flag) = usize::try_from(sig).ok().and_then(|sig| PENDING.get(sig)) {
         flag.store(true, Ordering::SeqCst);
         ANY_PENDING.store(true, Ordering::SeqCst);
@@ -940,6 +957,8 @@ pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Resu
         std::fs::read_dir("/proc/self/task").map_or(true, |tasks| tasks.count() == 1),
         "fork with more than one thread"
     );
+    let interrupts = INTERRUPTS.load(Ordering::SeqCst);
+    crate::shell::pause("spawn");
     match fork_or_wait(group.is_some_and(|group| group.id != 0))? {
         ForkResult::Parent { child } => {
             // The kernel gave this ID to a new process.
@@ -952,6 +971,7 @@ pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Resu
             Ok(Child(child))
         }
         ForkResult::Child => {
+            FORKED_AT.store(interrupts, Ordering::SeqCst);
             set_deadline(None);
             psh_editor::forget_terminal();
             crate::shell::pause("fork");
@@ -1017,6 +1037,7 @@ pub(crate) fn release_terminal(tty: BorrowedFd<'_>, group: i32) {
 /// SIGTTOU is blocked: a trap can give it its default action, which would stop a shell in the
 /// background here.
 pub(crate) fn set_foreground(tty: BorrowedFd<'_>, group: i32) {
+    crate::shell::pause("terminal");
     let mut stop = SigSet::empty();
     stop.add(Signal::SIGTTOU);
     let _ = stop.thread_block();

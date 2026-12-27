@@ -77,6 +77,7 @@ pub(crate) fn capture(
     let (read, write) = sys::pipe().or_else(|err| fail(src, offset, "pipe", &err))?;
     let started = start(sh, src, offset, (write, 1), read.as_raw_fd(), body);
     let child = started.or_else(|err| fork_failed(sh, src, offset, &err))?;
+    trap::pass_interrupt(sh.options.interactive, child.id());
     // The parent reads to the end before it waits: a child that fills the pipe would block.
     let mut bytes = Vec::new();
     let mut output = Output { pipe: File::from(read), group: child.id(), commands: &mut sh.prompt };

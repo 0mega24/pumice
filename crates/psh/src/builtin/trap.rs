@@ -192,6 +192,7 @@ pub(crate) fn in_child(sh: &mut Shell, body: impl FnOnce(&mut Shell) -> Exec) ->
         }
         false
     });
+    sys::end_if_interrupted();
     sh.jobs.clear();
     sh.reported.clear();
     (sh.current, sh.previous) = (None, None);
@@ -221,6 +222,14 @@ pub(crate) fn exit(sh: &mut Shell, result: Exec) -> u8 {
     match run_action(sh, bytes::encode(&action).into_owned(), status) {
         Ok(_) => status,
         flow => child_status(flow),
+    }
+}
+
+/// Sends a pending SIGINT on to the new child `pid`, or with a minus to its group. The terminal sent it to the shell
+/// just before the child started or got the terminal, and the shell reads it only after its wait for the child.
+pub(crate) fn pass_interrupt(interactive: bool, pid: i32) {
+    if interactive && sys::is_pending(sys::SIGINT) {
+        drop(sys::kill(pid, sys::SIGINT));
     }
 }
 
