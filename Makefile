@@ -193,6 +193,13 @@ MUTANTS_RUNNER := $(shell unshare --user --map-current-user --pid --fork --mount
 	&& echo unshare --user --map-current-user --pid --fork --mount-proc $(CURDIR)/tests/mutants-jail.sh)
 # A compile server that the first build starts under the memory limit can not start the compiler.
 SCCACHE_FIRST = command -v sccache >/dev/null && { sccache --start-server >/dev/null 2>&1 || :; };
+# A mutant of a fork loop starts processes until it is killed, in each test that forks. The kernel counts the tasks of a
+# user namespace apart from the rest of the host: MUTANTS_TASKS holds for all of a run, with no service manager. A test
+# sets a limit of 9999, which can not be above this one.
+MUTANTS_TASKS ?= 10000
+MUTANTS_CAP := $(shell unshare --user --map-current-user prlimit --nproc=$(MUTANTS_TASKS) true 2>/dev/null \
+	&& echo unshare --user --map-current-user prlimit --nproc=$(MUTANTS_TASKS))
+MUTANTS_CAP_NOTE = $(if $(MUTANTS_CAP),:,echo 'mutants: no cap of tasks: prlimit or the user namespace is missing' >&2)
 ifneq ($(MUTANTS_RUNNER),)
 mutants mutants-all: export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER = $(MUTANTS_RUNNER)
 else
@@ -205,20 +212,22 @@ mutants_report = for kind in missed timeout; do \
 	if [ -s $(1)/mutants.out/$$kind.txt ]; then echo "mutants $$kind:"; cat $(1)/mutants.out/$$kind.txt; fi; done
 
 mutants: ## Mutants of the diff against BASE (zero missed, zero timeout)
+	@$(MUTANTS_CAP_NOTE)
 	mkdir -p $(MUTANTS_DIR)
 	rm -rf $(MUTANTS_DIR)/mutants.out
 	git diff $(BASE) -- '*.rs' > $(MUTANTS_DIR)/changes.diff
 	if [ -s $(MUTANTS_DIR)/changes.diff ]; then \
 		status=0; \
-		$(DEV) sh -c '$(SCCACHE_FIRST) ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR)' || status=$$?; \
+		$(DEV) sh -c '$(SCCACHE_FIRST) ulimit -v 2000000; exec $(MUTANTS_CAP) env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR)' || status=$$?; \
 		$(call mutants_report,$(MUTANTS_DIR)); exit $$status; \
 	else echo "mutants: no Rust changes since $(BASE)"; fi
 
 mutants-all: ## Mutants of the whole workspace
+	@$(MUTANTS_CAP_NOTE)
 	mkdir -p target
 	rm -rf target/mutants-all/mutants.out
 	status=0; \
-	$(DEV) sh -c '$(SCCACHE_FIRST) ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --output target/mutants-all' || status=$$?; \
+	$(DEV) sh -c '$(SCCACHE_FIRST) ulimit -v 2000000; exec $(MUTANTS_CAP) env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --output target/mutants-all' || status=$$?; \
 	$(call mutants_report,target/mutants-all); exit $$status
 
 ##@ Nix and POSIX suites
