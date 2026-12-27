@@ -7,6 +7,7 @@ How a change gets to `main`, and what a review checks. AGENTS.md points here.
 1. One topic is one branch and one pull request. Nobody pushes to `main`. The rulesets of
    the repository require a green `ci-passed` there, and refuse a force push and the deletion of the branch.
 2. The worker commits on its branch, pushes it, and runs its "Done when:" check on dev-02.
+   Before each PR that changes code or tests it also runs `make test-ubuntu`, which finds what only a CI runner shows.
 3. The orchestrator opens the PR (`gh pr create --base main --head <topic>`). The body gives the
    evidence below.
 4. CI runs on the PR. `ci-passed` must be green. CI runs on the merge result, so it is the merge

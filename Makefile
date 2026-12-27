@@ -122,7 +122,7 @@ fix: ## Apply every automatic fix: clippy, format, nix lints, spelling
 	@echo "Review the changes with 'git diff' before you commit."
 
 ##@ Quality
-.PHONY: lint lint-nix lint-actions fmt fmt-check clippy clippy-data test test-core test-data deny machete typos comments decisions-check
+.PHONY: lint lint-nix lint-actions fmt fmt-check clippy clippy-data test test-core test-data test-ubuntu deny machete typos comments decisions-check
 lint: clippy clippy-data comments typos machete lint-nix lint-actions ## All linters
 
 lint-nix: ## statix (anti-patterns) and deadnix (unused code)
@@ -158,6 +158,11 @@ test-core: ## Tests without the data feature; PARTITION=1/2 for the first half
 
 test-data: ## Tests of the build with the data feature
 	$(DEV) cargo nextest run -p psh --features data,test-hooks --bin psh --test data --test docs --locked
+
+# It finds before a pull request what only a runner shows. The jail and the cap are those of `make mutants`.
+UBUNTU ?= load plain jail
+test-ubuntu: ## Tests as on a CI runner (docker): Ubuntu, 4 cores, no terminal; UBUNTU='load plain jail' picks some
+	MUTANTS_RUNNER='$(MUTANTS_RUNNER)' MUTANTS_CAP='$(MUTANTS_CAP)' $(DEV) tests/ubuntu.sh $(UBUNTU)
 
 deny: ## Licenses and advisories
 	$(DEV) cargo deny check
