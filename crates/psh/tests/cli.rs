@@ -572,7 +572,7 @@ fn limits_end_a_run_or_a_command() {
     const WAITER: &str = "sh -c 'kill $PPID; sleep 30'; echo $?";
     // Not timed: a builtin, a function and the process of `$!`. Timed: a program of a list.
     const OWN: &str = "f() { sleep 0.5 & wait $!; }; f; echo $?; { sleep 30; echo $?; } & wait";
-    // No core file: a dump of the abort is slow on a loaded host, and the test ends the run at 5 s.
+    // No core file: a dump of the abort is slow on a loaded host.
     const GROW: &str =
         r#"ulimit -c 0; "$0" --rlimit as=50000000 -c 'x=a; while :; do x=$x$x; done'; echo $?"#;
     // It starts large: a debug build on a small CI machine is slow to get there from one byte.

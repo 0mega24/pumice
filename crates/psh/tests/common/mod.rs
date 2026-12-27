@@ -125,11 +125,11 @@ pub(crate) fn run_with(command: &mut Command) -> Output {
     command.stdin(Stdio::null()).output().expect("command must start")
 }
 
-/// Runs `psh flags -c script` in `dir` with no input. A hung command fails the test after 5 s.
+/// Runs `psh flags -c script` in `dir` with no input. A hung command fails the test after 15 s.
 pub(crate) fn run_in(dir: &TempDir, flags: &[&str], script: &str) -> Output {
     run_with(
         Command::new("timeout")
-            .args(["-s", "KILL", "5", PSH])
+            .args(["-s", "KILL", "15", PSH])
             .args(flags)
             .args(["-c", script])
             .env("HOME", &dir.0)

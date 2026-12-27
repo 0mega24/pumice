@@ -122,7 +122,7 @@ fix: ## Apply every automatic fix: clippy, format, nix lints, spelling
 	@echo "Review the changes with 'git diff' before you commit."
 
 ##@ Quality
-.PHONY: lint lint-nix lint-actions fmt fmt-check clippy clippy-data test test-core test-data deny machete typos comments decisions-check
+.PHONY: lint lint-nix lint-actions fmt fmt-check clippy clippy-data test test-core test-data test-ubuntu deny machete typos comments decisions-check
 lint: clippy clippy-data comments typos machete lint-nix lint-actions ## All linters
 
 lint-nix: ## statix (anti-patterns) and deadnix (unused code)
@@ -159,6 +159,11 @@ test-core: ## Tests without the data feature; PARTITION=1/2 for the first half
 test-data: ## Tests of the build with the data feature
 	$(DEV) cargo nextest run -p psh --features data,test-hooks --bin psh --test data --test docs --locked
 
+# It finds before a pull request what only a runner shows. The jail and the cap are those of `make mutants`.
+UBUNTU ?= load plain jail
+test-ubuntu: ## Tests as on a CI runner (docker): Ubuntu, 4 cores, no terminal; UBUNTU='load plain jail' picks some
+	MUTANTS_RUNNER='$(MUTANTS_RUNNER)' MUTANTS_CAP='$(MUTANTS_CAP)' $(DEV) tests/ubuntu.sh $(UBUNTU)
+
 deny: ## Licenses and advisories
 	$(DEV) cargo deny check
 
@@ -186,6 +191,8 @@ BASE ?= origin/main
 MUTANTS_DIR = target/mutants-diff
 # Parallel mutants. Hosts with more cores pass a higher number.
 MUTANTS_JOBS ?= 3
+# One part of the mutants, for CI: 0/6 is the first of six.
+MUTANTS_SHARD ?= 0/1
 # A mutant of a process ID can make psh signal pid -1, that is every process of the user. Each test
 # then runs in its own PID namespace, where such a signal ends only that test (tests/mutants-jail.sh). A
 # host that can not make one runs no mutants: on a CI runner the signal would end the runner too.
@@ -193,6 +200,13 @@ MUTANTS_RUNNER := $(shell unshare --user --map-current-user --pid --fork --mount
 	&& echo unshare --user --map-current-user --pid --fork --mount-proc $(CURDIR)/tests/mutants-jail.sh)
 # A compile server that the first build starts under the memory limit can not start the compiler.
 SCCACHE_FIRST = command -v sccache >/dev/null && { sccache --start-server >/dev/null 2>&1 || :; };
+# A mutant of a fork loop starts processes until it is killed, in each test that forks. The kernel counts the tasks of a
+# user namespace apart from the rest of the host: MUTANTS_TASKS holds for all of a run, with no service manager. A test
+# sets a limit of 9999, which can not be above this one.
+MUTANTS_TASKS ?= 10000
+MUTANTS_CAP := $(shell unshare --user --map-current-user prlimit --nproc=$(MUTANTS_TASKS) true 2>/dev/null \
+	&& echo unshare --user --map-current-user prlimit --nproc=$(MUTANTS_TASKS))
+MUTANTS_CAP_NOTE = $(if $(MUTANTS_CAP),:,echo 'mutants: no cap of tasks: prlimit or the user namespace is missing' >&2)
 ifneq ($(MUTANTS_RUNNER),)
 mutants mutants-all: export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER = $(MUTANTS_RUNNER)
 else
@@ -205,20 +219,22 @@ mutants_report = for kind in missed timeout; do \
 	if [ -s $(1)/mutants.out/$$kind.txt ]; then echo "mutants $$kind:"; cat $(1)/mutants.out/$$kind.txt; fi; done
 
 mutants: ## Mutants of the diff against BASE (zero missed, zero timeout)
+	@$(MUTANTS_CAP_NOTE)
 	mkdir -p $(MUTANTS_DIR)
 	rm -rf $(MUTANTS_DIR)/mutants.out
 	git diff $(BASE) -- '*.rs' > $(MUTANTS_DIR)/changes.diff
 	if [ -s $(MUTANTS_DIR)/changes.diff ]; then \
 		status=0; \
-		$(DEV) sh -c '$(SCCACHE_FIRST) ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR)' || status=$$?; \
+		$(DEV) sh -c '$(SCCACHE_FIRST) ulimit -v 2000000; exec $(MUTANTS_CAP) env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --shard $(MUTANTS_SHARD) --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR)' || status=$$?; \
 		$(call mutants_report,$(MUTANTS_DIR)); exit $$status; \
 	else echo "mutants: no Rust changes since $(BASE)"; fi
 
 mutants-all: ## Mutants of the whole workspace
+	@$(MUTANTS_CAP_NOTE)
 	mkdir -p target
 	rm -rf target/mutants-all/mutants.out
 	status=0; \
-	$(DEV) sh -c '$(SCCACHE_FIRST) ulimit -v 2000000; exec env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --output target/mutants-all' || status=$$?; \
+	$(DEV) sh -c '$(SCCACHE_FIRST) ulimit -v 2000000; exec $(MUTANTS_CAP) env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --output target/mutants-all' || status=$$?; \
 	$(call mutants_report,target/mutants-all); exit $$status
 
 ##@ Nix and POSIX suites

@@ -92,7 +92,7 @@ jobs:
           lane=() package=()
           if $lint; then lane+=(lint); else lane+=(quick); fi
           if $tests; then lane+=("test-core 1/2" "test-core 2/2" test-data); fi
-          if $mutants; then lane+=(mutants); fi
+          if $mutants; then lane+=("mutants "{0..5}/6); fi
           if $psh; then package+=(psh); fi
           if $site; then package+=(docs); fi
           lanes="$(jq -cn '$ARGS.positional' --args "${lane[@]}")"
@@ -138,7 +138,8 @@ jobs:
           github_access_token: ${{ secrets.GITHUB_TOKEN }}
       - if: steps.shell.outputs.cache-hit != 'true'
         run: nix print-dev-env --no-update-lock-file --profile "$RUNNER_TEMP/ci-shell" .#ci > ~/dev-env.sh
-      # The crates and their compiled form (sccache). Each lane has its own: they compile with other flags.
+      # The crates and their compiled form (sccache). Each lane has its own: they compile with other
+      # flags. The parts of the mutants share one.
       - id: crates
         if: matrix.lane != 'quick'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -147,11 +148,11 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             ~/.cache/sccache
-          key: cargo-${{ matrix.lane }}-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'flake.nix', 'flake.lock') }}
-          restore-keys: cargo-${{ matrix.lane }}-${{ runner.os }}-
+          key: cargo-${{ startsWith(matrix.lane, 'mutants') && 'mutants' || matrix.lane }}-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'flake.nix', 'flake.lock') }}
+          restore-keys: cargo-${{ startsWith(matrix.lane, 'mutants') && 'mutants' || matrix.lane }}-${{ runner.os }}-
       # Ubuntu lets only programs that AppArmor names make a user namespace. The restricted mode tests make
       # them, and each mutants test runs in its own PID namespace (MUTANTS_RUNNER in the Makefile).
-      - if: startsWith(matrix.lane, 'test') || matrix.lane == 'mutants'
+      - if: startsWith(matrix.lane, 'test') || startsWith(matrix.lane, 'mutants')
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # clippy and clippy-data share one target folder, so they run one after the other. No && here: a
       # failure on its left does not end the script.
@@ -165,9 +166,9 @@ jobs:
               make clippy-data ;;
             test-core*) make test-core PARTITION="${LANE#test-core }" ;;
             test-data) make test-data ;;
-            mutants)
+            mutants*)
               git fetch --quiet --no-tags --depth=1 origin "${BASE#origin/}"
-              make mutants BASE=FETCH_HEAD MUTANTS_JOBS=2 ;;
+              make mutants BASE=FETCH_HEAD MUTANTS_JOBS=2 MUTANTS_SHARD="${LANE#mutants }" ;;
             *) echo "unknown lane: $LANE" >&2; exit 1 ;;
           esac
           sccache --show-stats
@@ -184,7 +185,7 @@ jobs:
       # Mutants of a diff with no Rust change compile nothing that is worth a cache.
       - if: >-
           github.ref == 'refs/heads/main' && matrix.lane != 'quick' && steps.crates.outputs.cache-hit != 'true'
-          && (matrix.lane != 'mutants' || hashFiles('target/mutants-diff/mutants.out/outcomes.json') != '')
+          && (!startsWith(matrix.lane, 'mutants') || hashFiles('target/mutants-diff/mutants.out/outcomes.json') != '')
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |

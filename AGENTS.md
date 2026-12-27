@@ -17,6 +17,7 @@ command. Before a merge the orchestrator compares each new flake input with its 
 |---|---|
 | All targets; run the shell | `make help`; `make run ARGS='-c "echo hi"'` |
 | Merge check: quick, then clippy, test, machete, deny in parallel, then mutants | `make check` |
+| The tests as on a CI runner, also under load (docker), before each PR that changes code or tests | `make test-ubuntu` |
 | No-compile checks (format, comments, spelling, Nix and workflow lints): for docs-only changes | `make quick` |
 | Apply every automatic fix, then review `git diff` | `make fix` |
 | Licenses and advisories; remove build output; prune worktrees and merged branches | `make deny`; `make clean`; `make prune` |
