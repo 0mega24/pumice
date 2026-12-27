@@ -129,6 +129,38 @@ An interactive shell has job control, with process groups:
 [Getting started](getting-started.md#check-how-long-the-start-takes). A hook that runs over one second is stopped, and
 one that fails three times in a row is turned off, so a broken config never hangs the prompt.
 
+## Hooks from bash and zsh
+
+A line that a tool gives you for bash or zsh works in `~/.pshrc`, below the guard:
+
+```sh
+eval "$(zoxide init bash)"
+eval "$(direnv hook bash)"
+```
+
+The hooks behind such lines are yours to use too. They run at the prompt only, never in a script:
+
+| Hook | When |
+|---|---|
+| `PROMPT_COMMAND` | Before each prompt: a string, or an array whose items run in order |
+| `precmd`, `precmd_functions` | Before each prompt, after `PROMPT_COMMAND` |
+| `preexec`, `preexec_functions` | Before a command; `$1` is the line that you typed |
+| `chpwd`, `chpwd_functions` | After a `cd`, also in a subshell and for the same folder, as in zsh; not after `cd -q` |
+
+```sh
+chpwd() { ls; }
+PROMPT_COMMAND='jobs'
+```
+
+- The function runs first, then the functions that the array names. A Lua hook of the same moment runs before them.
+- `$?` in a hook is the status of your last command, and your next command still sees that status.
+- An error ends that hook only. `exit` ends the shell. Ctrl-C ends the hook, and you get the prompt.
+- There is no limit of one second here. `timings` lists these hooks, and a slow one warns once.
+- psh takes none of these variables from the environment, so set them in `~/.pshrc`.
+
+`trap DEBUG`, `PS0` and `add-zsh-hook` do not work. For starship and atuin use [`psh.use`](config/lua.md#pshusename): their own lines for bash
+and zsh need more than psh has.
+
 ## The terminal
 
 psh asks the terminal for the kitty keyboard protocol and falls back to the legacy keys when `TERM=dumb` or the

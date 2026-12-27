@@ -68,6 +68,7 @@ A profile is chosen by the first hit of: `--profile`, the name after `rpsh-`, th
 
 Whatever the profile, these never run: functions, aliases, Lua, `exec`, `eval`, `source`, subshells, command
 substitution, and a change to `PATH`, `ENV`, `SHELL`, `BASH_ENV`, `LD_*` or `IFS`. `cd` works only inside `paths.read`.
+The prompt runs no `PROMPT_COMMAND`, `precmd`, `preexec` or `chpwd`, wherever they come from.
 A refusal is one line, the command gets status 1, and the shell goes on with the next command.
 
 The options `--ctl`, `--init-config`, `--update-completions` and `--trace` act for the user outside the profile, so a

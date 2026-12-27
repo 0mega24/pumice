@@ -192,6 +192,7 @@ goes:
 | `compinit`, `zstyle` | Delete. Completion and its menu are on by default. |
 | `bindkey` | `psh.bind`. `Ctrl-R` already searches history. |
 | `alias -g G='\| grep'` | `psh.abbr("G", "\| grep", { anywhere = true })` |
+| `precmd`, `preexec`, `chpwd` | The same, with their arrays. In place of `add-zsh-hook precmd f`: `precmd_functions+=(f)`. |
 | `PROMPT='%~ %# '` | `PS1='%~ %# '`: `PS1` takes the zsh escapes. Or `psh.prompt`, or `psh.use("starship")`. |
 
 The new `~/.pshrc`:

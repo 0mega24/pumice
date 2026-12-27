@@ -123,6 +123,11 @@ make && psh --ctl --all event build "done, all tests pass"
 Send it from another terminal, an editor or a script: a shell answers only at its prompt, so a shell that sends to
 itself waits for itself. See [Control a running shell](../ipc.md).
 
+## Hooks that you have from bash or zsh
+
+`PROMPT_COMMAND`, `precmd`, `preexec` and `chpwd` work in `~/.pshrc` as they are: see [Hooks from bash and
+zsh](../interactive.md#hooks-from-bash-and-zsh).
+
 ## All the events
 
 | Event | When | Arguments |

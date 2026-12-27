@@ -83,6 +83,8 @@ Each row is a feature that works, with one example. All of them are off under `-
 | `mapfile` | `mapfile -t L < <(printf 'a\nb\n')` | `L` has 2 lines |
 | `complete`, `compgen`, `compopt` | `complete -W 'x y' foo` | a completion spec |
 | `shopt` | `shopt -s nocasematch globstar failglob` | the option is set |
+| `trap` with `SIG` | `trap 'echo hi' SIGUSR1; kill -s USR1 $$` | `hi` |
+| `[[ -o history ]]` | `[[ -o history ]] \|\| echo script` | `script`; true at the prompt |
 
 ```sh
 $ psh -c 'a=(one two three); [[ ${a[1]} == t* ]] && echo "${a[@]:1}"
@@ -94,7 +96,8 @@ $ psh -c 'declare -A age=([ann]=31 [bob]=27); echo ${age[ann]} ${!age[@]}'
 ```
 
 With these, the tools that people source into their shell work as they are: nvm, asdf, sdkman, the conda hook and
-bash-completion load with no change.
+bash-completion load with no change. At the prompt, the hooks of zoxide and direnv run too: see
+[Hooks from bash and zsh](interactive.md#hooks-from-bash-and-zsh).
 
 ## zsh
 
@@ -113,6 +116,9 @@ bash-completion load with no change.
 | `EPOCHSECONDS`, `EPOCHREALTIME` | `echo $EPOCHSECONDS` | the time |
 | `${+name}` | `x=1; echo ${+x} ${+nope}` | `1 0` |
 | `always` | `{ false; } always { echo clean; }` | `clean`, status 1 |
+| `(I)` and `(Ie)` in a subscript | `a=(x y); echo ${a[(I)y]} ${a[(I)z]}` | `2 0`: the last match, counted from 1 |
+| `setopt localoptions localtraps` | in a function | its options and traps end with it |
+| `cd -q` | `cd -q /tmp` | a `cd` with no `chpwd` hook |
 
 ```sh
 $ psh -c 'echo *.rs(.om[1,2])'
@@ -131,7 +137,9 @@ file, and `-U` is the only option of `zle`.
 
 pumice runs the common bash and zsh syntax; it does not run the whole of bash or zsh. These are known gaps:
 
-- **Not found as commands:** `autoload`, `zmodload`, `zstyle`, `bindkey`, `emulate`, `repeat`, `disown`, `coproc`.
+- **Not found as commands:** `autoload`, `zmodload`, `zstyle`, `bindkey`, `emulate`, `repeat`, `disown`, `coproc`,
+  `add-zsh-hook` (add the name to `precmd_functions`).
+- **Hooks:** `trap` with `DEBUG`, `ERR` or `RETURN`, and `PS0`.
 - **Missing syntax:** `select` loops, nested expansions in a zsh flag form (`${(s:,:)${:-a,b}}`), `=(...)` process
   substitution of zsh, `{fd}>` redirections.
 - **Missing options:** `declare -l` and `declare -n` (lower case and name references), `typeset -l`, `wait -n`.

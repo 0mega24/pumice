@@ -45,7 +45,7 @@ Measured with `make posix` on every change, not claimed:
 ### Your habits come along
 
 bash arrays, `[[ ]]`, `${v//a/b}` and zsh globs with qualifiers work as you type them. The unmodified bash-completion 2.16
-completes in the menu, and nvm, asdf, sdkman and the conda hook load as they are.
+completes in the menu, and nvm, asdf, sdkman and the conda hook load as they are. So do `eval "$(zoxide init bash)"` and `eval "$(direnv hook zsh)"`.
 
 ```sh
 $ psh -c 'a=(one two three); [[ ${a[1]} == t* ]] && echo "${a[@]:1}"; v=banana; echo "${v//a/o}"'
