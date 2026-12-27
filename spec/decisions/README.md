@@ -67,3 +67,4 @@ Written by `make decisions`. Do not edit.
 | [0061](0061-zle-u.md) | `zle -U` types text at the next prompt | accepted, 2026-12-21 |
 | [0062](0062-recursion-depth.md) | recursion that does not end is an error | accepted, 2026-12-26 |
 | [0063](0063-clean-ends.md) | a failed fork, no memory and a file over the limit | accepted, 2026-12-26 |
+| [0064](0064-session-limits.md) | limits of processes, memory and file size for a session | accepted, 2026-12-26 |

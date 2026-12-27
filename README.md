@@ -113,8 +113,8 @@ In a terminal the result is a table (see the recording below); into a pipe or a 
 
 ### Safe for agents and servers
 
-`--agent` reads no startup file, is strict, and reports errors as JSON. It has `--timeout`, `--cmd-timeout`,
-`--max-output` and `--rlimit`.
+`--agent` reads no startup file, is strict, and reports errors as JSON. A fork bomb ends at 4096 processes and a file at 64 GiB
+(`--limits`), and it has `--timeout`, `--cmd-timeout`, `--max-output` and `--rlimit`.
 
 ```sh
 $ psh --agent -c 'false'
