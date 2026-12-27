@@ -19,6 +19,8 @@ peak, a build under 30.
 - Only soft limits, so that a command can say `ulimit -S`. A default is never above the soft limit that is there. An asked value can be, up
   to the hard limit. `--rlimit` is set later and wins; it gets the names `data`, `fsize` and `nproc`.
 - It is a limit against mistakes, not a sandbox: a program can raise its soft limits. Linux does not hold `RLIMIT_NPROC` for root.
+- `pids` is the exception. A user namespace keeps the soft limit of its start as its ceiling, so no program can raise it in a restricted profile with
+  a namespace or in a rootless container started by the session. There psh does not know the limit as its own: it holds, with the text of 0063.
 
 `pids`:
 
@@ -30,13 +32,15 @@ peak, a build under 30.
 - After the tries of 0063 for `EAGAIN`, psh looks for the cause. It forks once more as it is: when that works, the room was back, and the
   script goes on with this child. Else it raises its soft limit to the hard one and forks again. When that works, and one more fork with
   the first limit fails, the failure was from the limit of the session, and the message names it. When the raised one fails too, another limit stopped it (a cgroup, the hard limit), and the text of
-  0063 stays. So it does, with no look, when the script or a parent set the limit.
+  0063 stays. So it does, with no look, when the script or a parent set the limit, and when Ctrl-C or the end of a hook's time stops the tries.
+- In a full cgroup with many shells the answer can be wrong: the raised fork can get a place that just came free, and the message names the session.
 - One shell looks at a time, and the others wait for its answer: a bomb gets no more room, and no shell ends with no line for a limit that is
   not of the session. A shell that was killed while it looked holds the others for 1 s, then the next one looks.
 - The first shell that meets the limit writes the line, and then no shell of the session starts a process: each ends at its next fork with
   254 and no line. They share one page of memory for that, which a program started by `exec` does not have. Without this, a bomb of
   two functions refilled each free place: it wrote 150,000 lines in 10 minutes and did not end.
-- The shell itself (`$$`) can still start programs in its `EXIT` trap, whichever shell met the limit. At the prompt and with `--repl` the next input starts anew, before its `pre_exec` hook.
+- The shell itself (`$$`) can still start programs in its `EXIT` trap, whichever shell met the limit. At the prompt and with `--repl` the next input starts anew, before its `pre_exec` hook, and so do
+  the `post_exec` and `prompt` hooks after a command.
 
 `memory` has no default. `ulimit -S -d` at 50 % of the memory (12 GB of 24), each program with a small task that ends well with no limit:
 
@@ -63,8 +67,10 @@ Texts, on standard error, or with `--json-errors` one line of the kind `limit`, 
   and shared memory: `truncate -s 100G`, a disk image, the heap of a JVM with ZGC.
 - Processes of the user outside the session count too. Many new ones there can stop the session.
 - After the limit of `pids`, a subshell and its parent both end, where 0063 lets the parent go on.
+- The one line goes to the standard error of the shell that meets the limit first. With `2>/dev/null` there, only the status 254 is left.
 - Programs that the session started stay: psh does not end the `sleep` of `while :; do sleep 60 & done`.
 - A bomb of another program (`bash bomb`), or of new shells (`psh "$0" & psh "$0"`), stays at the limit but does not end, with one line for each process
-  that fails. `--timeout` ends it, unless it leaves the process group.
+  that fails. `--timeout` ends it only when the shell still runs at that time: such a bomb often outlives its first process. To end it for
+  sure needs the cgroup.
 - `memory` is for each process. Many processes below it can fill the machine.
 - `file_size` is for each file. Many files below it can fill the disk.

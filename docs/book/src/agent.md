@@ -160,12 +160,14 @@ with `--limits`.
   `truncate -s 100G`, a disk image or such a heap over 64 GiB needs `--limits file_size=...`.
 - **Not each program at the limit of `file_size` gets the line of psh**: it is missing for one that `sh -c`, `make` or another script starts, for
   all but the last of a pipeline, and for one that ignores `SIGXFSZ`. The signs are the status 153 and the text `File too large`.
-- **It is not a sandbox.** A program can raise its limits as `ulimit -S` does.
+- **It is not a sandbox.** A program can raise its limits as `ulimit -S` does. Only `pids` can not be raised in a user namespace that starts
+  later, such as a rootless container or a restricted profile with a namespace.
 - **`pids` counts all processes of the user**, also those of other sessions, so a program outside the session can use up the room. Linux
   does not hold it for root. It needs `/proc/loadavg`: without it `--agent` has no default for `pids`, and `--limits pids=N` is an error.
 - **At the limit of `pids`** the shell and all its subshells stop: none starts one more process, except in the `EXIT` trap of the
-  shell. A program that forks without end, such as a `bash` script or a second `psh`, stays at the limit but does not end. Give
-  `--timeout` too: it ends the process group.
+  shell. The one line goes to the standard error of the shell that meets the limit first: with `2>/dev/null` there, the status 254 is the only sign.
+  A program that forks without end, such as a `bash` script or a second `psh`, stays at the limit but does not end, and can
+  run on after the shell. `--timeout` ends it only when the shell still runs at that time.
 - **`memory` has no default**, because AddressSanitizer and ThreadSanitizer reserve terabytes and do not start with it.
 - An `--rlimit` for the same resource wins.
 
