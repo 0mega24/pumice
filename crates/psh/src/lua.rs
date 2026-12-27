@@ -121,7 +121,7 @@ pub(crate) fn config(sh: &mut Shell) -> Outcome<()> {
     let Some(path) = config_path(sh) else {
         return Ok(Ok(()));
     };
-    let Ok(text) = std::fs::read(&path) else {
+    let Ok(text) = sys::read_file(&path) else {
         return Ok(Ok(()));
     };
     // It sets `psh.plugin`, and `host.load` that loads the plugins.
@@ -500,6 +500,12 @@ fn state(sh: &mut Shell) -> Result<Lua> {
     }
     let since = Instant::now();
     let lua = Lua::new();
+    for (table, name) in [("os", "execute"), ("io", "popen")] {
+        let table: Table = lua.globals().get(table)?;
+        let real: Function = table.get(name)?;
+        let run = move |_: &Lua, all: MultiValue| sys::as_program(|| real.call::<MultiValue>(all));
+        table.set(name, lua.create_function(run)?)?;
+    }
     let host = lua.create_table()?;
     timings::install(&lua, &host, &sh.timings)?;
     limit(&lua, &host)?;

@@ -730,6 +730,24 @@ fn search(
 /// `kitty`, the keyboard flags are pushed on entry and popped on drop.
 struct Raw(Termios, bool);
 
+thread_local! {
+    /// What `Raw` puts back, for an end that drops nothing.
+    static COOKED: RefCell<Option<(Termios, bool)>> = const { RefCell::new(None) };
+}
+
+/// Puts back the mode that the terminal had before the editor reads, for a process that ends at once. It
+/// allocates nothing.
+pub fn restore_terminal() {
+    if let Some((old, kitty)) = COOKED.take() {
+        drop(Raw(old, kitty));
+    }
+}
+
+/// For the child of a fork: the terminal is the editor's of the parent.
+pub fn forget_terminal() {
+    COOKED.set(None);
+}
+
 impl Raw {
     fn enter(kitty: bool) -> io::Result<Self> {
         let old = tcgetattr(io::stdin())?;
@@ -738,6 +756,7 @@ impl Raw {
         // Output keeps its processing, so that a newline of the prompt starts a line.
         raw.output_flags.insert(OutputFlags::OPOST);
         // TCSADRAIN, not TCSAFLUSH: keys typed ahead stay for the next read.
+        COOKED.set(Some((old.clone(), kitty)));
         tcsetattr(io::stdin(), SetArg::TCSADRAIN, &raw)?;
         screen::write_err(PASTE_ON)?;
         if kitty {
@@ -775,6 +794,7 @@ impl Drop for Raw {
         }
         drop(screen::write_err(PASTE_OFF));
         let _ = tcsetattr(io::stdin(), SetArg::TCSADRAIN, &self.0);
+        forget_terminal();
     }
 }
 

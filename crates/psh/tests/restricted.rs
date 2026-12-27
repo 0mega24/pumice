@@ -255,6 +255,9 @@ fn allowed() {
         ("", "rpsh --ctl query", 1, "psh: restricted: --ctl is not allowed"),
     ];
     rows.iter().copied().for_each(check);
+    let files = PATHS.replace("set={", "keep=['PSH_TEST_FORK_FAILS'],set={");
+    let line = "PSH_TEST_FORK_FAILS=1-99 rpsh -c cat <in/data; echo no";
+    check_with((&files, line, 254, "psh: line 1: fork: Resource"), None);
 }
 
 #[cfg(feature = "test-hooks")]

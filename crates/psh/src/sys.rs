@@ -1,6 +1,7 @@
 //! System calls. The only module that uses `nix` or `unsafe`.
 
-use std::cell::Cell;
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::{Cell, RefCell};
 use std::ffi::{CStr, CString, OsStr, c_char, c_int};
 use std::fs::File;
 use std::io;
@@ -8,14 +9,14 @@ use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, IntoRawFd, OwnedFd, RawF
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use nix::errno::Errno;
 use nix::fcntl::{FcntlArg, FdFlag, OFlag, fcntl, open};
 pub(crate) use nix::libc::{
     SIGCHLD, SIGCONT, SIGHUP, SIGINT, SIGKILL, SIGPIPE, SIGQUIT, SIGSTOP, SIGTERM, SIGTSTP,
-    SIGTTIN, SIGTTOU,
+    SIGTTIN, SIGTTOU, SIGXCPU, SIGXFSZ,
 };
 use nix::mount::{MsFlags, mount};
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
@@ -36,6 +37,73 @@ use nix::unistd::{
 };
 
 use psh_syntax::{STACK_RAN_OUT, stack_address};
+
+/// The allocator of the system, which ends the shell when it has no memory. The standard library would
+/// abort, with a text of its own and a core file, and has no stable hook for that.
+struct Memory;
+
+#[global_allocator]
+static MEMORY: Memory = Memory;
+
+/// True while the caller of an allocation handles a failure.
+static MAY_FAIL: AtomicBool = AtomicBool::new(false);
+
+#[expect(unsafe_code, unsafe_op_in_unsafe_fn, reason = "each call goes on as it came")]
+// SAFETY: `System` gets each call as it came, and its result goes back.
+unsafe impl GlobalAlloc for Memory {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        given(System.alloc(layout))
+    }
+
+    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+        given(System.alloc_zeroed(layout))
+    }
+
+    unsafe fn realloc(&self, old: *mut u8, layout: Layout, size: usize) -> *mut u8 {
+        given(System.realloc(old, layout, size))
+    }
+
+    unsafe fn dealloc(&self, old: *mut u8, layout: Layout) {
+        System.dealloc(old, layout);
+    }
+}
+
+fn given(memory: *mut u8) -> *mut u8 {
+    if memory.is_null() && !MAY_FAIL.load(Ordering::Relaxed) {
+        out_of_memory();
+    }
+    memory
+}
+
+/// Runs `body`, which handles an allocation that fails.
+pub(crate) fn may_fail<T>(body: impl FnOnce() -> T) -> T {
+    let outer = MAY_FAIL.swap(true, Ordering::Relaxed);
+    let result = body();
+    MAY_FAIL.store(outer, Ordering::Relaxed);
+    result
+}
+
+/// Reads the file `path`. One that is too large for the memory is an error, not the end of the shell.
+pub(crate) fn read_file(path: impl AsRef<Path>) -> io::Result<Vec<u8>> {
+    may_fail(|| std::fs::read(path))
+}
+
+/// Ends the process with status 2. Nothing here allocates, and no `EXIT` trap runs: it could.
+#[cold]
+fn out_of_memory() -> ! {
+    psh_editor::restore_terminal();
+    let text = if crate::shell::JSON_ERRORS.load(Ordering::Relaxed) {
+        "{\"col\":0,\"command\":\"\",\"kind\":\"limit\",\"line\":0,\"message\":\"out of memory\",\"status\":2,\"type\":\"error\"}\n"
+    } else {
+        "psh: out of memory\n"
+    };
+    let _ = write(io::stderr(), text.as_bytes());
+    #[expect(unsafe_code, reason = "std has no exit that runs no other code")]
+    // SAFETY: _exit() only ends the process.
+    unsafe {
+        nix::libc::_exit(2)
+    }
+}
 
 #[derive(Debug)]
 #[must_use = "a child must be waited for"]
@@ -273,7 +341,13 @@ pub(crate) fn init() {
     // end the shell.
     set_signal(Signal::SIGSEGV, SigHandler::SigDfl);
     set_signal(Signal::SIGBUS, SigHandler::SigDfl);
+    // A built-in that writes past `ulimit -f` gets an error. Read first: this changes what it reads.
+    PROGRAMS_IGNORE_XFSZ.store(ignored_at_start(SIGXFSZ), Ordering::Relaxed);
+    set_signal(Signal::SIGXFSZ, SigHandler::SigIgn);
 }
+
+/// True when the programs of the shell ignore SIGXFSZ, as the shell itself always does without a trap.
+static PROGRAMS_IGNORE_XFSZ: AtomicBool = AtomicBool::new(false);
 
 /// Makes the process ignore SIGINT and SIGQUIT, as an asynchronous list does when job control is
 /// off (XCU 2.11).
@@ -362,7 +436,7 @@ pub(crate) fn clear_interrupt() {
 fn stop(group: i32, end: Instant) -> Instant {
     let (now, last) = (Instant::now(), end + GRACE);
     if now >= last {
-        drop(kill(-group, SIGKILL));
+        drop(kill_group(group, SIGKILL));
         // Later than now, so that the wait does not become a loop.
         return now.checked_add(GRACE).unwrap_or(last);
     }
@@ -370,7 +444,7 @@ fn stop(group: i32, end: Instant) -> Instant {
     if over || is_pending(SIGINT) {
         // A process that stopped gets the signal only after `SIGCONT`.
         for number in [SIGINT, SIGCONT] {
-            drop(kill(-group, number));
+            drop(kill_group(group, number));
         }
     }
     if over { last } else { end }
@@ -404,10 +478,7 @@ extern "C" fn on_child(_: c_int) {
 /// Runs `body` with a `SIGCHLD` that ends a sleep. A handler of the shell stays: it ends one too,
 /// and marks the signal for its trap.
 fn waking_on_child<T>(body: impl FnOnce() -> T) -> T {
-    let wake = SigAction::new(SigHandler::Handler(on_child), SaFlags::empty(), SigSet::empty());
-    #[expect(unsafe_code, reason = "sigaction() is unsafe because a handler can be any function")]
-    // SAFETY: `on_child` only writes to a pipe, which is async-signal-safe.
-    let before = unsafe { sigaction(Signal::SIGCHLD, &wake) }.ok();
+    let before = set_action(Signal::SIGCHLD, SigHandler::Handler(on_child));
     if let Some(before) = before.filter(|old| matches!(old.handler(), SigHandler::Handler(_))) {
         put_back(Signal::SIGCHLD, &before);
     }
@@ -416,6 +487,16 @@ fn waking_on_child<T>(body: impl FnOnce() -> T) -> T {
         put_back(Signal::SIGCHLD, &before);
     }
     result
+}
+
+/// Sets the action of `sig`, which ends a `waitpid` with EINTR (no `SA_RESTART`). Gives the old one, or `None`
+/// for a signal that keeps its action (SIGKILL, SIGSTOP).
+fn set_action(sig: Signal, handler: SigHandler) -> Option<SigAction> {
+    let action = SigAction::new(handler, SaFlags::empty(), SigSet::empty());
+    #[expect(unsafe_code, reason = "sigaction() is unsafe because a handler can be any function")]
+    // SAFETY: each handler of this module only stores to atomics or writes to a pipe, which is
+    // async-signal-safe.
+    unsafe { sigaction(sig, &action) }.ok()
 }
 
 /// Puts back an action that `sigaction` gave.
@@ -430,10 +511,10 @@ fn put_back(sig: Signal, old: &SigAction) {
 /// after the end.
 pub(crate) fn end_group(group: i32) {
     let Some(end) = deadline().filter(|&end| end <= Instant::now()) else { return };
-    while kill(-group, 0).is_ok() {
+    while kill_group(group, 0).is_ok() {
         // A zombie keeps the group, so there is no wait for an empty one after this.
         if Instant::now() >= end + GRACE {
-            drop(kill(-group, SIGKILL));
+            drop(kill_group(group, SIGKILL));
             return;
         }
         std::thread::sleep(Duration::from_millis(1));
@@ -567,33 +648,22 @@ pub(crate) fn set_disposition(number: i32, disposition: Disposition) {
     if note_start(number) {
         return;
     }
+    if sig == Signal::SIGXFSZ {
+        PROGRAMS_IGNORE_XFSZ.store(disposition == Disposition::Ignore, Ordering::Relaxed);
+    }
     let handler = match disposition {
-        Disposition::Default => SigHandler::SigDfl,
-        Disposition::Ignore => SigHandler::SigIgn,
+        Disposition::Default if sig != Signal::SIGXFSZ => SigHandler::SigDfl,
+        Disposition::Default | Disposition::Ignore => SigHandler::SigIgn,
         Disposition::Catch => SigHandler::Handler(on_signal),
     };
-    let action = SigAction::new(handler, SaFlags::empty(), SigSet::empty());
-    #[expect(unsafe_code, reason = "sigaction() is unsafe because a handler can be any function")]
-    // SAFETY: `on_signal` only stores to atomics, which is async-signal-safe.
-    // EINVAL for SIGKILL and SIGSTOP: they keep their action, as in dash.
-    let _ = unsafe { sigaction(sig, &action) };
+    let _old = set_action(sig, handler);
 }
 
 /// Runs `body` with the signals `numbers` ignored, then puts back the actions that they had.
 pub(crate) fn ignoring<T>(numbers: &[i32], body: impl FnOnce() -> T) -> T {
-    let ignore = SigAction::new(SigHandler::SigIgn, SaFlags::empty(), SigSet::empty());
     let signals = numbers.iter().filter_map(|&number| Signal::try_from(number).ok());
-    let changed: Vec<(Signal, SigAction)> = signals
-        .filter_map(|sig| {
-            #[expect(
-                unsafe_code,
-                reason = "sigaction() is unsafe because a handler can be any function"
-            )]
-            // SAFETY: SIG_IGN runs no code.
-            let old = unsafe { sigaction(sig, &ignore) };
-            old.ok().map(|old| (sig, old))
-        })
-        .collect();
+    let changed: Vec<(Signal, SigAction)> =
+        signals.filter_map(|sig| Some((sig, set_action(sig, SigHandler::SigIgn)?))).collect();
     let result = body();
     for (sig, old) in changed {
         put_back(sig, &old);
@@ -607,19 +677,11 @@ pub(crate) fn is_ignored(number: i32) -> bool {
     let Ok(sig) = Signal::try_from(number) else {
         return false;
     };
-    let ignore = SigAction::new(SigHandler::SigIgn, SaFlags::empty(), SigSet::empty());
-    #[expect(unsafe_code, reason = "sigaction() is unsafe because a handler can be any function")]
-    // SAFETY: SIG_IGN runs no code, and the old action goes back unchanged.
-    let Ok(old) = (unsafe { sigaction(sig, &ignore) }) else {
+    let Some(old) = set_action(sig, SigHandler::SigIgn) else {
         return false;
     };
-    if matches!(old.handler(), SigHandler::SigIgn) {
-        return true;
-    }
-    #[expect(unsafe_code, reason = "sigaction() is unsafe because a handler can be any function")]
-    // SAFETY: the old action was in place before; it is put back as it was.
-    let _ = unsafe { sigaction(sig, &old) };
-    false
+    put_back(sig, &old);
+    matches!(old.handler(), SigHandler::SigIgn)
 }
 
 /// Takes the lowest signal number that arrived since the last call, or `None`.
@@ -692,6 +754,54 @@ pub(crate) struct Group {
     pub(crate) tty: Option<RawFd>,
 }
 
+thread_local! {
+    /// The children that a failed fork reaped and that no wait has asked for.
+    static REAPED: RefCell<Vec<(i32, Change)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Forks. With no room for a process it tries again for about 1 s, so that a short peak does not end a
+/// script. Ctrl-C and the end of the time of a hook end that. A child that `joins` a group reaps no other:
+/// the group of a leader that ended is there until its reaping.
+fn fork_or_wait(joins: bool) -> io::Result<ForkResult> {
+    let mut wait = 1;
+    loop {
+        #[expect(unsafe_code, reason = "fork() is unsafe in a process with more than one thread")]
+        // SAFETY: the shell has one thread (the IPC client has more, and never forks), so the child
+        // gets a consistent copy of all memory and locks. The child allocates: it applies the
+        // redirections, runs the interpreter and writes messages. That is sound only with one thread.
+        let forked = if fork_is_refused() { Err(Errno::EAGAIN) } else { unsafe { fork() } };
+        match forked {
+            Err(Errno::EAGAIN | Errno::ENOMEM)
+                if wait <= 512 && !is_pending(SIGINT) && !time_over() => {}
+            // The only way for a fork that worked: one more round would be a fork bomb.
+            _ => return forked.map_err(io::Error::from),
+        }
+        // A child that ended counts as a process until it is reaped.
+        while !joins && let (Some(pid), Waited::Changed(change)) = reap(-1, WaitPidFlag::WNOHANG) {
+            REAPED.with_borrow_mut(|reaped| reaped.push((pid, change)));
+        }
+        // A caught signal costs no try. In short steps, so that one just before a `poll` is seen.
+        let end = Instant::now() + Duration::from_millis(wait);
+        while end.checked_duration_since(Instant::now()).is_some() && !is_pending(SIGINT) {
+            let _ = poll(&mut [], PollTimeout::from(1_u8));
+        }
+        wait *= 2;
+    }
+}
+
+/// With the feature `test-hooks`, the forks from the first to the last number in
+/// `PSH_TEST_FORK_FAILS` fail. A child counts on from its parent.
+fn fork_is_refused() -> bool {
+    static FORKS: AtomicUsize = AtomicUsize::new(0);
+    let named = || {
+        let number = FORKS.fetch_add(1, Ordering::Relaxed) + 1;
+        let range = std::env::var("PSH_TEST_FORK_FAILS").ok()?;
+        let (first, last) = range.split_once('-')?;
+        Some((first.parse().ok()?..=last.parse().ok()?).contains(&number))
+    };
+    cfg!(feature = "test-hooks") && named().unwrap_or(false)
+}
+
 /// Starts a child process that runs `body` and exits with the status it returns. With a `group`,
 /// the child joins it and the stop signals get their default action.
 pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Result<Child> {
@@ -703,12 +813,10 @@ pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Resu
         std::fs::read_dir("/proc/self/task").map_or(true, |tasks| tasks.count() == 1),
         "fork with more than one thread"
     );
-    #[expect(unsafe_code, reason = "fork() is unsafe in a process with more than one thread")]
-    // SAFETY: the shell has one thread (the IPC client has more, and never forks), so the child
-    // gets a consistent copy of all memory and locks. The child allocates: it applies the
-    // redirections, runs the interpreter and writes messages. That is sound only with one thread.
-    match unsafe { fork() }.map_err(io::Error::from)? {
+    match fork_or_wait(group.is_some_and(|group| group.id != 0))? {
         ForkResult::Parent { child } => {
+            // The kernel gave this ID to a new process.
+            REAPED.with_borrow_mut(|reaped| reaped.retain(|&(pid, _)| pid != child.as_raw()));
             // Both sides set the group, so that it exists before the child runs a program and
             // before the next child of the job joins it. The one that comes second fails.
             if let Some(group) = group {
@@ -718,6 +826,7 @@ pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Resu
         }
         ForkResult::Child => {
             set_deadline(None);
+            psh_editor::forget_terminal();
             crate::shell::pause("fork");
             if let Some(group) = group {
                 let _ = setpgid(Pid::from_raw(0), Pid::from_raw(group.id));
@@ -811,19 +920,19 @@ pub(crate) fn signal_text(number: i32) -> String {
 
 /// Waits for `child` to end. Gives its exit status, or 128 plus the signal number that ended it.
 pub(crate) fn wait(child: &Child) -> io::Result<u8> {
-    wait_with(child, || None)
+    wait_with(child, || None).map(Change::status)
 }
 
 /// As `wait`. `until` gives the time to look again, for the other work of the caller.
 pub(crate) fn wait_with(
     child: &Child,
     mut until: impl FnMut() -> Option<Instant>,
-) -> io::Result<u8> {
+) -> io::Result<Change> {
     loop {
         match await_pid(child.id(), false, Some(child.id()), until()) {
             Waited::Changed(change) => {
                 end_group(child.id());
-                return Ok(change.status());
+                return Ok(change);
             }
             Waited::Running | Waited::Interrupted => {}
             Waited::NotChild => return Err(Errno::ECHILD.into()),
@@ -877,7 +986,16 @@ pub(crate) fn wait_pid(pid: i32, block: bool, stops: bool) -> Waited {
     if !block {
         flags = flags.union(WaitPidFlag::WNOHANG);
     }
-    match waitpid(Pid::from_raw(pid), Some(flags)) {
+    let reaped = REAPED.with_borrow_mut(|reaped| {
+        reaped.iter().position(|&(known, _)| known == pid).map(|index| reaped.swap_remove(index))
+    });
+    reaped.map_or_else(|| reap(pid, flags).1, |(_, change)| Waited::Changed(change))
+}
+
+/// The child that `waitpid` gives, and its change.
+fn reap(pid: i32, flags: WaitPidFlag) -> (Option<i32>, Waited) {
+    let found = waitpid(Pid::from_raw(pid), Some(flags));
+    let waited = match found {
         Ok(WaitStatus::Exited(_, code)) => {
             Waited::Changed(Change::Exited(u8::try_from(code).unwrap_or(1)))
         }
@@ -886,7 +1004,8 @@ pub(crate) fn wait_pid(pid: i32, block: bool, stops: bool) -> Waited {
         Ok(_) => Waited::Running,
         Err(Errno::EINTR) => Waited::Interrupted,
         Err(_) => Waited::NotChild,
-    }
+    };
+    (found.ok().and_then(|status| status.pid()).map(Pid::as_raw), waited)
 }
 
 /// The standard output of a program under `--max-output`: the shell copies it from a pipe to its
@@ -1060,7 +1179,7 @@ pub(crate) fn run_until(
     }
     unblock_signals();
     meanwhile();
-    let group = -child.id();
+    let group = child.id();
     let (mut ended, mut kill_at) = (None, None);
     loop {
         if let Waited::Changed(change) = wait_pid(child.id(), false, false) {
@@ -1073,13 +1192,13 @@ pub(crate) fn run_until(
             None if now >= deadline => {
                 // A stopped process gets the signal only after `SIGCONT`.
                 for number in [SIGTERM, SIGCONT] {
-                    drop(kill(group, number));
+                    drop(kill_group(group, number));
                 }
                 kill_at = Some(now + grace);
             }
-            Some(_) if ended.is_some() && kill(group, 0).is_err() => return Ok(None),
+            Some(_) if ended.is_some() && kill_group(group, 0).is_err() => return Ok(None),
             Some(at) if now >= at => {
-                drop(kill(group, SIGKILL));
+                drop(kill_group(group, SIGKILL));
                 // Fails when the child was reaped before.
                 drop(wait(&child));
                 return Ok(None);
@@ -1088,7 +1207,7 @@ pub(crate) fn run_until(
         }
         while let Some(number) = take_signal() {
             if number != SIGCHLD {
-                drop(kill(group, number));
+                drop(kill_group(group, number));
             }
         }
         pause(output.as_deref_mut());
@@ -1131,6 +1250,12 @@ pub(crate) fn kill(pid: i32, number: i32) -> io::Result<()> {
     }
 }
 
+/// As [`kill`], for each process of `group`. A job with no process has the group 0, and 0 and -1 would name
+/// the group of the shell and every process.
+pub(crate) fn kill_group(group: i32, number: i32) -> io::Result<()> {
+    if group > 1 { kill(-group, number) } else { Err(Errno::ESRCH.into()) }
+}
+
 /// The standard search path (`confstr(_CS_PATH)`), used when `PATH` is unset and by `command -p`.
 /// Hosts such as NixOS keep the standard utilities elsewhere than `/bin`.
 pub(crate) fn default_path() -> &'static [u8] {
@@ -1158,10 +1283,20 @@ pub(crate) fn exit(status: u8) -> ! {
 /// Replaces the process with the program at `path`, with the environment `envp`. Gives the error
 /// when that fails.
 pub(crate) fn exec(path: &CStr, argv: &[CString], envp: &[CString]) -> io::Error {
-    match execve(path, argv, envp) {
-        Ok(never) => match never {},
-        Err(err) => err.into(),
+    // After an error the shell goes on, or runs the file as a script.
+    let Err(err) = as_program(|| execve(path, argv, envp));
+    err.into()
+}
+
+/// Runs `body`, which starts a program, with the action of SIGXFSZ that programs get.
+pub(crate) fn as_program<T>(body: impl FnOnce() -> T) -> T {
+    let ignored = PROGRAMS_IGNORE_XFSZ.load(Ordering::Relaxed);
+    let before = if ignored { None } else { set_action(Signal::SIGXFSZ, SigHandler::SigDfl) };
+    let result = body();
+    if let Some(before) = before {
+        put_back(Signal::SIGXFSZ, &before);
     }
+    result
 }
 
 /// Writes one byte to `fd`: a mark that `marked` finds. A failure leaves no mark.
@@ -1412,8 +1547,13 @@ pub(crate) fn is_noexec(err: &io::Error) -> bool {
 
 /// The description of `err` without its number, as `strerror()` gives it.
 pub(crate) fn error_text(err: &io::Error) -> String {
-    err.raw_os_error()
-        .map_or_else(|| err.to_string(), |code| Errno::from_raw(code).desc().to_owned())
+    let text = |code| match Errno::from_raw(code).desc() {
+        // The text of libc.
+        "Try again" => "Resource temporarily unavailable".to_owned(),
+        "Out of memory" => "Cannot allocate memory".to_owned(),
+        text => text.to_owned(),
+    };
+    err.raw_os_error().map_or_else(|| err.to_string(), text)
 }
 
 /// The value of `PS1` when it is not set: `# ` for the superuser, `$ ` for others (XCU 2.5.3).
@@ -1586,7 +1726,7 @@ pub(crate) fn format_float(
     let size = write(&mut []) + 1;
     let mut out = Vec::new();
     // The width sizes it: memory that is short is no abort.
-    out.try_reserve_exact(size).ok()?;
+    may_fail(|| out.try_reserve_exact(size)).ok()?;
     out.resize(size, 0);
     let len = write(&mut out);
     out.truncate(len);

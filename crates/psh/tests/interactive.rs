@@ -2357,6 +2357,59 @@ const PAUSE_ROWS: &[(&str, &str, Steps)] = &[
     ),
 ];
 
+/// At the prompt a failed fork ends the line only, and so does a Ctrl-C in the wait for a process.
+#[test]
+fn a_failed_fork_at_the_prompt() {
+    // The second command joins the group of the first one, which ended.
+    const JOINS: &str =
+        "env true | { read -r _ _ _ _ g _ </proc/self/stat; [ $g = $$ ]; echo g$?; }\r";
+    const LINE: (&str, &str) = ("echo n$((1+1))\r", "\nn2\r\n");
+    let steps: Steps = &[
+        ("", "$ "),
+        (
+            "env true; echo n$((1+1))\r",
+            "\r\npsh: line 1: fork: Resource temporarily unavailable\r\n$ ",
+        ),
+        ("echo $?\r", "\r\n254\r\n"),
+    ];
+    run_lua_row(("", steps, 0), &[("PSH_TEST_FORK_FAILS", "1-11")], &[]);
+    // The first fork is the substitution, whose signal is there when the second one fails.
+    let interrupted: Steps = &[
+        ("", "$ "),
+        ("env true $(kill -s INT $$); echo n$((1+1))\r", "C\r\n$ "),
+        ("echo $?\r", "\r\n130\r\n"),
+    ];
+    run_lua_row(("", interrupted, 0), &[("PSH_TEST_FORK_FAILS", "2-9")], &[]);
+    // With no process at all the shell lives, and each prompt waits once.
+    let hook = "psh.hook('prompt', function() psh.run('echo a | cat') end)";
+    let segment = "psh.prompt { left = { { render = tostring, async = { 'true' } }, '$ ' } }";
+    let complete = "psh.run(\"complete -C 'echo aaa' foo\")";
+    let rows: [(_, Steps, _); 4] = [
+        ("", &[("", "$ "), (JOINS, "\ng1\r\n")], "2-7"),
+        (hook, &[("", "over 1 s: stopped\r\n"), LINE], "1-999"),
+        (segment, &[("", "unavailable\r\n"), LINE], "1-999"),
+        (complete, &[("foo \t", "foo "), ("\x15:\r", "$ "), LINE], "1-999"),
+    ];
+    for (config, keys, fails) in rows {
+        run_lua_row((config, keys, 0), &[("PSH_TEST_FORK_FAILS", fails)], &[]);
+    }
+}
+
+/// A shell that has no memory while its editor reads puts the mode of the terminal back.
+#[test]
+fn no_memory_at_the_prompt() {
+    let grow = "psh.complete('echo', { args = function() return { ('x'):rep(2^30) } end })";
+    let steps: Steps = &[
+        ("", "$ "),
+        (
+            "sh -c '\"$PSH\" --rlimit as=300000000; echo $?; stty -a | tr \" \" \"\\n\" | grep -x -e .*icanon -e .*echo'\r",
+            "$ ",
+        ),
+        ("echo \t", "psh: out of memory\r\n2\r\nicanon\r\necho\r\n"),
+    ];
+    run_lua_row((grow, steps, 0), &[], &[]);
+}
+
 /// The rows run at the same time: one after the other, they pass the time limit of a test.
 #[test]
 fn hook_limit_rows() {

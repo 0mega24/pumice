@@ -32,7 +32,9 @@ fn command_of<'a>(file: &'a str, section: &str) -> Option<&'a str> {
 /// One read of each folder, as a `man -w` for each command is far slower.
 fn pages() -> HashMap<String, PathBuf> {
     let manpath = std::env::var_os("MANPATH").filter(|path| !path.is_empty()).or_else(|| {
-        let out = Command::new("manpath").stdin(Stdio::null()).stderr(Stdio::null()).output();
+        let mut command = Command::new("manpath");
+        command.stdin(Stdio::null()).stderr(Stdio::null());
+        let out = crate::sys::as_program(|| command.output());
         Some(OsString::from_vec(out.ok()?.stdout.trim_ascii().to_vec()))
     });
     let mut found = HashMap::new();
@@ -62,7 +64,7 @@ fn read(path: &Path) -> Option<Vec<u8>> {
     };
     let mut command = Command::new(tool);
     command.args(["-dc", "--"]).arg(path).stdin(Stdio::null()).stderr(Stdio::null());
-    let out = command.output().ok()?;
+    let out = crate::sys::as_program(|| command.output()).ok()?;
     out.status.success().then_some(out.stdout)
 }
 

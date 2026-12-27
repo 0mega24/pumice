@@ -67,8 +67,14 @@ $ psh --agent -c 'echo $nothing'
 {"col":6,"command":"","kind":"exec","line":1,"message":"nothing: parameter not set","status":0,"type":"error"}
 ```
 
-`kind` `limit` comes from `--max-output` or `--rlimit`, and `timeout` from the two timeouts. A restricted shell adds
-the kind `restricted`.
+`kind` `limit` comes from `--max-output`, `--rlimit` or a shell that has no memory, and `timeout` from the two timeouts. A
+restricted shell adds the kind `restricted`.
+
+When the system has no room for a process, psh tries again for about 1 s. Then the script ends with status 254:
+
+```json
+{"col":1,"command":"","kind":"exec","line":1,"message":"fork: Resource temporarily unavailable","status":254,"type":"error"}
+```
 
 ## The trace
 

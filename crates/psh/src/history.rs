@@ -95,7 +95,8 @@ impl History {
             (self.offset, self.ino) = (0, meta.ino());
         }
         let mut text = Vec::new();
-        if file.seek(SeekFrom::Start(self.offset)).is_err() || file.read_to_end(&mut text).is_err()
+        if file.seek(SeekFrom::Start(self.offset)).is_err()
+            || crate::sys::may_fail(|| file.read_to_end(&mut text)).is_err()
         {
             return;
         }
@@ -149,7 +150,9 @@ impl History {
         let mut text = Vec::new();
         // Another session that compacts first leaves this file with no name.
         let current = fs::metadata(path).ok().zip(file.metadata().ok());
-        if current.is_none_or(|(a, b)| a.ino() != b.ino()) || file.read_to_end(&mut text).is_err() {
+        if current.is_none_or(|(a, b)| a.ino() != b.ino())
+            || crate::sys::may_fail(|| file.read_to_end(&mut text)).is_err()
+        {
             return;
         }
         let lines: Vec<&[u8]> =
@@ -185,7 +188,8 @@ fn dir(sh: &Shell) -> Option<PathBuf> {
 /// is left out; a missing file has no rows.
 #[cfg(feature = "data")]
 pub(crate) fn rows(sh: &Shell) -> Vec<Value> {
-    let text = dir(sh).and_then(|dir| fs::read(dir.join("history")).ok()).unwrap_or_default();
+    let text =
+        dir(sh).and_then(|dir| crate::sys::read_file(dir.join("history")).ok()).unwrap_or_default();
     let lines = text.split(|&b| b == b'\n');
     let entries = lines.filter_map(|line| serde_json::from_slice::<Value>(line).ok());
     // `when` is Unix seconds, as `modified` of `ls`.
@@ -244,7 +248,7 @@ pub(crate) fn import(sh: &Shell, args: &[Vec<u8>]) -> Result<usize, String> {
         .map(|f| PathBuf::from(OsStr::from_bytes(f)))
         .or(default)
         .ok_or("no history file to read")?;
-    let bytes = fs::read(&path)
+    let bytes = crate::sys::read_file(&path)
         .map_err(|e| format!("{}: {}", path.display(), crate::sys::error_text(&e)))?;
     let mut entries = parse(&bytes);
     // An entry with no time takes the time of the one before it.

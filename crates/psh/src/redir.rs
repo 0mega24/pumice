@@ -239,7 +239,7 @@ pub(crate) fn capture(
     let mut outputs = [Vec::new(), Vec::new()];
     for (file, output) in files.iter_mut().zip(&mut outputs) {
         file.rewind()?;
-        let _size = file.read_to_end(output)?;
+        let _size = sys::may_fail(|| file.read_to_end(output))?;
     }
     Ok((result, outputs))
 }

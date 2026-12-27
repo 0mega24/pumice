@@ -1,7 +1,7 @@
 //! Command substitution (XCU 2.6.3).
 
 use std::ffi::OsStr;
-use std::fs::{self, File};
+use std::fs::File;
 use std::io::{self, Read};
 use std::os::fd::{AsFd, AsRawFd, OwnedFd, RawFd};
 use std::os::unix::ffi::OsStrExt;
@@ -14,7 +14,7 @@ use psh_syntax::{
 };
 
 use crate::builtin::trap;
-use crate::exec::{RUN_END, is_lone_list, run_list};
+use crate::exec::{RUN_END, fork_failed, is_lone_list, run_list};
 use crate::expand::expand_single;
 use crate::field::Field;
 use crate::prompt::Commands;
@@ -45,7 +45,7 @@ pub(crate) fn output(
     if let Some(name) = name.as_deref().filter(|n| sys::is_regular(Path::new(OsStr::from_bytes(n))))
     {
         sh.subst_status = 0;
-        let mut bytes = fs::read(OsStr::from_bytes(name)).unwrap_or_else(|err| {
+        let mut bytes = sys::read_file(OsStr::from_bytes(name)).unwrap_or_else(|err| {
             report(
                 src,
                 offset,
@@ -76,11 +76,11 @@ pub(crate) fn capture(
 ) -> Result<(Vec<u8>, u8), Flow> {
     let (read, write) = sys::pipe().or_else(|err| fail(src, offset, "pipe", &err))?;
     let started = start(sh, src, offset, (write, 1), read.as_raw_fd(), body);
-    let child = started.or_else(|err| fail(src, offset, "fork", &err))?;
+    let child = started.or_else(|err| fork_failed(sh, src, offset, &err))?;
     // The parent reads to the end before it waits: a child that fills the pipe would block.
     let mut bytes = Vec::new();
     let mut output = Output { pipe: File::from(read), group: child.id(), commands: &mut sh.prompt };
-    let read_result = output.read_to_end(&mut bytes);
+    let read_result = sys::may_fail(|| output.read_to_end(&mut bytes));
     drop(output);
     let status = sys::wait(&child).or_else(|err| fail(src, offset, "wait", &err))?;
     read_result.or_else(|err| fail(src, offset, "read", &err))?;
@@ -209,20 +209,20 @@ pub(crate) fn process(
     }
     let (read, write) = sys::pipe().or_else(|err| fail(src, offset, "pipe", &err))?;
     let (own, end) = if op == RedirectOp::Input { (read, (write, 1)) } else { (write, (read, 0)) };
-    let started = redir::copy_above(own.as_raw_fd(), &sh.redirect_fds).and_then(|copy| {
-        drop(own);
-        let fd = copy.as_raw_fd();
-        let child = start(sh, src, offset, end, fd, |sh| {
-            substituted(sh, src, offset, (program.0, program.1, None))
-        })?;
-        sh.process_pids.push(child.id());
-        sh.last_bg = Some(child.id());
-        // Not close-on-exec, so that the command can open the name.
-        sys::move_fd(copy, fd)?;
-        sh.process_fds.push(fd);
-        Ok(format!("/dev/fd/{fd}").into_bytes())
+    let copy = redir::copy_above(own.as_raw_fd(), &sh.redirect_fds);
+    let copy = copy.or_else(|err| fail(src, offset, "pipe", &err))?;
+    drop(own);
+    let fd = copy.as_raw_fd();
+    let started = start(sh, src, offset, end, fd, |sh| {
+        substituted(sh, src, offset, (program.0, program.1, None))
     });
-    started.or_else(|err| fail(src, offset, "fork", &err))
+    let child = started.or_else(|err| fork_failed(sh, src, offset, &err))?;
+    sh.process_pids.push(child.id());
+    sh.last_bg = Some(child.id());
+    // Not close-on-exec, so that the command can open the name.
+    sys::move_fd(copy, fd).or_else(|err| fail(src, offset, "pipe", &err))?;
+    sh.process_fds.push(fd);
+    Ok(format!("/dev/fd/{fd}").into_bytes())
 }
 
 /// The output of `code`, which runs in a child with a process group of its own (none with
@@ -248,7 +248,7 @@ pub(crate) fn helper(sh: &mut Shell, code: String) -> io::Result<Vec<u8>> {
     loop {
         if sys::is_pending(sys::SIGINT) || sys::time_over() {
             // The group can be gone: then there is only the child to reap.
-            drop(sys::kill(-child.id(), sys::SIGKILL));
+            drop(sys::kill_group(child.id(), sys::SIGKILL));
             let _status = sys::wait(&child)?;
             return Ok(bytes);
         }

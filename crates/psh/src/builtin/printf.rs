@@ -504,7 +504,7 @@ fn convert(spec: &Spec, args: &[Vec<u8>], used: &mut usize, done: &mut Rendered)
     // The room has the width and the precision, and some bytes for a sign and a prefix. The
     // conversions write to `done.out`, so that no other buffer has the size of the width.
     let size = width.max(precision.unwrap_or(0));
-    if i32::try_from(size).is_err() || done.out.try_reserve(size + 32).is_err() {
+    if i32::try_from(size).is_err() || sys::may_fail(|| done.out.try_reserve(size + 32)).is_err() {
         done.note(Some(TOO_LARGE.to_owned()));
         return false;
     }

@@ -130,7 +130,7 @@ pub(crate) fn find(sh: &Shell, source: &str, tag: &str) -> Result<(PathBuf, Mani
 
 /// The manifest of the plugin in `dir`.
 fn read(dir: &Path) -> Result<Manifest, String> {
-    let text = fs::read(dir.join("plugin.lua"));
+    let text = sys::read_file(dir.join("plugin.lua"));
     manifest(&text.map_err(|err| format!("plugin.lua: {}", sys::error_text(&err)))?)
 }
 
@@ -194,7 +194,7 @@ fn folder(sh: &Shell) -> Result<PathBuf, String> {
 
 fn lock(sh: &Shell) -> Result<Lock, String> {
     let path = config(sh)?.join("plugins.lock");
-    let text = match fs::read(&path) {
+    let text = match sys::read_file(&path) {
         Ok(text) => text,
         Err(err) if err.kind() == ErrorKind::NotFound => return Ok(Lock::new()),
         Err(err) => return Err(at(&path, &err)),

@@ -333,7 +333,7 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
             shell::report_timeout((0, 0), "");
             124
         }
-        Err(err) => usage(format_args!("--timeout: {}", sys::error_text(&err))),
+        Err(err) => shell::child_status(exec::fork_failed(&mut sh, "", 0, &err)),
     }
 }
 

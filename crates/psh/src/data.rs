@@ -328,7 +328,7 @@ pub(crate) fn command(sh: &mut Shell, src: &str, offset: usize, argv: &[Vec<u8>]
 /// The bytes of the standard input, for a stage that a redirection feeds.
 fn read_stdin() -> io::Result<Piped> {
     let mut text = Vec::new();
-    io::stdin().read_to_end(&mut text).map(|_| Piped::Text(text))
+    sys::may_fail(|| io::stdin().read_to_end(&mut text)).map(|_| Piped::Text(text))
 }
 
 /// `table --themes`: `default` and the defined names, one on each line.
@@ -760,7 +760,7 @@ fn open(path: &[u8]) -> Result<Value, String> {
             return Err(format!("open: {shown}: unknown extension; use {known}"));
         }
     };
-    let text = std::fs::read(path).map_err(|err| sys::error_text(&err));
+    let text = sys::read_file(path).map_err(|err| sys::error_text(&err));
     text.and_then(|text| read(&text)).map_err(|message| format!("open: {shown}: {message}"))
 }
 
