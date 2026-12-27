@@ -1,0 +1,1356 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh -c 'ulimit -p 1; trap "echo cleanup" EXIT; while :; do sleep
+ 30 & done'; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh -c 'ulimit -p 1; trap "echo cleanup" EXIT; while :; do sleep
+ 30 & done'; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh -c 'ulimit -p 1; trap "echo cleanup" EXIT; while :; do sleep
+ 30 & done'; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh -c 'ulimit -p 1; trap "echo cleanup" EXIT; while :; do sleep
+ 30 & done'; echo "status $?"
+psh: line 1: fork: Resource temporarily unavailable
+cleanup
+status 254
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh -c 'ulimit -p 1; trap "echo cleanup" EXIT; while :; do sleep
+ 30 & done'; echo "status $?"
+psh: line 1: fork: Resource temporarily unavailable
+cleanup
+status 254
+psh> psh --json-errors -c 'ulimit -p 1; x=$(date)'; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh -c 'ulimit -p 1; trap "echo cleanup" EXIT; while :; do sleep
+ 30 & done'; echo "status $?"
+psh: line 1: fork: Resource temporarily unavailable
+cleanup
+status 254
+psh> psh --json-errors -c 'ulimit -p 1; x=$(date)'; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh -c 'ulimit -p 1; trap "echo cleanup" EXIT; while :; do sleep
+ 30 & done'; echo "status $?"
+psh: line 1: fork: Resource temporarily unavailable
+cleanup
+status 254
+psh> psh --json-errors -c 'ulimit -p 1; x=$(date)'; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh -c 'ulimit -p 1; trap "echo cleanup" EXIT; while :; do sleep
+ 30 & done'; echo "status $?"
+psh: line 1: fork: Resource temporarily unavailable
+cleanup
+status 254
+psh> psh --json-errors -c 'ulimit -p 1; x=$(date)'; echo "status $?"
+{"col":16,"command":"","kind":"exec","line":1,"message":"fork: Resour
+ce temporarily unavailable","status":254,"type":"error"}
+status 254
+psh>
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh -c 'ulimit -p 1; trap "echo cleanup" EXIT; while :; do sleep
+ 30 & done'; echo "status $?"
+psh: line 1: fork: Resource temporarily unavailable
+cleanup
+status 254
+psh> psh --json-errors -c 'ulimit -p 1; x=$(date)'; echo "status $?"
+{"col":16,"command":"","kind":"exec","line":1,"message":"fork: Resour
+ce temporarily unavailable","status":254,"type":"error"}
+status 254
+psh> psh --rlimit as=300000000 -c 'x=a; while :; do x=$x$x; done'; ec
+ho "status $
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh -c 'ulimit -p 1; trap "echo cleanup" EXIT; while :; do sleep
+ 30 & done'; echo "status $?"
+psh: line 1: fork: Resource temporarily unavailable
+cleanup
+status 254
+psh> psh --json-errors -c 'ulimit -p 1; x=$(date)'; echo "status $?"
+{"col":16,"command":"","kind":"exec","line":1,"message":"fork: Resour
+ce temporarily unavailable","status":254,"type":"error"}
+status 254
+psh> psh --rlimit as=300000000 -c 'x=a; while :; do x=$x$x; done'; ec
+ho "status $?"
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh -c 'ulimit -p 1; trap "echo cleanup" EXIT; while :; do sleep
+ 30 & done'; echo "status $?"
+psh: line 1: fork: Resource temporarily unavailable
+cleanup
+status 254
+psh> psh --json-errors -c 'ulimit -p 1; x=$(date)'; echo "status $?"
+{"col":16,"command":"","kind":"exec","line":1,"message":"fork: Resour
+ce temporarily unavailable","status":254,"type":"error"}
+status 254
+psh> psh --rlimit as=300000000 -c 'x=a; while :; do x=$x$x; done'; ec
+ho "status $?"
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh -c 'ulimit -p 1; trap "echo cleanup" EXIT; while :; do sleep
+ 30 & done'; echo "status $?"
+psh: line 1: fork: Resource temporarily unavailable
+cleanup
+status 254
+psh> psh --json-errors -c 'ulimit -p 1; x=$(date)'; echo "status $?"
+{"col":16,"command":"","kind":"exec","line":1,"message":"fork: Resour
+ce temporarily unavailable","status":254,"type":"error"}
+status 254
+psh> psh --rlimit as=300000000 -c 'x=a; while :; do x=$x$x; done'; ec
+ho "status $?"
+psh: out of memory
+status 2
+psh>
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> env -u PS1 psh
+$ PS1='psh> '
+psh> psh -c 'ulimit -p 1; trap "echo cleanup" EXIT; while :; do sleep
+ 30 & done'; echo "status $?"
+psh: line 1: fork: Resource temporarily unavailable
+cleanup
+status 254
+psh> psh --json-errors -c 'ulimit -p 1; x=$(date)'; echo "status $?"
+{"col":16,"command":"","kind":"exec","line":1,"message":"fork: Resour
+ce temporarily unavailable","status":254,"type":"error"}
+status 254
+psh> psh --rlimit as=300000000 -c 'x=a; while :; do x=$x$x; done'; ec
+ho "status $?"
+psh: out of memory
+status 2
+psh> clea
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> (ulimit -f 1; printf %09999d 1 >f; echo "status $?, and the shel
+l goes on")
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> (ulimit -f 1; printf %09999d 1 >f; echo "status $?, and the shel
+l goes on")
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> (ulimit -f 1; printf %09999d 1 >f; echo "status $?, and the shel
+l goes on")
+psh: line 6: printf: write error: File too large
+status 1, and the shell goes on
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> (ulimit -f 1; printf %09999d 1 >f; echo "status $?, and the shel
+l goes on")
+psh: line 6: printf: write error: File too large
+status 1, and the shell goes on
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> (ulimit -f 1; printf %09999d 1 >f; echo "status $?, and the shel
+l goes on")
+psh: line 6: printf: write error: File too large
+status 1, and the shell goes on
+psh> (ulimit -f 1; head -c 9999 /dev/zero >f; echo "status $?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> (ulimit -f 1; printf %09999d 1 >f; echo "status $?, and the shel
+l goes on")
+psh: line 6: printf: write error: File too large
+status 1, and the shell goes on
+psh> (ulimit -f 1; head -c 9999 /dev/zero >f; echo "status $?")
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> (ulimit -f 1; printf %09999d 1 >f; echo "status $?, and the shel
+l goes on")
+psh: line 6: printf: write error: File too large
+status 1, and the shell goes on
+psh> (ulimit -f 1; head -c 9999 /dev/zero >f; echo "status $?")
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> (ulimit -f 1; printf %09999d 1 >f; echo "status $?, and the shel
+l goes on")
+psh: line 6: printf: write error: File too large
+status 1, and the shell goes on
+psh> (ulimit -f 1; head -c 9999 /dev/zero >f; echo "status $?")
+psh: line 7: head -c 9999 /dev/zero: File size limit exceeded
+status 153
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> (ulimit -f 1; printf %09999d 1 >f; echo "status $?, and the shel
+l goes on")
+psh: line 6: printf: write error: File too large
+status 1, and the shell goes on
+psh> (ulimit -f 1; head -c 9999 /dev/zero >f; echo "status $?")
+psh: line 7: head -c 9999 /dev/zero: File size limit exceeded
+status 153
+psh> clear
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> ulimit -S -p
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> ulimit -S -p 1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> ulimit -S -p 1
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> ulimit -S -p 1
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> ulimit -S -p 1
+psh> date; echo no
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> ulimit -S -p 1
+psh> date; echo no
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> ulimit -S -p 1
+psh> date; echo no
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> ulimit -S -p 1
+psh> date; echo no
+psh: line 10: fork: Resource temporarily unavailable
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> ulimit -S -p 1
+psh> date; echo no
+psh: line 10: fork: Resource temporarily unavailable
+psh> echo "status $?, still here
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> ulimit -S -p 1
+psh> date; echo no
+psh: line 10: fork: Resource temporarily unavailable
+psh> echo "status $?, still here"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> ulimit -S -p 1
+psh> date; echo no
+psh: line 10: fork: Resource temporarily unavailable
+psh> echo "status $?, still here"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> ulimit -S -p 1
+psh> date; echo no
+psh: line 10: fork: Resource temporarily unavailable
+psh> echo "status $?, still here"
+status 254, still here
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> ulimit -S -p 1
+psh> date; echo no
+psh: line 10: fork: Resource temporarily unavailable
+psh> echo "status $?, still here"
+status 254, still here
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> ulimit -S -p 1
+psh> date; echo no
+psh: line 10: fork: Resource temporarily unavailable
+psh> echo "status $?, still here"
+status 254, still here
+psh>
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
