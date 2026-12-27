@@ -191,6 +191,8 @@ BASE ?= origin/main
 MUTANTS_DIR = target/mutants-diff
 # Parallel mutants. Hosts with more cores pass a higher number.
 MUTANTS_JOBS ?= 3
+# One part of the mutants, for CI: 0/6 is the first of six.
+MUTANTS_SHARD ?= 0/1
 # A mutant of a process ID can make psh signal pid -1, that is every process of the user. Each test
 # then runs in its own PID namespace, where such a signal ends only that test (tests/mutants-jail.sh). A
 # host that can not make one runs no mutants: on a CI runner the signal would end the runner too.
@@ -223,7 +225,7 @@ mutants: ## Mutants of the diff against BASE (zero missed, zero timeout)
 	git diff $(BASE) -- '*.rs' > $(MUTANTS_DIR)/changes.diff
 	if [ -s $(MUTANTS_DIR)/changes.diff ]; then \
 		status=0; \
-		$(DEV) sh -c '$(SCCACHE_FIRST) ulimit -v 2000000; exec $(MUTANTS_CAP) env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR)' || status=$$?; \
+		$(DEV) sh -c '$(SCCACHE_FIRST) ulimit -v 2000000; exec $(MUTANTS_CAP) env -u CARGO_TARGET_DIR MALLOC_ARENA_MAX=2 cargo mutants -j $(MUTANTS_JOBS) --shard $(MUTANTS_SHARD) --in-diff $(MUTANTS_DIR)/changes.diff --output $(MUTANTS_DIR)' || status=$$?; \
 		$(call mutants_report,$(MUTANTS_DIR)); exit $$status; \
 	else echo "mutants: no Rust changes since $(BASE)"; fi
 
