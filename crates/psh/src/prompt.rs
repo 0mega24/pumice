@@ -16,6 +16,7 @@ use crate::lua::{self, Ended};
 use crate::promptfmt;
 use crate::redir::{capture, high};
 use crate::script::marks;
+use crate::session;
 use crate::shell::{Flow, Shell};
 use crate::sys::{self, Disposition, GRACE, Group, Open, Waited};
 
@@ -147,7 +148,7 @@ impl Commands {
     }
 
     /// Sends `SIGKILL` to the ended commands that had their time, and reaps. Gives when a wait for
-    /// another process must look again, while an ended command is left.
+    /// another process must look again: while an ended command is left, and for the limit of the session.
     pub(crate) fn kill_due(&mut self) -> Option<Instant> {
         let soon = Instant::now() + Duration::from_millis(10);
         self.check();
@@ -158,7 +159,7 @@ impl Commands {
                 None
             }
         });
-        due.min()
+        due.chain(session::look()).min()
     }
 
     /// Ends the commands that `which` names.

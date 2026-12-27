@@ -82,7 +82,8 @@ pub(crate) fn capture(
     let mut output = Output { pipe: File::from(read), group: child.id(), commands: &mut sh.prompt };
     let read_result = sys::may_fail(|| output.read_to_end(&mut bytes));
     drop(output);
-    let status = sys::wait(&child).or_else(|err| fail(src, offset, "wait", &err))?;
+    let status = sys::wait_with(&child, || sh.prompt.kill_due())
+        .map_or_else(|err| fail(src, offset, "wait", &err), |change| Ok(change.status()))?;
     read_result.or_else(|err| fail(src, offset, "read", &err))?;
     Ok((bytes, status))
 }

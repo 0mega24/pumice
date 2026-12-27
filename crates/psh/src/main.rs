@@ -29,6 +29,7 @@ mod prompt;
 mod promptfmt;
 mod redir;
 mod script;
+mod session;
 mod shell;
 mod subst;
 mod sys;
@@ -277,6 +278,7 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
                 return usage(format_args!("--rlimit: {}", sys::error_text(&err)));
             }
         }
+        session::watch();
         if shell.options.monitor {
             builtin::jobs::monitor(shell);
         }
@@ -307,7 +309,8 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
         status
     };
     let Some(&end) = run_end else {
-        return run(&mut sh);
+        let status = run(&mut sh);
+        return if session::leave() { 254 } else { status };
     };
     // The pipe of the mark: high numbers, so that scripts do not see them.
     let Ok((mark_read, mark_write)) = sys::pipe() else {
@@ -324,22 +327,25 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
         run(&mut sh)
     };
     let mark = redir::high(mark_read).ok();
-    match sys::run_until(end, exec::GRACE, body, || (), None) {
-        // The script left the mark when the end of the run cut it; `exit 124` leaves none.
-        Ok(Some(sys::Change::Exited(124)))
-            if mark.as_ref().is_some_and(|fd| sys::marked(fd.as_fd())) =>
-        {
-            shell::report_timeout((0, 0), "");
-            124
-        }
-        Ok(Some(change)) => {
+    // The script left the mark when the end of the run cut it; `exit 124` leaves none.
+    let cut = |change| {
+        change == sys::Change::Exited(124)
+            && mark.as_ref().is_some_and(|fd| sys::marked(fd.as_fd()))
+    };
+    match sys::run_until(end, exec::GRACE, session::terminate, body, || (), None) {
+        Ok(Some(change)) if !cut(change) => {
+            if session::leave() {
+                return 254;
+            }
             if let sys::Change::Killed(number) = change {
                 sys::end_by(number);
             }
             change.status()
         }
-        Ok(None) => {
+        Ok(_) => {
+            session::time_out(end + exec::GRACE);
             shell::report_timeout((0, 0), "");
+            let _reported = session::leave();
             124
         }
         Err(err) => shell::child_status(exec::fork_failed(&mut sh, "", 0, &err)),

@@ -36,7 +36,7 @@ use crate::shell::{
     write_report,
 };
 use crate::sys::{Change, Resource};
-use crate::{arith, array, assist, brace, guard, lua, policy, prompt, redir, script, sys};
+use crate::{arith, array, assist, brace, guard, lua, policy, prompt, redir, script, session, sys};
 
 /// The trace of `--trace` or `--trace-fd`. A global, so that a script with no `#!` that the
 /// shell runs itself writes its lines too, and so that the exec path can write them.
@@ -218,6 +218,9 @@ fn run_pipeline(sh: &mut Shell, src: &str, pipeline: &Pipeline, last: bool) -> E
     });
     sh.helpers.reap();
     let status = result?;
+    if let Some(err) = session::take_met() {
+        return fork_failed(sh, src, pipeline.span.start, &err);
+    }
     sh.status = if pipeline.negated { u8::from(status == 0) } else { status };
     trap::run_pending(sh)?;
     if ignored {
@@ -1375,7 +1378,7 @@ fn run_program(
                 let grace =
                     last.map_or(GRACE, |last| GRACE.min(last.saturating_duration_since(end)));
                 let wait = || give_up_pipes(true, read);
-                sys::run_until(end, grace, || child(sh, copy), wait, output.as_mut())
+                sys::run_until(end, grace, |_| (), || child(sh, copy), wait, output.as_mut())
             }
         };
         if let Some(mut output) = output {
@@ -1545,6 +1548,7 @@ pub(crate) fn exec_external(src: &str, offset: usize, program: &Program) -> u8 {
         report(src, offset, format_args!("{}: not found", program.name()));
         return 127;
     };
+    session::hand_over();
     // No process is left to write the lines of the commands that run now.
     while end_line(src, offset, None) {}
     let err = match policy::seal() {
@@ -1699,6 +1703,9 @@ pub(crate) fn fork_failed<T>(
     // The only line of the session, so it comes before a trap that can exit. The other shells write none.
     if number.is_none() && err.kind() != io::ErrorKind::WouldBlock {
         write_report(at, 254, format_args!("{err}{}", sys::hint(Resource::RLIMIT_NPROC)));
+    }
+    if err.kind() == io::ErrorKind::QuotaExceeded {
+        session::end();
     }
     trap::run_pending(sh)?;
     if number.is_some() {

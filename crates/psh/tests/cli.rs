@@ -763,6 +763,7 @@ fn limits_end_a_run_or_a_command() {
 /// Rows: flags, script, standard output, status, standard error. The sizes of `ulimit` are blocks of 512 bytes for
 /// `-f` and KiB for `-d`.
 #[test]
+#[expect(clippy::too_many_lines, reason = "one table of rows")]
 fn session_limits() {
     const SHOW: &str = "ulimit -Sf; ulimit -Hf; ulimit -Sd; ulimit -Hd";
     const FREE: &str = "unlimited\nunlimited\nunlimited\nunlimited\n";
@@ -790,6 +791,15 @@ fn session_limits() {
     // The limit of another shell, or one that the script set, gets the text of the system.
     const OTHER: &str = r#""$0" -c 'printf %09999d 1 >f'; ulimit -Sf 1; printf %09999d 1 >f"#;
     const SYSTEM: &str = "psh: line 1: printf: write error: File too large\n";
+    const MARK: &str = r#"m=$(ulimit -Sw); [ $m = unlimited ] || echo marked
+        [ $("$0" --agent --timeout 9 -c 'ulimit -Sw') = $m ] && echo kept"#;
+    // A shell with an ID that no process has, and one that a program replaced.
+    const OLD: &str = r#"m=9223372034707292160; ulimit -Sw $m; [ $("$0" --agent -c 'ulimit -Sw') = $m ] || echo own"#;
+    const GONE: &str = r#"m=$(ulimit -Sw); export m; exec sh -c '[ $("$0" --agent -c "ulimit -Sw") = $m ] || echo own' "$0""#;
+    // A run that leaves a server returns at once, and what watches the server ends with it.
+    const KEEPER: &str = r#"p=$("$0" --agent -c 'sleep 60 >f 2>&1 & echo $!' KEEPER)
+        keepers() { [ "$(grep -lazx '[K]EEPER' /proc/[0-9]*/cmdline 2>g)" ]; }; keepers && echo seen; kill $p
+        while keepers; do sleep 0.1; done; echo ok"#;
     let twice = SYSTEM.repeat(2);
     let bad = |value: &str| {
         format!("psh: --limits: {value}: not pids=N, memory=SIZE, file_size=SIZE or off\n")
@@ -845,6 +855,17 @@ fn session_limits() {
         ("", CAUGHT, "\"kind\":\"exec\",\"line\":1,\"message\":\"/nope: \n", 0, String::new()),
         // The kind is of the error, not of its text.
         ("--json-errors", "cd '/no; --limits pids=N changes it'", "", 2, json(CD)),
+        // The mark is there with a limit of processes or of the time, and a nested shell keeps it.
+        ("", "ulimit -Sw", "unlimited\n", 0, String::new()),
+        ("--limits file_size=1T", "ulimit -Sw", "unlimited\n", 0, String::new()),
+        ("--agent --limits off --timeout 9", "ulimit -Sw", "unlimited\n", 0, String::new()),
+        // Only while the shell of the mark lives and looks for the limit of processes.
+        ("--timeout 9", MARK, "marked\n", 1, String::new()),
+        ("", OLD, "own\n", 0, String::new()),
+        ("--agent", GONE, "own\n", 0, String::new()),
+        ("--limits pids=4096", MARK, "marked\nkept\n", 0, String::new()),
+        ("--agent", MARK, "marked\nkept\n", 0, String::new()),
+        ("", KEEPER, "seen\nok\n", 0, String::new()),
         ("--limits pids=0", ":", "", 2, bad("pids=0")),
         ("--limits pids=1K", ":", "", 2, bad("pids=1K")),
         ("--limits file_size=0K", ":", "", 2, bad("file_size=0K")),

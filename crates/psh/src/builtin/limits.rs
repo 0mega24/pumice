@@ -7,6 +7,7 @@ use std::sync::OnceLock;
 use super::{options, write_out};
 use crate::shell::report;
 use crate::sys::{self, Resource};
+use crate::{exec, session};
 
 /// `umask [-S] [mode]`: writes the file creation mask, or sets it. A mode is octal, or symbolic
 /// as for `chmod` with `ugoa`, `+-=` and `rwx` or `ugo` to copy.
@@ -169,7 +170,8 @@ pub(crate) fn session(text: &str) -> Option<Vec<Limit>> {
 /// can raise its own. A default is never above the soft limit that is there, so a nested shell adds nothing. One that
 /// can not be set is left out.
 pub(crate) fn start_session(asked: Option<Vec<Limit>>, agent: bool) -> io::Result<()> {
-    let agent = agent && asked.as_ref().is_none_or(|asked| !asked.is_empty());
+    let off = asked.as_ref().is_some_and(Vec::is_empty);
+    let agent = agent && !off;
     let mut session_limits = asked.unwrap_or_default();
     let own = session_limits.len();
     for limit in session("pids=4096,file_size=64G").filter(|_| agent).into_iter().flatten() {
@@ -185,8 +187,12 @@ pub(crate) fn start_session(asked: Option<Vec<Limit>>, agent: bool) -> io::Resul
             Ok(None) | Err(_) => {}
         }
     }
-    if set.iter().any(|limit| limit.0 == Resource::RLIMIT_NPROC) {
+    let pids = set.iter().any(|limit| limit.0 == Resource::RLIMIT_NPROC);
+    if pids {
         sys::share_limit();
+    }
+    if !off && (pids || exec::RUN_END.get().is_some()) {
+        session::mark(pids);
     }
     let _first = SESSION.set(set);
     Ok(())
@@ -206,7 +212,8 @@ fn start_limit(resource: Resource, mut number: u64, own: bool) -> io::Result<Opt
     Ok((value == number).then_some(number))
 }
 
-fn host_tasks() -> Option<u64> {
+/// The number of tasks of the machine.
+pub(crate) fn host_tasks() -> Option<u64> {
     std::fs::read_to_string("/proc/loadavg").ok()?.split(['/', ' ']).nth(4)?.parse().ok()
 }
 

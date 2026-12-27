@@ -493,7 +493,7 @@ fn await_change(sh: &mut Shell, pid: i32) -> Result<Result<Change, u8>, Flow> {
         let waited = if signal.is_some() {
             Waited::Interrupted
         } else {
-            sys::await_pid(pid, sh.job_control, None, None)
+            sys::await_pid(pid, sh.job_control, None, sh.prompt.kill_due())
         };
         match waited {
             Waited::Changed(change) => return Ok(Ok(change)),

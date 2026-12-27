@@ -23,7 +23,8 @@ use keymap::{apply, lookup, vertical, word_end};
 use menu::Menu;
 pub use menu::{push_fit, text_width};
 pub use screen::{
-    RESET, Style, Theme, drain, holds as holds_fd, is_sgr, poke, size, size_of, wake, wake_fd,
+    RESET, Style, Theme, drain, holds as holds_fd, is_sgr, open_wake, poke, size, size_of, wake,
+    wake_fd,
 };
 use screen::{Screen, watch_resize};
 use vi::Vi;

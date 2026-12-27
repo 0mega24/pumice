@@ -37,12 +37,14 @@ use nix::sys::uio::pread;
 use nix::sys::wait::{WaitPidFlag, WaitStatus, waitpid};
 use nix::unistd::{
     AccessFlags, ForkResult, Group as UserGroup, Pid, User, Whence, access, execve, fork,
-    getgrouplist, getpgrp, isatty, lseek, pipe2, read, setpgid, tcgetpgrp, tcsetpgrp, write,
+    getgrouplist, getpgid, getpgrp, getsid, isatty, lseek, pipe2, read, setpgid, setsid, tcgetpgrp,
+    tcsetpgrp, write,
 };
 
 use psh_syntax::{STACK_RAN_OUT, stack_address};
 
 use crate::builtin::limits::of_session;
+use crate::session;
 
 /// The allocator of the system, which ends the shell when it has no memory. The standard library would
 /// abort, with a text of its own and a core file, and has no stable hook for that.
@@ -777,7 +779,7 @@ fn fork_or_wait(joins: bool) -> io::Result<ForkResult> {
     let mut wait = 1;
     loop {
         if is_over_limit() {
-            return Err(session_limit(false));
+            return Err(session_limit(false, false));
         }
         let forked = try_fork();
         let stops = is_pending(SIGINT) || time_over();
@@ -827,9 +829,17 @@ pub(crate) fn share_limit() {
     let _first = page.map(|page| LIMIT_STATE.set(page));
 }
 
-fn is_over_limit() -> bool {
+/// Ends the session at its limit. False when a shell of the session did it before.
+pub(crate) fn meet_limit() -> bool {
+    LIMIT_STATE.get().is_some_and(|state| state.swap(OVER, Ordering::Relaxed) != OVER)
+}
+
+fn is_over() -> bool {
     LIMIT_STATE.get().is_some_and(|state| state.load(Ordering::Relaxed) == OVER)
-        && EXEMPT.load(Ordering::Relaxed) != pid()
+}
+
+fn is_over_limit() -> bool {
+    is_over() && EXEMPT.load(Ordering::Relaxed) != pid()
 }
 
 /// Lets the shell itself, not one of its children, start programs after the end of the session.
@@ -844,12 +854,18 @@ pub(crate) fn reset_limit() {
     }
 }
 
-/// The error of a fork at the limit of the session: of the kind `Other` for the `first` shell, which writes it, and
-/// `WouldBlock` for the others. Only these two errors of a fork have no number.
-fn session_limit(first: bool) -> io::Error {
-    let kind = if first { io::ErrorKind::Other } else { io::ErrorKind::WouldBlock };
+/// The error of a fork at the limit of the session: of the kind `WouldBlock` for a shell that is not the `first`,
+/// which writes it. Its kind is `QuotaExceeded` when it `ends` all of the session, else `Other`. Only these errors
+/// of a fork have no number.
+pub(crate) fn session_limit(first: bool, ends: bool) -> io::Error {
+    let kind = match (first, ends) {
+        (false, _) => io::ErrorKind::WouldBlock,
+        (true, true) => io::ErrorKind::QuotaExceeded,
+        (true, false) => io::ErrorKind::Other,
+    };
     let most = of_session(Resource::RLIMIT_NPROC).map_or("the permitted", |(most, _)| most);
-    io::Error::new(kind, format!("limit: more than {most} new processes of this user"))
+    let all = if ends { ", so psh ends all that the session started" } else { "" };
+    io::Error::new(kind, format!("limit: more than {most} new processes of this user{all}"))
 }
 
 /// Waits until no other shell looks, and takes its place. False when the session is over. A shell that was killed
@@ -874,7 +890,7 @@ fn look_for_limit() -> io::Result<ForkResult> {
         return Err(Errno::EAGAIN.into());
     };
     if !may_look(state) {
-        return Err(session_limit(false));
+        return Err(session_limit(false, false));
     }
     crate::shell::pause("look");
     let raised = || {
@@ -891,9 +907,11 @@ fn look_for_limit() -> io::Result<ForkResult> {
     let mut forked = try_fork();
     if matches!(forked, Err(Errno::EAGAIN)) && raised().is_some() {
         // A place that got free just before the raised fork is no proof.
+        // Counted before the others know: they end then.
+        let ends = session::has_half();
         forked = try_fork();
         if matches!(forked, Err(Errno::EAGAIN)) {
-            return Err(session_limit(state.swap(OVER, Ordering::Relaxed) != OVER));
+            return Err(session_limit(meet_limit(), ends));
         }
     }
     // The child does it too, perhaps while a third shell looks. Then two look, and still only one writes the line.
@@ -940,6 +958,7 @@ pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Resu
         std::fs::read_dir("/proc/self/task").map_or(true, |tasks| tasks.count() == 1),
         "fork with more than one thread"
     );
+    let parent = pid();
     match fork_or_wait(group.is_some_and(|group| group.id != 0))? {
         ForkResult::Parent { child } => {
             // The kernel gave this ID to a new process.
@@ -952,6 +971,7 @@ pub(crate) fn spawn(group: Option<Group>, body: impl FnOnce() -> u8) -> io::Resu
             Ok(Child(child))
         }
         ForkResult::Child => {
+            session::add_ancestor(parent);
             set_deadline(None);
             psh_editor::forget_terminal();
             crate::shell::pause("fork");
@@ -1127,6 +1147,8 @@ fn reap(pid: i32, flags: WaitPidFlag) -> (Option<i32>, Waited) {
             Waited::Changed(Change::Exited(u8::try_from(code).unwrap_or(1)))
         }
         Ok(WaitStatus::Signaled(_, sig, _)) => Waited::Changed(Change::Killed(libc_signal(sig))),
+        // The end of the session stops each process before it ends it: that is no stop of a user.
+        Ok(WaitStatus::Stopped(..)) if is_over() => Waited::Running,
         Ok(WaitStatus::Stopped(_, sig)) => Waited::Changed(Change::Stopped(libc_signal(sig))),
         Ok(_) => Waited::Running,
         Err(Errno::EINTR) => Waited::Interrupted,
@@ -1279,11 +1301,12 @@ pub(crate) fn stand_in(
 
 /// Starts `body` in a child that leads a new process group, and waits for it until `deadline`.
 /// Then the group gets `SIGTERM`, and `SIGKILL` after `grace` if a process of it is left: gives
-/// `None`. A signal that ends this process goes to the group in its place. `meanwhile` runs before
-/// the wait, which copies `output`. The caller must end soon after: its signals stay caught.
+/// `None`. `late` gets the group at the deadline. A signal that ends this process goes to the group in its place.
+/// `meanwhile` runs before the wait, which copies `output`. The caller must end soon after: its signals stay caught.
 pub(crate) fn run_until(
     deadline: Instant,
     grace: Duration,
+    late: impl Fn(i32),
     body: impl FnOnce() -> u8,
     meanwhile: impl FnOnce(),
     mut output: Option<&mut Capped>,
@@ -1321,6 +1344,7 @@ pub(crate) fn run_until(
                 for number in [SIGTERM, SIGCONT] {
                     drop(kill_group(group, number));
                 }
+                late(group);
                 kill_at = Some(now + grace);
             }
             Some(_) if ended.is_some() && kill_group(group, 0).is_err() => return Ok(None),
@@ -1381,6 +1405,83 @@ pub(crate) fn kill(pid: i32, number: i32) -> io::Result<()> {
 /// the group of the shell and every process.
 pub(crate) fn kill_group(group: i32, number: i32) -> io::Result<()> {
     if group > 1 { kill(-group, number) } else { Err(Errno::ESRCH.into()) }
+}
+
+/// The process group of the process `pid`, or 0.
+pub(crate) fn group_of(pid: i32) -> i32 {
+    getpgid(Some(Pid::from_raw(pid))).map_or(0, Pid::as_raw)
+}
+
+/// In a mark: its shell looks for the limit of processes. The nanoseconds below need 30 bits.
+pub(crate) const LOOKS: u64 = 0x8000_0000;
+
+/// True when the process `pid` has the `mark`, with [`LOOKS`] or not.
+pub(crate) fn has_mark(pid: i32, mark: u64) -> bool {
+    soft_locks(pid).is_some_and(|found| found & !LOOKS == mark)
+}
+
+/// The soft limit of locks of the process `pid`.
+pub(crate) fn soft_locks(pid: i32) -> Option<u64> {
+    // `RLIMIT_LOCKS` on each target; its type in libc is not the same on each.
+    const LOCKS: c_int = 10;
+    let mut found = [0_u64; 2];
+    let old = std::ptr::null::<u64>();
+    #[expect(unsafe_code, reason = "nix has no prlimit()")]
+    // SAFETY: the kernel writes the two numbers of `rlimit64` to `found`, and reads no memory.
+    let done = unsafe {
+        nix::libc::syscall(nix::libc::SYS_prlimit64, pid, LOCKS, old, found.as_mut_ptr())
+    };
+    (done == 0).then_some(found[0])
+}
+
+/// Sends the signal `number` to the process `pid` when it has the `mark` and, with `near`, is in the kernel session of
+/// the shell. Gives whether it still runs, or `None` when it is not such a process.
+pub(crate) fn signal_marked(pid: i32, mark: u64, near: bool, number: i32) -> Option<bool> {
+    use nix::libc::{SYS_pidfd_open, SYS_pidfd_send_signal, syscall};
+    // Most processes are of others, and this call is the cheapest.
+    if !has_mark(pid, mark) {
+        return None;
+    }
+    #[expect(unsafe_code, reason = "nix has no pidfd_open()")]
+    // SAFETY: the call takes numbers, and gives a new descriptor that nothing else owns.
+    let process = unsafe {
+        let fd = RawFd::try_from(syscall(SYS_pidfd_open, pid, 0)).ok().filter(|&fd| fd >= 0)?;
+        OwnedFd::from_raw_fd(fd)
+    };
+    // The process can have ended before the descriptor, which stays with the one that has the ID now.
+    if !has_mark(pid, mark) || near && getsid(Some(Pid::from_raw(pid))) != getsid(None) {
+        return None;
+    }
+    let no_info = std::ptr::null::<nix::libc::siginfo_t>();
+    #[expect(unsafe_code, reason = "nix has no pidfd_send_signal()")]
+    // SAFETY: the call takes numbers and a null pointer, and reads no memory. It fails for a process that is gone.
+    let _sent = unsafe { syscall(SYS_pidfd_send_signal, process.as_raw_fd(), number, no_info, 0) };
+    // Readable from the end of the process on, also before its parent reaps it.
+    Some(!marked(process.as_fd()))
+}
+
+/// Forks a process that runs `body` apart from the shell: with its own session and no descriptor, folder or mark. It
+/// is no child of the shell: a program that takes its place can wait for all of its children.
+pub(crate) fn detach(body: impl FnOnce()) {
+    match try_fork() {
+        Ok(ForkResult::Parent { child }) => return drop(wait(&Child(child))),
+        Ok(ForkResult::Child) => {}
+        Err(_) => return,
+    }
+    let _ = setsid();
+    if !matches!(try_fork(), Ok(ForkResult::Child)) {
+        exit(0)
+    }
+    let _ = chdir(Path::new("/"));
+    drop(close_range(0, RawFd::MAX, 0));
+    for sig in [Signal::SIGHUP, Signal::SIGINT, Signal::SIGQUIT, Signal::SIGTERM] {
+        set_signal(sig, SigHandler::SigDfl);
+    }
+    if let Ok((_, hard)) = limits(Resource::RLIMIT_LOCKS) {
+        drop(set_limits(Resource::RLIMIT_LOCKS, hard, hard));
+    }
+    body();
+    exit(0)
 }
 
 /// The standard search path (`confstr(_CS_PATH)`), used when `PATH` is unset and by `command -p`.

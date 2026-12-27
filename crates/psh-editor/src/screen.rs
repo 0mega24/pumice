@@ -124,12 +124,22 @@ pub fn wake() {
     poke();
 }
 
-/// Sets up the pipe, and makes `SIGWINCH` wake the wait for a key, so that the editor draws again.
-pub(crate) fn watch_resize(host: &dyn Host) -> io::Result<()> {
+/// Makes the pipe, once. `high` moves an end to a number that scripts do not use.
+///
+/// # Errors
+///
+/// When there is no free descriptor.
+pub fn open_wake(high: impl Fn(OwnedFd) -> io::Result<OwnedFd>) -> io::Result<()> {
     if WAKE.get().is_none() {
         let (read, write) = nix::unistd::pipe2(OFlag::O_CLOEXEC | OFlag::O_NONBLOCK)?;
-        drop(WAKE.set((host.high(read)?, host.high(write)?)));
+        drop(WAKE.set((high(read)?, high(write)?)));
     }
+    Ok(())
+}
+
+/// Sets up the pipe, and makes `SIGWINCH` wake the wait for a key, so that the editor draws again.
+pub(crate) fn watch_resize(host: &dyn Host) -> io::Result<()> {
+    open_wake(|end| host.high(end))?;
     // No SA_RESTART: a blocked read of a key must return.
     let action = SigAction::new(SigHandler::Handler(on_resize), SaFlags::empty(), SigSet::empty());
     #[expect(unsafe_code, reason = "sigaction() is unsafe because a handler can be any function")]
@@ -141,7 +151,7 @@ pub(crate) fn watch_resize(host: &dyn Host) -> io::Result<()> {
     Ok(())
 }
 
-/// The read end of the pipe, once the editor made it.
+/// The read end of the pipe, once it is made.
 #[must_use]
 pub fn wake_fd() -> Option<BorrowedFd<'static>> {
     WAKE.get().map(|(read, _)| read.as_fd())

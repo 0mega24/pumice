@@ -477,9 +477,12 @@ fn failed_forks() {
 /// Each script ends at the limit of its session with one line, whichever of its shells meets it, and leaves no
 /// process. A namespace of its own counts its processes only: the shell is one of the 20.
 #[test]
+#[expect(clippy::too_many_lines, reason = "one table of rows")]
 fn a_session_has_a_limit_of_processes() {
-    const TEXT: &str = "limit: more than 20 new processes of this user; --limits pids=N changes it";
-    const JSON: &str = r#""command":"","kind":"limit","line":1,"message":"limit: more than 20 new processes of this user; --limits pids=N changes it","status":254,"type":"error"}"#;
+    const TEXT: &str = "limit: more than 20 new processes of this user, so psh ends all that the session started; --limits pids=N changes it";
+    // psh does not see the processes of its session.
+    const HAND: &str = "limit: more than 20 new processes of this user; --limits pids=N changes it";
+    const JSON: &str = r#""command":"","kind":"limit","line":1,"message":"limit: more than 20 new processes of this user, so psh ends all that the session started; --limits pids=N changes it","status":254,"type":"error"}"#;
     // The trap makes room, then starts a program.
     const TRAP: &str = "p=; trap 'kill $p; wait; env echo clean' EXIT; for i in {1..60}; do sleep 9 & p=\"$p $!\"; done";
     const REPL: &str = "printf '%s\\n' 'p=; for i in {1..60}; do sleep 9 & p=\"$p $!\"; done' 'kill $p; wait' '(env echo clean; :)' |
@@ -498,13 +501,70 @@ fn a_session_has_a_limit_of_processes() {
     // `--limits` needs the number of tasks; the default does not say that it has none.
     const NO_PROC: &str = "mount -t tmpfs t /proc; \"$0\" --limits pids=20 -c 'echo no'; echo $?
         \"$0\" --agent -c 'echo yes'";
+    // What left the shell in each way ends too, but not a process that the session did not start. The shell can end
+    // before them, when its child met the limit.
+    const ALL: &str = r#"sleep 78 & "$0" --limits pids=20 -c 'setsid sleep 77 & (nohup sleep 77 >f 2>&1 &); env -i "$(command -v sleep)" 77 & for i in {1..60}; do sleep 77 & done'; echo $?
+        until [ $(ALIVE) = 1 ]; do sleep 0.1; done"#;
+    // The same with no other way to find them than the range of the IDs, then with none.
+    const RANGE: &str = r#"unshare -m sh -c 'mount -t tmpfs t /proc; mkdir -p /proc/sys/kernel
+        echo 4194304 >/proc/sys/kernel/pid_max; echo 0 0 0 1/0 99 >/proc/loadavg
+        exec "$0" --limits pids=20 -c "for i in {1..60}; do sleep 77 & done"' "$0"; echo $?; ALIVE"#;
+    const HIDDEN: &str = "mount -t tmpfs t /proc; for i in {1..60}; do sleep 9 & done";
+    // The shell sees a bomb of another program, with 90 of 100 processes: the file says that the machine is full.
+    const BOMB: &str = "sh -c 'for i in 91X; do sleep 60 & done; echo 0 0 0 1/999 0 >l; wait'";
+    const INPUTS: &str = "printf '%s\\n' \"BOMB\" 'env echo next' | \"$0\" --agent --repl --limits pids=100 2>&1 | sed 's/.*limit: .*/LIMIT/'";
+    // More than half of the number are of the session, but not enough: another one fills the machine. Then the
+    // server of a run that ended fills it.
+    const INNOCENT: &str =
+        "sh -c 'for i in 60X; do sleep 2 & done; echo 0 0 0 1/999 0 >l; wait; echo lives'";
+    const SERVER: &str = r#""$0" --limits pids=100 -c 'sh -c "for i in 60X; do sleep 60 & done
+        echo 0 0 0 1/999 0 >l; : >few; until [ -e go ]; do sleep 0.1; done
+        for i in 31X; do sleep 60 & done; wait" & until [ -e few ]; do sleep 0.1; done'
+        echo $?; [ $(ALIVE) -ge 60 ] && echo lives; : >go; until [ $(ALIVE) = 0 ]; do sleep 0.1; done"#;
+    // The shell does not wait, and looks at its end.
+    const END: &str = "BOMB & until read -r _ _ _ n _ <l; [ \"$n\" = 1/999 ]; do :; done; echo end";
+    // A program that takes the place of the shell fills the machine, and it has no child that it did not start.
+    const EXEC: &str = r#"echo "BOMB" >bomb; "$0" --limits pids=100 -c 'exec sh bomb' 2>g; echo $?
+        until [ $(ALIVE) = 0 ]; do sleep 0.1; done; echo 0 0 0 1/0 0 >l
+        "$0" --limits pids=20 -c 'exec sh -c "wait; read -r c </proc/\$\$/task/\$\$/children; echo [\$c]"'"#;
+    // Jobs with a group of their own: one that stopped gets `SIGTERM` and has time to end, and those that ignore it get
+    // `SIGKILL`. The end of the first of these starts nothing in the other: all stop before.
+    const JOBS: &str = r#"mkfifo f; PSH_TEST_PAUSE=kill "$0" --timeout 1 -c 'set -m
+        sh -c "trap \"sleep 0.3; echo term; exit\" TERM; kill -s STOP \$\$" &
+        sh -c "trap \"\" TERM; exec sleep 77 >f" & sh -c "trap \"\" TERM; read x <f; echo no" &
+        while :; do :; done'; echo $?; ALIVE"#;
+    // A subshell that waits in the place of its program does not take the end of the session for a stop of a user, and
+    // the shell does not take it for one of its job. The caller of a session does not see a stop.
+    const PIPE: &str = "( (for i in {1..60}; do sleep 9 & done) | sleep 60 ); echo after";
+    const INPUT: &str = "( sleep 60 < <(for i in {1..60}; do sleep 9 & done) ) 2>g || echo after";
+    const JOB: &str = "set -m; sleep 60 | (for i in {1..60}; do sleep 9 & done)";
+    const JOB_INPUT: &str =
+        "printf '%s\\n' 'set -m; sleep 60 | (for i in {1..60}; do sleep 9 & done)' |
+        \"$0\" --agent --repl --limits pids=20 >f 2>&1; grep -c Stopped f; tail -n1 f";
+    const CALLER: &str = r#"echo "BOMB" >bomb
+        "$0" --trace t -c '( "$0" --limits pids=100 -c "exec sh bomb" ); echo $?' 2>g"#;
+    // The outer shell does not look for the limit, so the inner one does.
+    const NESTED: &str = r#"echo "BOMB" >bomb; "$0" --limits pids=100 -c 'sh bomb'; echo $?"#;
+    // The jobs get `SIGTERM` together with the script, and `SIGKILL` at the same time: a second grace makes 5 s. The
+    // tries are for a slow machine.
+    const TOGETHER: &str = r#"set -m; sh -c "trap ': >term; exit' TERM; while :; do sleep 0.1; done" &
+        trap "" TERM; until [ -e term ]; do :; done; echo together; while :; do :; done"#;
+    const ONE_END: &str = r#"for i in 1 2 3; do s=$(date +%s%N); "$0" --timeout 1 -c 'set -m; trap "" TERM; sleep 77 & while :; do :; done' 2>g
+        [ $(($(date +%s%N) - s)) -lt 4900000000 ] && echo once && break; done"#;
+    // A server that left with `setsid` lives.
+    const LEFT: &str = r#""$0" --timeout 3 -c 'setsid sh -c ": >ready; exec sleep 60" >f 2>&1 &
+        until [ -e ready ]; do sleep 0.01; done; sleep 30'; echo $?; ALIVE"#;
     let inside = |flags: &str, script: &str| {
+        let words =
+            |text: String, number| text.replace(&format!("{number}X"), &"x ".repeat(number));
+        let script = [91, 60, 31].into_iter().fold(script.replace("BOMB", BOMB), words);
+        let script = script.replace("ALIVE", "cat /proc/[0-9]*/stat 2>g | grep -c '(sleep) [^Z]'");
         let dir = TempDir::new();
         let mut command = Command::new("timeout");
         // The limit counts from the tasks of the host, which this says are none.
         let start = "echo 0 0 0 1/0 0 >l && mount --bind l /proc/loadavg && exec \"$0\" \"$@\"";
         command.args(["-sKILL", "15", "unshare", "-Urpf", "--mount-proc", "sh", "-c", start, PSH]);
-        command.args(flags.split_whitespace()).args(["-c", script]).current_dir(&dir.0);
+        command.args(flags.split_whitespace()).args(["-c", &script]).current_dir(&dir.0);
         run_with(&mut command)
     };
     // The kernel does not hold the limit for root, and a container can refuse the namespace.
@@ -514,6 +574,8 @@ fn a_session_has_a_limit_of_processes() {
         return;
     }
     let line = format!("psh: line 1: {TEXT}\n");
+    let many = line.replace("20", "100");
+    let hidden = format!("psh: line 1: {HAND}\n");
     let rows: &[(&str, &str, &str, i32, &str)] = &[
         // Bounded, for a shell with no limit.
         ("--limits pids=20", "for i in {1..60}; do sleep 9 & done; echo no", "", 254, &line),
@@ -540,6 +602,36 @@ fn a_session_has_a_limit_of_processes() {
         ("", HOOK, "ran\nran\nran\non\n", 0, ""),
         ("", AFTER, "prompt\npost\nprompt\n", 254, ""),
         ("", NO_PROC, "2\nyes\n", 0, "psh: --limits: pids needs /proc/loadavg\n"),
+        ("", ALL, "254\n", 0, &line),
+        ("", RANGE, "254\n0\n", 1, &line),
+        ("--limits pids=20", HIDDEN, "", 254, &hidden),
+        ("--limits pids=100", "BOMB; echo no", "", 254, &many),
+        ("--limits pids=100", "x=$(BOMB); echo no", "", 254, &many),
+        ("--limits pids=100", "BOMB & wait; echo no", "", 254, &many),
+        ("--limits pids=100", INNOCENT, "lives\n", 0, ""),
+        ("--timeout 14", NESTED, "254\n", 0, &many),
+        (
+            "--timeout 14 --limits pids=100",
+            "trap 'env echo clean' EXIT; BOMB; echo no",
+            "clean\n",
+            254,
+            &many,
+        ),
+        ("", INPUTS, "LIMIT\n[status 254]\nnext\n[status 0]\n", 0, ""),
+        ("", SERVER, "0\nlives\n", 0, ""),
+        ("--limits pids=100", END, "end\n", 254, &many.replace("line 1: ", "")),
+        ("--trace t --limits pids=20", PIPE, "after\n", 0, &line),
+        ("--max-output 100000 --limits pids=20", PIPE, "after\n", 0, &line),
+        ("--agent --trace t --limits pids=20", INPUT, "after\n", 0, ""),
+        ("--agent --max-output 100000 --limits pids=20", INPUT, "after\n", 0, ""),
+        ("--limits pids=20", JOB, "", 254, &line),
+        ("", JOB_INPUT, "0\n[status 254]\n", 0, ""),
+        ("", CALLER, "137\n", 0, ""),
+        ("--timeout 3", TOGETHER, "together\n", 124, "psh: timeout\n"),
+        ("", ONE_END, "once\n", 0, ""),
+        ("", EXEC, "137\n[]\n", 0, ""),
+        ("", JOBS, "term\n124\n0\n", 1, "psh: timeout\n"),
+        ("", LEFT, "124\n1\n", 0, "psh: timeout\n"),
         // The namespace has no process with the ID 1 after the first fork: no limit is the reason.
         (
             "",
