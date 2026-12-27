@@ -1,0 +1,873 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent --limits pids=200 -c 'a() { b | b; }; b() { a | a; }; a'; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent --limits pids=200 -c 'a() { b | b; }; b() { a | a; }; a'; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent --limits pids=200 -c 'a() { b | b; }; b() { a | a; }; a'; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent --limits pids=200 -c 'a() { b | b; }; b() { a | a; }; a'; echo "status $?"
+{"col":7,"command":"","kind":"limit","line":1,"message":"limit: more than 200 processes; --lim
+its pids=N changes it","status":254,"type":"error"}
+{"col":11,"command":"b","kind":"status","line":1,"message":"exit status 254","status":254,"typ
+e":"error"}
+status 254
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent --limits pids=200 -c 'a() { b | b; }; b() { a | a; }; a'; echo "status $?"
+{"col":7,"command":"","kind":"limit","line":1,"message":"limit: more than 200 processes; --lim
+its pids=N changes it","status":254,"type":"error"}
+{"col":11,"command":"b","kind":"status","line":1,"message":"exit status 254","status":254,"typ
+e":"error"}
+status 254
+> psh --agent --limits pids=200 -c 'while :; do sleep 5 & done'; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent --limits pids=200 -c 'a() { b | b; }; b() { a | a; }; a'; echo "status $?"
+{"col":7,"command":"","kind":"limit","line":1,"message":"limit: more than 200 processes; --lim
+its pids=N changes it","status":254,"type":"error"}
+{"col":11,"command":"b","kind":"status","line":1,"message":"exit status 254","status":254,"typ
+e":"error"}
+status 254
+> psh --agent --limits pids=200 -c 'while :; do sleep 5 & done'; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent --limits pids=200 -c 'a() { b | b; }; b() { a | a; }; a'; echo "status $?"
+{"col":7,"command":"","kind":"limit","line":1,"message":"limit: more than 200 processes; --lim
+its pids=N changes it","status":254,"type":"error"}
+{"col":11,"command":"b","kind":"status","line":1,"message":"exit status 254","status":254,"typ
+e":"error"}
+status 254
+> psh --agent --limits pids=200 -c 'while :; do sleep 5 & done'; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent --limits pids=200 -c 'a() { b | b; }; b() { a | a; }; a'; echo "status $?"
+{"col":7,"command":"","kind":"limit","line":1,"message":"limit: more than 200 processes; --lim
+its pids=N changes it","status":254,"type":"error"}
+{"col":11,"command":"b","kind":"status","line":1,"message":"exit status 254","status":254,"typ
+e":"error"}
+status 254
+> psh --agent --limits pids=200 -c 'while :; do sleep 5 & done'; echo "status $?"
+{"col":13,"command":"","kind":"limit","line":1,"message":"limit: more than 200 processes; --li
+mits pids=N changes it","status":254,"type":"error"}
+status 254
+>
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent --limits pids=200 -c 'a() { b | b; }; b() { a | a; }; a'; echo "status $?"
+{"col":7,"command":"","kind":"limit","line":1,"message":"limit: more than 200 processes; --lim
+its pids=N changes it","status":254,"type":"error"}
+{"col":11,"command":"b","kind":"status","line":1,"message":"exit status 254","status":254,"typ
+e":"error"}
+status 254
+> psh --agent --limits pids=200 -c 'while :; do sleep 5 & done'; echo "status $?"
+{"col":13,"command":"","kind":"limit","line":1,"message":"limit: more than 200 processes; --li
+mits pids=N changes it","status":254,"type":"error"}
+status 254
+> clear
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent -c 'ulimit -S -f; ulimit -H -
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent -c 'ulimit -S -f; ulimit -H -f'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent -c 'ulimit -S -f; ulimit -H -f'
+134217728
+unlimited
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent -c 'ulimit -S -f; ulimit -H -f'
+134217728
+unlimited
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent -c 'ulimit -S -f; ulimit -H -f'
+134217728
+unlimited
+> psh --limits file_size=1M -c 'head -c 2M /dev/zero >big; echo "status $?"'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent -c 'ulimit -S -f; ulimit -H -f'
+134217728
+unlimited
+> psh --limits file_size=1M -c 'head -c 2M /dev/zero >big; echo "status $?"'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent -c 'ulimit -S -f; ulimit -H -f'
+134217728
+unlimited
+> psh --limits file_size=1M -c 'head -c 2M /dev/zero >big; echo "status $?"'
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent -c 'ulimit -S -f; ulimit -H -f'
+134217728
+unlimited
+> psh --limits file_size=1M -c 'head -c 2M /dev/zero >big; echo "status $?"'
+psh: line 1: head -c 2M /dev/zero >big: file over 1M; --limits file_size=SIZE changes it
+status 153
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent -c 'ulimit -S -f; ulimit -H -f'
+134217728
+unlimited
+> psh --limits file_size=1M -c 'head -c 2M /dev/zero >big; echo "status $?"'
+psh: line 1: head -c 2M /dev/zero >big: file over 1M; --limits file_size=SIZE changes it
+status 153
+> psh --limits memory=100M -c 'x=a; while :; do x=$x$x; done'; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent -c 'ulimit -S -f; ulimit -H -f'
+134217728
+unlimited
+> psh --limits file_size=1M -c 'head -c 2M /dev/zero >big; echo "status $?"'
+psh: line 1: head -c 2M /dev/zero >big: file over 1M; --limits file_size=SIZE changes it
+status 153
+> psh --limits memory=100M -c 'x=a; while :; do x=$x$x; done'; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent -c 'ulimit -S -f; ulimit -H -f'
+134217728
+unlimited
+> psh --limits file_size=1M -c 'head -c 2M /dev/zero >big; echo "status $?"'
+psh: line 1: head -c 2M /dev/zero >big: file over 1M; --limits file_size=SIZE changes it
+status 153
+> psh --limits memory=100M -c 'x=a; while :; do x=$x$x; done'; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent -c 'ulimit -S -f; ulimit -H -f'
+134217728
+unlimited
+> psh --limits file_size=1M -c 'head -c 2M /dev/zero >big; echo "status $?"'
+psh: line 1: head -c 2M /dev/zero >big: file over 1M; --limits file_size=SIZE changes it
+status 153
+> psh --limits memory=100M -c 'x=a; while :; do x=$x$x; done'; echo "status $?"
+psh: out of memory; --limits memory=SIZE changes it
+status 2
+>
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent -c 'ulimit -S -f; ulimit -H -f'
+134217728
+unlimited
+> psh --limits file_size=1M -c 'head -c 2M /dev/zero >big; echo "status $?"'
+psh: line 1: head -c 2M /dev/zero >big: file over 1M; --limits file_size=SIZE changes it
+status 153
+> psh --limits memory=100M -c 'x=a; while :; do x=$x$x; done'; echo "status $?"
+psh: out of memory; --limits memory=SIZE changes it
+status 2
+> psh --limits swap=1G -c :; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent -c 'ulimit -S -f; ulimit -H -f'
+134217728
+unlimited
+> psh --limits file_size=1M -c 'head -c 2M /dev/zero >big; echo "status $?"'
+psh: line 1: head -c 2M /dev/zero >big: file over 1M; --limits file_size=SIZE changes it
+status 153
+> psh --limits memory=100M -c 'x=a; while :; do x=$x$x; done'; echo "status $?"
+psh: out of memory; --limits memory=SIZE changes it
+status 2
+> psh --limits swap=1G -c :; echo "status $?"
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent -c 'ulimit -S -f; ulimit -H -f'
+134217728
+unlimited
+> psh --limits file_size=1M -c 'head -c 2M /dev/zero >big; echo "status $?"'
+psh: line 1: head -c 2M /dev/zero >big: file over 1M; --limits file_size=SIZE changes it
+status 153
+> psh --limits memory=100M -c 'x=a; while :; do x=$x$x; done'; echo "status $?"
+psh: out of memory; --limits memory=SIZE changes it
+status 2
+> psh --limits swap=1G -c :; echo "status $?"
+psh: --limits: swap=1G: not pids=N, memory=SIZE, file_size=SIZE or off
+status 2
+>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent -c 'ulimit -S -f; ulimit -H -f'
+134217728
+unlimited
+> psh --limits file_size=1M -c 'head -c 2M /dev/zero >big; echo "status $?"'
+psh: line 1: head -c 2M /dev/zero >big: file over 1M; --limits file_size=SIZE changes it
+status 153
+> psh --limits memory=100M -c 'x=a; while :; do x=$x$x; done'; echo "status $?"
+psh: out of memory; --limits memory=SIZE changes it
+status 2
+> psh --limits swap=1G -c :; echo "status $?"
+psh: --limits: swap=1G: not pids=N, memory=SIZE, file_size=SIZE or off
+status 2
+>
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
