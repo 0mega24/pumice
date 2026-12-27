@@ -124,7 +124,8 @@ line longer than `PIPE_BUF` can mix with a line of another process.
 | `--clean-env`, `--env NAME` | Keep only `PATH`, `HOME`, `LANG`, `TERM` and the names you list. |
 
 A timeout sends `SIGTERM` to the process group, then `SIGKILL` after two seconds, and the status is 124 as for
-`timeout(1)`. A command timeout gives two lines: the `timeout` and the `status` of the dead process.
+`timeout(1)`. `--timeout` also ends the jobs that have a group of their own (`set -m`). A program that left with `setsid`
+lives on, because it can be a server that other work uses, such as `sccache`. A command timeout gives two lines: the `timeout` and the `status` of the dead process.
 
 ```console
 $ psh --agent --cmd-timeout 1 -c 'sleep 3'
@@ -139,7 +140,7 @@ error names the option:
 
 ```console
 $ psh --agent -c 'while :; do sleep 60 & done'
-{"col":13,"command":"","kind":"limit","line":1,"message":"limit: more than 4096 new processes of this user; --limits pids=N changes it","status":254,"type":"error"}
+{"col":13,"command":"","kind":"limit","line":1,"message":"limit: more than 4096 new processes of this user, so psh ends all that the session started; --limits pids=N changes it","status":254,"type":"error"}
 $ psh --agent --limits file_size=1M -c 'head -c 2M /dev/zero >big'
 {"col":1,"command":"","kind":"limit","line":1,"message":"head -c 2M /dev/zero >big: file over 1M; --limits file_size=SIZE changes it","status":153,"type":"error"}
 {"col":1,"command":"head -c 2M /dev/zero >big","kind":"status","line":1,"message":"exit status 153","status":153,"type":"error"}
@@ -164,10 +165,21 @@ with `--limits`.
   later, such as a rootless container or a restricted profile with a namespace.
 - **`pids` counts all processes of the user**, also those of other sessions, so a program outside the session can use up the room. Linux
   does not hold it for root. It needs `/proc/loadavg`: without it `--agent` has no default for `pids`, and `--limits pids=N` is an error.
-- **At the limit of `pids`** the shell and all its subshells stop: none starts one more process, except in the `EXIT` trap of the
-  shell. The one line goes to the standard error of the shell that meets the limit first: with `2>/dev/null` there, the status 254 is the only sign.
-  A program that forks without end, such as a `bash` script or a second `psh`, stays at the limit but does not end, and can
-  run on after the shell. `--timeout` ends it only when the shell still runs at that time.
+- **At the limit of `pids`** psh ends all that the session started, also a server that left with `setsid` or `nohup`, and a bomb of another
+  program. Then the shell and its subshells start no process, except in the `EXIT` trap of the shell. At the prompt and with
+  `--repl` the shell stays, and the next input works. The one line goes to the standard error of the shell that meets the limit first: with
+  `2>/dev/null` there, the status is the only sign: 254, or 137 when the shell first saw the end of a program beside. The processes get `SIGKILL`, with
+  no time to clean up.
+- **psh ends nothing when the session is not the cause**: another program fills the machine when less than half of the number are processes of the session
+  after a fork of psh failed, and less than 90 % when psh only sees that the machine is full. The commands that find no room still fail with 254. So two
+  bombs of other programs side by side can each stay below 90 %: both stay at the limit until one of them ends, or until `--timeout`.
+- **`read` in the shell itself does not look for the limit**, so a bomb whose output it waits for stays at the limit until `--timeout`.
+- **Do not set `--limits` for a login shell, a terminal server (`tmux`) or a desktop**: all that they start is one session, and ends together at the limit.
+- **A run that leaves processes returns at once.** A second process of psh looks at the limit for up to 30 s, and ends with the last
+  of them. It writes no line, and the status of the run is that of the script. The same process looks after an `exec`.
+- **Not found at the limit:** a program that starts to grow more than 30 s after the end of the run or after an `exec`, one of another user (`sudo`), one that
+  a daemon starts for you (`docker`, `systemd-run` without `--scope`), one that sets its limit of locks itself, and all of them
+  in a restricted profile that hides `/proc`. The limit itself still holds there.
 - **`memory` has no default**, because AddressSanitizer and ThreadSanitizer reserve terabytes and do not start with it.
 - An `--rlimit` for the same resource wins.
 

@@ -190,6 +190,8 @@ The process group gets
 .BR SIGTERM ,
 and after 2 seconds
 .BR SIGKILL .
+So do the jobs with a group of their own, but not a program that left with
+.BR setsid (1).
 The exit status is 124.
 .TP
 .BI \-\-cmd\-timeout " SECONDS"
@@ -230,6 +232,9 @@ in a restricted profile with a namespace or a rootless container.
 counts all processes of the user, and Linux does not hold it for root.
 It needs
 .IR /proc/loadavg .
+At this limit psh ends all that the session started, also servers, when that is most of the number.
+Do not set it for a login shell, a terminal server or a desktop: all below it is one session.
+For up to 30 seconds after the end of the shell a second process of psh does that.
 .B file_size
 counts the holes of a sparse file and shared memory: a disk image over 64G needs
 .BR "\-\-limits file_size=" \fISIZE\fP.

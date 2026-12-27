@@ -1,6 +1,6 @@
 # 0064: limits of processes, memory and file size for a session
 
-Status: accepted, 2026-12-26. Changes 0012: `--agent` has limits by default.
+Status: accepted, 2026-12-26. Changes 0012: `--agent` has limits by default. Changed 2026-12-27: at the limit of `pids` psh ends the session (0065).
 
 ## Context
 

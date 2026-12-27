@@ -17,7 +17,7 @@ test what the POSIX suites test already. The goal is to test behavior, not each 
     `tests.rs`).
 - Critical modules: the parser (`crates/psh-syntax/src/parse/`), arithmetic (`arith.rs`), field
   splitting (`field.rs`), patterns and globs (`pattern.rs`, `glob.rs`), redirections (`redir.rs`) and
-  the system layer (`sys.rs`). A bug there gives wrong data, a wrong file or a wrong descriptor with
+  the system layer (`sys.rs`, and `session.rs`, which ends processes). A bug there gives wrong data, a wrong file or a wrong descriptor with
   no error. The restricted policy and the IPC socket become critical when they exist.
 - Zero missed mutants applies only to the critical modules. `examine_globs` in `.cargo/mutants.toml`
   is the list. `make mutants` and `make mutants-all` test only those files.
