@@ -320,8 +320,8 @@
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh --agent --limits pids=200 -c 'a() { b | b; }; b() { a | a; }; a'; echo "status $?"
-{"col":7,"command":"","kind":"limit","line":1,"message":"limit: more than 200 processes; --lim
-its pids=N changes it","status":254,"type":"error"}
+{"col":7,"command":"","kind":"limit","line":1,"message":"limit: more than 200 new processes of
+ this user; --limits pids=N changes it","status":254,"type":"error"}
 {"col":11,"command":"b","kind":"status","line":1,"message":"exit status 254","status":254,"typ
 e":"error"}
 status 254
@@ -343,8 +343,8 @@ status 254
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh --agent --limits pids=200 -c 'a() { b | b; }; b() { a | a; }; a'; echo "status $?"
-{"col":7,"command":"","kind":"limit","line":1,"message":"limit: more than 200 processes; --lim
-its pids=N changes it","status":254,"type":"error"}
+{"col":7,"command":"","kind":"limit","line":1,"message":"limit: more than 200 new processes of
+ this user; --limits pids=N changes it","status":254,"type":"error"}
 {"col":11,"command":"b","kind":"status","line":1,"message":"exit status 254","status":254,"typ
 e":"error"}
 status 254
@@ -366,8 +366,8 @@ status 254
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh --agent --limits pids=200 -c 'a() { b | b; }; b() { a | a; }; a'; echo "status $?"
-{"col":7,"command":"","kind":"limit","line":1,"message":"limit: more than 200 processes; --lim
-its pids=N changes it","status":254,"type":"error"}
+{"col":7,"command":"","kind":"limit","line":1,"message":"limit: more than 200 new processes of
+ this user; --limits pids=N changes it","status":254,"type":"error"}
 {"col":11,"command":"b","kind":"status","line":1,"message":"exit status 254","status":254,"typ
 e":"error"}
 status 254
@@ -389,8 +389,8 @@ status 254
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh --agent --limits pids=200 -c 'a() { b | b; }; b() { a | a; }; a'; echo "status $?"
-{"col":7,"command":"","kind":"limit","line":1,"message":"limit: more than 200 processes; --lim
-its pids=N changes it","status":254,"type":"error"}
+{"col":7,"command":"","kind":"limit","line":1,"message":"limit: more than 200 new processes of
+ this user; --limits pids=N changes it","status":254,"type":"error"}
 {"col":11,"command":"b","kind":"status","line":1,"message":"exit status 254","status":254,"typ
 e":"error"}
 status 254
@@ -412,14 +412,14 @@ status 254
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh --agent --limits pids=200 -c 'a() { b | b; }; b() { a | a; }; a'; echo "status $?"
-{"col":7,"command":"","kind":"limit","line":1,"message":"limit: more than 200 processes; --lim
-its pids=N changes it","status":254,"type":"error"}
+{"col":7,"command":"","kind":"limit","line":1,"message":"limit: more than 200 new processes of
+ this user; --limits pids=N changes it","status":254,"type":"error"}
 {"col":11,"command":"b","kind":"status","line":1,"message":"exit status 254","status":254,"typ
 e":"error"}
 status 254
 > psh --agent --limits pids=200 -c 'while :; do sleep 5 & done'; echo "status $?"
-{"col":13,"command":"","kind":"limit","line":1,"message":"limit: more than 200 processes; --li
-mits pids=N changes it","status":254,"type":"error"}
+{"col":13,"command":"","kind":"limit","line":1,"message":"limit: more than 200 new processes o
+f this user; --limits pids=N changes it","status":254,"type":"error"}
 status 254
 >
 
@@ -435,14 +435,37 @@ status 254
 
 ────────────────────────────────────────────────────────────────────────────────
 > psh --agent --limits pids=200 -c 'a() { b | b; }; b() { a | a; }; a'; echo "status $?"
-{"col":7,"command":"","kind":"limit","line":1,"message":"limit: more than 200 processes; --lim
-its pids=N changes it","status":254,"type":"error"}
+{"col":7,"command":"","kind":"limit","line":1,"message":"limit: more than 200 new processes of
+ this user; --limits pids=N changes it","status":254,"type":"error"}
 {"col":11,"command":"b","kind":"status","line":1,"message":"exit status 254","status":254,"typ
 e":"error"}
 status 254
 > psh --agent --limits pids=200 -c 'while :; do sleep 5 & done'; echo "status $?"
-{"col":13,"command":"","kind":"limit","line":1,"message":"limit: more than 200 processes; --li
-mits pids=N changes it","status":254,"type":"error"}
+{"col":13,"command":"","kind":"limit","line":1,"message":"limit: more than 200 new processes o
+f this user; --limits pids=N changes it","status":254,"type":"error"}
+status 254
+> clear
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+> psh --agent --limits pids=200 -c 'a() { b | b; }; b() { a | a; }; a'; echo "status $?"
+{"col":7,"command":"","kind":"limit","line":1,"message":"limit: more than 200 new processes of
+ this user; --limits pids=N changes it","status":254,"type":"error"}
+{"col":11,"command":"b","kind":"status","line":1,"message":"exit status 254","status":254,"typ
+e":"error"}
+status 254
+> psh --agent --limits pids=200 -c 'while :; do sleep 5 & done'; echo "status $?"
+{"col":13,"command":"","kind":"limit","line":1,"message":"limit: more than 200 new processes o
+f this user; --limits pids=N changes it","status":254,"type":"error"}
 status 254
 > clear
 
@@ -480,30 +503,7 @@ status 254
 
 
 ────────────────────────────────────────────────────────────────────────────────
->
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-> psh --agent -c 'ulimit -S -f; ulimit -H -
+> psh --agent -c 'ulimit -S -f; ulimit -H -f'
 
 
 
