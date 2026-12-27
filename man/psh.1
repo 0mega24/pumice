@@ -1312,7 +1312,7 @@ Failure, also a failed write of
 .BR \-\-version .
 .TP
 .B 2
-A wrong option or a syntax error.
+A wrong option, a syntax error, or a shell that has no memory.
 In agent mode an error is a JSON line on standard error:
 .PP
 .RS
@@ -1328,6 +1328,9 @@ A timeout (\fB\-\-timeout\fR, \fB\-\-cmd\-timeout\fR), as
 .TP
 .B 126, 127
 A command that cannot run, and a command that is not found.
+.TP
+.B 254
+The system had no room for a new process, for about 1 second.
 .TP
 .B 128+N
 A command that a signal ended, for example 137 for
