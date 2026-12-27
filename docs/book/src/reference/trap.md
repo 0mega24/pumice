@@ -2,7 +2,7 @@
 
 `trap [-p] [action condition...]`
 
-Sets the commands that run when the shell gets a signal or, for `EXIT`, exits, or shows the traps; an action of `-` resets the conditions and an empty one ignores them.
+Sets the commands that run when the shell gets a signal or, for `EXIT`, exits, or shows the traps; an action of `-` resets the conditions and an empty one ignores them. A condition can start with `SIG`, except in posix mode.
 
 | Option | Meaning |
 |---|---|

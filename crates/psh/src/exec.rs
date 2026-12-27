@@ -31,9 +31,9 @@ use crate::expand::{Mode, expand, expand_assignment, expand_body, expand_single}
 use crate::field::Field;
 use crate::pattern::Pattern;
 use crate::shell::{
-    Exec, Flow, Frame, Function, Key, Saved, Shell, Value, child_status, deeper, enough_stack,
-    is_name, json_exit, position, ran_out, report, report_limit, report_timeout, too_deep,
-    write_report,
+    Exec, Flow, Frame, Function, Key, Options, Saved, Shell, Value, child_status, deeper,
+    enough_stack, is_name, json_exit, position, ran_out, report, report_limit, report_timeout,
+    too_deep, write_report,
 };
 use crate::sys::{Change, Resource};
 use crate::{arith, array, assist, brace, guard, lua, policy, prompt, redir, script, sys};
@@ -501,16 +501,24 @@ pub(crate) fn call(sh: &mut Shell, function: &Function, args: &[Vec<u8>]) -> Exe
     // (XCU `return`). shortcut: `exit` in a function that a trap calls uses `$?` too; give it the
     // trap status when a test needs it.
     let trap_status = sh.trap_status.take();
-    sh.frames.push(Frame::default());
+    sh.frames.push(Frame { options: (sh.options, false), ..Frame::default() });
     sh.calls.push((Rc::clone(&function.name), Rc::clone(&function.file)));
     let holes = sh.funcname_holes.len();
     let result = run_compound(sh, &function.src, &function.body);
     // The EXIT trap sees the locals and the calls of the functions that `exit` ends.
     if !matches!(result, Err(Flow::Exit(_))) {
         sh.return_call(holes);
-        let Frame { vars, getopts, .. } = sh.frames.pop().unwrap_or_default();
+        let Frame { vars, getopts, options, traps, .. } = sh.frames.pop().unwrap_or_default();
         restore(sh, vars);
         sh.getopts = getopts.unwrap_or(sh.getopts);
+        if let (options, true) = options {
+            // Job control and the locale have a state outside the options.
+            let Options { monitor, bytes, .. } = sh.options;
+            sh.options = Options { monitor, bytes, ..options };
+        }
+        if let Some(traps) = traps {
+            trap::restore(sh, &traps);
+        }
     }
     sh.trap_status = trap_status;
     sh.positional = positional;
@@ -992,7 +1000,7 @@ fn run_named(
             // The assignments are a scope around the command. It goes by its place: `exit`
             // leaves the frames of its functions above it.
             let depth = sh.frames.len();
-            sh.frames.push(Frame { vars: saved, getopts, temporary: true });
+            sh.frames.push(Frame { vars: saved, getopts, temporary: true, ..Frame::default() });
             let result = match (&function, builtin) {
                 (Some(function), _) => call(sh, function, argv.get(1..).unwrap_or_default()),
                 (None, Some(builtin)) => declare(sh, src, (builtin, offset), &argv, arrays),

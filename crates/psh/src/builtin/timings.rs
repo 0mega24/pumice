@@ -133,6 +133,12 @@ impl Timings {
         self.runs.push_back((index, took));
     }
 
+    /// Records the run of a hook of bash or zsh.
+    pub(crate) fn hook(&mut self, event: &str, from: &str, took: Duration) {
+        let index = self.stat(Kind::Hook, event, from);
+        self.ran(index, took);
+    }
+
     /// Records the reply of the command of an async segment.
     pub(crate) fn replied(&mut self, program: &str, took: Duration) {
         let index = self.stat(Kind::Async, "async", program);

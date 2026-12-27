@@ -12,7 +12,7 @@ Shows the usage of each command `name`, then its summary and options.
 
 ```console
 $ help -s cd
-cd: cd [-LPe] [dir]
+cd: cd [-LPeq] [dir]
 ```
 
 ```console

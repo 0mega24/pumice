@@ -28,7 +28,7 @@ use crate::shell::{
     report_line,
 };
 use crate::sys::{self, Disposition};
-use crate::{bytes, ipc};
+use crate::{bytes, hooks, ipc};
 
 /// Runs the script `src`. Gives the exit status of the shell. A syntax error stops the script
 /// with status 2 after the commands before it have run (XCU 2.8.1).
@@ -418,6 +418,7 @@ fn run_loop(
                     if top {
                         prompt::wait(sh)?;
                         lua::fire(sh, "pre_exec", command)?;
+                        hooks::run(sh, "preexec", &[bytes::decode(command).into_owned()])?;
                     }
                     let started = Instant::now();
                     // An error that a hook caught wrote no report.
@@ -523,6 +524,7 @@ fn read_next(
         sh.prompt.number = sh.history.cmds.len() + 1;
         let status = sh.status;
         lua::fire(sh, "prompt", status)?;
+        hooks::run(sh, "precmd", &[])?;
     }
     if !more && marks(editor.is_some()) {
         mark(true, &format!("{}\x1b]133;A\x07", folder_mark()));

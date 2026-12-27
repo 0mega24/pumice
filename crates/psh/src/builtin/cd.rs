@@ -7,7 +7,7 @@ use std::path::Path;
 use super::{dirstack, options, write_out};
 use crate::bytes::lines_for;
 use crate::shell::{Exec, Shell, report};
-use crate::{lua, policy, sys};
+use crate::{hooks, lua, policy, sys};
 
 /// How `go` changes the folder: for which command, with which letter and which status on failure.
 #[derive(Clone, Copy)]
@@ -26,12 +26,14 @@ pub(super) fn current(sh: &Shell) -> Vec<u8> {
 
 /// `cd [-L|-P] [dir]`: changes the folder and sets `PWD` and `OLDPWD`. `-` is `OLDPWD`. A `dir`
 /// that does not start with `/`, `.` or `..` is searched in the folders of `CDPATH` first. `-N` and
-/// `+N` are entries of the directory stack; `~N` that no folder has as a name is one too.
+/// `+N` are entries of the directory stack; `~N` that no folder has as a name is one too. `-q` runs no
+/// hook of `chpwd` (zsh).
 pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     if let Some(index) = dirstack::entry_arg(sh, args, true) {
         return dirstack::cd_entry(sh, src, offset, index, args);
     }
-    let Some((letters, operands)) = options(src, offset, "cd", args, b"LPe") else {
+    let known: &[u8] = if sh.options.posix { b"LPe" } else { b"LPeq" };
+    let Some((letters, operands)) = options(src, offset, "cd", args, known) else {
         return Ok(2);
     };
     let var = |name: &[u8]| sh.var(name).unwrap_or_default().to_vec();
@@ -49,13 +51,18 @@ pub(super) fn cd(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> 
     if dest.is_empty() {
         dest = b".".to_vec();
     }
-    let go_args = Go { name: "cd", fail: 2, physical: letters.last() == Some(&b'P'), print_new };
+    let physical = letters.iter().rfind(|letter| b"LP".contains(letter)) == Some(&b'P');
+    let go_args = Go { name: "cd", fail: 2, physical, print_new };
     let autopushd = sh.options.autopushd && !sh.options.posix;
-    go(sh, src, offset, &dest, go_args, |sh, old| {
+    let quiet = sh.no_chpwd;
+    sh.no_chpwd |= letters.contains(&b'q');
+    let result = go(sh, src, offset, &dest, go_args, |sh, old| {
         if autopushd && current(sh) != old {
             dirstack::push_dir(sh, old);
         }
-    })
+    });
+    sh.no_chpwd = quiet;
+    result
 }
 
 /// Changes the folder to `dest`, as `cd` does it: `CDPATH`, `PWD`, `OLDPWD`, the `cd` hook and the
@@ -116,6 +123,11 @@ pub(super) fn go(
         String::from_utf8_lossy(now.unwrap_or_default()).into_owned(),
     );
     lua::fire(sh, "cd", dirs)?;
+    if !std::mem::replace(&mut sh.no_chpwd, true) {
+        let ran = hooks::run(sh, "chpwd", &[]);
+        sh.no_chpwd = false;
+        ran?;
+    }
     Ok(status)
 }
 

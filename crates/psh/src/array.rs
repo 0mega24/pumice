@@ -5,7 +5,9 @@ use psh_syntax::{ArrayItem, Assignment, AssignmentValue, Word, WordPart};
 use crate::arith::{self, BAD_SUBSCRIPT, NOT_SET, Num};
 use crate::brace;
 use crate::expand::{Mode, expand_assignment, expand_operand};
+use crate::field::{Field, Origin};
 use crate::param::is_plain;
+use crate::pattern::Pattern;
 use crate::shell::{Flow, Key, Refused, Shell, Value, is_name, report};
 
 /// An expanded item of an array literal, or the value of another assignment.
@@ -111,9 +113,22 @@ pub(crate) fn refused(src: &str, assignment: &Assignment, err: &Refused) -> Flow
 }
 
 /// The element of `name` that the subscript `word` gives. `None` after it reports one that is
-/// before the start of the array.
+/// before the start of the array. `(I)pattern` and `(Ie)text` of zsh give the place of the last item that
+/// matches: 1 for the first, 0 for none.
 pub(crate) fn key(sh: &mut Shell, src: &str, name: &str, word: &Word) -> Result<Option<Key>, Flow> {
     let text = subscript_text(sh, src, word)?;
+    let exact = text.strip_prefix(b"(Ie)");
+    if let Some(item) = exact.or_else(|| text.strip_prefix(b"(I)"))
+        && length(sh, name.as_bytes()).is_some()
+    {
+        let mut field = Field::default();
+        field.push(item, Origin::Literal);
+        let pattern = Pattern::new(&field, &sh.options);
+        let value = sh.vars.get(name.as_bytes()).and_then(|var| var.value.as_ref());
+        let matches = |v: &&[u8]| if exact.is_some() { *v == item } else { pattern.matches(v) };
+        let at = value.map_or_else(Vec::new, Value::values).iter().rposition(matches);
+        return Ok(Some(Key::Found(at.map_or(0, |at| at + 1))));
+    }
     resolve(sh, src, word.span.start, name, text)
 }
 

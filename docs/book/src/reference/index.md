@@ -17,7 +17,7 @@
 | [set](set.md) | Turns shell options on with `-` or off with `+`, and makes the arguments the positional parameters; with no argument, shows the variables. |
 | [shift](shift.md) | Removes the first `n` positional parameters, 1 by default. |
 | [times](times.md) | Shows the user and system CPU time of the shell on one line, then of its children. |
-| [trap](trap.md) | Sets the commands that run when the shell gets a signal or, for `EXIT`, exits, or shows the traps; an action of `-` resets the conditions and an empty one ignores them. |
+| [trap](trap.md) | Sets the commands that run when the shell gets a signal or, for `EXIT`, exits, or shows the traps; an action of `-` resets the conditions and an empty one ignores them. A condition can start with `SIG`, except in posix mode. |
 | [unset](unset.md) | Removes each variable `name`, or with `-f` each function; `name[subscript]` removes an element of an array (bash). |
 
 ## POSIX built-ins

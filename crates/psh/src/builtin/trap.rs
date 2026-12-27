@@ -1,5 +1,7 @@
 //! `trap` and the trap actions (XCU 2.11, 2.12, `trap`).
 
+use std::collections::HashMap;
+
 use crate::builtin::vars::quote;
 use crate::builtin::write_out;
 use crate::shell::{Exec, Flow, Shell, child_status, report};
@@ -38,7 +40,7 @@ pub(super) fn trap(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
         return 1;
     }
     for condition in conditions {
-        let Some(number) = sys::signal_number(condition) else {
+        let Some(number) = number(sh, condition) else {
             let shown = String::from_utf8_lossy(condition);
             report(src, offset, format_args!("trap: {shown}: bad trap"));
             return 1;
@@ -73,13 +75,30 @@ pub(super) fn trap(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -
     0
 }
 
+/// The number of the condition `name`. Out of posix mode it can start with `SIG`, as in bash and zsh.
+fn number(sh: &Shell, name: &[u8]) -> Option<i32> {
+    let plain = name.strip_prefix(b"SIG").filter(|_| !sh.options.posix);
+    sys::signal_number(plain.unwrap_or(name))
+}
+
+/// Puts back the traps `old` at the end of a function (`setopt localtraps`).
+pub(crate) fn restore(sh: &mut Shell, old: &HashMap<i32, Vec<u8>>) {
+    for number in std::iter::once(0).chain(sys::signals().map(|(number, _)| number)) {
+        if old.get(&number) != sh.traps.get(&number) {
+            let action = old.get(&number).map_or(&b"-"[..], Vec::as_slice);
+            let args = [b"--", action, number.to_string().as_bytes()].map(<[u8]>::to_vec);
+            trap(sh, "", 0, &args);
+        }
+    }
+}
+
 /// Writes `trap -- 'action' NAME` in signal number order: for the `names`, or for each trap, or
 /// with `-p` and no names for each condition, a default one as `-`. A subshell still lists the
 /// traps of its parent (XCU `trap`).
 fn list(sh: &Shell, src: &str, offset: usize, print: bool, names: &[Vec<u8>]) -> u8 {
     let mut numbers = Vec::new();
     for name in names {
-        let Some(number) = sys::signal_number(name) else {
+        let Some(number) = number(sh, name) else {
             let shown = String::from_utf8_lossy(name);
             report(src, offset, format_args!("trap: {shown}: bad trap"));
             return 1;
@@ -157,8 +176,10 @@ fn run_action(sh: &mut Shell, text: String, status: u8) -> Exec {
 /// the child, after its `EXIT` trap.
 pub(crate) fn in_child(sh: &mut Shell, body: impl FnOnce(&mut Shell) -> Exec) -> u8 {
     set_interactive(sh, false);
-    // The commands of the prompt are the parent's: a wait of the child leaves them alone.
-    drop(std::mem::take(&mut sh.prompt));
+    // The commands of the prompt are the parent's: a wait of the child leaves them alone. The number stays:
+    // `chpwd` also runs in a child of the prompt, as in zsh.
+    let prompts = std::mem::take(&mut sh.prompt).number;
+    sh.prompt.number = prompts;
     sh.options.interactive = false;
     sh.parent_traps.clone_from(&sh.traps);
     sh.loop_depth = 0;

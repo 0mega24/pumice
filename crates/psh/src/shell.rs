@@ -226,6 +226,9 @@ pub(crate) struct Shell {
     /// What `timings` prints. The Lua state records into it too.
     pub(crate) timings: Rc<RefCell<Timings>>,
 
+    /// A hook of `chpwd` or a `cd -q` runs: a change of the folder runs no hook of `chpwd`.
+    pub(crate) no_chpwd: bool,
+
     /// `psh.opt.timings_warn` is off.
     pub(crate) timings_quiet: bool,
 }
@@ -309,6 +312,12 @@ pub(crate) struct Frame {
 
     /// Of the assignments before a command: no function, so `local` does not see it.
     pub(crate) temporary: bool,
+
+    /// The options at the start of the function, and whether `setopt localoptions` puts them back.
+    pub(crate) options: (Options, bool),
+
+    /// The traps that `setopt localtraps` puts back.
+    pub(crate) traps: Option<HashMap<i32, Vec<u8>>>,
 }
 
 /// The value of a variable.
@@ -361,6 +370,9 @@ impl Value {
 pub(crate) enum Key {
     Index(usize),
     Name(Vec<u8>),
+
+    /// No element: the number that `(I)` found is the value.
+    Found(usize),
 }
 
 impl Var {

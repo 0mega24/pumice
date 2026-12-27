@@ -765,6 +765,35 @@ fn interactive_shell_reads_and_writes_no_user_file() {
     assert!(!dir.0.join("data").exists(), "a history file");
 }
 
+/// The hooks of bash and zsh run nothing in a profile, whatever the environment, the policy or the user sets.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn no_shell_hook_runs() {
+    let env = "interactive=true,env={keep=['precmd_functions','chpwd_functions'],set={PROMPT_COMMAND='echo BAD',";
+    let dir = folder(&PATHS.replace("env={set={", env));
+    let envs = [
+        ("PSH_TEST_POLICY_ROOT", dir.0.to_str().expect("UTF-8 path")),
+        ("precmd_functions", "echo"),
+        ("chpwd_functions", "echo"),
+        ("BASH_FUNC_precmd%%", "() { echo BAD; }"),
+    ];
+    let mut pty = common::Pty::start_as(&dir, "rpsh", &envs);
+    let mut seen = String::new();
+    for (keys, want) in [
+        ("PROMPT_COMMAND='touch marker'\r", "a change of PROMPT_COMMAND is not allowed"),
+        ("PROMPT_COMMAND+=(touch)\r", "a change of PROMPT_COMMAND is not allowed"),
+        ("precmd() { touch marker; }\r", "a function definition is not allowed"),
+        ("precmd_functions=(eval echo) preexec_functions=(echo) chpwd_functions=(echo)\r", "$ "),
+        ("cd in; echo n$((1+1))\r", "\nn2\r\n"),
+        (":\r", "$ "),
+    ] {
+        pty.send(keys);
+        seen += &pty.expect(want);
+    }
+    assert_eq!(pty.finish(), 0, "status");
+    assert!(!seen.contains("BAD") && !dir.0.join("marker").exists(), "a hook ran: {seen}");
+}
+
 /// A build without the feature `test-hooks` has no test root: it reads only `/etc/pumice`.
 #[cfg(not(feature = "test-hooks"))]
 #[test]

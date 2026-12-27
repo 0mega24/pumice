@@ -20,6 +20,7 @@ mod glob;
 mod guard;
 mod helper;
 mod history;
+mod hooks;
 mod ipc;
 mod lua;
 mod param;
@@ -256,6 +257,10 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
     let bytes = sh.options.bytes;
     sh.options = options;
     sh.options.bytes = bytes;
+    if sh.options.interactive {
+        // The environment starts no code at the prompt.
+        sh.vars.retain(|name, _| !hooks::VARS.contains(&name.as_slice()));
+    }
     if !sh.options.posix {
         sh.set_user_ids();
     }

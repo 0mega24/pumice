@@ -163,7 +163,8 @@ const BINARY: [&[u8]; 13] = [
 fn unary(sh: &mut Shell, letter: u8, arg: &[u8], quoted: bool) -> Truth {
     Ok(match letter {
         b'v' => return is_set(sh, arg, quoted),
-        b'o' => sh.options.is_on(arg),
+        // bash has this option on at a prompt; `set` has it not.
+        b'o' => sh.options.interactive && arg == b"history" || sh.options.is_on(arg),
         b'n' => !arg.is_empty(),
         b'z' => arg.is_empty(),
         b't' => RawFd::try_from(number(arg)?).is_ok_and(sys::is_tty),

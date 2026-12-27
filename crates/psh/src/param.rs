@@ -368,6 +368,9 @@ fn values<'a>(sh: &'a Shell, param: &Parameter, key: Option<&Key>) -> Vec<Cow<'a
     if param.subscript.is_none() && !array {
         return sh.param(&param.name).into_iter().collect();
     }
+    if let Some(Key::Found(at)) = key {
+        return vec![Cow::from(at.to_string().into_bytes())];
+    }
     if !is_list(param) && !array {
         return key.and_then(|key| sh.element(name, key)).map(Cow::from).into_iter().collect();
     }

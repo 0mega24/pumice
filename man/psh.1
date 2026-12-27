@@ -334,7 +334,7 @@ Leaves the innermost loop, or n loops.
 .B builtin [name [argument...]]
 Runs the built\-in name with the arguments, with no search for a function, alias or program of that name; exits 1 when name is no built\-in.
 .TP
-.B cd [\-LPe] [dir]
+.B cd [\-LPeq] [dir]
 Changes the working directory to dir, or to HOME without one.
 .RS
 .TP
@@ -346,6 +346,9 @@ Resolves symbolic links in PWD.
 .TP
 .B \-e
 With \-P, exits 1 when the new PWD is not known.
+.TP
+.B \-q
+Runs no chpwd hook (zsh); not in posix mode.
 .RE
 .TP
 .B command [\-p] [\-v|\-V] name [argument...]
@@ -942,6 +945,9 @@ The directory options of zsh.
 .B nullglob, globdots, caseglob, kshglob, nomatch
 The glob options of zsh: the same as the bash options nullglob, dotglob, nocaseglob (the opposite), extglob and failglob.
 .TP
+.B localoptions, localtraps
+In a function: its end puts the options, or the traps, back.
+.TP
 .B histignoredups, histignorespace, histreduceblanks
 The history options of zsh.
 .TP
@@ -1040,7 +1046,7 @@ Forgets the times of the hooks and segments.
 .RE
 .TP
 .B trap [\-p] [action condition...]
-Sets the commands that run when the shell gets a signal or, for EXIT, exits, or shows the traps; an action of \- resets the conditions and an empty one ignores them.
+Sets the commands that run when the shell gets a signal or, for EXIT, exits, or shows the traps; an action of \- resets the conditions and an empty one ignores them. A condition can start with SIG, except in posix mode.
 .RS
 .TP
 .B \-p
@@ -1301,6 +1307,22 @@ Without it the shell has no socket.
 .B FUNCNEST
 The largest number of nested function calls.
 Unset or 0 is no limit: then the size of the stack is the limit.
+.TP
+.B PROMPT_COMMAND
+Commands that run before each prompt: a string, or an array of them.
+An interactive shell does not take it from the environment.
+The functions
+.BR precmd ,
+.B preexec
+and
+.BR chpwd ,
+and those that the arrays
+.BR precmd_functions ,
+.B preexec_functions
+and
+.B chpwd_functions
+name, run before a prompt, before a command and after a
+.BR cd .
 .TP
 .B SSH_CONNECTION, SSH_ORIGINAL_COMMAND
 Read by the

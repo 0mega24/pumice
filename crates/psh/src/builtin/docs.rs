@@ -94,12 +94,13 @@ pub(crate) const DOCS: &[Doc] = &[
     Doc {
         name: "cd",
         kind: Kind::Posix,
-        usage: "cd [-LPe] [dir]",
+        usage: "cd [-LPeq] [dir]",
         summary: "Changes the working directory to `dir`, or to `HOME` without one.",
         options: &[
             ("-L", "Keeps symbolic links in `PWD` (the default)."),
             ("-P", "Resolves symbolic links in `PWD`."),
             ("-e", "With `-P`, exits 1 when the new `PWD` is not known."),
+            ("-q", "Runs no `chpwd` hook (zsh); not in posix mode."),
         ],
         examples: &[("cd /tmp && pwd", "/tmp\n")],
     },
@@ -365,7 +366,7 @@ pub(crate) const DOCS: &[Doc] = &[
         summary: "Shows the usage of each command `name`, then its summary and options.",
         options: &[("-s", "Only the usage line.")],
         examples: &[
-            ("help -s cd", "cd: cd [-LPe] [dir]\n"),
+            ("help -s cd", "cd: cd [-LPeq] [dir]\n"),
             (
                 "help pwd",
                 "pwd: pwd [-LP]\nShows the working directory.\n  -L  The logical path, with \
@@ -673,6 +674,10 @@ pub(crate) const DOCS: &[Doc] = &[
                 "nullglob, globdots, caseglob, kshglob, nomatch",
                 "The glob options of zsh: the same as the bash options `nullglob`, `dotglob`, `nocaseglob` (the opposite), `extglob` and `failglob`.",
             ),
+            (
+                "localoptions, localtraps",
+                "In a function: its end puts the options, or the traps, back.",
+            ),
             ("histignoredups, histignorespace, histreduceblanks", "The history options of zsh."),
             (
                 "appendhistory, incappendhistory, sharehistory",
@@ -784,7 +789,7 @@ pub(crate) const DOCS: &[Doc] = &[
         name: "trap",
         kind: Kind::Special,
         usage: "trap [-p] [action condition...]",
-        summary: "Sets the commands that run when the shell gets a signal or, for `EXIT`, exits, or shows the traps; an action of `-` resets the conditions and an empty one ignores them.",
+        summary: "Sets the commands that run when the shell gets a signal or, for `EXIT`, exits, or shows the traps; an action of `-` resets the conditions and an empty one ignores them. A condition can start with `SIG`, except in posix mode.",
         options: &[(
             "-p",
             "Shows the traps of the conditions as `trap` commands; with none, of all, also the default ones (bash).",

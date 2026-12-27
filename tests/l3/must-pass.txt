@@ -10,6 +10,7 @@ param/default
 param/empty
 param/empty-array
 param/join
+param/last-index
 param/medium
 param/positional
 param/quote
@@ -40,6 +41,7 @@ arith/float
 arith/float-error
 arith/float-var
 param/case-unicode
+setopt/local
 setopt/names
 print/modifiers
 print/prompt-pwd

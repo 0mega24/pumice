@@ -34,6 +34,9 @@ const ZSH: &[(&str, &str, bool)] = &[
     ("caseglob", "nocaseglob", true),
     ("kshglob", "extglob", false),
     ("nomatch", "failglob", false),
+    // These two are of the function that runs.
+    ("localoptions", "localoptions", false),
+    ("localtraps", "localtraps", false),
     // The history options are not `set -o` options: `setopt` sets them in the history.
     ("histignoredups", "histignoredups", false),
     ("histignorespace", "histignorespace", false),
@@ -83,6 +86,18 @@ pub(super) fn setopt(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>],
                     let name = String::from_utf8_lossy(name);
                     report(src, offset, format_args!("{command}: {name}: always on in psh"));
                     status = 1;
+                }
+                "localoptions" | "localtraps" => {
+                    let traps = value.then(|| sh.traps.clone());
+                    match sh.frames.iter_mut().rfind(|frame| !frame.temporary) {
+                        Some(frame) if opt == "localtraps" => frame.traps = traps,
+                        Some(frame) => frame.options.1 = value,
+                        None => {
+                            let what = format!("{command}: {opt}: only in a function");
+                            report(src, offset, what);
+                            status = 1;
+                        }
+                    }
                 }
                 "histreduceblanks" => sh.history.reduce_blanks = value,
                 "appendhistory" | "incappendhistory" | "sharehistory" => {}

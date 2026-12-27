@@ -515,6 +515,8 @@ hash/stale-entry
 hash/hashall-function
 ext/arith
 ext/arith-data
+ext/hook-words
+ext/trap-sig
 ext/unset-data
 ext/arith-posix
 ext/dbracket

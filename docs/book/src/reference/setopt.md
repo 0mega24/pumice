@@ -9,6 +9,7 @@ Turns on each zsh option `name`, or lists the options that are on. A name can ha
 | `errexit, unset, xtrace, glob, clobber, exec, allexport, notify, verbose, ignoreeof, monitor, hashcmds, vi, emacs, pipefail` | The options of `set -o`, by their zsh names: `unset`, `glob`, `clobber` and `exec` are the opposites of `nounset`, `noglob`, `noclobber` and `noexec`. |
 | `autocd, autopushd, pushdignoredups, pushdsilent, pushdminus, pushdtohome` | The directory options of zsh. |
 | `nullglob, globdots, caseglob, kshglob, nomatch` | The glob options of zsh: the same as the bash options `nullglob`, `dotglob`, `nocaseglob` (the opposite), `extglob` and `failglob`. |
+| `localoptions, localtraps` | In a function: its end puts the options, or the traps, back. |
 | `histignoredups, histignorespace, histreduceblanks` | The history options of zsh. |
 | `appendhistory, incappendhistory, sharehistory` | Always on: psh adds each command to the history file at once. |
 

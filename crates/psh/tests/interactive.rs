@@ -2445,6 +2445,174 @@ fn hook_limit_rows() {
     });
 }
 
+/// The unchanged output of `zoxide init` and `direnv hook` for the shell `$shell`, with fake programs that they run.
+macro_rules! hook_tools {
+    ($shell:literal) => {
+        concat!(
+            "psh.run([[mkdir proj bin; >proj/.envrc; cat >bin/zoxide <<'E'\n#!/bin/sh\n",
+            "case $1 in add) echo \"$3\" >>~/db ;; query) grep \"$5\" ~/db ;; esac\nE\n",
+            "cat >bin/direnv <<'E'\n#!/bin/sh\n",
+            "[ -e .envrc ] && echo 'export FOO=bar;' || echo 'unset FOO;'\nE\n",
+            "chmod +x bin/*; PATH=$HOME/bin:$PATH]])\n",
+            "io.open('z', 'w'):write([==[",
+            include_str!(concat!("../../../tests/compat/fixtures/hooks/zoxide.", $shell)),
+            "]==]):close() io.open('d', 'w'):write([==[",
+            include_str!(concat!("../../../tests/compat/fixtures/hooks/direnv.", $shell)),
+            "]==]):close() psh.run('eval \"$(cat z)\"; eval \"$(cat d)\"')"
+        )
+    };
+}
+
+/// direnv loads and unloads the variable of a folder; zoxide records the folders and `z` goes to one.
+const TOOL_STEPS: Steps = &[
+    ("", "$ "),
+    ("cd proj\r", "$ "),
+    ("echo v$FOO; cd ..\r", "\r\nvbar\r\n$ "),
+    ("echo v$FOO; z proj; pwd; cat ~/db\r", "\r\nv\r\n"),
+    ("", "/proj\r\n"),
+    ("", "/proj\r\n"),
+];
+
+/// The rows of the hooks of bash and zsh: `PROMPT_COMMAND`, `precmd`, `preexec` and `chpwd`.
+const SHELL_HOOK_ROWS: &[Row] = &[
+    // The items in order, then the function, then the array; a name with no function is passed over. Each
+    // hook sees the `$?` of the user, and so does the next command. `PS2` runs none. No history.
+    (
+        "psh.hook('prompt', function() print('lua') end)\n\
+         psh.run([[p() { echo \"p$?\"; return 5; }; precmd() { echo \"c$?\"; false; }; f() { echo \"f$?\"; }\n\
+         PROMPT_COMMAND=(p 'echo \"q$?\"'); precmd_functions=(nosuch f)]])",
+        &[
+            ("", "lua\r\np0\r\nq0\r\nc0\r\nf0\r\n$ "),
+            ("(exit 3)\r", "\r\nlua\r\np3\r\nq3\r\nc3\r\nf3\r\n$ "),
+            ("echo s$?\r", "\r\ns3\r\nlua\r\np0\r\nq0\r\nc0\r\nf0\r\n$ "),
+            ("if true\r", "\r\n> "),
+            ("then PROMPT_COMMAND='echo one'; fi\r", "lua\r\none\r\nq0\r\nc0\r\nf0\r\n$ "),
+            ("fc -ln | grep -c -e echo.*q -e nosuch\r", "\r\n0\r\n"),
+        ],
+        1,
+    ),
+    // `preexec` gets the line as typed, not at an empty one, and sees the `$?` of the last command.
+    (
+        "psh.run([[alias hi='echo HI'; preexec() { echo \"[$1]$?\"; false; }; g() { echo \"g:$1\"; }\n\
+         preexec_functions=(g)]]) psh.hook('pre_exec', function() print('lua') end)",
+        &[
+            ("", "$ "),
+            ("(exit 4)\r", "\r\nlua\r\n[(exit 4)]0\r\ng:(exit 4)\r\n$ "),
+            ("\r", "\r\n$ "),
+            ("hi $?;  :\r", "\r\nlua\r\n[hi $?;  :]4\r\ng:hi $?;  :\r\nHI 4\r\n$ "),
+        ],
+        0,
+    ),
+    // `chpwd` runs for each way to change the folder, also in a function; not for `cd -q`, and a `cd` in it runs
+    // none.
+    (
+        "psh.run([[mkdir a b; setopt autocd; cd a; cd ..; chpwd() { echo \"w${PWD##*/}$?\"; cd .; cd ../b; }\n\
+         k() { echo \"k${OLDPWD##*/}\"; false; }; chpwd_functions=(k)]])\n\
+         psh.hook('cd', function() print('lua') end)",
+        &[
+            ("", "$ "),
+            ("cd a && echo ok$?\r", "\r\nlua\r\nwa0\r\nlua\r\nlua\r\nka\r\nok0\r\n$ "),
+            ("cd -q ../a; echo $((1+1))q\r", "\r\nlua\r\n2q\r\n$ "),
+            (
+                "chpwd() { echo \"w${PWD##*/}\"; }; f() { cd ..; }; f; pushd b >&2; popd >&2; ./a\r",
+                "wpsh-test",
+            ),
+            ("", "\r\nwb\r\n"),
+            ("", "\r\nwpsh-test"),
+            ("", "\r\nwa\r\n"),
+        ],
+        0,
+    ),
+    // As in zsh, also for the same folder.
+    (
+        "psh.run([[chpwd() { echo \"w$PWD$?\"; }]])",
+        &[("", "$ "), ("cd /; cd /; cd .\r", "\r\nw/0\r\nw/0\r\nw/0\r\n$ ")],
+        0,
+    ),
+    // As in zsh, also in a subshell and in a command substitution; the other hooks do not.
+    (
+        "psh.run([[chpwd() { echo \"w$PWD$?\"; }; precmd() { echo \"p$PWD\"; }; cd /]])",
+        &[
+            ("", "p/\r\n$ "),
+            ("(cd /dev); x=$(cd /dev); echo \"x$x\"\r", "\r\nw/dev0\r\nxw/dev0\r\np/\r\n$ "),
+        ],
+        0,
+    ),
+    // No error of a hook ends the shell or stops the next hook: a syntax error (one line for each prompt), `set -u`,
+    // `set -e`, `return`, recursion.
+    (
+        "psh.run([[r() { r; }; precmd() { echo $NOPE; }; k() { false; echo \"k$?\"; }; precmd_functions=(r k)\n\
+         PROMPT_COMMAND=('echo (' 'return 3'); set -eu]])",
+        &[
+            ("", "psh: PROMPT_COMMAND: line 1: syntax error: "),
+            ("", "\r\npsh: line 1: NOPE: parameter not set\r\n"),
+            ("", "psh: line 1: r: recursion too deep\r\nk1\r\n$ "),
+            ("echo s$?\r", "\r\ns0\r\npsh: PROMPT_COMMAND: line 1: syntax error: "),
+            ("", "\r\nk1\r\n$ "),
+        ],
+        0,
+    ),
+    // Posix mode runs none. `history` is the only option that is on for being at the prompt.
+    (
+        "psh.run([[precmd() { echo up; }]])",
+        &[
+            ("[[ -o noglob ]] || echo n$((1+1))\r", "\r\nn2\r\nup\r\n$ "),
+            ("set -o posix; echo n$((1+2))\r", "\r\nn3\r\n$ "),
+        ],
+        0,
+    ),
+    // `exit` in a hook ends the shell.
+    ("", &[("", "$ "), ("PROMPT_COMMAND='exit 7'\r", "\r\n")], 7),
+    ("", &[("", "$ "), ("chpwd() { exit 8; }; cd /; echo no\r", "\r\n")], 8),
+    // Ctrl-C ends the hook, and the prompt comes; before a command, the command does not run.
+    (
+        "",
+        &[
+            ("", "$ "),
+            (
+                "precmd() { echo $((1+1))up; sleep 30; echo no; }; k() { echo no; }; precmd_functions=(k)\r",
+                "2up",
+            ),
+            ("\x03", "\r\n$ "),
+            ("unset -f precmd k; preexec() { echo $((1+1))pre; while :; do :; done; }\r", "\r\n$ "),
+            ("echo n$((1+1))o\r", "2pre"),
+            ("\x03", "^C$ "),
+        ],
+        130,
+    ),
+    // No limit of 1 s, and a row in `timings` for each hook.
+    (
+        "psh.run([[k() { sleep 1.2; echo \"k$((1+1))\"; }; precmd_functions=(k); PROMPT_COMMAND=(: :)]])",
+        &[
+            ("", "k2\r\n$ "),
+            (
+                "unset precmd_functions; timings | grep -e PROMPT_C -e ' k$' | cut -c 21-\r",
+                "1  precmd        k\r\n",
+            ),
+            ("", "1  PROMPT_COMMAND  item 1\r\n"),
+        ],
+        0,
+    ),
+    // The init text of the tools, as they print it, with small fake programs.
+    (hook_tools!("bash"), TOOL_STEPS, 0),
+    (hook_tools!("zsh"), TOOL_STEPS, 0),
+];
+
+#[test]
+fn shell_hook_rows() {
+    at_once(SHELL_HOOK_ROWS, run_lua_rows);
+    // The environment starts no code at the prompt; a script keeps its variables and runs no hook.
+    let envs = [("PROMPT_COMMAND", "echo BAD"), ("precmd_functions", "k")];
+    let config = "psh.run('k() { echo BAD; }')";
+    let steps: Steps =
+        &[("", "$ "), ("echo \"<$PROMPT_COMMAND$precmd_functions>\"\r", "\r\n<>\r\n$ ")];
+    run_lua_row((config, steps, 0), &envs, &[]);
+    let script = "chpwd() { echo BAD; }; precmd() { echo BAD; }; preexec() { echo BAD; }; PROMPT_COMMAND=precmd
+        cd /; (cd /dev); echo $PROMPT_COMMAND";
+    check_rows(&[], &[(script, "precmd\n", 0, "")]);
+    check_rows(&["-i"], &[(script, "precmd\n", 0, "")]);
+}
+
 /// The rows of `psh.plugin` with a folder path.
 const PLUGIN_ROWS: &[Row] = &[
     // It loads once, after `config.lua`, also with an error in that; `require` finds its modules.
