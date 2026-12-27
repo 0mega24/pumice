@@ -250,7 +250,7 @@
 
 
 ────────────────────────────────────────────────────────────────────────────────
-> env -u PS1 psh
+> env -u PS1 ps
 
 
 
@@ -343,7 +343,7 @@ $
 
 ────────────────────────────────────────────────────────────────────────────────
 > env -u PS1 psh
-$ PS1='psh> '
+$ PS1='psh>
 
 
 
@@ -630,7 +630,7 @@ psh> psh --json-errors -c 'ulimit -p 1; x=$(date)'; echo "status $?"
 ce temporarily unavailable","status":254,"type":"error"}
 status 254
 psh> psh --rlimit as=300000000 -c 'x=a; while :; do x=$x$x; done'; ec
-ho "status $
+ho "status $?"
 
 
 
@@ -725,7 +725,7 @@ psh> psh --rlimit as=300000000 -c 'x=a; while :; do x=$x$x; done'; ec
 ho "status $?"
 psh: out of memory
 status 2
-psh> clea
+psh> clear
 
 
 
@@ -853,29 +853,6 @@ l goes on")
 psh: line 6: printf: write error: File too large
 status 1, and the shell goes on
 psh>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
-psh> (ulimit -f 1; printf %09999d 1 >f; echo "status $?, and the shel
-l goes on")
-psh: line 6: printf: write error: File too large
-status 1, and the shell goes on
-psh> (ulimit -f 1; head -c 9999 /dev/zero >f; echo "status $?
 
 
 
@@ -945,7 +922,30 @@ l goes on")
 psh: line 6: printf: write error: File too large
 status 1, and the shell goes on
 psh> (ulimit -f 1; head -c 9999 /dev/zero >f; echo "status $?")
-psh: line 7: head -c 9999 /dev/zero: File size limit exceeded
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> (ulimit -f 1; printf %09999d 1 >f; echo "status $?, and the shel
+l goes on")
+psh: line 6: printf: write error: File too large
+status 1, and the shell goes on
+psh> (ulimit -f 1; head -c 9999 /dev/zero >f; echo "status $?")
+psh: line 7: head -c 9999 /dev/zero >f: File size limit exceeded
 status 153
 psh>
 
@@ -968,7 +968,7 @@ l goes on")
 psh: line 6: printf: write error: File too large
 status 1, and the shell goes on
 psh> (ulimit -f 1; head -c 9999 /dev/zero >f; echo "status $?")
-psh: line 7: head -c 9999 /dev/zero: File size limit exceeded
+psh: line 7: head -c 9999 /dev/zero >f: File size limit exceeded
 status 153
 psh> clear
 
@@ -1032,29 +1032,6 @@ psh>
 
 
 ────────────────────────────────────────────────────────────────────────────────
-psh> ulimit -S -p
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-────────────────────────────────────────────────────────────────────────────────
 psh> ulimit -S -p 1
 
 
@@ -1079,7 +1056,7 @@ psh> ulimit -S -p 1
 
 ────────────────────────────────────────────────────────────────────────────────
 psh> ulimit -S -p 1
-psh>
+
 
 
 
@@ -1125,7 +1102,30 @@ psh>
 
 ────────────────────────────────────────────────────────────────────────────────
 psh> ulimit -S -p 1
-psh> date; echo no
+psh>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+psh> ulimit -S -p 1
+psh> date; echo
 
 
 
@@ -1266,8 +1266,8 @@ psh> ulimit -S -p 1
 psh> date; echo no
 psh: line 10: fork: Resource temporarily unavailable
 psh> echo "status $?, still here"
-
-
+status 254, still here
+psh>
 
 
 
