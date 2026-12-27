@@ -72,12 +72,15 @@ pub trait Host {
     /// The colors of `line`: byte ranges in order, with no overlap. A part with no range has no color.
     fn highlight(&mut self, line: &str) -> Vec<(Range<usize>, Style)>;
 
-    /// The words that can replace `line[start..cursor]`; `history` is what the editor holds.
+    /// The older commands, oldest first. They stay the same while the editor reads a line.
+    fn history(&self) -> &[String];
+
+    /// The words that can replace `line[start..cursor]`.
     ///
     /// # Errors
     ///
     /// A message for the user, in place of the words.
-    fn complete(&mut self, line: &str, cursor: usize, history: &[String]) -> Result<Found, String>;
+    fn complete(&mut self, line: &str, cursor: usize) -> Result<Found, String>;
 
     /// What the user bound to the key with these bytes, `None` when nothing.
     fn bound(&mut self, key: &[u8]) -> Option<Bound>;
@@ -85,7 +88,7 @@ pub trait Host {
     /// Runs the function of a key bound to `Bound::Function`, with the terminal in its old mode.
     /// It may change the line and the byte index of the cursor, and sees the older commands.
     /// False: the shell ends or discards the line.
-    fn call(&mut self, key: &[u8], edit: (&mut String, &mut usize), history: &[String]) -> bool;
+    fn call(&mut self, key: &[u8], edit: (&mut String, &mut usize)) -> bool;
 
     /// The abbreviation of the word that ends at `cursor`, as the start of the word and its
     /// replacement; asked before a Space or Enter ends the word.
@@ -126,16 +129,17 @@ pub struct Prompt {
     pub transient: Option<String>,
 }
 
-/// What one call of `read` holds: the older commands, the keys, the shell, whether the terminal
-/// takes colors and the suggestion (not `dumb`, no `NO_COLOR`), and whether it has the kitty
-/// keyboard protocol.
+/// What one call of `read` holds: the keys, the shell, whether the terminal takes colors and the
+/// suggestion (not `dumb`, no `NO_COLOR`), and whether it has the kitty keyboard protocol.
 struct Session<'a> {
-    history: &'a [String],
     keymap: Keymap,
     host: &'a mut dyn Host,
     styled: bool,
     kitty: &'a mut bool,
     typed: &'a mut Vec<Key>,
+
+    /// A text that no older command starts with, so none starts with a longer one; empty: not known.
+    unmatched: String,
 }
 
 impl Session<'_> {
@@ -214,19 +218,13 @@ pub struct Editor {
 
 impl Editor {
     /// Writes the prompt and reads one line. The terminal is in raw mode only while this waits for a
-    /// key. `host` gets the signals, and gives the prompt, the colors and the completions. `history`
-    /// is the older commands, oldest first, for Up, Down, Ctrl-R and the suggestion. `keymap` gives the
-    /// keys for this line.
+    /// key. `host` gets the signals, and gives the prompt, the colors, the completions and the older
+    /// commands for Up, Down, Ctrl-R and the suggestion. `keymap` gives the keys for this line.
     ///
     /// # Errors
     ///
     /// The terminal can not be read, written or put in raw mode.
-    pub fn read(
-        &mut self,
-        history: &[String],
-        keymap: Keymap,
-        host: &mut dyn Host,
-    ) -> io::Result<Input> {
+    pub fn read(&mut self, keymap: Keymap, host: &mut dyn Host) -> io::Result<Input> {
         watch_resize(host)?;
         // `dumb` is a terminal that has no escape sequences.
         let styled = std::env::var_os("TERM").is_some_and(|term| term != "dumb");
@@ -242,7 +240,7 @@ impl Editor {
         let kitty = kitty.get_or_insert(false);
         let no_color = std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty());
         let styled = styled && !no_color;
-        let mut session = Session { history, keymap, host, styled, kitty, typed };
+        let mut session = Session { keymap, host, styled, kitty, typed, unmatched: String::new() };
         let (mut line, mut cursor) = (String::new(), 0);
         loop {
             // The prompt goes out in raw mode: a key typed after it is never echoed or taken by
@@ -265,13 +263,20 @@ impl Editor {
 }
 
 /// The newest older command that starts with `line`, less `line`; nothing unless the cursor is at
-/// the end of a one-line buffer.
-fn hint<'a>(history: &'a [String], line: &str, cursor: usize) -> &'a str {
+/// the end of a one-line buffer. `unmatched` is the one of `Session`.
+fn hint<'a>(history: &'a [String], line: &str, cursor: usize, unmatched: &mut String) -> &'a str {
     if line.is_empty() || cursor != line.len() || line.contains('\n') {
         return "";
     }
+    if !unmatched.is_empty() && line.starts_with(&*unmatched) {
+        return "";
+    }
     let rest = history.iter().rev().filter_map(|old| old.strip_prefix(line));
-    rest.filter(|rest| !rest.contains('\n')).find(|rest| !rest.is_empty()).unwrap_or_default()
+    let found = rest.filter(|rest| !rest.contains('\n')).find(|rest| !rest.is_empty());
+    if found.is_none() {
+        line.clone_into(unmatched);
+    }
+    found.unwrap_or_default()
 }
 
 /// Right and End take all of the suggestion `hint`, Alt-F one word of it.
@@ -293,8 +298,8 @@ fn show(
     cursor: usize,
 ) -> io::Result<()> {
     if session.styled {
-        let hint = hint(session.history, line, cursor);
-        screen.look(session.host.highlight(line), hint);
+        let spans = session.host.highlight(line);
+        screen.look(spans, hint(session.host.history(), line, cursor, &mut session.unmatched));
     }
     screen.draw(session.prompt(None), line, cursor)
 }
@@ -316,7 +321,7 @@ fn complete(
 ) -> io::Result<()> {
     let found = {
         let _signals = Signals::enter(*session.kitty)?;
-        session.host.complete(line, *cursor, session.history)
+        session.host.complete(line, *cursor)
     };
     let Found { start, shared, words } = match found {
         Ok(found) => found,
@@ -478,9 +483,7 @@ fn press(
         Some(Bound::Action(action)) => Ok(Pressed::Action(action)),
         Some(Bound::Function) => {
             screen.finish(b"\n")?;
-            if !raw
-                .suspend(|| session.host.call(&bind_form(bytes), (line, cursor), session.history))?
-            {
+            if !raw.suspend(|| session.host.call(&bind_form(bytes), (line, cursor)))? {
                 return Ok(Pressed::Leave);
             }
             *screen = Screen::default();
@@ -547,14 +550,13 @@ fn edit(
     vi: &mut Vi,
     raw: &Raw,
 ) -> io::Result<Input> {
-    let history = session.history;
     vi.start();
     let mut vi = (session.keymap == Keymap::Vi).then_some(vi);
     show(screen, session, line, *cursor)?;
     // The key after an ESC that vi mode took apart.
     let mut pending = None;
     // The place in `history` (its length: none) and the line being typed, which Down gives back.
-    let (mut at, mut draft) = (history.len(), String::new());
+    let (mut at, mut draft) = (session.host.history().len(), String::new());
     loop {
         let key =
             pending.take().map_or_else(|| next_key(screen, session, None, line, *cursor), Ok)?;
@@ -571,7 +573,11 @@ fn edit(
             Pressed::Called => continue,
             Pressed::Leave => return Ok(Input::Interrupt),
         };
-        let hint = if session.styled { hint(history, line, *cursor) } else { "" };
+        let hint = if session.styled {
+            hint(session.host.history(), line, *cursor, &mut session.unmatched)
+        } else {
+            ""
+        };
         match action {
             Some(Action::AcceptLine) => {
                 abbreviate(session.host, line, cursor, line.len());
@@ -607,13 +613,14 @@ fn edit(
             }
             Some(action @ (Action::UpLineOrHistory | Action::DownLineOrHistory)) => {
                 let up = action == Action::UpLineOrHistory;
-                step(up, history, (&mut at, &mut draft), (line, cursor));
+                step(up, session.host.history(), (&mut at, &mut draft), (line, cursor));
             }
             Some(
                 action @ (Action::ViSearch | Action::ViSearchAgain | Action::ViRevSearchAgain),
             ) => {
                 if let Some(vi) = vi.as_deref_mut()
                     && (action != Action::ViSearch || vi_search(screen, session, &mut vi.query)?)
+                    && let history = session.host.history()
                     && let Some(found) =
                         find(history, at, &vi.query, action == Action::ViRevSearchAgain)
                 {
@@ -625,6 +632,7 @@ fn edit(
                 }
             }
             Some(Action::ViEditCommand) => {
+                let history = session.host.history();
                 if let Some(text) = vi.as_deref_mut().and_then(|vi| vi.edited(line, history)) {
                     screen.finish(b"\n")?;
                     return Ok(Input::Edit(text));
@@ -682,7 +690,7 @@ fn recall(text: Option<&String>, line: &mut String, cursor: &mut usize) {
     *cursor = line.len();
 }
 
-/// Ctrl-R: searches `history` back for the text typed. Enter gives the line to run; Ctrl-G and
+/// Ctrl-R: searches the history back for the text typed. Enter gives the line to run; Ctrl-G and
 /// Ctrl-C leave the search and keep `line`; another control key keeps the match in `line`.
 fn search(
     screen: &mut Screen,
@@ -690,22 +698,23 @@ fn search(
     line: &mut String,
     cursor: &mut usize,
 ) -> io::Result<Option<String>> {
-    let history = session.history;
-    let (saved, mut query, mut found) = ((line.clone(), *cursor), String::new(), history.len());
+    let count = session.host.history().len();
+    let (saved, mut query, mut found) = ((line.clone(), *cursor), String::new(), count);
     screen.look(Vec::new(), "");
     loop {
-        let shown = history.get(found).map_or("", String::as_str);
+        let shown = session.host.history().get(found).cloned().unwrap_or_default();
+        let shown = shown.as_str();
         let prompt = format!("(reverse-i-search)`{query}': ");
         screen.draw((&prompt, ""), shown, shown.len())?;
         // The search goes back from here: after the match for a typed key, before it for Ctrl-R.
-        let mut from = history.len();
+        let mut from = count;
         match next_key(screen, session, Some(&prompt), shown, shown.len())? {
             Key::Text(text) | Key::Paste(text) => {
                 query.push_str(&text.replace('\n', " "));
-                from = if found < history.len() { found + 1 } else { from };
+                from = if found < count { found + 1 } else { from };
             }
             Key::Seq(key) => match key.as_slice() {
-                [0x12] if found < history.len() => from = found,
+                [0x12] if found < count => from = found,
                 [0x07 | 0x03] => {
                     (*line, *cursor) = saved;
                     return Ok(None);
@@ -713,16 +722,17 @@ fn search(
                 [0x08 | 0x7f] => drop(query.pop()),
                 [0x12] => {}
                 other => {
-                    if found < history.len() {
-                        recall(history.get(found), line, cursor);
+                    if found < count {
+                        recall(session.host.history().get(found), line, cursor);
                     }
                     // Enter runs the match, as in bash.
                     return Ok((other == b"\r" || other == b"\n").then(|| line.clone()));
                 }
             },
         }
-        let hit = history.get(..from).and_then(|old| old.iter().rposition(|c| c.contains(&query)));
-        found = if query.is_empty() { history.len() } else { hit.unwrap_or(history.len()) };
+        let old = session.host.history().get(..from);
+        let hit = old.and_then(|old| old.iter().rposition(|c| c.contains(&query)));
+        found = if query.is_empty() { count } else { hit.unwrap_or(count) };
     }
 }
 
@@ -1092,7 +1102,31 @@ fn utf8(lead: u8) -> io::Result<Option<String>> {
 
 #[cfg(test)]
 mod tests {
-    use super::strip_locks;
+    use super::{hint, strip_locks};
+
+    /// After a text with no suggestion, a longer one does not look at the history: these see one that
+    /// has a match only then. Each other text looks.
+    #[test]
+    fn a_longer_text_than_one_with_no_suggestion_is_not_looked_up() {
+        let old = ["git zap", "gi\nt", "zq", "zoo"].map(str::to_owned);
+        let mut unmatched = String::new();
+        for (history, line, want, left) in [
+            (&old[..], "g", "it zap", ""),
+            // A match with a newline in its rest, or with no rest, is none.
+            (&old[1..], "gi", "", "gi"),
+            (&old, "git", "", "gi"),
+            (&old, "g", "it zap", "gi"),
+            (&old, "zq", "", "zq"),
+            (&old, "z", "oo", "zq"),
+            (&old, "zo", "o", "zq"),
+        ] {
+            assert_eq!(hint(history, line, line.len(), &mut unmatched), want, "{line}");
+            assert_eq!(unmatched, left, "{line}");
+        }
+        // A cursor inside the line asks for nothing, so it proves nothing.
+        assert_eq!(hint(&old, "zz", 1, &mut unmatched), "");
+        assert_eq!(unmatched, "zq");
+    }
 
     #[test]
     fn lock_modifiers_are_dropped() {
