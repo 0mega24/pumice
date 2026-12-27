@@ -8,6 +8,24 @@ fn error_kinds_are_told_apart() {
     assert!(!is_invalid(&bad_fd), "EBADF is not invalid");
     assert!(is_bad_fd(&bad_fd), "EBADF is a bad fd");
     assert!(!is_bad_fd(&invalid), "EINVAL is not a bad fd");
+    assert_eq!(error_text(&Errno::ENOMEM.into()), "Cannot allocate memory", "the text of libc");
+}
+
+/// Each group here has no process for the function. Number 0 only looks: no signal is sent.
+#[test]
+fn a_group_that_is_none_gets_no_signal() {
+    // Another process, so that `kill(-1)` would find one also alone in a namespace. It is in the group of
+    // the test, so its ID is no group.
+    let mut other = std::process::Command::new("cat");
+    let mut other = other.stdin(std::process::Stdio::piped()).spawn().expect("start cat");
+    let id = i32::try_from(other.id()).expect("a process ID");
+    for group in [0, 1, -1, id] {
+        let found = kill_group(group, 0).map_err(|err| err.raw_os_error());
+        assert_eq!(found, Err(Some(nix::libc::ESRCH)), "{group}");
+    }
+    assert!(kill(id, 0).is_ok(), "the other process runs");
+    drop(other.stdin.take());
+    assert!(other.wait().is_ok_and(|status| status.success()), "cat ends with its input");
 }
 
 // A socket and a block device can not be made in a suite case without a tool or root.

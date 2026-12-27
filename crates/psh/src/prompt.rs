@@ -96,7 +96,7 @@ impl Command {
     /// Sends SIGTERM to the group, so that the command can remove its lock files.
     fn end(&mut self) {
         if !matches!(self.stage, Stage::Ends(_)) {
-            drop(sys::kill(-self.pid, sys::SIGTERM));
+            drop(sys::kill_group(self.pid, sys::SIGTERM));
             self.stage = Stage::Ends(Instant::now());
         }
     }
@@ -142,7 +142,7 @@ impl Commands {
                 Stage::Ends(since) if since.elapsed() >= GRACE => sys::SIGKILL,
                 Stage::Ends(_) | Stage::Shown => 0,
             };
-            sys::kill(-command.pid, number).is_ok() || command.status.is_none()
+            sys::kill_group(command.pid, number).is_ok() || command.status.is_none()
         });
     }
 
@@ -184,7 +184,7 @@ impl Commands {
             self.check();
         }
         for command in &self.list {
-            drop(sys::kill(-command.pid, sys::SIGKILL));
+            drop(sys::kill_group(command.pid, sys::SIGKILL));
         }
     }
 }

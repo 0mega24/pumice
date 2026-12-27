@@ -575,6 +575,13 @@ fn limits_end_a_run_or_a_command() {
     // No core file: a dump of the abort is slow on a loaded host, and the test ends the run at 5 s.
     const GROW: &str =
         r#"ulimit -c 0; "$0" --rlimit as=50000000 -c 'x=a; while :; do x=$x$x; done'; echo $?"#;
+    // A child ends alone, and no `EXIT` trap runs: it could need memory.
+    const SHORT: &str =
+        "trap 'echo no' EXIT; g() { x=a; while :; do x=$x$x; done; }; (g); echo $?; g";
+    // A read that is too large for the memory is an error of its command.
+    const LARGE: &str = "truncate -s 1G s; command . ./s; echo $?; x=$(<s); echo $?; x=$(head -c 99999999 /dev/zero)";
+    const NO_ROOM: &str = "psh: line 1: .: cannot open ./s: out of memory\npsh: line 1: s: out of memory\npsh: line 1: read: out of memory\n";
+    const MEMORY: &str = r#"{"col":0,"command":"","kind":"limit","line":0,"message":"out of memory","status":2,"type":"error"}"#;
     // `$PPID` is the parent of the script's process, and an end that is seen late is the script's.
     const PARENT: &str = "read -r _ _ _ top _ </proc/$$/stat; echo $((top - PPID))";
     const LATE: &str = "read -r _ _ _ top _ </proc/$$/stat
@@ -650,7 +657,11 @@ fn limits_end_a_run_or_a_command() {
         ("--rlimit nofile=16", "exec 19<&0; echo no", "", 2, "psh: line 1: "),
         ("--rlimit cpu=1,nofile=32", "ulimit -t; ulimit -n", "1\n32\n", 0, ""),
         ("--rlimit cpu=1", "sh -c 'while :; do :; done'", "", 137, ""),
-        ("", GROW, "134\n", 0, "memory allocation"),
+        ("", GROW, "2\n", 0, "psh: out of memory\n"),
+        ("--rlimit as=50000000", "f() { f $1$1; }; f a", "", 2, "psh: out of memory\n"),
+        ("--rlimit as=50000000", SHORT, "2\n", 2, "psh: out of memory\npsh: out of memory\n"),
+        ("--rlimit as=50000000", LARGE, "2\n1\n", 2, NO_ROOM),
+        ("--rlimit as=50000000 --json-errors", "f() { f $1$1; }; f a", "", 2, MEMORY),
         ("--timeout 0", ":", "", 2, "psh: --timeout: 0: not a positive number of seconds"),
         ("--timeout inf", ":", "", 2, "psh: --timeout: inf: not a positive number of seconds"),
         ("--cmd-timeout 1s", ":", "", 2, "psh: --cmd-timeout: 1s: not a positive number"),
@@ -719,6 +730,14 @@ fn limits_end_a_run_or_a_command() {
             });
         }
     });
+    // A gone group ends the wait before the 2 s of grace. One quick run proves it: a full wait is never shorter.
+    let in_time = |_| {
+        let clock = std::time::Instant::now();
+        let out =
+            common::run_in(&common::TempDir::new(), &["--timeout", "0.1"], "while :; do :; done");
+        out.status.code() == Some(124) && clock.elapsed().as_millis() < 2000
+    };
+    assert!((0..5).any(in_time), "the wait lasts as long as the grace");
     // A process that got `SIGKILL` can take a moment to go.
     std::thread::sleep(std::time::Duration::from_millis(200));
     let cmdline = format!("sleep\0{left}\0").into_bytes();

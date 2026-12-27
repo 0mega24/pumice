@@ -465,7 +465,7 @@ fn dot(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
         };
         path
     };
-    let text = match std::fs::read(&path) {
+    let text = match sys::read_file(&path) {
         Ok(text) => bytes::encode(&text).into_owned(),
         Err(err) => {
             let err = sys::error_text(&err);
@@ -615,7 +615,7 @@ fn command(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]) -> Exec {
     }
     let path =
         if default_path { search::default_search(sh, name) } else { crate::exec::search(sh, name) };
-    Ok(run_found(sh, src, offset, args, path, &[], false))
+    run_found(sh, src, offset, args, path, &[], false)
 }
 
 /// `break [n]` and `continue [n]`: `flow` for `n` loops, cut to the loop depth. Outside a loop

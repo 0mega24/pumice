@@ -32,6 +32,12 @@ fn data_rows() {
         (r"seq 100000 |> from jsonl | tail -n 1", "100000\n", 0, ""),
         (r"seq 100000 | cat |> from jsonl |> tail -n 1", "100000\n", 0, ""),
         (r"echo raw |> cat", "raw\n", 0, ""),
+        (
+            r#"PSH_TEST_FORK_FAILS=1-99 "$0" -c 'echo | cat |> table; echo'"#,
+            "",
+            254,
+            "fork: Resource",
+        ),
         // A data name comes first after `|>` only.
         (r"from() { echo fn; }; echo 1 |> from jsonl; echo 1 | from", "1\nfn\n", 0, ""),
         // The stage runs in the shell: redirections and the expansions of its words.

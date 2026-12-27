@@ -368,12 +368,158 @@ fn funcnest_limits_the_function_calls() {
 }
 
 #[test]
-fn a_failed_fork_gives_status_two() {
+fn a_failed_fork_ends_the_script() {
     for script in ["(exit 0)", "env", "true | true", "true &"] {
         let out = run_limited("-u 1", script);
-        assert_eq!(out.status.code(), Some(2), "status of {script:?}");
+        assert_eq!(out.status.code(), Some(254), "status of {script:?}");
         assert!(stderr(&out).contains("fork: "), "message of {script:?}: {}", stderr(&out));
     }
+}
+
+/// Rows: the first and the last fork that fails, also counted when it is tried again, the options, the
+/// script, standard output, status and standard error. A fork is tried 11 times in about 1 s.
+#[test]
+fn failed_forks() {
+    const FORK: &str = "psh: line 1: fork: Resource temporarily unavailable\n";
+    const JSON: &str = r#""command":"","kind":"exec","line":1,"message":"fork: Resource temporarily unavailable","status":254,"type":"error"}"#;
+    // Bounded: with no failure it must not fill the machine.
+    const LOOP: &str = "for i in 1 2 3; do sleep 1 & done; echo no";
+    const TRAP: &str = "trap 'echo exit $?' EXIT; f() { env true; echo no; }; if f || echo no; then echo no; fi; echo no";
+    // A failed fork reaps the children that ended. `wait` still has the status of each one.
+    const REAPED: &str = "(exit 3) & a=$!; (exit 4) & b=$!
+        for p in $a $b; do s=; until [ \"$s\" = Z ]; do read -r _ _ s _ </proc/$p/stat; done; done
+        env true; [ -e /proc/$a ] || echo gone; wait $b; echo $?; wait $a; echo $?";
+    // The signal is there when the fork fails: no more tries, its trap, then the end.
+    const SIGNAL: &str = "trap 'echo int' INT; env true $(kill -s INT $$); echo no";
+    // The stack runs out in the trap that the failed fork runs, then in a word before a fork that would fail.
+    const DEEP: &str = "f() { f; }; trap f INT; env true $(kill -s INT $$); echo no";
+    const WORD: &str = "s=1; while [ ${#s} -lt 400 ]; do s=\"($s)\"; done; ulimit -Ss 256
+        eval \"env true \\$($s) \\$(:)\"; echo no";
+    // The signals of the wait cost no try: it still takes about 1 s.
+    const SIGNALS: &str = "trap : USR1; read -r a _ </proc/uptime
+        trap 'read -r b _ </proc/uptime; echo $((${b/./} - ${a/./} > 90))' EXIT
+        (while kill -s USR1 $$; do :; done) >/dev/null 2>&1 & env true";
+    // A new process gets the ID 2 of a child that a failed fork reaped, and has a status of its own.
+    // A container can refuse the namespace.
+    const SAME_ID: &str =
+        "unshare -Urpf --mount-proc \"$0\" -c '(exit 7) & until [ \"$s\" = Z ]; do
+        read -r _ _ s _ </proc/2/stat; done; env true; echo 1 >/proc/sys/kernel/ns_last_pid
+        sh -c \"echo \\$\\$; exit 3\"; echo $?' 2>/dev/null || printf '2\\n3\\n'";
+    let agent = format!("{{\"col\":20,{JSON}\n");
+    let json = format!("{{\"col\":1,{JSON}\n");
+    let rows: &[(&str, &str, &str, &str, i32, &str)] = &[
+        ("1-10", "", "env echo a; echo b", "a\nb\n", 0, ""),
+        ("1-11", "", "env echo a; echo b", "", 254, FORK),
+        ("1-99", "", LOOP, "", 254, FORK),
+        ("1-99", "--agent", LOOP, "", 254, &agent),
+        ("1-99", "--json-errors", "env true", "", 254, &json),
+        ("1-99", "", "(echo a); echo b", "", 254, FORK),
+        ("1-99", "", "echo a | cat; echo b", "", 254, FORK),
+        ("2-99", "", "echo a | cat; echo b", "", 254, FORK),
+        ("1-99", "", ">x; echo b", "", 254, FORK),
+        ("1-99", "", "x=$(echo a); echo b", "", 254, FORK),
+        ("1-99", "", "echo <(echo a); echo b", "", 254, FORK),
+        ("1-99", "", "command env true; echo b", "", 254, FORK),
+        ("1-99", "", "eval env true; echo b", "", 254, FORK),
+        ("1-99", "--timeout 9", "echo b", "", 254, FORK),
+        ("1-99", "", TRAP, "exit 254\n", 254, FORK),
+        ("2-99", "", "(env true; echo a); echo $?", "254\n", 0, FORK),
+        ("3-5", "", REAPED, "gone\n4\n3\n", 0, ""),
+        ("2-9", "", SIGNAL, "int\n", 254, FORK),
+        ("2-3", "", SAME_ID, "2\n3\n", 0, ""),
+        ("2-99", "", SIGNALS, "1\n", 254, &FORK.replace("line 1", "line 3")),
+        ("2-99", "", DEEP, "", 1, "psh: line 1: f: recursion too deep\n"),
+        ("1-99", "", WORD, "", 1, "psh: line 1: env: recursion too deep\n"),
+    ];
+    std::thread::scope(|scope| {
+        for &(fails, flags, script, want, status, err) in rows {
+            scope.spawn(move || {
+                let dir = TempDir::new();
+                // With a deadline: a wrong shell can try for ever.
+                let args = ["-sKILL", "9", PSH].into_iter().chain(flags.split_whitespace());
+                let mut command = Command::new("timeout");
+                command.args(args).args(["-c", script]).current_dir(&dir.0);
+                command.env("PSH_TEST_FORK_FAILS", fails);
+                let out = run_with(&mut command);
+                let seen = (stdout(&out), out.status.code(), stderr(&out));
+                assert_eq!(
+                    seen,
+                    (want.into(), Some(status), err.into()),
+                    "{fails} {flags} {script}"
+                );
+            });
+        }
+    });
+}
+
+/// psh ignores SIGXFSZ, and its programs get the disposition that psh got or that a trap set. A program that
+/// a limit of the size or the CPU time ends has a message, in the foreground only.
+#[test]
+fn a_limit_of_the_size_or_the_time() {
+    const BIG: &str = "head -c 9999 /dev/zero";
+    const SIZE: &str = "File size limit exceeded";
+    const LUA: &str = "mkdir -p .config/pumice; k='kill -s XFSZ $$'
+        echo \"print(select(2, os.execute('$k'))); print(select(2, io.popen('$k'):close()))\" >.config/pumice/config.lua
+        \"$0\" -ic :";
+    const HELP: &str = "printf '#!/bin/sh\\nkill -s XFSZ $$; echo --a' >h; chmod +x h; PATH=.:$PATH; complete --from-help h";
+    let rows = [
+        (
+            "printf %09999d 1 >f; echo $?",
+            "psh: line 1: printf: write error: File too large\n1\n".into(),
+        ),
+        ("BIG >f; echo $?", format!("psh: line 1: {BIG} >f: {SIZE}\n153\n")),
+        (": | BIG >f; echo $?", format!("psh: line 1: {BIG} >f: {SIZE}\n153\n")),
+        ("(exec BIG >f); echo $?", format!("psh: line 1: (exec {BIG} >f): {SIZE}\n153\n")),
+        ("(\nexec BIG >f); echo $?", format!("psh: line 1: (: {SIZE}\n153\n")),
+        ("BIG >f | :; BIG >f & wait $!; echo $?", "153\n".into()),
+        (
+            "trap '' XFSZ; BIG >f 2>g; echo $?; trap - XFSZ; BIG >f; echo $?",
+            format!("1\npsh: line 1: {BIG} >f: {SIZE}\n153\n"),
+        ),
+        (
+            "trap '' XFSZ; (exec BIG >f 2>g); echo $?; \"$0\" -c 'BIG >f 2>g; echo $?'",
+            "1\n1\n".into(),
+        ),
+        (
+            "trap 'echo t' XFSZ; printf %09999d 1 >f 2>g; echo $?; (BIG; :) >f 2>g; echo $?",
+            "t\n1\n0\n".into(),
+        ),
+        (
+            "echo 'BIG >f' >s; chmod +x s; ./s; echo $?",
+            format!("psh: line 1: {BIG} >f: {SIZE}\n153\n"),
+        ),
+        // The programs that Lua and `complete --from-help` start.
+        (LUA, "signal\t25\nsignal\t25\n".into()),
+        (HELP, "psh: line 1: complete: --from-help h: no flags found\n".into()),
+        // The default of psh itself is to ignore it, also after a trap and in a subshell.
+        (
+            "p() { printf %09999d 1 >f 2>g; echo $?; }; trap - XFSZ; p; trap '' XFSZ; trap - XFSZ; p
+            trap : XFSZ; trap - XFSZ; p; trap : XFSZ; (p); (trap - XFSZ; p)",
+            "1\n1\n1\n1\n1\n".into(),
+        ),
+        ("\"$0\" --pure -ic 'exec /no; printf %09999d 1 >f; echo $?' 2>g", "1\n".into()),
+        (
+            // The source text: an expanded word can be a secret.
+            "T=s3cret; sh -c 'kill -s XCPU $$' $T; echo $?",
+            "psh: line 1: sh -c 'kill -s XCPU $$' $T: CPU time limit exceeded\n152\n".into(),
+        ),
+        ("sh -c 'kill -s TERM $$'; echo $?; sh -c 'exit 153'; echo $?", "143\n153\n".into()),
+    ];
+    // The start decides what the programs get, so it does not come from the runner of the tests.
+    let run = |flags: &[&str], script: &str| {
+        let dir = TempDir::new();
+        let mut command = Command::new("env");
+        command.args(["--default-signal=XFSZ", PSH]).args(flags).args(["-c", script]);
+        command.env("HOME", &dir.0).env_remove("XDG_CONFIG_HOME");
+        run_with(command.current_dir(&dir.0))
+    };
+    for (script, want) in rows {
+        let script = format!("exec 2>&1; ulimit -c 0; ulimit -f 1; {}", script.replace("BIG", BIG));
+        assert_eq!(stdout(&run(&[], &script)), want, "{script}");
+    }
+    let out = run(&["--json-errors"], "ulimit -c 0; ulimit -f 1; head -c 9999 /dev/zero >f");
+    let line = r#"{"col":27,"command":"","kind":"exec","line":1,"message":"head -c 9999 /dev/zero >f: File size limit exceeded","status":153,"type":"error"}"#;
+    assert_eq!((stderr(&out), out.status.code()), (format!("{line}\n"), Some(153)));
 }
 
 #[test]

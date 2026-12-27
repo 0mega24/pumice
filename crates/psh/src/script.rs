@@ -91,7 +91,7 @@ fn run_file_text(sh: &mut Shell, text: String) -> Exec {
 /// can not be read.
 pub(crate) fn run_file(sh: &mut Shell, path: &Path) -> u8 {
     let name = path.display();
-    let bytes = match std::fs::read(path) {
+    let bytes = match sys::read_file(path) {
         Ok(bytes) => bytes,
         Err(err) => {
             let status = if err.kind() == io::ErrorKind::NotFound { 127 } else { 126 };
@@ -244,7 +244,7 @@ fn source(sh: &mut Shell, path: &Path) -> Exec {
 
 /// As [`source`], but an error that stops the file is the result.
 fn sourced(sh: &mut Shell, path: &Path) -> Exec {
-    let Ok(text) = std::fs::read(path) else {
+    let Ok(text) = sys::read_file(path) else {
         return Ok(0);
     };
     run_sourced(sh, path, bytes::encode(&text).into_owned())

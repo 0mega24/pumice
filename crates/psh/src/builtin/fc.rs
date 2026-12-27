@@ -130,7 +130,7 @@ pub(crate) fn edit(sh: &mut Shell, cmds: &str, editor: Option<String>) -> Result
         }
     });
     sh.history.pending = pending;
-    let text = std::fs::read_to_string(&path)
+    let text = crate::sys::may_fail(|| std::fs::read_to_string(&path))
         .map(|text| text.trim_end().to_owned())
         .map_err(|err| err.to_string());
     drop(std::fs::remove_file(&path));

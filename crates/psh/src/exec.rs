@@ -32,7 +32,9 @@ use crate::pattern::Pattern;
 use crate::shell::{
     Exec, Flow, Frame, Function, Key, Saved, Shell, Value, child_status, deeper, enough_stack,
     is_name, json_exit, position, ran_out, report, report_limit, report_timeout, too_deep,
+    write_report,
 };
+use crate::sys::Change;
 use crate::{arith, array, assist, brace, guard, lua, policy, prompt, redir, script, sys};
 
 /// The trace of `--trace` or `--trace-fd`. A global, so that a script with no `#!` that the
@@ -78,7 +80,7 @@ struct Line {
 pub(crate) fn run_list(sh: &mut Shell, src: &str, list: &List) -> Exec {
     for item in &list.items {
         sh.status = if item.asynchronous {
-            run_async(sh, src, &item.and_or)
+            run_async(sh, src, &item.and_or)?
         } else {
             run_and_or(sh, src, &item.and_or)?
         };
@@ -88,7 +90,7 @@ pub(crate) fn run_list(sh: &mut Shell, src: &str, list: &List) -> Exec {
 
 /// Starts `and_or` in a child and does not wait for it (XCU 2.9.3.1). With job control off, the
 /// child ignores SIGINT and SIGQUIT, and its standard input is `/dev/null`.
-fn run_async(sh: &mut Shell, src: &str, and_or: &AndOr) -> u8 {
+fn run_async(sh: &mut Shell, src: &str, and_or: &AndOr) -> Exec {
     let job_control = sh.job_control;
     let group = jobs::group(sh, 0, false);
     let started = sys::spawn(group, || {
@@ -116,9 +118,9 @@ fn run_async(sh: &mut Shell, src: &str, and_or: &AndOr) -> u8 {
                 drop(io::stderr().write_all(format!("[{number}] {}\n", child.id()).as_bytes()));
             }
             drop(child);
-            0
+            Ok(0)
         }
-        Err(err) => fork_failed(src, and_or.span.start, &err),
+        Err(err) => fork_failed(sh, src, and_or.span.start, &err),
     }
 }
 
@@ -268,6 +270,7 @@ pub(crate) fn run_children<'a>(
     let mut own_result = None;
     let mut children = Vec::new();
     let mut failed = false;
+    let mut forked = Ok(0);
     for (index, command) in commands.iter().enumerate() {
         let (next_input, output) = if index + 1 < commands.len() {
             match sys::pipe() {
@@ -327,8 +330,7 @@ pub(crate) fn run_children<'a>(
         match started {
             Ok(child) => children.push(child),
             Err(err) => {
-                report(src, command.span().start, format_args!("fork: {err}"));
-                failed = true;
+                forked = fork_failed(sh, src, command.span().start, &err);
                 break;
             }
         }
@@ -347,7 +349,11 @@ pub(crate) fn run_children<'a>(
             return Err(flow);
         }
     }
-    let waited = wait_foreground(sh, src, offset, children);
+    // As in bash, only the end of the last command has a message.
+    let last = commands.last().filter(|_| children.len() == commands.len());
+    let text = || last.and_then(|command| src.get(command.span().start..command.span().end));
+    let waited = wait_foreground(sh, src, offset, || text().map(str::to_owned), children);
+    forked?;
     // A `break` or `continue` in the last command goes on after the children end.
     let statuses = waited.into_iter().chain(own_result.transpose()?);
     for (command, child_status) in commands.iter().zip(statuses) {
@@ -564,8 +570,11 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
                 return Ok(child());
             }
             match sys::spawn(group, child) {
-                Ok(child) => Ok(wait_foreground(sh, src, offset, vec![child]).pop().unwrap_or(2)),
-                Err(err) => Ok(fork_failed(src, offset, &err)),
+                Ok(child) => {
+                    let text = || src.get(offset..compound.span.end).map(str::to_owned);
+                    Ok(wait_foreground(sh, src, offset, text, vec![child]).pop().unwrap_or(2))
+                }
+                Err(err) => fork_failed(sh, src, offset, &err),
             }
         }
         CompoundKind::For(clause) => redir::with_saved(sh, src, &redirects, false, |sh| {
@@ -813,8 +822,8 @@ fn run_nameless(
             })
         };
         redirect_status = match sys::spawn(None, child) {
-            Ok(child) => wait(sh, src, offset, &child),
-            Err(err) => fork_failed(src, offset, &err),
+            Ok(child) => wait(sh, src, offset, &child).status(),
+            Err(err) => return fork_failed(sh, src, offset, &err),
         };
     }
     let assigned = assign(sh, src, assignments)?;
@@ -883,6 +892,7 @@ fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     }
     let offset = simple.span.start;
     open_line(sh, &argv);
+    sh.command_end = simple.span.end;
     let rest = (&assignments[..], &redirects[..]);
     // Settled here too, so that the trace line has the status.
     let result = policy::settle(src, offset, run_named(sh, src, offset, argv, arrays, rest, last));
@@ -1010,7 +1020,7 @@ fn run_named(
         let cd = [b"cd".to_vec(), b"--".to_vec(), name.clone()];
         redir::with_saved(sh, src, &redirects, false, |sh| Builtin::Cd.run(sh, src, offset, &cd))
     } else {
-        Ok(run_found(sh, src, offset, &argv, path, &redirects, last))
+        run_found(sh, src, offset, &argv, path, &redirects, last)
     };
     restore(sh, saved);
     sh.getopts = place;
@@ -1273,13 +1283,13 @@ pub(crate) fn run_found(
     path: Option<PathBuf>,
     redirects: &[redir::Expanded<'_>],
     replace: bool,
-) -> u8 {
+) -> Exec {
     match policy::program(sh, src, offset, argv, path) {
         Ok(path) => {
             let program = program_at(sh, argv, path);
             run_program(sh, src, offset, &program, redirects, replace)
         }
-        Err(status) => status,
+        Err(status) => Ok(status),
     }
 }
 
@@ -1294,7 +1304,7 @@ fn run_program(
     program: &Program,
     redirects: &[redir::Expanded<'_>],
     replace: bool,
-) -> u8 {
+) -> Exec {
     // `copy` has the two ends of the pipe of a capped program.
     let child = |shell: &mut Shell, copy: Option<(Option<RawFd>, OwnedFd)>| {
         trap::set_interactive(shell, false);
@@ -1326,6 +1336,10 @@ fn run_program(
         program.path.is_some() && !becomes && !moved && sys::file_id(1) == start
     });
     let waits = limit.is_some() || cap.is_some();
+    let command = || {
+        let argv: Vec<_> = program.argv.iter().map(|a| a.to_string_lossy()).collect();
+        argv.join(" ")
+    };
     if replace && program.path.is_some() && !becomes && (waits || has_trace()) {
         let run = RUN_END.get().copied().filter(|_| !over);
         let own = limit.map(|&time| Instant::now() + time);
@@ -1341,7 +1355,7 @@ fn run_program(
             Ok(piped) => piped.unzip(),
             Err(err) => {
                 report(src, offset, format_args!("pipe: {err}"));
-                return 2;
+                return Ok(2);
             }
         };
         let read = output.as_ref().and_then(sys::Capped::fd);
@@ -1361,10 +1375,6 @@ fn run_program(
                 sys::run_until(end, grace, || child(sh, copy), wait, output.as_mut())
             }
         };
-        let command = || {
-            let argv: Vec<_> = program.argv.iter().map(|a| a.to_string_lossy()).collect();
-            argv.join(" ")
-        };
         if let Some(mut output) = output {
             // Output that is left at the deadline is lost: the command timed out.
             if output.drain(end) {
@@ -1374,18 +1384,18 @@ fn run_program(
                 report(src, offset, format_args!("--max-output: {}", sys::error_text(err)));
             }
             if output.cut {
-                let status = ended.as_ref().map_or(0, |done| done.map_or(124, sys::Change::status));
+                let status = ended.as_ref().map_or(0, |done| done.map_or(124, Change::status));
                 let at = position(src, offset);
                 report_limit("limit", at, &command(), status, &output.message());
             }
         }
         return match ended {
             Ok(Some(change)) => {
-                if let sys::Change::Killed(number) = change {
+                if let Change::Killed(number) = change {
                     end_line(src, offset, Some(change.status()));
                     sys::end_by(number);
                 }
-                change.status()
+                Ok(change.status())
             }
             Ok(None) => {
                 // The shell that has the run timeout reports it, after it reads the mark.
@@ -1393,26 +1403,33 @@ fn run_program(
                     Some(fd) => sys::mark(fd.as_fd()),
                     None => report_timeout(position(src, offset), &command()),
                 }
-                124
+                Ok(124)
             }
-            Err(err) => fork_failed(src, offset, &err),
+            Err(err) => fork_failed(sh, src, offset, &err),
         };
     }
     if replace {
         let status = child(sh, None);
-        return not_found(sh, program, status);
+        return Ok(not_found(sh, program, status));
     }
     let group = jobs::group(sh, 0, true);
     // With a command timeout or a cap, one more process waits for the program.
     let started = sys::spawn(group, || {
-        if waits { run_program(sh, src, offset, program, redirects, true) } else { child(sh, None) }
+        if waits {
+            child_status(run_program(sh, src, offset, program, redirects, true))
+        } else {
+            child(sh, None)
+        }
     });
     match started {
         Ok(started) => {
-            let status = wait_foreground(sh, src, offset, vec![started]).pop().unwrap_or(2);
-            not_found(sh, program, status)
+            // Not the expanded words: one can be a secret.
+            let end = sh.command_end;
+            let text = || src.get(offset..end).map(str::to_owned);
+            let status = wait_foreground(sh, src, offset, text, vec![started]).pop();
+            Ok(not_found(sh, program, status.unwrap_or(2)))
         }
-        Err(err) => fork_failed(src, offset, &err),
+        Err(err) => fork_failed(sh, src, offset, &err),
     }
 }
 
@@ -1549,7 +1566,7 @@ fn run_as_script(src: &str, offset: usize, path: &CStr, program: &Program) -> u8
         return child_status(too_deep(src, offset, name.as_bytes(), ""));
     }
     let bytes = |args: &[CString]| args.iter().map(|arg| arg.to_bytes().to_vec()).collect();
-    match fs::read(OsStr::from_bytes(path.to_bytes())).map(String::from_utf8) {
+    match sys::read_file(OsStr::from_bytes(path.to_bytes())).map(String::from_utf8) {
         Ok(Ok(text)) => {
             let mut sh = Shell {
                 pid: sys::pid(),
@@ -1625,25 +1642,51 @@ pub(crate) fn search(sh: &mut Shell, name: &[u8]) -> Option<PathBuf> {
 }
 
 /// Waits for the processes of a foreground job and gives the status of each; with job control
-/// through the job table (XCU 2.11).
-fn wait_foreground(sh: &mut Shell, src: &str, offset: usize, children: Vec<sys::Child>) -> Vec<u8> {
-    if !sh.job_control {
-        return children.iter().map(|child| wait(sh, src, offset, child)).collect();
+/// through the job table (XCU 2.11). `command` is the text of the last one, for the message of a limit
+/// that ended it.
+fn wait_foreground(
+    sh: &mut Shell,
+    src: &str,
+    offset: usize,
+    command: impl Fn() -> Option<String>,
+    children: Vec<sys::Child>,
+) -> Vec<u8> {
+    if children.is_empty() {
+        return Vec::new();
     }
-    let pids: Vec<i32> = children.iter().map(sys::Child::id).collect();
-    drop(children);
-    let index = jobs::add(sh, &pids, sh.job_text.clone(), false);
-    jobs::foreground(sh, index, false)
+    let changes: Vec<Change> = if sh.job_control {
+        let pids: Vec<i32> = children.iter().map(sys::Child::id).collect();
+        drop(children);
+        let index = jobs::add(sh, &pids, sh.job_text.clone(), false);
+        jobs::foreground(sh, index, false)
+    } else {
+        children.iter().map(|child| wait(sh, src, offset, child)).collect()
+    };
+    if let Some(&change @ Change::Killed(number @ (sys::SIGXFSZ | sys::SIGXCPU))) = changes.last()
+        && let Some(command) = command()
+    {
+        let (line, text) = (command.lines().next().unwrap_or_default(), sys::signal_text(number));
+        write_report(position(src, offset), change.status(), format_args!("{line}: {text}"));
+    }
+    changes.into_iter().map(Change::status).collect()
 }
 
-fn wait(sh: &mut Shell, src: &str, offset: usize, child: &sys::Child) -> u8 {
+fn wait(sh: &mut Shell, src: &str, offset: usize, child: &sys::Child) -> Change {
     sys::wait_with(child, || sh.prompt.kill_due()).unwrap_or_else(|err| {
         report(src, offset, format_args!("wait: {err}"));
-        2
+        Change::Exited(2)
     })
 }
 
-fn fork_failed(src: &str, offset: usize, err: &io::Error) -> u8 {
-    report(src, offset, format_args!("fork: {err}"));
-    2
+/// The end of a command that got no process, after the traps of the signals that came in the wait for one.
+/// A shell that is not interactive ends, as in bash.
+pub(crate) fn fork_failed<T>(
+    sh: &mut Shell,
+    src: &str,
+    offset: usize,
+    err: &io::Error,
+) -> Result<T, Flow> {
+    trap::run_pending(sh)?;
+    write_report(position(src, offset), 254, format_args!("fork: {}", sys::error_text(err)));
+    Err(Flow::Fatal(254))
 }

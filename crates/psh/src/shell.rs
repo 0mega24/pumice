@@ -143,6 +143,9 @@ pub(crate) struct Shell {
     /// The text of the pipeline that runs, for the job that it starts.
     pub(crate) job_text: String,
 
+    /// Where the simple command that runs ends in its source text.
+    pub(crate) command_end: usize,
+
     /// 2 after `exit` warned of stopped jobs; less at each prompt. A second `exit` at once exits.
     pub(crate) exit_warning: u8,
 
@@ -1038,7 +1041,7 @@ pub(crate) const fn child_status(result: Exec) -> u8 {
 
 /// Set by `--json-errors`: the errors of the shell are JSON lines. A global, because
 /// [`report`] has no shell.
-static JSON_ERRORS: AtomicBool = AtomicBool::new(false);
+pub(crate) static JSON_ERRORS: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn set_json_errors() {
     JSON_ERRORS.store(true, Ordering::Relaxed);
@@ -1120,7 +1123,8 @@ pub(crate) fn report_line(line: usize, message: impl Display) {
     write_report((line, 0), 0, message);
 }
 
-fn write_report((line, column): (usize, usize), status: u8, message: impl Display) {
+/// Writes the error with the `status` that the command or the shell ends with, whatever runs it.
+pub(crate) fn write_report((line, column): (usize, usize), status: u8, message: impl Display) {
     // The error of a stack that ran out is written once, by the command that ends.
     if STACK_RAN_OUT.get() {
         return;

@@ -65,7 +65,7 @@ impl Live {
     pub(crate) fn kill_all(&self) {
         // A reaped leader can leave members; an empty group is as good as ended.
         for entry in self.0.borrow().iter() {
-            drop(sys::kill(-entry.pid, sys::SIGKILL));
+            drop(sys::kill_group(entry.pid, sys::SIGKILL));
         }
     }
 
@@ -165,7 +165,7 @@ impl Helper {
         self.stdin = None;
         if reaped {
             // The leader is gone; its children are not.
-            drop(sys::kill(-self.pid, sys::SIGKILL));
+            drop(sys::kill_group(self.pid, sys::SIGKILL));
             return;
         }
         let ended = (0..100).any(|_| match sys::wait_pid(self.pid, false, false) {
@@ -176,7 +176,7 @@ impl Helper {
             Waited::Changed(_) | Waited::NotChild => true,
         });
         // The group can be gone: then there is no one to kill.
-        drop(sys::kill(-self.pid, sys::SIGKILL));
+        drop(sys::kill_group(self.pid, sys::SIGKILL));
         // A signal that comes during the wait does not end it.
         while !ended && matches!(sys::wait_pid(self.pid, true, false), Waited::Interrupted) {}
     }

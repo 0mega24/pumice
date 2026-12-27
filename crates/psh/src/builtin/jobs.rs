@@ -78,7 +78,7 @@ pub(crate) fn add(sh: &mut Shell, pids: &[i32], text: String, background: bool) 
 /// the shell takes the terminal back, with its own mode when a signal stopped or ended the job,
 /// so that a stopped editor leaves no raw mode. SIGINT that ended the job stops an interactive
 /// shell that has no trap for it too, as in dash. Gives the status of each process.
-pub(crate) fn foreground(sh: &mut Shell, index: usize, resume: bool) -> Vec<u8> {
+pub(crate) fn foreground(sh: &mut Shell, index: usize, resume: bool) -> Vec<Change> {
     let Some(job) = sh.jobs.get_mut(index) else {
         return Vec::new();
     };
@@ -86,7 +86,7 @@ pub(crate) fn foreground(sh: &mut Shell, index: usize, resume: bool) -> Vec<u8> 
         sys::set_foreground(terminal.fd.as_fd(), job.pgid);
     }
     if resume {
-        drop(sys::kill(-job.pgid, sys::SIGCONT));
+        drop(sys::kill_group(job.pgid, sys::SIGCONT));
     }
     let group = job.pgid;
     for (pid, change) in job.procs.iter_mut().filter(|(_, change)| change.is_none()) {
@@ -99,7 +99,7 @@ pub(crate) fn foreground(sh: &mut Shell, index: usize, resume: bool) -> Vec<u8> 
             }
         });
     }
-    let statuses = job.procs.iter().map(|(_, change)| change.map_or(0, Change::status)).collect();
+    let statuses = job.procs.iter().filter_map(|&(_, change)| change).collect();
     let state = state(job);
     let number = job.number;
     if !matches!(state, Some(Change::Stopped(_))) {
@@ -376,9 +376,9 @@ pub(super) fn resume(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>],
         let written = write_out(src, offset, name, &lines_for(1, line.as_bytes()));
         make_current(sh, number);
         if fg {
-            return foreground(sh, index, true).last().copied().unwrap_or(written);
+            return foreground(sh, index, true).last().map_or(written, |change| change.status());
         }
-        drop(sys::kill(-pgid, sys::SIGCONT));
+        drop(sys::kill_group(pgid, sys::SIGCONT));
         // `$!` names the last process of a job that `bg` starts again (XCU 2.5.2).
         sh.last_bg = last;
     }
