@@ -1,3 +1,5 @@
+use nix::sys::memfd::{MFdFlags, memfd_create};
+
 use super::*;
 
 #[test]
@@ -122,5 +124,37 @@ fn a_look_for_the_limit_waits_with_a_bound() {
         let (state, clock) = (AtomicU8::new(before), Instant::now());
         assert_eq!((may_look(&state), state.into_inner()), (looks, after), "{before}");
         assert_eq!(clock.elapsed() >= Duration::from_secs(1), before == LOOKING, "{before}");
+    }
+}
+
+/// The offset after each read is the end of what the read gave. A file of `/proc` and a pipe give one byte.
+#[test]
+fn a_read_to_a_delimiter_takes_no_byte_too_many() {
+    let mut file = File::from(memfd_create(c"lines", MFdFlags::MFD_CLOEXEC).expect("make a file"));
+    file.write_all(b"one\ntwo\n\nlong last").expect("write the file");
+    let (read, input) = pipe().expect("pipe");
+    write(&input, b"ab").expect("write to the pipe");
+    let proc = File::open("/proc/self/status").expect("open a file of /proc");
+    let sizes = [file.as_fd(), read.as_fd(), proc.as_fd()].map(line_block);
+    assert_eq!(sizes, [LINE_BLOCK, 1, 1], "only a file on a disk is read in blocks");
+
+    lseek(&file, 0, Whence::SeekSet).expect("seek to the start");
+    let mut buf = [0; 5];
+    for (want, end) in
+        [("one\n", 4), ("two\n", 8), ("\n", 9), ("long ", 14), ("last", 18), ("", 18)]
+    {
+        let got = read_until(file.as_fd(), &mut buf, Some(b'\n')).expect("read the file");
+        assert_eq!(buf.get(..got), Some(want.as_bytes()), "{want:?}");
+        assert_eq!(lseek(&file, 0, Whence::SeekCur), Ok(end), "the offset after {want:?}");
+    }
+    lseek(&file, 0, Whence::SeekSet).expect("seek to the start");
+    assert_eq!(
+        read_until(file.as_fd(), &mut buf, None).ok(),
+        Some(5),
+        "no delimiter: all that fits"
+    );
+    for (size, want) in [(1, b"a"), (5, b"b")] {
+        let got = read_until(read.as_fd(), buf.get_mut(..size).expect("a part"), Some(b'\n'));
+        assert_eq!((got.ok(), buf.get(..1)), (Some(1), Some(&want[..])), "a pipe, {size}");
     }
 }
