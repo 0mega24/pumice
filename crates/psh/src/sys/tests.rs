@@ -112,3 +112,15 @@ fn endless_recursion_on_a_thread_is_an_error() {
         assert_eq!(thread.expect("start a thread").join().expect("no panic"), 1, "{size}");
     }
 }
+
+/// A shell that was killed while it looked for the limit does not hold the others for ever.
+#[test]
+fn a_look_for_the_limit_waits_with_a_bound() {
+    for (before, looks, after) in
+        [(FREE, true, LOOKING), (LOOKING, true, LOOKING), (OVER, false, OVER)]
+    {
+        let (state, clock) = (AtomicU8::new(before), Instant::now());
+        assert_eq!((may_look(&state), state.into_inner()), (looks, after), "{before}");
+        assert_eq!(clock.elapsed() >= Duration::from_secs(1), before == LOOKING, "{before}");
+    }
+}

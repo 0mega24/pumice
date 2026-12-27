@@ -575,6 +575,8 @@ fn limits_end_a_run_or_a_command() {
     // No core file: a dump of the abort is slow on a loaded host, and the test ends the run at 5 s.
     const GROW: &str =
         r#"ulimit -c 0; "$0" --rlimit as=50000000 -c 'x=a; while :; do x=$x$x; done'; echo $?"#;
+    // It starts large: a debug build on a small CI machine is slow to get there from one byte.
+    const CALLS: &str = r#"printf -v x %9999999s; f() { f "$1$1"; }; f "$x""#;
     // A child ends alone, and no `EXIT` trap runs: it could need memory.
     const SHORT: &str =
         "trap 'echo no' EXIT; g() { x=a; while :; do x=$x$x; done; }; (g); echo $?; g";
@@ -658,17 +660,23 @@ fn limits_end_a_run_or_a_command() {
         ("--rlimit cpu=1,nofile=32", "ulimit -t; ulimit -n", "1\n32\n", 0, ""),
         ("--rlimit cpu=1", "sh -c 'while :; do :; done'", "", 137, ""),
         ("", GROW, "2\n", 0, "psh: out of memory\n"),
-        ("--rlimit as=50000000", "f() { f $1$1; }; f a", "", 2, "psh: out of memory\n"),
+        ("--rlimit as=50000000", CALLS, "", 2, "psh: out of memory\n"),
         ("--rlimit as=50000000", SHORT, "2\n", 2, "psh: out of memory\npsh: out of memory\n"),
         ("--rlimit as=50000000", LARGE, "2\n1\n", 2, NO_ROOM),
-        ("--rlimit as=50000000 --json-errors", "f() { f $1$1; }; f a", "", 2, MEMORY),
+        ("--rlimit as=50000000 --json-errors", "x=a; while :; do x=$x$x; done", "", 2, MEMORY),
         ("--timeout 0", ":", "", 2, "psh: --timeout: 0: not a positive number of seconds"),
         ("--timeout inf", ":", "", 2, "psh: --timeout: inf: not a positive number of seconds"),
         ("--cmd-timeout 1s", ":", "", 2, "psh: --cmd-timeout: 1s: not a positive number"),
         ("--timeout", "", "", 2, "psh: --timeout: -c: not a positive number"),
         ("--timeout 1 --timeout 2", ":", "", 2, "psh: --timeout: given twice"),
         ("--cmd-timeout 1 -i", ":", "", 2, "psh: a timeout: can not be interactive"),
-        ("--rlimit data=1", ":", "", 2, "psh: --rlimit: data=1: not cpu=N, as=N or nofile=N"),
+        (
+            "--rlimit stack=1",
+            ":",
+            "",
+            2,
+            "psh: --rlimit: stack=1: not cpu=N, as=N, nofile=N, data=N",
+        ),
         ("--rlimit nofile=x", ":", "", 2, "psh: --rlimit: nofile=x: not cpu=N"),
         ("--rlimit cpu=1 --rlimit cpu=1", ":", "", 2, "psh: --rlimit: given twice"),
         ("--rlimit nofile=99999999999", ":", "", 2, "psh: --rlimit: Operation not permitted"),
@@ -750,6 +758,113 @@ fn limits_end_a_run_or_a_command() {
         drop(Command::new("kill").args(&alive).status());
     }
     assert!(alive.is_empty(), "still running: sleep {left}: {alive:?}");
+}
+
+/// Rows: flags, script, standard output, status, standard error. The sizes of `ulimit` are blocks of 512 bytes for
+/// `-f` and KiB for `-d`.
+#[test]
+fn session_limits() {
+    const SHOW: &str = "ulimit -Sf; ulimit -Hf; ulimit -Sd; ulimit -Hd";
+    const FREE: &str = "unlimited\nunlimited\nunlimited\nunlimited\n";
+    const AGENT: &str = "134217728\nunlimited\nunlimited\nunlimited\n";
+    // Tasks of the user, or of the host, can make the number larger, and a hard limit smaller.
+    const PIDS: &str = "s=$(ulimit -Sp) h=$(ulimit -Hp); [ $s = $h ] || [ $s -ge 4096 ] && echo ok";
+    const BIG: &str = "head -c 9999 /dev/zero >f || echo $?; echo on";
+    const GROW: &str = "x=a; while :; do x=$x$x; done";
+    const FILE: &str = "psh: line 1: head -c 9999 /dev/zero >f: file over 1K; --limits file_size=SIZE changes it\n";
+    const WRITE: &str =
+        "psh: line 1: printf: write error: File too large; --limits file_size=SIZE changes it\n";
+    const FILE_JSON: &str = r#"{"col":1,"command":"","kind":"limit","line":1,"message":"head -c 9999 /dev/zero >f: file over 1K; --limits file_size=SIZE changes it","status":153,"type":"error"}"#;
+    const WRITE_JSON: &str = r#"{"col":1,"command":"","kind":"limit","line":1,"message":"printf: write error: File too large; --limits file_size=SIZE changes it","status":0,"type":"error"}"#;
+    const MEMORY: &str = "psh: out of memory; --limits memory=SIZE changes it\n";
+    const MEMORY_JSON: &str = r#"{"col":0,"command":"","kind":"limit","line":0,"message":"out of memory; --limits memory=SIZE changes it","status":2,"type":"error"}"#;
+    const CD: &str = r#"{"col":1,"command":"","kind":"exec","line":1,"message":"cd: can't cd to /no; --limits pids=N changes it","status":0,"type":"error"}"#;
+    // A hook that catches an error at a limit leaves nothing for the next error, which is of no limit.
+    const CAUGHT: &str = r#"truncate -s 1G big; mkdir -p .config/pumice
+        echo 'psh.hook("prompt", function() assert(not pcall(psh.run, "cat big")) end)' >.config/pumice/config.lua
+        echo '{ :; } </nope' | HOME=$PWD "$0" --json-errors --limits memory=60M -i 2>&1 | grep -o '"kind":.*nope: '"#;
+    const READ: &str = "psh: line 1: s: out of memory; --limits memory=SIZE changes it\n";
+    // A nested shell adds nothing to the limit that is there, and only an option raises it, up to the hard one.
+    const NESTED: &str = r#"s=$(ulimit -Sp); "$0" --agent -c "[ \$(ulimit -Sp) -le $s ] && echo ok; ulimit -Sf"
+        "$0" --agent --limits file_size=4K -c 'ulimit -Sf'; ulimit -f 6; "$0" --agent --limits file_size=4K -c 'ulimit -Sf'"#;
+    // The limit of another shell, or one that the script set, gets the text of the system.
+    const OTHER: &str = r#""$0" -c 'printf %09999d 1 >f'; ulimit -Sf 1; printf %09999d 1 >f"#;
+    const SYSTEM: &str = "psh: line 1: printf: write error: File too large\n";
+    let twice = SYSTEM.repeat(2);
+    let bad = |value: &str| {
+        format!("psh: --limits: {value}: not pids=N, memory=SIZE, file_size=SIZE or off\n")
+    };
+    let json = |line: &str| format!("{line}\n");
+    let rows: &[(&str, &str, &str, i32, String)] = &[
+        ("", SHOW, FREE, 0, String::new()),
+        ("--agent", SHOW, AGENT, 0, String::new()),
+        ("--agent", PIDS, "ok\n", 0, String::new()),
+        ("--agent --limits off", SHOW, FREE, 0, String::new()),
+        ("--limits off --agent", SHOW, FREE, 0, String::new()),
+        (
+            "--agent --limits memory=1G",
+            SHOW,
+            "134217728\nunlimited\n1048576\nunlimited\n",
+            0,
+            String::new(),
+        ),
+        (
+            "--limits file_size=3K,memory=2M",
+            SHOW,
+            "6\nunlimited\n2048\nunlimited\n",
+            0,
+            String::new(),
+        ),
+        ("--limits file_size=1024", "ulimit -Sf", "2\n", 0, String::new()),
+        ("--limits file_size=1T", "ulimit -Sf", "2147483648\n", 0, String::new()),
+        ("--agent --rlimit fsize=1024", "ulimit -Sf; ulimit -Hf", "2\n2\n", 0, String::new()),
+        ("--rlimit fsize=1024 --limits file_size=4K", "ulimit -Sf", "2\n", 0, String::new()),
+        (
+            "--rlimit data=99999744,nproc=9999",
+            "ulimit -Hd; ulimit -Hp",
+            "97656\n9999\n",
+            0,
+            String::new(),
+        ),
+        ("--agent", NESTED, "ok\n134217728\n8\n6\n", 0, String::new()),
+        ("--limits file_size=1K", BIG, "153\non\n", 0, FILE.into()),
+        ("--limits file_size=1K --json-errors", BIG, "153\non\n", 0, json(FILE_JSON)),
+        ("--limits file_size=1K", "printf %09999d 1 >f; echo $?", "1\n", 0, WRITE.into()),
+        (
+            "--limits file_size=1K --json-errors",
+            "printf %09999d 1 >f || :",
+            "",
+            0,
+            json(WRITE_JSON),
+        ),
+        ("--limits file_size=1K", OTHER, "", 1, twice),
+        ("--limits memory=50M", GROW, "", 2, MEMORY.into()),
+        ("--limits memory=50M --json-errors", GROW, "", 2, json(MEMORY_JSON)),
+        ("--limits memory=50M", "truncate -s 1G s; x=$(<s); echo $?", "1\n", 0, READ.into()),
+        ("--limits memory=50M --rlimit data=60000000", GROW, "", 2, "psh: out of memory\n".into()),
+        ("", CAUGHT, "\"kind\":\"exec\",\"line\":1,\"message\":\"/nope: \n", 0, String::new()),
+        // The kind is of the error, not of its text.
+        ("--json-errors", "cd '/no; --limits pids=N changes it'", "", 2, json(CD)),
+        ("--limits pids=0", ":", "", 2, bad("pids=0")),
+        ("--limits pids=1K", ":", "", 2, bad("pids=1K")),
+        ("--limits file_size=0K", ":", "", 2, bad("file_size=0K")),
+        ("--limits memory=1k", ":", "", 2, bad("memory=1k")),
+        ("--limits memory=+1", ":", "", 2, bad("memory=+1")),
+        ("--limits memory=99999999T", ":", "", 2, bad("memory=99999999T")),
+        ("--limits swap=1", ":", "", 2, bad("swap=1")),
+        ("--limits pids=9,off", ":", "", 2, bad("pids=9,off")),
+        ("--limits off --limits off", ":", "", 2, "psh: --limits: given twice\n".into()),
+    ];
+    std::thread::scope(|scope| {
+        for (flags, script, want, status, err) in rows {
+            scope.spawn(move || {
+                let args: Vec<_> = flags.split_whitespace().collect();
+                let out = common::run_in(&common::TempDir::new(), &args, script);
+                let seen = (stdout(&out), out.status.code(), stderr(&out));
+                assert_eq!(seen, ((*want).into(), Some(*status), err.clone()), "{flags} {script}");
+            });
+        }
+    });
 }
 
 /// `PATH` has only fakes that print their arguments: no row can run a real program, and standard

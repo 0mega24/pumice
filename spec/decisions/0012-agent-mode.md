@@ -1,6 +1,7 @@
 # 0012: Agent mode
 
 Status: accepted, 2026-11-15. Changed 2026-11-26: what the timeouts, `--rlimit` and `--max-output` do not cover.
+Changed 2026-12-26: limits of processes and file size by default, `--limits`, and more names of `--rlimit` (0064).
 
 ## Context
 
@@ -47,7 +48,8 @@ LLM agents and tools need a shell that is reproducible, strict, machine-readable
     left behind gets `SIGPIPE` on a later write.
   - The command timeout and the run timeout end this copy too, also when the reader of the output stalls. The
     output that is left is dropped, and the command has timed out (status 124).
-  - `--rlimit cpu=N,as=N,nofile=N` through `setrlimit`. The soft and the hard limit are both `N`, so Linux
+  - `--limits`, with `pids=4096,file_size=64G` by default (0064).
+  - `--rlimit cpu=N,as=N,nofile=N,data=N,fsize=N,nproc=N` through `setrlimit`. The soft and the hard limit are both `N`, so Linux
     ends a process that is over its `cpu` limit with `SIGKILL` (status 137), not `SIGXCPU`.
 - Environment: inherited by default. `--clean-env` keeps only `PATH`, `HOME`, `LANG`, `TERM` and the variables
   given with `--env NAME`. The shell and its children lose the other variables; `/proc/<pid>/environ` of the shell still shows

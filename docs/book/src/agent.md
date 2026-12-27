@@ -20,7 +20,8 @@ ok
 - **Strict by default.** `errexit`, `nounset` and `pipefail` are on. A script can turn one off with `set +e`.
 - **Errors are JSON lines** on standard error (`--json-errors` is on).
 - **A trace** of each command, with `--trace FILE` or `--trace-fd N`.
-- **Limits**: `--timeout`, `--cmd-timeout`, `--max-output` and `--rlimit`.
+- **Limits**: 4096 processes and files of at most 64 GiB by default (`--limits`), and `--timeout`, `--cmd-timeout`,
+  `--max-output` and `--rlimit`.
 
 Plain `psh -c` keeps the POSIX defaults. Agent mode is opt-in.
 
@@ -67,7 +68,7 @@ $ psh --agent -c 'echo $nothing'
 {"col":6,"command":"","kind":"exec","line":1,"message":"nothing: parameter not set","status":0,"type":"error"}
 ```
 
-`kind` `limit` comes from `--max-output`, `--rlimit` or a shell that has no memory, and `timeout` from the two timeouts. A
+`kind` `limit` comes from `--limits`, `--max-output` or a shell that has no memory, and `timeout` from the two timeouts. A
 restricted shell adds the kind `restricted`.
 
 When the system has no room for a process, psh tries again for about 1 s. Then the script ends with status 254:
@@ -75,6 +76,8 @@ When the system has no room for a process, psh tries again for about 1 s. Then t
 ```json
 {"col":1,"command":"","kind":"exec","line":1,"message":"fork: Resource temporarily unavailable","status":254,"type":"error"}
 ```
+
+At the limit of `--limits` the kind is `limit`, and the message says which option changes it (see [Limits](#limits)).
 
 ## The trace
 
@@ -116,7 +119,8 @@ line longer than `PIPE_BUF` can mix with a line of another process.
 | `--timeout SECS` | Limit for the whole run. |
 | `--cmd-timeout SECS` | Limit for each command that runs a program. |
 | `--max-output BYTES` | Cut the output of each program after this many bytes. |
-| `--rlimit cpu=N,as=N,nofile=N` | `setrlimit` for the shell and its children. |
+| `--limits pids=N,memory=SIZE,file_size=SIZE` | Limits of the session. `--limits off` turns the defaults off, not the limits of a parent. |
+| `--rlimit cpu=N,as=N,nofile=N,data=N,fsize=N,nproc=N` | `setrlimit` for the shell and its children. |
 | `--clean-env`, `--env NAME` | Keep only `PATH`, `HOME`, `LANG`, `TERM` and the names you list. |
 
 A timeout sends `SIGTERM` to the process group, then `SIGKILL` after two seconds, and the status is 124 as for
@@ -127,6 +131,47 @@ $ psh --agent --cmd-timeout 1 -c 'sleep 3'
 {"col":1,"command":"sleep 3","kind":"timeout","line":1,"message":"timeout","status":124,"type":"error"}
 {"col":1,"command":"sleep 3","kind":"status","line":1,"message":"exit status 124","status":124,"type":"error"}
 ```
+
+### Processes, memory and file size
+
+`--limits` stops a mistake, such as a fork bomb or a program that fills the disk, before it takes the machine down. The
+error names the option:
+
+```console
+$ psh --agent -c 'while :; do sleep 60 & done'
+{"col":13,"command":"","kind":"limit","line":1,"message":"limit: more than 4096 new processes of this user; --limits pids=N changes it","status":254,"type":"error"}
+$ psh --agent --limits file_size=1M -c 'head -c 2M /dev/zero >big'
+{"col":1,"command":"","kind":"limit","line":1,"message":"head -c 2M /dev/zero >big: file over 1M; --limits file_size=SIZE changes it","status":153,"type":"error"}
+{"col":1,"command":"head -c 2M /dev/zero >big","kind":"status","line":1,"message":"exit status 153","status":153,"type":"error"}
+```
+
+| Key | Limit | Default of `--agent` |
+|---|---|---|
+| `pids` | Processes and threads that the session can add to those of the machine at its start. | `4096` |
+| `memory` | Private memory of each process. | none |
+| `file_size` | Size of each file that a process writes. | `64G` |
+
+A `SIZE` is in bytes, or has `K`, `M`, `G` or `T` (powers of 1024). A script or an interactive shell has these limits only
+with `--limits`.
+
+- **A command that needs more** raises its own limit: the limits are soft. `ulimit -S -f unlimited` in the script does it, and so does
+  `--limits file_size=1T` for the run. `--limits off` adds no limit, but those of a parent `psh --agent` stay: give a number.
+- **`file_size` counts the holes of a sparse file**, and shared memory (`memfd_create`, such as the heap of a JVM with ZGC). So
+  `truncate -s 100G`, a disk image or such a heap over 64 GiB needs `--limits file_size=...`.
+- **Not each program at the limit of `file_size` gets the line of psh**: it is missing for one that `sh -c`, `make` or another script starts, for
+  all but the last of a pipeline, and for one that ignores `SIGXFSZ`. The signs are the status 153 and the text `File too large`.
+- **It is not a sandbox.** A program can raise its limits as `ulimit -S` does. Only `pids` can not be raised in a user namespace that starts
+  later, such as a rootless container or a restricted profile with a namespace.
+- **`pids` counts all processes of the user**, also those of other sessions, so a program outside the session can use up the room. Linux
+  does not hold it for root. It needs `/proc/loadavg`: without it `--agent` has no default for `pids`, and `--limits pids=N` is an error.
+- **At the limit of `pids`** the shell and all its subshells stop: none starts one more process, except in the `EXIT` trap of the
+  shell. The one line goes to the standard error of the shell that meets the limit first: with `2>/dev/null` there, the status 254 is the only sign.
+  A program that forks without end, such as a `bash` script or a second `psh`, stays at the limit but does not end, and can
+  run on after the shell. `--timeout` ends it only when the shell still runs at that time.
+- **`memory` has no default**, because AddressSanitizer and ThreadSanitizer reserve terabytes and do not start with it.
+- An `--rlimit` for the same resource wins.
+
+### What the limits do not cover
 
 Know the edges, because an agent that trusts a limit too far gets hurt:
 

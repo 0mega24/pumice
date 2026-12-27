@@ -9,6 +9,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::FileTypeExt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::Ordering;
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -22,7 +23,7 @@ use serde_json::json;
 use crate::arith::Number;
 use crate::array::Item;
 use crate::builtin::test::conditional;
-use crate::builtin::{Builtin, jobs, trap};
+use crate::builtin::{Builtin, jobs, limits, trap};
 use crate::bytes::lines_for;
 #[cfg(feature = "data")]
 use crate::data;
@@ -34,7 +35,7 @@ use crate::shell::{
     is_name, json_exit, position, ran_out, report, report_limit, report_timeout, too_deep,
     write_report,
 };
-use crate::sys::Change;
+use crate::sys::{Change, Resource};
 use crate::{arith, array, assist, brace, guard, lua, policy, prompt, redir, script, sys};
 
 /// The trace of `--trace` or `--trace-fd`. A global, so that a script with no `#!` that the
@@ -849,6 +850,8 @@ pub(crate) fn push_words(
 fn run_simple(sh: &mut Shell, src: &str, simple: &SimpleCommand) -> Exec {
     let last = std::mem::take(&mut sh.exec_last);
     sh.subst_status = 0;
+    // An error that a Lua function caught wrote no report.
+    sys::HINTED.store(false, Ordering::Relaxed);
     redir::avoid(sh, &simple.items);
     // Only a command that can read LINENO counts lines, which keeps the run loop linear.
     if let Some(text) = src.get(simple.span.start..simple.span.end)
@@ -1665,7 +1668,12 @@ fn wait_foreground(
     if let Some(&change @ Change::Killed(number @ (sys::SIGXFSZ | sys::SIGXCPU))) = changes.last()
         && let Some(command) = command()
     {
-        let (line, text) = (command.lines().next().unwrap_or_default(), sys::signal_text(number));
+        let line = command.lines().next().unwrap_or_default();
+        let size = Resource::RLIMIT_FSIZE;
+        let text = match limits::of_session(size).filter(|_| number == sys::SIGXFSZ) {
+            Some((most, _)) => format!("file over {most}{}", sys::hint(size)),
+            None => sys::signal_text(number),
+        };
         write_report(position(src, offset), change.status(), format_args!("{line}: {text}"));
     }
     changes.into_iter().map(Change::status).collect()
@@ -1686,7 +1694,15 @@ pub(crate) fn fork_failed<T>(
     offset: usize,
     err: &io::Error,
 ) -> Result<T, Flow> {
+    let at = position(src, offset);
+    let number = err.raw_os_error();
+    // The only line of the session, so it comes before a trap that can exit. The other shells write none.
+    if number.is_none() && err.kind() != io::ErrorKind::WouldBlock {
+        write_report(at, 254, format_args!("{err}{}", sys::hint(Resource::RLIMIT_NPROC)));
+    }
     trap::run_pending(sh)?;
-    write_report(position(src, offset), 254, format_args!("fork: {}", sys::error_text(err)));
+    if number.is_some() {
+        write_report(at, 254, format_args!("fork: {}", sys::plain_text(err)));
+    }
     Err(Flow::Fatal(254))
 }

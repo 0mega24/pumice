@@ -204,9 +204,42 @@ The shell then writes
 and the program gets
 .BR SIGPIPE .
 .TP
-.BI \-\-rlimit " cpu=N,as=N,nofile=N"
+.BI \-\-limits " pids=N,memory=SIZE,file_size=SIZE"
+Limits against mistakes, for the shell and all that it starts: the processes and threads that the session can add, the private memory
+of each process, and the size of each file that is written.
+A
+.I SIZE
+is in bytes, or has
+.BR K ,
+.BR M ,
+.B G
+or
+.BR T .
+.B \-\-limits off
+sets none, and those of a parent stay.
+With
+.B \-\-agent
+the default is
+.BR pids=4096,file_size=64G .
+They are soft limits: a command can raise its own with
+.BR "ulimit \-S" ,
+but not
+.B pids
+in a restricted profile with a namespace or a rootless container.
+.B pids
+counts all processes of the user, and Linux does not hold it for root.
+It needs
+.IR /proc/loadavg .
+.B file_size
+counts the holes of a sparse file and shared memory: a disk image over 64G needs
+.BR "\-\-limits file_size=" \fISIZE\fP.
+This is not a sandbox; restricted mode is.
+.TP
+.BI \-\-rlimit " cpu=N,as=N,nofile=N,data=N,fsize=N,nproc=N"
 Set the soft and the hard limit of each named resource with
 .BR setrlimit (2).
+It wins over
+.BR \-\-limits .
 .TP
 .B \-\-clean\-env
 Keep only
@@ -1330,7 +1363,8 @@ A timeout (\fB\-\-timeout\fR, \fB\-\-cmd\-timeout\fR), as
 A command that cannot run, and a command that is not found.
 .TP
 .B 254
-The system had no room for a new process, for about 1 second.
+The system had no room for a new process, for about 1 second, or the session met its limit of processes
+.RB ( \-\-limits ).
 .TP
 .B 128+N
 A command that a signal ended, for example 137 for

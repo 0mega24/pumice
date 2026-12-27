@@ -1129,7 +1129,8 @@ pub(crate) fn write_report((line, column): (usize, usize), status: u8, message: 
     if STACK_RAN_OUT.get() {
         return;
     }
-    if !policy::is_denied() && !json_error("exec", (line, column), "", status, &message) {
+    let kind = if sys::HINTED.swap(false, Ordering::Relaxed) { "limit" } else { "exec" };
+    if !policy::is_denied() && !json_error(kind, (line, column), "", status, &message) {
         // A diagnostic that can not be written has nowhere else to go.
         let text = format!("psh: line {line}: {message}\n");
         drop(io::stderr().write_all(&lines_for(2, text.as_bytes())));

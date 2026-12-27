@@ -405,9 +405,31 @@ fn failed_forks() {
         "unshare -Urpf --mount-proc \"$0\" -c '(exit 7) & until [ \"$s\" = Z ]; do
         read -r _ _ s _ </proc/2/stat; done; env true; echo 1 >/proc/sys/kernel/ns_last_pid
         sh -c \"echo \\$\\$; exit 3\"; echo $?' 2>/dev/null || printf '2\\n3\\n'";
+    const LEAVE: &str =
+        "trap 'exit 3' USR1; (read -r a _ </proc/uptime; b=$a
+        until [ $((${b/./} - ${a/./})) -gt 30 ]; do read -r b _ </proc/uptime; done; kill -s USR1 $$) & env true; echo no";
+    const INTERRUPT: &str = "trap 'exit 3' INT; env true $(kill -s INT $$); echo no";
+    // A subshell with a limit of its own ends alone.
+    const OWN: &str = "(ulimit -S -p 1; (:)) || echo sub $?; env echo after";
+    // Both meet a limit that is not of the session, the second while the first looks: each has a line.
+    const TWO: &str = "f() { (env true; env true; env true; :) & }; f; f; wait; env echo on";
     let agent = format!("{{\"col\":20,{JSON}\n");
     let json = format!("{{\"col\":1,{JSON}\n");
+    let own = format!("{{\"col\":18,{JSON}\n");
+    let limit = "psh: line 1: limit: more than 4096 new processes of this user; --limits pids=N changes it\n";
+    let later = limit.replace("line 1", "line 2");
     let rows: &[(&str, &str, &str, &str, i32, &str)] = &[
+        // With a limit of the session: the room is back at the look, or after it, it is the limit, and it is another one.
+        ("1-11", "--limits pids=4096", "(echo a); echo b", "a\nb\n", 0, ""),
+        ("1-12", "--limits pids=4096", "(echo a); echo b", "a\nb\n", 0, ""),
+        ("1-12,14-14", "--limits pids=4096", "(echo a); echo b", "", 254, limit),
+        ("1-13", "--limits pids=4096", "(echo a); echo b", "", 254, FORK),
+        // The line comes before the trap that ends the shell.
+        ("2-13,15-15", "--limits pids=4096", LEAVE, "", 3, &later),
+        // A Ctrl-C ends the tries, which are then no reason to end the session.
+        ("2-3,5-5", "--limits pids=4096", INTERRUPT, "", 3, ""),
+        ("200-200", "--agent", OWN, "sub 254\nafter\n", 0, &own),
+        ("4-99", "--limits pids=4096", TWO, "on\n", 0, &FORK.repeat(2)),
         ("1-10", "", "env echo a; echo b", "a\nb\n", 0, ""),
         ("1-11", "", "env echo a; echo b", "", 254, FORK),
         ("1-99", "", LOOP, "", 254, FORK),
@@ -439,7 +461,7 @@ fn failed_forks() {
                 let args = ["-sKILL", "9", PSH].into_iter().chain(flags.split_whitespace());
                 let mut command = Command::new("timeout");
                 command.args(args).args(["-c", script]).current_dir(&dir.0);
-                command.env("PSH_TEST_FORK_FAILS", fails);
+                command.env("PSH_TEST_FORK_FAILS", fails).env("PSH_TEST_PAUSE", "look");
                 let out = run_with(&mut command);
                 let seen = (stdout(&out), out.status.code(), stderr(&out));
                 assert_eq!(
@@ -447,6 +469,103 @@ fn failed_forks() {
                     (want.into(), Some(status), err.into()),
                     "{fails} {flags} {script}"
                 );
+            });
+        }
+    });
+}
+
+/// Each script ends at the limit of its session with one line, whichever of its shells meets it, and leaves no
+/// process. A namespace of its own counts its processes only: the shell is one of the 20.
+#[test]
+fn a_session_has_a_limit_of_processes() {
+    const TEXT: &str = "limit: more than 20 new processes of this user; --limits pids=N changes it";
+    const JSON: &str = r#""command":"","kind":"limit","line":1,"message":"limit: more than 20 new processes of this user; --limits pids=N changes it","status":254,"type":"error"}"#;
+    // The trap makes room, then starts a program.
+    const TRAP: &str = "p=; trap 'kill $p; wait; env echo clean' EXIT; for i in {1..60}; do sleep 9 & p=\"$p $!\"; done";
+    const REPL: &str = "printf '%s\\n' 'p=; for i in {1..60}; do sleep 9 & p=\"$p $!\"; done' 'kill $p; wait' '(env echo clean; :)' |
+        \"$0\" --agent --repl --limits pids=20 2>&1 | sed 's/.*limit: .*/LIMIT/'";
+    // A subshell meets the limit first, and the shell ends as usual.
+    const FIRST: &str = "trap 'read p <p; kill $p; env echo clean' EXIT; (p=; for i in {1..60}; do sleep 9 & p=\"$p $!\"; echo $p >p; done); echo $?";
+    // The hook runs before the next input, which starts processes again.
+    const HOOK: &str = "mkdir -p .config/pumice; echo 'psh.hook(\"pre_exec\", function() io.write((select(2, psh.run(\"env echo ran\")))) end)' >.config/pumice/config.lua
+        printf '%s\\n' 'p=; (for i in {1..60}; do sleep 9 & p=\"$p $!\"; echo $p >p; done)' 'read p <p; kill $p' 'echo on' |
+        HOME=$PWD \"$0\" --limits pids=20 -i 2>/dev/null";
+    // The hooks after the command that met the limit start programs too.
+    const AFTER: &str = "mkdir -p .config/pumice; echo 'local function say(code) return function() io.write((select(2, psh.run(code)))) end end
+        psh.hook(\"post_exec\", say(\"kill $p; env echo post\")); psh.hook(\"prompt\", say(\"env echo prompt\"))' >.config/pumice/config.lua
+        printf '%s\\n' 'p=; for i in {1..60}; do sleep 9 & p=\"$p $!\"; done' |
+        HOME=$PWD \"$0\" --limits pids=20 -i 2>/dev/null";
+    // `--limits` needs the number of tasks; the default does not say that it has none.
+    const NO_PROC: &str = "mount -t tmpfs t /proc; \"$0\" --limits pids=20 -c 'echo no'; echo $?
+        \"$0\" --agent -c 'echo yes'";
+    let inside = |flags: &str, script: &str| {
+        let dir = TempDir::new();
+        let mut command = Command::new("timeout");
+        // The limit counts from the tasks of the host, which this says are none.
+        let start = "echo 0 0 0 1/0 0 >l && mount --bind l /proc/loadavg && exec \"$0\" \"$@\"";
+        command.args(["-sKILL", "15", "unshare", "-Urpf", "--mount-proc", "sh", "-c", start, PSH]);
+        command.args(flags.split_whitespace()).args(["-c", script]).current_dir(&dir.0);
+        run_with(&mut command)
+    };
+    // The kernel does not hold the limit for root, and a container can refuse the namespace.
+    if inside("", "ulimit -Sp 1; (:)").status.code() != Some(254) {
+        let why = "a_session_has_a_limit_of_processes: root, or no user namespace: not run\n";
+        std::io::Write::write_all(&mut std::io::stderr(), why.as_bytes()).expect("standard error");
+        return;
+    }
+    let line = format!("psh: line 1: {TEXT}\n");
+    let rows: &[(&str, &str, &str, i32, &str)] = &[
+        // Bounded, for a shell with no limit.
+        ("--limits pids=20", "for i in {1..60}; do sleep 9 & done; echo no", "", 254, &line),
+        (
+            "--limits pids=20",
+            "f() { [ $1 = 60 ] || (f $(($1 + 1))); }; f 0; echo $?",
+            "254\n",
+            0,
+            &line,
+        ),
+        // Many shells meet the limit at the same time. The session is over at the next fork.
+        (
+            "--limits pids=20",
+            "f() { [ $1 = 6 ] || { f $(($1 + 1)) & f $(($1 + 1)) & wait; }; }; f 0; echo $?; env true",
+            "0\n",
+            254,
+            &line,
+        ),
+        ("--agent --limits pids=20", "for i in {1..60}; do sleep 9 & done", "", 254, JSON),
+        ("--limits pids=20", TRAP, "clean\n", 254, &line),
+        ("", REPL, "LIMIT\n[status 254]\n[status 0]\nclean\n[status 0]\n", 0, ""),
+        ("--limits pids=20", FIRST, "254\nclean\n", 0, &line),
+        ("", HOOK, "ran\nran\nran\non\n", 0, ""),
+        ("", AFTER, "prompt\npost\nprompt\n", 254, ""),
+        ("", NO_PROC, "2\nyes\n", 0, "psh: --limits: pids needs /proc/loadavg\n"),
+        // The namespace has no process with the ID 1 after the first fork: no limit is the reason.
+        (
+            "",
+            "unshare -p \"$0\" --limits memory=1G -c '(:); (:)'",
+            "",
+            254,
+            "psh: line 1: fork: Cannot allocate memory\n",
+        ),
+        // The limit of another shell has the text of the system.
+        (
+            "--limits pids=20",
+            "\"$0\" -c 'for i in {1..60}; do sleep 9 & done'",
+            "",
+            254,
+            "psh: line 1: fork: Resource temporarily unavailable\n",
+        ),
+    ];
+    let inside = &inside;
+    std::thread::scope(|scope| {
+        for &(flags, script, want_out, status, want) in rows {
+            scope.spawn(move || {
+                let out = inside(flags, script);
+                let err = stderr(&out);
+                assert_eq!(out.status.code(), Some(status), "{flags} {script}: {err}");
+                assert_eq!(stdout(&out), want_out, "{flags} {script}: {err}");
+                assert!(err.trim_end().ends_with(want.trim_end()), "{flags} {script}: {err}");
+                assert_eq!(err.lines().count(), want.lines().count(), "{flags} {script}: {err}");
             });
         }
     });

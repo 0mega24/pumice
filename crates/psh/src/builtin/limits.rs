@@ -1,6 +1,8 @@
 //! `umask`, `ulimit` and `times` (XCU 3, and 2.15 for `times`).
 
 use std::fmt::Write as _;
+use std::io;
+use std::sync::OnceLock;
 
 use super::{options, write_out};
 use crate::shell::report;
@@ -118,8 +120,7 @@ const LIMITS: [(u8, &str, Resource, u64); 12] = [
     (b'r', "rtprio", Resource::RLIMIT_RTPRIO, 1),
 ];
 
-/// The resources and numbers of `--rlimit cpu=N,as=N,nofile=N`: bytes for `as`, else the
-/// unit of the resource.
+/// The resources and numbers of `--rlimit cpu=N,...`: bytes for a size, else the unit of the resource.
 pub(crate) fn rlimits(text: &str) -> Option<Vec<(Resource, u64)>> {
     let one = |item: &str| {
         let (name, number) = item.split_once('=')?;
@@ -127,12 +128,92 @@ pub(crate) fn rlimits(text: &str) -> Option<Vec<(Resource, u64)>> {
             "cpu" => b't',
             "as" => b'v',
             "nofile" => b'n',
+            "data" => b'd',
+            "fsize" => b'f',
+            "nproc" => b'p',
             _ => return None,
         };
         let limit = LIMITS.iter().find(|limit| limit.0 == letter)?;
         Some((limit.2, number.parse().ok()?))
     };
     text.split(',').map(one).collect()
+}
+
+/// A limit of `--limits`: its resource, its value as written, and the number.
+pub(crate) type Limit = (Resource, String, u64);
+
+/// The limits that the shell set for its session, each with the number that the kernel got.
+static SESSION: OnceLock<Vec<Limit>> = OnceLock::new();
+
+/// The limits of `--limits pids=N,memory=SIZE,file_size=SIZE`; none for `off`.
+pub(crate) fn session(text: &str) -> Option<Vec<Limit>> {
+    let one = |item: &str| {
+        let (name, value) = item.split_once('=')?;
+        let (resource, units) = match name {
+            "pids" => (Resource::RLIMIT_NPROC, ""),
+            "memory" => (Resource::RLIMIT_DATA, "KMGT"),
+            "file_size" => (Resource::RLIMIT_FSIZE, "KMGT"),
+            _ => return None,
+        };
+        let mut powers = (1..).zip(units.chars());
+        let sized = powers.find_map(|(power, unit)| Some((value.strip_suffix(unit)?, power)));
+        let (digits, power) = sized.unwrap_or((value, 0));
+        let number = digits.bytes().all(|b| b.is_ascii_digit()).then(|| digits.parse().ok())??;
+        let number = 1024_u64.pow(power).checked_mul(number).filter(|&number| number > 0)?;
+        Some((resource, value.to_owned(), number))
+    };
+    if text == "off" { Some(Vec::new()) } else { text.split(',').map(one).collect() }
+}
+
+/// Sets the limits `asked`, and those of `--agent` that it does not name. Only soft limits, so that a command
+/// can raise its own. A default is never above the soft limit that is there, so a nested shell adds nothing. One that
+/// can not be set is left out.
+pub(crate) fn start_session(asked: Option<Vec<Limit>>, agent: bool) -> io::Result<()> {
+    let agent = agent && asked.as_ref().is_none_or(|asked| !asked.is_empty());
+    let mut session_limits = asked.unwrap_or_default();
+    let own = session_limits.len();
+    for limit in session("pids=4096,file_size=64G").filter(|_| agent).into_iter().flatten() {
+        if session_limits.iter().all(|one| one.0 != limit.0) {
+            session_limits.push(limit);
+        }
+    }
+    let mut set = Vec::new();
+    for (index, (resource, text, number)) in session_limits.into_iter().enumerate() {
+        match start_limit(resource, number, index < own) {
+            Ok(Some(number)) => set.push((resource, text, number)),
+            Err(err) if index < own => return Err(err),
+            Ok(None) | Err(_) => {}
+        }
+    }
+    if set.iter().any(|limit| limit.0 == Resource::RLIMIT_NPROC) {
+        sys::share_limit();
+    }
+    let _first = SESSION.set(set);
+    Ok(())
+}
+
+/// Sets one limit, and gives the number that the kernel got. `None` when a lower limit is there.
+fn start_limit(resource: Resource, mut number: u64, own: bool) -> io::Result<Option<u64>> {
+    let (soft, hard) = sys::limits(resource)?;
+    if resource == Resource::RLIMIT_NPROC {
+        // The kernel counts all tasks of the user, also those that `/proc` does not show in a container. The
+        // tasks of the host are at least as many, and one read gives them.
+        let tasks = host_tasks().ok_or_else(|| io::Error::other("pids needs /proc/loadavg"))?;
+        number = number.saturating_add(tasks);
+    }
+    let value = if own { hard } else { soft }.map_or(number, |most| most.min(number));
+    sys::set_limits(resource, Some(value), hard)?;
+    Ok((value == number).then_some(number))
+}
+
+fn host_tasks() -> Option<u64> {
+    std::fs::read_to_string("/proc/loadavg").ok()?.split(['/', ' ']).nth(4)?.parse().ok()
+}
+
+/// The value of the limit of `resource` in `--limits` and its number, while no other limit took its place.
+pub(crate) fn of_session(resource: Resource) -> Option<(&'static str, u64)> {
+    let (_, text, number) = SESSION.get()?.iter().find(|limit| limit.0 == resource)?;
+    (sys::limits(resource).ok()?.0 == Some(*number)).then_some((text, *number))
 }
 
 /// `ulimit [-H|-S] [-a | -t -f -d -s -c -m -l -p -n -v -w -r] [limit]`: writes or sets a limit.
@@ -189,7 +270,7 @@ fn show(limit: Option<u64>, unit: u64) -> String {
     limit.map_or_else(|| "unlimited".to_owned(), |value| (value / unit).to_string())
 }
 
-fn limit_error(src: &str, offset: usize, what: &str, err: &std::io::Error) -> u8 {
+fn limit_error(src: &str, offset: usize, what: &str, err: &io::Error) -> u8 {
     report(src, offset, format_args!("ulimit: error {what} limit ({})", sys::error_text(err)));
     2
 }

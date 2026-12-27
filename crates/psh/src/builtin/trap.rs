@@ -194,6 +194,9 @@ pub(crate) fn exit(sh: &mut Shell, result: Exec) -> u8 {
         return status;
     };
     sh.status = status;
+    if sh.pid == sys::pid() {
+        sys::exempt_from_limit();
+    }
     match run_action(sh, bytes::encode(&action).into_owned(), status) {
         Ok(_) => status,
         flow => child_status(flow),
