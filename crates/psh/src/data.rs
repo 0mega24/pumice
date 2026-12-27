@@ -27,7 +27,7 @@ use serde_json::{Map, Number, Value};
 
 use crate::builtin::docs::{DOCS, Kind};
 use crate::bytes;
-use crate::exec::{command_word, push_words, run_children, run_command};
+use crate::exec::{command_word, push_words, run_children, run_command, settle};
 use crate::shell::{Exec, Flow, Shell, report};
 use crate::{policy, redir, subst, sys};
 
@@ -177,7 +177,7 @@ pub(crate) fn run<'a>(
     let pipefail = sh.options.pipefail;
     let commands = match named(sh, src, pipeline) {
         Ok(commands) => commands,
-        Err(flow) => return policy::settle(src, pipeline.span.start, Err(flow)),
+        Err(flow) => return settle(sh, src, pipeline.span.start, None, Err(flow)),
     };
     let count = commands.len();
     let (mut start, mut status, mut piped, mut mark) = (0, 0, None, None);

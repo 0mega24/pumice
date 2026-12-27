@@ -6,6 +6,7 @@ mod token;
 mod tree;
 
 pub use error::{ErrorKind, SyntaxError};
+pub use parse::{STACK_RAN_OUT, set_stack_limit, stack_address};
 pub use token::{Span, Token, TokenKind};
 pub use tree::{
     AndOr, AndOrOp, ArithmeticFor, ArrayItem, Assignment, AssignmentValue, Backquoted, CaseClause,
@@ -55,8 +56,11 @@ pub struct NextCommand {
 /// Parses all of `src`. A syntax error skips the rest of its line; the parser continues after.
 #[must_use]
 pub fn parse(src: &str) -> Parse {
+    // No command waits for this parse.
+    let ran_out = STACK_RAN_OUT.get();
     let mut parser = Parser::new(src, 0);
     let program = parser.program();
+    STACK_RAN_OUT.set(ran_out);
     Parse {
         tokens: parser.tokens,
         program,

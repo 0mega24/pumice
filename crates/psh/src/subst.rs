@@ -19,7 +19,7 @@ use crate::expand::expand_single;
 use crate::field::Field;
 use crate::prompt::Commands;
 use crate::script::run_text;
-use crate::shell::{Exec, Flow, Shell, fatal, report};
+use crate::shell::{Exec, Flow, Shell, deeper, enough_stack, fatal, report};
 use crate::sys::{self, Group, Waited};
 use crate::{policy, redir};
 
@@ -33,6 +33,8 @@ pub(crate) fn output(
     offset: usize,
     (program, again): (&Program, Option<&str>),
 ) -> Result<Vec<u8>, Flow> {
+    // The child goes on lower on the same stack. No code runs after a value that is not right.
+    deeper(sh, src, offset, None).and(enough_stack())?;
     if policy::deny(&sh.options, "command substitution") {
         return Err(Flow::Fatal(2));
     }
@@ -197,6 +199,7 @@ pub(crate) fn process(
     op: RedirectOp,
     program: (&Program, Option<&str>),
 ) -> Result<Vec<u8>, Flow> {
+    deeper(sh, src, offset, None).and(enough_stack())?;
     if policy::deny(&sh.options, "process substitution") {
         return Err(Flow::Fatal(2));
     }

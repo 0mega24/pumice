@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::iter::Peekable;
 
 use crate::error::{ErrorKind, RawError};
@@ -8,6 +9,26 @@ use crate::{is_name_char, is_name_start};
 /// Nesting depth at which the parser stops with [`ErrorKind::TooDeep`]. The recursion uses
 /// several stack frames per level, and test threads have 2 MiB of stack.
 pub(crate) const MAX_DEPTH: usize = 200;
+
+thread_local! {
+    static STACK_LIMIT: Cell<usize> = const { Cell::new(0) };
+
+    /// Set by each check that finds the stack too low, here and in the shell, which clears it.
+    pub static STACK_RAN_OUT: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Sets the stack address below which the parser of this thread stops with [`ErrorKind::TooDeep`].
+pub fn set_stack_limit(address: usize) {
+    STACK_LIMIT.set(address);
+}
+
+/// The address of the top of the stack: it falls as the calls nest.
+#[inline]
+#[must_use]
+pub fn stack_address() -> usize {
+    let mark = 0_u8;
+    std::ptr::from_ref(&mark).addr()
+}
 
 /// Unwinds the parser to the top level. The error is in [`Parser::errors`] already.
 #[derive(Debug)]
@@ -447,7 +468,16 @@ impl<'a> Parser<'a> {
 
     pub(crate) fn enter(&mut self) -> PResult<()> {
         self.depth += 1;
-        if self.depth > MAX_DEPTH {
+        self.check_depth(0)
+    }
+
+    /// The error of a construct that has `inner` levels in it at the position, when they are too many.
+    pub(crate) fn check_depth(&mut self, inner: usize) -> PResult<()> {
+        let low = stack_address() < STACK_LIMIT.get();
+        if low {
+            STACK_RAN_OUT.set(true);
+        }
+        if low || self.depth + inner > MAX_DEPTH {
             return Err(self.error(ErrorKind::TooDeep, self.pos, "nesting too deep".to_owned()));
         }
         Ok(())

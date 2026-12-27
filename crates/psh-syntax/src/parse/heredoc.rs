@@ -1,10 +1,12 @@
+use std::rc::Rc;
+
 use crate::parse::lexer::{PResult, Parser, Stop};
 use crate::parse::word::Literal;
 use crate::token::{Span, TokenKind};
 use crate::tree::{
     Assignment, AssignmentValue, CaseClause, Command, CompoundCommand, CompoundKind, ForClause,
-    HereDoc, IfClause, List, LoopClause, Modifier, Pipeline, Program, Redirect, RedirectKind,
-    SimpleItem, Subscript, Test, Word, WordPart,
+    HereDoc, IfClause, List, LoopClause, Modifier, Pipeline, Redirect, RedirectKind, SimpleItem,
+    Subscript, Test, Word, WordPart,
 };
 
 /// A here-document whose body has not been read yet.
@@ -318,7 +320,7 @@ fn fill_pipeline(pipeline: &mut Pipeline, bodies: &mut Bodies) {
                 }
             }
             Command::Compound(compound) => fill_compound(compound, bodies),
-            Command::Function(function) => fill_compound(&mut function.body, bodies),
+            Command::Function(function) => fill_compound(Rc::make_mut(&mut function.body), bodies),
         }
     }
 }
@@ -423,14 +425,15 @@ fn fill_assignment(assignment: &mut Assignment, bodies: &mut Bodies) {
 fn fill_word_parts(parts: &mut [WordPart], bodies: &mut Bodies) {
     for part in parts {
         match part {
-            WordPart::CommandSubstitution(_, Program { commands, .. })
-            | WordPart::ProcessSubstitution(_, _, Program { commands, .. }) => {
-                for list in commands {
+            WordPart::CommandSubstitution(_, program)
+            | WordPart::ProcessSubstitution(_, _, program) => {
+                for list in &mut Rc::make_mut(program).commands {
                     fill_list(list, bodies);
                 }
             }
             WordPart::DoubleQuoted(_, inner) => fill_word_parts(inner, bodies),
             WordPart::Parameter(parameter) => {
+                let parameter = Rc::make_mut(parameter);
                 if let Some(Subscript::Word(word)) = &mut parameter.subscript {
                     fill_word(word, bodies);
                 }

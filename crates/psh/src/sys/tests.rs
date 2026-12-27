@@ -81,3 +81,16 @@ fn a_mark_is_seen_after_it_is_written() {
     mark(write.as_fd());
     assert!(marked(read.as_fd()), "a written byte is a mark");
 }
+
+/// Shell code on a thread: the limit is the end of the stack of that thread.
+#[test]
+fn endless_recursion_on_a_thread_is_an_error() {
+    let run = || {
+        let mut sh = crate::shell::Shell::default();
+        crate::script::run_command_string(&mut sh, "f() { f; }; f; exit 3")
+    };
+    for size in [1 << 20, 4 << 20] {
+        let thread = std::thread::Builder::new().stack_size(size).spawn(run);
+        assert_eq!(thread.expect("start a thread").join().expect("no panic"), 1, "{size}");
+    }
+}

@@ -15,7 +15,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use psh_syntax::{
     AndOr, AndOrOp, ArithmeticFor, Assignment, AssignmentValue, CaseClause, CaseTerminator,
     Command, CompoundCommand, CompoundKind, ForClause, IfClause, Join, List, LoopClause, Pipeline,
-    Redirect, SimpleCommand, SimpleItem, Word, WordPart,
+    Redirect, STACK_RAN_OUT, SimpleCommand, SimpleItem, Word, WordPart,
 };
 use serde_json::json;
 
@@ -30,8 +30,8 @@ use crate::expand::{Mode, expand, expand_assignment, expand_body, expand_single}
 use crate::field::Field;
 use crate::pattern::Pattern;
 use crate::shell::{
-    Exec, Flow, Frame, Function, Key, Saved, Shell, Value, child_status, is_name, json_exit,
-    position, report, report_limit, report_timeout,
+    Exec, Flow, Frame, Function, Key, Saved, Shell, Value, child_status, deeper, enough_stack,
+    is_name, json_exit, position, ran_out, report, report_limit, report_timeout, too_deep,
 };
 use crate::{arith, array, assist, brace, guard, lua, policy, prompt, redir, script, sys};
 
@@ -393,7 +393,7 @@ pub(crate) fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec 
                 None => Rc::from(&*sh.name),
             };
             let function = Function {
-                body: (*definition.body).clone(),
+                body: Rc::clone(&definition.body),
                 src: shared_src(sh, src),
                 name: Rc::from(name),
                 file,
@@ -402,7 +402,24 @@ pub(crate) fn run_command(sh: &mut Shell, src: &str, command: &Command) -> Exec 
             Ok(0)
         }
     };
-    policy::settle(src, command.span().start, result)
+    settle(sh, src, command.span().start, Some(command), result)
+}
+
+/// The result of `command` at `offset`, which ended with `result`: the error of a stack that ran out and the
+/// line of a refusal are written here. Code that expands words with no command around it ends here too.
+pub(crate) fn settle(
+    sh: &Shell,
+    src: &str,
+    offset: usize,
+    command: Option<&Command>,
+    result: Exec,
+) -> Exec {
+    if !STACK_RAN_OUT.get() {
+        return policy::settle(src, offset, result);
+    }
+    let word = if let Some(Command::Simple(one)) = command { command_word(one) } else { None };
+    let name = word.and_then(|word| src.get(word.span.start..word.span.end));
+    policy::settle(src, offset, ran_out(sh, src, offset, name.map(str::as_bytes)))
 }
 
 /// With `set -h`, looks up the programs that `body` names with a literal word when the function is
@@ -500,6 +517,7 @@ pub(crate) fn call(sh: &mut Shell, function: &Function, args: &[Vec<u8>]) -> Exe
 /// Runs a compound command (XCU 2.9.4).
 fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
     let offset = compound.span.start;
+    deeper(sh, src, offset, None)?;
     if matches!(compound.kind, CompoundKind::Subshell(_))
         && policy::forbid(sh, src, offset, "a subshell")
     {
@@ -514,8 +532,9 @@ fn run_compound(sh: &mut Shell, src: &str, compound: &CompoundCommand) -> Exec {
         CompoundKind::Always { body, always } => {
             redir::with_saved(sh, src, &redirects, false, |sh| {
                 let result = run_list(sh, src, body);
-                // `exit` leaves the shell with no cleanup, as in zsh.
-                if matches!(result, Err(Flow::Exit(_))) {
+                // `exit` leaves the shell with no cleanup, as in zsh. After too many levels the list could go
+                // down again from each one of them.
+                if matches!(result, Err(Flow::Exit(_) | Flow::TooDeep)) {
                     return result;
                 }
                 run_list(sh, src, always)?;
@@ -598,6 +617,7 @@ fn run_case(sh: &mut Shell, src: &str, clause: &CaseClause) -> Exec {
             let pattern = expand_single(sh, src, word)?;
             let fold = sh.options.nocasematch && !sh.options.posix;
             found = Pattern::new(&pattern, &sh.options).folded(fold).matches(text);
+            enough_stack()?;
         }
         if !found {
             continue;
@@ -781,10 +801,10 @@ fn run_nameless(
     if !redirects.is_empty() {
         let child = || {
             trap::in_child(sh, |sh| {
-                // No command of this child ends here, so a refusal gets its line here.
+                // No command of this child ends here, so an error gets its line here.
                 let expanded = match redir::expand(sh, src, redirects) {
                     Ok(expanded) => expanded,
-                    Err(flow) => return policy::settle(src, offset, Err(flow)),
+                    Err(flow) => return settle(sh, src, offset, None, Err(flow)),
                 };
                 if let Err(result) = redir::apply(sh, src, &expanded, false) {
                     return result;
@@ -942,6 +962,13 @@ fn run_named(
     #[cfg(feature = "data")]
     let function = function.filter(|_| builtin != Some(Builtin::Data));
     let lua_command = function.is_none() && builtin.is_none() && sh.commands.contains(name);
+    if function.is_some() || lua_command {
+        deeper(sh, src, offset, Some(name))?;
+    }
+    let calls = || sh.frames.iter().filter(|frame| !frame.temporary).count();
+    if function.is_some() && sh.funcnest > 0 && calls() >= sh.funcnest {
+        too_deep(src, offset, name, &format!(" (FUNCNEST={})", sh.funcnest))?;
+    }
     if function.is_some() || lua_command || builtin.is_some() {
         // The redirections happen before the assignments of a function or built-in.
         return redir::with_saved(sh, src, &redirects, false, |sh| {
@@ -1004,6 +1031,7 @@ pub(crate) fn unguarded(
     if argv.first().is_some_and(|name| name == b"unguarded") {
         argv.remove(0);
     }
+    deeper(sh, src, offset, Some(b"unguarded"))?;
     let before = std::mem::replace(&mut sh.unguarded, true);
     // The parser reads an array operand only after a declaration command or `let` as first word.
     let result = run_named(sh, src, offset, argv, Vec::new(), rest, last);
@@ -1103,6 +1131,9 @@ fn trace(sh: &mut Shell, src: &str, assignments: &[&Assignment], argv: &[Vec<u8>
         return;
     }
     let mut line = expand_var(sh, b"PS4");
+    if enough_stack().is_err() {
+        return;
+    }
     // A trace in a file is exact.
     if sys::is_tty(2) {
         line = prompt::filter(sh, line);
@@ -1513,6 +1544,10 @@ pub(crate) fn exec_external(src: &str, offset: usize, program: &Program) -> u8 {
 /// not a script: status 126.
 fn run_as_script(src: &str, offset: usize, path: &CStr, program: &Program) -> u8 {
     let name = program.name();
+    // The script runs on the stack of this process, below the script that started it.
+    if sys::stack_is_low() {
+        return child_status(too_deep(src, offset, name.as_bytes(), ""));
+    }
     let bytes = |args: &[CString]| args.iter().map(|arg| arg.to_bytes().to_vec()).collect();
     match fs::read(OsStr::from_bytes(path.to_bytes())).map(String::from_utf8) {
         Ok(Ok(text)) => {

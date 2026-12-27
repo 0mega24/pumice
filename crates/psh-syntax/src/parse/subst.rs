@@ -1,13 +1,18 @@
+use std::rc::Rc;
+
 use crate::error::RawError;
-use crate::parse::lexer::{Op, PResult, Parser, Stop};
+use crate::parse::lexer::{MAX_DEPTH, Op, PResult, Parser, Stop};
 use crate::token::{Span, TokenKind};
 use crate::tree::{Backquoted, Program, RedirectOp, WordPart};
 
 /// The parentheses, quotes, substitutions and comments that are open in a text.
 #[derive(Debug, Default)]
 pub(super) struct Nesting {
-    /// The character that closes each of them.
-    closers: Vec<char>,
+    /// The character that closes each of them, and true when a `$` is before the opening one.
+    closers: Vec<(char, bool)>,
+
+    /// How many of them have the `$`.
+    expansions: usize,
     last: char,
 }
 
@@ -16,16 +21,17 @@ impl Nesting {
     // shortcut: the `)` of a `case` pattern in `$(..)` closes it; upgrade when a script needs it.
     pub(super) fn outside(&mut self, c: char) -> bool {
         let last = std::mem::replace(&mut self.last, c);
-        let top = self.closers.last().copied();
+        let top = self.closers.last().map(|&(closer, _)| closer);
         if last == '\\' && !matches!(top, Some('\'' | '\n')) {
             self.last = char::default();
             return false;
         }
         if top == Some(c) {
-            self.closers.pop();
+            let expansion = self.closers.pop().is_some_and(|(_, expansion)| expansion);
+            self.expansions -= usize::from(expansion);
             return false;
         }
-        self.closers.extend(match (top, c) {
+        let closer = match (top, c) {
             (Some('\'' | '\n'), _) => None,
             (_, '"' | '`') => Some(c),
             (_, '(') if last == '$' || !matches!(top, Some('"' | '}')) => Some(')'),
@@ -34,7 +40,12 @@ impl Nesting {
             (_, '\'') => Some(c),
             (None | Some(')'), '#') if last.is_whitespace() => Some('\n'),
             _ => None,
-        });
+        };
+        if let Some(closer) = closer {
+            let expansion = last == '$' && matches!(c, '(' | '{');
+            self.closers.push((closer, expansion));
+            self.expansions += usize::from(expansion);
+        }
         top.is_none()
     }
 }
@@ -60,7 +71,7 @@ impl Parser<'_> {
         let program = self.nested_program();
         self.alias = lookup;
         self.leave_substitution(outer);
-        let program = program?;
+        let program = Rc::new(program?);
         self.consume(TokenKind::CommandSubstitution, 1);
         self.leave();
         let span = Span::new(start, self.pos);
@@ -120,6 +131,10 @@ impl Parser<'_> {
                 if nesting.outside(seen) && c == ')' {
                     return Some(text.peek().is_none_or(|&next| next == ')'));
                 }
+                // Too deep in both readings: no look at the rest, which would be one for each level.
+                if nesting.expansions > MAX_DEPTH {
+                    return Some(true);
+                }
             }
             None
         };
@@ -146,6 +161,8 @@ impl Parser<'_> {
                 Some(c) if nesting.outside(c) && c == ')' => break,
                 Some(c) => text.push(c),
             }
+            // The text is parsed when it expands, one level at a time.
+            self.check_depth(nesting.expansions)?;
             self.progress(before)?;
         }
         self.skip_continuations();
@@ -221,7 +238,7 @@ impl Parser<'_> {
         inner.eof_incomplete = false;
         inner.depth = self.depth + 1;
         inner.posix = self.posix;
-        let program = inner.program();
+        let program = Rc::new(inner.program());
         if !inner.errors.is_empty() {
             for error in inner.errors {
                 let offset = offsets.get(error.offset).copied().unwrap_or(start);

@@ -6,7 +6,16 @@
 #[expect(dead_code, reason = "each test file uses a part of the helpers")]
 mod common;
 
-use common::{Pty, Row, TempDir, check_rows};
+use common::{Pty, Row, TempDir, check_rows, run_limited, stderr, stdout};
+
+#[test]
+fn a_stage_name_that_needs_too_much_stack_is_an_error() {
+    let sum = format!("$({}1{})", "(".repeat(190), ")".repeat(190));
+    let out = run_limited("-Ss 256", &format!("echo 1 |> from{sum} jsonl\necho no"));
+    let err = stderr(&out);
+    assert!(err.ends_with("psh: recursion too deep\n") && err.lines().count() == 1, "{err}");
+    assert_eq!((out.status.code(), &*stdout(&out)), (Some(1), ""));
+}
 
 #[test]
 #[expect(clippy::too_many_lines, reason = "one table of rows")]
