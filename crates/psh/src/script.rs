@@ -9,6 +9,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::OnceLock;
+use std::sync::atomic::Ordering;
 use std::time::Instant;
 
 use psh_editor::{Editor, Input, Keymap};
@@ -346,6 +347,7 @@ fn substitute(sh: &Shell, src: &mut String, done: &mut Vec<Substituted>, span: S
 /// whole script; otherwise an incomplete command makes the loop read one more line, from `editor`
 /// or from standard input. With `show`, `set -v` writes the lines before the command that ends in
 /// them runs.
+#[expect(clippy::too_many_lines, reason = "one loop from an input to its status")]
 fn run_loop(
     sh: &mut Shell,
     src: &mut Cow<'_, str>,
@@ -410,15 +412,21 @@ fn run_loop(
                     let command = typed
                         .as_deref()
                         .unwrap_or_else(|| src.get(offset..next.end).unwrap_or_default().trim());
+                    if top || repl {
+                        sys::reset_limit();
+                    }
                     if top {
                         prompt::wait(sh)?;
                         lua::fire(sh, "pre_exec", command)?;
                     }
                     let started = Instant::now();
+                    // An error that a hook caught wrote no report.
+                    sys::HINTED.store(false, Ordering::Relaxed);
                     let result = run_list(sh, src, &list);
                     let code = *result.as_ref().unwrap_or(&sh.status);
                     let took = started.elapsed();
                     if top {
+                        sys::reset_limit();
                         lua::fire(sh, "post_exec", (command, code, took.as_secs_f64()))?;
                         let line = sh.history.pending.trim_end().to_owned();
                         if !line.is_empty() && !lua::fire(sh, "history_add", line)? {

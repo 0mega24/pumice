@@ -74,7 +74,9 @@ Options:
   --timeout SECONDS     end the whole run after SECONDS (status 124)
   --cmd-timeout SECONDS the same limit for each program
   --max-output BYTES    cut the output of each program after BYTES
-  --rlimit cpu=N,as=N,nofile=N
+  --limits pids=N,memory=SIZE,file_size=SIZE | off
+                        limits of the session; with --agent pids=4096,file_size=64G
+  --rlimit cpu=N,as=N,nofile=N,data=N,fsize=N,nproc=N
                         resource limits for each program
   --clean-env           keep only PATH, HOME, LANG, TERM and each --env NAME
   --env NAME            keep NAME too (with --clean-env)
@@ -141,6 +143,9 @@ struct Invocation<'a> {
 
     /// The limits of `--rlimit`, set once before the script runs, as soft and hard limit.
     rlimits: Option<Vec<(Resource, u64)>>,
+
+    /// The limits of `--limits`; none for `off`.
+    limits: Option<Vec<builtin::limits::Limit>>,
 
     /// `--restricted`.
     restricted: bool,
@@ -237,6 +242,10 @@ fn start(shell_name: &OsStr, args: &[OsString]) -> u8 {
         sys::keep_env(kept);
     }
     let environment = policy::environment();
+    // Before a profile closes `/proc`, which has the number of tasks. `--rlimit` comes later and wins.
+    if let Err(err) = builtin::limits::start_session(inv.limits, inv.agent) {
+        return usage(format_args!("--limits: {}", sys::error_text(&err)));
+    }
     // From here on the layers of a profile limit this process and its children.
     if let Err(status) = policy::confine() {
         return status;
@@ -435,10 +444,21 @@ fn parse_options<'a>(args: &'a [OsString], sh: &mut Shell) -> Result<Invocation<
                 index += 1;
                 let value = args.get(index).map_or_default(|v| v.to_string_lossy());
                 let Some(limits) = builtin::limits::rlimits(&value) else {
-                    let why = "not cpu=N, as=N or nofile=N";
+                    let why = "not cpu=N, as=N, nofile=N, data=N, fsize=N or nproc=N";
                     return Err(usage(format_args!("{text}: {value}: {why}")));
                 };
                 if inv.rlimits.replace(limits).is_some() {
+                    return Err(usage(format_args!("{text}: given twice")));
+                }
+            }
+            "--limits" => {
+                index += 1;
+                let value = args.get(index).map_or_default(|v| v.to_string_lossy());
+                let Some(limits) = builtin::limits::session(&value) else {
+                    let why = "not pids=N, memory=SIZE, file_size=SIZE or off";
+                    return Err(usage(format_args!("{text}: {value}: {why}")));
+                };
+                if inv.limits.replace(limits).is_some() {
                     return Err(usage(format_args!("{text}: given twice")));
                 }
             }

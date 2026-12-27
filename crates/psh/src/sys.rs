@@ -4,12 +4,14 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::{Cell, RefCell};
 use std::ffi::{CStr, CString, OsStr, c_char, c_int};
 use std::fs::File;
-use std::io;
+use std::io::{self, IoSlice, Write};
+use std::num::NonZeroUsize;
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, IntoRawFd, OwnedFd, RawFd};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU8, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use nix::errno::Errno;
@@ -21,6 +23,7 @@ pub(crate) use nix::libc::{
 use nix::mount::{MsFlags, mount};
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use nix::sched::CloneFlags;
+use nix::sys::mman::{MapFlags, ProtFlags, mmap_anonymous};
 pub(crate) use nix::sys::resource::Resource;
 use nix::sys::resource::{RLIM_INFINITY, UsageWho, getrlimit, getrusage, setrlimit};
 use nix::sys::signal::{SaFlags, SigAction, SigHandler, SigSet, Signal, sigaction, signal};
@@ -37,6 +40,8 @@ use nix::unistd::{
 };
 
 use psh_syntax::{STACK_RAN_OUT, stack_address};
+
+use crate::builtin::limits::of_session;
 
 /// The allocator of the system, which ends the shell when it has no memory. The standard library would
 /// abort, with a text of its own and a core file, and has no stable hook for that.
@@ -92,12 +97,17 @@ pub(crate) fn read_file(path: impl AsRef<Path>) -> io::Result<Vec<u8>> {
 #[cold]
 fn out_of_memory() -> ! {
     psh_editor::restore_terminal();
-    let text = if crate::shell::JSON_ERRORS.load(Ordering::Relaxed) {
-        "{\"col\":0,\"command\":\"\",\"kind\":\"limit\",\"line\":0,\"message\":\"out of memory\",\"status\":2,\"type\":\"error\"}\n"
+    let (start, end) = if crate::shell::JSON_ERRORS.load(Ordering::Relaxed) {
+        (
+            "{\"col\":0,\"command\":\"\",\"kind\":\"limit\",\"line\":0,\"message\":\"",
+            "\",\"status\":2,\"type\":\"error\"}\n",
+        )
     } else {
-        "psh: out of memory\n"
+        ("psh: ", "\n")
     };
-    let _ = write(io::stderr(), text.as_bytes());
+    let hint = hint(Resource::RLIMIT_DATA);
+    let parts = [start, "out of memory", hint, end].map(|part| IoSlice::new(part.as_bytes()));
+    drop(io::stderr().write_vectored(&parts));
     #[expect(unsafe_code, reason = "std has no exit that runs no other code")]
     // SAFETY: _exit() only ends the process.
     unsafe {
@@ -765,14 +775,14 @@ thread_local! {
 fn fork_or_wait(joins: bool) -> io::Result<ForkResult> {
     let mut wait = 1;
     loop {
-        #[expect(unsafe_code, reason = "fork() is unsafe in a process with more than one thread")]
-        // SAFETY: the shell has one thread (the IPC client has more, and never forks), so the child
-        // gets a consistent copy of all memory and locks. The child allocates: it applies the
-        // redirections, runs the interpreter and writes messages. That is sound only with one thread.
-        let forked = if fork_is_refused() { Err(Errno::EAGAIN) } else { unsafe { fork() } };
+        if is_over_limit() {
+            return Err(session_limit(false));
+        }
+        let forked = try_fork();
+        let stops = is_pending(SIGINT) || time_over();
         match forked {
-            Err(Errno::EAGAIN | Errno::ENOMEM)
-                if wait <= 512 && !is_pending(SIGINT) && !time_over() => {}
+            Err(Errno::EAGAIN | Errno::ENOMEM) if wait <= 512 && !stops => {}
+            Err(Errno::EAGAIN) if !stops => return look_for_limit(),
             // The only way for a fork that worked: one more round would be a fork bomb.
             _ => return forked.map_err(io::Error::from),
         }
@@ -782,10 +792,124 @@ fn fork_or_wait(joins: bool) -> io::Result<ForkResult> {
         }
         // A caught signal costs no try. In short steps, so that one just before a `poll` is seen.
         let end = Instant::now() + Duration::from_millis(wait);
-        while end.checked_duration_since(Instant::now()).is_some() && !is_pending(SIGINT) {
+        while end.checked_duration_since(Instant::now()).is_some()
+            && !is_pending(SIGINT)
+            && !is_over_limit()
+        {
             let _ = poll(&mut [], PollTimeout::from(1_u8));
         }
         wait *= 2;
+    }
+}
+
+/// The state of the limit of processes. The shell shares it with all that it forks: one writes the message, and
+/// none starts a process after that. Else the rest of a fork bomb fills each place that gets free.
+static LIMIT_STATE: OnceLock<&'static AtomicU8> = OnceLock::new();
+
+/// The states: the limit was not met, a shell looks whether it was, and the session is over.
+const FREE: u8 = 0;
+const LOOKING: u8 = 1;
+const OVER: u8 = 2;
+
+/// The shell that runs the `EXIT` trap of the session, which can start programs.
+static EXEMPT: AtomicI32 = AtomicI32::new(0);
+
+/// Makes the memory of [`LIMIT_STATE`]. Without it each shell ends alone.
+pub(crate) fn share_limit() {
+    let access = ProtFlags::PROT_READ.union(ProtFlags::PROT_WRITE);
+    #[expect(unsafe_code, reason = "std has no memory that a fork shares")]
+    // SAFETY: a new page of zeros, which is a valid `AtomicU8`, and nothing unmaps it.
+    let page = unsafe {
+        mmap_anonymous(None, NonZeroUsize::MIN, access, MapFlags::MAP_SHARED)
+            .map(|page| page.cast::<AtomicU8>().as_ref())
+    };
+    let _first = page.map(|page| LIMIT_STATE.set(page));
+}
+
+fn is_over_limit() -> bool {
+    LIMIT_STATE.get().is_some_and(|state| state.load(Ordering::Relaxed) == OVER)
+        && EXEMPT.load(Ordering::Relaxed) != pid()
+}
+
+/// Lets the shell itself, not one of its children, start programs after the end of the session.
+pub(crate) fn exempt_from_limit() {
+    EXEMPT.store(pid(), Ordering::Relaxed);
+}
+
+/// The next input at the prompt, and the hooks after one, start processes again.
+pub(crate) fn reset_limit() {
+    if let Some(state) = LIMIT_STATE.get() {
+        state.store(FREE, Ordering::Relaxed);
+    }
+}
+
+/// The error of a fork at the limit of the session: of the kind `Other` for the `first` shell, which writes it, and
+/// `WouldBlock` for the others. Only these two errors of a fork have no number.
+fn session_limit(first: bool) -> io::Error {
+    let kind = if first { io::ErrorKind::Other } else { io::ErrorKind::WouldBlock };
+    let most = of_session(Resource::RLIMIT_NPROC).map_or("the permitted", |(most, _)| most);
+    io::Error::new(kind, format!("limit: more than {most} new processes of this user"))
+}
+
+/// Waits until no other shell looks, and takes its place. False when the session is over. A shell that was killed
+/// while it looked holds the others for 1 s.
+fn may_look(state: &AtomicU8) -> bool {
+    for _ in 0..1000 {
+        match state.compare_exchange(FREE, LOOKING, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(_) => return true,
+            Err(OVER) => return false,
+            Err(_) => drop(poll(&mut [], PollTimeout::from(1_u8))),
+        }
+    }
+    true
+}
+
+/// After the last try of a fork: finds whether the limit of the session was the cause. It was when a fork works only
+/// with the soft limit raised to the hard one. Else another limit was, such as that of a cgroup. One process at a
+/// time looks, so that a bomb gets no more room.
+fn look_for_limit() -> io::Result<ForkResult> {
+    let resource = Resource::RLIMIT_NPROC;
+    let Some(state) = LIMIT_STATE.get().filter(|_| of_session(resource).is_some()) else {
+        return Err(Errno::EAGAIN.into());
+    };
+    if !may_look(state) {
+        return Err(session_limit(false));
+    }
+    crate::shell::pause("look");
+    let raised = || {
+        let (soft, hard) = limits(resource).ok()?;
+        set_limits(resource, hard, hard).ok()?;
+        let proof = try_fork();
+        drop(set_limits(resource, soft, hard));
+        match proof.ok()? {
+            ForkResult::Child => exit(0),
+            ForkResult::Parent { child } => wait(&Child(child)).ok(),
+        }
+    };
+    // The room can be back, and then this is the child that the caller asked for.
+    let mut forked = try_fork();
+    if matches!(forked, Err(Errno::EAGAIN)) && raised().is_some() {
+        // A place that got free just before the raised fork is no proof.
+        forked = try_fork();
+        if matches!(forked, Err(Errno::EAGAIN)) {
+            return Err(session_limit(state.swap(OVER, Ordering::Relaxed) != OVER));
+        }
+    }
+    // The child does it too, perhaps while a third shell looks. Then two look, and still only one writes the line.
+    let _ = state.compare_exchange(LOOKING, FREE, Ordering::Relaxed, Ordering::Relaxed);
+    forked.map_err(io::Error::from)
+}
+
+fn try_fork() -> nix::Result<ForkResult> {
+    if fork_is_refused() {
+        return Err(Errno::EAGAIN);
+    }
+    #[expect(unsafe_code, reason = "fork() is unsafe in a process with more than one thread")]
+    // SAFETY: the shell has one thread (the IPC client has more, and never forks), so the child
+    // gets a consistent copy of all memory and locks. The child allocates: it applies the
+    // redirections, runs the interpreter and writes messages. That is sound only with one thread.
+    unsafe {
+        fork()
     }
 }
 
@@ -795,11 +919,13 @@ fn fork_is_refused() -> bool {
     static FORKS: AtomicUsize = AtomicUsize::new(0);
     let named = || {
         let number = FORKS.fetch_add(1, Ordering::Relaxed) + 1;
-        let range = std::env::var("PSH_TEST_FORK_FAILS").ok()?;
-        let (first, last) = range.split_once('-')?;
-        Some((first.parse().ok()?..=last.parse().ok()?).contains(&number))
+        let ranges = std::env::var("PSH_TEST_FORK_FAILS").ok()?;
+        ranges.split(',').find_map(|range| {
+            let (first, last) = range.split_once('-')?;
+            (first.parse().ok()?..=last.parse().ok()?).contains(&number).then_some(())
+        })
     };
-    cfg!(feature = "test-hooks") && named().unwrap_or(false)
+    cfg!(feature = "test-hooks") && named().is_some()
 }
 
 /// Starts a child process that runs `body` and exits with the status it returns. With a `group`,
@@ -1259,7 +1385,7 @@ pub(crate) fn kill_group(group: i32, number: i32) -> io::Result<()> {
 /// The standard search path (`confstr(_CS_PATH)`), used when `PATH` is unset and by `command -p`.
 /// Hosts such as NixOS keep the standard utilities elsewhere than `/bin`.
 pub(crate) fn default_path() -> &'static [u8] {
-    static PATH: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    static PATH: OnceLock<Vec<u8>> = OnceLock::new();
     PATH.get_or_init(|| {
         #[expect(unsafe_code, reason = "nix has no confstr without its `feature` module")]
         // SAFETY: a null buffer with length 0 only returns the needed size; the second call
@@ -1545,8 +1671,21 @@ pub(crate) fn is_noexec(err: &io::Error) -> bool {
     err.raw_os_error().map(Errno::from_raw) == Some(Errno::ENOEXEC)
 }
 
-/// The description of `err` without its number, as `strerror()` gives it.
+/// The description of `err` without its number, as `strerror()` gives it, and the option for a limit of the session.
 pub(crate) fn error_text(err: &io::Error) -> String {
+    let kind = err.kind();
+    let hint = if kind == io::ErrorKind::FileTooLarge {
+        hint(Resource::RLIMIT_FSIZE)
+    } else if kind == io::ErrorKind::OutOfMemory {
+        hint(Resource::RLIMIT_DATA)
+    } else {
+        ""
+    };
+    plain_text(err) + hint
+}
+
+/// [`error_text`] for an error that no limit of memory or file size causes.
+pub(crate) fn plain_text(err: &io::Error) -> String {
     let text = |code| match Errno::from_raw(code).desc() {
         // The text of libc.
         "Try again" => "Resource temporarily unavailable".to_owned(),
@@ -1554,6 +1693,24 @@ pub(crate) fn error_text(err: &io::Error) -> String {
         text => text.to_owned(),
     };
     err.raw_os_error().map_or_else(|| err.to_string(), text)
+}
+
+/// Set when the text of an error got a hint, for the kind `limit` of the report that takes it.
+pub(crate) static HINTED: AtomicBool = AtomicBool::new(false);
+
+/// How to change the limit of `resource`, when it is one of `--limits`. Allocates nothing.
+pub(crate) fn hint(resource: Resource) -> &'static str {
+    if of_session(resource).is_none() {
+        return "";
+    }
+    HINTED.store(true, Ordering::Relaxed);
+    if resource == Resource::RLIMIT_NPROC {
+        "; --limits pids=N changes it"
+    } else if resource == Resource::RLIMIT_DATA {
+        "; --limits memory=SIZE changes it"
+    } else {
+        "; --limits file_size=SIZE changes it"
+    }
 }
 
 /// The value of `PS1` when it is not set: `# ` for the superuser, `$ ` for others (XCU 2.5.3).
