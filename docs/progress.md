@@ -44,3 +44,8 @@ older ones move to `docs/archive/progress-2026.md`.
 - 2026-12-26: prompt-ctrl (PR #195): a file or folder name can not send control codes to the terminal through the prompt or a message; a folder name that is not UTF-8 no longer ends the shell.
 - 2026-12-26: paths-exec (PR #197, 0042): in a restricted profile only `commands` and `paths.exec` give the right to execute. Breaking; docs/releases/v0.2.0.md. Three reviews. Source +197, tests +354.
 - 2026-12-26: recursion (PR #196, 0062): endless recursion is an error, not SIGSEGV; `FUNCNEST`. Two reviews. Source +260, tests +180. Lesson: PRs #196 and #197 first failed in CI for what NixOS hides (merged `/usr`, the user namespace of the mutants jail, the size of the environment): run new tests in an Ubuntu container first.
+- 2026-12-26: clean-ends (PR #199, 0063): a failed fork ends the script with status 254, no memory with 2, each with one message.
+- 2026-12-26: limits (PR #200, 0064): `--limits`; `--agent` starts with 4096 processes and 64 GiB for a file. Bombs of functions end; bombs of separate processes are held (psh-wtx.9). Source +286, tests +244.
+- 2026-12-26: perf-history (PR #201): first prompt with 10,000 entries 22.5 to 10 ms; a command saved while another session shortens the file is no longer lost.
+- 2026-12-27: ci-like (PR #202): `make test-ubuntu` finds before a PR what CI finds; the mutants lane has six parts, 2m56 for the slowest in PR #203.
+- 2026-12-27: read-blocks (PR #203): `while read` on a file is ten times as fast.
