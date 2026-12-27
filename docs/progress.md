@@ -38,3 +38,9 @@ older ones move to `docs/archive/progress-2026.md`.
 - 2026-12-21: zle-u (decision 0061): `zle -U TEXT` types TEXT at the next prompt, so a wrapper can give captured keys back; fetch3d uses it.
 - 2026-12-25: public-ready (PR #186): CONTRIBUTING, SECURITY, and CI on GitHub's runners. Three tests depended on the host: an IPC row matched its own echo, a highlight row needed a host with no `open`, and the corpus needed more than 20 s on 4 CPUs.
 - 2026-12-25: ci-scope: a pull request runs only the lanes its files need (site: a docs build; Rust source: mutants too); main runs all. README and book pages that tests read now run the tests.
+- 2026-12-26: ci-half (PR #191): CI lanes by changed file, caches saved only by `main`. Docs about 30 s, code 50 to 72 s; a diff with many mutants still takes minutes (25 for PR #197, psh-ovb).
+- 2026-12-26: restricted-inherit (PR #190): a restricted shell keeps only the standard streams and the listed variables of its launcher. Needs Linux 5.11.
+- 2026-12-26: hook-hang (PR #193): the rows of the hook limit raced a slow machine; psh did not hang. Tests only. The numbered briefs left the repository (PR #192).
+- 2026-12-26: prompt-ctrl (PR #195): a file or folder name can not send control codes to the terminal through the prompt or a message; a folder name that is not UTF-8 no longer ends the shell.
+- 2026-12-26: paths-exec (PR #197, 0042): in a restricted profile only `commands` and `paths.exec` give the right to execute. Breaking; docs/releases/v0.2.0.md. Three reviews. Source +197, tests +354.
+- 2026-12-26: recursion (PR #196, 0062): endless recursion is an error, not SIGSEGV; `FUNCNEST`. Two reviews. Source +260, tests +180. Lesson: PRs #196 and #197 first failed in CI for what NixOS hides (merged `/usr`, the user namespace of the mutants jail, the size of the environment): run new tests in an Ubuntu container first.
