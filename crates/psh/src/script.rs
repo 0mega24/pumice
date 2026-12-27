@@ -543,14 +543,12 @@ fn read_next(
             if notify {
                 sys::set_disposition(sys::SIGCHLD, Disposition::Catch);
             }
-            // The editor reads the commands while `assist` holds the shell.
-            let cmds = std::mem::take(&mut sh.history.cmds);
             let keymap = if sh.options.vi { Keymap::Vi } else { Keymap::Emacs };
             let mut assist = Assist::new(sh, prompt::shown(prompt, more), more);
-            let input = editor.read(&cmds, keymap, &mut assist);
+            let input = editor.read(keymap, &mut assist);
             // Also when the terminal is gone before the editor sees the signal.
             assist.sh.ipc.hang_up(&assist.sh.traps);
-            let (flow, added) = (assist.flow, assist.added);
+            let (flow, cmds, added) = (assist.flow, assist.cmds, assist.added);
             sh.history.cmds = cmds;
             sh.history.cmds.extend(added);
             if notify {

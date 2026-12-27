@@ -63,7 +63,8 @@ impl History {
             reduce_blanks: sh.history.reduce_blanks,
             ..Self::default()
         };
-        history.compact(size(sh));
+        // What this can not load, `sync` loads.
+        _ = history.load(size(sh));
         history.sync();
         history
     }
@@ -79,6 +80,20 @@ impl History {
             .custom_flags(OFlag::O_NOFOLLOW.bits())
             .open(self.path.as_ref()?)
             .ok()
+    }
+
+    /// Opens and locks the file, for each writer. While this waits, a session that compacts puts another
+    /// file in its place, and what is written to the old one is lost: then this starts again. `None`: no
+    /// file or no lock, or each of 100 tries met a new file; nothing is written then.
+    fn locked(&self) -> Option<Flock<File>> {
+        for _ in 0..100 {
+            let file = Flock::lock(self.file()?, FlockArg::LockExclusive).ok()?;
+            let named = fs::metadata(self.path.as_ref()?).ok().zip(file.metadata().ok());
+            if named.is_some_and(|(a, b)| (a.dev(), a.ino()) == (b.dev(), b.ino())) {
+                return Some(file);
+            }
+        }
+        None
     }
 
     /// Adds the commands that other sessions wrote since the last call.
@@ -131,50 +146,50 @@ impl History {
             "cmd": cmd, "cwd": cwd.to_string_lossy(), "dur_ms": dur_ms, "exit": status, "sid": self.sid,
             "t": unix_ms(),
         });
-        if let Some(file) = self.file()
-            && let Ok(mut file) = Flock::lock(file, FlockArg::LockExclusive)
-        {
+        if let Some(mut file) = self.locked() {
             // A history that can not be written is not worth an error at each prompt.
             drop(writeln!(file, "{entry}"));
         }
     }
 
-    /// Writes the last `size` entries to a new file and renames it over the old one.
-    fn compact(&self, size: usize) {
-        let (Some(path), Some(file)) = (&self.path, self.file()) else {
-            return;
-        };
-        let Ok(mut file) = Flock::lock(file, FlockArg::LockExclusive) else {
-            return;
-        };
+    /// Reads the last `size` entries. When the file has more, writes these to a new file and renames it
+    /// over the old one. `None`: nothing is read.
+    fn load(&mut self, size: usize) -> Option<()> {
+        let (path, mut file) = (self.path.as_ref()?, self.locked()?);
+        let mut ino = file.metadata().ok()?.ino();
         let mut text = Vec::new();
-        // Another session that compacts first leaves this file with no name.
-        let current = fs::metadata(path).ok().zip(file.metadata().ok());
-        if current.is_none_or(|(a, b)| a.ino() != b.ino())
-            || crate::sys::may_fail(|| file.read_to_end(&mut text)).is_err()
-        {
-            return;
+        crate::sys::may_fail(|| file.read_to_end(&mut text)).ok()?;
+        let mut end = u64::try_from(text.len()).ok()?;
+        // From the newest back, to one more than the file keeps.
+        let lines = text.rsplit(|&b| b == b'\n');
+        let mut entries: Vec<(&[u8], String)> = lines
+            .filter_map(|line| Some((line, parse(line)?.0)))
+            .take(size.saturating_add(1))
+            .collect();
+        if entries.len() > size {
+            entries.truncate(size);
+            let kept = entries.iter().rev().flat_map(|(line, _)| [*line, b"\n"]);
+            let kept = kept.collect::<Vec<_>>().concat();
+            let tmp = path.with_extension("tmp");
+            let written = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .custom_flags(OFlag::O_NOFOLLOW.bits())
+                .open(&tmp)
+                .and_then(|mut new| new.write_all(&kept).and_then(|()| new.metadata()))
+                .and_then(|new| fs::rename(&tmp, path).map(|()| (new.len(), new.ino())));
+            if written.is_err() {
+                drop(fs::remove_file(&tmp));
+            }
+            (end, ino) = written.ok()?;
+        } else if !text.ends_with(b"\n") {
+            // The last line is still being written.
+            return None;
         }
-        let lines: Vec<&[u8]> =
-            text.split(|&b| b == b'\n').filter(|line| parse(line).is_some()).collect();
-        let Some(skip) = lines.len().checked_sub(size).filter(|&n| n > 0) else {
-            return;
-        };
-        let keep = lines.get(skip..).unwrap_or_default();
-        let tmp = path.with_extension("tmp");
-        let written = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .custom_flags(OFlag::O_NOFOLLOW.bits())
-            .open(&tmp)
-            .and_then(|mut new| {
-                keep.iter().try_for_each(|line| new.write_all(&[*line, b"\n"].concat()))
-            })
-            .and_then(|()| fs::rename(&tmp, path));
-        if written.is_err() {
-            drop(fs::remove_file(&tmp));
-        }
+        self.cmds = entries.into_iter().rev().map(|(_, cmd)| cmd).collect();
+        (self.offset, self.ino) = (end, ino);
+        Some(())
     }
 }
 
@@ -214,9 +229,36 @@ pub(crate) fn size(sh: &Shell) -> usize {
 
 /// The command and the session of an entry; `None` for a line that is not an entry.
 fn parse(line: &[u8]) -> Option<(String, String)> {
+    if let Some(entry) = written(line) {
+        return Some(entry);
+    }
     let entry: Value = serde_json::from_slice(line).ok()?;
     let text = |key| entry.get(key)?.as_str().map(str::to_owned);
     Some((text("cmd")?, text("sid")?))
+}
+
+/// `parse` for a line in the form that `add` writes, without a map of all fields. `None`: another form.
+fn written(line: &[u8]) -> Option<(String, String)> {
+    let (cmd, rest) = string(line.strip_prefix(br#"{"cmd":"#)?)?;
+    let (_, rest) = string(rest.strip_prefix(br#","cwd":"#)?)?;
+    let rest = number(rest.strip_prefix(br#","dur_ms":"#)?)?;
+    let rest = number(rest.strip_prefix(br#","exit":"#)?)?;
+    let (sid, rest) = string(rest.strip_prefix(br#","sid":"#)?)?;
+    (number(rest.strip_prefix(br#","t":"#)?)? == b"}").then_some((cmd, sid))
+}
+
+/// The JSON string at the start of `text`, and what follows it.
+fn string(text: &[u8]) -> Option<(String, &[u8])> {
+    let mut values = serde_json::Deserializer::from_slice(text).into_iter();
+    let string = values.next()?.ok()?;
+    Some((string, text.get(values.byte_offset()..)?))
+}
+
+/// What follows the number at the start of `text`: digits that fit a `u64`, with no zero before them.
+fn number(text: &[u8]) -> Option<&[u8]> {
+    let end = text.iter().position(|b| !b.is_ascii_digit())?;
+    let (digits, rest) = text.split_at_checked(end)?;
+    ((1..20).contains(&end) && (end == 1 || digits.first() != Some(&b'0'))).then_some(rest)
 }
 
 fn unix_ms() -> u64 {
@@ -261,8 +303,7 @@ pub(crate) fn import(sh: &Shell, args: &[Vec<u8>]) -> Result<usize, String> {
     }
     entries.sort_by_key(|&(t, _)| t);
     let history = History { sid: "import".into(), ..History::open(sh) };
-    let file = history.file().ok_or("the history file can not be opened")?;
-    let mut file = Flock::lock(file, FlockArg::LockExclusive).map_err(|(_, e)| e.to_string())?;
+    let mut file = history.locked().ok_or("the history file can not be opened and locked")?;
     let mut old = String::new();
     file.read_to_string(&mut old).map_err(|e| e.to_string())?;
     let mut seen: HashSet<(u64, String)> = old
@@ -377,3 +418,6 @@ fn reduce_blanks(cmd: &str) -> String {
     }
     out
 }
+
+#[cfg(test)]
+mod tests;

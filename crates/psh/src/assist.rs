@@ -31,7 +31,10 @@ pub(crate) struct Assist<'a> {
     /// The result of the trap that a signal ran.
     pub(crate) flow: Result<(), Flow>,
 
-    /// The commands that a bound function added while the editor held the history.
+    /// The history while the editor reads the line; a function that can search it has it back in `sh`.
+    pub(crate) cmds: Vec<String>,
+
+    /// The commands that a bound function added, which the editor does not see.
     pub(crate) added: Vec<String>,
 
     known: HashMap<Vec<u8>, bool>,
@@ -48,6 +51,7 @@ pub(crate) struct Assist<'a> {
 impl<'a> Assist<'a> {
     pub(crate) fn new(sh: &'a mut Shell, prompt: Prompt, more: bool) -> Self {
         Self {
+            cmds: std::mem::take(&mut sh.history.cmds),
             sh,
             flow: Ok(()),
             added: Vec::new(),
@@ -146,17 +150,16 @@ impl Host for Assist<'_> {
         lua::bound(self.sh, key)
     }
 
-    fn call(
-        &mut self,
-        key: &[u8],
-        (line, cursor): (&mut String, &mut usize),
-        old: &[String],
-    ) -> bool {
-        // The editor holds the history; the function gets a copy and what it adds is kept.
-        self.sh.history.cmds = old.to_vec();
+    fn history(&self) -> &[String] {
+        &self.cmds
+    }
+
+    fn call(&mut self, key: &[u8], (line, cursor): (&mut String, &mut usize)) -> bool {
+        let count = self.cmds.len();
+        self.sh.history.cmds = std::mem::take(&mut self.cmds);
         self.flow = lua::edit(self.sh, key, line, cursor);
-        self.added.extend(self.sh.history.cmds.drain(old.len()..));
-        self.sh.history.cmds.clear();
+        self.cmds = std::mem::take(&mut self.sh.history.cmds);
+        self.added.extend(self.cmds.drain(count..));
         self.flow.is_ok()
     }
 
@@ -358,11 +361,12 @@ impl Host for Assist<'_> {
             .then(|| (start, String::from_utf8_lossy(&text).into_owned()))
     }
 
-    fn complete(&mut self, line: &str, cursor: usize, old: &[String]) -> Result<Found, String> {
-        // A completion function of Lua may search the history, which the editor holds.
-        self.sh.history.cmds = old.to_vec();
+    fn complete(&mut self, line: &str, cursor: usize) -> Result<Found, String> {
+        let count = self.cmds.len();
+        self.sh.history.cmds = std::mem::take(&mut self.cmds);
         let found = self.complete_words(line, cursor);
-        self.sh.history.cmds.clear();
+        self.cmds = std::mem::take(&mut self.sh.history.cmds);
+        self.cmds.truncate(count);
         found
     }
 }
@@ -871,6 +875,20 @@ mod tests {
         for &(names, name, want) in rows {
             assert_eq!(closest(&list(names), name), want, "{names:?} {name}");
         }
+    }
+
+    /// Tab and a bound key lend the history to the shell and get the same buffer back, not a copy.
+    #[test]
+    fn tab_and_a_bound_key_do_not_copy_the_history() {
+        let mut sh = Shell::default();
+        sh.history.cmds = vec!["echo a".to_owned(), "ls".to_owned()];
+        let place = sh.history.cmds.as_ptr();
+        let mut assist = Assist::new(&mut sh, Prompt::default(), false);
+        let (mut line, mut cursor) = ("echo /etc/host".to_owned(), 14);
+        assert!(assist.complete(&line, cursor).is_ok());
+        assert_eq!((assist.history().as_ptr(), assist.history().len()), (place, 2));
+        assert!(assist.call(b"\x07", (&mut line, &mut cursor)));
+        assert_eq!((assist.history().as_ptr(), assist.history().len()), (place, 2));
     }
 
     /// The colors of a buffer of 1,000 characters take less than 16 ms with the editor's

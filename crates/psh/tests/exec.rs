@@ -524,10 +524,11 @@ fn a_session_has_a_limit_of_processes() {
             0,
             &line,
         ),
-        // Many shells meet the limit at the same time. The session is over at the next fork.
+        // Many shells meet the limit at the same time. The session is over at the next fork of the shell, which
+        // starts one job only: with a second fork it could meet the limit itself.
         (
             "--limits pids=20",
-            "f() { [ $1 = 6 ] || { f $(($1 + 1)) & f $(($1 + 1)) & wait; }; }; f 0; echo $?; env true",
+            "f() { [ $1 = 6 ] || { f $(($1 + 1)) & f $(($1 + 1)) & wait; }; }; f 0 & wait; echo $?; env true",
             "0\n",
             254,
             &line,

@@ -194,6 +194,22 @@ const ROWS: &[Row] = &[
         ],
         0,
     ),
+    // Each further Ctrl-R goes to an older match, and more text stays there; after the oldest one it
+    // starts again at the newest.
+    (
+        "",
+        &[
+            ("", "$ "),
+            ("echo a1\recho a2\recho a3\r", "a3\r\n$ "),
+            ("\x12echo\x12", "`echo': echo a2"),
+            ("\x12", "`echo': echo a1"),
+            (" a", "`echo a': echo a1"),
+            ("\x12\x12", "`echo a': echo a3"),
+            ("\x12\r", "\r\na2\r\n$ "),
+            ("echo keep\x12zz\r", "\r\nkeep\r\n"),
+        ],
+        0,
+    ),
     // `fc -l` lists with numbers, not the line of a repeat or one that starts with a space.
     (
         "",
@@ -840,6 +856,12 @@ const BIND_HOOK_ROWS: &[Row] = &[
          return table.concat(psh.history.search('echo', 5), '|')\n\
          end)",
         &[("", "$ "), ("echo a\recho b\r", "$ "), ("\x07\r", "\r\na\r\n"), ("fc -l\r", "\tzz\r\n")],
+        0,
+    ),
+    // What a completion function adds is not in the list of this session: `fc` gives 3 words.
+    (
+        "psh.complete('echo', { args = function() psh.history.add('echo zz') return { 'one' } end })",
+        &[("", "$ "), ("echo o\t\r", "\r\none\r\n$ "), ("set -- $(fc -l); echo $#\r", "\r\n3\r\n")],
         0,
     ),
     // The actions of vi mode need its state, so a key can not be bound to them.
