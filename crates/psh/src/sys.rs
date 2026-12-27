@@ -33,10 +33,11 @@ use nix::sys::stat::Mode;
 use nix::sys::stat::{SFlag, fstat, stat};
 pub(crate) use nix::sys::termios::Termios;
 use nix::sys::termios::{SetArg, tcgetattr, tcsetattr};
+use nix::sys::uio::pread;
 use nix::sys::wait::{WaitPidFlag, WaitStatus, waitpid};
 use nix::unistd::{
-    AccessFlags, ForkResult, Group as UserGroup, Pid, User, access, execve, fork, getgrouplist,
-    getpgrp, isatty, pipe2, read, setpgid, tcgetpgrp, tcsetpgrp, write,
+    AccessFlags, ForkResult, Group as UserGroup, Pid, User, Whence, access, execve, fork,
+    getgrouplist, getpgrp, isatty, lseek, pipe2, read, setpgid, tcgetpgrp, tcsetpgrp, write,
 };
 
 use psh_syntax::{STACK_RAN_OUT, stack_address};
@@ -1778,6 +1779,37 @@ pub(crate) fn read_fd(fd: impl AsFd, buf: &mut [u8]) -> io::Result<usize> {
 /// As [`read_fd`], but a signal that stops the wait gives the error `Interrupted`.
 pub(crate) fn read_once(fd: impl AsFd, buf: &mut [u8]) -> io::Result<usize> {
     read(fd, buf).map_err(io::Error::from)
+}
+
+/// The most bytes that [`read_until`] takes at once from a file on a disk.
+pub(crate) const LINE_BLOCK: usize = 4096;
+
+/// The size of the buffer for [`read_until`]: a block for a file on a disk, else one byte. A file of
+/// `/proc` or `/sys` has no blocks: a seek there can make its text again, or do nothing.
+pub(crate) fn line_block(fd: BorrowedFd<'_>) -> usize {
+    let on_disk = fstat(fd).is_ok_and(|st| {
+        st.st_blocks > 0 && SFlag::from_bits_truncate(st.st_mode) & SFlag::S_IFMT == SFlag::S_IFREG
+    });
+    if on_disk { LINE_BLOCK } else { 1 }
+}
+
+/// As [`read_once`], but takes no byte after the first `delim`, so that the rest stays for the next
+/// reader of `fd`. A larger buffer than one byte is filled with no move of the offset, which then
+/// goes to the end of what was used.
+pub(crate) fn read_until(
+    fd: BorrowedFd<'_>,
+    buf: &mut [u8],
+    delim: Option<u8>,
+) -> io::Result<usize> {
+    let (Some(delim), 2..) = (delim, buf.len()) else { return read_once(fd, buf) };
+    let Ok(start) = lseek(fd, 0, Whence::SeekCur) else {
+        return read_once(fd, buf.get_mut(..1).unwrap_or_default());
+    };
+    let read = pread(fd, buf, start)?;
+    let used = buf.iter().take(read).position(|&b| b == delim).map_or(read, |at| at + 1);
+    let used_bytes = i64::try_from(used).map_err(io::Error::other)?;
+    lseek(fd, start + used_bytes, Whence::SeekSet)?;
+    Ok(used)
 }
 
 /// Writes all of `buf` to descriptor 1. Unlike `io::stdout`, it reports a closed descriptor.

@@ -608,22 +608,19 @@ fn show_lines(sh: &Shell, src: &str, shown: &mut usize, end: usize) {
     *shown = (*shown).max(end);
 }
 
-/// Appends the next line of standard input, with its newline, to `src`. Reads one byte at a time:
-/// the bytes after the line belong to the commands that run next. Gives the number of bytes added.
+/// Appends the next line of standard input, with its newline, to `src`. The
+/// bytes after the line belong to the commands that run next. Gives the number of bytes added.
 fn read_line(src: &mut String) -> Result<usize, String> {
     let mut line = Vec::new();
-    let mut byte = [0_u8; 1];
+    let mut buf = [0_u8; sys::LINE_BLOCK];
     let stdin = io::stdin();
     let input = REPL_INPUT.get().map_or_else(|| stdin.as_fd(), AsFd::as_fd);
-    loop {
-        match sys::read_fd(input, &mut byte) {
+    let buf = buf.get_mut(..sys::line_block(input)).unwrap_or_default();
+    while !line.ends_with(b"\n") {
+        match sys::read_until(input, buf, Some(b'\n')) {
             Ok(0) => break,
-            Ok(_) => {
-                line.extend_from_slice(&byte);
-                if byte == *b"\n" {
-                    break;
-                }
-            }
+            Ok(read) => line.extend_from_slice(buf.get(..read).unwrap_or_default()),
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
             Err(err) => return Err(format!("standard input: {}", sys::error_text(&err))),
         }
     }

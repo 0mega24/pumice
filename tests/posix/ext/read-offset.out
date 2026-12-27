@@ -1,0 +1,16 @@
+0 8 [twothree] @a#b$five:six$last
+0 4 [two\] 0 5 [three] 0 4 [five] six$last
+0 2 two\ 0 5 [three] @a#b$five:six$last
+0 8 [twothree] 0 4 [[five:six] 1 4 [last] 1 0 [] 
+0 3 [one] 0 0 [] 0 5 [three] one$TWO$three$
+0 3 [one] 0 5 [three] 0 4 [four] 1 0 [] 
+0 3 [TWO] 1 0 [] 0 1 [4] 
+[line one]
+four
+[p q]
+echo no
+0 3 [p q] r$
+0 36 [N-N-N-N-N] 1 0 [] 
+1 0 [] 
+3	4	5	6
+[1] [x] [2]

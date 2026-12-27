@@ -159,17 +159,17 @@ pub(super) fn mapfile(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]
     }
     let stdin = std::io::stdin();
     let source = copy.as_ref().map_or_else(|| stdin.as_fd(), AsFd::as_fd);
-    // All of the input, or with a `count` the bytes to the end of the last line that is needed,
-    // read one at a time so that the rest stays for the next command.
-    let (mut input, mut buf) = (Vec::new(), [0_u8; 4096]);
-    let (size, mut left) = match count {
-        0 => (buf.len(), usize::MAX),
-        count => (1, count.saturating_add(skip)),
+    // All of the input, or with a `count` the bytes to the end of the last line that is needed, so
+    // that the rest stays for the next command.
+    let (mut input, mut buf) = (Vec::new(), [0_u8; sys::LINE_BLOCK]);
+    let (size, end, mut left) = match count {
+        0 => (buf.len(), None, usize::MAX),
+        count => (sys::line_block(source), Some(delim), count.saturating_add(skip)),
     };
     let mut ended = Ok(0);
     while left > 0 {
         let chunk = buf.get_mut(..size).unwrap_or_default();
-        let read = match read_trapped(sh, source, chunk) {
+        let read = match read_trapped(sh, source, chunk, end) {
             Ok(Ok(0)) => break,
             Ok(Ok(read)) => read,
             Ok(Err(err)) => return fail(format_args!("{}", sys::error_text(&err))),
@@ -183,7 +183,7 @@ pub(super) fn mapfile(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]
         };
         let chunk = chunk.get(..read).unwrap_or_default();
         input.extend_from_slice(chunk);
-        left -= usize::from(count > 0 && chunk == [delim]);
+        left -= usize::from(count > 0 && chunk.ends_with(&[delim]));
     }
     for (at, line) in input.split_inclusive(|&b| b == delim).skip(skip).enumerate() {
         let line = line.strip_suffix(&[delim]).filter(|_| trim).unwrap_or(line);
@@ -196,12 +196,13 @@ pub(super) fn mapfile(sh: &mut Shell, src: &str, offset: usize, args: &[Vec<u8>]
     ended
 }
 
-/// Reads at most `buf.len()` bytes from `fd`. A trap runs when its signal comes, and its `exit`
+/// Reads from `fd` as [`sys::read_until`]. A trap runs when its signal comes, and its `exit`
 /// or `return` ends the read.
 fn read_trapped(
     sh: &mut Shell,
     fd: BorrowedFd<'_>,
     buf: &mut [u8],
+    delim: Option<u8>,
 ) -> Result<std::io::Result<usize>, Flow> {
     loop {
         // shortcut: a signal between this check and the system call waits for the next byte, as in
@@ -211,39 +212,46 @@ fn read_trapped(
         if sys::await_input(fd, None, None) == Some(false) {
             continue;
         }
-        match sys::read_once(fd, buf) {
+        match sys::read_until(fd, buf, delim) {
             Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {}
             result => return Ok(result),
         }
     }
 }
 
-/// Reads one line, a byte at a time, so that the bytes after it stay for the next command. With
+/// Reads one line. The bytes after it stay for the next command. With
 /// `escapes` a backslash quotes the next byte, and backslash-newline is removed. Gives the line,
 /// with the quoted bytes marked, and whether `delim` ended it. Traps run as in [`read_trapped`].
+// Not inlined, as `mapfile`.
+#[inline(never)]
 fn read_line(
     sh: &mut Shell,
     escapes: bool,
     delim: u8,
 ) -> Result<std::io::Result<(Field, bool)>, Flow> {
     let mut line = Field::default();
-    let mut byte = [0_u8; 1];
+    let stdin = std::io::stdin();
+    let mut buf = [0_u8; sys::LINE_BLOCK];
+    let buf = buf.get_mut(..sys::line_block(stdin.as_fd())).unwrap_or_default();
     let mut quote = false;
     loop {
-        match read_trapped(sh, std::io::stdin().as_fd(), &mut byte)? {
+        let read = match read_trapped(sh, stdin.as_fd(), buf, Some(delim))? {
             Ok(0) => return Ok(Ok((line, false))),
-            Ok(_) => {}
+            Ok(read) => read,
             Err(err) => return Ok(Err(err)),
-        }
-        match (quote, byte) {
-            (true, [b'\n']) => quote = false,
-            (true, _) => {
-                line.push(&byte, Origin::Quoted);
-                quote = false;
+        };
+        for &byte in buf.iter().take(read) {
+            match (quote, byte) {
+                (true, b'\n') => quote = false,
+                (true, _) => {
+                    line.push(&[byte], Origin::Quoted);
+                    quote = false;
+                }
+                // The last byte that was read.
+                (false, _) if byte == delim => return Ok(Ok((line, true))),
+                (false, b'\\') if escapes => quote = true,
+                (false, _) => line.push(&[byte], Origin::Expanded),
             }
-            (false, [b]) if b == delim => return Ok(Ok((line, true))),
-            (false, [b'\\']) if escapes => quote = true,
-            (false, _) => line.push(&byte, Origin::Expanded),
         }
     }
 }
