@@ -1,4 +1,7 @@
-use std::fs;
+use std::time::{Duration, Instant};
+use std::{fs, thread};
+
+use nix::fcntl::{Flock, FlockArg};
 
 use super::{History, written};
 use crate::shell::Shell;
@@ -68,6 +71,41 @@ fn odd_lines_and_the_cap_give_the_same_list() {
         assert_eq!(history.cmds, want, "size {size}");
     }
     fs::remove_dir_all(&data).expect("remove");
+}
+
+/// A session waits for the lock while another one replaces the file, or while the file is moved away: the
+/// command goes into the file that has the name then.
+#[test]
+fn a_command_goes_into_the_file_that_replaced_the_old_one() {
+    let path = std::env::temp_dir().join(format!("psh-replaced-{}", std::process::id()));
+    let other = path.with_extension("other");
+    for moved in [false, true] {
+        let mut history = History { path: Some(path.clone()), ..History::default() };
+        history.pending = "precious".into();
+        let file = history.file().expect("open");
+        let lock = Flock::lock(file, FlockArg::LockExclusive).expect("lock");
+        let adds = thread::spawn(move || history.add(0, Duration::ZERO));
+        // This test has the file open once; the second time is the session, which can not have the lock.
+        let is_path = |fd: &fs::DirEntry| fs::read_link(fd.path()).is_ok_and(|to| to == path);
+        let fds = || fs::read_dir("/proc/self/fd").expect("fds").flatten();
+        let start = Instant::now();
+        while fds().filter(is_path).count() < 2 {
+            assert!(start.elapsed() < Duration::from_secs(10), "the session opens the file");
+            thread::yield_now();
+        }
+        if moved {
+            fs::rename(&path, &other).expect("move away");
+        } else {
+            fs::write(&other, "").expect("write");
+            fs::rename(&other, &path).expect("replace");
+        }
+        drop(lock);
+        adds.join().expect("add");
+        let text = fs::read_to_string(&path).unwrap_or_default();
+        assert!(text.contains("precious"), "moved: {moved}");
+        fs::remove_file(&path).expect("remove");
+    }
+    fs::remove_file(&other).expect("remove");
 }
 
 /// What the shell writes takes the short way; other forms give the same or go to the JSON parser.

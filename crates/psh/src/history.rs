@@ -82,6 +82,20 @@ impl History {
             .ok()
     }
 
+    /// Opens and locks the file, for each writer. While this waits, a session that compacts puts another
+    /// file in its place, and what is written to the old one is lost: then this starts again. `None`: no
+    /// file or no lock, or each of 100 tries met a new file; nothing is written then.
+    fn locked(&self) -> Option<Flock<File>> {
+        for _ in 0..100 {
+            let file = Flock::lock(self.file()?, FlockArg::LockExclusive).ok()?;
+            let named = fs::metadata(self.path.as_ref()?).ok().zip(file.metadata().ok());
+            if named.is_some_and(|(a, b)| (a.dev(), a.ino()) == (b.dev(), b.ino())) {
+                return Some(file);
+            }
+        }
+        None
+    }
+
     /// Adds the commands that other sessions wrote since the last call.
     pub(crate) fn sync(&mut self) {
         let Some(mut file) = self.file() else {
@@ -132,9 +146,7 @@ impl History {
             "cmd": cmd, "cwd": cwd.to_string_lossy(), "dur_ms": dur_ms, "exit": status, "sid": self.sid,
             "t": unix_ms(),
         });
-        if let Some(file) = self.file()
-            && let Ok(mut file) = Flock::lock(file, FlockArg::LockExclusive)
-        {
+        if let Some(mut file) = self.locked() {
             // A history that can not be written is not worth an error at each prompt.
             drop(writeln!(file, "{entry}"));
         }
@@ -143,14 +155,9 @@ impl History {
     /// Reads the last `size` entries. When the file has more, writes these to a new file and renames it
     /// over the old one. `None`: nothing is read.
     fn load(&mut self, size: usize) -> Option<()> {
-        let (path, file) = (self.path.as_ref()?, self.file()?);
-        let mut file = Flock::lock(file, FlockArg::LockExclusive).ok()?;
-        let mut text = Vec::new();
-        // Another session that compacts first leaves this file with no name.
+        let (path, mut file) = (self.path.as_ref()?, self.locked()?);
         let mut ino = file.metadata().ok()?.ino();
-        if fs::metadata(path).ok()?.ino() != ino {
-            return None;
-        }
+        let mut text = Vec::new();
         crate::sys::may_fail(|| file.read_to_end(&mut text)).ok()?;
         let mut end = u64::try_from(text.len()).ok()?;
         // From the newest back, to one more than the file keeps.
@@ -296,8 +303,7 @@ pub(crate) fn import(sh: &Shell, args: &[Vec<u8>]) -> Result<usize, String> {
     }
     entries.sort_by_key(|&(t, _)| t);
     let history = History { sid: "import".into(), ..History::open(sh) };
-    let file = history.file().ok_or("the history file can not be opened")?;
-    let mut file = Flock::lock(file, FlockArg::LockExclusive).map_err(|(_, e)| e.to_string())?;
+    let mut file = history.locked().ok_or("the history file can not be opened and locked")?;
     let mut old = String::new();
     file.read_to_string(&mut old).map_err(|e| e.to_string())?;
     let mut seen: HashSet<(u64, String)> = old
